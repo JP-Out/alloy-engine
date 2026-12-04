@@ -43,6 +43,8 @@ Um único seletor em Aparência cobre os casos de detecção incorreta e de pref
 
 Na fundação, o atalho do cabeçalho e o painel compacto de Aparência usam a mesma preferência real de tema. Acompanhar o sistema usa o sinal de aparência da WebView. A política de janela é Automático, com os demais modos cobertos no resolvedor interno. As outras categorias e a interface completa desta página pertencem à etapa própria.
 
+A Home persiste a última apresentação da sessão e usa Grade no primeiro uso. O padrão configurável e a opção de desativar a restauração pertencem ao painel global futuro. A ordenação A–Z e a ocultação de desconectados adotam os padrões abaixo.
+
 ## Dispositivos
 
 | Preferência | Inicial | Comportamento e dependências |

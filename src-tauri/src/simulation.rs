@@ -1,16 +1,17 @@
 use alloy_core::{
     Availability, CONTRACT_VERSION, Capability, CapabilityId, CapabilityOrigin, CapabilityValue,
-    CommandError, ConnectionState, DeviceId, DeviceModel, DeviceSnapshot, ErrorCode,
-    InventorySnapshot, InventorySource, SimulationScenario,
+    CommandError, ConnectionState, DeviceId, DeviceModel, DeviceSnapshot, DeviceTransport,
+    ErrorCode, InventorySnapshot, InventorySource, SimulationScenario,
 };
 
 pub fn snapshot(scenario: SimulationScenario) -> Result<InventorySnapshot, CommandError> {
     use SimulationScenario::*;
 
     let devices = match scenario {
-        Present => vec![astro(true), redragon(true)],
+        Present => vec![astro(Availability::Available), redragon(true)],
         Absent => vec![],
-        Unavailable => vec![astro(false), redragon(false)],
+        Unavailable => vec![astro(Availability::TemporarilyUnavailable), redragon(false)],
+        CommunicationFailure => vec![astro(Availability::CommunicationFailure), redragon(true)],
         Failure => return Err(ErrorCode::SimulationFailure.into()),
     };
 
@@ -23,22 +24,20 @@ pub fn snapshot(scenario: SimulationScenario) -> Result<InventorySnapshot, Comma
     })
 }
 
-fn astro(telemetry_available: bool) -> DeviceSnapshot {
+fn astro(availability: Availability) -> DeviceSnapshot {
+    let telemetry_available = availability == Availability::Available;
     DeviceSnapshot {
         id: DeviceId::from_verified_key("sim-astro-a50-01").expect("chave conhecida da fixture"),
         model: DeviceModel::AstroA50Gen4PcXbox,
         display_name: "ASTRO A50 Wireless Gen 4 PC/Xbox".into(),
         connection: ConnectionState::Connected,
+        transport: DeviceTransport::Wireless,
         generation: 1,
         revision: 1,
         capabilities: vec![Capability {
             id: CapabilityId::Battery,
             origin: CapabilityOrigin::Hardware,
-            availability: if telemetry_available {
-                Availability::Available
-            } else {
-                Availability::TemporarilyUnavailable
-            },
+            availability,
             can_read: telemetry_available,
             can_write: false,
             value: telemetry_available.then_some(CapabilityValue::BatteryPercent(76)),
@@ -56,6 +55,7 @@ fn redragon(connected: bool) -> DeviceSnapshot {
         } else {
             ConnectionState::Disconnected
         },
+        transport: DeviceTransport::Usb,
         generation: 1,
         revision: 1,
         capabilities: vec![Capability {
@@ -102,6 +102,12 @@ mod tests {
                 .flat_map(|d| &d.capabilities)
                 .all(|c| c.value.is_none() && !c.can_read && !c.can_write)
         );
+        let failure = snapshot(SimulationScenario::CommunicationFailure).unwrap();
+        assert_eq!(
+            failure.devices[0].capabilities[0].availability,
+            Availability::CommunicationFailure
+        );
+        assert_eq!(failure.devices[1].connection, ConnectionState::Connected);
         assert!(
             snapshot(SimulationScenario::Absent)
                 .unwrap()

@@ -24,6 +24,10 @@ Chaves estáveis e IDs independentes de nomes; FKs explícitas, revisão otimist
 
 Abrir banco em diretório de dados do usuário resolvido pelo ambiente, não no diretório de instalação. Criar schema e defaults uma vez; migrar sequencialmente em transação, com backup local antes de migração destrutiva. Banco de versão superior deve bloquear escrita, informar incompatibilidade e preservar arquivo. Falha de migração/abertura não sobrescreve banco com defaults; permitir diagnóstico e recuperação explícita. Testar concorrência, interrupção, disco cheio, backup/restauração e integridade. Definir política de journaling e busy timeout após teste. Restringir acesso local conforme permissões do usuário.
 
+### Sessão da Home
+
+A migração SQL 002 inicializa `window_session` com apresentação `grid` e revisão 0. O formato de tema e a revisão da tabela `app_preferences` permanecem compatíveis com o esquema 001. A alteração de apresentação valida o enum e a revisão e confirma por transação. Somente a última apresentação cruza o reinício nesta etapa. Foco, rolagem e rota ficam na sessão corrente.
+
 ## Nome de exibição do dispositivo
 
 Adicionar `custom_display_name` como texto anulável em `device_preferences`. Registros antigos iniciam com `NULL`, e o nome efetivo é o personalizado ou o original do dispositivo. O ID local estável, fabricante, modelo, nome original e identificadores de transporte permanecem independentes. A renomeação não altera firmware, Bluetooth nem a identificação no SO. Duas unidades podem usar o mesmo nome. Na reconexão, reaplicar a preferência apenas após reconhecer inequivocamente a identidade.

@@ -1,13 +1,15 @@
 import { invoke } from "@tauri-apps/api/core";
 import {
   CONTRACT_VERSION,
+  type HomeViewPreference,
+  type HomeViewUpdate,
   type InventorySnapshot,
   type SimulationScenario,
   type ThemePreference,
   type ThemeUpdate,
 } from "./contracts";
 
-export async function loadInventory(scenario: SimulationScenario) {
+export async function loadInventory(scenario: SimulationScenario = "present") {
   const snapshot = await invoke<InventorySnapshot>("foundation_snapshot", {
     scenario,
   });
@@ -26,6 +28,14 @@ export function loadTheme() {
 
 export function saveTheme(request: ThemeUpdate) {
   return invoke<ThemePreference>("set_theme_preference", { request });
+}
+
+export function loadHomeView() {
+  return invoke<HomeViewPreference>("get_home_view_preference");
+}
+
+export function saveHomeView(request: HomeViewUpdate) {
+  return invoke<HomeViewPreference>("set_home_view_preference", { request });
 }
 
 export function isStaleRevision(error: unknown) {

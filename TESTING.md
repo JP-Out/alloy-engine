@@ -37,6 +37,26 @@ Uma amostra por build, cerca de 8 s após estabilizar a janela clara em 1024 × 
 É uma linha de base local para o shell ocioso. GPU, wakeups, uso prolongado e integrações futuras exigem medições próprias.
 
 
+## Verificação da Home e navegação
+
+- Os 13 testes Rust e quatro testes do frontend verificam os contratos v2, a migração de uma base existente, revisões independentes, ordenação estável, disponibilidade e escolha de destino por modelo. Builds frontend, debug e release, Clippy, formatação, typecheck, ESLint e reprodução dos contratos passaram.
+- Os testes em Chromium com ponte simulada verificaram carregamento, ausência, falha e recuperação, leitura indisponível, nome longo, estados de ponteiro, foco por teclado e retorno com a rolagem anterior. Cabeçalho e cards mantiveram coordenadas ao trocar de tema. As miniaturas foram verificadas dentro de seus espaços.
+- No WebKitGTK real com Hyprland e perfis XDG temporários, grade e lista foram capturadas nos dois temas a 1440 × 900. Também foram inspecionadas as composições de 1024 × 768 e 800 × 600. A marca manteve os mesmos limites de 24 × 24 px nas seis capturas. Teclado, abertura das duas rotas iniciais, retorno com foco no card e reabertura com lista e tema claro foram verificados. Os cenários de ausência, indisponibilidade e falha podem ser reproduzidos com `ALLOY_SIMULATION_SCENARIO`, conforme o [README](README.md). A aparência das fotos oficiais continua condicionada à autorização dos recursos.
+
+### Medição da Home
+
+Mesma metodologia da fundação, no Arch/Hyprland com WebKitGTK 2.54.3, janela clara de 1024 × 680 estabilizada e inventário simulado. Cada amostra cobre cerca de 8 s e três processos da aplicação. A CPU é média em relação a um núcleo lógico. RSS e PSS são medianas e o Vite fica fora do conjunto.
+
+| Build e condição | CPU | RSS | PSS |
+| --- | --- | --- | --- |
+| Release da fundação · ocioso | 0,12% | 623,24 MiB | 318,79 MiB |
+| Release da Home · ocioso | 0,12% | 628,95 MiB | 319,57 MiB |
+| Release da Home · após 20 trocas de visualização | 0,12% | 640,11 MiB | 330,97 MiB |
+| Desenvolvimento · ocioso | 0,12% | 682,98 MiB | 369,67 MiB |
+| Desenvolvimento · após 20 trocas de visualização | 0,12% | 706,26 MiB | 392,33 MiB |
+
+A PSS ociosa do release ficou 0,78 MiB acima da fundação. As vinte alternâncias acrescentaram 11,40 MiB de PSS à amostra ociosa do release. Cache de imagens ou superfícies do WebKit é uma hipótese. A janela de medição não identifica a causa nem estabelece tendência de crescimento. Tema, redimensionamento e proporção das imagens foram inspecionados visualmente. Latência de cada interação e GPU ainda não foram instrumentadas.
+
 ## Casos transversais de aceite
 
 - Inventário inicial e vazio, inclusão automática desligada, busca manual, duas unidades iguais, remoção durante edição e permissão revogada; nenhum comando enviado ao alvo errado.

@@ -1,5 +1,6 @@
 import * as Popover from "@radix-ui/react-popover";
 import { Check, Moon, Settings, Sun } from "lucide-react";
+import { useRef } from "react";
 import type { Theme } from "../lib/contracts";
 import mark from "../assets/alloy-03b.svg";
 import { Button } from "./ui/button";
@@ -23,6 +24,7 @@ export function Header({
   pending,
   onTheme,
 }: HeaderProps) {
+  const appearanceTrigger = useRef<HTMLButtonElement>(null);
   const dark = effectiveTheme === "dark";
   const toggleLabel = dark ? "Ativar tema claro" : "Ativar tema escuro";
 
@@ -56,6 +58,7 @@ export function Header({
               size="icon"
               aria-label="Configurações"
               title="Configurações"
+              ref={appearanceTrigger}
             >
               <Settings aria-hidden="true" size={18} />
             </Button>
@@ -67,6 +70,16 @@ export function Header({
               align="end"
               sideOffset={8}
               collisionPadding={12}
+              onCloseAutoFocus={(event) => {
+                const focused = document.activeElement;
+                if (
+                  focused &&
+                  focused !== document.body &&
+                  focused !== appearanceTrigger.current
+                ) {
+                  event.preventDefault();
+                }
+              }}
             >
               <h2
                 id="appearance-heading"

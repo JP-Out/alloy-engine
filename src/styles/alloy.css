@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "../features/home/home.css";
 
 :root {
   color-scheme: dark;
@@ -13,6 +14,10 @@
   --alloy-pressed: rgb(255 255 255 / 16%);
   --alloy-selected: rgb(17 150 255 / 16%);
   --alloy-error: #ff7183;
+  --alloy-battery: #83caff;
+  --alloy-card-hover: #292b2f;
+  --alloy-card-pressed: #30333a;
+  --alloy-card-outline-hover: rgb(255 255 255 / 22%);
 }
 
 :root[data-theme="light"] {
@@ -27,6 +32,10 @@
   --alloy-pressed: rgb(34 36 37 / 14%);
   --alloy-selected: rgb(17 150 255 / 12%);
   --alloy-error: #b3263e;
+  --alloy-battery: #006bb8;
+  --alloy-card-hover: #f7faff;
+  --alloy-card-pressed: #e6f2ff;
+  --alloy-card-outline-hover: rgb(34 36 37 / 24%);
 }
 
 @theme inline {
@@ -60,6 +69,7 @@ html {
 }
 
 .alloy-button[aria-pressed="true"],
+.alloy-button[aria-current="page"],
 .alloy-button[data-state="open"] {
   background: var(--alloy-selected);
   border-color: var(--alloy-accent);
@@ -70,12 +80,18 @@ html {
 }
 
 .alloy-button[aria-pressed="true"]:hover:not(:disabled),
+.alloy-button[aria-current="page"]:hover:not(:disabled),
 .alloy-button[data-state="open"]:hover:not(:disabled) {
   background: var(--alloy-selected);
   color: var(--alloy-accent);
 }
 
-.alloy-button:active:not(:disabled) {
+.alloy-button:active:not(:disabled),
+.alloy-button:is(
+    [aria-pressed="true"],
+    [aria-current="page"],
+    [data-state="open"]
+  ):active:not(:disabled) {
   background: var(--alloy-pressed);
 }
 
@@ -91,4 +107,37 @@ html {
 
 .alloy-popover {
   box-shadow: 0 8px 24px rgb(0 0 0 / 20%);
+}
+
+.alloy-window {
+  display: flex;
+  flex-direction: column;
+  block-size: 100dvh;
+}
+
+.device-layout {
+  display: flex;
+  flex: 1;
+  min-block-size: 0;
+}
+
+.device-sidebar {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  inline-size: 64px;
+  padding: 12px 8px;
+  border-inline-end: 1px solid var(--alloy-outline);
+}
+
+.device-scroll {
+  min-inline-size: 0;
+  padding: clamp(16px, 3vw, 32px);
+}
+
+.device-content {
+  max-inline-size: 1280px;
+  margin-inline: auto;
 }

@@ -27,6 +27,14 @@ pub enum DeviceModel {
 pub enum ConnectionState {
     Connected,
     Disconnected,
+    Unknown,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum DeviceTransport {
+    Wireless,
+    Usb,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -50,6 +58,8 @@ pub enum Availability {
     Available,
     TemporarilyUnavailable,
     Disconnected,
+    Unknown,
+    CommunicationFailure,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -77,6 +87,7 @@ pub struct DeviceSnapshot {
     pub model: DeviceModel,
     pub display_name: String,
     pub connection: ConnectionState,
+    pub transport: DeviceTransport,
     pub generation: u32,
     pub revision: u32,
     pub capabilities: Vec<Capability>,
@@ -88,6 +99,7 @@ pub enum SimulationScenario {
     Present,
     Absent,
     Unavailable,
+    CommunicationFailure,
     Failure,
 }
 
@@ -97,7 +109,7 @@ pub enum InventorySource {
     Simulation,
 }
 
-pub const CONTRACT_VERSION: u16 = 1;
+pub const CONTRACT_VERSION: u16 = 2;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -166,6 +178,27 @@ pub struct ThemeUpdate {
     pub expected_revision: u32,
 }
 
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum HomeView {
+    #[default]
+    Grid,
+    List,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct HomeViewPreference {
+    pub view: HomeView,
+    pub revision: u32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct HomeViewUpdate {
+    pub view: HomeView,
+    pub expected_revision: u32,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -197,6 +230,27 @@ mod tests {
         ] {
             assert_eq!(
                 decode_request::<ThemeUpdate>(invalid),
+                Err(ErrorCode::InvalidValue.into())
+            );
+        }
+    }
+
+    #[test]
+    fn home_view_update_has_a_narrow_wire_format() {
+        let update = HomeViewUpdate {
+            view: HomeView::List,
+            expected_revision: 4,
+        };
+        let payload = json!({"view": "list", "expectedRevision": 4});
+        assert_eq!(serde_json::to_value(update).unwrap(), payload);
+        assert_eq!(decode_request::<HomeViewUpdate>(payload), Ok(update));
+        for invalid in [
+            json!({"view": "gallery", "expectedRevision": 4}),
+            json!({"view": "grid", "expectedRevision": -1}),
+            json!({"view": "grid", "expectedRevision": 4, "theme": "dark"}),
+        ] {
+            assert_eq!(
+                decode_request::<HomeViewUpdate>(invalid),
                 Err(ErrorCode::InvalidValue.into())
             );
         }

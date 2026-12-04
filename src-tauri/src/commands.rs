@@ -1,6 +1,9 @@
 use std::{path::PathBuf, sync::Mutex};
 
-use alloy_core::{CommandError, ErrorCode, InventorySnapshot, ThemePreference, decode_request};
+use alloy_core::{
+    CommandError, ErrorCode, HomeViewPreference, InventorySnapshot, SimulationScenario,
+    ThemePreference, decode_request,
+};
 use serde_json::Value;
 use tauri::State;
 
@@ -20,9 +23,22 @@ impl Preferences {
     }
 }
 
+pub struct SimulationOverride(pub Option<SimulationScenario>);
+
 #[tauri::command]
-pub fn foundation_snapshot(scenario: Value) -> Result<InventorySnapshot, CommandError> {
-    simulation::snapshot(decode_request(scenario)?)
+pub fn foundation_snapshot(
+    scenario: Value,
+    configured: State<'_, SimulationOverride>,
+) -> Result<InventorySnapshot, CommandError> {
+    inventory_for_request(scenario, configured.0)
+}
+
+fn inventory_for_request(
+    request: Value,
+    configured: Option<SimulationScenario>,
+) -> Result<InventorySnapshot, CommandError> {
+    let requested = decode_request(request)?;
+    simulation::snapshot(configured.unwrap_or(requested))
 }
 
 #[tauri::command]
@@ -39,12 +55,26 @@ pub async fn set_theme_preference(
     with_store(app, move |store| store.set_theme(update)).await
 }
 
-async fn with_store(
+#[tauri::command]
+pub async fn get_home_view_preference(
     app: tauri::AppHandle,
-    operation: impl FnOnce(&mut PreferenceStore) -> Result<ThemePreference, CommandError>
-    + Send
-    + 'static,
-) -> Result<ThemePreference, CommandError> {
+) -> Result<HomeViewPreference, CommandError> {
+    with_store(app, |store| store.get_home_view()).await
+}
+
+#[tauri::command]
+pub async fn set_home_view_preference(
+    app: tauri::AppHandle,
+    request: Value,
+) -> Result<HomeViewPreference, CommandError> {
+    let update = decode_request(request)?;
+    with_store(app, move |store| store.set_home_view(update)).await
+}
+
+async fn with_store<T: Send + 'static>(
+    app: tauri::AppHandle,
+    operation: impl FnOnce(&mut PreferenceStore) -> Result<T, CommandError> + Send + 'static,
+) -> Result<T, CommandError> {
     use tauri::Manager;
 
     tauri::async_runtime::spawn_blocking(move || {
@@ -67,21 +97,29 @@ mod tests {
 
     #[test]
     fn validates_scenario_and_serializes_source() {
-        let snapshot = foundation_snapshot(json!("present")).unwrap();
+        let snapshot = inventory_for_request(json!("present"), None).unwrap();
         let wire = serde_json::to_value(snapshot).unwrap();
-        assert_eq!(wire["contractVersion"], 1);
+        assert_eq!(wire["contractVersion"], alloy_core::CONTRACT_VERSION);
         assert_eq!(wire["source"], "simulation");
+        assert_eq!(wire["devices"][0]["transport"], "wireless");
+        assert_eq!(wire["devices"][1]["transport"], "usb");
+        assert!(
+            inventory_for_request(json!("present"), Some(SimulationScenario::Absent))
+                .unwrap()
+                .devices
+                .is_empty()
+        );
         assert_eq!(
             wire["devices"][0]["capabilities"][0]["value"]["kind"],
             "battery_percent"
         );
         assert_eq!(wire["devices"][1]["capabilities"][0]["canWrite"], false);
         assert_eq!(
-            foundation_snapshot(json!("hardware")),
+            inventory_for_request(json!("hardware"), Some(SimulationScenario::Absent)),
             Err(ErrorCode::InvalidValue.into())
         );
         assert_eq!(
-            foundation_snapshot(json!("failure")),
+            inventory_for_request(json!("failure"), None),
             Err(ErrorCode::SimulationFailure.into())
         );
     }

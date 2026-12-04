@@ -1,7 +1,8 @@
 use alloy_core::{
     Availability, CONTRACT_VERSION, Capability, CapabilityId, CapabilityOrigin, CapabilityValue,
-    CommandError, ConnectionState, DeviceId, DeviceModel, DeviceSnapshot, ErrorCode,
-    InventorySnapshot, InventorySource, SimulationScenario, Theme, ThemePreference, ThemeUpdate,
+    CommandError, ConnectionState, DeviceId, DeviceModel, DeviceSnapshot, DeviceTransport,
+    ErrorCode, HomeView, HomeViewPreference, HomeViewUpdate, InventorySnapshot, InventorySource,
+    SimulationScenario, Theme, ThemePreference, ThemeUpdate,
 };
 use std::{fmt::Write, fs, path::Path};
 use ts_rs::{Config, TS};
@@ -16,6 +17,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         DeviceId::decl(&config),
         DeviceModel::decl(&config),
         ConnectionState::decl(&config),
+        DeviceTransport::decl(&config),
         CapabilityOrigin::decl(&config),
         CapabilityId::decl(&config),
         Availability::decl(&config),
@@ -30,6 +32,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         Theme::decl(&config),
         ThemePreference::decl(&config),
         ThemeUpdate::decl(&config),
+        HomeView::decl(&config),
+        HomeViewPreference::decl(&config),
+        HomeViewUpdate::decl(&config),
     ] {
         writeln!(output, "export {declaration}")?;
     }

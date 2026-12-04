@@ -18,6 +18,10 @@ A ordem A50/VATA pode ser paralelizada após a base; a integração simulada pod
 
 A revisão foi aprovada. A fundação exercita shell, tokens, inventário simulado e preferência local de tema. Os contratos de identidade e capacidades, a geração Rust/TypeScript, a migração inicial e a política interna de janela preparam as etapas seguintes. A Home definitiva, o conjunto de Configurações globais e os adaptadores físicos permanecem em suas fases. Veja [PROGRESS.md](PROGRESS.md) e [TESTING.md](TESTING.md).
 
+## Home e navegação · Etapa 02
+
+A etapa entrega grade, lista, inventário simulado, persistência da apresentação e navegação contextual com foco restaurado. As vistas de dispositivo compartilham um destino provisório e os ajustes globais mantêm o painel de Aparência. A validação das fotos oficiais fica condicionada à autorização de uso.
+
 ## MVP mínimo e exclusões
 
 Home e configurações aprovadas, inventário de A50/VATA, identificação e leituras seguras, biblioteca EQ local, representação RGB universal e integração de controles apenas conforme os gates. Estados pendentes de Figma não são automaticamente aceitos. Escrita nativa, animações não calibradas e persistência do hardware podem ser entregas posteriores; não simular sucesso. Fora: DEX (interface e código), firmware, macros/remapeamento, editor por tecla, perfis globais, serviços independentes e atualização automática. Recursos globais não ganham controle físico implícito.

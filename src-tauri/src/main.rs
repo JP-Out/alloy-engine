@@ -15,6 +15,10 @@ fn main() {
                 .app_local_data_dir()
                 .map_err(|_| alloy_core::ErrorCode::StorageFailure.into());
             app.manage(commands::Preferences::new(directory));
+            let scenario = std::env::var("ALLOY_SIMULATION_SCENARIO")
+                .ok()
+                .and_then(|raw| alloy_core::decode_request(serde_json::Value::String(raw)).ok());
+            app.manage(commands::SimulationOverride(scenario));
 
             let window = app
                 .get_webview_window("main")
@@ -27,6 +31,8 @@ fn main() {
             commands::foundation_snapshot,
             commands::get_theme_preference,
             commands::set_theme_preference,
+            commands::get_home_view_preference,
+            commands::set_home_view_preference,
         ])
         .run(tauri::generate_context!())
         .expect("falha ao executar Alloy Engine");

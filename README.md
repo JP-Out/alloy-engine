@@ -1,6 +1,6 @@
 # Alloy Engine
 
-Aplicativo desktop para centralizar a identificação, a leitura e os ajustes de periféricos, com suporte declarado por modelo, revisão e transporte. Primeiro alvo: Arch Linux/Hyprland. Stack escolhida: Tauri 2, Rust, React/TypeScript, Tailwind/shadcn, Lucide e SQLite. A Etapa 01 adiciona uma fundação desktop com inventário simulado e persistência local de tema. A prova de integração abre pelo shell do aplicativo.
+Aplicativo desktop para centralizar a identificação, a leitura e os ajustes de periféricos, com suporte declarado por modelo, revisão e transporte. Primeiro alvo: Arch Linux/Hyprland. Stack escolhida: Tauri 2, Rust, React/TypeScript, Tailwind/shadcn, Lucide e SQLite. O aplicativo abre na Home com inventário simulado de A50 e VATA PRO, grade/lista e tema persistentes. A navegação contextual apresenta as visões iniciais e as configurações por dispositivo como destinos em preparação.
 
 ## Escopo corrente
 
@@ -44,11 +44,14 @@ cargo test --locked -p alloy-core
 cargo test --locked --workspace
 cargo clippy --locked --workspace --all-targets -- -D warnings
 npm run contracts:check
+npm test
 npm run typecheck
 npm run lint
 npm run format:check
 npm run build
 ```
+
+O perfil de demonstração abre com os dois dispositivos. Em um ensaio com perfil XDG temporário, `ALLOY_SIMULATION_SCENARIO` aceita `present`, `absent`, `unavailable`, `communication_failure` e `failure`. A seleção se aplica na abertura do processo e continua no backend simulado.
 
 Alterações nos DTOs do núcleo pedem `npm run contracts:generate` e revisão do TypeScript gerado. O núcleo pode ser testado sem GTK, WebKitGTK ou hardware. Consulte [PROGRESS.md](PROGRESS.md) para continuidade.
 

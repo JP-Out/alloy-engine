@@ -1,11 +1,15 @@
 use std::{fs, path::Path, time::Duration};
 
-use alloy_core::{CommandError, ErrorCode, Theme, ThemePreference, ThemeUpdate};
+use alloy_core::{
+    CommandError, ErrorCode, HomeView, HomeViewPreference, HomeViewUpdate, Theme, ThemePreference,
+    ThemeUpdate,
+};
 use rusqlite::{Connection, TransactionBehavior};
 
-const SCHEMA_VERSION: u32 = 1;
+const SCHEMA_VERSION: u32 = 2;
 const DATABASE_NAME: &str = "preferences.sqlite3";
 const INITIAL_SCHEMA: &str = include_str!("../migrations/001_initial.sql");
+const HOME_VIEW_SCHEMA: &str = include_str!("../migrations/002_home_view.sql");
 
 pub struct PreferenceStore(Connection);
 
@@ -62,6 +66,65 @@ impl PreferenceStore {
             revision,
         })
     }
+    pub fn get_home_view(&self) -> Result<HomeViewPreference, CommandError> {
+        read_home_view(&self.0)
+    }
+
+    pub fn set_home_view(
+        &mut self,
+        update: HomeViewUpdate,
+    ) -> Result<HomeViewPreference, CommandError> {
+        let transaction = self
+            .0
+            .transaction_with_behavior(TransactionBehavior::Immediate)
+            .map_err(storage_error)?;
+        let current = read_home_view(&transaction)?;
+        if current.revision != update.expected_revision {
+            return Err(ErrorCode::StaleRevision.into());
+        }
+        if current.view == update.view {
+            return Ok(current);
+        }
+
+        let revision = current
+            .revision
+            .checked_add(1)
+            .ok_or(ErrorCode::StorageFailure)?;
+        let view = match update.view {
+            HomeView::Grid => "grid",
+            HomeView::List => "list",
+        };
+        let changed = transaction
+            .execute(
+                "UPDATE window_session SET home_view = ?1, revision = ?2 WHERE singleton = 1",
+                (view, revision),
+            )
+            .map_err(storage_error)?;
+        if changed != 1 {
+            return Err(ErrorCode::StorageFailure.into());
+        }
+        transaction.commit().map_err(storage_error)?;
+        Ok(HomeViewPreference {
+            view: update.view,
+            revision,
+        })
+    }
+}
+
+fn read_home_view(connection: &Connection) -> Result<HomeViewPreference, CommandError> {
+    let (key, revision): (String, u32) = connection
+        .query_row(
+            "SELECT home_view, revision FROM window_session WHERE singleton = 1",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .map_err(storage_error)?;
+    let view = match key.as_str() {
+        "grid" => HomeView::Grid,
+        "list" => HomeView::List,
+        _ => return Err(ErrorCode::StorageFailure.into()),
+    };
+    Ok(HomeViewPreference { view, revision })
 }
 
 fn migrate(connection: &mut Connection, initial_schema: &str) -> Result<(), CommandError> {
@@ -71,17 +134,21 @@ fn migrate(connection: &mut Connection, initial_schema: &str) -> Result<(), Comm
     let version: u32 = transaction
         .pragma_query_value(None, "user_version", |row| row.get(0))
         .map_err(storage_error)?;
-    match version {
-        0 => {
-            transaction
-                .execute_batch(initial_schema)
-                .map_err(storage_error)?;
-            transaction
-                .pragma_update(None, "user_version", SCHEMA_VERSION)
-                .map_err(storage_error)?;
-        }
-        SCHEMA_VERSION => {}
-        _ => return Err(ErrorCode::IncompatibleSchema.into()),
+    if version > SCHEMA_VERSION {
+        return Err(ErrorCode::IncompatibleSchema.into());
+    }
+    if version == 0 {
+        transaction
+            .execute_batch(initial_schema)
+            .map_err(storage_error)?;
+    }
+    if version < 2 {
+        transaction
+            .execute_batch(HOME_VIEW_SCHEMA)
+            .map_err(storage_error)?;
+        transaction
+            .pragma_update(None, "user_version", SCHEMA_VERSION)
+            .map_err(storage_error)?;
     }
     transaction.commit().map_err(storage_error)
 }
@@ -200,6 +267,54 @@ mod tests {
                 expected_revision: 1
             }),
             Ok(committed)
+        );
+    }
+
+    #[test]
+    fn upgrades_existing_theme_and_reopens_home_view_with_independent_revision() {
+        let directory = tempfile::tempdir().unwrap();
+        let connection = Connection::open(directory.path().join(DATABASE_NAME)).unwrap();
+        connection.execute_batch(INITIAL_SCHEMA).unwrap();
+        connection
+            .execute_batch(
+                "UPDATE app_preferences SET theme='light', revision=5; PRAGMA user_version=1;",
+            )
+            .unwrap();
+        drop(connection);
+
+        let mut store = PreferenceStore::open(directory.path()).unwrap();
+        let mut concurrent = PreferenceStore::open(directory.path()).unwrap();
+        assert_eq!(
+            store.get_home_view().unwrap(),
+            HomeViewPreference {
+                view: HomeView::Grid,
+                revision: 0
+            }
+        );
+        let saved = store
+            .set_home_view(HomeViewUpdate {
+                view: HomeView::List,
+                expected_revision: 0,
+            })
+            .unwrap();
+        assert_eq!(saved.revision, 1);
+        assert_eq!(
+            concurrent.set_home_view(HomeViewUpdate {
+                view: HomeView::Grid,
+                expected_revision: 0
+            }),
+            Err(ErrorCode::StaleRevision.into())
+        );
+        drop(store);
+
+        let reopened = PreferenceStore::open(directory.path()).unwrap();
+        assert_eq!(reopened.get_home_view().unwrap(), saved);
+        assert_eq!(
+            reopened.get_theme().unwrap(),
+            ThemePreference {
+                theme: Theme::Light,
+                revision: 5
+            }
         );
     }
 

@@ -8,6 +8,10 @@ A especificação prevê Header compartilhado com símbolo 03B, marca, alternân
 
 Ao voltar, restaurar apresentação, posição e foco do card; se ausente, foco em título ou controle próximo. Alternar tema preserva contexto. Grade adapta quantidade de colunas; lista permite quebra de texto sem corte de estado. Usar regras de responsividade compartilhadas. Ordem e filtros obedecem APP_SETTINGS; mostrar atualização de inventário sem reordenar sob o cursor ou durante gesto. Ordem personalizada tem arraste e alternativa por teclado. Busca manual deve estar disponível quando detecção automática desativada e para recuperação de descoberta; não acrescentar ações de configuração rápida.
 
+A implementação usa margens de até 48 px, largura de conteúdo de até 1344 px e intervalo de 16 px entre cards. A grade dá mais espaço à imagem do teclado e reorganiza as colunas conforme a largura útil. A lista preserva o espaço de miniatura e permite quebra do nome. Ambos os modos usam a ordem padrão A–Z com colação pt-BR e desempate por identidade. A ordem dos exemplos no Figma representa dados de demonstração.
+
+A autorização das fotos do protótipo ainda precisa de confirmação. As duas representações implantadas são ilustrações genéricas provisórias, produzidas para esta etapa, sem vínculo visual exato com o SKU. A Home identifica a origem simulada dos dados. O catálogo de demonstração preserva somente o A50 e o VATA PRO.
+
 ## Estados funcionais
 
 | Estado | Apresentação e ação |

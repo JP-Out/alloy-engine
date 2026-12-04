@@ -1,0 +1,197 @@
+.home-scroll,
+.device-scroll {
+  min-block-size: 0;
+  flex: 1;
+  overflow: auto;
+}
+
+.home-scroll {
+  padding: clamp(16px, calc(7.5vw - 36px), 48px);
+}
+
+.home-overview {
+  display: grid;
+  gap: 24px;
+  max-inline-size: 1344px;
+  margin-inline: auto;
+}
+
+.home-overview-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-block-size: 62px;
+}
+
+.home-summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-block-start: 4px;
+  color: var(--alloy-muted);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.view-switch {
+  display: flex;
+  flex: none;
+  gap: 4px;
+  align-items: center;
+  padding: 3px;
+  border: 1px solid var(--alloy-outline);
+  border-radius: 8px;
+  background: var(--alloy-surface);
+}
+
+.home-inventory {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.device-entry {
+  display: flex;
+  min-inline-size: 0;
+}
+
+.home-inventory[data-view="grid"] .device-entry {
+  flex: 1 1 0;
+  min-inline-size: min(100%, 268px);
+}
+
+.home-inventory[data-view="grid"] .device-entry[data-size="wide"] {
+  flex-grow: 2;
+  min-inline-size: min(100%, 416px);
+}
+
+.home-inventory[data-view="list"] .device-entry {
+  flex: 0 0 100%;
+}
+
+.device-card {
+  display: flex;
+  inline-size: 100%;
+  min-inline-size: 0;
+  border: 1px solid var(--alloy-outline);
+  border-radius: 12px;
+  background: var(--alloy-surface);
+  text-align: start;
+}
+
+.device-card-action {
+  cursor: pointer;
+}
+
+.device-card-action:hover {
+  border-color: var(--alloy-card-outline-hover);
+  background: var(--alloy-card-hover);
+}
+
+.device-card-action:active {
+  border-color: var(--alloy-accent);
+  background: var(--alloy-card-pressed);
+}
+
+.device-card-action:focus-visible {
+  outline: 2px solid var(--alloy-accent);
+  outline-offset: 2px;
+}
+
+.home-inventory[data-view="grid"] .device-card {
+  flex-direction: column;
+  gap: 12px;
+  min-block-size: clamp(300px, 28.62vw, 412px);
+  padding: 20px 24px;
+}
+
+.home-inventory[data-view="list"] .device-card {
+  gap: clamp(12px, 2.4vw, 24px);
+  align-items: center;
+  min-block-size: 100px;
+  padding: 12px clamp(12px, 2.4vw, 20px);
+}
+
+.device-card-copy {
+  display: grid;
+  gap: 4px;
+  min-inline-size: 0;
+}
+
+.device-card-name {
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 24px;
+  overflow-wrap: anywhere;
+}
+
+.device-status {
+  display: flex;
+  min-block-size: 16px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  color: var(--alloy-muted);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.device-battery {
+  color: var(--alloy-battery);
+}
+
+.device-card-media {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 0;
+}
+
+.device-card-media img {
+  object-fit: contain;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.home-inventory[data-view="grid"] .device-card-media {
+  flex: 1;
+}
+
+.home-inventory[data-view="grid"] .device-card-media img {
+  block-size: clamp(172px, 17.09vw, 246px);
+}
+
+.home-inventory[data-view="grid"] .device-entry[data-size="wide"] img {
+  max-inline-size: 550px;
+}
+
+.home-inventory[data-view="list"] .device-card-media {
+  order: -1;
+  flex: none;
+  inline-size: clamp(64px, 10vw, 104px);
+  block-size: 74px;
+}
+
+.home-inventory[data-view="list"] .device-card-media img {
+  max-block-size: 74px;
+}
+
+.home-message {
+  display: flex;
+  min-block-size: 100px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  padding: 20px 24px;
+  border: 1px solid var(--alloy-outline);
+  border-radius: 12px;
+  background: var(--alloy-surface);
+  color: var(--alloy-muted);
+}
+
+@media (max-width: 520px) {
+  .home-inventory[data-view="grid"] .device-entry {
+    flex-basis: 100%;
+  }
+}

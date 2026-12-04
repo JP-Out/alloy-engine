@@ -28,6 +28,10 @@ A fundação implementa o cabeçalho de 60 px com a matriz original 03B exportad
 - Para ações destrutivas, manter a semântica de erro contida no texto ou ícone, tornar hover/pressed/focus perceptíveis e preservar confirmação explícita. Disabled permanece legível e sem sinal de ação disponível.
 - Novas telas e componentes devem obedecer estas regras antes de serem adicionados ao produto.
 
+## Grade e lista da Home
+
+A Home usa o mesmo card semântico nos dois modos. O título da área usa Bai Jamjuree 24/32, os nomes usam 18/24 e conexão e bateria usam 12/16. A grade dá mais largura ao teclado quando há espaço suficiente. A lista mantém 100 px de altura mínima e reserva até 104 × 74 px para a miniatura. As imagens são contidas proporcionalmente. Superfície, borda, foco e estados interativos mudam pelo tema e estado do controle, com a mesma geometria.
+
 ## Nome editável do dispositivo
 
 - Alinhar o centro do nome ao eixo da imagem nas Configurações de qualquer dispositivo. Posicionar o botão Lucide `pencil` imediatamente à direita do texto, fora do cálculo de centralização. O eixo do nome permanece fixo com o botão visível ou oculto e com nomes personalizados de qualquer comprimento. Usar o tooltip **Renomear dispositivo** por hover e foco e reaproveitar os estados interativos da biblioteca.

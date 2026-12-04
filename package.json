@@ -11,8 +11,9 @@
     "dev": "vite",
     "build": "vite build",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint src vite.config.ts",
-    "format:check": "prettier --check index.html src vite.config.ts eslint.config.js package.json tsconfig.json src-tauri/tauri.conf.json src-tauri/capabilities",
+    "test": "node --test --test-isolation=none tests/*.test.mjs",
+    "lint": "eslint src tests vite.config.ts",
+    "format:check": "prettier --check index.html src tests vite.config.ts eslint.config.js package.json tsconfig.json src-tauri/tauri.conf.json src-tauri/capabilities",
     "contracts:generate": "cargo run --quiet --locked -p alloy-core --bin export_contracts -- --write",
     "contracts:check": "cargo run --quiet --locked -p alloy-core --bin export_contracts -- --check",
     "tauri": "tauri"
