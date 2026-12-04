@@ -1,0 +1,8 @@
+# Alloy Engine
+
+- Trabalhe por etapas de [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md). Consulte os documentos afetados e mantenha [PROGRESS.md](PROGRESS.md) enxuto. Preserve diagnósticos, experimentos e evidências.
+- A especificação funcional vigente define comportamento, o Figma define a referência visual, a bancada limita capacidades físicas e o Notion guarda contexto histórico. Registre conflitos antes de mudar uma decisão relevante.
+- Preserve o núcleo independente e o IPC semântico. Mantenha dependências do SO nas bordas e diferencie capacidade do modelo, acesso da plataforma e estado efetivo. Consulte [ARCHITECTURE.md](ARCHITECTURE.md) e [DATA_MODEL.md](DATA_MODEL.md).
+- Execute como usuário comum. Não rode diagnósticos físicos automaticamente. Operações de hardware exigem identidade inequívoca, evidência, autorização e os gates de [DEVICE_CAPABILITIES.md](DEVICE_CAPABILITIES.md) e [TESTING.md](TESTING.md). Não reaplique configurações físicas na conexão, inicialização ou encerramento.
+- Identifique simulações explicitamente. DEX permanece suspenso. Mantenha recursos privados, credenciais, arquivos de captura e dados locais fora de Git e builds. Preserve a marca 03B original e valide mudanças de UI nos dois temas e no WebKitGTK real.
+- Use `npm ci`, `npm run tauri dev` e `npm run tauri build -- --no-bundle`. Verifique com `cargo fmt --all -- --check`, `cargo test --locked --workspace`, `cargo clippy --locked --workspace --all-targets -- -D warnings`, `npm run contracts:check`, `npm run lint`, `npm run typecheck` e `npm run format:check`. Veja [README.md](README.md) para preparar o ambiente.

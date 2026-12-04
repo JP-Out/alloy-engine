@@ -1,0 +1,35 @@
+# Alloy Engine — Plano de implementação
+
+Escopo aprovado: seguir com a base e os dois periféricos estudados, sem depender do DEX. Fases propostas, sem estimativa temporal ou afirmação de código concluído. Cada fase tem critérios de saída e pode ser entregue incrementalmente.
+
+| Fase | Entrega | Critério de saída |
+| --- | --- | --- |
+| 0 · Consolidação | Revisar Figma e documentação, aplicar 03B, moldura do teclado, seletores 40 px e estados de interação | Verificação real de ambos os temas e documentação coerente; relatório de divergências |
+| 1 · Bootstrap | Criar repositório/app Tauri 2, React/TS, Rust, tokens, lint/test/build, lockfiles e módulos; contratos tipados e mocks | Build local no alvo, testes sem hardware, fronteira IPC restrita |
+| 2 · Shell e dados | Header, rotas, Home, configurações globais, SQLite e import/export; mocks A50/VATA | Navegação/estados/ordenação e persistência testados; sem depender do mouse ou de USB |
+| 3 · Núcleo Linux | Inventário udev, identidade, snapshots, filas, permissões e integrações de sessão | Hotplug, reenumeração, perda de acesso e concorrência validados; nenhum envio involuntário |
+| 4 · A50 | Identificação/telemetria, controles do sistema, EQ local e preferências; HID por gate | Leitura e biblioteca funcionais; cada escrita somente após testes específicos |
+| 5 · VATA | Catálogo, prévia universal estática e campos por capacidade; animações e escritas progressivas | Preservar configuração real, moldura e layouts; liberar combinações testadas, não editor Customizável |
+| 6 · Integração e qualidade | Testes cruzados, desempenho, falhas, acessibilidade, pacote de teste no alvo | Critérios de TESTING atendidos, licença/assets e distribuição decididos antes de publicação |
+
+A ordem A50/VATA pode ser paralelizada após a base; a integração simulada pode anteceder a disponibilidade de escrita. Se um gate físico falhar, manter funcionalidade em leitura ou desabilitada com motivo. Não bloquear o desenvolvimento de componentes e preferências locais por um teste de hardware pendente.
+
+## Fundação · Etapa 01
+
+A revisão foi aprovada. A fundação exercita shell, tokens, inventário simulado e preferência local de tema. Os contratos de identidade e capacidades, a geração Rust/TypeScript, a migração inicial e a política interna de janela preparam as etapas seguintes. A Home definitiva, o conjunto de Configurações globais e os adaptadores físicos permanecem em suas fases. Veja [PROGRESS.md](PROGRESS.md) e [TESTING.md](TESTING.md).
+
+## MVP mínimo e exclusões
+
+Home e configurações aprovadas, inventário de A50/VATA, identificação e leituras seguras, biblioteca EQ local, representação RGB universal e integração de controles apenas conforme os gates. Estados pendentes de Figma não são automaticamente aceitos. Escrita nativa, animações não calibradas e persistência do hardware podem ser entregas posteriores; não simular sucesso. Fora: DEX (interface e código), firmware, macros/remapeamento, editor por tecla, perfis globais, serviços independentes e atualização automática. Recursos globais não ganham controle físico implícito.
+
+## Retomada do mouse — bloqueio explícito
+
+Não criar tela, rota, adapter, schema específico, comandos ou integração física DEX agora. Preservar pesquisa e plano de bancada em DEVICE_CAPABILITIES. Quando o dispositivo chegar: confirmar SKU e firmware, transporte cabo/receptor, features, bateria, domínios e escritas reversíveis autorizadas; avaliar persistência e conflitos com ferramentas; atualizar matriz; aprovar escopo de UI; só então prototipar e implementar. O suporte futuro deve reutilizar contratos comuns, sem pressupor capacidades do DEX.
+
+## Decisões de engenharia a confirmar no bootstrap
+
+Versões concretas e compatibilidade da stack; estrutura do repositório; biblioteca SQLite e binding de áudio; geração/validação dos tipos IPC; ferramenta de testes; estratégia de empacotamento, licença, distribuição e assets; limites de logs/importações, timeout/polling e orçamento de desempenho medido. São decisões propostas, não pretextos para preencher capacidades desconhecidas. Registrar decisão, motivo, alternativa e consequência no documento correspondente.
+
+## Definition of Done
+
+Cada entrega inclui código/revisão (quando houver), testes reproduzíveis, critérios de aceite, atualização dos documentos afetados e relatório de limitações. Para escrita física, referenciar evidência e gate por recurso. Para UI, conferir tela principal nos dois temas. Não declarar finalização de operação não executada.

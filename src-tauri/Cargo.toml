@@ -1,0 +1,21 @@
+[package]
+name = "alloy-engine"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+alloy-core = { path = "../crates/alloy-core" }
+rusqlite = "0.43"
+serde_json.workspace = true
+tauri = { version = "2.13", features = [] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+gtk = "0.19"
+
+[dev-dependencies]
+tempfile = "3"

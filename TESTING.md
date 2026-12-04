@@ -1,0 +1,78 @@
+# Alloy Engine — Testes e liberação de funcionalidades
+
+Plano de testes com validação inicial registrada abaixo. A evidência física disponível está em DEVICE_CAPABILITIES e nos diagnósticos. Separar teste de software simulado, integração no sistema e ensaio físico; aprovação de um nível não comprova o seguinte.
+
+## Estratégia
+
+| Nível | Casos mínimos | Ambiente |
+| --- | --- | --- |
+| Unidade | Domínios, conversões RGB/HSV, Q12, ordenação, precedência, deduplicação, identidade, parsing e bounds de protocolo | Sem hardware, fixtures próprias sanitizadas |
+| Contrato | Serialização Rust/TS, versão, resultado parcial, gerações, revisão, descarte de ACK antigo, resposta malformada | Transportes falsos determinísticos |
+| Persistência | Migrações, rollback, concorrência, importação inválida, backup, disco cheio, reset | Banco temporário, sem tocar dados do usuário |
+| UI | Hover, pressed, foco, selected, disabled/open, navegação, rascunho e falhas; ambos os temas, 1440×900, 1024×768, 800×600 e zoom 200% | Renderer e fixtures; testes automatizados e revisão manual |
+| Integração Linux | Permissões, hotplug, reenumeração, PipeWire, bandeja, autostart, notificações e ausência de serviço | Arch/Hyprland alvo, sessão de teste |
+| Hardware | Leitura, escrita reversível, readback, persistência separada | Modelo, firmware e transporte registrados; autorização explícita por ensaio |
+
+Automatizar regressões sem dispositivos no CI, usando relógio controlado e injeção de falhas. Não rodar testes físicos automaticamente. Não usar fixtures de protótipo como prova de capacidade. A escolha das ferramentas de teste e do pipeline fica para o bootstrap; fixar dependências e incluir comandos reproduzíveis no README quando existirem.
+
+## Verificação da fundação
+
+- `cargo test --locked -p alloy-core` verifica identidade e representação JSON sem dependências de desktop.
+- `cargo test --locked --workspace` cobre cenários simulados, dados inválidos no IPC, início e rollback da migração, reabertura do SQLite, revisão concorrente e recusa de banco mais novo.
+- `npm run contracts:check` verifica o arquivo gerado. Os comandos de lint, formatação e build estão no [README](README.md).
+
+Os 11 testes Rust passaram, incluindo 3 do núcleo isolado. Também passaram Clippy com warnings tratados como erro, formatação Rust e frontend, comparação de contratos, typecheck, ESLint e builds de desenvolvimento e release. `npm ci --offline` reinstalou as dependências a partir do lockfile.
+
+Na sessão Arch/Hyprland Wayland, os binários abriram como usuário comum. A janela foi movida, redimensionada e fechada pelo compositor. Conferi os dois temas em 1024 × 680 e a composição compacta em 800 × 600. O símbolo permaneceu na mesma posição. A troca para tema claro foi gravada por IPC, restaurada em outro processo e substituída por escuro após nova escolha. O release também exerceu Configurações e os estados de presença, ausência, indisponibilidade e falha. Usei perfis XDG temporários. Também confirmei o fluxo completo de `tauri dev --no-watch` com identificadores de desktop ausentes dentro do Hyprland. O shell abriu, criou a preferência inicial e saiu pelo compositor. A decoração externa permaneceu sob decisão do compositor. As capturas ficam em armazenamento local fora do Git. No Chromium, uma ponte falsa isolada permitiu verificar o retorno de foco do popover, o inventário em 420 px e ausência de erros na sequência exercitada.
+
+### Medição inicial
+
+Uma amostra por build, cerca de 8 s após estabilizar a janela clara em 1024 × 680 com inventário simulado ocioso. CPU é a fração média de um núcleo lógico. RSS e PSS são medianas do processo do aplicativo e seus filhos somados. O build de desenvolvimento foi compilado sem informações de depuração e usou um Vite separado, excluído da medição.
+
+| Build | CPU | RSS | PSS |
+| --- | --- | --- | --- |
+| Desenvolvimento | 0,37% | 681,77 MiB | 372,83 MiB |
+| Release | 0,12% | 623,24 MiB | 318,79 MiB |
+
+É uma linha de base local para o shell ocioso. GPU, wakeups, uso prolongado e integrações futuras exigem medições próprias.
+
+
+## Casos transversais de aceite
+
+- Inventário inicial e vazio, inclusão automática desligada, busca manual, duas unidades iguais, remoção durante edição e permissão revogada; nenhum comando enviado ao alvo errado.
+- Evento externo durante gesto, geração antiga, fila cheia, timeout antes/depois do envio, confirmação divergente e escrita parcial. Nunca reenviar intenção antiga; leitura posterior é autoridade.
+- Fechar/reabrir, minimizar, bandeja ausente, restauração de rota inválida, preferência local sem conexão e importação/reset. Zero escrita física não solicitada.
+- Bateria: percentual válido/antigo, fone off, carga desconhecida, limiar global e individual, master off, rearme +5 pontos, reinício e falha de serviço. Sem duplicação de episódio.
+- UI: testar controle por ponteiro e teclado, feedback durante o clique, hover em seleção ativa, foco contrastante, disabled sem ação, Escape e retorno de foco, nomes longos e componentes sem deslocamento. Capturar telas principais, não só biblioteca.
+- RGB: geometria ABNT2 Full Size, moldura adaptada sem cortar teclas, iluminação ligada/apagada, tema, fallback para efeito sem modelo, layout incompatível, suspensão em janela oculta, movimento reduzido e zero IPC/HID por quadro. Comparar tetos de 24/30/60 e redução adaptativa, registrar taxa efetiva.
+
+## Decoração e ciclo de vida da janela
+
+- Validar **Automático**, **Sempre exibir** e **Ocultar** em Hyprland, em uma sessão Linux convencional e em sessão desconhecida ou aninhada. Incluir X11 e Wayland com perfis de janela diferentes, além de XWayland em sessão tiling. Simular identificadores XDG ausentes, herdados e contraditórios e confirmar o fallback sem depender de comandos do compositor. Em Windows e macOS, executar a matriz quando cada plataforma entrar no escopo de suporte.
+- Simular e ensaiar decoração nativa presente, ausente, imposta pelo compositor e de estado desconhecido. Confirmar que há no máximo um conjunto de botões e que as ações exibidas funcionam. Testar alteração em tempo real, aplicação adiada para a próxima abertura, falha durante a mudança e recuperação da janela. Verificar arraste, redimensionamento, minimizar, maximizar/restaurar ou tela cheia conforme as convenções de cada plataforma suportada.
+- Capturar a Home, as telas dos dispositivos e as Configurações globais com os botões personalizados presentes e ausentes nos dois temas. Conferir altura de 60 px e o mesmo eixo da marca dentro da área cliente, região de controles nativos quando aplicável, disponibilidade de Tema e Configurações e ordem de foco sem alvos invisíveis.
+- Exercitar fechamento pelo botão nativo, atalho ou comando normal do compositor e botão Alloy. Para **Encerrar**, confirmar saída limpa. Para **Minimizar para a bandeja**, confirmar interceptação, janela ocultada e retorno por **Abrir** com bandeja funcional. Sem host, verificar encerramento com a preferência preservada. Simular falha de ocultação e perda do host com a janela oculta, garantindo uma janela recuperável. Verificar que **Sair** e o fim normal da sessão encerram de fato e que eventos repetidos não iniciam duas transições.
+- Confirmar persistência da escolha solicitada, reavaliação ao mudar de sessão, exportação/importação para outro ambiente, importação parcial sem o campo e restauração para **Automático**. Registrar versão do SO, compositor, backend, decoração efetiva e qualquer limitação de aplicação. [Política de janelas](ARCHITECTURE.md#decoração-e-controles-de-janela) · [Configuração de Aparência](APP_SETTINGS.md#aparência)
+
+## Renomeação de dispositivos
+
+- Validar Unicode com acentos combinados e emoji, espaços internos, aparo externo, vazio e limites de 64 e 65 grafemas. Testar composição por IME, Enter, Escape, cancelamento ao perder contexto e restauração explícita do original.
+- Usar duas unidades com nomes iguais e IDs distintos. Confirmar atualização sem reinício na grade e na lista, nos títulos, seletores e novas notificações. Verificar ordenação localizada e estável, truncamento acessível, nomes extensos nos dois temas e retorno de foco.
+- Simular falha de commit e revisão concorrente, preservando nome confirmado e rascunho. Reabrir e reconectar usando a identidade estável. Exercitar unidade reconhecida desconectada e identidade ambígua. Assegurar que a operação não chama transportes físicos ou APIs de renomeação do SO.
+- Testar exportação/importação com associação explícita, nomes duplicados, ausência e valor `null`, validação sem gravação parcial e prévia do reset. Verificar que restauração confirmada remove somente a exceção e mantém identidade e metadados. [Contrato de dados](DATA_MODEL.md#nome-de-exibição-do-dispositivo)
+
+## Gates por capacidade física
+
+Registrar por operação e combinação de SKU/revisão/firmware/transporte/modo: fonte de evidência, identidade, pré-condições, leitura original, domínio, comando semântico, readback, observação física quando pertinente, restauração, resultado após reconexão/ciclo de energia quando requerido, falhas e aprovação. Status sugeridos: investigação, leitura validada, escrita reversível validada, persistência validada, liberada para produto. Gates de leitura, escrita e persistência são independentes. Evidência local existente não autoriza ampliar faixas ou modos. Proibição de escrita permanece no backend mesmo se a UI falhar.
+
+| Dispositivo | Testes a concluir antes de liberar |
+| --- | --- |
+| A50 | Volume/mute e mic do sistema por rota correta; balanço Game/Chat e conflitos externos; sidetone e gate; medidor sem captura indevida; alertas ativos vs persistentes; ativação/edição de EQ e gravação SAVE_VALUES com escopo total; estado vazio inequívoco antes de expor Vazio. Ver ASTRO_A50. |
+| VATA PRO | Verificar fingerprint antes de abrir escrita; validar efeito/campo/domínio, direção física, brilho 0/restauração por modo e regiões, persistência por campo, flags de cor e paleta Surmount. Preservar Customizável sem editor. Ver REDRAGON_VATA_PRO e plano de iluminação. |
+| DEX | Suspenso. Não escrever, desenvolver adaptador ou desenhar UI. Retomar plano de investigação de DEVICE_CAPABILITIES quando a unidade chegar. |
+
+No ensaio físico, isolar outros escritores, registrar originais e interromper ao perder identidade, permissão ou leitura confiável. Fazer alteração mínima e reversível, observar, reler e restaurar quando seguro. Gravação persistente exige autorização separada, backup verificável e procedimento de recuperação. Não testar firmware. Preservar evidência histórica sem inventar resultado.
+
+## Desempenho e lançamento
+
+Medir build de desenvolvimento e release no alvo, com Home ociosa, controles ativos, preview visível/oculto, HiDPI e reenumeração. Registrar CPU/GPU/RSS, latência p50/p95, tempo de desenho, FPS efetivo, fila e erros. Baseline e orçamento numérico ficam pendentes de medição. Critérios invariantes: nenhuma animação oculta, nenhuma escrita por quadro, nenhum crescimento contínuo de fila ou memória, interface responsiva ao falhar um serviço. Documentar ambiente e resultados; não aprovar release com capacidade física sem gate ou pendência crítica de segurança. Validar instalação/remoção, regras de acesso mínimas, assets autorizados e licenças antes de distribuição.

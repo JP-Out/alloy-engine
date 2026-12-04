@@ -1,0 +1,19 @@
+// Gerado pelo alloy-core. Use npm run contracts:generate.
+export const CONTRACT_VERSION = 1 as const;
+export type DeviceId = string;
+export type DeviceModel = "astro_a50_gen4_pc_xbox" | "redragon_vata_pro_abnt2";
+export type ConnectionState = "connected" | "disconnected";
+export type CapabilityOrigin = "hardware" | "system" | "alloy";
+export type CapabilityId = "battery" | "lighting_effect";
+export type Availability = "available" | "temporarily_unavailable" | "disconnected";
+export type CapabilityValue = { "kind": "battery_percent", "value": number } | { "kind": "lighting_effect", "value": string };
+export type Capability = { id: CapabilityId, origin: CapabilityOrigin, availability: Availability, canRead: boolean, canWrite: boolean, value: CapabilityValue | null, };
+export type DeviceSnapshot = { id: DeviceId, model: DeviceModel, displayName: string, connection: ConnectionState, generation: number, revision: number, capabilities: Array<Capability>, };
+export type SimulationScenario = "present" | "absent" | "unavailable" | "failure";
+export type InventorySource = "simulation";
+export type InventorySnapshot = { contractVersion: number, source: InventorySource, scenario: SimulationScenario, revision: number, devices: Array<DeviceSnapshot>, };
+export type ErrorCode = "invalid_value" | "stale_revision" | "storage_failure" | "incompatible_schema" | "simulation_failure";
+export type CommandError = { code: ErrorCode, retryable: boolean, };
+export type Theme = "system" | "light" | "dark";
+export type ThemePreference = { theme: Theme, revision: number, };
+export type ThemeUpdate = { theme: Theme, expectedRevision: number, };

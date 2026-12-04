@@ -1,0 +1,11 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main",
+  "description": "Inventário simulado e preferência local de tema na janela principal",
+  "windows": ["main"],
+  "permissions": [
+    "allow-foundation-snapshot",
+    "allow-get-theme-preference",
+    "allow-set-theme-preference"
+  ]
+}

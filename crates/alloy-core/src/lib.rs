@@ -1,0 +1,224 @@
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct DeviceId(String);
+
+impl DeviceId {
+    pub fn from_verified_key(key: &str) -> Option<Self> {
+        let valid = (1..=96).contains(&key.len())
+            && key
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-');
+
+        valid.then(|| Self(key.to_owned()))
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum DeviceModel {
+    AstroA50Gen4PcXbox,
+    RedragonVataProAbnt2,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum ConnectionState {
+    Connected,
+    Disconnected,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum CapabilityOrigin {
+    Hardware,
+    System,
+    Alloy,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum CapabilityId {
+    Battery,
+    LightingEffect,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum Availability {
+    Available,
+    TemporarilyUnavailable,
+    Disconnected,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(tag = "kind", content = "value", rename_all = "snake_case")]
+pub enum CapabilityValue {
+    BatteryPercent(u8),
+    LightingEffect(String),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct Capability {
+    pub id: CapabilityId,
+    pub origin: CapabilityOrigin,
+    pub availability: Availability,
+    pub can_read: bool,
+    pub can_write: bool,
+    pub value: Option<CapabilityValue>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct DeviceSnapshot {
+    pub id: DeviceId,
+    pub model: DeviceModel,
+    pub display_name: String,
+    pub connection: ConnectionState,
+    pub generation: u32,
+    pub revision: u32,
+    pub capabilities: Vec<Capability>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum SimulationScenario {
+    Present,
+    Absent,
+    Unavailable,
+    Failure,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum InventorySource {
+    Simulation,
+}
+
+pub const CONTRACT_VERSION: u16 = 1;
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct InventorySnapshot {
+    pub contract_version: u16,
+    pub source: InventorySource,
+    pub scenario: SimulationScenario,
+    pub revision: u32,
+    pub devices: Vec<DeviceSnapshot>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum ErrorCode {
+    InvalidValue,
+    StaleRevision,
+    StorageFailure,
+    IncompatibleSchema,
+    SimulationFailure,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct CommandError {
+    pub code: ErrorCode,
+    pub retryable: bool,
+}
+
+impl From<ErrorCode> for CommandError {
+    fn from(code: ErrorCode) -> Self {
+        Self {
+            code,
+            retryable: matches!(
+                code,
+                ErrorCode::StaleRevision | ErrorCode::StorageFailure | ErrorCode::SimulationFailure
+            ),
+        }
+    }
+}
+
+pub fn decode_request<T: serde::de::DeserializeOwned>(
+    value: serde_json::Value,
+) -> Result<T, CommandError> {
+    serde_json::from_value(value).map_err(|_| ErrorCode::InvalidValue.into())
+}
+
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum Theme {
+    #[default]
+    System,
+    Light,
+    Dark,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct ThemePreference {
+    pub theme: Theme,
+    pub revision: u32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ThemeUpdate {
+    pub theme: Theme,
+    pub expected_revision: u32,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn verified_keys_are_opaque_printable_identifiers() {
+        let id = DeviceId::from_verified_key("sim-astro-a50-01").unwrap();
+        assert_eq!(serde_json::to_value(id).unwrap(), "sim-astro-a50-01");
+        assert!(DeviceId::from_verified_key("/dev/hidraw3").is_none());
+        assert!(DeviceId::from_verified_key("").is_none());
+    }
+
+    #[test]
+    fn preference_uses_stable_json_and_validates_input() {
+        let update = ThemeUpdate {
+            theme: Theme::Light,
+            expected_revision: 7,
+        };
+        let json = json!({ "theme": "light", "expectedRevision": 7 });
+        assert_eq!(serde_json::to_value(update).unwrap(), json);
+        assert_eq!(decode_request::<ThemeUpdate>(json), Ok(update));
+
+        for invalid in [
+            json!({ "theme": "blue", "expectedRevision": 7 }),
+            json!({ "theme": "dark", "expectedRevision": -1 }),
+            json!({ "theme": "dark", "expectedRevision": 4_294_967_296_u64 }),
+            json!({ "theme": "dark", "expectedRevision": 7, "ignored": true }),
+        ] {
+            assert_eq!(
+                decode_request::<ThemeUpdate>(invalid),
+                Err(ErrorCode::InvalidValue.into())
+            );
+        }
+    }
+
+    #[test]
+    fn snapshot_preserves_an_explicitly_missing_value() {
+        let capability = Capability {
+            id: CapabilityId::Battery,
+            origin: CapabilityOrigin::Hardware,
+            availability: Availability::TemporarilyUnavailable,
+            can_read: false,
+            can_write: false,
+            value: None,
+        };
+        let serialized = serde_json::to_value(capability).unwrap();
+        assert_eq!(serialized["value"], serde_json::Value::Null);
+        assert_eq!(serialized["availability"], "temporarily_unavailable");
+        assert_eq!(serialized["canWrite"], false);
+        assert_eq!(
+            serde_json::to_value(CommandError::from(ErrorCode::IncompatibleSchema)).unwrap(),
+            json!({ "code": "incompatible_schema", "retryable": false }),
+        );
+    }
+}

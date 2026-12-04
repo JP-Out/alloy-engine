@@ -1,0 +1,94 @@
+# Alloy Engine — Arquitetura e contratos de implementação
+
+A Etapa 01 consolida Tauri 2, Rust, React, TypeScript, Vite, Tailwind, shadcn/ui, Lucide, Serde, ts-rs e SQLite via rusqlite. Os contratos previstos para etapas posteriores continuam sujeitos aos gates das especificações.
+
+## Camadas e dependências
+
+| Camada | Responsabilidade |
+| --- | --- |
+| React/TypeScript | Rotas, estado de apresentação, rascunhos, componentes acessíveis, renderer local |
+| Tauri IPC | Comandos semânticos tipados, validação de argumentos e escopo mínimo de permissões |
+| Núcleo Rust | Inventário, identidade, capacidades, snapshots, fila e supervisão de sessões |
+| Adaptadores | Traduzir operações semânticas em HID ou APIs do sistema; validar modelo, revisão, transporte e domínio |
+| Serviços de sessão | PipeWire/WirePlumber, udev, notificações, bandeja, autostart, tema e política de janelas; falhas independentes |
+| SQLite | Preferências, biblioteca local, ordem, migrações e retenção de diagnóstico; nunca autoridade do estado físico |
+
+```text
+crates/alloy-core/         domínio, DTOs e gerador de contratos
+src/                       aplicativo React, componentes, estilos e cliente IPC
+src-tauri/
+  capabilities/            lista de permissões da janela principal
+  migrations/              SQL versionado
+  src/
+    commands.rs            fronteira semântica
+    persistence.rs         conexão SQLite e repositório de preferências
+    platform/              política de decoração e leitura da sessão GTK no Linux
+    simulation.rs          inventário determinístico A50/VATA
+```
+
+`alloy-core` depende de bibliotecas portáveis e pode ser testado separadamente. GTK é uma dependência condicional do shell Linux. Protocolos futuros ficam independentes de transporte e descoberta. Adaptadores de plataforma traduzirão APIs do sistema e capacidades efetivas conforme houver uso. IDs opacos, DTOs, regras de negócio e UI não recebem caminhos `hidraw`, nós de áudio ou APIs do compositor. Windows e macOS exigirão validação própria de WebView, APIs HID, áudio e políticas do desktop.
+
+A janela principal recebe somente `foundation_snapshot`, `get_theme_preference` e `set_theme_preference` por meio do manifesto e da capability `main`. Serde valida os argumentos no backend. O gerador ts-rs exporta DTOs e versão em `src/lib/contracts.ts` e o comando de verificação compara sua saída com o arquivo versionado. A WebView usa CSP para recursos locais e IPC. O desenvolvimento permite a folha de estilo injetada pelo Vite no endereço de loopback.
+
+A persistência inicial abre o diretório local de dados resolvido pelo Tauri em I/O bloqueante isolado. Uma conexão SQLite serializa as operações, ativa chaves estrangeiras e executa a migração com `user_version` em transação. A alteração de tema verifica a revisão antes de gravar e publica o valor após commit. Falha de acesso ou versão incompatível é informada ao renderer. O inventário simulado tem quatro cenários independentes, com revisão interna a cada cenário e origem explícita de simulação.
+
+## Identidade, descoberta e ciclo de vida
+
+1. Enumerar candidatos relevantes na abertura, independentemente da inclusão automática. Filtrar por catálogo, verificar modelo/variante/revisão/interface e fingerprint específico antes de escrita; udev e sysfs fornecem correlação. Não identificar pelo nome USB genérico. A50: distinguir base, fone e rotas de áudio. VATA: exigir fingerprint documentado.
+2. Atribuir chave estável somente se a identidade for comprovável. Caminhos, números de barramento, hidraw e IDs PipeWire são temporários. Identidade ambígua admite leitura segura da conexão corrente quando inequívoca; não aplicar exceções persistentes nem escrever se houver dúvida sobre o alvo.
+3. Atribuir geração monotônica por sessão da conexão; revisar snapshots sempre que estado relevante mudar. Na remoção, reenumeração, perda de permissão ou invalidação após timeout, suspender escrita, invalidar contexto e cancelar intenções pendentes. Reconexão revalida identidade, capacidade e leitura sem reaplicar valores antigos.
+4. Monitorar remoções sempre; inclusão automática conforme APP_SETTINGS. Busca manual reenumera sem duplicar dispositivos; não chamar rotinas de escrita. Fone off não significa base desconectada. Dispositivo sem suporte não recebe adaptador de escrita.
+
+## Contrato IPC proposto
+
+| Operação | Entrada / saída semântica |
+| --- | --- |
+| `inventory.list` / `inventory.refresh` | Inventário filtrável, estado da descoberta e revisão; refresh sem efeito físico |
+| `device.snapshot` | Chave e geração → capacidades, estado e revisão atual |
+| `device.refresh` | Chave e geração, escopo opcional autorizado → releitura |
+| `device.apply` | Chave, geração, revisão esperada, ID da capacidade e valor tipado → resultado correlacionado |
+| `preset.*` | CRUD local, importação/exportação validada; comandos de memória física separados e com consentimento |
+| `settings.get` / `settings.update` | Preferências e revisão; alteração validada e persistida em transação |
+| `settings.import/export/reset` | Prévia e confirmação de escopo; nenhuma escrita física |
+| `diagnostics.list/export` | Registros sanitizados com intervalo e paginação |
+
+Os nomes pontuados são nomes lógicos, não nomes obrigatórios de funções Tauri. Não criar comando genérico que aceite bytes HID, argumentos de shell ou caminhos arbitrários. Descritores de capacidade: ID, origem `hardware | sistema | alloy`, domínio/unidade, transportes, leitura/escrita liberadas independentemente, disponibilidade, evidência e motivo. Snapshot: chave, geração, revisão, timestamp e validade; campo inclui valor confirmado, salvo se legível, condição e erro. Ausência não é zero. Rascunho não altera snapshot. Resultado de operação: `operationId`, geração, revisão, estado `confirmed | rejected | conflict | partial | unknown`, campos verificados e erro sanitizado. ACK de transporte não comprova estado ou persistência. Revisões e IDs serializados sem perda de precisão (string decimal se exceder inteiro seguro JS).
+
+Eventos conceituais: `inventory.changed`, `device.snapshot.changed`, `operation.changed`, `settings.changed`, `session.capabilities.changed`. Envelope contém versão de contrato, identidade quando aplicável, geração, revisão, instante, payload. Para evitar janela de corrida no boot, assinar eventos antes do snapshot, armazenar temporariamente e aplicar somente eventos mais novos; em lacuna/overflow, obter snapshot novamente. Remover listeners ao desmontar. Descartar eventos de geração antiga, inclusive ACK tardio. Não usar eventos de UI para comandar hardware.
+
+## Operações e segurança
+
+Um escritor por unidade; fila limitada e um comando físico em voo. Serializar recursos de áudio que compartilham rota. Validar identidade, capacidade, faixa, modo, geração e revisão antes de enviar. Coalescer apenas intenções compatíveis, preservar última intenção, não cancelar transação física em curso. Sliders atualizam rascunho durante gesto. Limites específicos seguem ASTRO_A50 e REDRAGON_VATA_PRO (180 ms propostos e limite VATA de 500 ms); não generalizar. Timeout não é permissão de retry; releitura e nova intenção explícita. Falha parcial publica valores reais e só restaura alterações próprias com revisão válida. Persistência física nunca implícita na saída, startup, importação ou reconexão. Gravação A50 exige escopo total de SAVE_VALUES confirmado; ver especificação.
+
+Erros mínimos: `unsupported`, `temporarily_unavailable`, `permission_denied`, `unknown`, `invalid_value`, `stale_revision`, `disconnected`, `timeout`, `conflict`, `partial_failure`, `storage_failure`. Incluir operação, recuperabilidade e mensagem localizada; sem dados pessoais ou relatórios brutos. Retornar estado efetivo quando conhecido.
+
+Permissões Linux: executar como usuário comum; regras udev mínimas para interface pertinente e ACL de sessão; instalação explícita, sem `sudo` no renderer, sem chmod global e sem interceptar digitação. Verificar conflito com configuradores externos; se não houver exclusividade segura, bloquear escrita. Não iniciar daemon/serviço externo sem consentimento. Limitar Tauri capabilities ao necessário, CSP restritiva e conteúdo local; links externos pelo mecanismo autorizado; importar JSON como dados e limitar tamanho. Não registrar teclas, áudio bruto, segredos ou tráfego HID por padrão.
+
+## Decoração e controles de janela
+
+Um adaptador de plataforma do núcleo Rust resolve a política por janela a partir da preferência global, do SO, da sessão gráfica e das capacidades confirmadas do backend de janelas. O cabeçalho compartilhado recebe o estado efetivo e apresenta somente os controles personalizados autorizados. Distinguir a preferência solicitada, o perfil da sessão (`tiling`, `convencional` ou `desconhecido`), o responsável efetivo (`sistema`, `compositor` ou `alloy`) e as ações disponíveis. Se o responsável efetivo for incerto, informar essa condição e omitir os controles personalizados.
+
+- Em Linux, combinar evidências do backend da janela, metadados da sessão corrente quando disponíveis e identificadores XDG. Separar `XDG_CURRENT_DESKTOP` por dois-pontos e comparar nomes completos normalizados. Tratar `XDG_SESSION_DESKTOP` e `DESKTOP_SESSION` como indícios adicionais. Usar uma lista curta de sessões verificadas (Hyprland é o primeiro alvo tiling), associada à sessão da própria janela. Variáveis podem estar ausentes, herdadas ou contraditórias, inclusive em sessões aninhadas. Se os sinais disponíveis não sustentarem a classificação, usar **Desconhecido**. Wayland, X11 e XWayland descrevem o transporte e ajudam a escolher a integração. A classificação não pode depender apenas deles. Nenhum fluxo geral depende de `hyprctl` ou de IPC específico do Hyprland.
+- Separar a classificação da sessão da negociação de decoração. Usar o backend nativo do SO e, quando o toolkit expuser evidência suficiente, a decoração efetiva da janela. O compositor pode impor outra política. Um pedido de remoção de decoração, mesmo aceito pela API, não comprova ausência de controles externos. Sem confirmação suficiente, usar a decoração padrão da plataforma e manter os controles personalizados fora do cabeçalho.
+
+| Preferência | Resolução efetiva |
+| --- | --- |
+| Automático | Em tiling reconhecido, delegar ao compositor e ocultar minimizar, maximizar e fechar personalizados. Em sessão convencional, preferir os controles nativos. Usar os do Alloy apenas quando necessários, com ausência de controles nativos confirmada e ações verificadas. Em sessão desconhecida, usar a decoração padrão da plataforma, com os botões personalizados ocultos. |
+| Sempre exibir | Preferir a decoração nativa onde ela puder oferecer controles adequados. Se ela não estiver disponível e a janela puder exibir controles próprios sem sobreposição, mostrar somente as ações verificadas. Se o ambiente impedir a escolha, aplicar o modo seguro e informar a limitação. |
+| Ocultar | Suprimir os controles personalizados. Solicitar a remoção dos controles nativos apenas quando o backend permitir e continuar existindo um meio acessível de gerenciar e fechar a janela. Quando o ambiente exigir decoração nativa, conservá-la e informar a limitação. |
+
+Respeitar as convenções do SO, como posição dos controles no macOS e comportamento nativo de restaurar ou tela cheia. A disponibilidade de cada ação depende das capacidades efetivas da janela. Resolver o estado antes da primeira exibição quando possível. Reavaliar após mudança de preferência ou de capacidade conhecida. Aplicar mudanças a quente somente quando a plataforma mantiver a janela recuperável e sem controles duplicados. Se a alteração exigir recriação, conservar a decoração efetiva e aplicar na próxima inicialização da janela, com aviso sucinto em Aparência. O renderer não configura decorações por rota. [Preferência em Aparência](APP_SETTINGS.md#aparência) · [Padrão visual](DESIGN_SYSTEM.md#controles-de-janela-no-cabeçalho)
+
+**Fechamento.** Encaminhar o pedido normal de fechamento da janela principal, feito pelo compositor, decoração nativa, atalho do sistema ou botão Alloy, ao mesmo fluxo no backend (por exemplo, `WindowEvent::CloseRequested` no Tauri). Em **Encerrar**, seguir a rotina de desligamento do aplicativo uma vez. Em **Minimizar para a bandeja**, interceptar o pedido e ocultar somente com bandeja funcional e caminho de retorno confirmado. Se a bandeja já estiver indisponível, seguir o fallback de encerramento. Se a operação de ocultar falhar, manter a janela acessível e indicar a falha. Se o host desaparecer enquanto a janela estiver oculta, recuperar a janela. A ação explícita **Sair** e a finalização solicitada pela sessão do SO encerram de fato. Uma terminação forçada pode impedir a aplicação da política. Minimizar normalmente é uma ação de janela separada. [Evento de fechamento do Tauri](https://docs.rs/tauri/latest/tauri/enum.WindowEvent.html#variant.CloseRequested) · [XDG Desktop Entry](https://specifications.freedesktop.org/desktop-entry/latest-single/) · [Negociação xdg-decoration](https://wayland.app/protocols/xdg-decoration-unstable-v1)
+
+### Implementação da fundação
+
+A janela nasce invisível e solicita decoração de acordo com a política Automático antes de ser apresentada. O Linux combina o backend GTK efetivo com os identificadores XDG da sessão. Hyprland reconhecido em GTK Wayland delega o gerenciamento ao compositor. Sessões convencionais, contraditórias ou desconhecidas conservam a decoração padrão. A fundação não expõe comandos de janela à WebView. O compositor pode impor sua própria decoração e o Tauri não fornece, por essa chamada, confirmação dos controles externos efetivos.
+
+Sempre exibir e Ocultar existem na política interna testável. A fundação ainda não grava essa preferência nem oferece o seletor. O fechamento normal encerra a janela principal. Bandeja e interceptação para ocultação pertencem à integração de sessão futura.
+
+## Ciclo de vida e observabilidade
+
+Instância única; restauração de rota somente válida. Encerrar interrompe observadores, impede novas intenções, cancela fila pendente, aguarda bounded shutdown de transação em voo e conclui transações locais; estado físico desconhecido exige releitura na próxima abertura. Bandeja mantém processo apenas se política efetiva e host funcional; recuperar janela se indisponível. Monitorar bateria conforme APP_SETTINGS, não iniciar trabalho visual oculto. Prévia RGB sem IPC por quadro; consultar estado somente por evento/sondagem limitada com backoff, intervalos por adaptador após medição. Não criar loop de polling agressivo comum a todos.
+
+Métricas propostas para bancada: latência de operação/readback, duração p50/p95, taxa de erros, fila máxima, CPU/GPU/memória, wakeups e FPS efetivos. Não afirmar metas numéricas antes de baseline no ambiente alvo. Registrar perfil de execução, build e condições. Ver [TESTING.md](TESTING.md).

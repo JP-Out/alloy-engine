@@ -1,0 +1,112 @@
+use alloy_core::{
+    Availability, CONTRACT_VERSION, Capability, CapabilityId, CapabilityOrigin, CapabilityValue,
+    CommandError, ConnectionState, DeviceId, DeviceModel, DeviceSnapshot, ErrorCode,
+    InventorySnapshot, InventorySource, SimulationScenario,
+};
+
+pub fn snapshot(scenario: SimulationScenario) -> Result<InventorySnapshot, CommandError> {
+    use SimulationScenario::*;
+
+    let devices = match scenario {
+        Present => vec![astro(true), redragon(true)],
+        Absent => vec![],
+        Unavailable => vec![astro(false), redragon(false)],
+        Failure => return Err(ErrorCode::SimulationFailure.into()),
+    };
+
+    Ok(InventorySnapshot {
+        contract_version: CONTRACT_VERSION,
+        source: InventorySource::Simulation,
+        scenario,
+        revision: 1,
+        devices,
+    })
+}
+
+fn astro(telemetry_available: bool) -> DeviceSnapshot {
+    DeviceSnapshot {
+        id: DeviceId::from_verified_key("sim-astro-a50-01").expect("chave conhecida da fixture"),
+        model: DeviceModel::AstroA50Gen4PcXbox,
+        display_name: "ASTRO A50 Wireless Gen 4 PC/Xbox".into(),
+        connection: ConnectionState::Connected,
+        generation: 1,
+        revision: 1,
+        capabilities: vec![Capability {
+            id: CapabilityId::Battery,
+            origin: CapabilityOrigin::Hardware,
+            availability: if telemetry_available {
+                Availability::Available
+            } else {
+                Availability::TemporarilyUnavailable
+            },
+            can_read: telemetry_available,
+            can_write: false,
+            value: telemetry_available.then_some(CapabilityValue::BatteryPercent(76)),
+        }],
+    }
+}
+
+fn redragon(connected: bool) -> DeviceSnapshot {
+    DeviceSnapshot {
+        id: DeviceId::from_verified_key("sim-vata-pro-01").expect("chave conhecida da fixture"),
+        model: DeviceModel::RedragonVataProAbnt2,
+        display_name: "Redragon VATA PRO K580RGB-PRO ABNT2".into(),
+        connection: if connected {
+            ConnectionState::Connected
+        } else {
+            ConnectionState::Disconnected
+        },
+        generation: 1,
+        revision: 1,
+        capabilities: vec![Capability {
+            id: CapabilityId::LightingEffect,
+            origin: CapabilityOrigin::Hardware,
+            availability: if connected {
+                Availability::Available
+            } else {
+                Availability::Disconnected
+            },
+            can_read: connected,
+            can_write: false,
+            value: connected.then(|| CapabilityValue::LightingEffect("Spectrum".into())),
+        }],
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn scenarios_keep_identity_and_separate_disconnection_from_unavailability() {
+        let present = snapshot(SimulationScenario::Present).unwrap();
+        let unavailable = snapshot(SimulationScenario::Unavailable).unwrap();
+        assert_eq!(present.devices[0].id, unavailable.devices[0].id);
+        assert_eq!(present.devices[1].id, unavailable.devices[1].id);
+        assert_eq!(
+            unavailable.devices[0].connection,
+            ConnectionState::Connected
+        );
+        assert_eq!(
+            unavailable.devices[0].capabilities[0].availability,
+            Availability::TemporarilyUnavailable
+        );
+        assert_eq!(
+            unavailable.devices[1].connection,
+            ConnectionState::Disconnected
+        );
+        assert!(
+            unavailable
+                .devices
+                .iter()
+                .flat_map(|d| &d.capabilities)
+                .all(|c| c.value.is_none() && !c.can_read && !c.can_write)
+        );
+        assert!(
+            snapshot(SimulationScenario::Absent)
+                .unwrap()
+                .devices
+                .is_empty()
+        );
+    }
+}

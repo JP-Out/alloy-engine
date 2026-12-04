@@ -1,0 +1,48 @@
+use alloy_core::{
+    Availability, CONTRACT_VERSION, Capability, CapabilityId, CapabilityOrigin, CapabilityValue,
+    CommandError, ConnectionState, DeviceId, DeviceModel, DeviceSnapshot, ErrorCode,
+    InventorySnapshot, InventorySource, SimulationScenario, Theme, ThemePreference, ThemeUpdate,
+};
+use std::{fmt::Write, fs, path::Path};
+use ts_rs::{Config, TS};
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let mut output = format!(
+        "// Gerado pelo alloy-core. Use npm run contracts:generate.\nexport const CONTRACT_VERSION = {CONTRACT_VERSION} as const;\n"
+    );
+
+    let config = Config::default();
+    for declaration in [
+        DeviceId::decl(&config),
+        DeviceModel::decl(&config),
+        ConnectionState::decl(&config),
+        CapabilityOrigin::decl(&config),
+        CapabilityId::decl(&config),
+        Availability::decl(&config),
+        CapabilityValue::decl(&config),
+        Capability::decl(&config),
+        DeviceSnapshot::decl(&config),
+        SimulationScenario::decl(&config),
+        InventorySource::decl(&config),
+        InventorySnapshot::decl(&config),
+        ErrorCode::decl(&config),
+        CommandError::decl(&config),
+        Theme::decl(&config),
+        ThemePreference::decl(&config),
+        ThemeUpdate::decl(&config),
+    ] {
+        writeln!(output, "export {declaration}")?;
+    }
+
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/lib/contracts.ts");
+    match std::env::args().nth(1).as_deref() {
+        Some("--write") => fs::write(path, output)?,
+        Some("--check") => {
+            if fs::read_to_string(path)?.replace("\r\n", "\n") != output {
+                return Err("Contratos desatualizados. Execute npm run contracts:generate.".into());
+            }
+        }
+        _ => return Err("Use --write ou --check.".into()),
+    }
+    Ok(())
+}

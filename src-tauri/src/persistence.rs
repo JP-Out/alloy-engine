@@ -1,0 +1,240 @@
+use std::{fs, path::Path, time::Duration};
+
+use alloy_core::{CommandError, ErrorCode, Theme, ThemePreference, ThemeUpdate};
+use rusqlite::{Connection, TransactionBehavior};
+
+const SCHEMA_VERSION: u32 = 1;
+const DATABASE_NAME: &str = "preferences.sqlite3";
+const INITIAL_SCHEMA: &str = include_str!("../migrations/001_initial.sql");
+
+pub struct PreferenceStore(Connection);
+
+impl PreferenceStore {
+    pub fn open(data_dir: &Path) -> Result<Self, CommandError> {
+        fs::create_dir_all(data_dir).map_err(|_| ErrorCode::StorageFailure)?;
+        let mut connection =
+            Connection::open(data_dir.join(DATABASE_NAME)).map_err(storage_error)?;
+        connection
+            .busy_timeout(Duration::from_secs(2))
+            .map_err(storage_error)?;
+        connection
+            .pragma_update(None, "foreign_keys", "ON")
+            .map_err(storage_error)?;
+        migrate(&mut connection, INITIAL_SCHEMA)?;
+        Ok(Self(connection))
+    }
+
+    pub fn get_theme(&self) -> Result<ThemePreference, CommandError> {
+        read_theme(&self.0)
+    }
+
+    pub fn set_theme(&mut self, update: ThemeUpdate) -> Result<ThemePreference, CommandError> {
+        let transaction = self
+            .0
+            .transaction_with_behavior(TransactionBehavior::Immediate)
+            .map_err(storage_error)?;
+        let current = read_theme(&transaction)?;
+        if current.revision != update.expected_revision {
+            return Err(ErrorCode::StaleRevision.into());
+        }
+
+        if current.theme == update.theme {
+            return Ok(current);
+        }
+
+        let revision = current
+            .revision
+            .checked_add(1)
+            .ok_or(ErrorCode::StorageFailure)?;
+        let changed = transaction
+            .execute(
+                "UPDATE app_preferences SET theme = ?1, revision = ?2 WHERE singleton = 1",
+                (theme_key(update.theme), revision),
+            )
+            .map_err(storage_error)?;
+        if changed != 1 {
+            return Err(ErrorCode::StorageFailure.into());
+        }
+
+        transaction.commit().map_err(storage_error)?;
+        Ok(ThemePreference {
+            theme: update.theme,
+            revision,
+        })
+    }
+}
+
+fn migrate(connection: &mut Connection, initial_schema: &str) -> Result<(), CommandError> {
+    let transaction = connection
+        .transaction_with_behavior(TransactionBehavior::Immediate)
+        .map_err(storage_error)?;
+    let version: u32 = transaction
+        .pragma_query_value(None, "user_version", |row| row.get(0))
+        .map_err(storage_error)?;
+    match version {
+        0 => {
+            transaction
+                .execute_batch(initial_schema)
+                .map_err(storage_error)?;
+            transaction
+                .pragma_update(None, "user_version", SCHEMA_VERSION)
+                .map_err(storage_error)?;
+        }
+        SCHEMA_VERSION => {}
+        _ => return Err(ErrorCode::IncompatibleSchema.into()),
+    }
+    transaction.commit().map_err(storage_error)
+}
+
+fn read_theme(connection: &Connection) -> Result<ThemePreference, CommandError> {
+    let (key, revision): (String, u32) = connection
+        .query_row(
+            "SELECT theme, revision FROM app_preferences WHERE singleton = 1",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .map_err(storage_error)?;
+
+    let theme = match key.as_str() {
+        "system" => Theme::System,
+        "light" => Theme::Light,
+        "dark" => Theme::Dark,
+        _ => return Err(ErrorCode::StorageFailure.into()),
+    };
+    Ok(ThemePreference { theme, revision })
+}
+
+fn theme_key(theme: Theme) -> &'static str {
+    match theme {
+        Theme::System => "system",
+        Theme::Light => "light",
+        Theme::Dark => "dark",
+    }
+}
+
+fn storage_error(_: rusqlite::Error) -> CommandError {
+    ErrorCode::StorageFailure.into()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn creates_initial_schema_enforces_constraints_and_reopens_preference() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut store = PreferenceStore::open(directory.path()).unwrap();
+        assert_eq!(
+            store.get_theme().unwrap(),
+            ThemePreference {
+                theme: Theme::System,
+                revision: 0
+            }
+        );
+        assert_eq!(
+            store
+                .0
+                .pragma_query_value(None, "foreign_keys", |row| row.get::<_, i64>(0))
+                .unwrap(),
+            1
+        );
+        assert_eq!(
+            store
+                .0
+                .pragma_query_value(None, "user_version", |row| row.get::<_, u32>(0))
+                .unwrap(),
+            SCHEMA_VERSION
+        );
+        assert!(
+            store
+                .0
+                .execute("UPDATE app_preferences SET theme = 'invalid'", [])
+                .is_err()
+        );
+
+        let saved = store
+            .set_theme(ThemeUpdate {
+                theme: Theme::Light,
+                expected_revision: 0,
+            })
+            .unwrap();
+        drop(store);
+        assert_eq!(
+            PreferenceStore::open(directory.path())
+                .unwrap()
+                .get_theme()
+                .unwrap(),
+            saved
+        );
+        assert_eq!(
+            saved,
+            ThemePreference {
+                theme: Theme::Light,
+                revision: 1
+            }
+        );
+    }
+
+    #[test]
+    fn rejects_a_stale_writer_across_database_connections() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut first = PreferenceStore::open(directory.path()).unwrap();
+        let mut second = PreferenceStore::open(directory.path()).unwrap();
+        let committed = first
+            .set_theme(ThemeUpdate {
+                theme: Theme::Light,
+                expected_revision: 0,
+            })
+            .unwrap();
+
+        assert_eq!(
+            second.set_theme(ThemeUpdate {
+                theme: Theme::Dark,
+                expected_revision: 0
+            }),
+            Err(ErrorCode::StaleRevision.into())
+        );
+        assert_eq!(
+            second.set_theme(ThemeUpdate {
+                theme: Theme::Light,
+                expected_revision: 1
+            }),
+            Ok(committed)
+        );
+    }
+
+    #[test]
+    fn keeps_a_newer_database_intact() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join(DATABASE_NAME);
+        let connection = Connection::open(&path).unwrap();
+        connection.execute_batch("CREATE TABLE kept(value INTEGER); INSERT INTO kept VALUES (42); PRAGMA user_version=9;").unwrap();
+        drop(connection);
+
+        let before = fs::read(&path).unwrap();
+        assert_eq!(
+            PreferenceStore::open(directory.path()).err(),
+            Some(ErrorCode::IncompatibleSchema.into())
+        );
+        assert_eq!(fs::read(&path).unwrap(), before);
+    }
+
+    #[test]
+    fn rolls_back_failed_initial_migration() {
+        let mut connection = Connection::open_in_memory().unwrap();
+        assert_eq!(
+            migrate(
+                &mut connection,
+                "CREATE TABLE temporary_schema(x); INSERT INTO missing VALUES (1);"
+            ),
+            Err(ErrorCode::StorageFailure.into()),
+        );
+        assert_eq!(
+            connection
+                .pragma_query_value(None, "user_version", |row| row.get::<_, u32>(0))
+                .unwrap(),
+            0
+        );
+        assert!(!connection.table_exists(None, "temporary_schema").unwrap());
+    }
+}

@@ -1,0 +1,80 @@
+# Alloy Engine
+
+Aplicativo desktop para centralizar a identificação, a leitura e os ajustes de periféricos, com suporte declarado por modelo, revisão e transporte. Primeiro alvo: Arch Linux/Hyprland. Stack escolhida: Tauri 2, Rust, React/TypeScript, Tailwind/shadcn, Lucide e SQLite. A Etapa 01 adiciona uma fundação desktop com inventário simulado e persistência local de tema. A prova de integração abre pelo shell do aplicativo.
+
+## Escopo corrente
+
+Home (grade/lista), configurações globais, ASTRO A50 Gen 4 PC/Xbox e Redragon VATA PRO K580RGB-PRO ABNT2. Identidade visual 03B. Priorizar integração simulada e leitura; habilitar escrita somente por gate de evidência. **Logitech G PRO X SUPERLIGHT 2 DEX: pesquisa preservada, interface e implementação suspensas até investigação da unidade física.** Sem perfis globais, atualização de firmware, macros ou serviços em segundo plano independentes neste MVP.
+
+## Desenvolvimento local
+
+No Arch Linux, os pacotes de sistema usados são `rustup`, `nodejs`, `npm`, `base-devel`, `pkgconf`, `webkit2gtk-4.1`, `gtk3` e `sqlite`. Instale somente os pacotes ausentes com aprovação para a transação local. O arquivo `rust-toolchain.toml` fixa Rust, rustfmt e Clippy. `package.json` registra a versão de Node/npm e as dependências diretas. A resolução transitiva fica em `Cargo.lock` e `package-lock.json`. Use a ferramenta de pacotes da distribuição para as dependências nativas e execute os comandos do aplicativo como usuário comum. [Pré-requisitos do Tauri](https://v2.tauri.app/start/prerequisites/)
+
+```sh
+rustup toolchain install 1.100.1 --profile minimal --component rustfmt --component clippy
+npm ci
+npm run tauri dev
+```
+
+Conjunto validado no Arch x86_64 com Hyprland 0.57.2:
+
+| Camada | Versões |
+| --- | --- |
+| Toolchain | Rust e Cargo 1.100.1, Node.js 26.13.1, npm 12.2.0 |
+| Desktop | Tauri, API JS e CLI 2.13.0, WRY 0.58.2, GTK crate 0.19.0, WebKitGTK 2.54.3 |
+| Interface | React 19.3.1, TypeScript 6.0.3, Vite 8.4.1, Tailwind 4.3.5, Lucide 1.87.0, Bai Jamjuree via Fontsource 5.3.0 |
+| Contratos e dados | Serde 1.0.229, ts-rs 12.0.1, rusqlite 0.43.0, SQLite do sistema 3.54.1 |
+
+Nesta máquina, o navegador nativo foi instalado com o rustup e suas dependências de sistema. O pacote WebKitGTK veio do Arch Linux Archive, com a assinatura verificada e instalação pelo Pacman usando o banco local. Nenhuma atualização geral foi aplicada.
+
+Para gerar e executar o binário local de release no Linux:
+
+```sh
+npm run tauri build -- --no-bundle
+./target/release/alloy-engine
+```
+
+No primeiro `tauri dev`, a CLI 2.13 pode baixar um auxiliar GStreamer para o cache de ferramentas, com validação de hash feita pela própria CLI. A fundação usa a WebView local e mantém o protocolo de arquivos Tauri desativado.
+
+O Vite de desenvolvimento escuta em `127.0.0.1:1420` e pode ser recarregado manualmente. A WebView de release usa os arquivos locais empacotados. Em Linux, a preferência de tema é gravada em `preferences.sqlite3` no diretório de dados local de `com.alloyengine.desktop` resolvido pelo Tauri. Use um diretório `XDG_DATA_HOME` descartável para ensaios de persistência sem afetar o perfil usual.
+
+```sh
+cargo fmt --all -- --check
+cargo test --locked -p alloy-core
+cargo test --locked --workspace
+cargo clippy --locked --workspace --all-targets -- -D warnings
+npm run contracts:check
+npm run typecheck
+npm run lint
+npm run format:check
+npm run build
+```
+
+Alterações nos DTOs do núcleo pedem `npm run contracts:generate` e revisão do TypeScript gerado. O núcleo pode ser testado sem GTK, WebKitGTK ou hardware. Consulte [PROGRESS.md](PROGRESS.md) para continuidade.
+
+## Ordem de leitura
+
+| Documento | Fonte de verdade |
+| --- | --- |
+| [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) | Escopo, fases e condições de entrega |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Camadas, contratos, concorrência e segurança |
+| [DATA_MODEL.md](DATA_MODEL.md) | Persistência local, migração e portabilidade |
+| [DEVICE_CAPABILITIES.md](DEVICE_CAPABILITIES.md) | Evidência de leitura, escrita, persistência e restrições |
+| [HOME_SPEC.md](HOME_SPEC.md) | Inventário, navegação e estados Home |
+| [DEVICE_UI_SPEC.md](DEVICE_UI_SPEC.md) | Regras comuns dos dispositivos |
+| [APP_SETTINGS.md](APP_SETTINGS.md) | Preferências, comportamento da janela e notificações |
+| [ASTRO_A50.md](ASTRO_A50.md) | Contratos específicos do headset |
+| [REDRAGON_VATA_PRO.md](REDRAGON_VATA_PRO.md) | Contratos específicos do teclado |
+| [RGB_EFFECT_PREVIEW.md](RGB_EFFECT_PREVIEW.md) | Renderer e simulação RGB |
+| [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) | Identidade, componentes e estados |
+| [TESTING.md](TESTING.md) | Testes, gates e critérios de aceite |
+| [DOCUMENTATION_REVIEW.md](DOCUMENTATION_REVIEW.md) | Registro de revisão e lacunas |
+
+Notion do projeto (referência interna) · Figma (referência interna)
+
+## Regras de manutenção
+
+- Decisões aprovadas de produto regem o comportamento; evidência técnica limita a liberação real. Um protótipo não comprova suporte de hardware. Se houver conflito, bloquear escrita e registrar divergência até resolvê-la; especificações particulares complementam as regras comuns.
+- Contratos novos neste pacote são propostas de engenharia para validação no início da implementação, não resultados de bancada. Registrar alterações de contrato e atualizar links e testes correspondentes.
+- `diagnosticos/` contém scripts e evidências; `experimentos/` conserva exploração histórica; `backup_design.fig` é um retrato, não a versão atual do Figma. Não executar scripts automaticamente. Recursos privados do configurador e capturas ficam fora de builds e repositórios públicos. Não copiar binários ou assets de terceiros sem autorização.
+- Não presumir licença do projeto, versões das dependências ou estratégia de distribuição. Formalizar antes de publicar. Fixar lockfiles quando existir código e verificar licenças transitivas.

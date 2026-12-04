@@ -1,0 +1,94 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: dark;
+  --alloy-background: #101113;
+  --alloy-surface: #212225;
+  --alloy-text: #ffffff;
+  --alloy-muted: #aaaaaa;
+  --alloy-outline: rgb(255 255 255 / 10%);
+  --alloy-blue: #1196ff;
+  --alloy-accent: #1196ff;
+  --alloy-hover: rgb(255 255 255 / 9%);
+  --alloy-pressed: rgb(255 255 255 / 16%);
+  --alloy-selected: rgb(17 150 255 / 16%);
+  --alloy-error: #ff7183;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --alloy-background: #f0f0f0;
+  --alloy-surface: #ffffff;
+  --alloy-text: rgb(0 0 0 / 90%);
+  --alloy-muted: #595959;
+  --alloy-outline: rgb(34 36 37 / 10%);
+  --alloy-accent: #006bb8;
+  --alloy-hover: rgb(34 36 37 / 8%);
+  --alloy-pressed: rgb(34 36 37 / 14%);
+  --alloy-selected: rgb(17 150 255 / 12%);
+  --alloy-error: #b3263e;
+}
+
+@theme inline {
+  --font-sans: "Bai Jamjuree", system-ui, sans-serif;
+  --color-background: var(--alloy-background);
+  --color-surface: var(--alloy-surface);
+  --color-foreground: var(--alloy-text);
+  --color-muted: var(--alloy-muted);
+  --color-outline: var(--alloy-outline);
+  --color-brand-blue: var(--alloy-blue);
+  --color-error: var(--alloy-error);
+  --radius-control: 8px;
+  --radius-card: 12px;
+  --text-brand: 24px;
+  --text-brand--line-height: 32px;
+  --text-view: 28px;
+  --text-view--line-height: 36px;
+  --text-section: 22px;
+  --text-section--line-height: 30px;
+  --text-device: 18px;
+  --text-device--line-height: 24px;
+}
+
+html {
+  background: var(--alloy-background);
+  color: var(--alloy-text);
+}
+
+.alloy-button {
+  cursor: pointer;
+}
+
+.alloy-button[aria-pressed="true"],
+.alloy-button[data-state="open"] {
+  background: var(--alloy-selected);
+  border-color: var(--alloy-accent);
+}
+
+.alloy-button:hover:not(:disabled) {
+  background: var(--alloy-hover);
+}
+
+.alloy-button[aria-pressed="true"]:hover:not(:disabled),
+.alloy-button[data-state="open"]:hover:not(:disabled) {
+  background: var(--alloy-selected);
+  color: var(--alloy-accent);
+}
+
+.alloy-button:active:not(:disabled) {
+  background: var(--alloy-pressed);
+}
+
+.alloy-button:focus-visible {
+  outline: 2px solid var(--alloy-accent);
+  outline-offset: 2px;
+}
+
+.alloy-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.alloy-popover {
+  box-shadow: 0 8px 24px rgb(0 0 0 / 20%);
+}
