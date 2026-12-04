@@ -1,0 +1,89 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  rust-core:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check Rust formatting
+        run: cargo fmt --all -- --check
+      - name: Test the isolated core
+        run: cargo test --locked -p alloy-core
+      - name: Check generated contracts
+        run: cargo run --quiet --locked -p alloy-core --bin export_contracts -- --check
+
+  frontend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: package.json
+          cache: npm
+      - name: Install frontend dependencies
+        run: |
+          version=$(node -p 'require("./package.json").packageManager.split("@")[1]')
+          if [ "$(npm --version)" != "$version" ]; then
+            npm install --global "npm@$version"
+          fi
+          npm ci
+      - name: Check frontend formatting
+        run: npm run format:check
+      - name: Run ESLint
+        run: npm run lint
+      - name: Check TypeScript types
+        run: npm run typecheck
+      - name: Run frontend tests
+        run: npm test
+      - name: Build web assets
+        run: npm run build
+
+  desktop-linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_TEST_DEBUG: "0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: package.json
+          cache: npm
+      - name: Install Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev \
+            libssl-dev libdbus-1-dev libsqlite3-dev libxdo-dev librsvg2-dev \
+            libayatana-appindicator3-dev
+      - name: Install frontend dependencies
+        run: |
+          version=$(node -p 'require("./package.json").packageManager.split("@")[1]')
+          if [ "$(npm --version)" != "$version" ]; then
+            npm install --global "npm@$version"
+          fi
+          npm ci
+      - name: Run Clippy on the workspace
+        run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - name: Test the Rust workspace
+        run: cargo test --locked --workspace
+      - name: Build the Tauri release binary
+        run: npm run tauri build -- --ci --no-bundle -- --locked

@@ -55,6 +55,14 @@ O perfil de demonstração abre com os dois dispositivos. Em um ensaio com perfi
 
 Alterações nos DTOs do núcleo pedem `npm run contracts:generate` e revisão do TypeScript gerado. O núcleo pode ser testado sem GTK, WebKitGTK ou hardware. Consulte [PROGRESS.md](PROGRESS.md) para continuidade.
 
+## Fluxo de desenvolvimento
+
+1. Após a integração e a autorização da etapa anterior, atualize sua `main` com `git pull --ff-only` e crie uma branch com nome semântico, como `feat/etapa-03-configuracoes`, `fix/descricao-do-defeito` ou `chore/github-ci`. Use commits que descrevam a alteração, por exemplo `Corrige a restauração da visualização da Home`.
+2. Abra um PR contra `main` quando a entrega estiver revisável. Preencha o [template](.github/pull_request_template.md) com resultados reais, critérios de aceite, limitações e capturas quando pertinentes. Envie os ajustes de revisão na própria branch.
+3. Faça merge manual pelo PR após `rust-core`, `frontend` e `desktop-linux` passarem e a revisão independente estar registrada. Se o plano oferecer proteção para repositórios privados, exija o PR e os três checks, sem configurar um quórum obrigatório de revisores. Caso contrário, aplique os mesmos requisitos como política manual e preserve `main` de pushes diretos. Deixe a próxima etapa pendente de autorização após o merge.
+
+O [workflow do GitHub Actions](.github/workflows/ci.yml) executa em Ubuntu 24.04, em PRs para `main` e pushes decorrentes da integração. Verifica formatação Rust e do frontend, Clippy, testes de núcleo, workspace e frontend, ESLint, tipos TypeScript, contratos gerados e builds de frontend e desktop Linux. Os testes usam simulação e persistência de teste. O build desktop gera um binário de release sem empacotamento ou execução. As evidências de uso real do WebKitGTK, do Hyprland, dos temas e de responsividade são obtidas no Arch Linux e registradas no PR. Validações de hardware seguem os gates de [TESTING.md](TESTING.md) em bancada autorizada.
+
 ## Ordem de leitura
 
 | Documento | Fonte de verdade |
@@ -79,5 +87,5 @@ Notion do projeto (referência interna) · Figma (referência interna)
 
 - Decisões aprovadas de produto regem o comportamento; evidência técnica limita a liberação real. Um protótipo não comprova suporte de hardware. Se houver conflito, bloquear escrita e registrar divergência até resolvê-la; especificações particulares complementam as regras comuns.
 - Contratos novos neste pacote são propostas de engenharia para validação no início da implementação, não resultados de bancada. Registrar alterações de contrato e atualizar links e testes correspondentes.
-- `diagnosticos/` contém scripts e evidências; `experimentos/` conserva exploração histórica; `backup_design.fig` é um retrato, não a versão atual do Figma. Não executar scripts automaticamente. Recursos privados do configurador e capturas ficam fora de builds e repositórios públicos. Não copiar binários ou assets de terceiros sem autorização.
+- `diagnosticos/` contém scripts e evidências; `experimentos/` conserva exploração histórica; `backup_design.fig` é um retrato, não a versão atual do Figma. Não executar scripts automaticamente. Recursos privados do configurador, capturas, credenciais e dados locais ficam fora do Git e de builds. Não copiar binários ou assets de terceiros sem autorização.
 - Não presumir licença do projeto, versões das dependências ou estratégia de distribuição. Formalizar antes de publicar. Fixar lockfiles quando existir código e verificar licenças transitivas.
