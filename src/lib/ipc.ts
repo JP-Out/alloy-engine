@@ -34,23 +34,28 @@ export function watchInventory(
   onChange: (snapshot: InventorySnapshot) => void,
   onError: (reason: unknown) => void,
 ) {
-  const changes = new Channel<InventorySnapshot>((snapshot) => {
-    try {
-      onChange(verifyInventory(snapshot));
-    } catch (reason) {
-      onError(reason);
-    }
-  });
-  const ready = invoke<InventorySnapshot>("watch_inventory", { changes }).then(
-    verifyInventory,
-  );
+  let changes: Channel<InventorySnapshot> | undefined;
+  const ready = (async () => {
+    changes = new Channel<InventorySnapshot>((snapshot) => {
+      try {
+        onChange(verifyInventory(snapshot));
+      } catch (reason) {
+        onError(reason);
+      }
+    });
+    return verifyInventory(
+      await invoke<InventorySnapshot>("watch_inventory", { changes }),
+    );
+  })();
   return {
     ready,
     close() {
+      if (!changes) return;
       changes.onmessage = () => {};
+      const { id } = changes;
       void ready
         .catch(() => {})
-        .then(() => invoke("unwatch_inventory", { id: changes.id }))
+        .then(() => invoke("unwatch_inventory", { id }))
         .catch(() => {});
     },
   };
