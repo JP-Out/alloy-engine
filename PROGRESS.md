@@ -22,6 +22,7 @@
 - Inventário real padrão em Linux, com catálogo passivo, supervisão udev e Home no IPC v3. Cenários simulados mantidos em modo explícito.
 - Bancada confirmou A50 e VATA, ambos com acesso negado ao hidraw, e Game, Chat e microfone no grafo PipeWire da base A50. Sem serial USB, as identidades reais ficam restritas à sessão. Telemetria HID e ajustes de áudio seguem bloqueados.
 - A revisão do PR #3 separou a geração HID da conexão USB, protegeu o vínculo PipeWire contra reutilização de índices e acrescentou recuperação conservadora após falha de monitor.
+- A segunda revisão do PR #3 acrescentou recuperação do primeiro vínculo de áudio com evidência parcial verificável, inclusive quando um nó aparece antes de seu cartão.
 - Verificações e limites da etapa em [TESTING.md](TESTING.md#integração-linux--etapa-04). Os controles de áudio e do headset dependem da Etapa 05 e de autorização própria.
 
 Comandos e resultados de validação em [README.md](README.md) e [TESTING.md](TESTING.md).

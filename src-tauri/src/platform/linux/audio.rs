@@ -167,19 +167,14 @@ fn bind(
     match global.type_ {
         ObjectType::Device if props.get("media.class") == Some("Audio/Device") => {
             let proxy = Rc::new(registry.bind::<pw::device::Device, _>(global).ok()?);
-            let weak_proxy = Rc::downgrade(&proxy);
-            let weak_route_proxy = weak_proxy.clone();
+            let weak_route_proxy = Rc::downgrade(&proxy);
             let listener = proxy
                 .add_listener_local()
                 .info({
                     let graph = graph.clone();
                     move |info| {
                         let Some(props) = info.props() else { return };
-                        if graph.borrow_mut().update_card(id, card(props))
-                            && let Some(proxy) = weak_proxy.upgrade()
-                        {
-                            proxy.subscribe_params(&[ParamType::Profile, ParamType::Route]);
-                        }
+                        graph.borrow_mut().update_card(id, card(props));
                     }
                 })
                 .param(move |_, kind, index, _, pod| {
@@ -316,8 +311,15 @@ fn observe(
                 if let Some(registry) = registry.upgrade()
                     && let Some(proxy) = bind(&registry, global, &graph)
                 {
-                    if global.type_ == ObjectType::Device {
-                        graph.borrow_mut().register_card(global.id);
+                    match global.type_ {
+                        ObjectType::Device => graph.borrow_mut().register_card(global.id),
+                        ObjectType::Node => {
+                            graph.borrow_mut().register_node(global.id);
+                            if let Some(props) = global.props {
+                                graph.borrow_mut().update_node(global.id, endpoint(props));
+                            }
+                        }
+                        _ => {}
                     }
                     proxies.borrow_mut().insert(global.id, proxy);
                 }
@@ -335,10 +337,20 @@ fn observe(
 
     let handshake_deadline = Instant::now() + Duration::from_secs(3);
     let loop_ = mainloop.loop_();
+    let mut initial_registry = true;
     while !stop.load(Ordering::Acquire) && error.get().is_none() {
         if ready.get() {
+            if std::mem::take(&mut initial_registry) {
+                graph.borrow_mut().finish_initial_registry();
+            }
             let connections = targets.0.lock().unwrap().connections.clone();
             let (state, needs_recheck) = graph.borrow_mut().current_snapshot(&connections);
+            let subscriptions = graph.borrow_mut().take_route_subscriptions();
+            for id in subscriptions {
+                if let Some(Proxy::Device { _proxy: proxy, .. }) = proxies.borrow().get(&id) {
+                    proxy.subscribe_params(&[ParamType::Profile, ParamType::Route]);
+                }
+            }
             targets.0.lock().unwrap().needs_recheck = needs_recheck;
             shared.lock().unwrap().audio_update(state);
         }
