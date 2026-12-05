@@ -144,3 +144,34 @@ No ensaio físico, isolar outros escritores, registrar originais e interromper a
 ## Desempenho e lançamento
 
 Medir build de desenvolvimento e release no alvo, com Home ociosa, controles ativos, preview visível/oculto, HiDPI e reenumeração. Registrar CPU/GPU/RSS, latência p50/p95, tempo de desenho, FPS efetivo, fila e erros. Baseline e orçamento numérico ficam pendentes de medição. Critérios invariantes: nenhuma animação oculta, nenhuma escrita por quadro, nenhum crescimento contínuo de fila ou memória, interface responsiva ao falhar um serviço. Documentar ambiente e resultados; não aprovar release com capacidade física sem gate ou pendência crítica de segurança. Validar instalação/remoção, regras de acesso mínimas, assets autorizados e licenças antes de distribuição.
+
+## Integração Linux · Etapa 04
+
+- CI e workspace executam fixtures sem acesso ao hardware. Cobrem cenário vazio e falha, revisão e fingerprint incompatíveis, consolidação de interfaces, unidades simultâneas, geração após reconexão/permissão, detecção automática desativada, eventos atrasados e perda de continuidade. A fila em transporte falso cobre limite, cancelamento, timeout, resposta inválida, falha parcial e remoção entre envio e resposta. O SQLite preserva as preferências simuladas em exportação e restauração do modo real.
+- O teste abaixo é ignorado pelo CI. Em Arch/Hyprland, reconheceu as duas unidades conectadas sem serial USB, com acesso de configuração negado em ambos os nós. O estado do headset permaneceu desconhecido. PipeWire 1.6.12 e WirePlumber 0.5.19 expuseram os três destinos, associados às rotas ativas Game, Chat e microfone. A disponibilidade dos conectores publicada pelo SPA era desconhecida. O ensaio independente de indisponibilidade usa um nome de socket inexistente.
+- WebKitGTK 2.54.3, release como usuário comum, perfil XDG temporário e escala 1. Home real verificada em ambos os temas em 1440×900, 1024×768 e 800×600. A busca manual e a abertura por teclado foram exercitadas com detecção automática desativada. Os cinco cenários de demonstração também foram capturados. Chromium isolado verificou candidato inconclusivo, nome longo, foco no retorno, evento anterior ao snapshot inicial, revisão atrasada, recuperação de falha e alternância grade/lista. As capturas permanecem locais.
+
+```sh
+cargo test --locked -p alloy-engine passive_linux_bench -- --ignored --nocapture
+PIPEWIRE_REMOTE=alloy-test-no-audio cargo test --locked -p alloy-engine passive_linux_without_pipewire -- --ignored
+```
+
+Ensaios que exigem autorização separada: repetir a reconexão de uma única unidade em sessão descartável sem aplicativos em uso, comparar gerações antes/depois e verificar falha de acesso em perfil isolado. O teclado pode ser o único meio de entrada e remover a base pode redirecionar áudio do sistema. Uma eventual autorização para ACL deve tratar a interface de teclado compartilhada do VATA. Interromper serviços, aplicar regras udev ou transmitir relatórios exige autorização adicional. Os ensaios observacionais desta etapa usam sysfs, udev e o grafo de áudio, sem essas intervenções.
+
+### Medição no release
+
+Janela de 1024×680 em tema claro, perfis XDG descartáveis, três processos no agregado. Cada ponto tem 11 amostras a intervalos de 0,8 s. CPU representa a fração de um núcleo lógico no intervalo de amostragem. As linhas de repouso e interação agregam três execuções independentes, com 60 ciclos por interação. Os pontos de estabilização começam 8 s após a primeira série de amostras pós-interação. A sessão prolongada é uma execução de 95 s antes das amostras finais. A série foi coletada durante a estabilização do release da etapa.
+
+| Cenário | CPU | RSS (MiB) | PSS (MiB) | Threads | Descritores |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Home simulada, ociosa | 0,00% | 634,93 | 285,75 | 101 | 94 |
+| Home real, ociosa | 0,12% | 637,72 | 287,17 | 104 | 110 |
+| Após 60 ciclos de Configurações, sem troca de tema | 0,25% | 697,32 | 344,46 | 103 | 111 |
+| Configurações, após estabilização | 0,12% | 666,33 | 314,53 | 90 | 111 |
+| Após 60 trocas de tema | 0,00% | 664,02 | 313,28 | 100 | 110 |
+| Tema, após estabilização | 0,00% | 660,25 | 308,45 | 87 | 110 |
+| Home real após 95 s de descoberta ativa | 0,00% | 632,09 | 281,75 | 84 | 110 |
+
+A mediana ociosa de PSS da Home real ficou 1,42 MiB acima da simulada, 32,40 MiB abaixo da referência da Home da Etapa 02 e 70,56 MiB abaixo da Etapa 03 revisada. As linhas de interação isolam ações diferentes do ensaio combinado da Etapa 03. No modo real ocioso, as medianas por processo foram 91,71 MiB no Alloy, 164,13 MiB no WebKitWebProcess e 31,41 MiB no WebKitNetworkProcess. O aumento após Configurações concentrou-se no WebKitWebProcess. A diferença intraexecução após estabilizar foi de 25,92 MiB para Configurações e 20,75 MiB para tema, pelas medianas das diferenças pareadas. O ensaio prolongado permaneceu com 110 descritores. As referências são históricas e a série não determina a causa do crescimento de memória.
+
+A busca manual na bancada gerou duas revisões (busca e conclusão), sem alterar IDs ou gerações. No Chromium, 20 transições de presença/ausência exercitadas individualmente renderizaram em 2–25 ms, incluindo a latência da automação local. Doze idas a Configurações não criaram novas assinaturas de inventário. Esse ensaio usa IPC simulado e não mede latência do udev ou de hotplug físico.

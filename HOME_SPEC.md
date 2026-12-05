@@ -10,7 +10,7 @@ Ao voltar, restaurar apresentação, posição e foco do card; se ausente, foco 
 
 A implementação usa margens de até 48 px, largura de conteúdo de até 1344 px e intervalo de 16 px entre cards. A grade dá mais espaço à imagem do teclado e reorganiza as colunas conforme a largura útil. A lista preserva o espaço de miniatura e permite quebra do nome. Ambos os modos usam a ordem padrão A–Z com colação pt-BR e desempate por identidade. A ordem dos exemplos no Figma representa dados de demonstração.
 
-A autorização das fotos do protótipo ainda precisa de confirmação. As duas representações implantadas são ilustrações genéricas provisórias, produzidas para esta etapa, sem vínculo visual exato com o SKU. A Home identifica a origem simulada dos dados. O catálogo de demonstração preserva somente o A50 e o VATA PRO.
+A autorização das fotos do protótipo ainda precisa de confirmação. As duas representações implantadas são ilustrações genéricas provisórias, produzidas para esta etapa, sem vínculo visual exato com o SKU. A Home indica dados de demonstração quando a origem é simulada. Ambos os modos usam o mesmo layout. Candidatos sem suporte têm apresentação neutra e sem rota. A Home usa o inventário do sistema por padrão no Linux.
 
 ## Estados funcionais
 
@@ -33,3 +33,8 @@ Bateria só para dispositivo com capacidade; teclado cabeado sem bateria fictíc
 Grade e lista mostram o nome efetivo da mesma unidade e recebem a atualização assim que a [edição for confirmada](DEVICE_UI_SPEC.md#nome-de-exibição-do-dispositivo). Preservar foco, rota, seleção e histórico pelo ID estável. Limitar o texto à área disponível, com reticências quando necessário e nome completo disponível por foco e ponteiro. Nomes iguais são válidos. Quando for necessário distinguir as unidades, mostrar informação de identificação adicional disponível, como a conexão.
 
 Usar o nome efetivo na colação do idioma em A–Z, Z–A e nos desempates por nome dos demais modos. Em nomes equivalentes, usar categoria onde prevista e chave estável como desempate final. Atualizar o texto de imediato e reconciliar a posição na próxima entrada na Home ou no primeiro momento ocioso, preservando foco e rolagem. Conservar a sequência por ID na ordem personalizada.
+
+
+## Descoberta em execução
+
+O cabeçalho e as regras de grade/lista da Home são compartilhados. A busca manual do inventário real usa os controles da visualização e reaparece no painel de recuperação quando a descoberta falha ou está degradada. A busca só reconcilia metadados. A base USB do A50 pode estar presente sem leitura do fone. A bateria real permanece indisponível. A falta de permissão do nó é indicada separadamente. Cards reconhecidos permitem navegação informativa, com preferência individual condicionada a identidade verificável. Remoções preservam o foco nos cards ainda disponíveis ou voltam ao título; o contexto de dispositivo fica indisponível ou retorna à Home se a entrada for retirada.

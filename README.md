@@ -1,6 +1,6 @@
 # Alloy Engine
 
-Aplicativo desktop para centralizar a identificação, a leitura e os ajustes de periféricos, com suporte declarado por modelo, revisão e transporte. Primeiro alvo: Arch Linux/Hyprland. Stack escolhida: Tauri 2, Rust, React/TypeScript, Tailwind/shadcn, Lucide e SQLite. O aplicativo abre na Home com inventário simulado de A50 e VATA PRO, grade/lista e tema persistentes. Configurações globais têm sete categorias, suporte a português e inglês, gestão do inventário simulado, intercâmbio JSON e consulta de registros locais. Nas configurações de cada dispositivo simulado, o nome pode ser personalizado.
+Aplicativo desktop para centralizar a identificação, a leitura e os ajustes de periféricos, com suporte declarado por modelo, revisão e transporte. Primeiro alvo: Arch Linux/Hyprland. Stack escolhida: Tauri 2, Rust, React/TypeScript, Tailwind/shadcn, Lucide e SQLite. No Linux, a Home abre com descoberta passiva de A50 e VATA PRO, grade/lista e tema persistentes. O modo de demonstração é explícito. Configurações globais têm sete categorias, suporte a português e inglês, filtros de inventário, intercâmbio JSON e registros locais. A personalização de nomes exige identidade persistente.
 
 ## Escopo corrente
 
@@ -8,7 +8,7 @@ Home (grade/lista), configurações globais, ASTRO A50 Gen 4 PC/Xbox e Redragon 
 
 ## Desenvolvimento local
 
-No Arch Linux, os pacotes de sistema usados são `rustup`, `nodejs`, `npm`, `base-devel`, `pkgconf`, `webkit2gtk-4.1`, `gtk3` e `sqlite`. A bandeja Linux usa biblioteca AppIndicator compatível e um host StatusNotifier da sessão. Instale somente os pacotes ausentes com aprovação para a transação local. O arquivo `rust-toolchain.toml` fixa Rust, rustfmt e Clippy. `package.json` registra a versão de Node/npm e as dependências diretas. A resolução transitiva fica em `Cargo.lock` e `package-lock.json`. Use a ferramenta de pacotes da distribuição para as dependências nativas e execute os comandos do aplicativo como usuário comum. [Pré-requisitos do Tauri](https://v2.tauri.app/start/prerequisites/)
+No Arch Linux, os pacotes de sistema usados são `rustup`, `nodejs`, `npm`, `base-devel`, `pkgconf`, `webkit2gtk-4.1`, `gtk3` e `sqlite`. A bandeja Linux usa biblioteca AppIndicator compatível e um host StatusNotifier da sessão. Instale somente os pacotes ausentes com aprovação para a transação local. A integração Linux também requer `systemd-libs` (libudev), `libpipewire` e cabeçalhos PipeWire/SPA, além de Clang/libclang durante o build. Confira com `pkg-config --modversion libudev libpipewire-0.3 libspa-0.2`. O arquivo `rust-toolchain.toml` fixa Rust, rustfmt e Clippy. `package.json` registra a versão de Node/npm e as dependências diretas. A resolução transitiva fica em `Cargo.lock` e `package-lock.json`. Use a ferramenta de pacotes da distribuição para as dependências nativas e execute os comandos do aplicativo como usuário comum. [Pré-requisitos do Tauri](https://v2.tauri.app/start/prerequisites/)
 
 ```sh
 rustup toolchain install 1.100.1 --profile minimal --component rustfmt --component clippy
@@ -23,6 +23,7 @@ Conjunto validado no Arch x86_64 com Hyprland 0.57.2:
 | Toolchain | Rust e Cargo 1.100.1, Node.js 26.13.1, npm 12.2.0 |
 | Desktop | Tauri, API JS e CLI 2.13.0, WRY 0.58.2, GTK crate 0.19.0, WebKitGTK 2.54.3 |
 | Interface | React 19.3.1, TypeScript 6.0.3, Vite 8.4.1, Tailwind 4.3.5, Lucide 1.87.0, Bai Jamjuree via Fontsource 5.3.0 |
+| Descoberta Linux | udev 0.9.3/libudev 262, pipewire-rs 0.10.1/PipeWire 1.6.12, rustix 1.1.6, sha2 0.11.3, uuid 1.29.3 |
 | Contratos e dados | Serde 1.0.229, ts-rs 12.0.1, rusqlite 0.43.0, SQLite do sistema 3.54.1 |
 
 Nesta máquina, o navegador nativo foi instalado com o rustup e suas dependências de sistema. O pacote WebKitGTK veio do Arch Linux Archive, com a assinatura verificada e instalação pelo Pacman usando o banco local. Nenhuma atualização geral foi aplicada.
@@ -51,7 +52,9 @@ npm run format:check
 npm run build
 ```
 
-O perfil de demonstração abre com os dois dispositivos. Em um ensaio com perfil XDG temporário, `ALLOY_SIMULATION_SCENARIO` aceita `present`, `absent`, `unavailable`, `communication_failure` e `failure`. A seleção se aplica na abertura do processo e continua no backend simulado.
+A execução padrão no Linux usa o inventário do sistema. **Buscar dispositivos** reconcilia metadados passivos, inclusive quando a preferência de inclusão automática estiver desativada. Falha de descoberta aparece na Home. A base USB do A50 pode estar presente enquanto o estado do fone continua desconhecido.
+
+Para iniciar em demonstração, use `ALLOY_SIMULATION_SCENARIO=present npm run tauri dev`. O release aceita a mesma variável. Os cenários são `present`, `absent`, `unavailable`, `communication_failure` e `failure`. Valor inválido entra em falha simulada. Nesse modo, os workers udev e PipeWire ficam desligados. Use um perfil XDG descartável para ensaios que gravem preferências. [Validação e gates](TESTING.md#integração-linux--etapa-04)
 
 Alterações nos DTOs do núcleo pedem `npm run contracts:generate` e revisão do TypeScript gerado. O núcleo pode ser testado sem GTK, WebKitGTK ou hardware. Consulte [PROGRESS.md](PROGRESS.md) para continuidade.
 

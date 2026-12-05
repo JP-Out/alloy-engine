@@ -52,6 +52,12 @@ Conforme APP_SETTINGS: JSON versionado, identificador Alloy Engine, preferência
 
 Restaurar preferências globais e exceções descritas na confirmação; preservar presets, logs, histórico e conteúdo físico. Reconciliar autostart pertencente ao Alloy. Estado de episódio de bateria segue deduplicação da política, não reenviar por reset. Presets `.astroeq` têm fluxo separado e validação integral conforme ASTRO_A50; não importar como configuração global.
 
+## Identidades reais na Etapa 04
+
+A migração 003 permanece vigente. A coluna `device_identity.id` só recebe identidades de demonstração autorizadas nesta etapa. Os IDs opacos reais representam sessões de conexão e vivem na memória. As unidades verificadas em bancada não oferecem serial USB. Um vínculo físico persistente requer evidência individual e uma migração aditiva própria. Ordem personalizada, alias, restauração de rota e associação de importação exigem essa autoridade. Último acesso às conexões temporárias funciona na sessão. A Home pode mostrar as últimas conexões reconhecidas após remoção, sem fundi-las com uma reconexão por identidade presumida.
+
+Preferências globais são compartilhadas entre os modos. No modo real, o IPC oculta as exceções simuladas, a exportação não as inclui e a restauração do escopo real as preserva. Valores globais continuam sendo gravados na mesma transação, com as revisões existentes. O formato portátil permanece na versão 1 e sem IDs de inventário. O DTO de inventário passa para v3.
+
 ## Privacidade
 
 Não persistir áudio, digitação ou relatórios HID brutos por padrão. Logs não precisam de serial, caminhos pessoais ou nomes da máquina; exportação somente explícita com prévia sanitizada. Retenção e exclusão de logs precisam de critérios de teste. Recursos privados da investigação nunca entram no banco de produção ou exportação.

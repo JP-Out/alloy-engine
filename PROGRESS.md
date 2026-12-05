@@ -15,6 +15,12 @@
 - Página contínua com sete categorias, navegação que acompanha a rolagem e catálogos pt-BR/en. Tema, visualização, animações, preferências da Home e política de janela ligadas ao aplicativo.
 - Migração 003 compatível com as duas anteriores. Preferências globais e exceções, renomeação por identidade, acesso intencional e ordem local. Importação versionada com prévia e associação explícita, exportação atômica e restauração confirmada.
 - Linux usa seletor de arquivo GTK e valida o host antes do fechamento na bandeja. Autostart e início minimizado dependem de empacotamento e integração da sessão. Preferências de notificações, geometria e prévia RGB aguardam telemetria e renderer reais.
-- A etapa seguinte de integração Linux depende de solicitação própria. Resultados e condições dos ensaios estão em [TESTING.md](TESTING.md).
+- Integrada na main pelo PR #2. Resultados e condições dos ensaios em [TESTING.md](TESTING.md).
+
+## Etapa 04 · Núcleo de integração Linux
+
+- Inventário real padrão em Linux, com catálogo passivo, supervisão udev e Home no IPC v3. Cenários simulados mantidos em modo explícito.
+- Bancada confirmou A50 e VATA, ambos com acesso negado ao hidraw, e Game, Chat e microfone no grafo PipeWire da base A50. Sem serial USB, as identidades reais ficam restritas à sessão. Telemetria HID e ajustes de áudio seguem bloqueados.
+- Verificações e limites da etapa em [TESTING.md](TESTING.md#integração-linux--etapa-04). Os controles de áudio e do headset dependem da Etapa 05 e de autorização própria.
 
 Comandos e resultados de validação em [README.md](README.md) e [TESTING.md](TESTING.md).
