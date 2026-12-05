@@ -1,5 +1,6 @@
 pub(crate) mod audio;
 pub(crate) mod discovery;
+mod sysfs;
 
 use alloy_core::{CommandError, ErrorCode, settings::CloseAction};
 use gtk::{gio, glib, prelude::*};

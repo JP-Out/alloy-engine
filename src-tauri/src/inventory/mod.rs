@@ -9,7 +9,7 @@ use alloy_core::{
 use std::sync::{Arc, Mutex};
 use tauri::ipc::Channel;
 
-#[derive(Default, Clone, PartialEq, Eq)]
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct AudioState {
     pub pipewire: Option<ServiceStatus>,
     pub wireplumber: Option<ServiceStatus>,
@@ -192,6 +192,80 @@ mod tests {
         assert_eq!(real.persistent_model(&id), None);
         assert_eq!(real.snapshot().devices.len(), 0);
     }
+    #[test]
+    fn publication_drops_stale_audio_during_and_after_an_unverified_transition() {
+        use alloy_core::{
+            AudioRole, ConnectionState, Recognition, TransportAccess,
+            inventory::{Observation, Scan, Supervisor},
+        };
+        use std::collections::BTreeSet;
+
+        let scan = || Scan {
+            present: BTreeSet::from(["port".into()]),
+            observed: vec![Observation {
+                key: "port".into(),
+                incarnation: Some("attachment".into()),
+                hid_incarnation: Some("hid".into()),
+                model: DeviceModel::AstroA50Gen4PcXbox,
+                recognition: Recognition::Recognized,
+                access: TransportAccess::Unknown,
+            }],
+        };
+        let mut supervisor = Supervisor::new("test".into());
+        let devices = supervisor.reconcile(scan(), &BTreeSet::new(), true);
+        let endpoint = AudioEndpoint {
+            id: devices[0].id.clone(),
+            generation: devices[0].generation,
+            role: AudioRole::GamePlayback,
+            active_route_observed: true,
+            route_availability: ServiceStatus::Available,
+        };
+        let audio = |endpoint| AudioState {
+            endpoints: vec![endpoint],
+            ..Default::default()
+        };
+        let mut published = Published {
+            snapshot: system_snapshot(DiscoveryState::Initializing),
+            listener: None,
+            audio: audio(endpoint.clone()),
+        };
+        published.replace(DiscoveryState::Available, devices);
+        let inventory = Inventory {
+            state: Arc::new(Mutex::new(published)),
+            #[cfg(target_os = "linux")]
+            worker: Mutex::new(None),
+        };
+        assert_eq!(inventory.audio().endpoints, vec![endpoint.clone()]);
+
+        supervisor.suspend();
+        let unknown = supervisor.devices();
+        assert_eq!(unknown[0].connection, ConnectionState::Unknown);
+        inventory
+            .state
+            .lock()
+            .unwrap()
+            .replace(DiscoveryState::Degraded, unknown);
+        assert!(inventory.audio().endpoints.is_empty());
+
+        let confirmed = supervisor.reconcile(scan(), &BTreeSet::new(), false);
+        let generation = confirmed[0].generation;
+        inventory
+            .state
+            .lock()
+            .unwrap()
+            .replace(DiscoveryState::Available, confirmed);
+        assert!(inventory.audio().endpoints.is_empty());
+        inventory
+            .state
+            .lock()
+            .unwrap()
+            .audio_update(audio(AudioEndpoint {
+                generation,
+                ..endpoint
+            }));
+        assert_eq!(inventory.audio().endpoints[0].generation, generation);
+    }
+
     #[cfg(target_os = "linux")]
     #[test]
     #[ignore = "requer unidades de bancada e sessão PipeWire ativa; somente metadados"]

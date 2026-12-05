@@ -132,7 +132,7 @@ Configurações globais no Figma (referência interna) · Estados de personaliza
 
 ## Disponibilidade na Etapa 04
 
-A preferência de detecção automática regula a inclusão de novas conexões no inventário do sistema. Enumeração inicial, busca manual e acompanhamento de remoções continuam disponíveis. Os filtros de desconectados e de candidatos sem suporte atuam sobre o mesmo inventário da grade e da lista. O último acesso a uma conexão sem identidade persistente dura até sair. A ordem personalizada gravada e as exceções individuais exigem identidade persistente. Restauração e exportação aplicam o escopo do modo ativo para exceções; preferências globais continuam comuns. Notificações reais de bateria, autostart e início minimizado seguem condicionados à sua própria integração.
+A preferência de detecção automática regula a inclusão de novas conexões no inventário do sistema. Enumeração inicial, busca manual e acompanhamento de remoções continuam disponíveis. Após uma interrupção do monitor, revalidar unidades conhecidas preserva a escolha de detecção automática. Evidência insuficiente mantém a conexão inconclusiva e oferece busca manual; dispositivos novos continuam sujeitos à preferência de inclusão. Os filtros de desconectados e de candidatos sem suporte atuam sobre o mesmo inventário da grade e da lista. O último acesso a uma conexão sem identidade persistente dura até sair. A ordem personalizada gravada e as exceções individuais exigem identidade persistente. Restauração e exportação aplicam o escopo do modo ativo para exceções; preferências globais continuam comuns. Notificações reais de bateria, autostart e início minimizado seguem condicionados à sua própria integração.
 
 ## Contratos complementares
 

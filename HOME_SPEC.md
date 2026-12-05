@@ -38,3 +38,6 @@ Usar o nome efetivo na colação do idioma em A–Z, Z–A e nos desempates por 
 ## Descoberta em execução
 
 O cabeçalho e as regras de grade/lista da Home são compartilhados. A busca manual do inventário real usa os controles da visualização e reaparece no painel de recuperação quando a descoberta falha ou está degradada. A busca só reconcilia metadados. A base USB do A50 pode estar presente sem leitura do fone. A bateria real permanece indisponível. A falta de permissão do nó é indicada separadamente. Cards reconhecidos permitem navegação informativa, com preferência individual condicionada a identidade verificável. Remoções preservam o foco nos cards ainda disponíveis ou voltam ao título; o contexto de dispositivo fica indisponível ou retorna à Home se a entrada for retirada.
+
+
+Após perda de continuidade, um card conhecido cuja presença não pôde ser revalidada exibe **Conexão desconhecida** e a Home oferece busca manual. O filtro de desconectados continua restrito a remoções confirmadas. A recuperação automática de conexões já conhecidas respeita a preferência de não incluir candidatos novos.

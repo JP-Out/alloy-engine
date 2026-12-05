@@ -56,6 +56,7 @@ fn astro(availability: Availability) -> DeviceSnapshot {
         persistent_identity: true,
         transport: DeviceTransport::Wireless,
         generation: 1,
+        hid_generation: Some(1),
         revision: 1,
         capabilities: vec![Capability {
             id: CapabilityId::Battery,
@@ -90,6 +91,7 @@ fn redragon(connected: bool) -> DeviceSnapshot {
         persistent_identity: true,
         transport: DeviceTransport::Usb,
         generation: 1,
+        hid_generation: connected.then_some(1),
         revision: 1,
         capabilities: vec![Capability {
             id: CapabilityId::LightingEffect,

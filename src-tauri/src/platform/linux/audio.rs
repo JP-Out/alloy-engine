@@ -16,8 +16,11 @@ use std::{
     time::{Duration, Instant},
 };
 
-use alloy_core::{DeviceId, ServiceStatus, inventory::Supervisor};
-use graph::{Association, Graph, card, endpoint, route, usb_path};
+use alloy_core::{
+    ServiceStatus,
+    inventory::{AudioTarget, Supervisor},
+};
+use graph::{Graph, card, endpoint, route};
 use pipewire as pw;
 use pw::{
     spa::{param::ParamType, utils::dict::DictRef},
@@ -30,7 +33,7 @@ use rustix::{
 
 use crate::inventory::{AudioState, Published};
 
-type Connections = BTreeMap<String, (DeviceId, u32)>;
+type Connections = BTreeMap<String, AudioTarget>;
 
 #[derive(Default, Clone)]
 pub struct UsbTargets(Arc<Mutex<TargetState>>);
@@ -39,6 +42,7 @@ pub struct UsbTargets(Arc<Mutex<TargetState>>);
 struct TargetState {
     connections: Connections,
     wake: Option<UnixStream>,
+    needs_recheck: bool,
 }
 
 impl UsbTargets {
@@ -52,7 +56,7 @@ impl UsbTargets {
 
     fn update(&self, connections: Connections) {
         let mut target = self.0.lock().unwrap();
-        if target.connections != connections {
+        if target.connections != connections || target.needs_recheck {
             target.connections = connections;
             if let Some(wake) = &target.wake {
                 let _ = (&*wake).write(&[1]);
@@ -170,31 +174,17 @@ fn bind(
                 .info({
                     let graph = graph.clone();
                     move |info| {
-                        let mut graph = graph.borrow_mut();
-                        let Some(new) = info.props().and_then(card) else {
-                            if graph.cards.remove(&id).is_some() {
-                                graph.associations.insert(id, Association::Retired);
-                                graph.routes.retain(|&(card, _), _| card != id);
-                            }
-                            return;
-                        };
-                        match graph.cards.insert(id, new) {
-                            Some(old) if old != new => {
-                                graph.associations.insert(id, Association::Retired);
-                                graph.routes.retain(|&(card, _), _| card != id);
-                            }
-                            None => {
-                                if let Some(proxy) = weak_proxy.upgrade() {
-                                    proxy.subscribe_params(&[ParamType::Profile, ParamType::Route]);
-                                }
-                            }
-                            _ => {}
+                        let Some(props) = info.props() else { return };
+                        if graph.borrow_mut().update_card(id, card(props))
+                            && let Some(proxy) = weak_proxy.upgrade()
+                        {
+                            proxy.subscribe_params(&[ParamType::Profile, ParamType::Route]);
                         }
                     }
                 })
                 .param(move |_, kind, index, _, pod| {
                     let mut graph = graph.borrow_mut();
-                    if !graph.cards.contains_key(&id) {
+                    if !graph.can_observe_routes(id) {
                         return;
                     }
                     if kind == ParamType::Profile {
@@ -226,11 +216,8 @@ fn bind(
             let listener = proxy
                 .add_listener_local()
                 .info(move |info| {
-                    let mut graph = graph.borrow_mut();
-                    if let Some(value) = info.props().and_then(endpoint) {
-                        graph.nodes.insert(id, value);
-                    } else {
-                        graph.nodes.remove(&id);
+                    if let Some(props) = info.props() {
+                        graph.borrow_mut().update_node(id, endpoint(props));
                     }
                 })
                 .register();
@@ -323,9 +310,15 @@ fn observe(
             let graph = graph.clone();
             let proxies = proxies.clone();
             move |global| {
+                if proxies.borrow().contains_key(&global.id) {
+                    return;
+                }
                 if let Some(registry) = registry.upgrade()
                     && let Some(proxy) = bind(&registry, global, &graph)
                 {
+                    if global.type_ == ObjectType::Device {
+                        graph.borrow_mut().register_card(global.id);
+                    }
                     proxies.borrow_mut().insert(global.id, proxy);
                 }
             }
@@ -345,7 +338,8 @@ fn observe(
     while !stop.load(Ordering::Acquire) && error.get().is_none() {
         if ready.get() {
             let connections = targets.0.lock().unwrap().connections.clone();
-            let state = graph.borrow_mut().snapshot(&connections, usb_path);
+            let (state, needs_recheck) = graph.borrow_mut().current_snapshot(&connections);
+            targets.0.lock().unwrap().needs_recheck = needs_recheck;
             shared.lock().unwrap().audio_update(state);
         }
         let mut fds = [

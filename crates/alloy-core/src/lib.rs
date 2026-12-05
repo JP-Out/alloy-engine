@@ -112,6 +112,7 @@ pub struct DeviceSnapshot {
     pub persistent_identity: bool,
     pub transport: DeviceTransport,
     pub generation: u32,
+    pub hid_generation: Option<u32>,
     pub revision: u32,
     pub capabilities: Vec<Capability>,
 }

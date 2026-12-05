@@ -13,7 +13,7 @@ use std::{
     thread::{self, JoinHandle},
 };
 
-use alloy_core::{DiscoveryState, inventory::Supervisor};
+use alloy_core::{ConnectionState, DeviceSnapshot, DiscoveryState, inventory::Supervisor};
 use rustix::{
     event::{PollFd, PollFlags, Timespec, poll},
     io::Errno,
@@ -111,19 +111,26 @@ fn monitor() -> std::io::Result<udev::MonitorSocket> {
 #[derive(Default)]
 struct Batch {
     invalidated: BTreeSet<String>,
+    uncertain: BTreeSet<String>,
     latest: BTreeMap<String, u64>,
     consumed: usize,
 }
 
 impl Batch {
-    fn record(&mut self, key: String, sequence: u64, removal: bool) {
+    fn record(&mut self, key: String, sequence: u64, event: udev::EventType) {
         let latest = self.latest.entry(key.clone()).or_default();
         if sequence <= *latest {
             return;
         }
         *latest = sequence;
-        if removal {
-            self.invalidated.insert(key);
+        match event {
+            udev::EventType::Remove => {
+                self.invalidated.insert(key);
+            }
+            udev::EventType::Unbind => {
+                self.uncertain.insert(key);
+            }
+            _ => {}
         }
     }
 
@@ -133,16 +140,12 @@ impl Batch {
             if self.consumed > MAX_EVENTS {
                 return false;
             }
-            // USB removal and unbind immediately invalidate the entire connection.
-            // Child changes trigger a scan and do not themselves remove the parent.
+            // A parent removal confirms disconnection. Unbind invalidates continuity.
+            // Child changes call for a scan without retiring the USB parent.
             let usb_parent = event.subsystem().is_some_and(|value| value == "usb")
                 && event.devtype().is_some_and(|value| value == "usb_device");
             if usb_parent && let Some(key) = event.syspath().to_str() {
-                let removal = matches!(
-                    event.event_type(),
-                    udev::EventType::Remove | udev::EventType::Unbind
-                );
-                self.record(key.into(), event.sequence_number(), removal);
+                self.record(key.into(), event.sequence_number(), event.event_type());
             }
         }
         self.consumed < MAX_EVENTS
@@ -158,6 +161,7 @@ fn run(
     let mut supervisor = Supervisor::new(uuid::Uuid::new_v4().simple().to_string());
     let mut socket = monitor().ok();
     let mut continuity_lost = false;
+    let mut scanner = sysfs::Scanner::default();
     shared
         .lock()
         .unwrap()
@@ -168,40 +172,40 @@ fn run(
         if signals.stop.load(Ordering::Acquire) {
             break;
         }
-        let accept_new = initial
-            || signals.manual.swap(false, Ordering::AcqRel)
-            || signals.automatic.load(Ordering::Acquire);
-        initial = false;
-        match sysfs::enumerate() {
-            Ok(observations) => {
-                let devices = supervisor.reconcile(
-                    observations,
-                    &batch.invalidated,
-                    accept_new,
-                    continuity_lost,
-                );
-                targets.replace(&supervisor);
-                let status = if socket.is_none() {
-                    DiscoveryState::Degraded
-                } else if devices
-                    .iter()
-                    .all(|d| d.connection == alloy_core::ConnectionState::Disconnected)
-                {
-                    DiscoveryState::Empty
-                } else {
-                    DiscoveryState::Available
-                };
-                shared.lock().unwrap().replace(status, devices);
-                batch.invalidated.clear();
+        supervisor.confirm_removals(&batch.invalidated);
+        if continuity_lost || !batch.uncertain.is_empty() {
+            if continuity_lost {
+                supervisor.suspend();
                 continuity_lost = false;
+            } else {
+                supervisor.suspend_connections(&batch.uncertain);
+            }
+            shared
+                .lock()
+                .unwrap()
+                .replace(DiscoveryState::Degraded, supervisor.devices());
+            targets.replace(&supervisor);
+            batch.uncertain.clear();
+        }
+
+        let manual = signals.manual.swap(false, Ordering::AcqRel);
+        let accept_new = initial || manual || signals.automatic.load(Ordering::Acquire);
+        match scanner.enumerate() {
+            Ok(scan) => {
+                let devices = supervisor.reconcile(scan, &batch.invalidated, accept_new);
+                let status = discovery_state(socket.is_some(), &devices);
+                shared.lock().unwrap().replace(status, devices);
+                targets.replace(&supervisor);
+                initial = false;
+                batch.invalidated.clear();
             }
             Err(_) => {
-                targets.clear();
+                supervisor.suspend();
                 shared
                     .lock()
                     .unwrap()
-                    .replace(DiscoveryState::Failed, Vec::new());
-                continuity_lost = true;
+                    .replace(DiscoveryState::Failed, supervisor.devices());
+                targets.replace(&supervisor);
             }
         }
 
@@ -249,6 +253,23 @@ fn run(
     targets.clear();
 }
 
+fn discovery_state(monitor_available: bool, devices: &[DeviceSnapshot]) -> DiscoveryState {
+    if !monitor_available
+        || devices
+            .iter()
+            .any(|device| device.connection == ConnectionState::Unknown)
+    {
+        DiscoveryState::Degraded
+    } else if devices
+        .iter()
+        .any(|device| device.connection == ConnectionState::Connected)
+    {
+        DiscoveryState::Available
+    } else {
+        DiscoveryState::Empty
+    }
+}
+
 fn wait(
     wake: &UnixStream,
     monitor: Option<&udev::MonitorSocket>,
@@ -273,13 +294,22 @@ mod tests {
     #[test]
     fn late_duplicates_do_not_retire_a_reconciled_connection() {
         let mut batch = Batch::default();
-        batch.record("candidate".into(), 10, true);
+        batch.record("candidate".into(), 10, udev::EventType::Remove);
         batch.invalidated.clear();
-        batch.record("candidate".into(), 11, false);
-        batch.record("candidate".into(), 10, true);
-        batch.record("candidate".into(), 11, true);
+        batch.record("candidate".into(), 11, udev::EventType::Add);
+        batch.record("candidate".into(), 10, udev::EventType::Remove);
+        batch.record("candidate".into(), 11, udev::EventType::Remove);
         assert!(batch.invalidated.is_empty());
-        batch.record("candidate".into(), 12, true);
+        batch.record("candidate".into(), 12, udev::EventType::Remove);
+        assert!(batch.invalidated.contains("candidate"));
+    }
+    #[test]
+    fn unbind_is_uncertainty_and_only_a_remove_marks_confirmed_disconnection() {
+        let mut batch = Batch::default();
+        batch.record("candidate".into(), 10, udev::EventType::Unbind);
+        assert!(batch.uncertain.contains("candidate"));
+        assert!(batch.invalidated.is_empty());
+        batch.record("candidate".into(), 11, udev::EventType::Remove);
         assert!(batch.invalidated.contains("candidate"));
     }
 }
