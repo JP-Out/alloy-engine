@@ -76,6 +76,7 @@ function AppContent({
   const [routeOverride, setRoute] = useState<Route | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [routeError, setRouteError] = useState<Text | null>(null);
+  const [recentConnections, setRecentConnections] = useState<DeviceId[]>([]);
   const history = useRef(Promise.resolve());
   const routeContent = useRef<HTMLElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -107,7 +108,12 @@ function AppContent({
         : homeRoute,
     [prefs?.restoreView, store.snapshot?.sessionRoute, original],
   );
-  const route = routeOverride ?? initialRoute;
+  const selectedRoute = routeOverride ?? initialRoute;
+  const route =
+    selectedRoute.kind === "device" &&
+    !devices.some(({ id }) => id === selectedRoute.id)
+      ? homeRoute
+      : selectedRoute;
   const device =
     route.kind === "device"
       ? devices.find(({ id }) => id === route.id)
@@ -164,6 +170,17 @@ function AppContent({
   function navigate(next: Route, accessed = false) {
     setRoute(next);
     setRouteError(null);
+    if (
+      next.kind === "device" &&
+      !devices.find(({ id }) => id === next.id)?.persistentIdentity
+    ) {
+      if (accessed) {
+        setRecentConnections((previous) =>
+          [next.id, ...previous.filter((id) => id !== next.id)].slice(0, 32),
+        );
+      }
+      return;
+    }
     const session: SessionRoute =
       next.kind === "home"
         ? { kind: "home" }
@@ -178,14 +195,13 @@ function AppContent({
   }
 
   function openDevice(device: DeviceSnapshot) {
+    const next = deviceRoute(device);
+    if (!next) return;
     homeContext.current = {
       id: device.id,
       scrollTop: routeContent.current?.scrollTop ?? 0,
     };
-    navigate(
-      deviceRoute(device),
-      route.kind !== "device" || route.id !== device.id,
-    );
+    navigate(next, route.kind !== "device" || route.id !== device.id);
   }
 
   function chooseDeviceView(view: DeviceView) {
@@ -231,8 +247,11 @@ function AppContent({
       {settingsOpen && (
         <SettingsPage
           store={store}
-          devices={devices}
+          devices={devices.filter(
+            ({ persistentIdentity }) => persistentIdentity,
+          )}
           reducedMotion={reducedMotion}
+          inventorySource={inventory.snapshot?.source}
           onBack={toggleSettings}
         />
       )}
@@ -252,7 +271,16 @@ function AppContent({
               }
               inventoryError={inventory.error}
               settings={prefs}
-              preferences={preferences ?? []}
+              preferences={[
+                ...(preferences ?? []),
+                ...recentConnections.map((id, index) => ({
+                  id,
+                  customName: null,
+                  battery: { mode: "global" as const },
+                  keyboard: { mode: "global" as const },
+                  lastAccess: recentConnections.length - index,
+                })),
+              ]}
               customOrder={store.snapshot?.customOrder ?? []}
               view={homeDisplay}
               viewBusy={homeView.busy}
@@ -286,25 +314,36 @@ function AppContent({
                 </h1>
                 {route.view === "settings" && device ? (
                   <div className="device-identity">
-                    <img src={deviceVisuals[device.model].source} alt="" />
-                    <DeviceName
-                      key={device.id}
-                      original={
-                        original.find(({ id }) => id === device.id)
-                          ?.displayName ?? device.displayName
-                      }
-                      custom={
-                        preferences?.find(({ id }) => id === device.id)
-                          ?.customName
-                      }
-                      busy={store.pending || !store.snapshot}
-                      error={store.error}
-                      onSave={(name) =>
-                        store.write((revision) =>
-                          renameDevice(device.id, name, revision),
-                        )
-                      }
-                    />
+                    <img src={deviceVisuals[route.model].source} alt="" />
+                    {device.persistentIdentity ? (
+                      <DeviceName
+                        key={device.id}
+                        original={
+                          original.find(({ id }) => id === device.id)
+                            ?.displayName ?? device.displayName
+                        }
+                        custom={
+                          preferences?.find(({ id }) => id === device.id)
+                            ?.customName
+                        }
+                        busy={store.pending || !store.snapshot}
+                        error={store.error}
+                        onSave={(name) =>
+                          store.write((revision) =>
+                            renameDevice(device.id, name, revision),
+                          )
+                        }
+                      />
+                    ) : (
+                      <>
+                        <h2 className="text-strong">{device.displayName}</h2>
+                        <p className="text-muted">
+                          {t(
+                            "As preferências individuais exigem uma identidade verificável.",
+                          )}
+                        </p>
+                      </>
+                    )}
                   </div>
                 ) : (
                   <p className="mt-1 text-muted">

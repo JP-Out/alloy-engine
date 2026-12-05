@@ -5,6 +5,8 @@ import type {
   SessionRoute,
 } from "../../lib/contracts";
 
+type KnownModel = Exclude<DeviceModel, "unknown">;
+
 export type DeviceView = "controls" | "lighting" | "settings";
 
 export type Route =
@@ -12,7 +14,7 @@ export type Route =
   | {
       kind: "device";
       id: DeviceId;
-      model: DeviceModel;
+      model: KnownModel;
       displayName: string;
       view: DeviceView;
     };
@@ -22,7 +24,7 @@ export const homeRoute: Route = { kind: "home" };
 export const primaryDeviceView = {
   astro_a50_gen4_pc_xbox: "controls",
   redragon_vata_pro_abnt2: "lighting",
-} as const satisfies Record<DeviceModel, DeviceView>;
+} as const satisfies Record<KnownModel, DeviceView>;
 
 export const deviceViewLabels = {
   controls: "Controles",
@@ -32,7 +34,8 @@ export const deviceViewLabels = {
 
 export function deviceRoute(
   device: Pick<DeviceSnapshot, "id" | "model" | "displayName">,
-): Extract<Route, { kind: "device" }> {
+): Extract<Route, { kind: "device" }> | null {
+  if (device.model === "unknown") return null;
   return {
     kind: "device",
     id: device.id,
@@ -43,7 +46,10 @@ export function deviceRoute(
 }
 
 export function allowsView(model: DeviceModel, view: DeviceView) {
-  return view === "settings" || view === primaryDeviceView[model];
+  return (
+    model !== "unknown" &&
+    (view === "settings" || view === primaryDeviceView[model])
+  );
 }
 
 export function restoredRoute(
@@ -54,7 +60,9 @@ export function restoredRoute(
   const device = devices.find(
     ({ id, connection }) => id === session.id && connection === "connected",
   );
-  return device && allowsView(device.model, session.view)
-    ? { ...deviceRoute(device), view: session.view }
+  const route =
+    device && device.persistentIdentity ? deviceRoute(device) : null;
+  return route && allowsView(route.model, session.view)
+    ? { ...route, view: session.view }
     : homeRoute;
 }

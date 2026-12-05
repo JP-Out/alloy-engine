@@ -12,7 +12,7 @@ const viewIcon = {
 };
 
 interface DeviceLayoutProps {
-  model: DeviceModel;
+  model: Exclude<DeviceModel, "unknown">;
   view: DeviceView;
   onHome: () => void;
   onView: (view: DeviceView) => void;

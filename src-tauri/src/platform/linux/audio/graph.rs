@@ -1,0 +1,1126 @@
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    path::PathBuf,
+};
+
+use alloy_core::{AudioEndpoint, AudioRole, DeviceId, ServiceStatus};
+use pipewire::spa::{
+    pod::Pod,
+    sys,
+    utils::{Id, dict::DictRef},
+};
+
+use super::Connections;
+use crate::{
+    inventory::AudioState,
+    platform::linux::sysfs::{DirectoryWitness, UsbWitness},
+};
+
+#[derive(Default)]
+pub(super) struct Graph {
+    pub(super) clients: BTreeMap<u32, bool>,
+    cards: BTreeMap<u32, Card>,
+    nodes: BTreeMap<u32, Node>,
+    card_instances: BTreeMap<u32, u64>,
+    instance: u64,
+    needs_recheck: bool,
+    associations: BTreeMap<u32, Association>,
+    route_subscriptions: BTreeSet<u32>,
+    registry_had_removal: bool,
+    pub(super) routes: BTreeMap<(u32, u32), Route>,
+}
+
+#[derive(Clone)]
+pub(super) struct Card {
+    alsa_index: u32,
+    bus_path: Option<String>,
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct Endpoint {
+    card: u32,
+    alsa_index: Option<u32>,
+    role: AudioRole,
+    profile_device: Option<u32>,
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct Route {
+    profile_device: u32,
+    input: bool,
+    availability: ServiceStatus,
+}
+
+pub(super) fn route(pod: &Pod) -> Option<Route> {
+    let object = pod.as_object().ok()?;
+    let field = |key| Some(object.find_prop(Id(key))?.value());
+    let direction = field(sys::SPA_PARAM_ROUTE_direction)?.get_id().ok()?.0;
+    let input = match direction {
+        sys::SPA_DIRECTION_INPUT => true,
+        sys::SPA_DIRECTION_OUTPUT => false,
+        _ => return None,
+    };
+    let availability = field(sys::SPA_PARAM_ROUTE_available)
+        .and_then(|value| value.get_id().ok())
+        .map_or(ServiceStatus::Unknown, |id| match id.0 {
+            sys::SPA_PARAM_AVAILABILITY_yes => ServiceStatus::Available,
+            sys::SPA_PARAM_AVAILABILITY_no => ServiceStatus::Unavailable,
+            _ => ServiceStatus::Unknown,
+        });
+    Some(Route {
+        profile_device: field(sys::SPA_PARAM_ROUTE_device)?
+            .get_int()
+            .ok()?
+            .try_into()
+            .ok()?,
+        input,
+        availability,
+    })
+}
+
+struct Node {
+    registered_with: u64,
+    endpoint: Option<Endpoint>,
+    binding: NodeBinding,
+}
+
+enum NodeBinding {
+    Unobserved,
+    Pending {
+        card: u32,
+        witness: Option<DirectoryWitness>,
+    },
+    Bound {
+        card: u32,
+        instance: u64,
+    },
+    Retired,
+}
+
+enum Association {
+    Pending(InitialEvidence),
+    Anchored {
+        witness: AlsaWitness,
+        owner: Option<DeviceId>,
+    },
+    Retired,
+}
+
+#[derive(Default)]
+struct InitialEvidence {
+    card: Option<DirectoryWitness>,
+    usb: Option<UsbLocation>,
+}
+
+impl InitialEvidence {
+    fn available(&self) -> bool {
+        self.card.is_some() || self.usb.is_some()
+    }
+
+    fn confirms(&self, current: &AlsaWitness) -> bool {
+        self.available()
+            && self
+                .card
+                .as_ref()
+                .is_none_or(|card| card.id == current.card.id)
+            && self.usb.as_ref().is_none_or(|usb| {
+                usb.path == current.usb_path
+                    && usb.witness.token == current.usb.token
+                    && usb.witness.directory.id == current.usb.directory.id
+            })
+    }
+}
+
+struct UsbLocation {
+    path: String,
+    witness: UsbWitness,
+    bus_path: Option<String>,
+}
+
+struct AlsaWitness {
+    card: DirectoryWitness,
+    usb_path: String,
+    usb: UsbWitness,
+}
+
+impl AlsaWitness {
+    fn same_connection(&self, other: &Self) -> bool {
+        self.card.id == other.card.id
+            && self.usb_path == other.usb_path
+            && self.usb.token == other.usb.token
+            && self.usb.directory.id == other.usb.directory.id
+    }
+}
+
+impl Graph {
+    pub(super) fn register_card(&mut self, id: u32) {
+        self.instance += 1;
+        self.card_instances.insert(id, self.instance);
+    }
+
+    pub(super) fn update_card(&mut self, id: u32, new: Option<Card>) {
+        self.observe_card(id, new, initial_association);
+    }
+
+    fn observe_card(
+        &mut self,
+        id: u32,
+        new: Option<Card>,
+        probe: impl FnOnce(&Card) -> Association,
+    ) -> bool {
+        let Some(mut new) = new else {
+            if self.cards.remove(&id).is_some() {
+                self.retire_card(id);
+            }
+            return false;
+        };
+        match self.cards.get(&id) {
+            Some(prior) => {
+                let conflicting_path = prior
+                    .bus_path
+                    .as_ref()
+                    .zip(new.bus_path.as_ref())
+                    .is_some_and(|(initial, latest)| initial != latest);
+                if prior.alsa_index != new.alsa_index || conflicting_path {
+                    self.retire_card(id);
+                } else if new.bus_path.is_none() {
+                    new.bus_path.clone_from(&prior.bus_path);
+                }
+            }
+            None if !self.associations.contains_key(&id) => {
+                let association = probe(&new);
+                let observed = matches!(association, Association::Anchored { .. });
+                if observed {
+                    self.route_subscriptions.insert(id);
+                }
+                self.associations.insert(id, association);
+                self.cards.insert(id, new);
+                return observed;
+            }
+            _ => {}
+        }
+        self.cards.insert(id, new);
+        false
+    }
+
+    fn retire_card(&mut self, id: u32) {
+        self.associations.insert(id, Association::Retired);
+        self.route_subscriptions.remove(&id);
+        self.routes.retain(|&(card, _), _| card != id);
+    }
+
+    pub(super) fn take_route_subscriptions(&mut self) -> BTreeSet<u32> {
+        let mut subscriptions = std::mem::take(&mut self.route_subscriptions);
+        subscriptions.retain(|&id| self.can_observe_routes(id));
+        subscriptions
+    }
+
+    pub(super) fn finish_initial_registry(&mut self) {
+        // A synchronized, uninterrupted initial registry may list a node before its card.
+        // Only nodes still waiting for their first properties can use the complete view.
+        if !self.registry_had_removal {
+            for node in self.nodes.values_mut() {
+                if matches!(node.binding, NodeBinding::Unobserved) {
+                    node.registered_with = self.instance;
+                }
+            }
+        }
+    }
+
+    pub(super) fn register_node(&mut self, id: u32) {
+        self.nodes.entry(id).or_insert(Node {
+            registered_with: self.instance,
+            endpoint: None,
+            binding: NodeBinding::Unobserved,
+        });
+    }
+
+    pub(super) fn update_node(&mut self, id: u32, observed: Option<Endpoint>) {
+        self.observe_node(id, observed, alsa_directory);
+    }
+
+    fn observe_node(
+        &mut self,
+        id: u32,
+        observed: Option<Endpoint>,
+        pin_alsa: impl FnOnce(u32) -> Option<DirectoryWitness>,
+    ) {
+        self.register_node(id);
+        let node = self.nodes.get_mut(&id).expect("nó registrado");
+        let Some(endpoint) = observed else {
+            node.endpoint = None;
+            return;
+        };
+        let current_instance = self.card_instances.get(&endpoint.card).copied();
+        match &node.binding {
+            NodeBinding::Unobserved => {
+                node.binding = match current_instance {
+                    Some(instance) if instance <= node.registered_with => NodeBinding::Bound {
+                        card: endpoint.card,
+                        instance,
+                    },
+                    // A node arriving before its card can only recover with a separate kernel
+                    // reference taken before the card was seen. Never pin a late replacement.
+                    instance => NodeBinding::Pending {
+                        card: endpoint.card,
+                        witness: instance
+                            .is_none()
+                            .then(|| endpoint.alsa_index.and_then(pin_alsa))
+                            .flatten(),
+                    },
+                };
+            }
+            NodeBinding::Pending { card, .. } if *card != endpoint.card => {
+                node.binding = NodeBinding::Retired;
+            }
+            NodeBinding::Bound { card, instance }
+                if *card != endpoint.card || Some(*instance) != current_instance =>
+            {
+                node.binding = NodeBinding::Retired;
+            }
+            _ => {}
+        }
+        node.endpoint = (!matches!(node.binding, NodeBinding::Retired)).then_some(endpoint);
+    }
+
+    pub(super) fn can_observe_routes(&self, id: u32) -> bool {
+        matches!(
+            self.associations.get(&id),
+            Some(Association::Anchored { .. })
+        )
+    }
+
+    pub(super) fn remove(&mut self, id: u32) {
+        self.registry_had_removal = true;
+        self.clients.remove(&id);
+        self.nodes.remove(&id);
+        self.cards.remove(&id);
+        self.card_instances.remove(&id);
+        self.associations.remove(&id);
+        self.route_subscriptions.remove(&id);
+        self.routes.retain(|&(card, _), _| card != id);
+        for node in self.nodes.values_mut() {
+            if matches!(node.binding, NodeBinding::Pending { card, .. } | NodeBinding::Bound { card, .. } if card == id)
+            {
+                node.binding = NodeBinding::Retired;
+                node.endpoint = None;
+            }
+        }
+    }
+
+    pub(super) fn current_snapshot(&mut self, targets: &Connections) -> (AudioState, bool) {
+        let snapshot = self.snapshot(targets, current_witness);
+        (snapshot, self.needs_recheck)
+    }
+
+    fn snapshot(
+        &mut self,
+        targets: &Connections,
+        resolve: impl Fn(&Card) -> Option<AlsaWitness>,
+    ) -> AudioState {
+        let mut confirmed = BTreeMap::new();
+        self.needs_recheck = false;
+        for (&id, card) in &self.cards {
+            let Some(association) = self.associations.get_mut(&id) else {
+                continue;
+            };
+            match association {
+                Association::Anchored { witness, owner } => {
+                    let Some(target) = targets
+                        .get(&witness.usb_path)
+                        .filter(|target| target.incarnation == witness.usb.token)
+                    else {
+                        continue;
+                    };
+                    if owner.as_ref().is_some_and(|bound| *bound != target.id) {
+                        *association = Association::Retired;
+                        continue;
+                    }
+                    let Some(current) = resolve(card) else {
+                        self.needs_recheck = true;
+                        continue;
+                    };
+                    if !witness.same_connection(&current) {
+                        *association = Association::Retired;
+                        continue;
+                    }
+                    *owner = Some(target.id.clone());
+                    confirmed.insert(id, (target.id.clone(), target.generation));
+                }
+                Association::Pending(evidence) if evidence.available() && !targets.is_empty() => {
+                    let Some(current) = resolve(card) else {
+                        self.needs_recheck = true;
+                        continue;
+                    };
+                    if !evidence.confirms(&current) {
+                        *association = Association::Retired;
+                        continue;
+                    }
+                    let Some(target) = targets
+                        .get(&current.usb_path)
+                        .filter(|target| target.incarnation == current.usb.token)
+                    else {
+                        continue;
+                    };
+                    confirmed.insert(id, (target.id.clone(), target.generation));
+                    self.route_subscriptions.insert(id);
+                    *association = Association::Anchored {
+                        witness: current,
+                        owner: Some(target.id.clone()),
+                    };
+                }
+                Association::Pending(_) | Association::Retired => {}
+            }
+        }
+        for &id in confirmed.keys() {
+            if let Some(Association::Anchored { witness, .. }) = self.associations.get(&id) {
+                reconcile_nodes(
+                    &mut self.nodes,
+                    id,
+                    self.card_instances.get(&id).copied(),
+                    witness,
+                );
+            }
+        }
+        let mut endpoints = Vec::new();
+        for (device, generation) in confirmed.values() {
+            for role in [
+                AudioRole::GamePlayback,
+                AudioRole::ChatPlayback,
+                AudioRole::Microphone,
+            ] {
+                let mut matches = self.nodes.values().filter_map(|node| {
+                    let NodeBinding::Bound { card, instance } = node.binding else {
+                        return None;
+                    };
+                    let endpoint = node.endpoint.as_ref()?;
+                    (self.card_instances.get(&card) == Some(&instance)
+                        && endpoint.alsa_index.is_none_or(|index| {
+                            self.cards
+                                .get(&card)
+                                .is_some_and(|alsa| alsa.alsa_index == index)
+                        })
+                        && confirmed
+                            .get(&card)
+                            .is_some_and(|(id, current)| id == device && current == generation)
+                        && endpoint.role == role)
+                        .then_some(endpoint)
+                });
+                let Some(node) = matches.next() else { continue };
+                if matches.next().is_some()
+                    || endpoints.iter().any(|endpoint: &AudioEndpoint| {
+                        endpoint.id == *device && endpoint.role == role
+                    })
+                {
+                    continue;
+                }
+                let mut routes = self.routes.iter().filter_map(|(&(card, _), route)| {
+                    (card == node.card
+                        && Some(route.profile_device) == node.profile_device
+                        && route.input == (role == AudioRole::Microphone))
+                        .then_some(route)
+                });
+                let active = routes.next().filter(|_| routes.next().is_none());
+                endpoints.push(AudioEndpoint {
+                    id: device.clone(),
+                    generation: *generation,
+                    role,
+                    active_route_observed: active.is_some(),
+                    route_availability: active
+                        .map_or(ServiceStatus::Unknown, |route| route.availability),
+                });
+            }
+        }
+        AudioState {
+            pipewire: Some(ServiceStatus::Available),
+            wireplumber: Some(if self.clients.values().any(|&seen| seen) {
+                ServiceStatus::Available
+            } else {
+                ServiceStatus::Unknown
+            }),
+            endpoints,
+        }
+    }
+}
+
+fn reconcile_nodes(
+    nodes: &mut BTreeMap<u32, Node>,
+    card: u32,
+    instance: Option<u64>,
+    witness: &AlsaWitness,
+) {
+    let Some(instance) = instance else { return };
+    for node in nodes.values_mut() {
+        if let NodeBinding::Pending {
+            card: expected,
+            witness: Some(early_alsa),
+        } = &node.binding
+            && *expected == card
+            && node.endpoint.is_some()
+        {
+            node.binding = if early_alsa.id == witness.card.id {
+                NodeBinding::Bound { card, instance }
+            } else {
+                NodeBinding::Retired
+            };
+        }
+    }
+}
+
+fn alsa_path(index: u32) -> PathBuf {
+    PathBuf::from(format!("/sys/class/sound/card{index}"))
+}
+
+fn alsa_directory(index: u32) -> Option<DirectoryWitness> {
+    DirectoryWitness::open(&alsa_path(index))
+}
+
+fn usb_location(interface: &udev::Device) -> Option<UsbLocation> {
+    let usb = interface
+        .parent_with_subsystem_devtype("usb", "usb_device")
+        .ok()??;
+    let path = usb.syspath().to_str()?.to_owned();
+    let witness = UsbWitness::open(&usb)?;
+    let bus_path = interface
+        .property_value("ID_PATH")
+        .and_then(|value| value.to_str())
+        .map(str::to_owned);
+    Some(UsbLocation {
+        path,
+        witness,
+        bus_path,
+    })
+}
+
+fn usb_for_alsa(index: u32, alsa: &DirectoryWitness) -> Option<UsbLocation> {
+    let path = alsa_path(index);
+    let parent = std::fs::canonicalize(path.join("device")).ok()?;
+    let interface = udev::Device::from_syspath(&parent).ok()?;
+    let usb = usb_location(&interface)?;
+    alsa.matches(&path).then_some(usb)
+}
+
+fn usb_at_bus_path(path: &str) -> Option<UsbLocation> {
+    let mut enumerator = udev::Enumerator::new().ok()?;
+    enumerator.match_subsystem("usb").ok()?;
+    enumerator.match_property("ID_PATH", path).ok()?;
+    let devices = enumerator.scan_devices().ok()?;
+    let mut interfaces = devices.filter(|interface| {
+        interface
+            .devtype()
+            .is_some_and(|value| value == "usb_interface")
+            && interface
+                .property_value("ID_PATH")
+                .is_some_and(|value| value == path)
+    });
+    let interface = interfaces.next()?;
+    if interfaces.next().is_some() {
+        return None;
+    }
+    usb_location(&interface)
+}
+
+fn bus_matches(card: &Card, location: &UsbLocation) -> bool {
+    card.bus_path
+        .as_ref()
+        .is_none_or(|expected| location.bus_path.as_ref() == Some(expected))
+}
+
+fn anchor(card: DirectoryWitness, usb: UsbLocation) -> AlsaWitness {
+    AlsaWitness {
+        card,
+        usb_path: usb.path,
+        usb: usb.witness,
+    }
+}
+
+fn current_witness(card: &Card) -> Option<AlsaWitness> {
+    let alsa = alsa_directory(card.alsa_index)?;
+    let usb = usb_for_alsa(card.alsa_index, &alsa)?;
+    bus_matches(card, &usb).then(|| anchor(alsa, usb))
+}
+
+fn initial_association(card: &Card) -> Association {
+    let mut alsa = alsa_directory(card.alsa_index);
+    if let Some(location) = alsa
+        .as_ref()
+        .and_then(|pin| usb_for_alsa(card.alsa_index, pin))
+    {
+        if bus_matches(card, &location) {
+            return Association::Anchored {
+                witness: anchor(alsa.expect("diretório observado"), location),
+                owner: None,
+            };
+        }
+        if location.bus_path.is_some() {
+            // A different known port already occupies this ALSA index.
+            alsa = None;
+        }
+    }
+    let usb = card.bus_path.as_deref().and_then(usb_at_bus_path);
+    Association::Pending(InitialEvidence { card: alsa, usb })
+}
+
+pub(super) fn card(props: &DictRef) -> Option<Card> {
+    let hex = |key| u16::from_str_radix(props.get(key)?.trim_start_matches("0x"), 16).ok();
+    (props.get("device.api") == Some("alsa")
+        && props.get("device.bus") == Some("usb")
+        && hex("device.vendor.id") == Some(0x9886)
+        && hex("device.product.id") == Some(0x002c))
+    .then(|| {
+        props
+            .get("api.alsa.card")?
+            .parse()
+            .ok()
+            .map(|alsa_index| Card {
+                alsa_index,
+                bus_path: props.get("device.bus-path").map(str::to_owned),
+            })
+    })
+    .flatten()
+}
+
+pub(super) fn endpoint(props: &DictRef) -> Option<Endpoint> {
+    if props.get("device.api") != Some("alsa") || props.get("stream.monitor") == Some("true") {
+        return None;
+    }
+    let role = match (props.get("media.class")?, props.get("device.profile.name")?) {
+        ("Audio/Sink", "stereo-game") => AudioRole::GamePlayback,
+        ("Audio/Sink", "stereo-chat") => AudioRole::ChatPlayback,
+        ("Audio/Source", "mono-chat") => AudioRole::Microphone,
+        _ => return None,
+    };
+    Some(Endpoint {
+        card: props.get("device.id")?.parse().ok()?,
+        alsa_index: props
+            .get("api.alsa.path")
+            .and_then(|path| path.strip_prefix("hw:")?.split(',').next()?.parse().ok()),
+        role,
+        profile_device: props
+            .get("card.profile.device")
+            .and_then(|index| index.parse().ok()),
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use alloy_core::{
+        ConnectionState, DeviceModel, Recognition, TransportAccess,
+        inventory::{Observation, Scan, Supervisor},
+    };
+    use std::{collections::BTreeSet, fs, path::Path};
+
+    fn witness(root: &Path, token: &str) -> Option<AlsaWitness> {
+        Some(AlsaWitness {
+            card: DirectoryWitness::open(&root.join("card"))?,
+            usb_path: "port".into(),
+            usb: UsbWitness {
+                token: token.into(),
+                directory: DirectoryWitness::open(&root.join("usb"))?,
+            },
+        })
+    }
+
+    fn fixture_card() -> Card {
+        Card {
+            alsa_index: 0,
+            bus_path: None,
+        }
+    }
+
+    fn anchored(root: &Path, token: &str) -> Association {
+        Association::Anchored {
+            witness: witness(root, token).expect("fixture completa"),
+            owner: None,
+        }
+    }
+
+    fn test_directories() -> tempfile::TempDir {
+        let root = tempfile::tempdir().unwrap();
+        for path in ["card", "usb"] {
+            fs::create_dir(root.path().join(path)).unwrap();
+        }
+        root
+    }
+
+    fn register(graph: &mut Graph, root: &Path, token: &str) {
+        graph.register_card(10);
+        assert!(graph.observe_card(10, Some(fixture_card()), |_| anchored(root, token)));
+        for (offset, (role, input)) in [
+            (AudioRole::GamePlayback, false),
+            (AudioRole::ChatPlayback, false),
+            (AudioRole::Microphone, true),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let index = u32::try_from(offset).unwrap();
+            graph.update_node(
+                11 + index,
+                Some(Endpoint {
+                    card: 10,
+                    alsa_index: Some(0),
+                    role,
+                    profile_device: Some(index),
+                }),
+            );
+            graph.routes.insert(
+                (10, index),
+                Route {
+                    profile_device: index,
+                    input,
+                    availability: ServiceStatus::Unknown,
+                },
+            );
+        }
+    }
+
+    fn scan(token: &str, access: TransportAccess) -> Scan {
+        Scan {
+            present: BTreeSet::from(["port".into()]),
+            observed: vec![Observation {
+                key: "port".into(),
+                incarnation: Some(token.into()),
+                hid_incarnation: Some("hid".into()),
+                model: DeviceModel::AstroA50Gen4PcXbox,
+                recognition: Recognition::Recognized,
+                access,
+            }],
+        }
+    }
+
+    #[test]
+    fn acl_and_revalidated_monitor_gap_recover_all_roles_without_new_pipewire_objects() {
+        let root = test_directories();
+        let mut graph = Graph::default();
+        register(&mut graph, root.path(), "usb-a");
+        let resolve = |_: &Card| witness(root.path(), "usb-a");
+        let mut supervisor = Supervisor::new("test".into());
+        let events = BTreeSet::new();
+        let denied = TransportAccess::PermissionDenied;
+        let initial = supervisor
+            .reconcile(scan("usb-a", denied), &events, true)
+            .remove(0);
+        let first = graph.snapshot(&supervisor.astro_sessions(), resolve);
+        assert_eq!(first.endpoints.len(), 3);
+        assert!(
+            first
+                .endpoints
+                .iter()
+                .all(|endpoint| endpoint.active_route_observed)
+        );
+        for access in [TransportAccess::PermittedByMetadata, denied] {
+            supervisor.reconcile(scan("usb-a", access), &events, false);
+            assert_eq!(graph.snapshot(&supervisor.astro_sessions(), resolve), first);
+        }
+
+        supervisor.suspend();
+        assert_eq!(supervisor.devices()[0].connection, ConnectionState::Unknown);
+        assert!(
+            graph
+                .snapshot(&supervisor.astro_sessions(), resolve)
+                .endpoints
+                .is_empty()
+        );
+        let again = supervisor
+            .reconcile(scan("usb-a", denied), &events, false)
+            .remove(0);
+        assert_ne!(again.generation, initial.generation);
+        // ALSA evidence can also be briefly unavailable while the graph stays alive.
+        assert!(
+            graph
+                .snapshot(&supervisor.astro_sessions(), |_| None)
+                .endpoints
+                .is_empty()
+        );
+        assert!(graph.needs_recheck);
+        let recovered = graph.snapshot(&supervisor.astro_sessions(), resolve);
+        assert!(!graph.needs_recheck);
+        assert_eq!(recovered.endpoints.len(), 3);
+        assert!(
+            recovered
+                .endpoints
+                .iter()
+                .all(|endpoint| endpoint.id == initial.id
+                    && endpoint.generation == again.generation
+                    && endpoint.active_route_observed)
+        );
+    }
+
+    #[test]
+    fn reused_alsa_index_and_usb_port_cannot_inherit_the_old_graph() {
+        let root = test_directories();
+        let mut graph = Graph::default();
+        register(&mut graph, root.path(), "usb-a");
+        let mut supervisor = Supervisor::new("test".into());
+        let events = BTreeSet::new();
+        let denied = TransportAccess::PermissionDenied;
+        let initial = supervisor
+            .reconcile(scan("usb-a", denied), &events, true)
+            .remove(0);
+        assert_eq!(
+            graph
+                .snapshot(&supervisor.astro_sessions(), |_| witness(
+                    root.path(),
+                    "usb-a"
+                ))
+                .endpoints
+                .len(),
+            3
+        );
+
+        supervisor.reconcile(Scan::default(), &events, false);
+        for path in ["card", "usb"] {
+            let path = root.path().join(path);
+            fs::remove_dir(&path).unwrap();
+            fs::create_dir(&path).unwrap();
+        }
+        let replacement = supervisor
+            .reconcile(scan("usb-b", denied), &events, true)
+            .remove(0);
+        assert_ne!(replacement.id, initial.id);
+        let resolve = |_: &Card| witness(root.path(), "usb-b");
+        assert!(
+            graph
+                .snapshot(&supervisor.astro_sessions(), resolve)
+                .endpoints
+                .is_empty()
+        );
+
+        graph.remove(10);
+        graph.register_card(10);
+        assert!(graph.observe_card(10, Some(fixture_card()), |_| anchored(root.path(), "usb-b")));
+        // A late property event from the old node still refers to the reused card ID.
+        graph.update_node(
+            11,
+            Some(Endpoint {
+                card: 10,
+                alsa_index: Some(0),
+                role: AudioRole::GamePlayback,
+                profile_device: Some(0),
+            }),
+        );
+        assert!(
+            graph
+                .snapshot(&supervisor.astro_sessions(), resolve)
+                .endpoints
+                .is_empty()
+        );
+        graph.remove(11);
+        graph.update_node(
+            11,
+            Some(Endpoint {
+                card: 10,
+                alsa_index: Some(0),
+                role: AudioRole::GamePlayback,
+                profile_device: Some(0),
+            }),
+        );
+        let endpoints = graph
+            .snapshot(&supervisor.astro_sessions(), resolve)
+            .endpoints;
+        assert_eq!(endpoints.len(), 1);
+        assert_eq!(endpoints[0].id, replacement.id);
+        assert!(!endpoints[0].active_route_observed);
+        graph.update_node(
+            16,
+            Some(Endpoint {
+                card: 10,
+                alsa_index: Some(0),
+                role: AudioRole::GamePlayback,
+                profile_device: Some(0),
+            }),
+        );
+        assert!(
+            graph
+                .snapshot(&supervisor.astro_sessions(), resolve)
+                .endpoints
+                .is_empty()
+        );
+    }
+
+    #[test]
+    fn an_unpublished_old_card_cannot_bind_to_already_reused_kernel_coordinates() {
+        let root = test_directories();
+        let mut graph = Graph::default();
+        register(&mut graph, root.path(), "usb-a");
+        let mut supervisor = Supervisor::new("test".into());
+        let events = BTreeSet::new();
+        supervisor.reconcile(scan("usb-b", TransportAccess::Unknown), &events, true);
+        let resolve = |_: &Card| witness(root.path(), "usb-b");
+        assert!(
+            graph
+                .snapshot(&supervisor.astro_sessions(), resolve)
+                .endpoints
+                .is_empty()
+        );
+    }
+    #[test]
+    fn recreated_alsa_card_at_the_same_index_invalidates_only_the_old_graph_card() {
+        let root = test_directories();
+        let mut graph = Graph::default();
+        register(&mut graph, root.path(), "usb-a");
+        let mut supervisor = Supervisor::new("test".into());
+        let denied = TransportAccess::PermissionDenied;
+        supervisor.reconcile(scan("usb-a", denied), &BTreeSet::new(), true);
+        let targets = supervisor.astro_sessions();
+        let resolve = |_: &Card| witness(root.path(), "usb-a");
+        assert_eq!(graph.snapshot(&targets, resolve).endpoints.len(), 3);
+        fs::remove_dir(root.path().join("card")).unwrap();
+        fs::create_dir(root.path().join("card")).unwrap();
+        assert!(graph.snapshot(&targets, resolve).endpoints.is_empty());
+        assert!(!graph.can_observe_routes(10));
+        assert_eq!(supervisor.astro_sessions(), targets);
+    }
+    fn game_node() -> Endpoint {
+        Endpoint {
+            card: 10,
+            alsa_index: Some(0),
+            role: AudioRole::GamePlayback,
+            profile_device: Some(4),
+        }
+    }
+
+    fn targets_for(token: &str) -> Connections {
+        let mut supervisor = Supervisor::new("test".into());
+        supervisor.reconcile(
+            scan(token, TransportAccess::Unknown),
+            &BTreeSet::new(),
+            true,
+        );
+        supervisor.astro_sessions()
+    }
+
+    #[test]
+    fn incomplete_first_card_observation_recovers_and_requests_fresh_routes_once() {
+        let root = test_directories();
+        let targets = targets_for("usb-a");
+        let mut graph = Graph::default();
+        graph.register_card(10);
+        assert!(
+            !graph.observe_card(10, Some(fixture_card()), |_| Association::Pending(
+                InitialEvidence {
+                    card: DirectoryWitness::open(&root.path().join("card")),
+                    usb: None,
+                }
+            ))
+        );
+        graph.update_node(11, Some(game_node()));
+        assert!(graph.snapshot(&targets, |_| None).endpoints.is_empty());
+        assert!(graph.needs_recheck);
+        assert!(graph.take_route_subscriptions().is_empty());
+        let resolve = |_: &Card| witness(root.path(), "usb-a");
+        let recovered = graph.snapshot(&targets, resolve);
+        assert_eq!(recovered.endpoints.len(), 1);
+        assert!(!recovered.endpoints[0].active_route_observed);
+        assert_eq!(graph.take_route_subscriptions(), BTreeSet::from([10]));
+        assert!(graph.can_observe_routes(10));
+        graph.routes.insert(
+            (10, 0),
+            Route {
+                profile_device: 4,
+                input: false,
+                availability: ServiceStatus::Available,
+            },
+        );
+        assert!(graph.snapshot(&targets, resolve).endpoints[0].active_route_observed);
+        assert!(graph.take_route_subscriptions().is_empty());
+    }
+
+    #[test]
+    fn a_retained_usb_witness_allows_first_binding_when_the_alsa_directory_arrives() {
+        let root = test_directories();
+        fs::remove_dir(root.path().join("card")).unwrap();
+        let targets = targets_for("usb-a");
+        let mut graph = Graph::default();
+        graph.register_card(10);
+        graph.observe_card(10, Some(fixture_card()), |_| {
+            Association::Pending(InitialEvidence {
+                card: None,
+                usb: Some(UsbLocation {
+                    path: "port".into(),
+                    bus_path: Some("interface".into()),
+                    witness: UsbWitness {
+                        token: "usb-a".into(),
+                        directory: DirectoryWitness::open(&root.path().join("usb")).unwrap(),
+                    },
+                }),
+            })
+        });
+        graph.update_node(11, Some(game_node()));
+        let resolve = |_: &Card| witness(root.path(), "usb-a");
+        assert!(graph.snapshot(&targets, resolve).endpoints.is_empty());
+        fs::create_dir(root.path().join("card")).unwrap();
+        assert_eq!(graph.snapshot(&targets, resolve).endpoints.len(), 1);
+        assert_eq!(graph.take_route_subscriptions(), BTreeSet::from([10]));
+    }
+
+    #[test]
+    fn missing_initial_evidence_never_upgrades_by_matching_numbers_alone() {
+        let root = test_directories();
+        let targets = targets_for("usb-a");
+        let mut graph = Graph::default();
+        graph.register_card(10);
+        graph.observe_card(10, Some(fixture_card()), |_| {
+            Association::Pending(InitialEvidence::default())
+        });
+        graph.update_node(11, Some(game_node()));
+        let resolve = |_: &Card| witness(root.path(), "usb-a");
+        assert!(graph.snapshot(&targets, resolve).endpoints.is_empty());
+        assert!(matches!(
+            graph.associations.get(&10),
+            Some(Association::Pending(_))
+        ));
+        graph.observe_card(10, Some(fixture_card()), |_| anchored(root.path(), "usb-a"));
+        assert!(graph.snapshot(&targets, resolve).endpoints.is_empty());
+        assert!(graph.take_route_subscriptions().is_empty());
+    }
+
+    #[test]
+    fn pending_card_retires_if_the_usb_port_and_alsa_index_have_been_reused() {
+        let root = test_directories();
+        let mut graph = Graph::default();
+        let previous = witness(root.path(), "usb-a").unwrap();
+        graph.register_card(10);
+        graph.observe_card(10, Some(fixture_card()), |_| {
+            Association::Pending(InitialEvidence {
+                card: Some(previous.card),
+                usb: Some(UsbLocation {
+                    path: previous.usb_path,
+                    witness: previous.usb,
+                    bus_path: None,
+                }),
+            })
+        });
+        graph.update_node(11, Some(game_node()));
+        for name in ["card", "usb"] {
+            fs::remove_dir(root.path().join(name)).unwrap();
+            fs::create_dir(root.path().join(name)).unwrap();
+        }
+        let current = targets_for("usb-b");
+        assert!(
+            graph
+                .snapshot(&current, |_| witness(root.path(), "usb-b"))
+                .endpoints
+                .is_empty()
+        );
+        assert!(matches!(
+            graph.associations.get(&10),
+            Some(Association::Retired)
+        ));
+        assert!(graph.take_route_subscriptions().is_empty());
+    }
+
+    #[test]
+    fn a_node_arriving_before_its_card_recovers_with_its_early_alsa_witness() {
+        let root = test_directories();
+        let targets = targets_for("usb-a");
+        let mut graph = Graph::default();
+        graph.observe_node(11, Some(game_node()), |_| {
+            DirectoryWitness::open(&root.path().join("card"))
+        });
+        assert!(graph.snapshot(&targets, |_| None).endpoints.is_empty());
+
+        graph.register_card(10);
+        graph.observe_card(10, Some(fixture_card()), |_| anchored(root.path(), "usb-a"));
+        let resolve = |_: &Card| witness(root.path(), "usb-a");
+        assert_eq!(graph.snapshot(&targets, resolve).endpoints.len(), 1);
+        assert!(matches!(
+            graph.nodes[&11].binding,
+            NodeBinding::Bound { card: 10, .. }
+        ));
+    }
+
+    #[test]
+    fn a_pending_node_cannot_inherit_a_replacement_card_with_the_same_ids() {
+        let root = test_directories();
+        let targets = targets_for("usb-a");
+        let mut graph = Graph::default();
+        graph.observe_node(11, Some(game_node()), |_| {
+            DirectoryWitness::open(&root.path().join("card"))
+        });
+        graph.register_card(10);
+        graph.remove(10);
+        graph.register_card(10);
+        graph.observe_card(10, Some(fixture_card()), |_| anchored(root.path(), "usb-a"));
+        graph.update_node(11, Some(game_node()));
+        assert!(
+            graph
+                .snapshot(&targets, |_| witness(root.path(), "usb-a"))
+                .endpoints
+                .is_empty()
+        );
+        assert!(matches!(graph.nodes[&11].binding, NodeBinding::Retired));
+    }
+
+    #[test]
+    fn initial_registry_orders_late_node_properties_only_if_the_view_is_uninterrupted() {
+        let root = test_directories();
+        let targets = targets_for("usb-a");
+        for interrupted in [false, true] {
+            let mut graph = Graph::default();
+            graph.register_node(11);
+            if interrupted {
+                graph.remove(10);
+            }
+            graph.register_card(10);
+            graph.observe_card(10, Some(fixture_card()), |_| anchored(root.path(), "usb-a"));
+            graph.finish_initial_registry();
+            graph.update_node(11, Some(game_node()));
+            assert_eq!(
+                graph
+                    .snapshot(&targets, |_| witness(root.path(), "usb-a"))
+                    .endpoints
+                    .len(),
+                usize::from(!interrupted),
+            );
+        }
+    }
+    #[test]
+    fn late_bus_metadata_can_refine_pending_evidence_but_conflicts_retire_it() {
+        let root = test_directories();
+        let targets = targets_for("usb-a");
+        let mut graph = Graph::default();
+        graph.register_card(10);
+        graph.observe_card(10, Some(fixture_card()), |_| {
+            Association::Pending(InitialEvidence {
+                card: DirectoryWitness::open(&root.path().join("card")),
+                usb: None,
+            })
+        });
+        graph.update_node(11, Some(game_node()));
+        let describe = |path: &str| Card {
+            alsa_index: 0,
+            bus_path: Some(path.into()),
+        };
+        graph.observe_card(10, Some(describe("interface-a")), |_| {
+            panic!("preservar a evidência inicial")
+        });
+        graph.observe_card(10, Some(fixture_card()), |_| {
+            panic!("preservar a evidência inicial")
+        });
+        assert_eq!(graph.cards[&10].bus_path.as_deref(), Some("interface-a"));
+        assert_eq!(
+            graph
+                .snapshot(&targets, |_| witness(root.path(), "usb-a"))
+                .endpoints
+                .len(),
+            1
+        );
+
+        graph.observe_card(10, Some(describe("interface-b")), |_| {
+            panic!("objeto já vinculado")
+        });
+        assert!(
+            graph
+                .snapshot(&targets, |_| witness(root.path(), "usb-a"))
+                .endpoints
+                .is_empty()
+        );
+        assert!(matches!(
+            graph.associations.get(&10),
+            Some(Association::Retired)
+        ));
+    }
+}

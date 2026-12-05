@@ -9,7 +9,7 @@ use std::{
 };
 
 use alloy_core::{
-    CommandError, DeviceId, ErrorCode, decode_request,
+    CommandError, DeviceId, DeviceModel, ErrorCode, InventorySource, decode_request,
     settings::{
         DesktopInfo, DiagnosticEntry, IMPORT_LIMIT, ImportAssociation, LocalDevicePreference,
         PendingImport, SessionRoute, SettingsSnapshot, SettingsUpdate, preview_import,
@@ -20,7 +20,7 @@ use serde_json::{Value, json};
 use tauri::{Manager, WebviewWindow};
 
 use super::with_store;
-use crate::{persistence::PreferenceStore, platform, simulation};
+use crate::{inventory::Inventory, persistence::PreferenceStore, platform};
 
 #[derive(Default)]
 pub struct ImportDraft {
@@ -50,17 +50,29 @@ struct ImportRequest {
     associations: Vec<ImportAssociation>,
 }
 
-fn known(id: &DeviceId) -> Result<(), CommandError> {
-    if simulation::known_device(id) {
-        Ok(())
-    } else {
-        Err(ErrorCode::InvalidValue.into())
+fn scoped_snapshot(inventory: &Inventory, mut snapshot: SettingsSnapshot) -> SettingsSnapshot {
+    snapshot
+        .devices
+        .retain(|device| inventory.persistent_model(&device.id).is_some());
+    snapshot
+        .custom_order
+        .retain(|id| inventory.persistent_model(id).is_some());
+    if matches!(&snapshot.session_route, Some(SessionRoute::Device { id, .. }) if inventory.persistent_model(id).is_none())
+    {
+        snapshot.session_route = None;
     }
+    snapshot
 }
 
 #[tauri::command]
 pub async fn get_settings(app: tauri::AppHandle) -> Result<SettingsSnapshot, CommandError> {
-    with_store(app, |store| store.settings()).await
+    with_store(app.clone(), move |store| {
+        Ok(scoped_snapshot(
+            &app.state::<Inventory>(),
+            store.settings()?,
+        ))
+    })
+    .await
 }
 
 fn confirm_settings_update(
@@ -81,7 +93,11 @@ async fn with_settings_update(
     let app = window.app_handle().clone();
     let (result, reconfigure) = with_store(app.clone(), move |store| {
         let persisted = operation(store);
-        confirm_settings_update(&app.state::<platform::ClosePolicy>(), persisted)
+        let (snapshot, changed) =
+            confirm_settings_update(&app.state::<platform::ClosePolicy>(), persisted)?;
+        let inventory = app.state::<Inventory>();
+        inventory.set_automatic(snapshot.settings.detect_devices);
+        Ok((scoped_snapshot(&inventory, snapshot), changed))
     })
     .await?;
     #[cfg(target_os = "linux")]
@@ -108,7 +124,13 @@ pub async fn rename_device(
     request: Value,
 ) -> Result<SettingsSnapshot, CommandError> {
     let request: RenameRequest = decode_request(request)?;
-    known(&request.id)?;
+    if app
+        .state::<Inventory>()
+        .persistent_model(&request.id)
+        .is_none()
+    {
+        return Err(ErrorCode::InvalidValue.into());
+    }
     with_store(app, move |store| {
         store.rename_device(
             &request.id,
@@ -125,7 +147,13 @@ pub async fn save_device_order(
     request: Value,
 ) -> Result<SettingsSnapshot, CommandError> {
     let request: OrderRequest = decode_request(request)?;
-    request.order.iter().try_for_each(known)?;
+    if request
+        .order
+        .iter()
+        .any(|id| app.state::<Inventory>().persistent_model(id).is_none())
+    {
+        return Err(ErrorCode::InvalidValue.into());
+    }
     with_store(app, move |store| {
         store.reorder(&request.order, request.expected_revision)
     })
@@ -140,13 +168,28 @@ pub async fn save_session_route(
 ) -> Result<Vec<LocalDevicePreference>, CommandError> {
     let route = decode_request(route)?;
     if let SessionRoute::Device { id, view } = &route {
-        if !simulation::allows_page(id, *view) {
+        if !app
+            .state::<Inventory>()
+            .persistent_model(id)
+            .is_some_and(|model| model.allows_page(*view))
+        {
             return Err(ErrorCode::InvalidValue.into());
         }
     } else if accessed {
         return Err(ErrorCode::InvalidValue.into());
     }
-    with_store(app, move |store| store.record_route(&route, accessed)).await
+    with_store(app.clone(), move |store| {
+        let result = store.record_route(&route, accessed)?;
+        Ok(result
+            .into_iter()
+            .filter(|device| {
+                app.state::<Inventory>()
+                    .persistent_model(&device.id)
+                    .is_some()
+            })
+            .collect())
+    })
+    .await
 }
 
 #[tauri::command]
@@ -164,8 +207,13 @@ pub async fn reset_settings(
     if !confirmed {
         return Err(ErrorCode::InvalidValue.into());
     }
+    let identities = if window.state::<Inventory>().source() == InventorySource::Simulation {
+        crate::simulation::IDENTITIES
+    } else {
+        &[]
+    };
     with_settings_update(window, move |store| {
-        let result = store.reset_settings(expected_revision)?;
+        let result = store.reset_settings(expected_revision, identities)?;
         let _ = store.record("info", "settings", "settings_reset");
         Ok(result)
     })
@@ -227,8 +275,11 @@ pub async fn export_settings(window: WebviewWindow) -> Result<bool, CommandError
     else {
         return Ok(false);
     };
-    with_store(app, move |store| {
-        write_document(&path, &store.export_settings()?)?;
+    with_store(app.clone(), move |store| {
+        write_document(
+            &path,
+            &store.export_settings(|id| app.state::<Inventory>().persistent_model(id).is_some())?,
+        )?;
         let _ = store.record("info", "settings", "settings_exported");
         Ok(true)
     })
@@ -265,7 +316,9 @@ pub async fn apply_settings_import(
     let request: ImportRequest = decode_request(request)?;
     let app = window.app_handle().clone();
     with_settings_update(window, move |store| {
-        app.state::<ImportDraft>().apply(store, request)
+        app.state::<ImportDraft>().apply(store, request, |id| {
+            app.state::<Inventory>().persistent_model(id)
+        })
     })
     .await
 }
@@ -292,6 +345,7 @@ impl ImportDraft {
         &self,
         store: &mut PreferenceStore,
         request: ImportRequest,
+        model_for: impl Fn(&DeviceId) -> Option<DeviceModel>,
     ) -> Result<SettingsSnapshot, CommandError> {
         let mut slot = self.content.lock().map_err(|_| ErrorCode::StorageFailure)?;
         let (token, revision, payload) = slot.as_ref().ok_or(ErrorCode::StaleRevision)?;
@@ -306,17 +360,15 @@ impl ImportDraft {
         }
         let preview = preview_import(payload, &current.settings)?;
         for association in &request.associations {
-            known(&association.id)?;
+            let model = model_for(&association.id).ok_or(ErrorCode::InvalidValue)?;
             let exception = preview
                 .exceptions
                 .iter()
                 .find(|item| item.reference == association.reference)
                 .ok_or(ErrorCode::InvalidValue)?;
-            if !simulation::supports_preferences(
-                &association.id,
-                exception.battery.is_some(),
-                exception.keyboard.is_some(),
-            ) {
+            if !model
+                .supports_preferences(exception.battery.is_some(), exception.keyboard.is_some())
+            {
                 return Err(ErrorCode::InvalidValue.into());
             }
         }
@@ -423,8 +475,11 @@ mod tests {
                 .unwrap();
         assert!(changed && policy.allows_hide(|| true));
 
-        let (_, changed) =
-            confirm_settings_update(&policy, store.reset_settings(imported.revision)).unwrap();
+        let (_, changed) = confirm_settings_update(
+            &policy,
+            store.reset_settings(imported.revision, crate::simulation::IDENTITIES),
+        )
+        .unwrap();
         assert!(changed && !policy.allows_hide(|| true));
     }
 
@@ -451,7 +506,7 @@ mod tests {
             .unwrap();
         assert_eq!(
             drafts
-                .apply(&mut store, request(first.token))
+                .apply(&mut store, request(first.token), crate::simulation::model)
                 .unwrap_err()
                 .code,
             ErrorCode::StaleRevision
@@ -467,13 +522,15 @@ mod tests {
         assert_eq!(next.revision, changed.revision);
         assert_eq!(
             drafts
-                .apply(&mut store, request(first.token))
+                .apply(&mut store, request(first.token), crate::simulation::model)
                 .unwrap_err()
                 .code,
             ErrorCode::StaleRevision
         );
         assert_eq!(store.settings().unwrap().revision, next.revision);
-        let applied = drafts.apply(&mut store, request(next.token)).unwrap();
+        let applied = drafts
+            .apply(&mut store, request(next.token), crate::simulation::model)
+            .unwrap();
         assert_eq!(applied.settings.theme, alloy_core::Theme::Light);
         assert_eq!(
             applied.devices[0].custom_name.as_deref(),

@@ -1,15 +1,13 @@
+pub mod inventory;
 pub mod settings;
 
 use std::{path::PathBuf, sync::Mutex};
 
-use alloy_core::{
-    CommandError, ErrorCode, HomeViewPreference, InventorySnapshot, SimulationScenario,
-    ThemePreference, decode_request,
-};
+use alloy_core::{CommandError, ErrorCode, HomeViewPreference, ThemePreference, decode_request};
 use serde_json::Value;
 use tauri::State;
 
-use crate::{persistence::PreferenceStore, simulation};
+use crate::persistence::PreferenceStore;
 
 pub struct Preferences {
     directory: Result<PathBuf, CommandError>,
@@ -40,24 +38,6 @@ impl Preferences {
         }
         Default::default()
     }
-}
-
-pub struct SimulationOverride(pub Option<SimulationScenario>);
-
-#[tauri::command]
-pub fn foundation_snapshot(
-    scenario: Value,
-    configured: State<'_, SimulationOverride>,
-) -> Result<InventorySnapshot, CommandError> {
-    inventory_for_request(scenario, configured.0)
-}
-
-fn inventory_for_request(
-    request: Value,
-    configured: Option<SimulationScenario>,
-) -> Result<InventorySnapshot, CommandError> {
-    let requested = decode_request(request)?;
-    simulation::snapshot(configured.unwrap_or(requested))
 }
 
 #[tauri::command]
@@ -121,39 +101,4 @@ async fn with_store<T: Send + 'static>(
     })
     .await
     .map_err(|_| ErrorCode::StorageFailure)?
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use serde_json::json;
-
-    #[test]
-    fn validates_scenario_and_serializes_source() {
-        let snapshot = inventory_for_request(json!("present"), None).unwrap();
-        let wire = serde_json::to_value(snapshot).unwrap();
-        assert_eq!(wire["contractVersion"], alloy_core::CONTRACT_VERSION);
-        assert_eq!(wire["source"], "simulation");
-        assert_eq!(wire["devices"][0]["transport"], "wireless");
-        assert_eq!(wire["devices"][1]["transport"], "usb");
-        assert!(
-            inventory_for_request(json!("present"), Some(SimulationScenario::Absent))
-                .unwrap()
-                .devices
-                .is_empty()
-        );
-        assert_eq!(
-            wire["devices"][0]["capabilities"][0]["value"]["kind"],
-            "battery_percent"
-        );
-        assert_eq!(wire["devices"][1]["capabilities"][0]["canWrite"], false);
-        assert_eq!(
-            inventory_for_request(json!("hardware"), Some(SimulationScenario::Absent)),
-            Err(ErrorCode::InvalidValue.into())
-        );
-        assert_eq!(
-            inventory_for_request(json!("failure"), None),
-            Err(ErrorCode::SimulationFailure.into())
-        );
-    }
 }

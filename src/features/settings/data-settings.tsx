@@ -13,6 +13,7 @@ import type {
   DeviceSnapshot,
   DiagnosticEntry,
   GlobalSettings,
+  InventorySource,
   PendingImport,
 } from "../../lib/contracts";
 import { errorText, LocaleContext, useText, type Text } from "../../lib/i18n";
@@ -43,9 +44,11 @@ const ranges = {
 export function DataSettings({
   store,
   devices,
+  inventorySource,
 }: {
   store: ReturnType<typeof useSettings>;
   devices: DeviceSnapshot[];
+  inventorySource: InventorySource | undefined;
 }) {
   const t = useText();
   const locale = useContext(LocaleContext);
@@ -303,14 +306,18 @@ export function DataSettings({
           {dialog === "reset" && (
             <p>
               {t(
-                "Isso restaura as preferências globais e remove nomes personalizados, exceções locais e a ordem personalizada. Histórico e registros são preservados.",
+                inventorySource === "simulation"
+                  ? "Isso restaura as preferências globais e remove nomes personalizados, exceções locais e a ordem personalizada. Histórico e registros são preservados."
+                  : "Isso restaura as preferências globais. Histórico, registros e preferências individuais de demonstração são preservados.",
               )}
             </p>
           )}
           {dialog === "export" && (
             <p>
               {t(
-                "O arquivo de configurações inclui os nomes personalizados fornecidos por você.",
+                inventorySource === "simulation"
+                  ? "O arquivo de configurações inclui os nomes personalizados fornecidos por você."
+                  : "O arquivo contém as preferências globais.",
               )}
             </p>
           )}

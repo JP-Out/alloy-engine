@@ -11,7 +11,11 @@ import {
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import mark from "../../assets/alloy-03b.svg";
 import { Button } from "../../components/ui/button";
-import type { DeviceSnapshot, GlobalSettings } from "../../lib/contracts";
+import type {
+  DeviceSnapshot,
+  GlobalSettings,
+  InventorySource,
+} from "../../lib/contracts";
 import { useText, type Text } from "../../lib/i18n";
 import { Choice, SettingsRow, Switch } from "./controls";
 import { DataSettings } from "./data-settings";
@@ -39,11 +43,13 @@ export function SettingsPage({
   store,
   devices,
   reducedMotion,
+  inventorySource,
   onBack,
 }: {
   store: Store;
   devices: DeviceSnapshot[];
   reducedMotion: boolean;
+  inventorySource: InventorySource | undefined;
   onBack: () => void;
 }) {
   const t = useText();
@@ -318,13 +324,12 @@ export function SettingsPage({
                   <>
                     {toggle(
                       "detectDevices",
-                      "Preferência para a descoberta física futura.",
+                      inventorySource === "simulation"
+                        ? "A detecção automática é aplicada ao inventário real."
+                        : undefined,
                     )}
                     {toggle("showDisconnected")}
-                    {toggle(
-                      "showUnsupported",
-                      "Preferência para a descoberta física futura.",
-                    )}
+                    {toggle("showUnsupported")}
                     {select("deviceOrder")}
                   </>,
                 )}
@@ -390,7 +395,14 @@ export function SettingsPage({
                     {toggle("alertCommunication")}
                   </>,
                 )}
-                {card(5, <DataSettings store={store} devices={devices} />)}
+                {card(
+                  5,
+                  <DataSettings
+                    store={store}
+                    devices={devices}
+                    inventorySource={inventorySource}
+                  />,
+                )}
                 {card(
                   6,
                   <>

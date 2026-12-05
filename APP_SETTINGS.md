@@ -130,6 +130,10 @@ Configurações globais no Figma (referência interna) · Estados de personaliza
 - O catálogo da representação oferece somente ABNT2 / Full Size como perfil de referência. O JSON e o núcleo validam a precedência de exceções de teclado e bateria. O renderer, a descoberta de geometria física, a emissão de notificações e a persistência de episódios com telemetria real aguardam integração. Os cenários simulados não notificam a sessão.
 - A seção Sobre mostra versão e ambiente da build. Projeto privado e licença ainda indefinida aparecem como informações, sem ação de atualização automática.
 
+## Disponibilidade na Etapa 04
+
+A preferência de detecção automática regula a inclusão de novas conexões no inventário do sistema. Enumeração inicial, busca manual e acompanhamento de remoções continuam disponíveis. Após uma interrupção do monitor, revalidar unidades conhecidas preserva a escolha de detecção automática. Evidência insuficiente mantém a conexão inconclusiva e oferece busca manual; dispositivos novos continuam sujeitos à preferência de inclusão. Os filtros de desconectados e de candidatos sem suporte atuam sobre o mesmo inventário da grade e da lista. O último acesso a uma conexão sem identidade persistente dura até sair. A ordem personalizada gravada e as exceções individuais exigem identidade persistente. Restauração e exportação aplicam o escopo do modo ativo para exceções; preferências globais continuam comuns. Notificações reais de bateria, autostart e início minimizado seguem condicionados à sua própria integração.
+
 ## Contratos complementares
 
 A [arquitetura](ARCHITECTURE.md) define integração com a sessão e o [modelo de dados](DATA_MODEL.md) define transações, escopo de exportação, migrações e estado de notificação. A fluidez é um teto solicitado, independente da taxa efetiva de desenho; reduzir a cadência não altera a preferência. O tratamento visual da restauração segue os [estados interativos do Design System](DESIGN_SYSTEM.md#estados-interativos).

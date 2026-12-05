@@ -10,43 +10,66 @@ import {
   loadHomeView,
   loadInventory,
   saveHomeView,
+  refreshInventory,
+  watchInventory,
 } from "../../lib/ipc";
+import { newestInventory } from "./model";
 
 export function useHomeInventory() {
   const [snapshot, setSnapshot] = useState<InventorySnapshot | null>(null);
   const [error, setError] = useState<Text | null>(null);
-  const [loading, setLoading] = useState(true);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let current = true;
-    loadInventory()
-      .then(
-        (value) => {
-          if (current) setSnapshot(value);
-        },
-        (reason: unknown) => {
-          if (current)
-            setError(
-              errorText(reason, "Não foi possível carregar os dispositivos."),
-            );
-        },
-      )
-      .finally(() => {
-        if (current) setLoading(false);
-      });
+    function accept(value: InventorySnapshot) {
+      if (!current) return;
+      setSnapshot((previous) => newestInventory(previous, value));
+      setError(null);
+    }
+    function fail(reason: unknown) {
+      if (current)
+        setError(
+          errorText(reason, "Não foi possível carregar os dispositivos."),
+        );
+    }
+    // The IPC registers the channel and obtains the initial snapshot under one lock.
+    const watch = watchInventory(accept, fail);
+    void watch.ready.then(accept, fail);
     return () => {
       current = false;
+      watch.close();
     };
   }, [attempt]);
 
   function refresh() {
-    setError(null);
-    setLoading(true);
-    setAttempt((previous) => previous + 1);
+    if (error) {
+      setError(null);
+      setAttempt((previous) => previous + 1);
+    }
+    void refreshInventory().then(
+      (value) => setSnapshot((previous) => newestInventory(previous, value)),
+      (reason: unknown) => {
+        setError(errorText(reason, "Não foi possível atualizar o inventário."));
+        void loadInventory().then(
+          (value) =>
+            setSnapshot((previous) => newestInventory(previous, value)),
+          () => {},
+        );
+      },
+    );
   }
 
-  return { snapshot, error, loading, refresh };
+  return {
+    snapshot,
+    error,
+    loading:
+      !error &&
+      (!snapshot ||
+        snapshot.discovery === "initializing" ||
+        snapshot.discovery === "searching"),
+    refresh,
+  };
 }
 
 export function useHomeViewPreference() {

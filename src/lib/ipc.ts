@@ -1,4 +1,4 @@
-import { invoke } from "@tauri-apps/api/core";
+import { Channel, invoke } from "@tauri-apps/api/core";
 import {
   CONTRACT_VERSION,
   type DesktopInfo,
@@ -13,21 +13,59 @@ import {
   type HomeViewPreference,
   type HomeViewUpdate,
   type InventorySnapshot,
-  type SimulationScenario,
+  type DeviceSnapshot,
+  type SessionServices,
 } from "./contracts";
 
-export async function loadInventory(scenario: SimulationScenario = "present") {
-  const snapshot = await invoke<InventorySnapshot>("foundation_snapshot", {
-    scenario,
-  });
-  if (
-    snapshot.contractVersion !== CONTRACT_VERSION ||
-    snapshot.source !== "simulation"
-  ) {
+function verifyInventory(snapshot: InventorySnapshot) {
+  if (snapshot.contractVersion !== CONTRACT_VERSION) {
     throw new Error("Inventário incompatível.");
   }
   return snapshot;
 }
+
+export const loadInventory = () =>
+  invoke<InventorySnapshot>("list_inventory").then(verifyInventory);
+
+export const refreshInventory = () =>
+  invoke<InventorySnapshot>("refresh_inventory").then(verifyInventory);
+
+export function watchInventory(
+  onChange: (snapshot: InventorySnapshot) => void,
+  onError: (reason: unknown) => void,
+) {
+  let changes: Channel<InventorySnapshot> | undefined;
+  const ready = (async () => {
+    changes = new Channel<InventorySnapshot>((snapshot) => {
+      try {
+        onChange(verifyInventory(snapshot));
+      } catch (reason) {
+        onError(reason);
+      }
+    });
+    return verifyInventory(
+      await invoke<InventorySnapshot>("watch_inventory", { changes }),
+    );
+  })();
+  return {
+    ready,
+    close() {
+      if (!changes) return;
+      changes.onmessage = () => {};
+      const { id } = changes;
+      void ready
+        .catch(() => {})
+        .then(() => invoke("unwatch_inventory", { id }))
+        .catch(() => {});
+    },
+  };
+}
+
+export const loadDeviceSnapshot = (id: DeviceId, generation: number) =>
+  invoke<DeviceSnapshot | null>("get_device_snapshot", { id, generation });
+
+export const loadSessionServices = () =>
+  invoke<SessionServices>("get_session_services");
 
 export function loadHomeView() {
   return invoke<HomeViewPreference>("get_home_view_preference");

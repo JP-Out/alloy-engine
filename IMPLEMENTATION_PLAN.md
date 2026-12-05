@@ -34,6 +34,10 @@ Não criar tela, rota, adapter, schema específico, comandos ou integração fí
 
 A página global, a internacionalização e a migração 003 consolidam as preferências, a sessão e o intercâmbio local. A configuração de dispositivos continua enxuta e permite renomeação local por identidade. Descoberta física, emissão de notificações, renderização RGB e autostart validado com pacote instalado ficam nas etapas de integração correspondentes. Consulte [APP_SETTINGS.md](APP_SETTINGS.md) e [TESTING.md](TESTING.md).
 
+## Núcleo de integração Linux · Etapa 04
+
+Inventário por udev/sysfs, supervisão de conexões e IPC v3 no caminho padrão Linux. Demonstração explícita e independência do núcleo preservadas. PipeWire observacional associa os destinos de áudio à geração USB confirmada. Sem operações HID, alterações de áudio, integração de notificações reais ou permissões adicionais. Identificação da unidade física persistente permanece condicionada a evidência individual. [Arquitetura](ARCHITECTURE.md#integração-linux--etapa-04) · [Testes](TESTING.md#integração-linux--etapa-04)
+
 ## Decisões de engenharia a confirmar no bootstrap
 
 Versões concretas e compatibilidade da stack; estrutura do repositório; biblioteca SQLite e binding de áudio; geração/validação dos tipos IPC; ferramenta de testes; estratégia de empacotamento, licença, distribuição e assets; limites de logs/importações, timeout/polling e orçamento de desempenho medido. São decisões propostas, não pretextos para preencher capacidades desconhecidas. Registrar decisão, motivo, alternativa e consequência no documento correspondente.

@@ -1,5 +1,5 @@
 #[cfg(target_os = "linux")]
-mod linux;
+pub(crate) mod linux;
 
 use std::sync::Mutex;
 
@@ -126,6 +126,19 @@ pub async fn desktop_info(
         .recv()
         .await
         .ok_or(ErrorCode::PlatformUnavailable.into())
+}
+
+pub async fn session_services()
+-> Result<(alloy_core::ServiceStatus, alloy_core::ServiceStatus), CommandError> {
+    #[cfg(target_os = "linux")]
+    return tauri::async_runtime::spawn_blocking(linux::service_presence)
+        .await
+        .map_err(|_| ErrorCode::PlatformUnavailable.into());
+    #[cfg(not(target_os = "linux"))]
+    Ok((
+        alloy_core::ServiceStatus::Unknown,
+        alloy_core::ServiceStatus::Unknown,
+    ))
 }
 
 #[cfg(target_os = "linux")]

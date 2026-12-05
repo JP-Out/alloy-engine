@@ -1,10 +1,5 @@
 use alloy_core::settings::*;
-use alloy_core::{
-    Availability, CONTRACT_VERSION, Capability, CapabilityId, CapabilityOrigin, CapabilityValue,
-    CommandError, ConnectionState, DeviceId, DeviceModel, DeviceSnapshot, DeviceTransport,
-    ErrorCode, HomeView, HomeViewPreference, HomeViewUpdate, InventorySnapshot, InventorySource,
-    SimulationScenario, Theme, ThemePreference, ThemeUpdate,
-};
+use alloy_core::*;
 use std::{fmt::Write, fs, path::Path};
 use ts_rs::{Config, TS};
 
@@ -28,6 +23,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         SimulationScenario::decl(&config),
         InventorySource::decl(&config),
         InventorySnapshot::decl(&config),
+        DiscoveryState::decl(&config),
+        Recognition::decl(&config),
+        TransportAccess::decl(&config),
+        CapabilityEvidence::decl(&config),
+        ValueFreshness::decl(&config),
+        ServiceStatus::decl(&config),
+        AudioRole::decl(&config),
+        AudioEndpoint::decl(&config),
+        SessionServices::decl(&config),
         ErrorCode::decl(&config),
         CommandError::decl(&config),
         Theme::decl(&config),

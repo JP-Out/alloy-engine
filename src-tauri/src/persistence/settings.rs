@@ -313,13 +313,20 @@ impl PreferenceStore {
         Ok(result)
     }
 
-    pub fn export_settings(&self) -> Result<Value, CommandError> {
+    pub fn export_settings(
+        &self,
+        include: impl Fn(&DeviceId) -> bool,
+    ) -> Result<Value, CommandError> {
         let existing = self.settings()?;
-        let defaults = existing.devices.into_iter().filter(|device| {
-            device.custom_name.is_some()
-                || device.battery != Default::default()
-                || device.keyboard != Default::default()
-        });
+        let defaults = existing
+            .devices
+            .into_iter()
+            .filter(|device| include(&device.id))
+            .filter(|device| {
+                device.custom_name.is_some()
+                    || device.battery != Default::default()
+                    || device.keyboard != Default::default()
+            });
         let exceptions: Vec<_> = defaults
             .enumerate()
             .map(|(index, device)| PortableException {
@@ -366,18 +373,24 @@ impl PreferenceStore {
         Ok(result)
     }
 
-    pub fn reset_settings(&mut self, revision: u32) -> Result<SettingsSnapshot, CommandError> {
+    pub fn reset_settings(
+        &mut self,
+        revision: u32,
+        identities: &[&str],
+    ) -> Result<SettingsSnapshot, CommandError> {
         let transaction = self
             .0
             .transaction_with_behavior(TransactionBehavior::Immediate)
             .map_err(storage_error)?;
         check_revision(&transaction, revision)?;
-        transaction
-            .execute("DELETE FROM device_preferences", [])
-            .map_err(storage_error)?;
-        transaction
-            .execute("DELETE FROM home_custom_order", [])
-            .map_err(storage_error)?;
+        for id in identities {
+            transaction
+                .execute("DELETE FROM device_preferences WHERE id = ?1", [id])
+                .map_err(storage_error)?;
+            transaction
+                .execute("DELETE FROM home_custom_order WHERE id = ?1", [id])
+                .map_err(storage_error)?;
+        }
         write_global(&transaction, &GlobalSettings::default(), revision)?;
         let result = snapshot(&transaction)?;
         transaction.commit().map_err(storage_error)?;
@@ -569,7 +582,7 @@ mod tests {
             )
             .unwrap();
         store.record("info", "test", "kept").unwrap();
-        let exported = store.export_settings().unwrap();
+        let exported = store.export_settings(|_| true).unwrap();
         let text = exported.to_string();
         assert!(text.contains("Açúcar"));
         assert!(!text.contains(a.as_str()));
@@ -615,7 +628,9 @@ mod tests {
             )
         );
 
-        let restored = store.reset_settings(3).unwrap();
+        let restored = store
+            .reset_settings(3, crate::simulation::IDENTITIES)
+            .unwrap();
         assert_eq!(restored.settings, GlobalSettings::default());
         assert_eq!(restored.devices[0].id, a);
         assert!(restored.devices[0].last_access.is_some());
@@ -647,5 +662,23 @@ mod tests {
         assert_eq!(records.len(), 256);
         assert!(records.iter().all(|entry| entry.code == "bounded"));
         assert!(store.records(255).is_err());
+    }
+    #[test]
+    fn restoring_real_mode_does_not_remove_fixture_preferences() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut store = PreferenceStore::open(directory.path()).unwrap();
+        let id = DeviceId::from_verified_key("sim-astro-a50-01").unwrap();
+        let settings = store.rename_device(&id, Some("Demo"), 0).unwrap();
+        let real = store.export_settings(|_| false).unwrap();
+        assert_eq!(real["exceptions"], json!([]));
+        store.reset_settings(settings.revision, &[]).unwrap();
+        drop(store);
+        let reopened = PreferenceStore::open(directory.path()).unwrap();
+        assert_eq!(
+            reopened.settings().unwrap().devices[0]
+                .custom_name
+                .as_deref(),
+            Some("Demo")
+        );
     }
 }

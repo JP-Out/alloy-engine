@@ -1,6 +1,11 @@
 fn main() {
     let manifest = tauri_build::AppManifest::new().commands(&[
-        "foundation_snapshot",
+        "list_inventory",
+        "refresh_inventory",
+        "watch_inventory",
+        "unwatch_inventory",
+        "get_device_snapshot",
+        "get_session_services",
         "get_theme_preference",
         "set_theme_preference",
         "get_home_view_preference",

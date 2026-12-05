@@ -3,6 +3,7 @@ import type {
   DeviceOrder,
   DeviceSnapshot,
   LocalDevicePreference,
+  InventorySnapshot,
 } from "../../lib/contracts";
 
 const nameOrder = {
@@ -13,6 +14,7 @@ const nameOrder = {
 const category = {
   astro_a50_gen4_pc_xbox: 0,
   redragon_vata_pro_abnt2: 1,
+  unknown: 2,
 } as const;
 const idOrder = (left: DeviceId, right: DeviceId) =>
   left === right ? 0 : left < right ? -1 : 1;
@@ -25,6 +27,7 @@ export function visibleDevices(
     locale: keyof typeof nameOrder;
     preferences: readonly LocalDevicePreference[];
     customOrder: readonly DeviceId[];
+    showUnsupported?: boolean;
   },
 ): DeviceSnapshot[] {
   const access = new Map(
@@ -35,6 +38,7 @@ export function visibleDevices(
   );
   const collator = nameOrder[options?.locale ?? "pt-BR"];
   return devices
+    .filter((device) => device.model !== "unknown" || options?.showUnsupported)
     .filter(
       (device) => showDisconnected || device.connection !== "disconnected",
     )
@@ -57,7 +61,7 @@ export function visibleDevices(
             byId
           );
         case "custom":
-          return leftRank - rightRank || byId;
+          return leftRank - rightRank || byName || byCategory || byId;
         default:
           return byName || byCategory || byId;
       }
@@ -86,7 +90,10 @@ export function batteryFor(device: DeviceSnapshot) {
     return "communication_failure";
   if (
     battery.availability === "temporarily_unavailable" ||
-    battery.availability === "disconnected"
+    battery.availability === "disconnected" ||
+    battery.availability === "not_implemented" ||
+    battery.availability === "permission_denied" ||
+    battery.availability === "stale"
   ) {
     return "unavailable";
   }
@@ -94,6 +101,7 @@ export function batteryFor(device: DeviceSnapshot) {
     device.connection === "connected" &&
     battery.availability === "available" &&
     battery.canRead &&
+    battery.freshness === "current" &&
     battery.value?.kind === "battery_percent" &&
     battery.value.value >= 0 &&
     battery.value.value <= 100
@@ -101,4 +109,14 @@ export function batteryFor(device: DeviceSnapshot) {
     return battery.value.value;
   }
   return "unknown";
+}
+
+export function newestInventory(
+  previous: InventorySnapshot | null,
+  incoming: InventorySnapshot,
+) {
+  // Every publication is a complete snapshot, including after a skipped revision.
+  return previous && previous.revision >= incoming.revision
+    ? previous
+    : incoming;
 }
