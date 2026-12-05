@@ -6,7 +6,10 @@ use alloy_core::{
 };
 use rusqlite::{Connection, TransactionBehavior};
 
-const SCHEMA_VERSION: u32 = 2;
+const SCHEMA_VERSION: u32 = 3;
+const GLOBAL_SETTINGS_SCHEMA: &str = include_str!("../migrations/003_global_settings.sql");
+
+mod settings;
 const DATABASE_NAME: &str = "preferences.sqlite3";
 const INITIAL_SCHEMA: &str = include_str!("../migrations/001_initial.sql");
 const HOME_VIEW_SCHEMA: &str = include_str!("../migrations/002_home_view.sql");
@@ -82,7 +85,7 @@ impl PreferenceStore {
         if current.revision != update.expected_revision {
             return Err(ErrorCode::StaleRevision.into());
         }
-        if current.view == update.view {
+        if current.view == update.view && current.revision != 0 {
             return Ok(current);
         }
 
@@ -145,6 +148,11 @@ fn migrate(connection: &mut Connection, initial_schema: &str) -> Result<(), Comm
     if version < 2 {
         transaction
             .execute_batch(HOME_VIEW_SCHEMA)
+            .map_err(storage_error)?;
+    }
+    if version < 3 {
+        transaction
+            .execute_batch(GLOBAL_SETTINGS_SCHEMA)
             .map_err(storage_error)?;
         transaction
             .pragma_update(None, "user_version", SCHEMA_VERSION)

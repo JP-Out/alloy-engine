@@ -14,7 +14,7 @@ Fonte de produto e arquitetura no Notion (referência interna). O Design System 
 
 ## Nome de exibição do dispositivo
 
-Nas Configurações, abaixo da imagem, apresentar o nome de exibição com a ação **Renomear dispositivo** ao lado. O lápis recebe nome acessível e tooltip. Ao abrir a edição no próprio título, focar o campo de uma linha com o nome completo vigente. Oferecer **Confirmar**, **Cancelar** e, se houver personalização, **Restaurar nome original**. A restauração mostra o original no rascunho e só remove a personalização depois de confirmar. Cancelar ou pressionar Escape descarta o rascunho e devolve o foco ao lápis. Enter confirma com entrada válida, exceto enquanto o método de entrada estiver compondo texto. Perder foco não confirma.
+Nas Configurações, abaixo da imagem, apresentar o nome de exibição com a ação **Renomear dispositivo** ao lado. O lápis recebe nome acessível e tooltip. Ao abrir a janela modal de edição pelo lápis, focar o campo de uma linha com o nome completo vigente. Oferecer **Confirmar**, **Cancelar** e, se houver personalização, **Restaurar nome original**. A restauração preenche o rascunho com o original. Confirmar esse rascunho remove a personalização. Editar o campo depois de restaurar prepara um novo nome personalizado. Cancelar ou pressionar Escape descarta o rascunho e devolve o foco ao lápis. Enter confirma com entrada válida, exceto enquanto o método de entrada estiver compondo texto. Perder foco não confirma.
 
 Aceitar Unicode e espaços internos, aparar espaços externos, rejeitar vazio ou mais de 64 caracteres visíveis e indicar a correção no campo. Nomes iguais são válidos para unidades diferentes. Manter o último nome confirmado durante o salvamento. Em falha, informar junto ao campo, manter o rascunho e permitir tentar novamente ou cancelar. Após confirmação do SQLite, atualizar imediatamente o nome na Home, nas telas do dispositivo, em seletores e referências visuais e no texto de novas notificações. Os dados técnicos continuam disponíveis no card de identificação.
 
@@ -59,7 +59,7 @@ Persistência tem três destinos. Estado de sessão e preferências do sistema f
 | DeviceLayout | Estrutura com pontos de composição para cabeçalho, navegação e conteúdo. Estados por tema e visão, sem dependência de categoria |
 | DeviceSidebar | Ações de retorno, destinos funcionais ordenados e configurações inferiores. Estado ativo e foco; label completo no tooltip e no nome acessível |
 | DeviceHeader | Título da visão, identificação do modelo, variante, conexão e telemetria opcional. Usa o cabeçalho global acima |
-| DeviceDisplayName | Título centralizado com lápis e edição no próprio título. Recebe o nome efetivo, estado de edição e ações semânticas. Compartilhado entre categorias e temas |
+| DeviceDisplayName | Título centralizado com lápis e edição em janela modal. Recebe o nome efetivo, estado de edição e ações semânticas. Compartilhado entre categorias e temas |
 | SettingsSection | Título semântico, ajuda opcional, slot de conteúdo e indicador de origem à direita quando útil. Erro por item, ou por seção se compartilhar causa |
 | SliderControl | Rótulo, ajuda opcional, NumericValue, SliderRail e limites. Mesma estrutura para padrão, áudio, balanço e Stepped. A regra de escrita e o domínio são propriedades da capacidade |
 | NumericValue | Valor atual com unidade, alinhado ao fim do cabeçalho do controle. Exibe rascunho ou valor confirmado conforme o estado. Edição direta somente quando prevista |

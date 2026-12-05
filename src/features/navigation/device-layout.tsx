@@ -2,6 +2,7 @@ import { ArrowLeft, Headphones, Lightbulb, Wrench } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "../../components/ui/button";
 import { deviceViewLabels, primaryDeviceView, type DeviceView } from "./routes";
+import { useText } from "../../lib/i18n";
 import type { DeviceModel } from "../../lib/contracts";
 
 const viewIcon = {
@@ -25,17 +26,21 @@ export function DeviceLayout({
   onView,
   children,
 }: DeviceLayoutProps) {
+  const t = useText();
   const primary = primaryDeviceView[model];
   const PrimaryIcon = viewIcon[primary];
   return (
     <div className="device-layout">
-      <nav className="device-sidebar" aria-label="Navegação do dispositivo">
+      <nav
+        className="device-sidebar"
+        aria-label={t("Navegação do dispositivo")}
+      >
         <Button
           variant="ghost"
           size="icon"
           className="size-11"
-          aria-label="Voltar à Home"
-          title="Voltar à Home"
+          aria-label={t("Voltar à Home")}
+          title={t("Voltar à Home")}
           onClick={onHome}
         >
           <ArrowLeft size={24} aria-hidden />
@@ -45,8 +50,8 @@ export function DeviceLayout({
           variant="ghost"
           size="icon"
           className="size-11"
-          aria-label={deviceViewLabels[primary]}
-          title={deviceViewLabels[primary]}
+          aria-label={t(deviceViewLabels[primary])}
+          title={t(deviceViewLabels[primary])}
           aria-current={view === primary ? "page" : undefined}
           onClick={() => onView(primary)}
         >
@@ -56,8 +61,8 @@ export function DeviceLayout({
           variant="ghost"
           size="icon"
           className="mt-auto size-11"
-          aria-label={deviceViewLabels.settings}
-          title={deviceViewLabels.settings}
+          aria-label={t(deviceViewLabels.settings)}
+          title={t(deviceViewLabels.settings)}
           aria-current={view === "settings" ? "page" : undefined}
           onClick={() => onView("settings")}
         >

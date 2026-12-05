@@ -1,0 +1,510 @@
+use std::{
+    fs::File,
+    io::{Read, Write},
+    path::{Path, PathBuf},
+    sync::{
+        Mutex,
+        atomic::{AtomicU32, Ordering},
+    },
+};
+
+use alloy_core::{
+    CommandError, DeviceId, ErrorCode, decode_request,
+    settings::{
+        DesktopInfo, DiagnosticEntry, IMPORT_LIMIT, ImportAssociation, LocalDevicePreference,
+        PendingImport, SessionRoute, SettingsSnapshot, SettingsUpdate, preview_import,
+    },
+};
+use serde::Deserialize;
+use serde_json::{Value, json};
+use tauri::{Manager, WebviewWindow};
+
+use super::with_store;
+use crate::{persistence::PreferenceStore, platform, simulation};
+
+#[derive(Default)]
+pub struct ImportDraft {
+    sequence: AtomicU32,
+    content: Mutex<Option<(u32, u32, Vec<u8>)>>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct RenameRequest {
+    id: DeviceId,
+    name: Option<String>,
+    expected_revision: u32,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct OrderRequest {
+    order: Vec<DeviceId>,
+    expected_revision: u32,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct ImportRequest {
+    token: u32,
+    associations: Vec<ImportAssociation>,
+}
+
+fn known(id: &DeviceId) -> Result<(), CommandError> {
+    if simulation::known_device(id) {
+        Ok(())
+    } else {
+        Err(ErrorCode::InvalidValue.into())
+    }
+}
+
+#[tauri::command]
+pub async fn get_settings(app: tauri::AppHandle) -> Result<SettingsSnapshot, CommandError> {
+    with_store(app, |store| store.settings()).await
+}
+
+fn confirm_settings_update(
+    policy: &platform::ClosePolicy,
+    persisted: Result<SettingsSnapshot, CommandError>,
+) -> Result<(SettingsSnapshot, bool), CommandError> {
+    let snapshot = persisted?;
+    let reconfigure = policy.publish(&snapshot.settings);
+    Ok((snapshot, reconfigure))
+}
+
+async fn with_settings_update(
+    window: WebviewWindow,
+    operation: impl FnOnce(&mut PreferenceStore) -> Result<SettingsSnapshot, CommandError>
+    + Send
+    + 'static,
+) -> Result<SettingsSnapshot, CommandError> {
+    let app = window.app_handle().clone();
+    let (result, reconfigure) = with_store(app.clone(), move |store| {
+        let persisted = operation(store);
+        confirm_settings_update(&app.state::<platform::ClosePolicy>(), persisted)
+    })
+    .await?;
+    #[cfg(target_os = "linux")]
+    if reconfigure {
+        platform::reconcile_close_policy(window).await;
+    }
+    #[cfg(not(target_os = "linux"))]
+    let _ = reconfigure;
+    Ok(result)
+}
+
+#[tauri::command]
+pub async fn update_settings(
+    window: WebviewWindow,
+    request: Value,
+) -> Result<SettingsSnapshot, CommandError> {
+    let update: SettingsUpdate = decode_request(request)?;
+    with_settings_update(window, |store| store.update_settings(update)).await
+}
+
+#[tauri::command]
+pub async fn rename_device(
+    app: tauri::AppHandle,
+    request: Value,
+) -> Result<SettingsSnapshot, CommandError> {
+    let request: RenameRequest = decode_request(request)?;
+    known(&request.id)?;
+    with_store(app, move |store| {
+        store.rename_device(
+            &request.id,
+            request.name.as_deref(),
+            request.expected_revision,
+        )
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn save_device_order(
+    app: tauri::AppHandle,
+    request: Value,
+) -> Result<SettingsSnapshot, CommandError> {
+    let request: OrderRequest = decode_request(request)?;
+    request.order.iter().try_for_each(known)?;
+    with_store(app, move |store| {
+        store.reorder(&request.order, request.expected_revision)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn save_session_route(
+    app: tauri::AppHandle,
+    route: Value,
+    accessed: bool,
+) -> Result<Vec<LocalDevicePreference>, CommandError> {
+    let route = decode_request(route)?;
+    if let SessionRoute::Device { id, view } = &route {
+        if !simulation::allows_page(id, *view) {
+            return Err(ErrorCode::InvalidValue.into());
+        }
+    } else if accessed {
+        return Err(ErrorCode::InvalidValue.into());
+    }
+    with_store(app, move |store| store.record_route(&route, accessed)).await
+}
+
+#[tauri::command]
+pub async fn get_desktop_info(window: WebviewWindow) -> Result<DesktopInfo, CommandError> {
+    let settings = get_settings(window.app_handle().clone()).await?;
+    platform::desktop_info(window, settings.settings).await
+}
+
+#[tauri::command]
+pub async fn reset_settings(
+    window: WebviewWindow,
+    expected_revision: u32,
+    confirmed: bool,
+) -> Result<SettingsSnapshot, CommandError> {
+    if !confirmed {
+        return Err(ErrorCode::InvalidValue.into());
+    }
+    with_settings_update(window, move |store| {
+        let result = store.reset_settings(expected_revision)?;
+        let _ = store.record("info", "settings", "settings_reset");
+        Ok(result)
+    })
+    .await
+}
+
+fn read_document(path: PathBuf) -> Result<Vec<u8>, CommandError> {
+    if !path
+        .metadata()
+        .map_err(|_| ErrorCode::FileFailure)?
+        .is_file()
+    {
+        return Err(ErrorCode::InvalidValue.into());
+    }
+    let file = File::open(path).map_err(|_| ErrorCode::FileFailure)?;
+    if !file
+        .metadata()
+        .map_err(|_| ErrorCode::FileFailure)?
+        .is_file()
+    {
+        return Err(ErrorCode::InvalidValue.into());
+    }
+    let mut payload = Vec::new();
+    file.take((IMPORT_LIMIT + 1) as u64)
+        .read_to_end(&mut payload)
+        .map_err(|_| ErrorCode::FileFailure)?;
+    Ok(payload)
+}
+
+fn write_document(path: &Path, value: &Value) -> Result<(), CommandError> {
+    let parent = path.parent().ok_or(ErrorCode::FileFailure)?;
+    let mut temporary =
+        tempfile::NamedTempFile::new_in(parent).map_err(|_| ErrorCode::FileFailure)?;
+    serde_json::to_writer_pretty(temporary.as_file_mut(), value)
+        .map_err(|_| ErrorCode::FileFailure)?;
+    temporary
+        .write_all(b"\n")
+        .map_err(|_| ErrorCode::FileFailure)?;
+    temporary
+        .as_file()
+        .sync_all()
+        .map_err(|_| ErrorCode::FileFailure)?;
+    temporary
+        .persist(path)
+        .map_err(|_| ErrorCode::FileFailure)?;
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn export_settings(window: WebviewWindow) -> Result<bool, CommandError> {
+    let app = window.app_handle().clone();
+    let settings = get_settings(app.clone()).await?;
+    let Some(path) = platform::choose_json(
+        window,
+        Some("alloy-settings.json"),
+        platform::language_is_english(settings.settings.language),
+    )
+    .await?
+    else {
+        return Ok(false);
+    };
+    with_store(app, move |store| {
+        write_document(&path, &store.export_settings()?)?;
+        let _ = store.record("info", "settings", "settings_exported");
+        Ok(true)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn preview_settings_import(
+    window: WebviewWindow,
+) -> Result<Option<PendingImport>, CommandError> {
+    let app = window.app_handle().clone();
+    let before = get_settings(app.clone()).await?;
+    let Some(path) = platform::choose_json(
+        window,
+        None,
+        platform::language_is_english(before.settings.language),
+    )
+    .await?
+    else {
+        return Ok(None);
+    };
+    with_store(app.clone(), move |store| {
+        let payload = read_document(path)?;
+        app.state::<ImportDraft>().prepare(store, payload).map(Some)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn apply_settings_import(
+    window: WebviewWindow,
+    request: Value,
+) -> Result<SettingsSnapshot, CommandError> {
+    let request: ImportRequest = decode_request(request)?;
+    let app = window.app_handle().clone();
+    with_settings_update(window, move |store| {
+        app.state::<ImportDraft>().apply(store, request)
+    })
+    .await
+}
+
+impl ImportDraft {
+    fn prepare(
+        &self,
+        store: &PreferenceStore,
+        payload: Vec<u8>,
+    ) -> Result<PendingImport, CommandError> {
+        let current = store.settings()?;
+        let preview = preview_import(&payload, &current.settings)?;
+        let token = self.sequence.fetch_add(1, Ordering::Relaxed);
+        *self.content.lock().map_err(|_| ErrorCode::StorageFailure)? =
+            Some((token, current.revision, payload));
+        Ok(PendingImport {
+            token,
+            revision: current.revision,
+            preview,
+        })
+    }
+
+    fn apply(
+        &self,
+        store: &mut PreferenceStore,
+        request: ImportRequest,
+    ) -> Result<SettingsSnapshot, CommandError> {
+        let mut slot = self.content.lock().map_err(|_| ErrorCode::StorageFailure)?;
+        let (token, revision, payload) = slot.as_ref().ok_or(ErrorCode::StaleRevision)?;
+        if *token != request.token {
+            return Err(ErrorCode::StaleRevision.into());
+        }
+
+        let current = store.settings()?;
+        if current.revision != *revision {
+            *slot = None;
+            return Err(ErrorCode::StaleRevision.into());
+        }
+        let preview = preview_import(payload, &current.settings)?;
+        for association in &request.associations {
+            known(&association.id)?;
+            let exception = preview
+                .exceptions
+                .iter()
+                .find(|item| item.reference == association.reference)
+                .ok_or(ErrorCode::InvalidValue)?;
+            if !simulation::supports_preferences(
+                &association.id,
+                exception.battery.is_some(),
+                exception.keyboard.is_some(),
+            ) {
+                return Err(ErrorCode::InvalidValue.into());
+            }
+        }
+
+        let result = store.import_settings(payload, &request.associations, *revision);
+        if result.is_ok()
+            || result
+                .as_ref()
+                .is_err_and(|error| error.code == ErrorCode::StaleRevision)
+        {
+            *slot = None;
+        }
+        if result.is_ok() {
+            let _ = store.record("info", "settings", "settings_imported");
+        }
+        result
+    }
+}
+
+#[tauri::command]
+pub async fn discard_settings_import(
+    app: tauri::AppHandle,
+    token: u32,
+) -> Result<(), CommandError> {
+    let pending = app.state::<ImportDraft>();
+    let mut slot = pending
+        .content
+        .lock()
+        .map_err(|_| ErrorCode::StorageFailure)?;
+    if slot.as_ref().is_some_and(|entry| entry.0 == token) {
+        *slot = None;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn list_diagnostics(
+    app: tauri::AppHandle,
+    days: u8,
+) -> Result<Vec<DiagnosticEntry>, CommandError> {
+    with_store(app, move |store| store.records(days)).await
+}
+
+#[tauri::command]
+pub async fn export_diagnostics(window: WebviewWindow, days: u8) -> Result<bool, CommandError> {
+    let app = window.app_handle().clone();
+    let records = list_diagnostics(app.clone(), days).await?;
+    let settings = get_settings(app.clone()).await?;
+    let Some(path) = platform::choose_json(
+        window,
+        Some("alloy-diagnostics.json"),
+        platform::language_is_english(settings.settings.language),
+    )
+    .await?
+    else {
+        return Ok(false);
+    };
+    with_store(app, move |_| {
+        write_document(&path, &json!({ "version": 1, "records": records }))?;
+        Ok(true)
+    })
+    .await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use alloy_core::settings::GlobalSettings;
+
+    #[test]
+    fn close_policy_follows_confirmation_for_updates_import_and_reset() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut store = PreferenceStore::open(directory.path()).unwrap();
+        let before = store.settings().unwrap();
+        let policy = platform::ClosePolicy::new(&before.settings);
+        let tray = || SettingsUpdate {
+            expected_revision: before.revision,
+            patch: json!({ "closeAction": "tray" })
+                .as_object()
+                .unwrap()
+                .clone(),
+        };
+        assert!(!policy.allows_hide(|| true));
+
+        let (updated, changed) =
+            confirm_settings_update(&policy, store.update_settings(tray())).unwrap();
+        assert!(changed && policy.allows_hide(|| true));
+        assert!(!policy.allows_hide(|| false));
+
+        let quit =
+            br#"{"product":"alloy-engine","version":1,"preferences":{"closeAction":"quit"}}"#;
+        let (imported, changed) =
+            confirm_settings_update(&policy, store.import_settings(quit, &[], updated.revision))
+                .unwrap();
+        assert!(changed && !policy.allows_hide(|| true));
+        // A rejected update must leave the last confirmed close policy in place.
+        assert!(confirm_settings_update(&policy, store.update_settings(tray())).is_err());
+        assert!(!policy.allows_hide(|| true));
+
+        let tray =
+            br#"{"product":"alloy-engine","version":1,"preferences":{"closeAction":"tray"}}"#;
+        let (imported, changed) =
+            confirm_settings_update(&policy, store.import_settings(tray, &[], imported.revision))
+                .unwrap();
+        assert!(changed && policy.allows_hide(|| true));
+
+        let (_, changed) =
+            confirm_settings_update(&policy, store.reset_settings(imported.revision)).unwrap();
+        assert!(changed && !policy.allows_hide(|| true));
+    }
+
+    #[test]
+    fn a_conflict_invalidates_only_the_obsolete_import_and_requires_a_new_confirmation() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut store = PreferenceStore::open(directory.path()).unwrap();
+        let mut concurrent = PreferenceStore::open(directory.path()).unwrap();
+        let drafts = ImportDraft::default();
+        let document = br#"{"product":"alloy-engine","version":1,"preferences":{"theme":"light"},"exceptions":[{"reference":"unit-1","customName":"Novo alias"}]}"#;
+        let first = drafts.prepare(&store, document.to_vec()).unwrap();
+        let request = |token| ImportRequest {
+            token,
+            associations: vec![ImportAssociation {
+                reference: "unit-1".into(),
+                id: DeviceId::from_verified_key("sim-astro-a50-01").unwrap(),
+            }],
+        };
+        let changed = concurrent
+            .update_settings(SettingsUpdate {
+                expected_revision: first.revision,
+                patch: json!({"theme":"dark"}).as_object().unwrap().clone(),
+            })
+            .unwrap();
+        assert_eq!(
+            drafts
+                .apply(&mut store, request(first.token))
+                .unwrap_err()
+                .code,
+            ErrorCode::StaleRevision
+        );
+        assert!(drafts.content.lock().unwrap().is_none());
+        let current = store.settings().unwrap();
+        assert_eq!(current.revision, changed.revision);
+        assert_eq!(current.settings.theme, alloy_core::Theme::Dark);
+        assert!(current.devices.is_empty());
+
+        let next = drafts.prepare(&store, document.to_vec()).unwrap();
+        assert_ne!(next.token, first.token);
+        assert_eq!(next.revision, changed.revision);
+        assert_eq!(
+            drafts
+                .apply(&mut store, request(first.token))
+                .unwrap_err()
+                .code,
+            ErrorCode::StaleRevision
+        );
+        assert_eq!(store.settings().unwrap().revision, next.revision);
+        let applied = drafts.apply(&mut store, request(next.token)).unwrap();
+        assert_eq!(applied.settings.theme, alloy_core::Theme::Light);
+        assert_eq!(
+            applied.devices[0].custom_name.as_deref(),
+            Some("Novo alias")
+        );
+    }
+
+    #[test]
+    fn selected_files_round_trip_unicode_and_preserve_existing_target_on_failure() {
+        let directory = tempfile::tempdir().unwrap();
+        let target = directory.path().join("settings.json");
+        let document = json!({
+            "product": "alloy-engine", "version": 1, "preferences": {},
+            "exceptions": [{ "reference": "unit-1", "customName": "Áudio 🎧" }],
+        });
+        std::fs::write(&target, "prior contents").unwrap();
+        write_document(&target, &document).unwrap();
+        let bytes = read_document(target).unwrap();
+        let preview = preview_import(&bytes, &GlobalSettings::default()).unwrap();
+        assert_eq!(preview.exceptions[0].custom_name, Some(json!("Áudio 🎧")));
+
+        let unavailable = directory.path().join("directory.json");
+        std::fs::create_dir(&unavailable).unwrap();
+        assert!(write_document(&unavailable, &document).is_err());
+        assert!(unavailable.is_dir());
+        assert!(read_document(unavailable).is_err());
+
+        let large = directory.path().join("large.json");
+        std::fs::write(&large, vec![b' '; IMPORT_LIMIT * 2]).unwrap();
+        let bounded = read_document(large).unwrap();
+        assert_eq!(bounded.len(), IMPORT_LIMIT + 1);
+        assert!(preview_import(&bounded, &GlobalSettings::default()).is_err());
+    }
+}

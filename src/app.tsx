@@ -1,12 +1,14 @@
 import {
-  useEffect,
+  useCallback,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
 } from "react";
 import { Header } from "./components/header";
 import { Home } from "./features/home/home";
+import { deviceVisuals } from "./features/home/device-card";
 import {
   useHomeInventory,
   useHomeViewPreference,
@@ -17,58 +19,133 @@ import {
   deviceRoute,
   deviceViewLabels,
   homeRoute,
+  restoredRoute,
   type DeviceView,
   type Route,
 } from "./features/navigation/routes";
-import type {
-  DeviceId,
-  DeviceSnapshot,
-  Theme,
-  ThemePreference,
-} from "./lib/contracts";
-import {
-  describeError,
-  isStaleRevision,
-  loadTheme,
-  saveTheme,
-} from "./lib/ipc";
+import { DeviceName } from "./features/settings/device-name";
+import { SettingsPage } from "./features/settings/settings-page";
+import { useSettings } from "./features/settings/use-settings";
+import type { DeviceId, DeviceSnapshot, SessionRoute } from "./lib/contracts";
+import { errorText, LocaleContext, useText, type Text } from "./lib/i18n";
+import { renameDevice, saveDeviceOrder, saveRoute } from "./lib/ipc";
+import { resolveLocale } from "./lib/locale";
 
-const systemLight = "(prefers-color-scheme: light)";
-function subscribeSystemTheme(onChange: () => void) {
-  const query = window.matchMedia(systemLight);
-  query.addEventListener("change", onChange);
-  return () => query.removeEventListener("change", onChange);
+function useSystemPreference(query: string) {
+  const subscribe = useCallback(
+    (onChange: () => void) => {
+      const media = window.matchMedia(query);
+      media.addEventListener("change", onChange);
+      return () => media.removeEventListener("change", onChange);
+    },
+    [query],
+  );
+  return useSyncExternalStore(
+    subscribe,
+    () => window.matchMedia(query).matches,
+  );
 }
-function isSystemLight() {
-  return window.matchMedia(systemLight).matches;
+
+function subscribeLanguage(onChange: () => void) {
+  window.addEventListener("languagechange", onChange);
+  return () => window.removeEventListener("languagechange", onChange);
 }
 
 export function App() {
-  const [preference, setPreference] = useState<ThemePreference | null>(null);
-  const [pending, setPending] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [route, setRoute] = useState<Route>(homeRoute);
+  const store = useSettings();
+  const language = useSyncExternalStore(
+    subscribeLanguage,
+    () => navigator.language,
+  );
+  const locale = resolveLocale(store.snapshot?.settings.language, language);
+  return (
+    <LocaleContext.Provider value={locale}>
+      <AppContent store={store} locale={locale} />
+    </LocaleContext.Provider>
+  );
+}
+
+function AppContent({
+  store,
+  locale,
+}: {
+  store: ReturnType<typeof useSettings>;
+  locale: "pt-BR" | "en";
+}) {
+  const t = useText();
+  const [routeOverride, setRoute] = useState<Route | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [routeError, setRouteError] = useState<Text | null>(null);
+  const history = useRef(Promise.resolve());
   const routeContent = useRef<HTMLElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
+  const settingsButton = useRef<HTMLButtonElement>(null);
+  const settingsContext = useRef<{
+    focus: HTMLElement | null;
+    scrollTop: number;
+  } | null>(null);
   const homeContext = useRef<{ id: DeviceId; scrollTop: number } | null>(null);
   const inventory = useHomeInventory();
   const homeView = useHomeViewPreference();
+  const prefs = store.snapshot?.settings;
+  const preferences = store.snapshot?.devices;
+  const inventoryDevices = inventory.snapshot?.devices;
+  const original = useMemo(() => inventoryDevices ?? [], [inventoryDevices]);
+  const devices = useMemo(() => {
+    const names = new Map(
+      preferences?.map(({ id, customName }) => [id, customName]),
+    );
+    return original.map((device) => {
+      const name = names.get(device.id);
+      return name ? { ...device, displayName: name } : device;
+    });
+  }, [original, preferences]);
+  const initialRoute = useMemo(
+    () =>
+      prefs?.restoreView
+        ? restoredRoute(store.snapshot?.sessionRoute, original)
+        : homeRoute,
+    [prefs?.restoreView, store.snapshot?.sessionRoute, original],
+  );
+  const route = routeOverride ?? initialRoute;
   const device =
     route.kind === "device"
-      ? inventory.snapshot?.devices.find(({ id }) => id === route.id)
+      ? devices.find(({ id }) => id === route.id)
       : undefined;
-  const light = useSyncExternalStore(subscribeSystemTheme, isSystemLight);
-  const theme = preference?.theme ?? "system";
+  const snapshot = inventory.snapshot
+    ? { ...inventory.snapshot, devices }
+    : null;
+  const light = useSystemPreference("(prefers-color-scheme: light)");
+  const reduce = useSystemPreference("(prefers-reduced-motion: reduce)");
+  const theme = prefs?.theme ?? "system";
   const effectiveTheme =
     theme === "system" ? (light ? "light" : "dark") : theme;
+  const reducedMotion = reduce || prefs?.animations === false;
+  const homeDisplay =
+    (homeView.touched || (prefs?.restoreView && homeView.preference?.revision)
+      ? homeView.preference?.view
+      : prefs?.defaultHomeView) ?? "grid";
 
   useLayoutEffect(() => {
-    document.documentElement.dataset.theme = effectiveTheme;
-  }, [effectiveTheme]);
+    const documentRoot = document.documentElement;
+    documentRoot.dataset.theme = effectiveTheme;
+    documentRoot.dataset.motion = reducedMotion ? "off" : "on";
+    documentRoot.lang = locale;
+  }, [effectiveTheme, locale, reducedMotion]);
 
   useLayoutEffect(() => {
     const content = routeContent.current;
-    if (!content) return;
+    if (!content || settingsOpen) return;
+    const settings = settingsContext.current;
+    if (settings) {
+      content.scrollTop = settings.scrollTop;
+      const target = settings.focus?.isConnected
+        ? settings.focus
+        : settingsButton.current;
+      target?.focus({ preventScroll: true });
+      settingsContext.current = null;
+      return;
+    }
     if (route.kind === "device") {
       content.scrollTop = 0;
       heading.current?.focus({ preventScroll: true });
@@ -82,14 +159,33 @@ export function App() {
     ).find((item) => item.dataset.deviceId === context.id);
     (card ?? heading.current)?.focus({ preventScroll: true });
     homeContext.current = null;
-  }, [route]);
+  }, [route, settingsOpen]);
+
+  function navigate(next: Route, accessed = false) {
+    setRoute(next);
+    setRouteError(null);
+    const session: SessionRoute =
+      next.kind === "home"
+        ? { kind: "home" }
+        : { kind: "device", id: next.id, view: next.view };
+    history.current = history.current.then(async () => {
+      try {
+        store.updateAccess(await saveRoute(session, accessed));
+      } catch (reason) {
+        setRouteError(errorText(reason));
+      }
+    });
+  }
 
   function openDevice(device: DeviceSnapshot) {
     homeContext.current = {
       id: device.id,
       scrollTop: routeContent.current?.scrollTop ?? 0,
     };
-    setRoute(deviceRoute(device));
+    navigate(
+      deviceRoute(device),
+      route.kind !== "device" || route.id !== device.id,
+    );
   }
 
   function chooseDeviceView(view: DeviceView) {
@@ -98,117 +194,136 @@ export function App() {
       route.view !== view &&
       allowsView(route.model, view)
     ) {
-      setRoute({ ...route, view });
+      navigate({ ...route, view });
     }
   }
 
-  useEffect(() => {
-    let current = true;
-    loadTheme()
-      .then(
-        (value) => {
-          if (current) setPreference(value);
-        },
-        (reason: unknown) => {
-          if (current)
-            setError(
-              describeError(reason, "Não foi possível carregar o tema."),
-            );
-        },
-      )
-      .finally(() => {
-        if (current) setPending(false);
-      });
-    return () => {
-      current = false;
-    };
-  }, []);
-
-  async function changeTheme(next: Theme) {
-    if (pending || next === preference?.theme) return;
-    setPending(true);
-    setError(null);
-
-    try {
-      const current = preference ?? (await loadTheme());
-      setPreference(
-        await saveTheme({ theme: next, expectedRevision: current.revision }),
-      );
-    } catch (reason) {
-      setError(describeError(reason, "Não foi possível salvar o tema."));
-      if (isStaleRevision(reason)) {
-        try {
-          setPreference(await loadTheme());
-        } catch (refreshError) {
-          setError(
-            describeError(refreshError, "Não foi possível recarregar o tema."),
-          );
-        }
-      }
-    } finally {
-      setPending(false);
+  function toggleSettings() {
+    if (!settingsOpen) {
+      setRoute(route);
+      settingsContext.current = {
+        focus:
+          document.activeElement instanceof HTMLElement &&
+          document.activeElement !== document.body
+            ? document.activeElement
+            : null,
+        scrollTop: routeContent.current?.scrollTop ?? 0,
+      };
     }
+    setSettingsOpen(!settingsOpen);
   }
 
   return (
     <div className="alloy-window bg-background text-foreground">
       <Header
-        theme={theme}
         effectiveTheme={effectiveTheme}
-        pending={pending}
-        onTheme={changeTheme}
+        pending={store.pending || !store.snapshot}
+        onTheme={(next) => void store.change({ theme: next })}
+        settingsOpen={settingsOpen}
+        settingsButton={settingsButton}
+        onSettings={toggleSettings}
       />
-      {error && (
-        <p role="alert" className="px-6 py-2 text-sm text-error">
-          {error}
+      {!settingsOpen && (store.error || routeError) && (
+        <p className="px-6 py-2 text-sm text-error" role="alert">
+          {t((store.error ?? routeError)!)}
         </p>
       )}
-      {route.kind === "home" ? (
-        <main ref={routeContent} className="home-scroll">
-          <Home
-            snapshot={homeView.initializing ? null : inventory.snapshot}
-            loading={homeView.initializing || inventory.loading}
-            inventoryError={inventory.error}
-            view={homeView.view}
-            viewBusy={homeView.busy}
-            viewError={homeView.error}
-            headingRef={heading}
-            onView={homeView.change}
-            onRefresh={inventory.refresh}
-            onOpen={openDevice}
-          />
-        </main>
-      ) : (
-        <DeviceLayout
-          model={route.model}
-          view={route.view}
-          onHome={() => setRoute(homeRoute)}
-          onView={chooseDeviceView}
-        >
-          <main ref={routeContent} className="device-scroll">
-            <div className="device-content">
-              <h1
-                ref={heading}
-                tabIndex={-1}
-                className="text-view font-semibold"
-              >
-                {deviceViewLabels[route.view]}
-              </h1>
-              <p className="mt-1 text-muted">
-                {device?.displayName ?? route.displayName}
-              </p>
-              {(!device || device.connection !== "connected") && (
-                <p className="mt-2 text-muted" role="status">
-                  Dispositivo indisponível.
-                </p>
-              )}
-              <p className="mt-6 text-muted">
-                Esta visão ainda não foi implementada.
-              </p>
-            </div>
-          </main>
-        </DeviceLayout>
+      {settingsOpen && (
+        <SettingsPage
+          store={store}
+          devices={devices}
+          reducedMotion={reducedMotion}
+          onBack={toggleSettings}
+        />
       )}
+      <div className="route-surface" hidden={settingsOpen}>
+        {route.kind === "home" ? (
+          <main ref={routeContent} className="home-scroll">
+            <Home
+              snapshot={
+                homeView.initializing || (!store.snapshot && store.pending)
+                  ? null
+                  : snapshot
+              }
+              loading={
+                homeView.initializing ||
+                inventory.loading ||
+                (!store.snapshot && store.pending)
+              }
+              inventoryError={inventory.error}
+              settings={prefs}
+              preferences={preferences ?? []}
+              customOrder={store.snapshot?.customOrder ?? []}
+              view={homeDisplay}
+              viewBusy={homeView.busy}
+              viewError={homeView.error}
+              headingRef={heading}
+              onView={(choice) => {
+                if (choice !== homeDisplay) void homeView.change(choice);
+              }}
+              onRefresh={inventory.refresh}
+              onOpen={openDevice}
+              onReorder={(ids) =>
+                store.write((revision) => saveDeviceOrder(ids, revision))
+              }
+            />
+          </main>
+        ) : (
+          <DeviceLayout
+            model={route.model}
+            view={route.view}
+            onHome={() => navigate(homeRoute)}
+            onView={chooseDeviceView}
+          >
+            <main ref={routeContent} className="device-scroll">
+              <div className="device-content">
+                <h1
+                  ref={heading}
+                  tabIndex={-1}
+                  className="text-view font-semibold"
+                >
+                  {t(deviceViewLabels[route.view])}
+                </h1>
+                {route.view === "settings" && device ? (
+                  <div className="device-identity">
+                    <img src={deviceVisuals[device.model].source} alt="" />
+                    <DeviceName
+                      key={device.id}
+                      original={
+                        original.find(({ id }) => id === device.id)
+                          ?.displayName ?? device.displayName
+                      }
+                      custom={
+                        preferences?.find(({ id }) => id === device.id)
+                          ?.customName
+                      }
+                      busy={store.pending || !store.snapshot}
+                      error={store.error}
+                      onSave={(name) =>
+                        store.write((revision) =>
+                          renameDevice(device.id, name, revision),
+                        )
+                      }
+                    />
+                  </div>
+                ) : (
+                  <p className="mt-1 text-muted">
+                    {device?.displayName ?? route.displayName}
+                  </p>
+                )}
+                {(!device || device.connection !== "connected") && (
+                  <p className="mt-2 text-muted" role="status">
+                    {t("Dispositivo indisponível.")}
+                  </p>
+                )}
+                <p className="mt-6 text-muted">
+                  {t("Esta visão ainda não foi implementada.")}
+                </p>
+              </div>
+            </main>
+          </DeviceLayout>
+        )}
+      </div>
     </div>
   );
 }

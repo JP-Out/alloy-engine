@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "../features/home/home.css";
+@import "../features/settings/settings.css";
 
 :root {
   color-scheme: dark;

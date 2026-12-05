@@ -1,6 +1,6 @@
 # Alloy Engine
 
-Aplicativo desktop para centralizar a identificação, a leitura e os ajustes de periféricos, com suporte declarado por modelo, revisão e transporte. Primeiro alvo: Arch Linux/Hyprland. Stack escolhida: Tauri 2, Rust, React/TypeScript, Tailwind/shadcn, Lucide e SQLite. O aplicativo abre na Home com inventário simulado de A50 e VATA PRO, grade/lista e tema persistentes. A navegação contextual apresenta as visões iniciais e as configurações por dispositivo como destinos em preparação.
+Aplicativo desktop para centralizar a identificação, a leitura e os ajustes de periféricos, com suporte declarado por modelo, revisão e transporte. Primeiro alvo: Arch Linux/Hyprland. Stack escolhida: Tauri 2, Rust, React/TypeScript, Tailwind/shadcn, Lucide e SQLite. O aplicativo abre na Home com inventário simulado de A50 e VATA PRO, grade/lista e tema persistentes. Configurações globais têm sete categorias, suporte a português e inglês, gestão do inventário simulado, intercâmbio JSON e consulta de registros locais. Nas configurações de cada dispositivo simulado, o nome pode ser personalizado.
 
 ## Escopo corrente
 
@@ -8,7 +8,7 @@ Home (grade/lista), configurações globais, ASTRO A50 Gen 4 PC/Xbox e Redragon 
 
 ## Desenvolvimento local
 
-No Arch Linux, os pacotes de sistema usados são `rustup`, `nodejs`, `npm`, `base-devel`, `pkgconf`, `webkit2gtk-4.1`, `gtk3` e `sqlite`. Instale somente os pacotes ausentes com aprovação para a transação local. O arquivo `rust-toolchain.toml` fixa Rust, rustfmt e Clippy. `package.json` registra a versão de Node/npm e as dependências diretas. A resolução transitiva fica em `Cargo.lock` e `package-lock.json`. Use a ferramenta de pacotes da distribuição para as dependências nativas e execute os comandos do aplicativo como usuário comum. [Pré-requisitos do Tauri](https://v2.tauri.app/start/prerequisites/)
+No Arch Linux, os pacotes de sistema usados são `rustup`, `nodejs`, `npm`, `base-devel`, `pkgconf`, `webkit2gtk-4.1`, `gtk3` e `sqlite`. A bandeja Linux usa biblioteca AppIndicator compatível e um host StatusNotifier da sessão. Instale somente os pacotes ausentes com aprovação para a transação local. O arquivo `rust-toolchain.toml` fixa Rust, rustfmt e Clippy. `package.json` registra a versão de Node/npm e as dependências diretas. A resolução transitiva fica em `Cargo.lock` e `package-lock.json`. Use a ferramenta de pacotes da distribuição para as dependências nativas e execute os comandos do aplicativo como usuário comum. [Pré-requisitos do Tauri](https://v2.tauri.app/start/prerequisites/)
 
 ```sh
 rustup toolchain install 1.100.1 --profile minimal --component rustfmt --component clippy
@@ -36,7 +36,7 @@ npm run tauri build -- --no-bundle
 
 No primeiro `tauri dev`, a CLI 2.13 pode baixar um auxiliar GStreamer para o cache de ferramentas, com validação de hash feita pela própria CLI. A fundação usa a WebView local e mantém o protocolo de arquivos Tauri desativado.
 
-O Vite de desenvolvimento escuta em `127.0.0.1:1420` e pode ser recarregado manualmente. A WebView de release usa os arquivos locais empacotados. Em Linux, a preferência de tema é gravada em `preferences.sqlite3` no diretório de dados local de `com.alloyengine.desktop` resolvido pelo Tauri. Use um diretório `XDG_DATA_HOME` descartável para ensaios de persistência sem afetar o perfil usual.
+O Vite de desenvolvimento escuta em `127.0.0.1:1420` e pode ser recarregado manualmente. A WebView de release usa os arquivos locais empacotados. Em Linux, as preferências e os registros são gravados em `preferences.sqlite3` no diretório de dados local de `com.alloyengine.desktop` resolvido pelo Tauri. Use um diretório `XDG_DATA_HOME` descartável para ensaios de persistência sem afetar o perfil usual.
 
 ```sh
 cargo fmt --all -- --check
