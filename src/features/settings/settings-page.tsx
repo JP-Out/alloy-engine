@@ -1,0 +1,433 @@
+import {
+  HardDrive,
+  ArrowLeft,
+  Bell,
+  Info,
+  Keyboard,
+  Monitor,
+  Settings,
+  Usb,
+} from "lucide-react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import mark from "../../assets/alloy-03b.svg";
+import { Button } from "../../components/ui/button";
+import type { DeviceSnapshot, GlobalSettings } from "../../lib/contracts";
+import { useText, type Text } from "../../lib/i18n";
+import { Choice, SettingsRow, Switch } from "./controls";
+import { DataSettings } from "./data-settings";
+import { choices, settingsLabels } from "./options";
+import { activeCategory } from "./scroll";
+import type { useSettings } from "./use-settings";
+
+const categories = [
+  ["general", "Geral", Settings],
+  ["appearance", "Aparência", Monitor],
+  ["devices", "Dispositivos", Usb],
+  ["keyboards", "Teclados", Keyboard],
+  ["notifications", "Notificações", Bell],
+  ["data", "Dados e diagnóstico", HardDrive],
+  ["about", "Sobre", Info],
+] as const;
+
+type Store = ReturnType<typeof useSettings>;
+type ToggleKey = {
+  [K in keyof GlobalSettings]: GlobalSettings[K] extends boolean ? K : never;
+}[keyof GlobalSettings];
+type StringKey = keyof typeof choices;
+
+export function SettingsPage({
+  store,
+  devices,
+  reducedMotion,
+  onBack,
+}: {
+  store: Store;
+  devices: DeviceSnapshot[];
+  reducedMotion: boolean;
+  onBack: () => void;
+}) {
+  const t = useText();
+  const heading = useRef<HTMLHeadingElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const cards = useRef<HTMLDivElement>(null);
+  const titles = useRef<(HTMLHeadingElement | null)[]>([]);
+  const destination = useRef<{ top: number } | null>(null);
+  const [selected, setSelected] = useState(0);
+  const { snapshot, pending, error, desktop } = store;
+  const value = snapshot?.settings;
+  const ready = value !== undefined;
+
+  useLayoutEffect(() => {
+    heading.current?.focus({ preventScroll: true });
+  }, []);
+
+  useLayoutEffect(() => {
+    const scroller = panel.current;
+    if (!scroller) return;
+    const measure = () => {
+      if (destination.current) {
+        if (Math.abs(scroller.scrollTop - destination.current.top) <= 2) {
+          destination.current = null;
+        }
+        return;
+      }
+      const bounds = scroller.getBoundingClientRect();
+      const positions = titles.current.map((title) =>
+        title
+          ? title.getBoundingClientRect().top - bounds.top + scroller.scrollTop
+          : Infinity,
+      );
+      setSelected(
+        activeCategory(
+          positions,
+          scroller.scrollTop,
+          scroller.clientHeight,
+          scroller.scrollHeight,
+        ),
+      );
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(scroller);
+    if (cards.current) observer.observe(cards.current);
+    scroller.addEventListener("scroll", measure, { passive: true });
+    return () => {
+      scroller.removeEventListener("scroll", measure);
+      observer.disconnect();
+    };
+  }, [ready]);
+
+  function navigate(index: number, keyboard: boolean) {
+    const target = titles.current[index];
+    const scroller = panel.current;
+    if (!target || !scroller) return;
+    const top = Math.max(
+      0,
+      Math.min(
+        target.parentElement!.getBoundingClientRect().top -
+          scroller.getBoundingClientRect().top +
+          scroller.scrollTop,
+        scroller.scrollHeight - scroller.clientHeight,
+      ),
+    );
+    setSelected(index);
+    if (keyboard) target.focus({ preventScroll: true });
+    if (Math.abs(top - scroller.scrollTop) > 1) destination.current = { top };
+    scroller.scrollTo({ top, behavior: reducedMotion ? "instant" : "smooth" });
+  }
+
+  function interrupt() {
+    const scroller = panel.current;
+    if (scroller && destination.current) {
+      destination.current = null;
+      scroller.scrollTo({ top: scroller.scrollTop, behavior: "instant" });
+    }
+  }
+
+  function select(name: StringKey, detail?: Text, disabled?: boolean) {
+    if (!value) return null;
+    const options = choices[name];
+    return (
+      <SettingsRow label={settingsLabels[name]} detail={detail}>
+        {(props) => (
+          <Choice
+            {...props}
+            value={value[name]}
+            options={options}
+            disabled={disabled}
+            busy={pending}
+            onChange={(next) => {
+              void store.change({ [name]: next });
+            }}
+          />
+        )}
+      </SettingsRow>
+    );
+  }
+
+  function toggle(name: ToggleKey, detail?: Text, disabled?: boolean) {
+    if (!value) return null;
+    return (
+      <SettingsRow label={settingsLabels[name]} detail={detail}>
+        {(props) => (
+          <Switch
+            {...props}
+            checked={value[name]}
+            disabled={disabled}
+            busy={pending}
+            onChange={(next) => {
+              void store.change({ [name]: next });
+            }}
+          />
+        )}
+      </SettingsRow>
+    );
+  }
+
+  function card(index: 0 | 1 | 2 | 3 | 4 | 5 | 6, children: ReactNode) {
+    const [id, label] = categories[index];
+    return (
+      <section className="settings-card" aria-labelledby={`settings-${id}`}>
+        <h2
+          id={`settings-${id}`}
+          ref={(element) => {
+            titles.current[index] = element;
+          }}
+          tabIndex={-1}
+          className="text-section font-semibold"
+        >
+          {index === categories.length - 1 && (
+            <img src={mark} alt="" width={24} height={24} />
+          )}
+          {t(label)}
+        </h2>
+        {children}
+      </section>
+    );
+  }
+
+  const decoration = desktop?.decoration;
+  const controlsDetail =
+    decoration === "compositor"
+      ? "O compositor gerencia a janela."
+      : decoration === "system"
+        ? "A decoração padrão da plataforma está em uso."
+        : "A decoração padrão foi mantida para preservar o acesso à janela.";
+
+  return (
+    <main
+      className="settings-page"
+      onKeyDown={(event) => {
+        if (
+          event.key === "Escape" &&
+          event.target instanceof Element &&
+          !event.target.closest("dialog")
+        ) {
+          event.preventDefault();
+          onBack();
+        }
+      }}
+    >
+      <div className="settings-layout">
+        <div className="settings-heading">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-11"
+            onClick={onBack}
+            aria-label={t("Voltar")}
+            title={t("Voltar")}
+          >
+            <ArrowLeft size={22} aria-hidden />
+          </Button>
+          <h1 className="text-view font-semibold" tabIndex={-1} ref={heading}>
+            {t("Configurações")}
+          </h1>
+        </div>
+        {error && (
+          <p className="text-error" role="alert">
+            {t(error)}
+          </p>
+        )}
+        {!value ? (
+          pending ? (
+            <p role="status">{t("Carregando configurações…")}</p>
+          ) : (
+            <Button onClick={store.reload}>{t("Tentar novamente")}</Button>
+          )
+        ) : (
+          <div className="settings-body">
+            <nav
+              className="settings-categories"
+              aria-label={t("Categorias de configurações")}
+            >
+              {categories.map(([id, label, Icon], index) => (
+                <Button
+                  key={id}
+                  variant="ghost"
+                  aria-controls={`settings-${id}`}
+                  aria-current={index === selected ? "location" : undefined}
+                  title={t(label)}
+                  onClick={(event) => navigate(index, event.detail === 0)}
+                >
+                  <Icon size={18} aria-hidden />
+                  <span>{t(label)}</span>
+                </Button>
+              ))}
+            </nav>
+            <div
+              ref={panel}
+              className="settings-panel"
+              onPointerDown={interrupt}
+              onTouchStart={interrupt}
+              onWheel={interrupt}
+              onKeyDown={(event) => {
+                if (
+                  [
+                    "ArrowDown",
+                    "ArrowUp",
+                    "PageDown",
+                    "PageUp",
+                    "Home",
+                    "End",
+                    "Tab",
+                  ].includes(event.key)
+                )
+                  interrupt();
+              }}
+            >
+              <div ref={cards} className="settings-cards">
+                {card(
+                  0,
+                  <>
+                    {select("language")}
+                    {toggle(
+                      "autostart",
+                      "Autostart indisponível nesta sessão.",
+                      true,
+                    )}
+                    {toggle(
+                      "startMinimized",
+                      "Requer início automático e bandeja.",
+                      true,
+                    )}
+                    {select(
+                      "closeAction",
+                      desktop?.trayAvailable
+                        ? value.closeAction === "tray" && !desktop.trayEffective
+                          ? "Não foi possível preparar a bandeja."
+                          : undefined
+                        : "Bandeja indisponível. O fechamento encerra o aplicativo.",
+                    )}
+                    {toggle("restoreView")}
+                  </>,
+                )}
+                {card(
+                  1,
+                  <>
+                    {select("theme")}
+                    {select("defaultHomeView")}
+                    {toggle("animations")}
+                    {select(
+                      "windowControls",
+                      desktop ? controlsDetail : undefined,
+                    )}
+                  </>,
+                )}
+                {card(
+                  2,
+                  <>
+                    {toggle(
+                      "detectDevices",
+                      "Preferência para a descoberta física futura.",
+                    )}
+                    {toggle("showDisconnected")}
+                    {toggle(
+                      "showUnsupported",
+                      "Preferência para a descoberta física futura.",
+                    )}
+                    {select("deviceOrder")}
+                  </>,
+                )}
+                {card(
+                  3,
+                  <>
+                    <p className="settings-section-note">
+                      {t(
+                        "A prévia visual será aplicada quando o renderer estiver disponível.",
+                      )}
+                    </p>
+                    {toggle("detectKeyboard")}
+                    {select("keyboardLayout")}
+                    {select("keyboardFormat")}
+                    {toggle("animateRgb")}
+                    {select(
+                      "previewRate",
+                      undefined,
+                      !value.animateRgb || reducedMotion,
+                    )}
+                  </>,
+                )}
+                {card(
+                  4,
+                  <>
+                    <p className="settings-section-note">
+                      {t(
+                        "A política será aplicada à telemetria real. Os dados simulados não geram notificações.",
+                      )}
+                    </p>
+                    {toggle("alertBattery")}
+                    <SettingsRow label="Limiar padrão">
+                      {({ id }) => (
+                        <span className="settings-select">
+                          <select
+                            id={id}
+                            className="alloy-button"
+                            disabled={!value.alertBattery}
+                            aria-disabled={pending || undefined}
+                            value={value.batteryThreshold}
+                            onChange={(event) => {
+                              if (!pending)
+                                void store.change({
+                                  batteryThreshold: Number(
+                                    event.currentTarget.value,
+                                  ),
+                                });
+                            }}
+                          >
+                            {Array.from(
+                              { length: 10 },
+                              (_, index) => 5 * (index + 1),
+                            ).map((number) => (
+                              <option key={number} value={number}>
+                                {number}%
+                              </option>
+                            ))}
+                          </select>
+                        </span>
+                      )}
+                    </SettingsRow>
+                    {toggle("alertConnection")}
+                    {toggle("alertCommunication")}
+                  </>,
+                )}
+                {card(5, <DataSettings store={store} devices={devices} />)}
+                {card(
+                  6,
+                  <>
+                    {(
+                      [
+                        ["Versão do Alloy Engine", desktop?.version ?? "—"],
+                        [
+                          "Ambiente de execução",
+                          desktop
+                            ? [
+                                desktop.system === "linux"
+                                  ? "Linux"
+                                  : desktop.system,
+                                desktop.session,
+                                desktop.architecture,
+                              ]
+                                .filter(Boolean)
+                                .join(" · ")
+                            : "—",
+                        ],
+                        ["Licença", t("Licença não definida")],
+                        ["Repositório", t("Repositório privado")],
+                        ["Créditos", t("Bai Jamjuree e ícones Lucide")],
+                      ] as const
+                    ).map(([label, content]) => (
+                      <div className="settings-row" key={label}>
+                        <span>{t(label)}</span>
+                        <span className="settings-readonly">{content}</span>
+                      </div>
+                    ))}
+                  </>,
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    </main>
+  );
+}

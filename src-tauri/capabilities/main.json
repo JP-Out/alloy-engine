@@ -1,13 +1,26 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main",
-  "description": "Inventário simulado e preferências locais de tema e apresentação na janela principal",
+  "description": "Inventário simulado, preferências e arquivos locais selecionados na janela principal",
   "windows": ["main"],
   "permissions": [
     "allow-foundation-snapshot",
     "allow-get-theme-preference",
     "allow-set-theme-preference",
     "allow-get-home-view-preference",
-    "allow-set-home-view-preference"
+    "allow-set-home-view-preference",
+    "allow-get-settings",
+    "allow-update-settings",
+    "allow-rename-device",
+    "allow-save-device-order",
+    "allow-save-session-route",
+    "allow-get-desktop-info",
+    "allow-reset-settings",
+    "allow-export-settings",
+    "allow-preview-settings-import",
+    "allow-apply-settings-import",
+    "allow-discard-settings-import",
+    "allow-list-diagnostics",
+    "allow-export-diagnostics"
   ]
 }

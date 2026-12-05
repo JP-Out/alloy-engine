@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
+import { errorText, type Text } from "../../lib/i18n";
 import type {
   HomeView,
   HomeViewPreference,
   InventorySnapshot,
 } from "../../lib/contracts";
 import {
-  describeError,
   isStaleRevision,
   loadHomeView,
   loadInventory,
@@ -14,7 +14,7 @@ import {
 
 export function useHomeInventory() {
   const [snapshot, setSnapshot] = useState<InventorySnapshot | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Text | null>(null);
   const [loading, setLoading] = useState(true);
   const [attempt, setAttempt] = useState(0);
 
@@ -28,10 +28,7 @@ export function useHomeInventory() {
         (reason: unknown) => {
           if (current)
             setError(
-              describeError(
-                reason,
-                "Não foi possível carregar os dispositivos.",
-              ),
+              errorText(reason, "Não foi possível carregar os dispositivos."),
             );
         },
       )
@@ -56,8 +53,8 @@ export function useHomeViewPreference() {
   const [preference, setPreference] = useState<HomeViewPreference | null>(null);
   const [initializing, setInitializing] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const view = preference?.view ?? "grid";
+  const [touched, setTouched] = useState(false);
+  const [error, setError] = useState<Text | null>(null);
 
   useEffect(() => {
     let current = true;
@@ -69,10 +66,7 @@ export function useHomeViewPreference() {
         (reason: unknown) => {
           if (current)
             setError(
-              describeError(
-                reason,
-                "Não foi possível carregar a visualização.",
-              ),
+              errorText(reason, "Não foi possível carregar a visualização."),
             );
         },
       )
@@ -85,7 +79,8 @@ export function useHomeViewPreference() {
   }, []);
 
   async function change(next: HomeView) {
-    if (initializing || saving || next === preference?.view) return;
+    if (initializing || saving || (touched && next === preference?.view))
+      return;
     setSaving(true);
     setError(null);
     try {
@@ -95,29 +90,30 @@ export function useHomeViewPreference() {
         expectedRevision: current.revision,
       });
       setPreference(result);
+      setTouched(true);
     } catch (reason) {
       if (isStaleRevision(reason)) {
-        setError(
-          "A visualização mudou em outra janela. Confira a escolha atual e tente novamente.",
-        );
+        setError(errorText(reason));
         try {
           setPreference(await loadHomeView());
         } catch (refreshError) {
           setError(
-            describeError(
-              refreshError,
-              "Não foi possível recarregar a visualização.",
-            ),
+            errorText(refreshError, "Não foi possível salvar a visualização."),
           );
         }
       } else {
-        setError(
-          describeError(reason, "Não foi possível salvar a visualização."),
-        );
+        setError(errorText(reason, "Não foi possível salvar a visualização."));
       }
     } finally {
       setSaving(false);
     }
   }
-  return { view, error, initializing, busy: initializing || saving, change };
+  return {
+    preference,
+    touched,
+    error,
+    initializing,
+    busy: initializing || saving,
+    change,
+  };
 }

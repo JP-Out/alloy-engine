@@ -30,6 +30,10 @@ Home e configurações aprovadas, inventário de A50/VATA, identificação e lei
 
 Não criar tela, rota, adapter, schema específico, comandos ou integração física DEX agora. Preservar pesquisa e plano de bancada em DEVICE_CAPABILITIES. Quando o dispositivo chegar: confirmar SKU e firmware, transporte cabo/receptor, features, bateria, domínios e escritas reversíveis autorizadas; avaliar persistência e conflitos com ferramentas; atualizar matriz; aprovar escopo de UI; só então prototipar e implementar. O suporte futuro deve reutilizar contratos comuns, sem pressupor capacidades do DEX.
 
+## Configurações globais · Etapa 03
+
+A página global, a internacionalização e a migração 003 consolidam as preferências, a sessão e o intercâmbio local. A configuração de dispositivos continua enxuta e permite renomeação local por identidade. Descoberta física, emissão de notificações, renderização RGB e autostart validado com pacote instalado ficam nas etapas de integração correspondentes. Consulte [APP_SETTINGS.md](APP_SETTINGS.md) e [TESTING.md](TESTING.md).
+
 ## Decisões de engenharia a confirmar no bootstrap
 
 Versões concretas e compatibilidade da stack; estrutura do repositório; biblioteca SQLite e binding de áudio; geração/validação dos tipos IPC; ferramenta de testes; estratégia de empacotamento, licença, distribuição e assets; limites de logs/importações, timeout/polling e orçamento de desempenho medido. São decisões propostas, não pretextos para preencher capacidades desconhecidas. Registrar decisão, motivo, alternativa e consequência no documento correspondente.

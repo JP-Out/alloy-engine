@@ -1,0 +1,500 @@
+use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value, json};
+use ts_rs::TS;
+use unicode_segmentation::UnicodeSegmentation;
+
+use crate::{CommandError, DeviceId, ErrorCode, HomeView, Theme};
+
+macro_rules! options {
+    ($name:ident { $default:ident $(, $other:ident)* }) => {
+        #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+        #[serde(rename_all = "snake_case")]
+        pub enum $name { #[default] $default $(, $other)* }
+    };
+}
+
+options!(Language {
+    System,
+    Portuguese,
+    English
+});
+options!(CloseAction { Quit, Tray });
+options!(WindowControls {
+    Automatic,
+    AlwaysShow,
+    Hide
+});
+options!(DeviceOrder {
+    NameAsc,
+    NameDesc,
+    Category,
+    LastAccess,
+    Custom
+});
+options!(KeyboardLayout { Abnt2 });
+options!(KeyboardFormat { FullSize });
+options!(PreviewRate {
+    Balanced,
+    Economy,
+    High
+});
+options!(DevicePage {
+    Controls,
+    Lighting,
+    Settings
+});
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct GlobalSettings {
+    pub theme: Theme,
+    pub language: Language,
+    pub autostart: bool,
+    pub start_minimized: bool,
+    pub close_action: CloseAction,
+    pub restore_view: bool,
+    pub default_home_view: HomeView,
+    pub animations: bool,
+    pub window_controls: WindowControls,
+    pub detect_devices: bool,
+    pub show_disconnected: bool,
+    pub show_unsupported: bool,
+    pub device_order: DeviceOrder,
+    pub detect_keyboard: bool,
+    pub keyboard_layout: KeyboardLayout,
+    pub keyboard_format: KeyboardFormat,
+    pub animate_rgb: bool,
+    pub preview_rate: PreviewRate,
+    pub alert_battery: bool,
+    pub battery_threshold: u8,
+    pub alert_connection: bool,
+    pub alert_communication: bool,
+}
+
+impl Default for GlobalSettings {
+    fn default() -> Self {
+        Self {
+            theme: Theme::System,
+            language: Language::System,
+            autostart: false,
+            start_minimized: false,
+            close_action: CloseAction::Quit,
+            restore_view: true,
+            default_home_view: HomeView::Grid,
+            animations: true,
+            window_controls: WindowControls::Automatic,
+            detect_devices: true,
+            show_disconnected: false,
+            show_unsupported: false,
+            device_order: DeviceOrder::NameAsc,
+            detect_keyboard: true,
+            keyboard_layout: KeyboardLayout::Abnt2,
+            keyboard_format: KeyboardFormat::FullSize,
+            animate_rgb: true,
+            preview_rate: PreviewRate::Balanced,
+            alert_battery: false,
+            battery_threshold: 20,
+            alert_connection: false,
+            alert_communication: true,
+        }
+    }
+}
+
+impl GlobalSettings {
+    pub fn patched(&self, patch: &Map<String, Value>) -> Result<Self, CommandError> {
+        let mut value = json!(self);
+        let fields = value
+            .as_object_mut()
+            .expect("preferências serializam como objeto");
+        fields.extend(patch.clone());
+        let next: Self = crate::decode_request(value)?;
+        valid_threshold(next.battery_threshold)?;
+        Ok(next)
+    }
+}
+
+pub fn valid_threshold(value: u8) -> Result<u8, CommandError> {
+    if (5..=50).contains(&value) && value.is_multiple_of(5) {
+        Ok(value)
+    } else {
+        Err(ErrorCode::InvalidValue.into())
+    }
+}
+
+pub fn validated_name(value: &str) -> Result<String, CommandError> {
+    let trimmed = value.trim();
+    if value.len() > 4096
+        || trimmed.is_empty()
+        || trimmed.graphemes(true).take(65).count() > 64
+        || trimmed
+            .chars()
+            .any(|c| c.is_control() || matches!(c, '\u{2028}' | '\u{2029}'))
+    {
+        return Err(ErrorCode::InvalidValue.into());
+    }
+    Ok(trimmed.to_owned())
+}
+
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(tag = "mode", content = "threshold", rename_all = "snake_case")]
+pub enum BatteryPreference {
+    #[default]
+    Global,
+    Custom(u8),
+    Disabled,
+}
+
+impl BatteryPreference {
+    pub fn threshold(self, global: &GlobalSettings) -> Option<u8> {
+        if !global.alert_battery {
+            return None;
+        }
+        match self {
+            Self::Global => Some(global.battery_threshold),
+            Self::Custom(value) => valid_threshold(value).ok(),
+            Self::Disabled => None,
+        }
+    }
+}
+
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BatteryEpisode {
+    latched: bool,
+    notified_threshold: u8,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct BatterySample {
+    pub recent: bool,
+    pub connected: bool,
+    pub charging: Option<bool>,
+    pub percent: Option<u8>,
+}
+
+impl BatteryEpisode {
+    pub fn eligible(&mut self, sample: BatterySample, threshold: Option<u8>) -> bool {
+        if !sample.recent || !sample.connected {
+            return false;
+        }
+        if sample.charging == Some(true) {
+            self.latched = false;
+            return false;
+        }
+        let (Some(false), Some(percent)) = (sample.charging, sample.percent) else {
+            return false;
+        };
+        if percent > 100 {
+            return false;
+        }
+        if self.latched && percent >= self.notified_threshold.saturating_add(5) {
+            self.latched = false;
+        }
+        !self.latched && threshold.is_some_and(|limit| percent <= limit)
+    }
+
+    pub fn accepted(&mut self, threshold: u8) {
+        self.latched = true;
+        self.notified_threshold = threshold;
+    }
+}
+
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(tag = "mode", rename_all = "snake_case")]
+pub enum KeyboardPreference {
+    #[default]
+    Global,
+    Custom {
+        layout: KeyboardLayout,
+        format: KeyboardFormat,
+    },
+}
+
+impl KeyboardPreference {
+    pub fn effective(
+        self,
+        global: &GlobalSettings,
+        detected_layout: Option<KeyboardLayout>,
+        detected_format: Option<KeyboardFormat>,
+    ) -> (KeyboardLayout, KeyboardFormat) {
+        match self {
+            Self::Custom { layout, format } => (layout, format),
+            Self::Global if global.detect_keyboard => (
+                detected_layout.unwrap_or(global.keyboard_layout),
+                detected_format.unwrap_or(global.keyboard_format),
+            ),
+            Self::Global => (global.keyboard_layout, global.keyboard_format),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum SessionRoute {
+    Home,
+    Device { id: DeviceId, view: DevicePage },
+}
+
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct LocalDevicePreference {
+    pub id: DeviceId,
+    pub custom_name: Option<String>,
+    #[ts(type = "number | null")]
+    pub last_access: Option<u64>,
+    pub battery: BatteryPreference,
+    pub keyboard: KeyboardPreference,
+}
+
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct SettingsSnapshot {
+    pub settings: GlobalSettings,
+    pub revision: u32,
+    pub devices: Vec<LocalDevicePreference>,
+    pub custom_order: Vec<DeviceId>,
+    pub session_route: Option<SessionRoute>,
+}
+
+#[derive(Debug, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct SettingsUpdate {
+    pub expected_revision: u32,
+    #[ts(type = "Partial<GlobalSettings>")]
+    pub patch: Map<String, Value>,
+}
+
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct PortableException {
+    pub reference: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional, type = "string | null")]
+    pub custom_name: Option<Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub battery: Option<BatteryPreference>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub keyboard: Option<KeyboardPreference>,
+}
+
+#[derive(Debug, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ImportPreview {
+    #[ts(type = "Partial<GlobalSettings>")]
+    pub patch: Map<String, Value>,
+    pub ignored_fields: Vec<String>,
+    pub exceptions: Vec<PortableException>,
+}
+
+#[derive(Debug, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ImportAssociation {
+    pub reference: String,
+    pub id: DeviceId,
+}
+
+pub const IMPORT_LIMIT: usize = 128 * 1024;
+
+pub fn preview_import(
+    content: &[u8],
+    current: &GlobalSettings,
+) -> Result<ImportPreview, CommandError> {
+    if content.len() > IMPORT_LIMIT {
+        return Err(ErrorCode::InvalidValue.into());
+    }
+    let mut file: Map<String, Value> =
+        serde_json::from_slice(content).map_err(|_| ErrorCode::InvalidValue)?;
+    if file.remove("product") != Some(json!("alloy-engine")) {
+        return Err(ErrorCode::InvalidValue.into());
+    }
+    match file.remove("version").and_then(|version| version.as_u64()) {
+        Some(1) => {}
+        Some(version) if version > 1 => return Err(ErrorCode::IncompatibleSchema.into()),
+        _ => return Err(ErrorCode::InvalidValue.into()),
+    }
+
+    let Some(Value::Object(mut patch)) = file.remove("preferences") else {
+        return Err(ErrorCode::InvalidValue.into());
+    };
+    let mut ignored_fields = Vec::new();
+    let exceptions = match file.remove("exceptions") {
+        None => Vec::new(),
+        Some(Value::Array(values)) if values.len() <= 64 => {
+            let mut parsed = Vec::<PortableException>::new();
+            for value in values {
+                let Value::Object(mut item) = value else {
+                    return Err(ErrorCode::InvalidValue.into());
+                };
+                let Some(Value::String(reference)) = item.remove("reference") else {
+                    return Err(ErrorCode::InvalidValue.into());
+                };
+                if DeviceId::from_verified_key(&reference).is_none()
+                    || parsed.iter().any(|other| other.reference == reference)
+                {
+                    return Err(ErrorCode::InvalidValue.into());
+                }
+                let custom_name = match item.remove("customName") {
+                    Some(Value::String(value)) => Some(json!(validated_name(&value)?)),
+                    value @ (Some(Value::Null) | None) => value,
+                    _ => return Err(ErrorCode::InvalidValue.into()),
+                };
+                let battery = item
+                    .remove("battery")
+                    .map(crate::decode_request)
+                    .transpose()?;
+                if let Some(BatteryPreference::Custom(threshold)) = battery {
+                    valid_threshold(threshold)?;
+                }
+                let keyboard = item
+                    .remove("keyboard")
+                    .map(crate::decode_request)
+                    .transpose()?;
+                ignored_fields.extend(
+                    item.into_iter()
+                        .map(|(key, _)| key)
+                        .map(|key| format!("exceptions.{key}")),
+                );
+                parsed.push(PortableException {
+                    reference,
+                    custom_name,
+                    battery,
+                    keyboard,
+                });
+            }
+            parsed
+        }
+        _ => return Err(ErrorCode::InvalidValue.into()),
+    };
+    ignored_fields.extend(file.into_iter().map(|(key, _)| key));
+    let known = json!(GlobalSettings::default());
+    patch.retain(|key, _| {
+        if known.get(key).is_some() {
+            true
+        } else {
+            ignored_fields.push(format!("preferences.{key}"));
+            false
+        }
+    });
+    current.patched(&patch)?;
+    Ok(ImportPreview {
+        patch,
+        ignored_fields,
+        exceptions,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn names_use_graphemes_and_preserve_unicode() {
+        let name = "e\u{301}🧑‍💻".repeat(32);
+        assert_eq!(
+            validated_name(&format!("\u{2003}{name} ")),
+            Ok(name.clone())
+        );
+        assert!(validated_name(&(name + "é")).is_err());
+        for invalid in ["  ", "a\nb", "a\u{2028}b"] {
+            assert!(validated_name(invalid).is_err());
+        }
+    }
+
+    #[test]
+    fn import_preserves_absence_and_distinguishes_explicit_null() {
+        let source = br#"{"product":"alloy-engine","version":1,"preferences":{"theme":"dark","future":9},"exceptions":[{"reference":"unit-1","customName":null},{"reference":"unit-2"}]}"#;
+        let mut prior = GlobalSettings {
+            battery_threshold: 35,
+            ..Default::default()
+        };
+        let preview = preview_import(source, &prior).unwrap();
+        prior = prior.patched(&preview.patch).unwrap();
+        assert_eq!(prior.theme, Theme::Dark);
+        assert_eq!(prior.battery_threshold, 35);
+        assert_eq!(preview.ignored_fields, ["preferences.future"]);
+        assert_eq!(preview.exceptions[0].custom_name, Some(Value::Null));
+        assert_eq!(preview.exceptions[1].custom_name, None);
+        for bad in [
+            br#"{"product":"alloy-engine","version":1,"preferences":{"batteryThreshold":8}}"#.as_slice(),
+            br#"{"product":"alloy-engine","version":1,"preferences":{"animations":null}}"#,
+            br#"{"product":"alloy-engine","version":99,"preferences":{}}"#,
+            br#"{"product":"alloy-engine","version":1,"preferences":{"keyboardLayout":"iso"}}"#,
+            br#"{"product":"alloy-engine","version":1,"preferences":{},"exceptions":[{"reference":"unit-1","battery":{"mode":"custom","threshold":99}}]}"#,
+        ] {
+            assert!(preview_import(bad, &prior).is_err());
+        }
+    }
+
+    #[test]
+    fn battery_requires_a_valid_sample_and_rearms_only_after_recovery() {
+        let mut global = GlobalSettings::default();
+        let rule = BatteryPreference::Custom(25);
+        assert_eq!(rule.threshold(&global), None);
+        global.alert_battery = true;
+        assert_eq!(rule.threshold(&global), Some(25));
+        assert_eq!(BatteryPreference::Global.threshold(&global), Some(20));
+        assert_eq!(BatteryPreference::Disabled.threshold(&global), None);
+        let mut episode = BatteryEpisode::default();
+        let mut sample = BatterySample {
+            recent: true,
+            connected: true,
+            charging: None,
+            percent: Some(0),
+        };
+        assert!(!episode.eligible(sample, rule.threshold(&global)));
+        sample.charging = Some(false);
+        assert!(episode.eligible(sample, rule.threshold(&global)));
+        episode.accepted(25);
+        sample.connected = false;
+        assert!(!episode.eligible(sample, Some(45)));
+        sample.connected = true;
+        sample.percent = Some(28);
+        assert!(!episode.eligible(sample, Some(45)));
+        sample.percent = Some(30);
+        sample.recent = false;
+        assert!(!episode.eligible(sample, Some(45)));
+        sample.recent = true;
+        assert!(episode.eligible(sample, Some(45)));
+        episode.accepted(45);
+        sample.charging = Some(true);
+        assert!(!episode.eligible(sample, None));
+        sample.charging = Some(false);
+        assert!(episode.eligible(sample, Some(45)));
+    }
+}
+
+options!(WindowDecoration {
+    System,
+    Compositor,
+    Fallback
+});
+
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct DesktopInfo {
+    pub version: String,
+    pub system: String,
+    pub architecture: String,
+    pub session: String,
+    pub decoration: WindowDecoration,
+    pub tray_available: bool,
+    pub tray_effective: bool,
+}
+
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct DiagnosticEntry {
+    pub occurred_at: u32,
+    pub level: String,
+    pub component: String,
+    pub code: String,
+}
+
+#[derive(Debug, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct PendingImport {
+    pub token: u32,
+    pub revision: u32,
+    pub preview: ImportPreview,
+}

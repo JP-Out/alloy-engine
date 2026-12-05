@@ -1,6 +1,6 @@
 # Alloy Engine — Configurações do aplicativo
 
-Especificação de produto para as preferências globais abertas pela engrenagem do cabeçalho. As opções desta página são requisitos para a implementação futura. O protótipo representa a composição e alguns estados.
+Especificação de produto para as preferências globais abertas pela engrenagem do cabeçalho. Os requisitos abaixo orientam a implementação e os gates de integração. O protótipo representa a composição e alguns estados.
 
 | Responsabilidade | Local |
 | --- | --- |
@@ -41,9 +41,7 @@ A primeira implementação Linux deve validar XDG Autostart com o pacote instala
 
 Um único seletor em Aparência cobre os casos de detecção incorreta e de preferência pessoal. A escolha é global e independente de **Ao fechar a janela**, em Geral. Salvar automaticamente a escolha solicitada no SQLite, exportá-la como preferência global, reavaliá-la no ambiente de destino após importar e voltar a **Automático** ao restaurar padrões ou ao migrar uma configuração sem esse campo. Conservar a escolha quando a sessão não puder aplicá-la e explicar ao lado do seletor qual comportamento está efetivo. Ausência do campo em uma importação parcial preserva o valor local. Aplicação em tempo real depende do backend. Se exigir reinicialização da janela, informar quando a escolha entrará em vigor. A viabilidade do seletor depende da validação do [modo seguro e das capacidades do backend](ARCHITECTURE.md#decoração-e-controles-de-janela). Uma plataforma pode iniciar apenas com a política automática até que as opções manuais possam ser apresentadas com indicação confiável de disponibilidade.
 
-Na fundação, o atalho do cabeçalho e o painel compacto de Aparência usam a mesma preferência real de tema. Acompanhar o sistema usa o sinal de aparência da WebView. A política de janela é Automático, com os demais modos cobertos no resolvedor interno. As outras categorias e a interface completa desta página pertencem à etapa própria.
-
-A Home persiste a última apresentação da sessão e usa Grade no primeiro uso. O padrão configurável e a opção de desativar a restauração pertencem ao painel global futuro. A ordenação A–Z e a ocultação de desconectados adotam os padrões abaixo.
+O atalho do cabeçalho e o seletor global gravam a mesma preferência de tema. Acompanhar o sistema usa o sinal da WebView. A Home separa a apresentação da sessão do padrão inicial. Ao reabrir, a restauração usa a última apresentação quando houver uma escolha registrada. Voltar das Configurações conserva a rota, o foco e a rolagem correntes.
 
 ## Dispositivos
 
@@ -123,6 +121,14 @@ Mostrar versão da build empacotada e dados de ambiente estritamente pertinentes
 - Comparar amostra válida, antiga, carga, fone off, reconexão, limiar global versus individual, prevalência de desativação global, rearme, reinício e falha de notificação. Conferir no renderer variantes inequívocas, evidência parcial, par removido, retorno à herança, catálogo de pares suportados e suspensão da animação.
 
 Configurações globais no Figma (referência interna) · Estados de personalização (referência interna) · [Especificação de telas](DEVICE_UI_SPEC.md) · [Design System](DESIGN_SYSTEM.md)
+
+## Disponibilidade na Etapa 03
+
+- Português e English são os catálogos disponíveis. Os controles de janela persistem os três modos e informam o resultado do resolvedor existente. Em Hyprland, Automático e Ocultar delegam ao compositor. Sempre exibir solicita a decoração nativa e informa o fallback quando os controles externos não podem ser confirmados.
+- No Linux, o fechamento na bandeja depende de host StatusNotifier confirmado e de registro do ícone do Alloy. O menu oferece Abrir e Sair. A janela volta a aparecer se o host desaparecer enquanto estiver oculta. Na sessão de referência, a meta de autostart XDG estava inativa e a build é executada sem pacote instalado. Iniciar com o sistema e Iniciar minimizado ficam indisponíveis. O JSON pode armazenar essas intenções para reavaliação futura.
+- O inventário continua simulado. Exibir desconectados, ordenação e registro de acesso intencional têm efeito agora. Detecção automática desligada oferece busca simulada sob demanda. Inclusão física e candidatos ainda sem suporte dependem dos adaptadores futuros. A ordem personalizada usa arraste ou Alt + setas na Home.
+- O catálogo da representação oferece somente ABNT2 / Full Size como perfil de referência. O JSON e o núcleo validam a precedência de exceções de teclado e bateria. O renderer, a descoberta de geometria física, a emissão de notificações e a persistência de episódios com telemetria real aguardam integração. Os cenários simulados não notificam a sessão.
+- A seção Sobre mostra versão e ambiente da build. Projeto privado e licença ainda indefinida aparecem como informações, sem ação de atualização automática.
 
 ## Contratos complementares
 

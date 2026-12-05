@@ -1,0 +1,211 @@
+import { createContext, useContext } from "react";
+
+const english = {
+  Configurações: "Settings",
+  Geral: "General",
+  Aparência: "Appearance",
+  Dispositivos: "Devices",
+  Teclados: "Keyboards",
+  Notificações: "Notifications",
+  "Dados e diagnóstico": "Data and diagnostics",
+  Sobre: "About",
+  Voltar: "Back",
+  "Categorias de configurações": "Settings categories",
+  Idioma: "Language",
+  "Idioma do sistema": "System language",
+  Português: "Português",
+  English: "English",
+  "Iniciar com o sistema": "Start with the system",
+  "Autostart indisponível nesta sessão.":
+    "Autostart is unavailable in this session.",
+  "Iniciar minimizado": "Start minimized",
+  "Requer início automático e bandeja.": "Requires autostart and system tray.",
+  "Ao fechar a janela": "When closing the window",
+  Encerrar: "Quit",
+  "Minimizar para a bandeja": "Minimize to system tray",
+  "Bandeja indisponível. O fechamento encerra o aplicativo.":
+    "System tray unavailable. Closing the window quits the app.",
+  "Não foi possível preparar a bandeja.":
+    "Could not initialize the system tray.",
+  "Restaurar última visualização": "Restore last view",
+  Tema: "Theme",
+  "Acompanhar o sistema": "Follow system",
+  Claro: "Light",
+  Escuro: "Dark",
+  "Visualização padrão da Home": "Default Home view",
+  Grade: "Grid",
+  Lista: "List",
+  "Animações da interface": "Interface animations",
+  "Controles de janela": "Window controls",
+  Automático: "Automatic",
+  "Sempre exibir": "Always show",
+  Ocultar: "Hide",
+  "O compositor gerencia a janela.": "The compositor manages the window.",
+  "A decoração padrão da plataforma está em uso.":
+    "The platform’s default decorations are in use.",
+  "A decoração padrão foi mantida para preservar o acesso à janela.":
+    "Default decorations were kept to preserve access to the window.",
+  "Detecção automática": "Automatic detection",
+  "Preferência para a descoberta física futura.":
+    "Preference for future hardware discovery.",
+  "Exibir desconectados": "Show disconnected devices",
+  "Exibir identificados sem suporte": "Show identified unsupported devices",
+  "Ordenação dos dispositivos": "Device order",
+  "Nome (A–Z)": "Name (A–Z)",
+  "Nome (Z–A)": "Name (Z–A)",
+  Categoria: "Category",
+  "Último acesso": "Last opened",
+  "Ordem personalizada": "Custom order",
+  "Detectar layout e formato": "Detect layout and form factor",
+  "Layout padrão": "Default layout",
+  "Formato padrão": "Default form factor",
+  ABNT2: "ABNT2",
+  "Full Size": "Full Size",
+  "Animações da prévia RGB": "RGB preview animations",
+  "Fluidez da prévia": "Preview frame rate",
+  Econômica: "Economy",
+  Equilibrada: "Balanced",
+  Alta: "High",
+  "A prévia visual será aplicada quando o renderer estiver disponível.":
+    "These preferences apply when the visual renderer is available.",
+  "Notificar bateria baixa": "Notify on low battery",
+  "Limiar padrão": "Default threshold",
+  "Conexão e desconexão": "Connect and disconnect",
+  "Erros de comunicação": "Communication errors",
+  "A política será aplicada à telemetria real. Os dados simulados não geram notificações.":
+    "This policy applies to real telemetry. Simulated data sends no notifications.",
+  "Exportar configurações": "Export settings",
+  "Importar configurações": "Import settings",
+  "Registros do aplicativo": "Application logs",
+  "Exportar registros": "Export logs",
+  "Restaurar padrões": "Restore defaults",
+  Exportar: "Export",
+  Importar: "Import",
+  Consultar: "View",
+  Restaurar: "Restore",
+  "Configurações exportadas.": "Settings exported.",
+  "Configurações importadas.": "Settings imported.",
+  "Registros exportados.": "Logs exported.",
+  "Preferências restauradas.": "Preferences restored.",
+  "O arquivo de configurações inclui os nomes personalizados fornecidos por você.":
+    "The settings file includes custom names you entered.",
+  "Isso restaura as preferências globais e remove nomes personalizados, exceções locais e a ordem personalizada. Histórico e registros são preservados.":
+    "This restores global preferences and clears custom names, local overrides, and custom ordering. History and logs are preserved.",
+  Confirmar: "Confirm",
+  Cancelar: "Cancel",
+  Fechar: "Close",
+  "Prévia de importação": "Import preview",
+  "Preferências alteradas": "Changed preferences",
+  "Nenhuma preferência global será alterada.":
+    "No global preferences will change.",
+  "Campos ignorados": "Ignored fields",
+  "Associar ao dispositivo": "Associate with a device",
+  "Não importar esta exceção": "Skip this override",
+  "Nome original": "Original name",
+  "Nome personalizado": "Custom name",
+  "Política de bateria": "Battery policy",
+  "Representação do teclado": "Keyboard representation",
+  "Usar padrão global": "Use global default",
+  Personalizar: "Customize",
+  Desativar: "Disable",
+  "Intervalo de registros": "Log period",
+  "Últimas 24 horas": "Last 24 hours",
+  "Últimos 7 dias": "Last 7 days",
+  "Últimos 30 dias": "Last 30 days",
+  "Nenhum registro neste intervalo.": "No logs in this period.",
+  "Versão do Alloy Engine": "Alloy Engine version",
+  "Ambiente de execução": "Runtime environment",
+  Licença: "License",
+  Repositório: "Repository",
+  Créditos: "Credits",
+  "Licença não definida": "License not yet defined",
+  "Repositório privado": "Private repository",
+  "Bai Jamjuree e ícones Lucide": "Bai Jamjuree and Lucide icons",
+  "Carregando configurações…": "Loading settings…",
+  "Tentar novamente": "Try again",
+  "Não foi possível acessar as preferências locais.":
+    "Could not access local preferences.",
+  "As preferências mudaram em outra janela. Confira os valores e tente novamente.":
+    "Settings changed in another window. Review the values and try again.",
+  "O valor ou arquivo informado é inválido.":
+    "The supplied value or file is invalid.",
+  "Esta versão do Alloy não é compatível com o esquema informado.":
+    "This version of Alloy is incompatible with the supplied schema.",
+  "Não foi possível acessar o arquivo selecionado.":
+    "Could not access the selected file.",
+  "Integração de plataforma indisponível.": "Platform integration unavailable.",
+  "Não foi possível concluir a operação.": "Could not complete the operation.",
+  "Ativar tema claro": "Switch to light theme",
+  "Ativar tema escuro": "Switch to dark theme",
+  "Dados de demonstração": "Demo data",
+  conectado: "connected",
+  conectados: "connected",
+  "Mostrar grade": "Show grid",
+  "Mostrar lista": "Show list",
+  "Visualização dos dispositivos": "Device view",
+  "Carregando dispositivos…": "Loading devices…",
+  "Dispositivos desconectados estão ocultos.":
+    "Disconnected devices are hidden.",
+  "Nenhum dispositivo neste cenário.": "No devices in this scenario.",
+  "Buscar dispositivos": "Find devices",
+  "Não foi possível atualizar o inventário.": "Could not refresh inventory.",
+  "Não foi possível carregar os dispositivos.": "Could not load devices.",
+  "Falha simulada ao consultar o inventário.": "Simulated inventory failure.",
+  "Não foi possível carregar a visualização.": "Could not load the view.",
+  "Não foi possível salvar a visualização.": "Could not save the view.",
+  "Sem fio": "Wireless",
+  Desconectado: "Disconnected",
+  "Conexão desconhecida": "Unknown connection",
+  Bateria: "Battery",
+  "Falha ao ler a bateria": "Battery reading failed",
+  "Bateria indisponível": "Battery unavailable",
+  "Bateria desconhecida": "Battery status unknown",
+  "Voltar à Home": "Back to Home",
+  "Navegação do dispositivo": "Device navigation",
+  Controles: "Controls",
+  Iluminação: "Lighting",
+  "Configurações do dispositivo": "Device settings",
+  "Dispositivo indisponível.": "Device unavailable.",
+  "Esta visão ainda não foi implementada.":
+    "This view hasn’t been implemented yet.",
+  "Editar nome": "Edit name",
+  "Restaurar nome original": "Restore original name",
+  "Use de 1 a 64 caracteres em uma linha.":
+    "Use 1 to 64 characters on one line.",
+  "Arraste os dispositivos ou use Alt + setas para reordenar.":
+    "Drag devices or use Alt + arrow keys to reorder.",
+  "Ordem atualizada.": "Order updated.",
+} as const;
+
+export type Text = keyof typeof english;
+export type Locale = "pt-BR" | "en";
+export const LocaleContext = createContext<Locale>("pt-BR");
+
+export function useText() {
+  const locale = useContext(LocaleContext);
+  return (label: Text): string => (locale === "en" ? english[label] : label);
+}
+
+const errors: Record<string, Text> = {
+  storage_failure: "Não foi possível acessar as preferências locais.",
+  stale_revision:
+    "As preferências mudaram em outra janela. Confira os valores e tente novamente.",
+  invalid_value: "O valor ou arquivo informado é inválido.",
+  incompatible_schema:
+    "Esta versão do Alloy não é compatível com o esquema informado.",
+  simulation_failure: "Falha simulada ao consultar o inventário.",
+  file_failure: "Não foi possível acessar o arquivo selecionado.",
+  platform_unavailable: "Integração de plataforma indisponível.",
+};
+
+export function errorText(
+  reason: unknown,
+  fallback: Text = "Não foi possível concluir a operação.",
+) {
+  return typeof reason === "object" &&
+    reason &&
+    "code" in reason &&
+    typeof reason.code === "string"
+    ? (errors[reason.code] ?? fallback)
+    : fallback;
+}

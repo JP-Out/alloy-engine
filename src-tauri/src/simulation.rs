@@ -4,6 +4,25 @@ use alloy_core::{
     ErrorCode, InventorySnapshot, InventorySource, SimulationScenario,
 };
 
+const ASTRO_ID: &str = "sim-astro-a50-01";
+const VATA_ID: &str = "sim-vata-pro-01";
+
+pub fn known_device(id: &DeviceId) -> bool {
+    [ASTRO_ID, VATA_ID].contains(&id.as_str())
+}
+
+pub fn supports_preferences(id: &DeviceId, battery: bool, keyboard: bool) -> bool {
+    (!battery || id.as_str() == ASTRO_ID) && (!keyboard || id.as_str() == VATA_ID)
+}
+
+pub fn allows_page(id: &DeviceId, view: alloy_core::settings::DevicePage) -> bool {
+    use alloy_core::settings::DevicePage::*;
+    matches!(
+        (id.as_str(), view),
+        (ASTRO_ID, Controls | Settings) | (VATA_ID, Lighting | Settings)
+    )
+}
+
 pub fn snapshot(scenario: SimulationScenario) -> Result<InventorySnapshot, CommandError> {
     use SimulationScenario::*;
 
@@ -27,7 +46,7 @@ pub fn snapshot(scenario: SimulationScenario) -> Result<InventorySnapshot, Comma
 fn astro(availability: Availability) -> DeviceSnapshot {
     let telemetry_available = availability == Availability::Available;
     DeviceSnapshot {
-        id: DeviceId::from_verified_key("sim-astro-a50-01").expect("chave conhecida da fixture"),
+        id: DeviceId::from_verified_key(ASTRO_ID).expect("chave conhecida da fixture"),
         model: DeviceModel::AstroA50Gen4PcXbox,
         display_name: "ASTRO A50 Wireless Gen 4 PC/Xbox".into(),
         connection: ConnectionState::Connected,
@@ -47,7 +66,7 @@ fn astro(availability: Availability) -> DeviceSnapshot {
 
 fn redragon(connected: bool) -> DeviceSnapshot {
     DeviceSnapshot {
-        id: DeviceId::from_verified_key("sim-vata-pro-01").expect("chave conhecida da fixture"),
+        id: DeviceId::from_verified_key(VATA_ID).expect("chave conhecida da fixture"),
         model: DeviceModel::RedragonVataProAbnt2,
         display_name: "Redragon VATA PRO K580RGB-PRO ABNT2".into(),
         connection: if connected {

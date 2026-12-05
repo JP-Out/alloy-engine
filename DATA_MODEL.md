@@ -28,6 +28,16 @@ Abrir banco em diretório de dados do usuário resolvido pelo ambiente, não no 
 
 A migração SQL 002 inicializa `window_session` com apresentação `grid` e revisão 0. O formato de tema e a revisão da tabela `app_preferences` permanecem compatíveis com o esquema 001. A alteração de apresentação valida o enum e a revisão e confirma por transação. Somente a última apresentação cruza o reinício nesta etapa. Foco, rolagem e rota ficam na sessão corrente.
 
+## Esquema 003 e intercâmbio local
+
+A migração 003 é aditiva e transacional. Preserva o tema com sua revisão original e a apresentação da Home na tabela da sessão. As demais preferências globais ficam em um payload JSON validado e compartilham a revisão existente. A última rota é um contrato separado e não persiste modal ou trabalho pendente. Identidade, preferências, acesso, ordem e registros têm tabelas próprias. IDs da simulação são verificados contra o catálogo antes de gravar.
+
+O formato portátil atual é `alloy-engine` v1 e limita a leitura a 128 KiB e 64 exceções. `preferences` é obrigatório e pode ser parcial. `exceptions` é opcional. Cada entrada tem `reference` anônima. O membro `customName` ausente preserva a escolha existente e o valor `null` a restaura. `battery` e `keyboard` são políticas tipadas, associadas apenas a um modelo compatível. O arquivo omite IDs locais, logs, ordem, histórico e estado da sessão. Campos desconhecidos são informados na prévia. Uma associação omitida deixa a unidade local intacta.
+
+A prévia mantém o conteúdo validado em memória com token e revisão. Confirmar revalida o lote e faz uma única transação. Conflito de revisão exige uma nova prévia. O seletor de arquivos pertence à plataforma. A exportação usa arquivo temporário no diretório de destino e substituição atômica. Restaurar remove as exceções, nomes personalizados e a ordem explícita após confirmação. Identidades, histórico, registros e a sessão existente permanecem no banco.
+
+Os registros guardam até 256 eventos dos últimos 30 dias. O conteúdo usa marcadores de componente e códigos fixos, sem incorporar o texto bruto das exceções, erros de filesystem ou arquivos importados. A consulta e exportação oferecem intervalos de 1, 7 ou 30 dias.
+
 ## Nome de exibição do dispositivo
 
 Adicionar `custom_display_name` como texto anulável em `device_preferences`. Registros antigos iniciam com `NULL`, e o nome efetivo é o personalizado ou o original do dispositivo. O ID local estável, fabricante, modelo, nome original e identificadores de transporte permanecem independentes. A renomeação não altera firmware, Bluetooth nem a identificação no SO. Duas unidades podem usar o mesmo nome. Na reconexão, reaplicar a preferência apenas após reconhecer inequivocamente a identidade.

@@ -87,6 +87,14 @@ A janela nasce invisível e solicita decoração de acordo com a política Autom
 
 Sempre exibir e Ocultar existem na política interna testável. A fundação ainda não grava essa preferência nem oferece o seletor. O fechamento normal encerra a janela principal. Bandeja e interceptação para ocultação pertencem à integração de sessão futura.
 
+### Configurações globais · Etapa 03
+
+O renderer usa uma página contínua com atalhos de seção e um único snapshot de preferências. O botão do cabeçalho abre a página sobre o contexto da rota corrente. Tema, catálogo de idioma e redução de movimento são aplicados no renderer. A revisão global protege preferências, nomes e ordem. A sessão e o histórico de acesso não substituem essa revisão. A origem do inventário continua simulada e independente das preferências.
+
+O IPC v2 é aditivo e expõe operações semânticas de configuração, sessão, renomeação, ordem, prévia/confirmar/cancelar importação, exportação, restauração e registros. Os serviços de janela e os seletores GTK ficam na borda do shell. O renderer fornece intenção e dados tipados. O usuário seleciona o arquivo no diálogo nativo, o backend controla o acesso e nenhum comando IPC recebe um caminho arbitrário.
+
+O Linux usa a política existente de decoração e a bandeja do Tauri. A ocultação por fechamento depende de um host registrado e de um item ativo do Alloy. A UI consulta a disponibilidade na inicialização, ao alterar a política e ao recuperar foco. O verificador de recuperação só roda com a janela oculta. Sessões sem host continuam encerrando pelo compositor, preservando a escolha local. Autostart precisa de validação do pacote na sessão XDG alvo antes de oferecer registro. O núcleo continua independente de GTK, D-Bus e Tauri.
+
 ## Ciclo de vida e observabilidade
 
 Instância única; restauração de rota somente válida. Encerrar interrompe observadores, impede novas intenções, cancela fila pendente, aguarda bounded shutdown de transação em voo e conclui transações locais; estado físico desconhecido exige releitura na próxima abertura. Bandeja mantém processo apenas se política efetiva e host funcional; recuperar janela se indisponível. Monitorar bateria conforme APP_SETTINGS, não iniciar trabalho visual oculto. Prévia RGB sem IPC por quadro; consultar estado somente por evento/sondagem limitada com backoff, intervalos por adaptador após medição. Não criar loop de polling agressivo comum a todos.

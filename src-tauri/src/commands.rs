@@ -1,3 +1,5 @@
+pub mod settings;
+
 use std::{path::PathBuf, sync::Mutex};
 
 use alloy_core::{
@@ -20,6 +22,23 @@ impl Preferences {
             directory,
             store: Mutex::new(None),
         }
+    }
+}
+
+impl Preferences {
+    pub fn initial_settings(&self) -> alloy_core::settings::GlobalSettings {
+        let Ok(directory) = &self.directory else {
+            return Default::default();
+        };
+        let Ok(mut slot) = self.store.lock() else {
+            return Default::default();
+        };
+        if let Ok(store) = PreferenceStore::open(directory) {
+            let preferences = store.settings().ok().map(|value| value.settings);
+            *slot = Some(store);
+            return preferences.unwrap_or_default();
+        }
+        Default::default()
     }
 }
 
@@ -84,7 +103,21 @@ async fn with_store<T: Send + 'static>(
         if store.is_none() {
             *store = Some(PreferenceStore::open(directory)?);
         }
-        operation(store.as_mut().expect("banco aberto para esta operação"))
+        let store = store.as_mut().expect("banco aberto para esta operação");
+        let result = operation(store);
+        if let Err(error) = &result {
+            let code = match error.code {
+                ErrorCode::InvalidValue => "invalid_value",
+                ErrorCode::StaleRevision => "stale_revision",
+                ErrorCode::StorageFailure => "storage_failure",
+                ErrorCode::IncompatibleSchema => "incompatible_schema",
+                ErrorCode::SimulationFailure => "simulation_failure",
+                ErrorCode::PlatformUnavailable => "platform_unavailable",
+                ErrorCode::FileFailure => "file_failure",
+            };
+            let _ = store.record("warning", "settings", code);
+        }
+        result
     })
     .await
     .map_err(|_| ErrorCode::StorageFailure)?

@@ -1,3 +1,5 @@
+pub mod settings;
+
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -5,6 +7,10 @@ use ts_rs::TS;
 pub struct DeviceId(String);
 
 impl DeviceId {
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+
     pub fn from_verified_key(key: &str) -> Option<Self> {
         let valid = (1..=96).contains(&key.len())
             && key
@@ -129,6 +135,8 @@ pub enum ErrorCode {
     StorageFailure,
     IncompatibleSchema,
     SimulationFailure,
+    PlatformUnavailable,
+    FileFailure,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]

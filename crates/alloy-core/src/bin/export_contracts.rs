@@ -1,3 +1,4 @@
+use alloy_core::settings::*;
 use alloy_core::{
     Availability, CONTRACT_VERSION, Capability, CapabilityId, CapabilityOrigin, CapabilityValue,
     CommandError, ConnectionState, DeviceId, DeviceModel, DeviceSnapshot, DeviceTransport,
@@ -35,6 +36,28 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         HomeView::decl(&config),
         HomeViewPreference::decl(&config),
         HomeViewUpdate::decl(&config),
+        Language::decl(&config),
+        CloseAction::decl(&config),
+        WindowControls::decl(&config),
+        DeviceOrder::decl(&config),
+        KeyboardLayout::decl(&config),
+        KeyboardFormat::decl(&config),
+        PreviewRate::decl(&config),
+        DevicePage::decl(&config),
+        GlobalSettings::decl(&config),
+        BatteryPreference::decl(&config),
+        KeyboardPreference::decl(&config),
+        SessionRoute::decl(&config),
+        LocalDevicePreference::decl(&config),
+        SettingsSnapshot::decl(&config),
+        SettingsUpdate::decl(&config),
+        PortableException::decl(&config),
+        ImportPreview::decl(&config),
+        ImportAssociation::decl(&config),
+        WindowDecoration::decl(&config),
+        DesktopInfo::decl(&config),
+        DiagnosticEntry::decl(&config),
+        PendingImport::decl(&config),
     ] {
         writeln!(output, "export {declaration}")?;
     }

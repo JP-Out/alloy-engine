@@ -7,18 +7,20 @@ import {
   Unplug,
   Usb,
 } from "lucide-react";
-import { useId } from "react";
+import { useId, type DragEvent, type KeyboardEvent } from "react";
+import { useText } from "../../lib/i18n";
 import type { DeviceModel, DeviceSnapshot } from "../../lib/contracts";
 import headsetImage from "../../assets/headset-demo.webp";
 import keyboardImage from "../../assets/keyboard-demo.webp";
 import { batteryFor } from "./model";
 
-const visuals = {
+export const deviceVisuals = {
   astro_a50_gen4_pc_xbox: { source: headsetImage, width: "compact" },
   redragon_vata_pro_abnt2: { source: keyboardImage, width: "wide" },
 } as const satisfies Record<DeviceModel, { source: string; width: string }>;
 
 function DeviceStatus({ device }: { device: DeviceSnapshot }) {
+  const t = useText();
   const battery = batteryFor(device);
   const wired = device.transport === "usb";
   const isConnected = device.connection === "connected";
@@ -26,10 +28,10 @@ function DeviceStatus({ device }: { device: DeviceSnapshot }) {
   const connection = isConnected
     ? wired
       ? "USB"
-      : "Sem fio"
+      : t("Sem fio")
     : device.connection === "disconnected"
-      ? "Desconectado"
-      : "Conexão desconhecida";
+      ? t("Desconectado")
+      : t("Conexão desconhecida");
   const BatteryIcon =
     typeof battery !== "number" || battery === 0
       ? Battery
@@ -56,15 +58,15 @@ function DeviceStatus({ device }: { device: DeviceSnapshot }) {
           />
           {typeof battery === "number" ? (
             <span className="text-foreground">
-              <span className="sr-only">Bateria </span>
+              <span className="sr-only">{t("Bateria")} </span>
               {battery}%
             </span>
           ) : battery === "communication_failure" ? (
-            "Falha ao ler a bateria"
+            t("Falha ao ler a bateria")
           ) : battery === "unavailable" ? (
-            "Bateria indisponível"
+            t("Bateria indisponível")
           ) : (
-            "Bateria desconhecida"
+            t("Bateria desconhecida")
           )}
         </span>
       )}
@@ -75,12 +77,17 @@ function DeviceStatus({ device }: { device: DeviceSnapshot }) {
 interface DeviceCardProps {
   device: DeviceSnapshot;
   onOpen?: (device: DeviceSnapshot) => void;
+  reorder?: {
+    start: (event: DragEvent) => void;
+    drop: (event: DragEvent) => void;
+    keyboard: (event: KeyboardEvent) => void;
+  };
 }
 
-export function DeviceCard({ device, onOpen }: DeviceCardProps) {
+export function DeviceCard({ device, onOpen, reorder }: DeviceCardProps) {
   const titleId = useId();
   const detailsId = useId();
-  const visual = visuals[device.model];
+  const visual = deviceVisuals[device.model];
   const content = (
     <>
       <span className="device-card-copy">
@@ -108,6 +115,27 @@ export function DeviceCard({ device, onOpen }: DeviceCardProps) {
           aria-describedby={detailsId}
           title={device.displayName}
           onClick={() => onOpen(device)}
+          draggable={Boolean(reorder)}
+          onDragStart={reorder?.start}
+          onDragOver={
+            reorder
+              ? (event) => {
+                  if (
+                    event.dataTransfer.types.includes(
+                      "application/x-alloy-device",
+                    )
+                  )
+                    event.preventDefault();
+                }
+              : undefined
+          }
+          onDrop={reorder?.drop}
+          onKeyDown={reorder?.keyboard}
+          aria-keyshortcuts={
+            reorder
+              ? "Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight"
+              : undefined
+          }
         >
           {content}
         </button>

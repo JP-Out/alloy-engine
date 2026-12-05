@@ -57,6 +57,30 @@ Mesma metodologia da fundação, no Arch/Hyprland com WebKitGTK 2.54.3, janela c
 
 A PSS ociosa do release ficou 0,78 MiB acima da fundação. As vinte alternâncias acrescentaram 11,40 MiB de PSS à amostra ociosa do release. Cache de imagens ou superfícies do WebKit é uma hipótese. A janela de medição não identifica a causa nem estabelece tendência de crescimento. Tema, redimensionamento e proporção das imagens foram inspecionados visualmente. Latência de cada interação e GPU ainda não foram instrumentadas.
 
+## Verificação das Configurações globais · Etapa 03
+
+- O núcleo isolado executa sete testes. O workspace executa 22 testes, incluindo migração das bases anteriores, revisão concorrente, Unicode, restauração, intercâmbio parcial, rollback e retenção de logs. Os oito testes de frontend cobrem também idioma, Scroll Spy, renomeação, rota e ordem. A verificação automatizada inclui Clippy, formatação, ESLint, TypeScript, contratos gerados e builds.
+- Chromium com IPC simulado verificou 1440 × 900, 1024 × 768, 800 × 600 e 517 × 540, sem transbordamento horizontal ou erros na sequência exercitada. Verificou também navegação por teclado, relação entre seção e menu, atualização do idioma, estado de desconectados, recuperação de falha de gravação e confirmação/cancelamento.
+- O release com WebKitGTK 2.54.3 e Wayland nativo foi exercitado com perfis XDG temporários no Hyprland. As capturas ficam fora de Git. A política Automático delegou ao compositor e o tema alterado pelo cabeçalho reapareceu após reabrir o aplicativo. O compositor ocultou a janela com a bandeja registrada, Abrir recuperou a janela e Sair encerrou o processo. Com um barramento de sessão indisponível no perfil de teste, o mesmo pedido encerrou o aplicativo e preservou a preferência. Inicialização automática e início minimizado ainda aguardam integração com o pacote e uma sessão XDG ativa.
+
+- Nas três resoluções de referência, o WebKitGTK exibiu os dois temas e as sete categorias. A renomeação gravou um apelido com acento e emoji, aparou os espaços externos e manteve o nome centralizado abaixo da imagem.
+- O seletor GTK recebeu arquivos de uma área temporária. Uma versão incompatível preservou a revisão e gerou um registro sanitizado. A importação válida só gravou após a confirmação e a exportação produziu um JSON v1 com tema e idioma importados. Cancelar a restauração preservou os valores. Confirmar restaurou os padrões.
+
+### Medição local
+
+Release em 1024 × 680 com tema claro, três processos somados, 11 amostras espaçadas em 0,8 s e janela estabilizada. CPU é a fração de um núcleo lógico. RSS e PSS são medianas. O ensaio alternou vinte vezes entre Home e Configurações, gravando a preferência de tema em cada ciclo.
+
+| Condição | CPU | RSS | PSS |
+| --- | --- | --- | --- |
+| Fundação histórica ociosa | 0,12% | 623,24 MiB | 318,79 MiB |
+| Home histórica ociosa | 0,12% | 628,95 MiB | 319,57 MiB |
+| Home histórica após 20 trocas de visualização | 0,12% | 640,11 MiB | 330,97 MiB |
+| Home ociosa na Etapa 03 | 0,12% | 641,70 MiB | 367,06 MiB |
+| Configurações ociosas | 0,12% | 640,12 MiB | 361,56 MiB |
+| Configurações após 20 ciclos | 0,00% | 658,06 MiB | 379,46 MiB |
+
+A Home da Etapa 03 ficou 47,49 MiB acima da PSS histórica. As Configurações aumentaram 17,90 MiB após vinte ciclos em relação à abertura estabilizada. A medição inicial a 1440 × 900 registrou 4,32% de CPU em Configurações, valor que não se repetiu na janela comparável após estabilização. São amostras do ambiente local e de cargas diferentes. Uma série mais longa é necessária para caracterizar a tendência de memória e o custo das transições.
+
 ## Casos transversais de aceite
 
 - Inventário inicial e vazio, inclusão automática desligada, busca manual, duas unidades iguais, remoção durante edição e permissão revogada; nenhum comando enviado ao alvo errado.
