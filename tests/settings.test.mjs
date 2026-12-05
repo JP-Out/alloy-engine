@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { resolveLocale } from "../src/lib/locale.ts";
 import { activeCategory } from "../src/features/settings/scroll.ts";
-import { validDeviceName } from "../src/features/settings/name.ts";
+import { nameForSave, validDeviceName } from "../src/features/settings/name.ts";
 import { moveDevice, visibleDevices } from "../src/features/home/model.ts";
 import { restoredRoute } from "../src/features/navigation/routes.ts";
 
@@ -80,4 +80,19 @@ test("ordenação, edição de ordem e fallback de rota são determinísticos", 
     restoredRoute({ kind: "device", id: a.id, view: "controls" }, devices).kind,
     "device",
   );
+});
+
+test("a restauração do nome é um rascunho e só a confirmação pede null", () => {
+  const original = "Nome de fábrica";
+  const confirmed = "Meu dispositivo";
+  const restored = { value: original, restoreOriginal: true };
+  assert.equal(nameForSave(restored), null);
+  assert.equal(nameForSave({ value: confirmed }), confirmed);
+  // Editar depois de restaurar representa um novo nome, inclusive se igual ao original.
+  assert.equal(
+    nameForSave({ value: " Nome após restaurar " }),
+    "Nome após restaurar",
+  );
+  assert.equal(nameForSave({ value: original }), original);
+  assert.equal(nameForSave({ value: "  " }), undefined);
 });

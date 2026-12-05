@@ -1,11 +1,43 @@
 #[cfg(target_os = "linux")]
 mod linux;
 
+use std::sync::Mutex;
+
 use alloy_core::{
     CommandError, ErrorCode,
-    settings::{DesktopInfo, GlobalSettings, Language, WindowControls, WindowDecoration},
+    settings::{
+        CloseAction, DesktopInfo, GlobalSettings, Language, WindowControls, WindowDecoration,
+    },
 };
 use tauri::{Manager, WebviewWindow};
+
+// Updated with committed preferences while writes are serialized. Desktop effects
+// read this separately so a close event never has to wait for SQLite.
+pub struct ClosePolicy(Mutex<(CloseAction, Language)>);
+
+impl ClosePolicy {
+    pub fn new(settings: &GlobalSettings) -> Self {
+        Self(Mutex::new((settings.close_action, settings.language)))
+    }
+
+    pub fn publish(&self, settings: &GlobalSettings) -> bool {
+        let mut policy = self.0.lock().expect("close policy state");
+        let next = (settings.close_action, settings.language);
+        let changed = policy.0 != next.0 || (next.0 == CloseAction::Tray && policy.1 != next.1);
+        *policy = next;
+        changed
+    }
+
+    #[cfg(any(target_os = "linux", test))]
+    fn current(&self) -> (CloseAction, Language) {
+        self.0.lock().map(|policy| *policy).unwrap_or_default()
+    }
+
+    #[cfg(any(target_os = "linux", test))]
+    pub(super) fn allows_hide(&self, ready: impl FnOnce() -> bool) -> bool {
+        self.current().0 == CloseAction::Tray && ready() && self.current().0 == CloseAction::Tray
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum SessionProfile {
@@ -31,6 +63,10 @@ fn decoration(profile: SessionProfile, requested: WindowControls) -> Decoration 
 
 pub fn prepare_window(window: &WebviewWindow, settings: &GlobalSettings) {
     apply(window, settings);
+    #[cfg(target_os = "linux")]
+    if settings.close_action == CloseAction::Tray {
+        linux::session_info(window);
+    }
 }
 
 fn apply(window: &WebviewWindow, settings: &GlobalSettings) -> WindowDecoration {
@@ -68,48 +104,44 @@ pub async fn desktop_info(
     window
         .run_on_main_thread(move || {
             let decoration = apply(&target, &settings);
-            #[cfg(target_os = "linux")]
-            let (session, tray_available, tray_configured) =
-                linux::session_info(&target, &settings);
-            #[cfg(not(target_os = "linux"))]
-            let (session, tray_available) = (String::new(), false);
-            let info = DesktopInfo {
-                version: target.app_handle().package_info().version.to_string(),
-                system: std::env::consts::OS.into(),
-                architecture: std::env::consts::ARCH.into(),
-                session,
-                decoration,
-                tray_available,
-                tray_effective: false,
+            let version = target.app_handle().package_info().version.to_string();
+            let send_info = move |session, tray_available, tray_effective| {
+                let _ = sender.try_send(DesktopInfo {
+                    version,
+                    system: std::env::consts::OS.into(),
+                    architecture: std::env::consts::ARCH.into(),
+                    session,
+                    decoration,
+                    tray_available,
+                    tray_effective,
+                });
             };
             #[cfg(target_os = "linux")]
-            if tray_configured {
-                if linux::item_registered() {
-                    let _ = sender.try_send(DesktopInfo {
-                        tray_effective: true,
-                        ..info
-                    });
-                } else {
-                    // The GTK main loop must run to register the item with the watcher.
-                    gtk::glib::timeout_add_local_once(
-                        std::time::Duration::from_millis(350),
-                        move || {
-                            let _ = sender.try_send(DesktopInfo {
-                                tray_effective: linux::item_registered(),
-                                ..info
-                            });
-                        },
-                    );
-                }
-                return;
-            }
-            let _ = sender.try_send(info);
+            linux::report_tray(target, send_info);
+            #[cfg(not(target_os = "linux"))]
+            send_info(String::new(), false, false);
         })
         .map_err(|_| ErrorCode::PlatformUnavailable)?;
     receiver
         .recv()
         .await
         .ok_or(ErrorCode::PlatformUnavailable.into())
+}
+
+#[cfg(target_os = "linux")]
+pub async fn reconcile_close_policy(window: WebviewWindow) {
+    let (sender, mut receiver) = tauri::async_runtime::channel(1);
+    let target = window.clone();
+    if window
+        .run_on_main_thread(move || {
+            linux::report_tray(target, move |_, _, _| {
+                let _ = sender.try_send(());
+            });
+        })
+        .is_ok()
+    {
+        receiver.recv().await;
+    }
 }
 
 pub fn language_is_english(language: Language) -> bool {
@@ -166,6 +198,34 @@ pub fn close_requested(window: &tauri::Window, api: &tauri::CloseRequestApi) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_registered_tray_cannot_override_quit() {
+        let mut settings = GlobalSettings {
+            close_action: CloseAction::Tray,
+            ..Default::default()
+        };
+        let policy = ClosePolicy::new(&settings);
+        assert!(policy.allows_hide(|| true));
+        assert!(!policy.allows_hide(|| false));
+
+        settings.close_action = CloseAction::Quit;
+        assert!(policy.publish(&settings));
+        assert!(!policy.allows_hide(|| panic!("Quit must not probe the tray")));
+    }
+
+    #[test]
+    fn close_rechecks_the_policy_after_a_slow_tray_probe() {
+        let settings = GlobalSettings {
+            close_action: CloseAction::Tray,
+            ..Default::default()
+        };
+        let policy = ClosePolicy::new(&settings);
+        assert!(!policy.allows_hide(|| {
+            policy.publish(&GlobalSettings::default());
+            true
+        }));
+    }
 
     #[test]
     fn window_policy_keeps_a_safe_fallback() {

@@ -1,12 +1,9 @@
-use alloy_core::{
-    CommandError, ErrorCode,
-    settings::{CloseAction, GlobalSettings},
-};
+use alloy_core::{CommandError, ErrorCode, settings::CloseAction};
 use gtk::{gio, glib, prelude::*};
 use std::{cell::Cell, path::PathBuf, time::Duration};
 use tauri::{Manager, WebviewWindow};
 
-use super::SessionProfile;
+use super::{ClosePolicy, SessionProfile};
 
 pub(super) fn session_profile(window: &WebviewWindow) -> SessionProfile {
     let Ok(window) = window.gtk_window() else {
@@ -81,7 +78,7 @@ fn host_present() -> bool {
     watcher("IsStatusNotifierHostRegistered").and_then(|value| value.get::<bool>()) == Some(true)
 }
 
-pub(super) fn item_registered() -> bool {
+fn item_registered() -> bool {
     let Some(items) =
         watcher("RegisteredStatusNotifierItems").and_then(|value| value.get::<Vec<String>>())
     else {
@@ -167,18 +164,16 @@ fn enable_tray(window: &WebviewWindow, use_english: bool) -> tauri::Result<()> {
     Ok(())
 }
 
-pub(super) fn session_info(
-    window: &WebviewWindow,
-    settings: &GlobalSettings,
-) -> (String, bool, bool) {
+pub(super) fn session_info(window: &WebviewWindow) -> (String, bool, bool) {
     let session = match session_profile(window) {
         SessionProfile::Tiling => "Hyprland",
         SessionProfile::Conventional => "Linux",
         SessionProfile::Unknown => "",
     };
     let host = host_present();
-    let effective = if settings.close_action == CloseAction::Tray && host {
-        enable_tray(window, super::language_is_english(settings.language)).is_ok()
+    let (action, language) = window.state::<ClosePolicy>().current();
+    let effective = if action == CloseAction::Tray && host {
+        enable_tray(window, super::language_is_english(language)).is_ok()
     } else {
         if window.app_handle().tray_by_id(TRAY_ID).is_some() {
             // Retirar o ícone somente com a janela principal recuperável.
@@ -192,8 +187,30 @@ pub(super) fn session_info(
     (session.into(), host, effective)
 }
 
+pub(super) fn report_tray(
+    window: WebviewWindow,
+    report: impl FnOnce(String, bool, bool) + 'static,
+) {
+    let (session, available, configured) = session_info(&window);
+    if !configured {
+        report(session, available, false);
+    } else if window.state::<ClosePolicy>().allows_hide(item_registered) {
+        report(session, available, true);
+    } else {
+        // The main loop must run to register a new icon with the watcher.
+        glib::timeout_add_local_once(Duration::from_millis(350), move || {
+            let effective = window
+                .state::<ClosePolicy>()
+                .allows_hide(|| host_present() && item_registered());
+            report(session, available, effective);
+        });
+    }
+}
+
 pub(super) fn close_requested(window: &tauri::Window, api: &tauri::CloseRequestApi) {
-    if window.app_handle().tray_by_id(TRAY_ID).is_none() || !host_present() || !item_registered() {
+    if !window.state::<ClosePolicy>().allows_hide(|| {
+        window.app_handle().tray_by_id(TRAY_ID).is_some() && host_present() && item_registered()
+    }) {
         return;
     }
     api.prevent_close();
@@ -205,7 +222,10 @@ pub(super) fn close_requested(window: &tauri::Window, api: &tauri::CloseRequestA
         if !matches!(window.is_visible(), Ok(false)) {
             return glib::ControlFlow::Break;
         }
-        if !host_present() || !item_registered() {
+        if !window
+            .state::<ClosePolicy>()
+            .allows_hide(|| host_present() && item_registered())
+        {
             let _ = window.show();
             let _ = window.set_focus();
             return glib::ControlFlow::Break;

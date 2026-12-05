@@ -11,3 +11,10 @@ export function validDeviceName(input: string) {
     return null;
   return Array.from(graphemes.segment(name)).length <= 64 ? name : null;
 }
+
+export type DeviceNameDraft = { value: string; restoreOriginal?: true };
+
+export function nameForSave(draft: DeviceNameDraft): string | null | undefined {
+  if (draft.restoreOriginal) return null;
+  return validDeviceName(draft.value) ?? undefined;
+}

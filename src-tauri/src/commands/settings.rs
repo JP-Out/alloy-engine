@@ -20,7 +20,7 @@ use serde_json::{Value, json};
 use tauri::{Manager, WebviewWindow};
 
 use super::with_store;
-use crate::{platform, simulation};
+use crate::{persistence::PreferenceStore, platform, simulation};
 
 #[derive(Default)]
 pub struct ImportDraft {
@@ -63,13 +63,43 @@ pub async fn get_settings(app: tauri::AppHandle) -> Result<SettingsSnapshot, Com
     with_store(app, |store| store.settings()).await
 }
 
+fn confirm_settings_update(
+    policy: &platform::ClosePolicy,
+    persisted: Result<SettingsSnapshot, CommandError>,
+) -> Result<(SettingsSnapshot, bool), CommandError> {
+    let snapshot = persisted?;
+    let reconfigure = policy.publish(&snapshot.settings);
+    Ok((snapshot, reconfigure))
+}
+
+async fn with_settings_update(
+    window: WebviewWindow,
+    operation: impl FnOnce(&mut PreferenceStore) -> Result<SettingsSnapshot, CommandError>
+    + Send
+    + 'static,
+) -> Result<SettingsSnapshot, CommandError> {
+    let app = window.app_handle().clone();
+    let (result, reconfigure) = with_store(app.clone(), move |store| {
+        let persisted = operation(store);
+        confirm_settings_update(&app.state::<platform::ClosePolicy>(), persisted)
+    })
+    .await?;
+    #[cfg(target_os = "linux")]
+    if reconfigure {
+        platform::reconcile_close_policy(window).await;
+    }
+    #[cfg(not(target_os = "linux"))]
+    let _ = reconfigure;
+    Ok(result)
+}
+
 #[tauri::command]
 pub async fn update_settings(
-    app: tauri::AppHandle,
+    window: WebviewWindow,
     request: Value,
 ) -> Result<SettingsSnapshot, CommandError> {
     let update: SettingsUpdate = decode_request(request)?;
-    with_store(app, |store| store.update_settings(update)).await
+    with_settings_update(window, |store| store.update_settings(update)).await
 }
 
 #[tauri::command]
@@ -127,14 +157,14 @@ pub async fn get_desktop_info(window: WebviewWindow) -> Result<DesktopInfo, Comm
 
 #[tauri::command]
 pub async fn reset_settings(
-    app: tauri::AppHandle,
+    window: WebviewWindow,
     expected_revision: u32,
     confirmed: bool,
 ) -> Result<SettingsSnapshot, CommandError> {
     if !confirmed {
         return Err(ErrorCode::InvalidValue.into());
     }
-    with_store(app, move |store| {
+    with_settings_update(window, move |store| {
         let result = store.reset_settings(expected_revision)?;
         let _ = store.record("info", "settings", "settings_reset");
         Ok(result)
@@ -222,45 +252,61 @@ pub async fn preview_settings_import(
     };
     with_store(app.clone(), move |store| {
         let payload = read_document(path)?;
-        let current = store.settings()?;
-        let preview = preview_import(&payload, &current.settings)?;
-        let pending = app.state::<ImportDraft>();
-        let token = pending.sequence.fetch_add(1, Ordering::Relaxed);
-        *pending
-            .content
-            .lock()
-            .map_err(|_| ErrorCode::StorageFailure)? = Some((token, current.revision, payload));
-        Ok(Some(PendingImport {
-            token,
-            revision: current.revision,
-            preview,
-        }))
+        app.state::<ImportDraft>().prepare(store, payload).map(Some)
     })
     .await
 }
 
 #[tauri::command]
 pub async fn apply_settings_import(
-    app: tauri::AppHandle,
+    window: WebviewWindow,
     request: Value,
 ) -> Result<SettingsSnapshot, CommandError> {
     let request: ImportRequest = decode_request(request)?;
-    request
-        .associations
-        .iter()
-        .try_for_each(|item| known(&item.id))?;
-    with_store(app.clone(), move |store| {
-        let pending = app.state::<ImportDraft>();
-        let mut slot = pending
-            .content
-            .lock()
-            .map_err(|_| ErrorCode::StorageFailure)?;
-        let (token, revision, payload) = slot.as_ref().ok_or(ErrorCode::InvalidValue)?;
+    let app = window.app_handle().clone();
+    with_settings_update(window, move |store| {
+        app.state::<ImportDraft>().apply(store, request)
+    })
+    .await
+}
+
+impl ImportDraft {
+    fn prepare(
+        &self,
+        store: &PreferenceStore,
+        payload: Vec<u8>,
+    ) -> Result<PendingImport, CommandError> {
+        let current = store.settings()?;
+        let preview = preview_import(&payload, &current.settings)?;
+        let token = self.sequence.fetch_add(1, Ordering::Relaxed);
+        *self.content.lock().map_err(|_| ErrorCode::StorageFailure)? =
+            Some((token, current.revision, payload));
+        Ok(PendingImport {
+            token,
+            revision: current.revision,
+            preview,
+        })
+    }
+
+    fn apply(
+        &self,
+        store: &mut PreferenceStore,
+        request: ImportRequest,
+    ) -> Result<SettingsSnapshot, CommandError> {
+        let mut slot = self.content.lock().map_err(|_| ErrorCode::StorageFailure)?;
+        let (token, revision, payload) = slot.as_ref().ok_or(ErrorCode::StaleRevision)?;
         if *token != request.token {
             return Err(ErrorCode::StaleRevision.into());
         }
-        let preview = preview_import(payload, &store.settings()?.settings)?;
+
+        let current = store.settings()?;
+        if current.revision != *revision {
+            *slot = None;
+            return Err(ErrorCode::StaleRevision.into());
+        }
+        let preview = preview_import(payload, &current.settings)?;
         for association in &request.associations {
+            known(&association.id)?;
             let exception = preview
                 .exceptions
                 .iter()
@@ -274,12 +320,20 @@ pub async fn apply_settings_import(
                 return Err(ErrorCode::InvalidValue.into());
             }
         }
-        let result = store.import_settings(payload, &request.associations, *revision)?;
-        *slot = None;
-        let _ = store.record("info", "settings", "settings_imported");
-        Ok(result)
-    })
-    .await
+
+        let result = store.import_settings(payload, &request.associations, *revision);
+        if result.is_ok()
+            || result
+                .as_ref()
+                .is_err_and(|error| error.code == ErrorCode::StaleRevision)
+        {
+            *slot = None;
+        }
+        if result.is_ok() {
+            let _ = store.record("info", "settings", "settings_imported");
+        }
+        result
+    }
 }
 
 #[tauri::command]
@@ -331,6 +385,101 @@ pub async fn export_diagnostics(window: WebviewWindow, days: u8) -> Result<bool,
 mod tests {
     use super::*;
     use alloy_core::settings::GlobalSettings;
+
+    #[test]
+    fn close_policy_follows_confirmation_for_updates_import_and_reset() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut store = PreferenceStore::open(directory.path()).unwrap();
+        let before = store.settings().unwrap();
+        let policy = platform::ClosePolicy::new(&before.settings);
+        let tray = || SettingsUpdate {
+            expected_revision: before.revision,
+            patch: json!({ "closeAction": "tray" })
+                .as_object()
+                .unwrap()
+                .clone(),
+        };
+        assert!(!policy.allows_hide(|| true));
+
+        let (updated, changed) =
+            confirm_settings_update(&policy, store.update_settings(tray())).unwrap();
+        assert!(changed && policy.allows_hide(|| true));
+        assert!(!policy.allows_hide(|| false));
+
+        let quit =
+            br#"{"product":"alloy-engine","version":1,"preferences":{"closeAction":"quit"}}"#;
+        let (imported, changed) =
+            confirm_settings_update(&policy, store.import_settings(quit, &[], updated.revision))
+                .unwrap();
+        assert!(changed && !policy.allows_hide(|| true));
+        // A rejected update must leave the last confirmed close policy in place.
+        assert!(confirm_settings_update(&policy, store.update_settings(tray())).is_err());
+        assert!(!policy.allows_hide(|| true));
+
+        let tray =
+            br#"{"product":"alloy-engine","version":1,"preferences":{"closeAction":"tray"}}"#;
+        let (imported, changed) =
+            confirm_settings_update(&policy, store.import_settings(tray, &[], imported.revision))
+                .unwrap();
+        assert!(changed && policy.allows_hide(|| true));
+
+        let (_, changed) =
+            confirm_settings_update(&policy, store.reset_settings(imported.revision)).unwrap();
+        assert!(changed && !policy.allows_hide(|| true));
+    }
+
+    #[test]
+    fn a_conflict_invalidates_only_the_obsolete_import_and_requires_a_new_confirmation() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut store = PreferenceStore::open(directory.path()).unwrap();
+        let mut concurrent = PreferenceStore::open(directory.path()).unwrap();
+        let drafts = ImportDraft::default();
+        let document = br#"{"product":"alloy-engine","version":1,"preferences":{"theme":"light"},"exceptions":[{"reference":"unit-1","customName":"Novo alias"}]}"#;
+        let first = drafts.prepare(&store, document.to_vec()).unwrap();
+        let request = |token| ImportRequest {
+            token,
+            associations: vec![ImportAssociation {
+                reference: "unit-1".into(),
+                id: DeviceId::from_verified_key("sim-astro-a50-01").unwrap(),
+            }],
+        };
+        let changed = concurrent
+            .update_settings(SettingsUpdate {
+                expected_revision: first.revision,
+                patch: json!({"theme":"dark"}).as_object().unwrap().clone(),
+            })
+            .unwrap();
+        assert_eq!(
+            drafts
+                .apply(&mut store, request(first.token))
+                .unwrap_err()
+                .code,
+            ErrorCode::StaleRevision
+        );
+        assert!(drafts.content.lock().unwrap().is_none());
+        let current = store.settings().unwrap();
+        assert_eq!(current.revision, changed.revision);
+        assert_eq!(current.settings.theme, alloy_core::Theme::Dark);
+        assert!(current.devices.is_empty());
+
+        let next = drafts.prepare(&store, document.to_vec()).unwrap();
+        assert_ne!(next.token, first.token);
+        assert_eq!(next.revision, changed.revision);
+        assert_eq!(
+            drafts
+                .apply(&mut store, request(first.token))
+                .unwrap_err()
+                .code,
+            ErrorCode::StaleRevision
+        );
+        assert_eq!(store.settings().unwrap().revision, next.revision);
+        let applied = drafts.apply(&mut store, request(next.token)).unwrap();
+        assert_eq!(applied.settings.theme, alloy_core::Theme::Light);
+        assert_eq!(
+            applied.devices[0].custom_name.as_deref(),
+            Some("Novo alias")
+        );
+    }
 
     #[test]
     fn selected_files_round_trip_unicode_and_preserve_existing_target_on_failure() {

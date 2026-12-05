@@ -72,6 +72,7 @@ export function useSettings() {
 
   async function write(
     operation: (revision: number) => Promise<SettingsSnapshot>,
+    onConflict?: () => void,
   ) {
     if (!snapshot || writing.current) return false;
     writing.current = true;
@@ -81,13 +82,16 @@ export function useSettings() {
       setSnapshot(await operation(snapshot.revision));
       return true;
     } catch (reason) {
-      setError(errorText(reason));
       if (isStaleRevision(reason)) {
+        if (onConflict) onConflict();
+        else setError(errorText(reason));
         try {
           setSnapshot(await loadSettings());
         } catch (refreshError) {
           setError(errorText(refreshError));
         }
+      } else {
+        setError(errorText(reason));
       }
       return false;
     } finally {

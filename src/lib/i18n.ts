@@ -125,6 +125,8 @@ const english = {
   "Tentar novamente": "Try again",
   "Não foi possível acessar as preferências locais.":
     "Could not access local preferences.",
+  "As preferências mudaram. Selecione o arquivo novamente para gerar uma nova prévia.":
+    "Settings have changed. Select the file again to create a new preview.",
   "As preferências mudaram em outra janela. Confira os valores e tente novamente.":
     "Settings changed in another window. Review the values and try again.",
   "O valor ou arquivo informado é inválido.":

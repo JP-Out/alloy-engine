@@ -1,5 +1,12 @@
 import { Download, FileText, RotateCcw, Upload } from "lucide-react";
-import { useContext, useEffect, useRef, useState } from "react";
+import {
+  useContext,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { Button } from "../../components/ui/button";
 import type {
   DeviceId,
@@ -24,6 +31,9 @@ import type { useSettings } from "./use-settings";
 
 type Mode = "reset" | "export" | "import" | "logs" | "export-logs";
 
+const importConflictMessage =
+  "As preferências mudaram. Selecione o arquivo novamente para gerar uma nova prévia.";
+
 const ranges = {
   "1": "Últimas 24 horas",
   "7": "Últimos 7 dias",
@@ -40,6 +50,8 @@ export function DataSettings({
   const t = useText();
   const locale = useContext(LocaleContext);
   const importTrigger = useRef<HTMLButtonElement>(null);
+  const importNotice = useRef<HTMLParagraphElement>(null);
+  const importNoticeId = useId();
   const [dialog, setDialog] = useState<Mode | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<Text | null>(null);
@@ -49,6 +61,15 @@ export function DataSettings({
   const [days, setDays] = useState<keyof typeof ranges>("7");
   const [logs, setLogs] = useState<DiagnosticEntry[] | null>(null);
   const showingLogs = dialog === "logs" || dialog === "export-logs";
+  const importConflict = !dialog && error === importConflictMessage;
+
+  useLayoutEffect(() => {
+    if (importConflict)
+      importNotice.current?.scrollIntoView({
+        block: "nearest",
+        behavior: "instant",
+      });
+  }, [importConflict]);
 
   useEffect(() => {
     if (!showingLogs) return;
@@ -116,13 +137,18 @@ export function DataSettings({
       switch (dialog) {
         case "import":
           if (!preview) return;
-          success = await store.write(() =>
-            applySettingsImport(
-              preview.token,
-              Object.entries(selected)
-                .filter(([, id]) => Boolean(id))
-                .map(([reference, id]) => ({ reference, id })),
-            ),
+          success = await store.write(
+            () =>
+              applySettingsImport(
+                preview.token,
+                Object.entries(selected)
+                  .filter(([, id]) => Boolean(id))
+                  .map(([reference, id]) => ({ reference, id })),
+              ),
+            () => {
+              close();
+              setError(importConflictMessage);
+            },
           );
           feedback = "Configurações importadas.";
           break;
@@ -188,6 +214,7 @@ export function DataSettings({
             id={id}
             className="settings-action"
             ref={importTrigger}
+            aria-describedby={importConflict ? importNoticeId : undefined}
             aria-disabled={disabled || undefined}
             onClick={() => {
               if (!disabled) void pickImport();
@@ -198,6 +225,16 @@ export function DataSettings({
           </Button>
         )}
       </SettingsRow>
+      {importConflict && (
+        <p
+          ref={importNotice}
+          id={importNoticeId}
+          className="my-2 text-sm text-error"
+          role="alert"
+        >
+          {t(importConflictMessage)}
+        </p>
+      )}
       <SettingsRow label="Registros do aplicativo">
         {({ id }) => (
           <Button
@@ -242,7 +279,7 @@ export function DataSettings({
           {t(message)}
         </p>
       )}
-      {!dialog && error && (
+      {!dialog && error && !importConflict && (
         <p className="text-error" role="alert">
           {t(error)}
         </p>

@@ -66,6 +66,16 @@ A PSS ociosa do release ficou 0,78 MiB acima da fundação. As vinte alternânci
 - Nas três resoluções de referência, o WebKitGTK exibiu os dois temas e as sete categorias. A renomeação gravou um apelido com acento e emoji, aparou os espaços externos e manteve o nome centralizado abaixo da imagem.
 - O seletor GTK recebeu arquivos de uma área temporária. Uma versão incompatível preservou a revisão e gerou um registro sanitizado. A importação válida só gravou após a confirmação e a exportação produziu um JSON v1 com tema e idioma importados. Cancelar a restauração preservou os valores. Confirmar restaurou os padrões.
 
+### Regressões da revisão do PR de Configurações
+
+- Verificar restauração do nome no rascunho, cancelamento, Escape, gravação de `NULL` após confirmar, edição posterior à restauração, composição, falha de gravação e retorno de foco.
+- Exercitar fechamento logo após alteração direta, importação e restauração. A preferência confirmada prevalece com um ícone antigo ainda registrado. Manter o fechamento seguro quando o host não estiver pronto.
+- Criar prévia de importação, gravar outra revisão e tentar confirmar a prévia anterior. O conflito preserva os dados concorrentes, invalida somente o rascunho obsoleto e exige nova seleção, prévia e confirmação.
+
+O workspace passou em 26 testes, incluindo os sete do núcleo. O frontend passou em nove. No Chromium com IPC simulado, foram verificados cancelamento, Escape, composição de texto, falha de gravação, confirmação e retorno de foco. No release WebKitGTK com perfis XDG temporários, Escape preservou o nome personalizado, a confirmação persistiu o nome original e o pedido de fechamento do compositor encerrou o aplicativo logo após restaurar a preferência. Na importação nativa, a revisão concorrente permaneceu intacta e a gravação ocorreu após selecionar o arquivo e confirmar a nova prévia. O aviso ficou visível junto ao botão Importar, que recuperou o foco.
+
+Em um barramento de sessão isolado, um host de bandeja que já havia registrado o ícone passou a atrasar respostas em 400 ms. Entre o pedido de fechamento pelo compositor e a saída do processo, **Encerrar** levou 25 ms sem consultar o host. **Minimizar para a bandeja** fez uma consulta e encerrou com segurança em 223 ms. Os tempos incluem compositor e saída do processo e representam uma execução por política.
+
 ### Medição local
 
 Release em 1024 × 680 com tema claro, três processos somados, 11 amostras espaçadas em 0,8 s e janela estabilizada. CPU é a fração de um núcleo lógico. RSS e PSS são medianas. O ensaio alternou vinte vezes entre Home e Configurações, gravando a preferência de tema em cada ciclo.
@@ -80,6 +90,20 @@ Release em 1024 × 680 com tema claro, três processos somados, 11 amostras espa
 | Configurações após 20 ciclos | 0,00% | 658,06 MiB | 379,46 MiB |
 
 A Home da Etapa 03 ficou 47,49 MiB acima da PSS histórica. As Configurações aumentaram 17,90 MiB após vinte ciclos em relação à abertura estabilizada. A medição inicial a 1440 × 900 registrou 4,32% de CPU em Configurações, valor que não se repetiu na janela comparável após estabilização. São amostras do ambiente local e de cargas diferentes. Uma série mais longa é necessária para caracterizar a tendência de memória e o custo das transições.
+
+### Acompanhamento após a revisão
+
+Ensaio adicional no release, em 1024 × 680, com tema claro, perfil XDG temporário e os mesmos 11 pontos por amostra. O cenário atravessou 60 ciclos Home e Configurações e alternou o tema em cada ciclo.
+
+| Condição | CPU | PSS |
+| --- | --- | --- |
+| Home ociosa na abertura | 0,00% | 357,73 MiB |
+| Configurações ociosas na primeira abertura | 4,32% | 365,98 MiB |
+| Configurações após 20 ciclos | 3,33% | 403,62 MiB |
+| Configurações após 60 ciclos | 3,56% | 430,72 MiB |
+| Home após voltar e aguardar 12 s | 0,00% | 430,27 MiB |
+
+A PSS inicial da Home ficou 38,16 MiB acima da referência da Etapa 02. Nesta série, o aumento entre a primeira abertura de Configurações e o ciclo 60 foi de 64,74 MiB. Da abertura da Home à amostra final estabilizada, foram 72,54 MiB. No controle que alternou apenas o tema na Home, a PSS foi de 355,39 MiB na abertura, 365,23 MiB após 20 trocas, 383,06 MiB após 60 e 383,01 MiB após estabilizar, um aumento de 27,62 MiB. Cada cenário foi executado uma vez. Para atribuir o aumento, são necessárias repetições e instrumentação de caches e superfícies do WebKitGTK e da memória do frontend. A rota ficou montada para preservar foco e rolagem.
 
 ## Casos transversais de aceite
 

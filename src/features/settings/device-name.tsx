@@ -3,7 +3,7 @@ import { useId, useRef, useState, type FormEvent } from "react";
 import { Button } from "../../components/ui/button";
 import { useText, type Text } from "../../lib/i18n";
 import { SettingsDialog } from "./controls";
-import { validDeviceName } from "./name";
+import { nameForSave, type DeviceNameDraft } from "./name";
 
 export function DeviceName({
   original,
@@ -21,15 +21,16 @@ export function DeviceName({
   const t = useText();
   const id = useId();
   const selectOnFocus = useRef(true);
+  const input = useRef<HTMLInputElement>(null);
   const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState("");
+  const [draft, setDraft] = useState<DeviceNameDraft>({ value: "" });
   const [invalid, setInvalid] = useState(false);
 
   async function save(event: FormEvent) {
     event.preventDefault();
     if (busy) return;
-    const next = validDeviceName(draft);
-    if (!next) {
+    const next = nameForSave(draft);
+    if (next === undefined) {
       setInvalid(true);
       return;
     }
@@ -48,7 +49,7 @@ export function DeviceName({
           disabled={busy}
           onClick={() => {
             selectOnFocus.current = true;
-            setDraft(custom ?? original);
+            setDraft({ value: custom ?? original });
             setInvalid(false);
             setEditing(true);
           }}
@@ -69,9 +70,10 @@ export function DeviceName({
             <label htmlFor={id}>{t("Nome personalizado")}</label>
             <input
               autoFocus
+              ref={input}
               id={id}
               className="settings-association-select"
-              value={draft}
+              value={draft.value}
               aria-invalid={invalid}
               aria-describedby={invalid ? `${id}-error` : undefined}
               onFocus={(event) => {
@@ -81,7 +83,7 @@ export function DeviceName({
                 }
               }}
               onChange={(event) => {
-                setDraft(event.currentTarget.value);
+                setDraft({ value: event.currentTarget.value });
                 setInvalid(false);
               }}
               onKeyDown={(event) => {
@@ -105,11 +107,11 @@ export function DeviceName({
                 <Button
                   type="button"
                   disabled={busy}
-                  onClick={() =>
-                    void onSave(null).then((saved) => {
-                      if (saved) setEditing(false);
-                    })
-                  }
+                  onClick={() => {
+                    setDraft({ value: original, restoreOriginal: true });
+                    setInvalid(false);
+                    input.current?.focus();
+                  }}
                 >
                   <RotateCcw aria-hidden size={16} />
                   {t("Restaurar nome original")}

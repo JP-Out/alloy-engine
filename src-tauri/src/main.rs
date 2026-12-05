@@ -17,6 +17,7 @@ fn main() {
             let preferences = commands::Preferences::new(directory);
             let initial = preferences.initial_settings();
             app.manage(preferences);
+            app.manage(platform::ClosePolicy::new(&initial));
             app.manage(commands::settings::ImportDraft::default());
             let scenario = std::env::var("ALLOY_SIMULATION_SCENARIO")
                 .ok()
