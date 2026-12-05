@@ -1,3 +1,6 @@
+pub(crate) mod audio;
+pub(crate) mod discovery;
+
 use alloy_core::{CommandError, ErrorCode, settings::CloseAction};
 use gtk::{gio, glib, prelude::*};
 use std::{cell::Cell, path::PathBuf, time::Duration};
@@ -76,6 +79,39 @@ fn unbox_property(reply: &glib::Variant) -> Option<glib::Variant> {
 
 fn host_present() -> bool {
     watcher("IsStatusNotifierHostRegistered").and_then(|value| value.get::<bool>()) == Some(true)
+}
+
+pub(super) fn service_presence() -> (alloy_core::ServiceStatus, alloy_core::ServiceStatus) {
+    use alloy_core::ServiceStatus::{Available, Unavailable, Unknown};
+    let Ok(bus) = gio::bus_get_sync(gio::BusType::Session, gio::Cancellable::NONE) else {
+        return (Unknown, Unknown);
+    };
+    let notifications = match bus
+        .call_sync(
+            Some("org.freedesktop.DBus"),
+            "/org/freedesktop/DBus",
+            "org.freedesktop.DBus",
+            "NameHasOwner",
+            Some(&("org.freedesktop.Notifications",).to_variant()),
+            None,
+            gio::DBusCallFlags::NO_AUTO_START,
+            180,
+            gio::Cancellable::NONE,
+        )
+        .ok()
+        .and_then(|reply| reply.try_child_get::<bool>(0).ok().flatten())
+    {
+        Some(true) => Available,
+        Some(false) => Unavailable,
+        None => Unknown,
+    };
+    let tray = match watcher("IsStatusNotifierHostRegistered").and_then(|value| value.get::<bool>())
+    {
+        Some(true) => Available,
+        Some(false) => Unavailable,
+        None => Unknown,
+    };
+    (notifications, tray)
 }
 
 fn item_registered() -> bool {

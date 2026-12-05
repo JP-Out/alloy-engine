@@ -1,10 +1,15 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main",
-  "description": "Inventário simulado, preferências e arquivos locais selecionados na janela principal",
+  "description": "Inventário local, preferências e arquivos locais selecionados na janela principal",
   "windows": ["main"],
   "permissions": [
-    "allow-foundation-snapshot",
+    "allow-list-inventory",
+    "allow-refresh-inventory",
+    "allow-watch-inventory",
+    "allow-unwatch-inventory",
+    "allow-get-device-snapshot",
+    "allow-get-session-services",
     "allow-get-theme-preference",
     "allow-set-theme-preference",
     "allow-get-home-view-preference",

@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { batteryFor, visibleDevices } from "../src/features/home/model.ts";
+import {
+  batteryFor,
+  newestInventory,
+  visibleDevices,
+} from "../src/features/home/model.ts";
 import { allowsView, deviceRoute } from "../src/features/navigation/routes.ts";
 
 const astro = {
@@ -14,6 +18,7 @@ const astro = {
       id: "battery",
       availability: "available",
       canRead: true,
+      freshness: "current",
       value: { kind: "battery_percent", value: 0 },
     },
   ],
@@ -77,4 +82,30 @@ test("escolhe a visão inicial por modelo, sem usar o nome como chave", () => {
   assert.equal(allowsView(astro.model, "lighting"), false);
   assert.equal(allowsView(vata.model, "controls"), false);
   assert.equal(allowsView(vata.model, "settings"), true);
+});
+
+test("candidatos sem suporte só aparecem com a preferência e não abrem rotas", () => {
+  const candidate = { ...vata, model: "unknown", recognition: "inconclusive" };
+  assert.deepEqual(visibleDevices([astro, candidate]), [astro]);
+  assert.equal(
+    visibleDevices([astro, candidate], false, {
+      locale: "pt-BR",
+      order: "category",
+      customOrder: [],
+      preferences: [],
+      showUnsupported: true,
+    }).length,
+    2,
+  );
+  assert.equal(deviceRoute(candidate), null);
+  assert.equal(allowsView("unknown", "settings"), false);
+});
+
+test("publicação completa substitui o snapshot inicial antigo e recupera lacunas", () => {
+  const event = { revision: 4, devices: [astro] };
+  const initial = { revision: 2, devices: [] };
+  assert.deepEqual(newestInventory(event, initial), event);
+  const next = { revision: 10, devices: [vata] };
+  assert.deepEqual(newestInventory(event, next), next);
+  assert.equal(newestInventory(next, { ...next, devices: [astro] }), next);
 });

@@ -4,6 +4,7 @@ import {
   BatteryLow,
   BatteryMedium,
   Radio,
+  Cable,
   Unplug,
   Usb,
 } from "lucide-react";
@@ -17,17 +18,23 @@ import { batteryFor } from "./model";
 export const deviceVisuals = {
   astro_a50_gen4_pc_xbox: { source: headsetImage, width: "compact" },
   redragon_vata_pro_abnt2: { source: keyboardImage, width: "wide" },
-} as const satisfies Record<DeviceModel, { source: string; width: string }>;
+} as const satisfies Record<
+  Exclude<DeviceModel, "unknown">,
+  { source: string; width: string }
+>;
 
 function DeviceStatus({ device }: { device: DeviceSnapshot }) {
   const t = useText();
   const battery = batteryFor(device);
-  const wired = device.transport === "usb";
+  const baseOnly = device.headset === "unknown";
+  const wired = device.transport === "usb" || baseOnly;
   const isConnected = device.connection === "connected";
   const ConnectionIcon = isConnected ? (wired ? Usb : Radio) : Unplug;
   const connection = isConnected
     ? wired
-      ? "USB"
+      ? baseOnly
+        ? t("Base USB conectada")
+        : "USB"
       : t("Sem fio")
     : device.connection === "disconnected"
       ? t("Desconectado")
@@ -47,6 +54,15 @@ function DeviceStatus({ device }: { device: DeviceSnapshot }) {
         <ConnectionIcon size={16} aria-hidden />
         {connection}
       </span>
+      {device.access === "permission_denied" && (
+        <span>{t("Sem permissão de acesso")}</span>
+      )}
+      {device.recognition === "inconclusive" && (
+        <span>{t("Identificação inconclusiva")}</span>
+      )}
+      {device.recognition === "unsupported" && (
+        <span>{t("Dispositivo não suportado")}</span>
+      )}
       {battery !== null && (
         <span className="inline-flex items-center gap-1">
           <BatteryIcon
@@ -87,26 +103,32 @@ interface DeviceCardProps {
 export function DeviceCard({ device, onOpen, reorder }: DeviceCardProps) {
   const titleId = useId();
   const detailsId = useId();
-  const visual = deviceVisuals[device.model];
+  const visual =
+    device.model === "unknown" ? null : deviceVisuals[device.model];
+  const t = useText();
   const content = (
     <>
       <span className="device-card-copy">
         <span id={titleId} className="device-card-name">
-          {device.displayName}
+          {visual ? device.displayName : t("Dispositivo USB")}
         </span>
         <span id={detailsId}>
           <DeviceStatus device={device} />
         </span>
       </span>
       <span className="device-card-media">
-        <img src={visual.source} alt="" draggable={false} decoding="async" />
+        {visual ? (
+          <img src={visual.source} alt="" draggable={false} decoding="async" />
+        ) : (
+          <Cable className="text-muted" size={48} aria-hidden />
+        )}
       </span>
     </>
   );
 
   return (
-    <li className="device-entry" data-size={visual.width}>
-      {onOpen ? (
+    <li className="device-entry" data-size={visual?.width ?? "compact"}>
+      {onOpen && visual ? (
         <button
           type="button"
           className="device-card device-card-action"

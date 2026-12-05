@@ -1,0 +1,66 @@
+use alloy_core::{
+    CONTRACT_VERSION, CommandError, DeviceId, DeviceSnapshot, InventorySnapshot, InventorySource,
+    ServiceStatus, SessionServices,
+};
+use tauri::{AppHandle, Manager, State, ipc::Channel};
+
+use crate::inventory::Inventory;
+
+#[tauri::command]
+pub fn list_inventory(inventory: State<'_, Inventory>) -> InventorySnapshot {
+    inventory.snapshot()
+}
+
+#[tauri::command]
+pub fn refresh_inventory(inventory: State<'_, Inventory>) -> InventorySnapshot {
+    inventory.refresh()
+}
+
+#[tauri::command]
+pub fn watch_inventory(
+    inventory: State<'_, Inventory>,
+    changes: Channel<InventorySnapshot>,
+) -> InventorySnapshot {
+    inventory.listen(changes)
+}
+
+#[tauri::command]
+pub fn unwatch_inventory(inventory: State<'_, Inventory>, id: u32) {
+    inventory.unlisten(id);
+}
+
+#[tauri::command]
+pub fn get_device_snapshot(
+    inventory: State<'_, Inventory>,
+    id: DeviceId,
+    generation: u32,
+) -> Option<DeviceSnapshot> {
+    inventory.snapshot().devices.into_iter().find(|device| {
+        device.id == id
+            && device.generation == generation
+            && device.connection != alloy_core::ConnectionState::Disconnected
+    })
+}
+
+#[tauri::command]
+pub async fn get_session_services(app: AppHandle) -> Result<SessionServices, CommandError> {
+    let inventory = app.state::<Inventory>();
+    let audio_service = if inventory.source() == InventorySource::Simulation {
+        ServiceStatus::Simulated
+    } else {
+        ServiceStatus::Unknown
+    };
+    let (notifications, tray) = crate::platform::session_services().await?;
+    let audio = inventory.audio();
+    Ok(SessionServices {
+        contract_version: CONTRACT_VERSION,
+        pipewire: audio.pipewire.unwrap_or(audio_service),
+        wireplumber: audio.wireplumber.unwrap_or(audio_service),
+        notifications,
+        tray,
+        appearance: ServiceStatus::Available,
+        autostart: ServiceStatus::NotImplemented,
+        graphical_session: ServiceStatus::Available,
+        audio_endpoints: audio.endpoints,
+    })
+}

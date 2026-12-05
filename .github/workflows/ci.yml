@@ -73,7 +73,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             build-essential pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev \
             libssl-dev libdbus-1-dev libsqlite3-dev libxdo-dev librsvg2-dev \
-            libayatana-appindicator3-dev
+            libayatana-appindicator3-dev libudev-dev libpipewire-0.3-dev libclang-dev
       - name: Install frontend dependencies
         run: |
           version=$(node -p 'require("./package.json").packageManager.split("@")[1]')

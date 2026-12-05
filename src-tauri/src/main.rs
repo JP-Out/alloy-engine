@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod commands;
+mod inventory;
 mod persistence;
 mod platform;
 mod simulation;
@@ -19,10 +20,13 @@ fn main() {
             app.manage(preferences);
             app.manage(platform::ClosePolicy::new(&initial));
             app.manage(commands::settings::ImportDraft::default());
-            let scenario = std::env::var("ALLOY_SIMULATION_SCENARIO")
-                .ok()
-                .and_then(|raw| alloy_core::decode_request(serde_json::Value::String(raw)).ok());
-            app.manage(commands::SimulationOverride(scenario));
+            let scenario = std::env::var_os("ALLOY_SIMULATION_SCENARIO").map(|raw| {
+                raw.into_string()
+                    .ok()
+                    .and_then(|raw| alloy_core::decode_request(serde_json::Value::String(raw)).ok())
+                    .unwrap_or(alloy_core::SimulationScenario::Failure)
+            });
+            app.manage(inventory::Inventory::new(scenario, initial.detect_devices));
 
             let window = app
                 .get_webview_window("main")
@@ -37,7 +41,12 @@ fn main() {
             }
         })
         .invoke_handler(tauri::generate_handler![
-            commands::foundation_snapshot,
+            commands::inventory::list_inventory,
+            commands::inventory::refresh_inventory,
+            commands::inventory::watch_inventory,
+            commands::inventory::unwatch_inventory,
+            commands::inventory::get_device_snapshot,
+            commands::inventory::get_session_services,
             commands::get_theme_preference,
             commands::set_theme_preference,
             commands::get_home_view_preference,
@@ -56,6 +65,11 @@ fn main() {
             commands::settings::list_diagnostics,
             commands::settings::export_diagnostics,
         ])
-        .run(tauri::generate_context!())
-        .expect("falha ao executar Alloy Engine");
+        .build(tauri::generate_context!())
+        .expect("falha ao executar Alloy Engine")
+        .run(|app, event| {
+            if matches!(event, tauri::RunEvent::Exit) {
+                app.state::<inventory::Inventory>().shutdown();
+            }
+        });
 }

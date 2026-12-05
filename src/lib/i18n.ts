@@ -66,6 +66,8 @@ const english = {
   Econômica: "Economy",
   Equilibrada: "Balanced",
   Alta: "High",
+  "A detecção automática é aplicada ao inventário real.":
+    "Automatic discovery applies to the system inventory.",
   "A prévia visual será aplicada quando o renderer estiver disponível.":
     "These preferences apply when the visual renderer is available.",
   "Notificar bateria baixa": "Notify on low battery",
@@ -87,6 +89,10 @@ const english = {
   "Configurações importadas.": "Settings imported.",
   "Registros exportados.": "Logs exported.",
   "Preferências restauradas.": "Preferences restored.",
+  "O arquivo contém as preferências globais.":
+    "The file contains global preferences.",
+  "Isso restaura as preferências globais. Histórico, registros e preferências individuais de demonstração são preservados.":
+    "This restores global preferences. History, logs, and individual demo preferences are preserved.",
   "O arquivo de configurações inclui os nomes personalizados fornecidos por você.":
     "The settings file includes custom names you entered.",
   "Isso restaura as preferências globais e remove nomes personalizados, exceções locais e a ordem personalizada. Histórico e registros são preservados.":
@@ -145,6 +151,19 @@ const english = {
   "Mostrar grade": "Show grid",
   "Mostrar lista": "Show list",
   "Visualização dos dispositivos": "Device view",
+  "Nenhum dispositivo encontrado.": "No devices found.",
+  "Nenhum dispositivo corresponde às preferências de exibição.":
+    "No devices match the display preferences.",
+  "Serviço de descoberta indisponível.": "Discovery service unavailable.",
+  "Monitoramento limitado. Você pode buscar dispositivos manualmente.":
+    "Limited monitoring. You can scan for devices manually.",
+  "Dispositivo USB": "USB device",
+  "Dispositivo não suportado": "Unsupported device",
+  "Identificação inconclusiva": "Unconfirmed identity",
+  "Sem permissão de acesso": "Access permission missing",
+  "Base USB conectada": "USB base connected",
+  "As preferências individuais exigem uma identidade verificável.":
+    "A verifiable identity is required for device preferences.",
   "Carregando dispositivos…": "Loading devices…",
   "Dispositivos desconectados estão ocultos.":
     "Disconnected devices are hidden.",

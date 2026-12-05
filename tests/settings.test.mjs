@@ -11,12 +11,14 @@ const a = {
   model: "astro_a50_gen4_pc_xbox",
   displayName: "Z",
   connection: "connected",
+  persistentIdentity: true,
 };
 const b = {
   id: "sim-vata-pro-01",
   model: "redragon_vata_pro_abnt2",
   displayName: "Â",
   connection: "connected",
+  persistentIdentity: true,
 };
 
 test("resolve idiomas explícitos e o fallback do ambiente", () => {
@@ -79,6 +81,12 @@ test("ordenação, edição de ordem e fallback de rota são determinísticos", 
   assert.equal(
     restoredRoute({ kind: "device", id: a.id, view: "controls" }, devices).kind,
     "device",
+  );
+  assert.equal(
+    restoredRoute({ kind: "device", id: a.id, view: "controls" }, [
+      { ...a, persistentIdentity: false },
+    ]).kind,
+    "home",
   );
 });
 

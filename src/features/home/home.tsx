@@ -1,5 +1,11 @@
-import { LayoutGrid, List } from "lucide-react";
-import { useContext, useState, type Ref } from "react";
+import { LayoutGrid, List, RefreshCw } from "lucide-react";
+import {
+  useContext,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type RefObject,
+} from "react";
 import { Button } from "../../components/ui/button";
 import type {
   DeviceId,
@@ -28,7 +34,7 @@ interface HomeProps {
   view: HomeView;
   viewBusy: boolean;
   viewError: Text | null;
-  headingRef: Ref<HTMLHeadingElement>;
+  headingRef: RefObject<HTMLHeadingElement | null>;
   onView: (view: HomeView) => void;
   onRefresh: () => void;
   onOpen: (device: DeviceSnapshot) => void;
@@ -53,6 +59,7 @@ export function Home({
 }: HomeProps) {
   const t = useText();
   const locale = useContext(LocaleContext);
+  const focusedCard = useRef<DeviceId | null>(null);
   const [reorderMessage, setReorderMessage] = useState(false);
   const [held, setHeld] = useState<LocalDevicePreference[] | null>(null);
   const order = settings?.deviceOrder ?? "name_asc";
@@ -65,20 +72,53 @@ export function Home({
       preferences:
         order === "last_access" ? (held ?? preferences) : preferences,
       customOrder,
+      showUnsupported: settings?.showUnsupported,
     },
   );
   const connected = devices.filter(
     ({ connection }) => connection === "connected",
   ).length;
-  let summary = t("Dados de demonstração");
-  if (snapshot && !inventoryError) {
-    summary = `${connected} ${t(connected === 1 ? "conectado" : "conectados")} · ${summary}`;
-  }
-  const custom = order === "custom";
+  const simulated = snapshot?.source === "simulation";
+  const discovery = snapshot?.discovery;
+  const failure =
+    inventoryError ??
+    (discovery === "failed"
+      ? "Não foi possível carregar os dispositivos."
+      : discovery === "unavailable"
+        ? "Serviço de descoberta indisponível."
+        : discovery === "degraded"
+          ? "Monitoramento limitado. Você pode buscar dispositivos manualmente."
+          : null);
+  const summary = snapshot
+    ? [
+        !failure || devices.length > 0
+          ? `${connected} ${t(connected === 1 ? "conectado" : "conectados")}`
+          : null,
+        simulated ? t("Dados de demonstração") : null,
+      ]
+        .filter(Boolean)
+        .join(" · ")
+    : "";
+  const reorderable = devices.filter(
+    ({ persistentIdentity }) => persistentIdentity,
+  );
+  const custom = order === "custom" && reorderable.length > 1;
+
+  useLayoutEffect(() => {
+    if (
+      focusedCard.current &&
+      !devices.some(({ id }) => id === focusedCard.current)
+    ) {
+      if (document.hasFocus() && document.activeElement === document.body) {
+        headingRef.current?.focus({ preventScroll: true });
+      }
+      focusedCard.current = null;
+    }
+  }, [devices, headingRef]);
 
   function move(from: DeviceId, to: DeviceId) {
     const result = moveDevice(
-      devices.map(({ id }) => id),
+      reorderable.map(({ id }) => id),
       from,
       to,
     );
@@ -116,6 +156,20 @@ export function Home({
           aria-label={t("Visualização dos dispositivos")}
           aria-busy={viewBusy}
         >
+          {snapshot?.source === "system" && !failure && (
+            <Button
+              variant="ghost"
+              size="icon"
+              title={t("Buscar dispositivos")}
+              aria-label={t("Buscar dispositivos")}
+              aria-disabled={loading || undefined}
+              onClick={() => {
+                if (!loading) onRefresh();
+              }}
+            >
+              <RefreshCw size={18} aria-hidden />
+            </Button>
+          )}
           {viewOptions.map(({ view: choice, label, icon: Icon }) => (
             <Button
               key={choice}
@@ -137,19 +191,16 @@ export function Home({
           {t(viewError)}
         </p>
       )}
-      {inventoryError && (
-        <div className="home-message" role="alert">
-          <p>
-            {t(
-              snapshot
-                ? "Não foi possível atualizar o inventário."
-                : inventoryError,
-            )}
-          </p>
+      {failure && (
+        <div
+          className="home-message"
+          role={discovery === "degraded" ? "status" : "alert"}
+        >
+          <p>{t(failure)}</p>
           <Button onClick={onRefresh}>{t("Buscar dispositivos")}</Button>
         </div>
       )}
-      {!inventoryError && settings?.detectDevices === false && (
+      {!failure && simulated && settings?.detectDevices === false && (
         <Button onClick={onRefresh} aria-disabled={loading || undefined}>
           {t("Buscar dispositivos")}
         </Button>
@@ -159,12 +210,18 @@ export function Home({
           {t("Carregando dispositivos…")}
         </p>
       )}
-      {!loading && snapshot && devices.length === 0 && (
+      {!loading && !failure && snapshot && devices.length === 0 && (
         <p className="home-message" role="status">
           {t(
             snapshot.devices.length
-              ? "Dispositivos desconectados estão ocultos."
-              : "Nenhum dispositivo neste cenário.",
+              ? snapshot.devices.every(
+                  ({ connection }) => connection === "disconnected",
+                )
+                ? "Dispositivos desconectados estão ocultos."
+                : "Nenhum dispositivo corresponde às preferências de exibição."
+              : simulated
+                ? "Nenhum dispositivo neste cenário."
+                : "Nenhum dispositivo encontrado.",
           )}
         </p>
       )}
@@ -182,11 +239,20 @@ export function Home({
         <ul
           className="home-inventory"
           data-view={view}
-          onFocus={() => {
+          onFocus={(event) => {
+            if (event.target instanceof HTMLButtonElement) {
+              focusedCard.current = event.target.dataset.deviceId ?? null;
+            }
             if (order === "last_access")
               setHeld((current) => current ?? preferences);
           }}
           onBlur={(event) => {
+            if (
+              event.relatedTarget &&
+              !event.currentTarget.contains(event.relatedTarget)
+            ) {
+              focusedCard.current = null;
+            }
             if (
               !event.currentTarget.contains(event.relatedTarget) &&
               !event.currentTarget.matches(":hover")
@@ -202,13 +268,13 @@ export function Home({
               setHeld(null);
           }}
         >
-          {devices.map((device, index) => (
+          {devices.map((device) => (
             <DeviceCard
               key={device.id}
               device={device}
               onOpen={onOpen}
               reorder={
-                custom && devices.length > 1
+                custom && device.persistentIdentity
                   ? {
                       start: (event) => {
                         event.dataTransfer.effectAllowed = "move";
@@ -236,7 +302,10 @@ export function Home({
                         );
                         if (!previous && !next) return;
                         event.preventDefault();
-                        const target = devices[index + (previous ? -1 : 1)];
+                        const index = reorderable.findIndex(
+                          ({ id }) => id === device.id,
+                        );
+                        const target = reorderable[index + (previous ? -1 : 1)];
                         if (target) move(device.id, target.id);
                       },
                     }

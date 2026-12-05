@@ -1,29 +1,24 @@
 use alloy_core::{
-    Availability, CONTRACT_VERSION, Capability, CapabilityId, CapabilityOrigin, CapabilityValue,
-    CommandError, ConnectionState, DeviceId, DeviceModel, DeviceSnapshot, DeviceTransport,
-    ErrorCode, InventorySnapshot, InventorySource, SimulationScenario,
+    Availability, CONTRACT_VERSION, Capability, CapabilityEvidence, CapabilityId, CapabilityOrigin,
+    CapabilityValue, ConnectionState, DeviceId, DeviceModel, DeviceSnapshot, DeviceTransport,
+    DiscoveryState, InventorySnapshot, InventorySource, Recognition, SimulationScenario,
+    TransportAccess, ValueFreshness,
 };
 
 const ASTRO_ID: &str = "sim-astro-a50-01";
 const VATA_ID: &str = "sim-vata-pro-01";
 
-pub fn known_device(id: &DeviceId) -> bool {
-    [ASTRO_ID, VATA_ID].contains(&id.as_str())
+pub const IDENTITIES: &[&str] = &[ASTRO_ID, VATA_ID];
+
+pub fn model(id: &DeviceId) -> Option<DeviceModel> {
+    match id.as_str() {
+        ASTRO_ID => Some(DeviceModel::AstroA50Gen4PcXbox),
+        VATA_ID => Some(DeviceModel::RedragonVataProAbnt2),
+        _ => None,
+    }
 }
 
-pub fn supports_preferences(id: &DeviceId, battery: bool, keyboard: bool) -> bool {
-    (!battery || id.as_str() == ASTRO_ID) && (!keyboard || id.as_str() == VATA_ID)
-}
-
-pub fn allows_page(id: &DeviceId, view: alloy_core::settings::DevicePage) -> bool {
-    use alloy_core::settings::DevicePage::*;
-    matches!(
-        (id.as_str(), view),
-        (ASTRO_ID, Controls | Settings) | (VATA_ID, Lighting | Settings)
-    )
-}
-
-pub fn snapshot(scenario: SimulationScenario) -> Result<InventorySnapshot, CommandError> {
+pub fn snapshot(scenario: SimulationScenario) -> InventorySnapshot {
     use SimulationScenario::*;
 
     let devices = match scenario {
@@ -31,16 +26,21 @@ pub fn snapshot(scenario: SimulationScenario) -> Result<InventorySnapshot, Comma
         Absent => vec![],
         Unavailable => vec![astro(Availability::TemporarilyUnavailable), redragon(false)],
         CommunicationFailure => vec![astro(Availability::CommunicationFailure), redragon(true)],
-        Failure => return Err(ErrorCode::SimulationFailure.into()),
+        Failure => vec![],
     };
 
-    Ok(InventorySnapshot {
+    InventorySnapshot {
         contract_version: CONTRACT_VERSION,
         source: InventorySource::Simulation,
-        scenario,
+        scenario: Some(scenario),
+        discovery: match scenario {
+            Failure => DiscoveryState::Failed,
+            Absent => DiscoveryState::Empty,
+            _ => DiscoveryState::Available,
+        },
         revision: 1,
         devices,
-    })
+    }
 }
 
 fn astro(availability: Availability) -> DeviceSnapshot {
@@ -50,13 +50,23 @@ fn astro(availability: Availability) -> DeviceSnapshot {
         model: DeviceModel::AstroA50Gen4PcXbox,
         display_name: "ASTRO A50 Wireless Gen 4 PC/Xbox".into(),
         connection: ConnectionState::Connected,
+        headset: Some(ConnectionState::Connected),
+        recognition: Recognition::Recognized,
+        access: TransportAccess::Simulated,
+        persistent_identity: true,
         transport: DeviceTransport::Wireless,
         generation: 1,
         revision: 1,
         capabilities: vec![Capability {
             id: CapabilityId::Battery,
             origin: CapabilityOrigin::Hardware,
+            evidence: CapabilityEvidence::Simulation,
             availability,
+            freshness: if telemetry_available {
+                ValueFreshness::Current
+            } else {
+                ValueFreshness::Missing
+            },
             can_read: telemetry_available,
             can_write: false,
             value: telemetry_available.then_some(CapabilityValue::BatteryPercent(76)),
@@ -69,17 +79,27 @@ fn redragon(connected: bool) -> DeviceSnapshot {
         id: DeviceId::from_verified_key(VATA_ID).expect("chave conhecida da fixture"),
         model: DeviceModel::RedragonVataProAbnt2,
         display_name: "Redragon VATA PRO K580RGB-PRO ABNT2".into(),
+        headset: None,
         connection: if connected {
             ConnectionState::Connected
         } else {
             ConnectionState::Disconnected
         },
+        recognition: Recognition::Recognized,
+        access: TransportAccess::Simulated,
+        persistent_identity: true,
         transport: DeviceTransport::Usb,
         generation: 1,
         revision: 1,
         capabilities: vec![Capability {
             id: CapabilityId::LightingEffect,
             origin: CapabilityOrigin::Hardware,
+            evidence: CapabilityEvidence::Simulation,
+            freshness: if connected {
+                ValueFreshness::Current
+            } else {
+                ValueFreshness::Missing
+            },
             availability: if connected {
                 Availability::Available
             } else {
@@ -98,8 +118,8 @@ mod tests {
 
     #[test]
     fn scenarios_keep_identity_and_separate_disconnection_from_unavailability() {
-        let present = snapshot(SimulationScenario::Present).unwrap();
-        let unavailable = snapshot(SimulationScenario::Unavailable).unwrap();
+        let present = snapshot(SimulationScenario::Present);
+        let unavailable = snapshot(SimulationScenario::Unavailable);
         assert_eq!(present.devices[0].id, unavailable.devices[0].id);
         assert_eq!(present.devices[1].id, unavailable.devices[1].id);
         assert_eq!(
@@ -121,17 +141,29 @@ mod tests {
                 .flat_map(|d| &d.capabilities)
                 .all(|c| c.value.is_none() && !c.can_read && !c.can_write)
         );
-        let failure = snapshot(SimulationScenario::CommunicationFailure).unwrap();
+        let failure = snapshot(SimulationScenario::CommunicationFailure);
         assert_eq!(
             failure.devices[0].capabilities[0].availability,
             Availability::CommunicationFailure
         );
         assert_eq!(failure.devices[1].connection, ConnectionState::Connected);
-        assert!(
-            snapshot(SimulationScenario::Absent)
-                .unwrap()
-                .devices
-                .is_empty()
+        assert!(snapshot(SimulationScenario::Absent).devices.is_empty());
+    }
+    #[test]
+    fn inventory_v3_serializes_the_mode_and_preserves_simulated_values_and_failures() {
+        let wire = serde_json::to_value(snapshot(SimulationScenario::Present)).unwrap();
+        assert_eq!(wire["contractVersion"], CONTRACT_VERSION);
+        assert_eq!(wire["source"], "simulation");
+        assert_eq!(wire["scenario"], "present");
+        assert_eq!(wire["devices"][0]["transport"], "wireless");
+        assert_eq!(wire["devices"][1]["transport"], "usb");
+        assert_eq!(
+            wire["devices"][0]["capabilities"][0]["value"]["kind"],
+            "battery_percent"
         );
+        assert_eq!(wire["devices"][1]["capabilities"][0]["canWrite"], false);
+        let failure = snapshot(SimulationScenario::Failure);
+        assert_eq!(failure.discovery, DiscoveryState::Failed);
+        assert!(failure.devices.is_empty());
     }
 }

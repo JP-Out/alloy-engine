@@ -1,3 +1,5 @@
+pub mod inventory;
+pub mod operations;
 pub mod settings;
 
 use serde::{Deserialize, Serialize};
@@ -26,6 +28,7 @@ impl DeviceId {
 pub enum DeviceModel {
     AstroA50Gen4PcXbox,
     RedragonVataProAbnt2,
+    Unknown,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -56,6 +59,9 @@ pub enum CapabilityOrigin {
 pub enum CapabilityId {
     Battery,
     LightingEffect,
+    GamePlayback,
+    ChatPlayback,
+    Microphone,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -66,6 +72,11 @@ pub enum Availability {
     Disconnected,
     Unknown,
     CommunicationFailure,
+    NotSupported,
+    NotImplemented,
+    PermissionDenied,
+    InconclusiveIdentity,
+    Stale,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -80,6 +91,8 @@ pub enum CapabilityValue {
 pub struct Capability {
     pub id: CapabilityId,
     pub origin: CapabilityOrigin,
+    pub evidence: CapabilityEvidence,
+    pub freshness: ValueFreshness,
     pub availability: Availability,
     pub can_read: bool,
     pub can_write: bool,
@@ -93,6 +106,10 @@ pub struct DeviceSnapshot {
     pub model: DeviceModel,
     pub display_name: String,
     pub connection: ConnectionState,
+    pub headset: Option<ConnectionState>,
+    pub recognition: Recognition,
+    pub access: TransportAccess,
+    pub persistent_identity: bool,
     pub transport: DeviceTransport,
     pub generation: u32,
     pub revision: u32,
@@ -113,18 +130,109 @@ pub enum SimulationScenario {
 #[serde(rename_all = "snake_case")]
 pub enum InventorySource {
     Simulation,
+    System,
 }
 
-pub const CONTRACT_VERSION: u16 = 2;
+pub const CONTRACT_VERSION: u16 = 3;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct InventorySnapshot {
     pub contract_version: u16,
     pub source: InventorySource,
-    pub scenario: SimulationScenario,
+    pub scenario: Option<SimulationScenario>,
+    pub discovery: DiscoveryState,
     pub revision: u32,
     pub devices: Vec<DeviceSnapshot>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum DiscoveryState {
+    Initializing,
+    Searching,
+    Available,
+    Empty,
+    Degraded,
+    Failed,
+    Unavailable,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum Recognition {
+    Recognized,
+    Inconclusive,
+    Unsupported,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum TransportAccess {
+    Unknown,
+    PermittedByMetadata,
+    PermissionDenied,
+    Missing,
+    Simulated,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum CapabilityEvidence {
+    Bench,
+    Platform,
+    Simulation,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum ValueFreshness {
+    Missing,
+    Current,
+    Stale,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum ServiceStatus {
+    Unknown,
+    Available,
+    Unavailable,
+    PermissionDenied,
+    NotImplemented,
+    Simulated,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum AudioRole {
+    GamePlayback,
+    ChatPlayback,
+    Microphone,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct AudioEndpoint {
+    pub id: DeviceId,
+    pub generation: u32,
+    pub role: AudioRole,
+    pub active_route_observed: bool,
+    pub route_availability: ServiceStatus,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct SessionServices {
+    pub contract_version: u16,
+    pub pipewire: ServiceStatus,
+    pub wireplumber: ServiceStatus,
+    pub notifications: ServiceStatus,
+    pub tray: ServiceStatus,
+    pub appearance: ServiceStatus,
+    pub autostart: ServiceStatus,
+    pub graphical_session: ServiceStatus,
+    pub audio_endpoints: Vec<AudioEndpoint>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -269,6 +377,8 @@ mod tests {
         let capability = Capability {
             id: CapabilityId::Battery,
             origin: CapabilityOrigin::Hardware,
+            evidence: CapabilityEvidence::Bench,
+            freshness: ValueFreshness::Missing,
             availability: Availability::TemporarilyUnavailable,
             can_read: false,
             can_write: false,
