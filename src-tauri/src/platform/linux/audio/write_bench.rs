@@ -192,6 +192,12 @@ fn authorized_astro_pipewire_microphone() {
     let sender = inventory.audio_writer().expect("observador indisponível");
     let source = ready(&inventory, AudioRole::Microphone);
     let before_mute = source.observed.muted;
+    assert!(
+        source.observed.gains.len() == 1
+            && (source.observed.gains[0] - 1.0).abs() < 0.000_05
+            && !before_mute,
+        "Gate D requer fonte mono em 100% e mute desligado"
+    );
     reversible(
         &inventory,
         &sender,

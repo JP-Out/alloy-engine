@@ -6,9 +6,13 @@ use alloy_core::astro::{
     transport::{Context, Gates, NativeChange, NativeState},
 };
 
-/// Default release remains read-only. Each production bit requires a separate
-/// decision after a successful reversible bench and integrated validation.
-const RELEASED: Gates = Gates::READ_ONLY;
+// Only the two capabilities confirmed in the integrated desktop trial are
+// released. The explicit process opt-in still controls whether either is writable.
+const RELEASED: Gates = Gates {
+    sidetone: true,
+    noise_gate: true,
+    ..Gates::READ_ONLY
+};
 
 pub(super) fn process_gates() -> Gates {
     select_gates(std::env::var("ALLOY_ASTRO_HID_NATIVE").ok().as_deref())
@@ -139,12 +143,7 @@ mod tests {
 
     #[test]
     fn trials_only_enable_one_capability_with_confirmed_bench_evidence() {
-        for default in [
-            None,
-            Some("enabled"),
-            Some("validation-alerts"),
-            Some("unknown"),
-        ] {
+        for default in [None, Some("validation-alerts"), Some("unknown")] {
             let gates = select_gates(default);
             assert!(gates.read && !gates.sidetone && !gates.noise_gate && !gates.alerts);
         }
@@ -155,5 +154,9 @@ mod tests {
         assert!(gate.permits_change(NativeChange::NoiseGate(NoiseGate::Tournament)));
         assert!(!gate.permits_change(NativeChange::Sidetone(1)));
         assert!(!gate.permits_change(NativeChange::Alerts(34)));
+        let released = select_gates(Some("enabled"));
+        assert!(released.permits_change(NativeChange::Sidetone(1)));
+        assert!(released.permits_change(NativeChange::NoiseGate(NoiseGate::Tournament)));
+        assert!(!released.permits_change(NativeChange::Alerts(34)));
     }
 }

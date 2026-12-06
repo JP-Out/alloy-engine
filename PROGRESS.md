@@ -35,5 +35,5 @@ Comandos e resultados de validação em [README.md](README.md) e [TESTING.md](TE
 
 ## Etapa 05.1 · Consolidação física
 
-- O transporte de leitura confirmou firmware, bateria e ajustes nativos, com 72% na Home do Alloy. A ACL temporária foi restaurada. Sidetone e Noise Gate tiveram mudança e restauração confirmadas em bancada. A decisão de liberar escrita permanece separada.
-- O escritor PipeWire ficou inconclusivo no Gate D. O ganho original foi restaurado e verificado por leitura independente. Game/Chat aguardam rotas ociosas. O Gate I terminou sem confirmação do vínculo físico e sem conexão de captura residual. [Gates e testes](TESTING.md#etapa-051--integração-física-do-astro)
+- O transporte confirmou firmware, bateria e ajustes nativos, com 72% na Home do Alloy. Sidetone e Noise Gate foram confirmados e restaurados em bancada e no aplicativo. A liberação por opt-in foi aprovada. As ACLs temporárias foram restauradas.
+- O Gate D ficou inconclusivo e o ganho original foi verificado após a restauração. A perda da associação observacional recebeu correções e regressões. Game/Chat aguardam rotas ociosas. O medidor passou em fonte virtual. O Gate I físico terminou sem confirmação do vínculo e sem conexão de captura residual. [Gates e testes](TESTING.md#etapa-051--integração-física-do-astro)

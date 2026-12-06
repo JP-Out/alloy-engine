@@ -11,10 +11,13 @@ use alloy_core::{
         audio::{RouteReading, peak, valid_channels},
     },
 };
-use pipewire::spa::{
-    pod::Pod,
-    sys,
-    utils::{Id, dict::DictRef},
+use pipewire::{
+    node::NodeChangeMask,
+    spa::{
+        pod::Pod,
+        sys,
+        utils::{Id, dict::DictRef},
+    },
 };
 
 use super::Connections;
@@ -37,7 +40,7 @@ pub(super) struct Graph {
     associations: BTreeMap<u32, Association>,
     route_subscriptions: BTreeSet<u32>,
     registry_had_removal: bool,
-    routes: BTreeMap<(u32, u32), Route>,
+    routes: BTreeMap<(u32, u32, bool), Route>,
 }
 
 #[derive(Clone)]
@@ -113,7 +116,16 @@ struct Node {
 }
 
 impl Node {
-    fn invalidate_levels(&mut self) {
+    fn invalidate_levels(&mut self, _reason: &'static str) {
+        #[cfg(test)]
+        if self
+            .observation
+            .as_ref()
+            .is_some_and(|observed| observed.context.role == AudioRole::Microphone)
+            && std::env::var("ALLOY_ASTRO_PIPEWIRE_BENCH").is_ok()
+        {
+            eprintln!("readback: observation invalidated ({_reason})");
+        }
         self.observation = None;
         self.levels = None;
         self.last_nonzero = None;
@@ -322,7 +334,7 @@ impl Graph {
     fn retire_card(&mut self, id: u32) {
         self.associations.insert(id, Association::Retired);
         self.route_subscriptions.remove(&id);
-        self.routes.retain(|&(card, _), _| card != id);
+        self.routes.retain(|&(card, _, _), _| card != id);
     }
 
     pub(super) fn take_route_subscriptions(&mut self) -> BTreeSet<u32> {
@@ -396,6 +408,17 @@ impl Graph {
         self.observe_node(id, observed, alsa_directory);
     }
 
+    pub(super) fn update_node_info(
+        &mut self,
+        id: u32,
+        changes: NodeChangeMask,
+        props: Option<&DictRef>,
+    ) {
+        if changes.contains(NodeChangeMask::PROPS) {
+            self.update_node(id, props.and_then(endpoint));
+        }
+    }
+
     fn observe_node(
         &mut self,
         id: u32,
@@ -405,7 +428,7 @@ impl Graph {
         self.register_node(id);
         let node = self.nodes.get_mut(&id).expect("nó registrado");
         if observed != node.endpoint {
-            node.invalidate_levels();
+            node.invalidate_levels("endpoint-properties");
         }
         let Some(endpoint) = observed else {
             node.endpoint = None;
@@ -502,6 +525,22 @@ impl Graph {
             .as_reading(instance, observation.revision)
     }
 
+    pub(super) fn microphone_unmuted(&self, id: u32, instance: u32) -> bool {
+        self.nodes.get(&id).is_some_and(|node| {
+            node.observation.as_ref().is_some_and(|observed| {
+                observed.context.active
+                    && observed.context.role == AudioRole::Microphone
+                    && observed.instance == instance
+            }) && node.levels.as_ref().is_some_and(|levels| {
+                levels.muted == Some(false)
+                    && levels
+                        .channels
+                        .as_ref()
+                        .is_some_and(|channels| channels.len() == 1)
+            })
+        })
+    }
+
     #[cfg(test)]
     pub(super) fn add_virtual_test_source(&mut self, id: u32, instance: u32) {
         self.register_node(id);
@@ -531,39 +570,46 @@ impl Graph {
                 .as_ref()
                 .is_some_and(|observation| observation.instance == instance)
         {
-            node.invalidate_levels();
+            node.invalidate_levels("failed-readback");
         }
     }
 
-    pub(super) fn update_route(&mut self, card: u32, index: u32, route: Option<Route>) {
-        let previous = match route {
-            Some(route) => self.routes.insert((card, index), route),
-            None => self.routes.remove(&(card, index)),
+    pub(super) fn update_route(&mut self, card: u32, route: Option<Route>) {
+        let Some(route) = route else {
+            // Sem o POD, o ordinal da enumeração não identifica a rota removida.
+            self.profile_changed(card);
+            return;
         };
-        if previous == route {
+        let key = (card, route.profile_device, route.input);
+        let previous = self.routes.insert(key, route);
+        let context = |route: Route| {
+            (
+                route.index,
+                route.availability == ServiceStatus::Unavailable,
+            )
+        };
+        if previous.map(context) == Some(context(route)) {
             return;
         }
         for node in self.nodes.values_mut() {
             if node.endpoint.is_some_and(|endpoint| {
                 endpoint.card == card
-                    && [previous, route].into_iter().flatten().any(|route| {
-                        Some(route.profile_device) == endpoint.profile_device
-                            && route.input == (endpoint.role == AudioRole::Microphone)
-                    })
+                    && Some(route.profile_device) == endpoint.profile_device
+                    && route.input == (endpoint.role == AudioRole::Microphone)
             }) {
-                node.invalidate_levels();
+                node.invalidate_levels("route-properties");
             }
         }
     }
 
     pub(super) fn profile_changed(&mut self, card: u32) {
-        self.routes.retain(|&(id, _), _| id != card);
+        self.routes.retain(|&(id, _, _), _| id != card);
         for node in self
             .nodes
             .values_mut()
             .filter(|node| node.endpoint.is_some_and(|endpoint| endpoint.card == card))
         {
-            node.invalidate_levels();
+            node.invalidate_levels("card-profile-or-missing-route");
         }
     }
 
@@ -597,13 +643,13 @@ impl Graph {
         self.card_instances.remove(&id);
         self.associations.remove(&id);
         self.route_subscriptions.remove(&id);
-        self.routes.retain(|&(card, _), _| card != id);
+        self.routes.retain(|&(card, _, _), _| card != id);
         for node in self.nodes.values_mut() {
             if matches!(node.binding, NodeBinding::Pending { card, .. } | NodeBinding::Bound { card, .. } if card == id)
             {
                 node.binding = NodeBinding::Retired;
                 node.endpoint = None;
-                node.invalidate_levels();
+                node.invalidate_levels("removed-card");
             }
         }
     }
@@ -721,13 +767,10 @@ impl Graph {
                 {
                     continue;
                 }
-                let mut routes = self.routes.iter().filter_map(|(&(card, _), route)| {
-                    (card == node.card
-                        && Some(route.profile_device) == node.profile_device
-                        && route.input == (role == AudioRole::Microphone))
-                        .then_some(route)
+                let active = node.profile_device.and_then(|profile_device| {
+                    self.routes
+                        .get(&(node.card, profile_device, role == AudioRole::Microphone))
                 });
-                let active = routes.next().filter(|_| routes.next().is_none());
                 desired.insert(
                     node_id,
                     (
@@ -757,7 +800,7 @@ impl Graph {
         let mut levels = Vec::new();
         for (&id, node) in &mut self.nodes {
             let Some((device, context)) = desired.remove(&id) else {
-                node.invalidate_levels();
+                node.invalidate_levels("no-matching-endpoint");
                 continue;
             };
             if !node
@@ -1048,7 +1091,7 @@ mod tests {
                 }),
             );
             graph.routes.insert(
-                (10, index),
+                (10, index, input),
                 Route {
                     index: Some(index),
                     profile_device: index,
@@ -1130,7 +1173,6 @@ mod tests {
         assert!(graph.observe_profile(10, Some(1)));
         graph.update_route(
             10,
-            0,
             Some(Route {
                 index: Some(0),
                 profile_device: 0,
@@ -1188,7 +1230,6 @@ mod tests {
         graph.profile_changed(10);
         graph.update_route(
             10,
-            0,
             Some(Route {
                 index: Some(0),
                 profile_device: 0,
@@ -1235,6 +1276,77 @@ mod tests {
     }
 
     #[test]
+    fn a_node_params_event_does_not_replace_registered_endpoint_properties() {
+        let root = test_directories();
+        let mut graph = Graph::default();
+        register(&mut graph, root.path(), "usb-a");
+        let resolve = |_: &Card| witness(root.path(), "usb-a");
+        let targets = targets_for("usb-a");
+        let initial = graph.snapshot(&targets, resolve);
+        let instance = initial.levels[2].route.instance;
+        graph.update_levels(
+            13,
+            instance,
+            Some(Levels {
+                channels: Some(vec![1.0]),
+                muted: Some(false),
+            }),
+        );
+        let empty = pipewire::properties::properties! { "node.latency" => "256/16000" };
+        graph.update_node_info(13, NodeChangeMask::PARAMS, Some(empty.dict()));
+        graph.update_node_info(13, NodeChangeMask::STATE, None);
+        let after = graph.snapshot(&targets, resolve);
+        assert_eq!(after.levels[2].route.instance, instance);
+        assert!(graph.microphone_unmuted(13, instance));
+
+        graph.update_node_info(13, NodeChangeMask::PROPS, Some(empty.dict()));
+        let after = graph.snapshot(&targets, resolve);
+        assert!(
+            after
+                .levels
+                .iter()
+                .all(|reading| reading.route.role != AudioRole::Microphone)
+        );
+        assert!(!graph.microphone_unmuted(13, instance));
+    }
+
+    #[test]
+    fn a_route_refresh_keeps_all_instances_until_an_actual_destination_changes() {
+        let root = test_directories();
+        let mut graph = Graph::default();
+        register(&mut graph, root.path(), "usb-a");
+        let resolve = |_: &Card| witness(root.path(), "usb-a");
+        let targets = targets_for("usb-a");
+        let initial = graph.snapshot(&targets, resolve);
+        let microphone = graph.routes[&(10, 2, true)];
+        // The same destination can be returned as the only param in a subscription update.
+        graph.update_route(10, Some(microphone));
+        graph.update_route(
+            10,
+            Some(Route {
+                availability: ServiceStatus::Available,
+                ..microphone
+            }),
+        );
+        let updated = graph.snapshot(&targets, resolve);
+        assert_eq!(updated.levels, initial.levels);
+
+        graph.update_route(
+            10,
+            Some(Route {
+                index: Some(9),
+                ..microphone
+            }),
+        );
+        let reconnected = graph.snapshot(&targets, resolve);
+        assert_eq!(reconnected.levels[..2], initial.levels[..2]);
+        assert_ne!(
+            reconnected.levels[2].route.instance,
+            initial.levels[2].route.instance
+        );
+    }
+
+    #[test]
     fn late_props_are_rejected_after_a_route_changes_and_returns_in_one_batch() {
         let root = test_directories();
         let mut graph = Graph::default();
@@ -1242,11 +1354,11 @@ mod tests {
         let resolve = |_: &Card| witness(root.path(), "usb-a");
         let targets = targets_for("usb-a");
         let initial = graph.snapshot(&targets, resolve).levels.remove(0).route;
-        let first_route = graph.routes[&(10, 0)];
-        graph.update_route(10, 0, Some(first_route));
+        let first_route = graph.routes[&(10, 0, false)];
+        graph.update_route(10, Some(first_route));
         assert_eq!(graph.snapshot(&targets, resolve).levels[0].route, initial);
-        graph.update_route(10, 0, None);
-        graph.update_route(10, 0, Some(first_route));
+        graph.update_route(10, None);
+        graph.update_route(10, Some(first_route));
         let changed = graph.snapshot(&targets, resolve).levels.remove(0).route;
         assert_ne!(changed.instance, initial.instance);
         graph.update_levels(11, initial.instance, game_levels(1.20));
@@ -1502,7 +1614,7 @@ mod tests {
         assert_eq!(graph.take_route_subscriptions(), BTreeSet::from([10]));
         assert!(graph.can_observe_routes(10));
         graph.routes.insert(
-            (10, 0),
+            (10, 4, false),
             Route {
                 index: Some(0),
                 profile_device: 4,

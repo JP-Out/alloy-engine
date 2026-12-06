@@ -30,7 +30,8 @@ const WRITER_DEADLINE: Duration = Duration::from_millis(500);
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(super) struct AudioGates {
-    output: bool,
+    game_gain: bool,
+    chat_gain: bool,
     microphone_gain: bool,
     microphone_mute: bool,
     balance: bool,
@@ -40,7 +41,8 @@ impl AudioGates {
     // Published capabilities must be explicitly released after the isolated
     // bench and an authorized test of the integrated application.
     const RELEASED: Self = Self {
-        output: false,
+        game_gain: false,
+        chat_gain: false,
         microphone_gain: false,
         microphone_mute: false,
         balance: false,
@@ -56,10 +58,11 @@ impl AudioGates {
 
     fn allows(self, control: Control) -> bool {
         match control {
-            Control::Gain(AudioRole::GamePlayback | AudioRole::ChatPlayback) => self.output,
+            Control::Gain(AudioRole::GamePlayback) => self.game_gain,
+            Control::Gain(AudioRole::ChatPlayback) => self.chat_gain,
             Control::Gain(AudioRole::Microphone) => self.microphone_gain,
             Control::MicMute => self.microphone_mute,
-            Control::Balance => self.balance && self.output,
+            Control::Balance => self.balance && self.game_gain && self.chat_gain,
         }
     }
 
@@ -597,9 +600,10 @@ mod tests {
 
     #[test]
     fn effect_gates_are_separate_and_all_default_to_denial() {
-        let output = Control::Gain(AudioRole::GamePlayback);
+        let game = Control::Gain(AudioRole::GamePlayback);
+        let chat = Control::Gain(AudioRole::ChatPlayback);
         let mic_gain = Control::Gain(AudioRole::Microphone);
-        for control in [output, mic_gain, Control::MicMute, Control::Balance] {
+        for control in [game, chat, mic_gain, Control::MicMute, Control::Balance] {
             assert!(!AudioGates::default().allows(control));
         }
         let policy = AudioGates {
@@ -609,10 +613,11 @@ mod tests {
         assert!(policy.allows(Control::MicMute));
         assert!(!policy.allows(mic_gain));
         let policy = AudioGates {
-            output: true,
+            game_gain: true,
             ..AudioGates::default()
         };
-        assert!(policy.allows(output));
+        assert!(policy.allows(game));
+        assert!(!policy.allows(chat));
         assert!(!policy.allows(Control::Balance));
         assert!(!policy.allows(Control::MicMute));
     }

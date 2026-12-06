@@ -183,6 +183,7 @@ impl Session {
             .add_local_listener_with_user_data(())
             .param_changed({
                 let negotiated = negotiated.clone();
+                let permit = demand.permit.clone();
                 move |_, _, id, pod| {
                     if id == ParamType::Format.as_raw()
                         && (pod.is_some() || negotiated.get().is_some())
@@ -194,7 +195,9 @@ impl Session {
                                 && audio.channels() == 1
                                 && audio.rate() == SAMPLE_RATE
                         });
-                        if negotiated.replace(Some(compatible)) != Some(compatible) {
+                        if negotiated.replace(Some(compatible)) != Some(compatible)
+                            && permit.load(Ordering::Acquire)
+                        {
                             eprintln!(
                                 "astro-meter: {}",
                                 if compatible {
@@ -226,9 +229,7 @@ impl Session {
                     {
                         let graph = graph.borrow();
                         if graph.capture_link(source, stream.node_id()) != Some(true)
-                            || !graph
-                                .confirmed_levels(source, instance)
-                                .is_some_and(|route| !route.muted)
+                            || !graph.microphone_unmuted(source, instance)
                         {
                             return;
                         }
@@ -300,9 +301,7 @@ impl Session {
                 self.stream.state(),
                 StreamState::Error(_) | StreamState::Unconnected
             )
-            || !graph
-                .confirmed_levels(self.source, self.instance)
-                .is_some_and(|route| !route.muted)
+            || !graph.microphone_unmuted(self.source, self.instance)
         {
             return None;
         }
@@ -430,7 +429,12 @@ mod tests {
                             .unwrap()
                             .parse()
                             .unwrap();
-                        fixture.set(Some((global.id, serial)));
+                        fixture.set(Some((
+                            global.id,
+                            serial,
+                            global.version,
+                            global.permissions,
+                        )));
                     }
                     _ => {}
                 }
@@ -442,7 +446,7 @@ mod tests {
             .register();
         let wait = loop_.loop_();
         let ready = Instant::now() + Duration::from_secs(3);
-        let (source, serial) = loop {
+        let (source, serial, version, permissions) = loop {
             assert!(Instant::now() < ready, "fonte virtual ausente");
             wait.iterate(pw::loop_::Timeout::Finite(Duration::from_millis(10)));
             if let Some(found) = fixture.get() {
@@ -451,6 +455,16 @@ mod tests {
         };
         graph.borrow_mut().add_virtual_test_source(source, 1);
         assert!(!graph.borrow().has_links(source));
+        let restored = super::super::writer::tests::exercise_isolated_source(
+            wait,
+            &registry,
+            &graph,
+            source,
+            version,
+            permissions,
+        );
+        assert_eq!(restored.gains, vec![1.0]);
+        assert!(!restored.muted);
         let frames = Arc::new(Mutex::new(Vec::new()));
         let changes = Channel::new({
             let frames = frames.clone();

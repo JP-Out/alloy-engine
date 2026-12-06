@@ -265,9 +265,18 @@ impl Pending {
         let observed = current(state, &self.message.target);
         let original = &self.message.target.observed;
         let Some(observed) = observed else {
+            #[cfg(test)]
+            if self.message.target.require_idle {
+                let instance_active = graph
+                    .active_level_instances()
+                    .any(|(id, instance)| id == self.probe.node && instance == original.instance);
+                eprintln!("readback: route-absent; current instance active: {instance_active}");
+            }
             return Some(Err(WriteError::Conflict));
         };
         if self.message.target.require_idle && graph.has_links(self.probe.node) {
+            #[cfg(test)]
+            eprintln!("readback: route-in-use");
             return Some(Err(WriteError::Conflict));
         }
         if let Some(peer) = &self.message.peer
@@ -283,7 +292,20 @@ impl Pending {
             let readback = fresh.as_reading(original.instance, observed.revision)?;
             match assess_readback(&self.message.effect, original, &observed, &readback)? {
                 Ok(()) => {}
-                Err(error) => return Some(Err(error)),
+                Err(error) => {
+                    #[cfg(test)]
+                    if self.message.target.require_idle {
+                        eprintln!(
+                            "readback: divergent; monitored gains {:?}, mute {}, revision {}; probe gains {:?}, mute {}",
+                            observed.gains,
+                            observed.muted,
+                            observed.revision,
+                            readback.gains,
+                            readback.muted
+                        );
+                    }
+                    return Some(Err(error));
+                }
             }
             graph.update_levels(self.probe.node, original.instance, Some(fresh));
             return Some(
@@ -391,8 +413,125 @@ impl PairWriter for AudioPair<'_> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
+    use alloy_core::{
+        Availability,
+        astro::{AstroAccess, AstroAudioRoute},
+    };
+    use pw::{permissions::PermissionFlags, registry::GlobalObject, types::ObjectType};
+    use std::{cell::Cell, collections::BTreeMap, time::Duration};
+
+    pub(in crate::platform::linux::audio) fn exercise_isolated_source(
+        loop_: &pw::loop_::Loop,
+        registry: &pw::registry::Registry,
+        graph: &RefCell<Graph>,
+        id: u32,
+        version: u32,
+        permissions: PermissionFlags,
+    ) -> RouteReading {
+        let binding = GlobalObject {
+            id,
+            permissions,
+            type_: ObjectType::Node,
+            version,
+            props: None,
+        };
+        let proxy: pw::node::Node = registry.bind(&binding).unwrap();
+        let writable = Rc::new(Cell::new(false));
+        let listener = proxy
+            .add_listener_local()
+            .info({
+                let writable = writable.clone();
+                move |info| {
+                    writable.set(info.params().iter().any(|param| {
+                        param.id() == ParamType::Props
+                            && param
+                                .flags()
+                                .contains(pw::spa::param::ParamInfoFlags::READWRITE)
+                    }));
+                }
+            })
+            .register();
+        let proxies = BTreeMap::from([(
+            id,
+            Proxy::Node {
+                _listener: listener,
+                _proxy: proxy,
+                binding,
+                writable,
+                serial: None,
+            },
+        )]);
+        let deadline = Instant::now() + Duration::from_secs(1);
+        while !proxies[&id].allows_props_write() {
+            assert!(
+                Instant::now() < deadline,
+                "fonte virtual sem Props gravável"
+            );
+            loop_.iterate(pw::loop_::Timeout::Finite(Duration::from_millis(10)));
+        }
+        let device = DeviceId::from_verified_key("virtual-fixture").unwrap();
+        let mut confirmed = graph.borrow().confirmed_levels(id, 1).unwrap();
+        for effect in [
+            Effect::Gains(vec![0.99]),
+            Effect::Gains(vec![1.0]),
+            Effect::MicMute(true),
+            Effect::MicMute(false),
+        ] {
+            let before = confirmed;
+            let original = crate::inventory::AudioReading {
+                id: device.clone(),
+                generation: 1,
+                writable: true,
+                idle: true,
+                last_nonzero: Some(before.gains.clone()),
+                route: AstroAudioRoute {
+                    role: AudioRole::Microphone,
+                    instance: before.instance,
+                    revision: before.revision,
+                    channels: Some(before.gains.clone()),
+                    reference_percent: Some(before.gains[0] * 100.0),
+                    muted: Some(before.muted),
+                    access: AstroAccess::unavailable(Availability::Available),
+                    mute_access: AstroAccess::unavailable(Availability::Available),
+                },
+            };
+            let state = AudioState {
+                levels: vec![original],
+                ..AudioState::default()
+            };
+            let (response, _result) = sync_channel(1);
+            let request = Message {
+                target: AudioTarget {
+                    id: device.clone(),
+                    generation: 1,
+                    role: AudioRole::Microphone,
+                    observed: before.clone(),
+                    last_nonzero: Some(before.gains.clone()),
+                    require_idle: true,
+                },
+                peer: None,
+                effect: effect.clone(),
+                deadline: Instant::now() + Duration::from_millis(500),
+                response,
+                permit: Box::new(|| true),
+            };
+            let pending = request
+                .start(&graph.borrow(), &state, &proxies, registry)
+                .expect("escrita virtual não iniciou");
+            confirmed = loop {
+                loop_.iterate(pw::loop_::Timeout::Finite(Duration::from_millis(10)));
+                if let Some(result) = pending.poll(&state, &mut graph.borrow_mut()) {
+                    let result = result.expect("escrita virtual não confirmada por releitura");
+                    pending.finish(Ok(result.clone()));
+                    break result;
+                }
+            };
+            assert!(effect.confirmed(&before, &confirmed));
+        }
+        confirmed
+    }
 
     #[test]
     fn a_stale_initial_readback_waits_but_never_confirms_or_replaces_an_external_change() {

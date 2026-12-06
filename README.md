@@ -56,6 +56,8 @@ A execução padrão no Linux usa o inventário do sistema. **Buscar dispositivo
 
 O ASTRO publica ganho e mute confirmados pelo PipeWire em modo real. A leitura HID pode ser habilitada com `ALLOY_ASTRO_HID_READ=read-only` em uma execução autorizada com a ACL específica da interface 06. Os gates de escrita e captura têm validação independente. [Capacidades do ASTRO](ASTRO_A50.md#etapa-051--matriz-de-evidências) · [Procedimentos e resultados](TESTING.md#etapa-051--integração-física-do-astro)
 
+O opt-in adicional `ALLOY_ASTRO_HID_NATIVE=enabled` libera Sidetone e Noise Gate na mesma execução com acesso HID autorizado. Cada gesto concluído altera somente o valor ativo e depende de confirmação por releitura. A execução padrão inicia sem esse opt-in. A regra udev permanece uma configuração opcional do ambiente, sob autorização própria.
+
 Para iniciar em demonstração, use `ALLOY_SIMULATION_SCENARIO=present npm run tauri dev`. O release aceita a mesma variável. Os cenários são `present`, `absent`, `unavailable`, `communication_failure` e `failure`. Valor inválido entra em falha simulada. Nesse modo, os workers udev e PipeWire ficam desligados. Use um perfil XDG descartável para ensaios que gravem preferências. [Validação e gates](TESTING.md#integração-linux--etapa-04)
 
 Alterações nos DTOs do núcleo pedem `npm run contracts:generate` e revisão do TypeScript gerado. O núcleo pode ser testado sem GTK, WebKitGTK ou hardware. Consulte [PROGRESS.md](PROGRESS.md) para continuidade.

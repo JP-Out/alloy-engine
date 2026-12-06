@@ -287,8 +287,14 @@ fn bind(
                 .info({
                     let graph = graph.clone();
                     move |info| {
-                        let Some(props) = info.props() else { return };
-                        graph.borrow_mut().update_card(id, card(props));
+                        if info
+                            .change_mask()
+                            .contains(pw::device::DeviceChangeMask::PROPS)
+                        {
+                            graph
+                                .borrow_mut()
+                                .update_card(id, info.props().and_then(card));
+                        }
                     }
                 })
                 .param(move |_, kind, index, _, pod| {
@@ -303,7 +309,7 @@ fn bind(
                             proxy.enum_params(0, Some(ParamType::Route), 0, 32);
                         }
                     } else if kind == ParamType::Route && index < 32 {
-                        graph.update_route(id, index, pod.and_then(route));
+                        graph.update_route(id, pod.and_then(route));
                     }
                 })
                 .register();
@@ -325,9 +331,9 @@ fn bind(
                 .info({
                     let writable = writable.clone();
                     move |info| {
-                        if let Some(props) = info.props() {
-                            graph.borrow_mut().update_node(id, endpoint(props));
-                        }
+                        graph
+                            .borrow_mut()
+                            .update_node_info(id, info.change_mask(), info.props());
                         if info
                             .change_mask()
                             .contains(pw::node::NodeChangeMask::PARAMS)

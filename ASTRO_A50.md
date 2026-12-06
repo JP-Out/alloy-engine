@@ -259,8 +259,8 @@ A autorização já executada cobriu só o acesso temporário e uma rodada GET. 
 | --- | --- | --- |
 | Interface HID 06 | Gates A e B temporários verificados. Regra removida e ACL original restaurada | Transporte integrado com opt-in de leitura e acesso confirmado |
 | Firmware, estado e bateria | Base 40372.43, fone 39964.43, ligado, 73% sem carga. A Home mostrou 72% na execução normal posterior | Leitura autorizada. Estado, atualidade e contexto HID validados no backend |
-| Sidetone ativo e salvo | Gate F confirmou 0/0 → 1/0 → 0/0 no transporte nativo | Leitura autorizada. Escrita validada por GET em bancada |
-| Noise Gate ativo e salvo | Gate G confirmou Casa/Casa → Torneio/Casa → Casa/Casa no transporte nativo | Leitura autorizada. Escrita validada por GET em bancada |
+| Sidetone ativo e salvo | Gate F confirmou 0/0 → 1/0 → 0/0 na bancada e no Alloy | Leitura autorizada. Escrita volátil liberada com opt-in explícito por execução |
+| Noise Gate ativo e salvo | Gate G confirmou Casa/Casa → Torneio/Casa → Casa/Casa na bancada e no Alloy | Leitura autorizada. Escrita volátil liberada com opt-in explícito por execução |
 | Alertas ativos e salvos | GET retornou 35/35 no transporte atual | Leitura autorizada. Validação de SET no transporte atual pendente |
 | Ganhos Game e Chat | Leitura observacional. Gate C interrompido antes de escrever devido a streams ativos | Leitura. Escrita bloqueada |
 | Ganho e mute do microfone | Uma mudança de ganho chegou à fonte. O escritor reportou conflito. A restauração autorizada foi confirmada por leitura independente. Mute de escrita segue pendente | Leitura. Escrita bloqueada |
@@ -268,6 +268,6 @@ A autorização já executada cobriu só o acesso temporário e uma rodada GET. 
 | Medidor | Interface e agregação de pico verificadas em fixture. O Gate I terminou sem confirmação do vínculo de captura | Bloqueado no fluxo normal |
 | Avisos de bateria e exceções individuais | Política e rearme testados com dados sintéticos. Unidade sem identidade persistente | Emissão e exceções para a unidade real bloqueadas |
 
-O estado de bancada não ativa uma capacidade no caminho normal. O modo simulado mantém a própria autoridade e não acessa as integrações físicas. [Como os ensaios foram executados](TESTING.md#etapa-051--integração-física-do-astro)
+O modo simulado mantém a própria autoridade e não acessa as integrações físicas. Sidetone e Noise Gate foram aprovados para uso com `ALLOY_ASTRO_HID_NATIVE=enabled`, além do opt-in de leitura e da ACL aplicável. A carga de preferências e a reconexão não reaplicam ajustes. [Como os ensaios foram executados](TESTING.md#etapa-051--integração-física-do-astro)
 
-Os modos de ensaio do desktop `validation-sidetone` e `validation-noise-gate` restringem a edição ao campo já verificado e aos valores confirmados para essa rodada. Cada modo exige o opt-in HID e a ACL aplicável. A liberação normal continua fechada enquanto a validação integrada não for concluída.
+Os modos `validation-sidetone` e `validation-noise-gate` são restritos aos valores dos ensaios e exigem o opt-in HID e a ACL aplicável.
