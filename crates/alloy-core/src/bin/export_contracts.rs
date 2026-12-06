@@ -1,3 +1,4 @@
+use alloy_core::astro::*;
 use alloy_core::settings::*;
 use alloy_core::*;
 use std::{fmt::Write, fs, path::Path};
@@ -8,6 +9,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "// Gerado pelo alloy-core. Use npm run contracts:generate.\nexport const CONTRACT_VERSION = {CONTRACT_VERSION} as const;\n"
     );
 
+    writeln!(
+        output,
+        "export const ASTRO_AUDIO_UPDATE_INTERVAL_MS = {} as const;",
+        audio::COALESCE_INTERVAL.as_millis()
+    )?;
     let config = Config::default();
     for declaration in [
         DeviceId::decl(&config),
@@ -31,6 +37,20 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         ServiceStatus::decl(&config),
         AudioRole::decl(&config),
         AudioEndpoint::decl(&config),
+        HeadsetState::decl(&config),
+        BatteryPower::decl(&config),
+        AstroBattery::decl(&config),
+        NoiseGate::decl(&config),
+        NativePercent::decl(&config),
+        NativeNoiseGate::decl(&config),
+        FirmwareReading::decl(&config),
+        AstroAccess::decl(&config),
+        AstroAudioRoute::decl(&config),
+        AstroSnapshot::decl(&config),
+        AstroIntent::decl(&config),
+        AstroOperation::decl(&config),
+        AstroOutcome::decl(&config),
+        AstroResult::decl(&config),
         SessionServices::decl(&config),
         ErrorCode::decl(&config),
         CommandError::decl(&config),

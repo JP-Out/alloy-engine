@@ -7,6 +7,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { Header } from "./components/header";
+import { AstroPage } from "./features/astro/page";
 import { Home } from "./features/home/home";
 import { deviceVisuals } from "./features/home/device-card";
 import {
@@ -28,7 +29,12 @@ import { SettingsPage } from "./features/settings/settings-page";
 import { useSettings } from "./features/settings/use-settings";
 import type { DeviceId, DeviceSnapshot, SessionRoute } from "./lib/contracts";
 import { errorText, LocaleContext, useText, type Text } from "./lib/i18n";
-import { renameDevice, saveDeviceOrder, saveRoute } from "./lib/ipc";
+import {
+  renameDevice,
+  saveDeviceBattery,
+  saveDeviceOrder,
+  saveRoute,
+} from "./lib/ipc";
 import { resolveLocale } from "./lib/locale";
 
 function useSystemPreference(query: string) {
@@ -303,62 +309,97 @@ function AppContent({
             onHome={() => navigate(homeRoute)}
             onView={chooseDeviceView}
           >
-            <main ref={routeContent} className="device-scroll">
-              <div className="device-content">
-                <h1
-                  ref={heading}
-                  tabIndex={-1}
-                  className="text-view font-semibold"
-                >
-                  {t(deviceViewLabels[route.view])}
-                </h1>
-                {route.view === "settings" && device ? (
-                  <div className="device-identity">
-                    <img src={deviceVisuals[route.model].source} alt="" />
-                    {device.persistentIdentity ? (
-                      <DeviceName
-                        key={device.id}
-                        original={
-                          original.find(({ id }) => id === device.id)
-                            ?.displayName ?? device.displayName
-                        }
-                        custom={
-                          preferences?.find(({ id }) => id === device.id)
-                            ?.customName
-                        }
-                        busy={store.pending || !store.snapshot}
-                        error={store.error}
-                        onSave={(name) =>
-                          store.write((revision) =>
-                            renameDevice(device.id, name, revision),
-                          )
-                        }
-                      />
-                    ) : (
-                      <>
-                        <h2 className="text-strong">{device.displayName}</h2>
-                        <p className="text-muted">
-                          {t(
-                            "As preferências individuais exigem uma identidade verificável.",
-                          )}
-                        </p>
-                      </>
-                    )}
-                  </div>
-                ) : (
-                  <p className="mt-1 text-muted">
-                    {device?.displayName ?? route.displayName}
+            <main
+              ref={routeContent}
+              className={
+                device?.model === "astro_a50_gen4_pc_xbox"
+                  ? "device-scroll astro-scroll"
+                  : "device-scroll"
+              }
+            >
+              {device?.model === "astro_a50_gen4_pc_xbox" ? (
+                <AstroPage
+                  key={`${device.id}:${device.generation}`}
+                  device={device}
+                  settings={route.view === "settings"}
+                  visible={!settingsOpen}
+                  heading={heading}
+                  originalName={
+                    original.find(({ id }) => id === device.id)?.displayName ??
+                    device.displayName
+                  }
+                  preferences={preferences?.find(({ id }) => id === device.id)}
+                  global={prefs}
+                  preferencesBusy={store.pending || !store.snapshot}
+                  preferencesError={store.error}
+                  onRename={(name) =>
+                    store.write((revision) =>
+                      renameDevice(device.id, name, revision),
+                    )
+                  }
+                  onBattery={(battery) =>
+                    store.write((revision) =>
+                      saveDeviceBattery(device.id, battery, revision),
+                    )
+                  }
+                />
+              ) : (
+                <div className="device-content">
+                  <h1
+                    ref={heading}
+                    tabIndex={-1}
+                    className="text-view font-semibold"
+                  >
+                    {t(deviceViewLabels[route.view])}
+                  </h1>
+                  {route.view === "settings" && device ? (
+                    <div className="device-identity">
+                      <img src={deviceVisuals[route.model].source} alt="" />
+                      {device.persistentIdentity ? (
+                        <DeviceName
+                          key={device.id}
+                          original={
+                            original.find(({ id }) => id === device.id)
+                              ?.displayName ?? device.displayName
+                          }
+                          custom={
+                            preferences?.find(({ id }) => id === device.id)
+                              ?.customName
+                          }
+                          busy={store.pending || !store.snapshot}
+                          error={store.error}
+                          onSave={(name) =>
+                            store.write((revision) =>
+                              renameDevice(device.id, name, revision),
+                            )
+                          }
+                        />
+                      ) : (
+                        <>
+                          <h2 className="text-strong">{device.displayName}</h2>
+                          <p className="text-muted">
+                            {t(
+                              "As preferências individuais exigem uma identidade verificável.",
+                            )}
+                          </p>
+                        </>
+                      )}
+                    </div>
+                  ) : (
+                    <p className="mt-1 text-muted">
+                      {device?.displayName ?? route.displayName}
+                    </p>
+                  )}
+                  {(!device || device.connection !== "connected") && (
+                    <p className="mt-2 text-muted" role="status">
+                      {t("Dispositivo indisponível.")}
+                    </p>
+                  )}
+                  <p className="mt-6 text-muted">
+                    {t("Esta visão ainda não foi implementada.")}
                   </p>
-                )}
-                {(!device || device.connection !== "connected") && (
-                  <p className="mt-2 text-muted" role="status">
-                    {t("Dispositivo indisponível.")}
-                  </p>
-                )}
-                <p className="mt-6 text-muted">
-                  {t("Esta visão ainda não foi implementada.")}
-                </p>
-              </div>
+                </div>
+              )}
             </main>
           </DeviceLayout>
         )}

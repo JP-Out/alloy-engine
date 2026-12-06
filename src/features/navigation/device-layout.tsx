@@ -1,4 +1,10 @@
-import { ArrowLeft, Headphones, Lightbulb, Wrench } from "lucide-react";
+import {
+  ArrowLeft,
+  AudioLines,
+  Headphones,
+  Lightbulb,
+  Wrench,
+} from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "../../components/ui/button";
 import { deviceViewLabels, primaryDeviceView, type DeviceView } from "./routes";
@@ -57,6 +63,18 @@ export function DeviceLayout({
         >
           <PrimaryIcon size={18} aria-hidden />
         </Button>
+        {model === "astro_a50_gen4_pc_xbox" && view === "controls" && (
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-11"
+            disabled
+            aria-label={t("Equalizador")}
+            title={t("Equalizador indisponível nesta etapa.")}
+          >
+            <AudioLines size={20} aria-hidden />
+          </Button>
+        )}
         <Button
           variant="ghost"
           size="icon"

@@ -1,0 +1,398 @@
+//! Bounded transactions for a single A50 HID context. No platform access.
+
+use std::time::{Duration, Instant};
+
+use crate::{
+    DeviceId,
+    operations::{OperationError, TransportQueue},
+};
+
+use super::{
+    NativeNoiseGate, NativePercent, NoiseGate,
+    protocol::{Bank, REPORT_SIZE, Reply, Request},
+};
+
+pub const READ_TIMEOUT: Duration = Duration::from_millis(1200);
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Context {
+    pub device: DeviceId,
+    pub usb_generation: u32,
+    pub hid_generation: u32,
+}
+
+/// The adapter owns the lifetime of the selected endpoint and its access.
+pub trait ReportIo {
+    fn exchange(
+        &mut self,
+        expected: &Context,
+        report: &[u8; REPORT_SIZE],
+        deadline: Instant,
+    ) -> Result<[u8; REPORT_SIZE], OperationError>;
+
+    fn close(&mut self);
+}
+
+#[derive(Default, Clone, Copy)]
+pub struct Gates {
+    pub read: bool,
+    pub sidetone: bool,
+    pub noise_gate: bool,
+    pub alerts: bool,
+}
+
+impl Gates {
+    fn allows(self, request: Request) -> bool {
+        match request {
+            Request::SetSidetone(_) => self.sidetone && self.read,
+            Request::SetNoiseGate(_) => self.noise_gate && self.read,
+            Request::SetAlerts(_) => self.alerts && self.read,
+            _ => self.read,
+        }
+    }
+}
+
+pub struct HidSession<T: ReportIo> {
+    context: Context,
+    queue: TransportQueue<Request>,
+    io: T,
+    closed: bool,
+}
+
+impl<T: ReportIo> HidSession<T> {
+    pub fn new(context: Context, io: T) -> Self {
+        Self {
+            queue: TransportQueue::new(context.hid_generation, 1),
+            context,
+            io,
+            closed: false,
+        }
+    }
+
+    pub fn transact(
+        &mut self,
+        expected: &Context,
+        gates: Gates,
+        request: Request,
+        start: Instant,
+        now: impl FnOnce() -> Instant,
+    ) -> Result<Reply, OperationError> {
+        if self.closed {
+            return Err(OperationError::Disconnected);
+        }
+        if *expected != self.context {
+            // A new context needs a new adapter, even when the next request has the same shape.
+            self.close();
+            return Err(OperationError::Stale);
+        }
+        if !gates.allows(request) {
+            return Err(OperationError::NotAuthorized);
+        }
+        let encoded = request.encode()?;
+        self.queue.enqueue(request)?;
+        let Some((ticket, queued)) = self.queue.start(start, READ_TIMEOUT)? else {
+            self.close();
+            return Err(OperationError::Invalid);
+        };
+        let result = self
+            .io
+            .exchange(expected, &encoded, start + READ_TIMEOUT)
+            .and_then(|report| {
+                self.queue
+                    .complete(now(), ticket, &report, REPORT_SIZE, |bytes| {
+                        queued.decode(bytes)
+                    })
+            });
+        if result.is_err() {
+            // Reports can arrive late without any transaction identifier. Never retry on this handle.
+            self.close();
+        }
+        result
+    }
+
+    pub fn close(&mut self) {
+        if !self.closed {
+            self.closed = true;
+            self.queue.invalidate();
+            self.io.close();
+        }
+    }
+}
+
+impl<T: ReportIo> Drop for HidSession<T> {
+    fn drop(&mut self) {
+        self.close();
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NativeChange {
+    Sidetone(u8),
+    NoiseGate(NoiseGate),
+    Alerts(u8),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NativeState {
+    Sidetone(NativePercent),
+    NoiseGate(NativeNoiseGate),
+    Alerts(NativePercent),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NativeResult {
+    Confirmed(NativeState),
+    Diverged(NativeState),
+}
+
+impl<T: ReportIo> HidSession<T> {
+    pub fn confirm_native_change(
+        &mut self,
+        expected: &Context,
+        gates: Gates,
+        change: NativeChange,
+        now: impl Fn() -> Instant,
+    ) -> Result<NativeResult, OperationError> {
+        let request = match change {
+            NativeChange::Sidetone(percent) => Request::SetSidetone(percent),
+            NativeChange::NoiseGate(mode) => Request::SetNoiseGate(mode),
+            NativeChange::Alerts(percent) => Request::SetAlerts(percent),
+        };
+        if !gates.allows(request) {
+            return Err(OperationError::NotAuthorized);
+        }
+        // Reject invalid domains before even gathering the rollback/readback context.
+        request.encode()?;
+        let mut query = |request| self.transact(expected, gates, request, now(), &now);
+        let before = native_state(change, &mut query)?;
+        if expected_native(before, change) == Some(before) {
+            return Ok(NativeResult::Confirmed(before));
+        }
+        if query(request)? != Reply::Echo {
+            return Err(OperationError::Malformed);
+        }
+        let after = native_state(change, &mut query)?;
+        if expected_native(before, change) == Some(after) {
+            Ok(NativeResult::Confirmed(after))
+        } else {
+            // Publish the observed state without sending a retry or overwriting an external change.
+            Ok(NativeResult::Diverged(after))
+        }
+    }
+}
+
+fn native_state(
+    change: NativeChange,
+    query: &mut impl FnMut(Request) -> Result<Reply, OperationError>,
+) -> Result<NativeState, OperationError> {
+    match change {
+        NativeChange::Sidetone(_) => match query(Request::Sidetone)? {
+            Reply::Sidetone(value) => Ok(NativeState::Sidetone(value)),
+            _ => Err(OperationError::Malformed),
+        },
+        NativeChange::NoiseGate(_) => match query(Request::NoiseGate)? {
+            Reply::NoiseGate(value) => Ok(NativeState::NoiseGate(value)),
+            _ => Err(OperationError::Malformed),
+        },
+        NativeChange::Alerts(_) => {
+            let Reply::AlertVolume {
+                bank: Bank::Active,
+                percent: active,
+            } = query(Request::AlertVolume(Bank::Active))?
+            else {
+                return Err(OperationError::Malformed);
+            };
+            let Reply::AlertVolume {
+                bank: Bank::Saved,
+                percent: saved,
+            } = query(Request::AlertVolume(Bank::Saved))?
+            else {
+                return Err(OperationError::Malformed);
+            };
+            Ok(NativeState::Alerts(NativePercent { active, saved }))
+        }
+    }
+}
+
+fn expected_native(before: NativeState, change: NativeChange) -> Option<NativeState> {
+    Some(match (before, change) {
+        (NativeState::Sidetone(mut old), NativeChange::Sidetone(active)) => {
+            old.active = active;
+            NativeState::Sidetone(old)
+        }
+        (NativeState::NoiseGate(mut old), NativeChange::NoiseGate(active)) => {
+            old.active = active;
+            NativeState::NoiseGate(old)
+        }
+        (NativeState::Alerts(mut old), NativeChange::Alerts(active)) => {
+            old.active = active;
+            NativeState::Alerts(old)
+        }
+        _ => return None,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::cell::Cell;
+
+    struct Fake<'a> {
+        sends: &'a Cell<usize>,
+        closes: &'a Cell<usize>,
+        result: Result<[u8; REPORT_SIZE], OperationError>,
+    }
+
+    impl ReportIo for Fake<'_> {
+        fn exchange(
+            &mut self,
+            _: &Context,
+            _: &[u8; REPORT_SIZE],
+            _: Instant,
+        ) -> Result<[u8; REPORT_SIZE], OperationError> {
+            self.sends.set(self.sends.get() + 1);
+            self.result
+        }
+
+        fn close(&mut self) {
+            self.closes.set(self.closes.get() + 1);
+        }
+    }
+
+    fn context(generation: u32) -> Context {
+        Context {
+            device: DeviceId::from_verified_key("test-unit").unwrap(),
+            usb_generation: 1,
+            hid_generation: generation,
+        }
+    }
+
+    #[test]
+    fn native_set_echo_cannot_hide_divergent_readback() {
+        use std::{cell::RefCell, collections::VecDeque};
+
+        struct Readback<'a>(&'a RefCell<VecDeque<(u8, Vec<u8>)>>);
+        impl ReportIo for Readback<'_> {
+            fn exchange(
+                &mut self,
+                _: &Context,
+                report: &[u8; REPORT_SIZE],
+                _: Instant,
+            ) -> Result<[u8; REPORT_SIZE], OperationError> {
+                let (command, payload) = self
+                    .0
+                    .borrow_mut()
+                    .pop_front()
+                    .expect("comando não previsto");
+                assert_eq!(command, report[1]);
+                let mut response = [0; REPORT_SIZE];
+                response[..3].copy_from_slice(&[2, 2, u8::try_from(payload.len()).unwrap()]);
+                response[3..3 + payload.len()].copy_from_slice(&payload);
+                Ok(response)
+            }
+            fn close(&mut self) {}
+        }
+        let exchanges = RefCell::new(VecDeque::from([
+            (0x68, vec![0x68, 5, 10, 10]),
+            (0x62, vec![0x62, 5]),
+            (0x68, vec![0x68, 5, 11, 5]),
+        ]));
+        let ctx = context(1);
+        let mut session = HidSession::new(ctx.clone(), Readback(&exchanges));
+        let gates = Gates {
+            read: true,
+            sidetone: true,
+            ..Gates::default()
+        };
+        let result = session
+            .confirm_native_change(&ctx, gates, NativeChange::Sidetone(11), Instant::now)
+            .unwrap();
+        assert_eq!(
+            result,
+            NativeResult::Diverged(NativeState::Sidetone(NativePercent {
+                active: 11,
+                saved: 5
+            }))
+        );
+        assert!(exchanges.borrow().is_empty());
+    }
+
+    #[test]
+    fn closed_gates_and_old_contexts_never_send_a_report() {
+        let sends = Cell::new(0);
+        let closes = Cell::new(0);
+        let ctx = context(1);
+        let mut session = HidSession::new(
+            ctx.clone(),
+            Fake {
+                sends: &sends,
+                closes: &closes,
+                result: Err(OperationError::Disconnected),
+            },
+        );
+        let now = Instant::now();
+        assert_eq!(
+            session.transact(&ctx, Gates::default(), Request::Status, now, || now),
+            Err(OperationError::NotAuthorized)
+        );
+        let read_only = Gates {
+            read: true,
+            ..Gates::default()
+        };
+        for request in [
+            Request::SetAlerts(10),
+            Request::SetSidetone(10),
+            Request::SetNoiseGate(crate::astro::NoiseGate::Night),
+        ] {
+            assert_eq!(
+                session.transact(&ctx, read_only, request, now, || now),
+                Err(OperationError::NotAuthorized)
+            );
+        }
+        assert_eq!(sends.get(), 0);
+        assert_eq!(
+            session.transact(&context(2), read_only, Request::Status, now, || now),
+            Err(OperationError::Stale)
+        );
+        assert_eq!(closes.get(), 1);
+        drop(session);
+        assert_eq!(closes.get(), 1);
+    }
+
+    #[test]
+    fn permission_loss_disconnect_and_timeout_close_without_followup() {
+        for failure in [
+            OperationError::PermissionDenied,
+            OperationError::Disconnected,
+            OperationError::Timeout,
+            OperationError::Partial,
+        ] {
+            let sends = Cell::new(0);
+            let closes = Cell::new(0);
+            let ctx = context(1);
+            let now = Instant::now();
+            let mut session = HidSession::new(
+                ctx.clone(),
+                Fake {
+                    sends: &sends,
+                    closes: &closes,
+                    result: Err(failure),
+                },
+            );
+            let gates = Gates {
+                read: true,
+                ..Gates::default()
+            };
+            assert_eq!(
+                session.transact(&ctx, gates, Request::Status, now, || now),
+                Err(failure)
+            );
+            assert_eq!(
+                session.transact(&ctx, gates, Request::Battery, now, || now),
+                Err(OperationError::Disconnected)
+            );
+            assert_eq!(sends.get(), 1);
+            assert_eq!(closes.get(), 1);
+        }
+    }
+}

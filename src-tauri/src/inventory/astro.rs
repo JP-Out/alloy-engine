@@ -1,0 +1,632 @@
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+use alloy_core::{
+    AudioRole, Availability, CONTRACT_VERSION, ConnectionState, DeviceSnapshot, InventorySource,
+    ServiceStatus, SimulationScenario, TransportAccess, ValueFreshness,
+    astro::{
+        AstroAccess, AstroAudioRoute, AstroIntent, AstroOperation, AstroOutcome, AstroSnapshot,
+        BatteryReading, FirmwareReading, HeadsetState, NativeNoiseGate, NativePercent, NoiseGate,
+        audio::{
+            PairOutcome, PairRoute, PairWriter, RouteReading, WriteError, apply_pair, mix_gains,
+            peak, resize_channels,
+        },
+    },
+};
+
+use super::AudioState;
+
+#[derive(Default, Clone, Copy, PartialEq, Eq)]
+pub enum DemoScenario {
+    #[default]
+    On,
+    Off,
+    Disconnected,
+    LowBattery,
+    Charging,
+    Stale,
+    PermissionDenied,
+    NoGame,
+    NoChat,
+    NoMicrophone,
+    WriteFailure,
+    External,
+    Conflict,
+    Timeout,
+}
+
+impl DemoScenario {
+    pub fn from_environment(value: &str) -> Option<Self> {
+        Some(match value {
+            "on" => Self::On,
+            "off" => Self::Off,
+            "disconnected" => Self::Disconnected,
+            "low_battery" => Self::LowBattery,
+            "charging" => Self::Charging,
+            "stale" => Self::Stale,
+            "permission_denied" => Self::PermissionDenied,
+            "no_game" => Self::NoGame,
+            "no_chat" => Self::NoChat,
+            "no_microphone" => Self::NoMicrophone,
+            "write_failure" => Self::WriteFailure,
+            "external" => Self::External,
+            "conflict" => Self::Conflict,
+            "timeout" => Self::Timeout,
+            _ => return None,
+        })
+    }
+
+    pub fn disconnects_base(self) -> bool {
+        self == Self::Disconnected
+    }
+}
+
+pub(super) fn physical_snapshot(device: &DeviceSnapshot, audio: &AudioState) -> AstroSnapshot {
+    let connected = device.connection == ConnectionState::Connected;
+    let hid = match (device.connection, device.access) {
+        (ConnectionState::Disconnected, _) => Availability::Disconnected,
+        (ConnectionState::Unknown, _) => Availability::InconclusiveIdentity,
+        (_, TransportAccess::PermissionDenied) => Availability::PermissionDenied,
+        (_, TransportAccess::Missing) => Availability::TemporarilyUnavailable,
+        _ => Availability::NotImplemented,
+    };
+    let routes = audio
+        .levels
+        .iter()
+        .filter(|reading| {
+            connected && reading.id == device.id && reading.generation == device.generation
+        })
+        .map(|reading| reading.route.clone())
+        .collect();
+    let audio_availability = if !connected {
+        hid
+    } else {
+        match audio.pipewire {
+            Some(ServiceStatus::Available) => Availability::Available,
+            Some(ServiceStatus::PermissionDenied) => Availability::PermissionDenied,
+            Some(ServiceStatus::Unavailable) => Availability::TemporarilyUnavailable,
+            _ => Availability::Unknown,
+        }
+    };
+    AstroSnapshot {
+        contract_version: CONTRACT_VERSION,
+        source: InventorySource::System,
+        id: device.id.clone(),
+        generation: device.generation,
+        hid_generation: device.hid_generation,
+        revision: device.revision,
+        confirmed_operation_id: None,
+        headset: HeadsetState::Unknown,
+        usb_port: None,
+        base_firmware: None,
+        headset_firmware: None,
+        battery: None,
+        hid_access: AstroAccess::unavailable(hid),
+        sidetone: None,
+        noise_gate: None,
+        alerts: None,
+        routes,
+        balance: None,
+        balance_reset_external: false,
+        audio_availability,
+        sidetone_access: AstroAccess::unavailable(hid),
+        noise_gate_access: AstroAccess::unavailable(hid),
+        alerts_access: AstroAccess::unavailable(hid),
+    }
+}
+
+pub(super) struct DemoAstro {
+    scenario: DemoScenario,
+    pub(super) snapshot: AstroSnapshot,
+    reference: [Vec<f64>; 3],
+    last_nonzero: [Vec<f64>; 3],
+}
+
+impl DemoAstro {
+    pub(super) fn new(
+        device: &DeviceSnapshot,
+        inventory: SimulationScenario,
+        scenario: DemoScenario,
+    ) -> Self {
+        let mut snapshot = physical_snapshot(device, &AudioState::default());
+        let connected = !scenario.disconnects_base();
+        let simulated_hid = inventory == SimulationScenario::Present
+            && !matches!(
+                scenario,
+                DemoScenario::PermissionDenied | DemoScenario::Disconnected
+            );
+        let powered = simulated_hid && scenario != DemoScenario::Off;
+        snapshot.source = InventorySource::Simulation;
+        snapshot.headset = if !simulated_hid {
+            HeadsetState::Unknown
+        } else {
+            match scenario {
+                DemoScenario::Off => HeadsetState::Off,
+                DemoScenario::Charging => HeadsetState::Docked,
+                _ => HeadsetState::On,
+            }
+        };
+        snapshot.hid_access = if powered {
+            AstroAccess {
+                availability: Availability::Available,
+                can_write: true,
+            }
+        } else {
+            AstroAccess::unavailable(match (scenario, inventory) {
+                (DemoScenario::PermissionDenied, _) => Availability::PermissionDenied,
+                (DemoScenario::Disconnected, _) => Availability::Disconnected,
+                (_, SimulationScenario::CommunicationFailure) => Availability::CommunicationFailure,
+                _ => Availability::TemporarilyUnavailable,
+            })
+        };
+        snapshot.sidetone_access = snapshot.hid_access;
+        snapshot.alerts_access = snapshot.hid_access;
+        snapshot.noise_gate_access = snapshot.hid_access;
+        snapshot.base_firmware = simulated_hid.then(|| firmware("40372.43"));
+        snapshot.headset_firmware = powered.then(|| firmware("39964.43"));
+        if simulated_hid {
+            let now = Instant::now();
+            let age = if scenario == DemoScenario::Stale {
+                Duration::from_secs(90)
+            } else {
+                Duration::ZERO
+            };
+            let wall = SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap_or_default();
+            let percent = if scenario == DemoScenario::LowBattery {
+                10
+            } else {
+                99
+            };
+            let sample = BatteryReading::new(
+                percent,
+                scenario == DemoScenario::Charging,
+                1,
+                now - age,
+                wall.saturating_sub(age).as_secs_f64() * 1000.0,
+            )
+            .expect("amostra simulada válida");
+            snapshot.battery = Some(sample.classify(device.hid_generation, snapshot.headset, now));
+        }
+        snapshot.sidetone = powered.then_some(NativePercent {
+            active: 0,
+            saved: 0,
+        });
+        snapshot.alerts = powered.then_some(NativePercent {
+            active: 35,
+            saved: 35,
+        });
+        snapshot.noise_gate = powered.then_some(NativeNoiseGate {
+            active: NoiseGate::Home,
+            saved: NoiseGate::Home,
+        });
+        let reference = [vec![0.72; 2], vec![0.58; 2], vec![0.68]];
+        snapshot.routes = [
+            (AudioRole::GamePlayback, DemoScenario::NoGame),
+            (AudioRole::ChatPlayback, DemoScenario::NoChat),
+            (AudioRole::Microphone, DemoScenario::NoMicrophone),
+        ]
+        .into_iter()
+        .enumerate()
+        .filter(|(_, (_, missing))| *missing != scenario && connected)
+        .map(|(index, (role, _))| AstroAudioRoute {
+            role,
+            instance: index as u32 + 1,
+            revision: 1,
+            channels: Some(reference[index].clone()),
+            reference_percent: Some(peak(&reference[index]) * 100.0),
+            muted: Some(false),
+            access: AstroAccess {
+                availability: Availability::Available,
+                can_write: true,
+            },
+        })
+        .collect();
+        snapshot.balance = (connected
+            && snapshot
+                .routes
+                .iter()
+                .filter(|r| r.role != AudioRole::Microphone)
+                .count()
+                == 2)
+            .then_some(0);
+        snapshot.audio_availability = if connected {
+            Availability::Available
+        } else {
+            Availability::Disconnected
+        };
+        Self {
+            scenario,
+            snapshot,
+            last_nonzero: reference.clone(),
+            reference,
+        }
+    }
+
+    pub(super) fn apply(&mut self, request: &AstroOperation) -> AstroOutcome {
+        let identity = &self.snapshot;
+        if request.contract_version != CONTRACT_VERSION
+            || request.operation_id == 0
+            || request.id != identity.id
+            || request.generation != identity.generation
+        {
+            return AstroOutcome::Rejected;
+        }
+        if request.revision != identity.revision || self.scenario == DemoScenario::Conflict {
+            return AstroOutcome::Conflict;
+        }
+        match request.intent {
+            AstroIntent::RouteGain {
+                role,
+                instance,
+                revision,
+                percent,
+            } => {
+                let Some(index) = self.verified_route(role, instance, revision) else {
+                    return AstroOutcome::Conflict;
+                };
+                if percent > 100 {
+                    return AstroOutcome::Rejected;
+                }
+                if let Some(failure) = self.failure() {
+                    return failure;
+                }
+                let channel = match role {
+                    AudioRole::GamePlayback => 0,
+                    AudioRole::ChatPlayback => 1,
+                    AudioRole::Microphone => 2,
+                };
+                let Some(reference) = resize_channels(
+                    &self.reference[channel],
+                    Some(&self.last_nonzero[channel]),
+                    percent,
+                ) else {
+                    return AstroOutcome::Rejected;
+                };
+                if percent > 0 {
+                    self.last_nonzero[channel].clone_from(&reference);
+                }
+                self.reference[channel] = reference.clone();
+                self.snapshot.routes[index].reference_percent = Some(f64::from(percent));
+                if role != AudioRole::Microphone && self.snapshot.balance.is_some() {
+                    self.update_mix(self.snapshot.balance.unwrap_or_default());
+                } else {
+                    self.snapshot.routes[index].channels = Some(reference);
+                    self.snapshot.routes[index].revision += 1;
+                }
+            }
+            AstroIntent::MicMute {
+                instance,
+                revision,
+                muted,
+            } => {
+                let Some(index) = self.verified_route(AudioRole::Microphone, instance, revision)
+                else {
+                    return AstroOutcome::Conflict;
+                };
+                if let Some(failure) = self.failure() {
+                    return failure;
+                }
+                let mic = &mut self.snapshot.routes[index];
+                mic.muted = Some(muted);
+                mic.revision += 1;
+            }
+            AstroIntent::Balance {
+                game_instance,
+                chat_instance,
+                position,
+            } => {
+                let route_matches = |role, instance| {
+                    self.snapshot.routes.iter().any(|route| {
+                        route.role == role && route.instance == instance && route.access.can_write
+                    })
+                };
+                if self.snapshot.balance.is_none()
+                    || !(-100..=100).contains(&position)
+                    || !route_matches(AudioRole::GamePlayback, game_instance)
+                    || !route_matches(AudioRole::ChatPlayback, chat_instance)
+                {
+                    return AstroOutcome::Rejected;
+                }
+                if let Some(failure) = self.failure() {
+                    return failure;
+                }
+                self.update_mix(position);
+                self.snapshot.balance = Some(position);
+                self.snapshot.balance_reset_external = false;
+                if self.scenario == DemoScenario::External && position != 0 {
+                    self.observe_external_game();
+                }
+            }
+            AstroIntent::Sidetone { percent } | AstroIntent::Alerts { percent } => {
+                if !self.allow_native(request) || percent > 100 {
+                    return AstroOutcome::Rejected;
+                }
+                if let Some(failure) = self.failure() {
+                    return failure;
+                }
+                let target = if matches!(request.intent, AstroIntent::Sidetone { .. }) {
+                    &mut self.snapshot.sidetone
+                } else {
+                    &mut self.snapshot.alerts
+                };
+                let Some(current) = target else {
+                    return AstroOutcome::Rejected;
+                };
+                current.active = percent;
+            }
+            AstroIntent::NoiseGate { preset } => {
+                if !self.allow_native(request) {
+                    return AstroOutcome::Rejected;
+                }
+                if let Some(failure) = self.failure() {
+                    return failure;
+                }
+                let Some(gate) = &mut self.snapshot.noise_gate else {
+                    return AstroOutcome::Rejected;
+                };
+                gate.active = preset;
+            }
+        }
+        AstroOutcome::Confirmed
+    }
+
+    fn allow_native(&self, operation: &AstroOperation) -> bool {
+        let allowed = match operation.intent {
+            AstroIntent::Sidetone { .. } => self.snapshot.sidetone_access.can_write,
+            AstroIntent::Alerts { .. } => self.snapshot.alerts_access.can_write,
+            AstroIntent::NoiseGate { .. } => self.snapshot.noise_gate_access.can_write,
+            _ => false,
+        };
+        allowed
+            && self.snapshot.hid_generation.is_some()
+            && self.snapshot.hid_generation == operation.hid_generation
+    }
+
+    fn failure(&self) -> Option<AstroOutcome> {
+        match self.scenario {
+            DemoScenario::WriteFailure => Some(AstroOutcome::Rejected),
+            DemoScenario::Timeout => Some(AstroOutcome::Unknown),
+            _ => None,
+        }
+    }
+
+    fn verified_route(&self, role: AudioRole, instance: u32, revision: u32) -> Option<usize> {
+        self.snapshot.routes.iter().position(|route| {
+            route.role == role
+                && route.instance == instance
+                && route.revision == revision
+                && route.access.can_write
+        })
+    }
+
+    fn update_mix(&mut self, position: i16) {
+        let targets = mix_gains(&self.reference[0], &self.reference[1], position);
+        let indices = [AudioRole::GamePlayback, AudioRole::ChatPlayback].map(|role| {
+            self.snapshot
+                .routes
+                .iter()
+                .position(|entry| entry.role == role)
+        });
+        let (Some(targets), [Some(game), Some(chat)]) = (targets, indices) else {
+            return;
+        };
+        let pair = [game, chat].map(|index| {
+            let route = &self.snapshot.routes[index];
+            RouteReading {
+                instance: route.instance,
+                revision: route.revision,
+                gains: route.channels.clone().unwrap_or_default(),
+                muted: route.muted.unwrap_or(false),
+            }
+        });
+        let mut writer = DemoPairWriter(pair.clone());
+        if let PairOutcome::Confirmed(readings) =
+            apply_pair(&mut writer, &pair, &targets, Instant::now())
+        {
+            for (index, reading) in [game, chat].into_iter().zip(readings) {
+                self.snapshot.routes[index].channels = Some(reading.gains);
+                self.snapshot.routes[index].revision = reading.revision;
+            }
+        }
+    }
+
+    fn observe_external_game(&mut self) {
+        for (index, role) in [AudioRole::GamePlayback, AudioRole::ChatPlayback]
+            .into_iter()
+            .enumerate()
+        {
+            if let Some(route) = self
+                .snapshot
+                .routes
+                .iter_mut()
+                .find(|route| route.role == role)
+            {
+                let gains = if index == 0 {
+                    vec![0.41; 2]
+                } else {
+                    route.channels.clone().unwrap_or_default()
+                };
+                self.reference[index].clone_from(&gains);
+                if peak(&gains) > 0.0 {
+                    self.last_nonzero[index].clone_from(&gains);
+                }
+                route.reference_percent = Some(peak(&gains) * 100.0);
+                route.channels = Some(gains);
+                route.revision += 1;
+            }
+        }
+        self.snapshot.balance = Some(0);
+        self.snapshot.balance_reset_external = true;
+    }
+}
+
+struct DemoPairWriter([RouteReading; 2]);
+
+impl PairWriter for DemoPairWriter {
+    fn read_pair(&mut self, deadline: Instant) -> Result<[RouteReading; 2], WriteError> {
+        if Instant::now() > deadline {
+            return Err(WriteError::Timeout);
+        }
+        Ok(self.0.clone())
+    }
+
+    fn write_gain(
+        &mut self,
+        route: PairRoute,
+        expected: &[RouteReading; 2],
+        gains: &[f64],
+        deadline: Instant,
+    ) -> Result<RouteReading, WriteError> {
+        if self.read_pair(deadline)? != *expected {
+            return Err(WriteError::Conflict);
+        }
+        let index = usize::from(route == PairRoute::Chat);
+        let route = &mut self.0[index];
+        route.gains = gains.to_owned();
+        route.revision += 1;
+        Ok(route.clone())
+    }
+}
+
+fn firmware(version: &str) -> FirmwareReading {
+    FirmwareReading {
+        version: version.into(),
+        freshness: ValueFreshness::Current,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use alloy_core::DeviceId;
+
+    fn fixture(scenario: DemoScenario) -> DemoAstro {
+        let device = crate::simulation::snapshot(SimulationScenario::Present)
+            .devices
+            .remove(0);
+        DemoAstro::new(&device, SimulationScenario::Present, scenario)
+    }
+
+    fn operation(demo: &DemoAstro, intent: AstroIntent) -> AstroOperation {
+        AstroOperation {
+            contract_version: CONTRACT_VERSION,
+            id: demo.snapshot.id.clone(),
+            generation: demo.snapshot.generation,
+            hid_generation: demo.snapshot.hid_generation,
+            revision: demo.snapshot.revision,
+            operation_id: 1,
+            intent,
+        }
+    }
+
+    #[test]
+    fn fixtures_distinguish_power_age_permission_and_missing_routes() {
+        use alloy_core::astro::BatteryPower;
+
+        let off = fixture(DemoScenario::Off).snapshot;
+        assert_eq!(off.headset, HeadsetState::Off);
+        assert_eq!(off.battery.unwrap().freshness, ValueFreshness::Stale);
+        let low = fixture(DemoScenario::LowBattery).snapshot;
+        assert_eq!(low.battery.unwrap().percent, 10);
+        let charging = fixture(DemoScenario::Charging).snapshot;
+        assert_eq!(charging.headset, HeadsetState::Docked);
+        assert_eq!(charging.battery.unwrap().power, BatteryPower::Charging);
+        let stale = fixture(DemoScenario::Stale).snapshot;
+        assert_eq!(stale.battery.unwrap().freshness, ValueFreshness::Stale);
+        let denied = fixture(DemoScenario::PermissionDenied).snapshot;
+        assert_eq!(
+            denied.hid_access.availability,
+            Availability::PermissionDenied
+        );
+        assert!(denied.battery.is_none());
+        assert_eq!(denied.routes.len(), 3);
+        let disconnected = fixture(DemoScenario::Disconnected).snapshot;
+        assert!(disconnected.routes.is_empty());
+        assert_eq!(disconnected.audio_availability, Availability::Disconnected);
+        for (scenario, expected) in [
+            (DemoScenario::NoGame, AudioRole::GamePlayback),
+            (DemoScenario::NoChat, AudioRole::ChatPlayback),
+            (DemoScenario::NoMicrophone, AudioRole::Microphone),
+        ] {
+            let view = fixture(scenario).snapshot;
+            assert_eq!(view.source, InventorySource::Simulation);
+            assert_eq!(view.routes.len(), 2);
+            assert!(!view.routes.iter().any(|route| route.role == expected));
+        }
+    }
+
+    #[test]
+    fn authority_and_transient_failures_never_publish_fabricated_changes() {
+        for (scenario, result) in [
+            (DemoScenario::PermissionDenied, AstroOutcome::Rejected),
+            (DemoScenario::WriteFailure, AstroOutcome::Rejected),
+            (DemoScenario::Conflict, AstroOutcome::Conflict),
+            (DemoScenario::Timeout, AstroOutcome::Unknown),
+        ] {
+            let mut demo = fixture(scenario);
+            let original = demo.snapshot.clone();
+            assert_eq!(
+                demo.apply(&operation(&demo, AstroIntent::Alerts { percent: 20 })),
+                result
+            );
+            assert_eq!(demo.snapshot, original);
+        }
+        let mut demo = fixture(DemoScenario::On);
+        let mut request = operation(&demo, AstroIntent::Alerts { percent: 20 });
+        request.hid_generation = Some(999);
+        assert_eq!(demo.apply(&request), AstroOutcome::Rejected);
+        request.id = DeviceId::from_verified_key("another-unit").unwrap();
+        assert_eq!(demo.apply(&request), AstroOutcome::Rejected);
+    }
+
+    #[test]
+    fn external_change_resets_mix_without_restoring_reference_or_mute() {
+        let mut demo = fixture(DemoScenario::External);
+        let intent = AstroIntent::Balance {
+            game_instance: 1,
+            chat_instance: 2,
+            position: -100,
+        };
+        assert_eq!(
+            demo.apply(&operation(&demo, intent)),
+            AstroOutcome::Confirmed
+        );
+        assert_eq!(demo.snapshot.balance, Some(0));
+        assert!(demo.snapshot.balance_reset_external);
+        assert_eq!(demo.snapshot.routes[0].channels, Some(vec![0.41; 2]));
+        assert_eq!(demo.snapshot.routes[1].channels, Some(vec![0.0; 2]));
+        assert_eq!(demo.snapshot.routes[1].muted, Some(false));
+    }
+
+    #[test]
+    fn mute_is_independent_and_missing_game_cannot_be_substituted() {
+        let mut demo = fixture(DemoScenario::NoGame);
+        assert!(demo.snapshot.balance.is_none());
+        let gain_at_zero = operation(
+            &demo,
+            AstroIntent::RouteGain {
+                role: AudioRole::Microphone,
+                instance: 3,
+                revision: 1,
+                percent: 0,
+            },
+        );
+        assert_eq!(demo.apply(&gain_at_zero), AstroOutcome::Confirmed);
+        let mic = demo.snapshot.routes.last().unwrap();
+        assert_eq!(mic.channels, Some(vec![0.0]));
+        assert_eq!(mic.muted, Some(false));
+        let mute = operation(
+            &demo,
+            AstroIntent::MicMute {
+                instance: 3,
+                revision: mic.revision,
+                muted: true,
+            },
+        );
+        assert_eq!(demo.apply(&mute), AstroOutcome::Confirmed);
+        let mic = demo.snapshot.routes.last().unwrap();
+        assert_eq!(mic.channels, Some(vec![0.0]));
+        assert_eq!(mic.muted, Some(true));
+    }
+}

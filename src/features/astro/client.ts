@@ -1,0 +1,212 @@
+import { Channel, invoke } from "@tauri-apps/api/core";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import {
+  ASTRO_AUDIO_UPDATE_INTERVAL_MS,
+  CONTRACT_VERSION,
+  type AstroIntent,
+  type AstroResult,
+  type AstroSnapshot,
+  type AudioRole,
+  type DeviceId,
+} from "../../lib/contracts";
+import type { Text } from "../../lib/i18n";
+import { acceptsAstroSnapshot } from "./model";
+import { AstroRequests, type AstroView } from "./requests";
+
+const feedback = {
+  rejected: "A alteração não foi aplicada.",
+  conflict: "O estado mudou. Confira o valor atual e tente novamente.",
+  partial: "A alteração foi parcial. Verifique os valores atuais.",
+  unknown: "Não foi possível confirmar a alteração.",
+} as const satisfies Record<string, Text>;
+
+type AstroControl =
+  AudioRole | "balance" | "mic_mute" | "sidetone" | "noise_gate" | "alerts";
+
+export function useAstro(
+  id: DeviceId,
+  generation: number,
+  view: AstroView | null,
+) {
+  const current = useRef<AstroSnapshot | null>(null);
+  const operation = useRef(0);
+  const session = useRef<{ active: boolean } | null>(null);
+  const [snapshot, setSnapshot] = useState<AstroSnapshot | null>(null);
+  const [error, setError] = useState<Text | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [interaction, setInteraction] = useState({ view, revision: 0 });
+  if (interaction.view !== view) {
+    setInteraction({ view, revision: interaction.revision + 1 });
+  }
+  const [requests] = useState(
+    () =>
+      new AstroRequests(
+        ASTRO_AUDIO_UPDATE_INTERVAL_MS,
+        {
+          now: () => performance.now(),
+          schedule: (task, delay) => window.setTimeout(task, delay),
+          cancel: (timer: number) => window.clearTimeout(timer),
+        },
+        () => !document.hidden,
+      ),
+  );
+  const invalidateIntents = useCallback(() => {
+    requests.invalidate();
+    setInteraction((current) => ({
+      ...current,
+      revision: current.revision + 1,
+    }));
+  }, [requests]);
+
+  useLayoutEffect(() => {
+    requests.setView(view);
+  }, [requests, view]);
+  useLayoutEffect(
+    () => () => {
+      requests.setView(null);
+    },
+    [requests],
+  );
+  const receive = useCallback(
+    (next: AstroSnapshot | null, fromResult = false) => {
+      if (!next) {
+        if (current.current) invalidateIntents();
+        current.current = null;
+        setSnapshot(null);
+        return;
+      }
+      if (next.contractVersion !== CONTRACT_VERSION) {
+        current.current = null;
+        setSnapshot(null);
+        setError("A leitura do dispositivo falhou.");
+        invalidateIntents();
+        return;
+      }
+      if (
+        !acceptsAstroSnapshot(current.current, next, {
+          version: CONTRACT_VERSION,
+          id,
+          generation,
+        })
+      )
+        return;
+      if (
+        current.current &&
+        !fromResult &&
+        next.confirmedOperationId !== operation.current
+      )
+        invalidateIntents();
+      current.current = next;
+      setSnapshot(next);
+    },
+    [id, generation, invalidateIntents],
+  );
+  useEffect(() => {
+    const observation = { active: true };
+    session.current = observation;
+    function onVisibilityChange() {
+      if (document.hidden) invalidateIntents();
+    }
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    let changed = false;
+    const changes = new Channel<AstroSnapshot | null>((next) => {
+      if (!observation.active) return;
+      changed = true;
+      setLoading(false);
+      receive(next);
+    });
+    const ready = invoke<AstroSnapshot | null>("watch_astro", {
+      id,
+      generation,
+      changes,
+    })
+      .then((initial) => {
+        if (observation.active && !changed) {
+          setLoading(false);
+          receive(initial);
+        }
+      })
+      .catch(() => {
+        if (observation.active) {
+          setLoading(false);
+          setError("A leitura do dispositivo falhou.");
+        }
+      });
+    return () => {
+      observation.active = false;
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      changes.onmessage = () => {};
+      void ready
+        .then(() => invoke("unwatch_astro", { id: changes.id }))
+        .catch(() => {});
+    };
+  }, [id, generation, invalidateIntents, receive]);
+
+  function apply(
+    control: AstroControl,
+    intent: (confirmed: AstroSnapshot) => AstroIntent | null,
+    continuous = false,
+  ) {
+    if (view === null) return Promise.resolve(false);
+    return requests.submit(view, control, continuous, async (isCurrent) => {
+      const context = session.current;
+      const confirmed = current.current;
+      if (!context?.active || !confirmed || !isCurrent()) return false;
+      const next = intent(confirmed);
+      if (!next) {
+        setError(feedback.conflict);
+        return false;
+      }
+      const operationId = ++operationSequence;
+      operation.current = operationId;
+      setError(null);
+      try {
+        const result = await invoke<AstroResult>("apply_astro", {
+          request: {
+            contractVersion: CONTRACT_VERSION,
+            id,
+            generation,
+            hidGeneration: confirmed.hidGeneration,
+            revision: confirmed.revision,
+            operationId,
+            intent: next,
+          },
+        });
+        if (!context.active) return false;
+        if (result.operationId !== operationId)
+          throw new Error("Resultado ASTRO sem correlação.");
+        if (result.snapshot) receive(result.snapshot, true);
+        if (result.outcome !== "confirmed" && isCurrent()) {
+          invalidateIntents();
+          setError(feedback[result.outcome]);
+        }
+        return result.outcome === "confirmed";
+      } catch {
+        if (context.active && isCurrent()) {
+          invalidateIntents();
+          setError(feedback.unknown);
+        }
+        return false;
+      } finally {
+        operation.current = 0;
+      }
+    });
+  }
+
+  return {
+    snapshot,
+    error,
+    loading,
+    interactionRevision: interaction.revision,
+    apply,
+    cancel: (control: AstroControl) => requests.cancel(control),
+  };
+}
+
+let operationSequence = 0;

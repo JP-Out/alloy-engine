@@ -1,5 +1,6 @@
 // Gerado pelo alloy-core. Use npm run contracts:generate.
 export const CONTRACT_VERSION = 3 as const;
+export const ASTRO_AUDIO_UPDATE_INTERVAL_MS = 50 as const;
 export type DeviceId = string;
 export type DeviceModel = "astro_a50_gen4_pc_xbox" | "redragon_vata_pro_abnt2" | "unknown";
 export type ConnectionState = "connected" | "disconnected" | "unknown";
@@ -21,6 +22,20 @@ export type ValueFreshness = "missing" | "current" | "stale";
 export type ServiceStatus = "unknown" | "available" | "unavailable" | "permission_denied" | "not_implemented" | "simulated";
 export type AudioRole = "game_playback" | "chat_playback" | "microphone";
 export type AudioEndpoint = { id: DeviceId, generation: number, role: AudioRole, activeRouteObserved: boolean, routeAvailability: ServiceStatus, };
+export type HeadsetState = "on" | "docked" | "off" | "unknown";
+export type BatteryPower = "charging" | "discharging" | "docked" | "unknown";
+export type AstroBattery = { percent: number, power: BatteryPower, freshness: ValueFreshness, observedAtMs: number, };
+export type NoiseGate = "streaming" | "night" | "home" | "tournament";
+export type NativePercent = { active: number, saved: number, };
+export type NativeNoiseGate = { active: NoiseGate, saved: NoiseGate, };
+export type FirmwareReading = { version: string, freshness: ValueFreshness, };
+export type AstroAccess = { availability: Availability, canWrite: boolean, };
+export type AstroAudioRoute = { role: AudioRole, instance: number, revision: number, channels: Array<number> | null, referencePercent: number | null, muted: boolean | null, access: AstroAccess, };
+export type AstroSnapshot = { contractVersion: number, source: InventorySource, id: DeviceId, generation: number, hidGeneration: number | null, revision: number, confirmedOperationId: number | null, headset: HeadsetState, usbPort: string | null, baseFirmware: FirmwareReading | null, headsetFirmware: FirmwareReading | null, battery: AstroBattery | null, hidAccess: AstroAccess, sidetone: NativePercent | null, noiseGate: NativeNoiseGate | null, alerts: NativePercent | null, routes: Array<AstroAudioRoute>, balance: number | null, balanceResetExternal: boolean, audioAvailability: Availability, sidetoneAccess: AstroAccess, noiseGateAccess: AstroAccess, alertsAccess: AstroAccess, };
+export type AstroIntent = { "kind": "route_gain", role: AudioRole, instance: number, revision: number, percent: number, } | { "kind": "mic_mute", instance: number, revision: number, muted: boolean, } | { "kind": "balance", gameInstance: number, chatInstance: number, position: number, } | { "kind": "sidetone", percent: number, } | { "kind": "noise_gate", preset: NoiseGate, } | { "kind": "alerts", percent: number, };
+export type AstroOperation = { contractVersion: number, id: DeviceId, generation: number, hidGeneration: number | null, revision: number, operationId: number, intent: AstroIntent, };
+export type AstroOutcome = "confirmed" | "rejected" | "conflict" | "partial" | "unknown";
+export type AstroResult = { operationId: number, outcome: AstroOutcome, snapshot: AstroSnapshot | null, };
 export type SessionServices = { contractVersion: number, pipewire: ServiceStatus, wireplumber: ServiceStatus, notifications: ServiceStatus, tray: ServiceStatus, appearance: ServiceStatus, autostart: ServiceStatus, graphicalSession: ServiceStatus, audioEndpoints: Array<AudioEndpoint>, };
 export type ErrorCode = "invalid_value" | "stale_revision" | "storage_failure" | "incompatible_schema" | "simulation_failure" | "platform_unavailable" | "file_failure";
 export type CommandError = { code: ErrorCode, retryable: boolean, };

@@ -281,3 +281,7 @@ Decisão de produto posterior à investigação: a interface e a implementação
 [A11]: https://github.com/onepushmain/astro-a50-linux/blob/main/app/js/protocol.js
 [A12]: https://github.com/onepushmain/astro-a50-linux/blob/main/app/js/session.js
 [A13]: https://github.com/onepushmain/astro-a50-linux/blob/main/packaging/70-astro-a50.rules
+
+### Atualização da Etapa 05 · ASTRO
+
+A regra de ensaio foi validada, instalada temporariamente só para a interface 06 e removida, com a ACL original verificada. A rodada GET do novo transporte confirmou o firmware da base e estado desligado. Os demais GETs ficaram condicionados ao estado do fone. A leitura de ganhos e mute Game/Chat/Microfone foi confirmada separadamente por PipeWire, sem captura nem modificação. A evidência de escrita volátil dos alertas na investigação histórica continua independente do gate de escrita do produto. O [quadro de liberação do ASTRO](ASTRO_A50.md#etapa-05--desenvolvimento-e-liberação) registra a disponibilidade efetiva.

@@ -2,6 +2,7 @@ import { Channel, invoke } from "@tauri-apps/api/core";
 import {
   CONTRACT_VERSION,
   type DesktopInfo,
+  type BatteryPreference,
   type DeviceId,
   type DiagnosticEntry,
   type ImportAssociation,
@@ -123,3 +124,14 @@ export const listDiagnostics = (days: number) =>
   invoke<DiagnosticEntry[]>("list_diagnostics", { days });
 export const exportDiagnostics = (days: number) =>
   invoke<boolean>("export_diagnostics", { days });
+
+export const saveDeviceBattery = (
+  id: DeviceId,
+  battery: BatteryPreference,
+  expectedRevision: number,
+) =>
+  invoke<SettingsSnapshot>("set_device_battery", {
+    id,
+    battery,
+    expectedRevision,
+  });

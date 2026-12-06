@@ -6,6 +6,7 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   clearScreen: false,
   build: { assetsInlineLimit: 0 },
+  optimizeDeps: { include: ["@radix-ui/react-popover"] },
   server: {
     host: "127.0.0.1",
     port: 1420,

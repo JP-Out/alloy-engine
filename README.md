@@ -92,3 +92,7 @@ Notion do projeto (referência interna) · Figma (referência interna)
 - Contratos novos neste pacote são propostas de engenharia para validação no início da implementação, não resultados de bancada. Registrar alterações de contrato e atualizar links e testes correspondentes.
 - `diagnosticos/` contém scripts e evidências; `experimentos/` conserva exploração histórica; `backup_design.fig` é um retrato, não a versão atual do Figma. Não executar scripts automaticamente. Recursos privados do configurador, capturas, credenciais e dados locais ficam fora do Git e de builds. Não copiar binários ou assets de terceiros sem autorização.
 - Não presumir licença do projeto, versões das dependências ou estratégia de distribuição. Formalizar antes de publicar. Fixar lockfiles quando existir código e verificar licenças transitivas.
+
+### Demonstração do ASTRO A50
+
+Para abrir a demonstração com bateria baixa, use `ALLOY_SIMULATION_SCENARIO=present ALLOY_ASTRO_DEMO=low_battery npm run tauri dev`. A variável adicional só vale no inventário explicitamente simulado e aceita os cenários listados em [TESTING.md](TESTING.md#etapa-05--astro-a50-gen-4). No inventário padrão, o PipeWire é consultado em leitura e a interface mantém as operações físicas sem gate bloqueadas.

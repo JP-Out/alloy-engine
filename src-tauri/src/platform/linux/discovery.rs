@@ -2,6 +2,9 @@
 
 mod sysfs;
 
+#[cfg(test)]
+mod a50_bench;
+
 use std::{
     collections::{BTreeMap, BTreeSet},
     io::{Read, Write},
@@ -194,7 +197,11 @@ fn run(
             Ok(scan) => {
                 let devices = supervisor.reconcile(scan, &batch.invalidated, accept_new);
                 let status = discovery_state(socket.is_some(), &devices);
-                shared.lock().unwrap().replace(status, devices);
+                {
+                    let mut state = shared.lock().unwrap();
+                    state.update_astro_ports(&supervisor);
+                    state.replace(status, devices);
+                }
                 targets.replace(&supervisor);
                 initial = false;
                 batch.invalidated.clear();

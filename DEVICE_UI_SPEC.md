@@ -140,3 +140,7 @@ Para memória do dispositivo, distinguir configuração armazenada, vazia, sem n
 ## Complementos de implementação
 
 A [Home](HOME_SPEC.md) define estados e inventário; [ARCHITECTURE.md](ARCHITECTURE.md) detalha o contrato de transporte, [DATA_MODEL.md](DATA_MODEL.md) a persistência, e [TESTING.md](TESTING.md) os critérios de liberação. O [Design System](DESIGN_SYSTEM.md) define os estados interativos obrigatórios, incluindo hover e pressed; a disponibilidade do hardware é ortogonal a esses estados.
+
+### Controles e Configurações do A50
+
+As telas reutilizam o cabeçalho e a navegação contextual, com Controles como destino inicial. Ajustes de volume, sensibilidade e balanço têm trilho compartilhado. O seletor de Noise Gate é ancorado e inclui ícone, item ativo e navegação de teclado. O medidor permanece neutro até que a captura esteja disponível e seja ativada. A indisponibilidade é explicada junto ao controle. Configurações preserva o nome centralizado e reutiliza a edição em modal, condicionada à identidade persistente. O ajuste volta para a Home com foco restaurado. A posição reservada ao Equalizador não abre um destino nesta etapa.

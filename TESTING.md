@@ -191,3 +191,77 @@ Os oito testes novos cobrem enriquecimento e conflito de metadados, evidência A
 A revalidação de bancada em Arch Linux com Hyprland executa os mesmos ensaios `passive_linux_bench` e `passive_linux_without_pipewire`. O segundo usa um socket de teste inexistente. A coleta observa sysfs, udev e o registro PipeWire como usuário comum. Escritas físicas permanecem bloqueadas.
 
 A primeira série do release em modo real usou três perfis XDG temporários, tema claro e janela de 1024×680, com 11 amostras a intervalos de 0,8 s por ponto. As medianas foram 291,38 MiB de PSS, 637,96 MiB de RSS, 0,12% de um núcleo e 114 descritores no conjunto de processos. Um ensaio adicional fez 12 buscas manuais e aguardou 65 s após a série de amostras pós-busca. O PSS passou de 293,11 para 301,33 MiB e recuou a 295,92 MiB. O total de descritores passou de 114 para 119 e estabilizou nesse valor na janela medida. Os quatro descritores `O_PATH` de sysfs do backend ficaram estáveis. A diferença no total fica em acompanhamento.
+
+## Etapa 05 · ASTRO A50 Gen 4
+
+### Ensaios sem efeitos físicos
+
+O contrato ASTRO só recebe operações semânticas. A demonstração usa `ALLOY_SIMULATION_SCENARIO=present` e, opcionalmente, `ALLOY_ASTRO_DEMO`. Os casos são `on`, `off`, `disconnected`, `low_battery`, `charging`, `stale`, `permission_denied`, `no_game`, `no_chat`, `no_microphone`, `write_failure`, `external`, `conflict` e `timeout`. No modo normal, a escolha de uma fixture não modifica o inventário nem concede acesso. O núcleo testa decodificação, ecos, faixas, geração, falhas de acesso, silêncio, validade de amostra, escala linear e restauração simulada. O shell testa associação e revisão das instâncias, independência do mute, comportamento de falha e balanço simulado.
+
+```sh
+cargo test --locked -p alloy-engine passive_astro_node_props -- --ignored --nocapture
+```
+
+O teste acima requer A50 e PipeWire ativos e apenas assina parâmetros do grafo. Os valores dos níveis do usuário ficam fora do relatório. Registre apenas as rotas verificadas, quantidade de canais, disponibilidade de mute, versão do ambiente e bloqueio dos controles reais.
+
+### Plano de bancada a autorizar
+
+Usar conta comum, perfil XDG descartável e alvo PC/Xbox modo PC reconhecido pelo fingerprint. Registrar data, adaptação efetiva, geração, capacidades e o que foi confirmado. Antes de cada escrita, excluir escritores concorrentes conhecidos e coletar os valores atuais no transporte correto. Nos primeiros ajustes de ganho, verificar que não há streams relevantes em uso. Parar em perda de identidade, permissão, leitura confiável ou alterações concorrentes. Restaurar apenas alterações próprias cuja instância e revisão ainda confiram, e repetir a leitura após a restauração. Uma confirmação de transporte não é confirmação de estado.
+
+| Gate | Pré-condição, efeito mínimo, confirmação e limite |
+| --- | --- |
+| A · ACL | Identificar a interface 06 por metadados e descritor. Conferir a ACL anterior, validar a sintaxe e a ordenação da regra proposta e confirmar sessão local ativa. Instalar só após aprovação do comando específico e reaplicar somente ao nó identificado. Conferir a ACL do ASTRO e comparar com a anterior do VATA. Remover a regra, recarregar e verificar revogação da ACL da interface alvo; uma reconexão controlada pode ser necessária e fica em gate próprio. Processos da conta no assento podem obter acesso à interface enquanto a ACL estiver em vigor. |
+| B · HID | Confirmar fingerprint, geração HID, exclusão de concorrência e acesso. Consultar identificação e estados sem SET, em lote pequeno. Comparar versões, percentual, headset ligado/desligado e informações não conclusivas. Evitar GET do ID interno expirado. Nada a restaurar; fechar o transporte e invalidar em timeout. |
+| C · Game/Chat | Verificar os dois sinks e guardar ganhos lineares por canal e mute. Testar uma saída por vez com variação de 1 ponto percentual a partir de valor seguro. Confirmar leitura via evento e releitura, preservar proporções, conferir que mute e outra saída ficaram intactos e restaurar o vetor original sem sobrescrever dado externo. |
+| D · Microfone | Confirmar exclusivamente o nó de captura físico, sem alterar fonte padrão ou abrir stream. Registrar ganho e mute, testar ganho em 1 ponto e mute separadamente. Verificar ambos por releitura e restaurar. O braço do headset e o estado de mute do host são independentes. |
+| E · Balanço | Com Game/Chat identificados e valores originais guardados, testar primeiro ±1 e centro; validar lote de 500 ms e limites com fixtures antes de ampliar o ensaio real. Confirmar ganhos por canal, independência de mute, mudança externa, centralização e restauração condicional. Queda de rota invalida a operação; não atuar em outro nó. |
+| F · Sidetone | Em sessão HID verificada, registrar GET ativo/salvo, mover 1 ponto para dentro do domínio ao concluir o gesto, confirmar ativo/salvo e restaurar o ativo. Exigir observação física independente se for usada para liberar a capacidade. |
+| G · Noise Gate | Registrar ambos os presets com GET, selecionar uma opção adjacente autorizada, reler ativo/salvo, verificar o estado e restaurar o preset ativo. Não inferir limiar acústico pelo enum. |
+| H · Alertas | Registrar ativo/salvo, reduzir 1 ponto se possível, reler e restaurar o ativo original. Sem som de teste automático ou gravação. Divergência do salvo encerra o ensaio. |
+| I · Nível | Confirmar fonte, ganho, mute, visibilidade e ativação explícita; medir primeiro silêncio e depois um sinal autorizado, sem manter amostras. Verificar encerramento ao sair, ocultar, perder fonte ou foco sustentado, silenciar, revogar e encerrar. Nenhum arquivo, loopback, transmissão ou alteração da fonte padrão. |
+| J · Notificação/hotplug | Para alerta real, validar identidade/deduplicação e aceitação do serviço antes de cruzar o limiar. Medir uma emissão por episódio e rearme, sem usar telemetria fictícia. Hotplug é ensaio separado, com áudio e meios de entrada conferidos antes de desconectar; confirmar gerações novas e ausência de reaplicação. |
+
+Proposta de regra restrita, a validar no host antes de qualquer instalação. No alvo Arch, a regra de hidraw em `60-persistent-hidraw.rules` importa as propriedades USB e `73-seat-late.rules` processa a tag `uaccess`. O arquivo proposto `69-alloy-astro-a50.rules` fica entre ambos. Usar `udevadm verify` no arquivo em diretório temporário e consultar no nó exato apenas as propriedades esperadas, sem acionar a regra; conservar o fingerprint e a geração na checagem do Alloy.
+
+```udev
+ACTION!="remove", SUBSYSTEM=="hidraw", KERNEL=="hidraw*", ENV{ID_BUS}=="usb", ENV{ID_VENDOR_ID}=="9886", ENV{ID_MODEL_ID}=="002c", ENV{ID_REVISION}=="0000", ATTRS{bInterfaceNumber}=="06", TAG+="uaccess"
+```
+
+No Gate A autorizado, instalar esse arquivo com modo 0644 no diretório de regras local e recarregar com `udevadm control --reload`; aplicar apenas ao nó confirmado em ensaio controlado. Para remover, apagar somente a regra instalada e recarregar novamente, depois confirmar a ACL revogada antes de encerrar. As operações privilegiadas seguem a aprovação individual do ambiente e o aplicativo continua como usuário comum. A ACL de sessão não autentica o processo Alloy. [Regras udev](https://www.freedesktop.org/software/systemd/man/latest/udev.html)
+
+### Registro dos Gates A e B
+
+Na sessão local Arch/Hyprland, `udevadm verify` aceitou a regra e os metadados identificaram uma única interface `9886:002c`, revisão `0000`, interface `06`. A regra temporária acrescentou somente à interface do A50 a ACL de leitura/escrita da conta ativa no assento. As duas interfaces do VATA mantiveram a ACL de origem. A rodada GET em Rust, executada como usuário comum, confirmou firmware da base **40372.43** e estado do headset **desligado**. O teste condiciona as consultas seguintes a estado válido do fone; firmware do headset, bateria, retorno de voz, Noise Gate e alertas ficaram sem nova verificação nesse ensaio. A máscara da ACL temporária foi removida junto com a entrada do usuário depois da remoção da regra e do recarregamento seletivo. Confirmou-se a ausência da tag ativa, ACL original idêntica nos três nós e acesso novamente negado ao usuário comum. Nenhum SET, mudança de áudio ou captura ocorreu.
+
+No teste passivo de metadados, a API nativa retornou ganho linear e mute de Game (2 canais), Chat (2 canais) e microfone (1 canal). O array SPA mono exigiu leitura do corpo sem presumir o preenchimento externo do POD; o caso recebeu um teste de regressão com vetores mono e estéreo. O resultado confirma leitura observacional. Escrita PipeWire requer seus gates próprios.
+
+### Validação visual e medição inicial
+
+Controles e Configurações abriram nos dois temas no WebKitGTK real em 1440×900, 1024×768 e 800×600. O teste Chromium usou IPC de demonstração, exercitou ajuste por teclado, menu ancorado, mute, medidor inativo, descarte de revisão atrasada, configuração de limiar e retorno de foco à Home. Em 800×600 com zoom de 200%, a área principal manteve 336 px de largura útil e de rolagem horizontal, inclusive com tooltip em foco. As capturas ficam fora do Git.
+
+O release foi amostrado em janela 1024×680, tema claro e perfis XDG descartáveis, com 11 amostras por execução a intervalos de 0,8 s. CPU é a fração percentual de um núcleo lógico nos processos do Alloy e do WebKit. Medianas de três execuções independentes por cenário principal; cenários de falha com uma execução cada.
+
+| Cenário | CPU | PSS (MiB) | RSS (MiB) | Threads | Descritores |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Home real | 0,12% | 290,17 | 641,90 | 105 | 114 |
+| Controles simulados | 3,19% | 296,32 | 647,71 | 106 | 95 |
+| Configurações simuladas | 3,07% | 295,14 | 646,83 | 104 | 95 |
+| Fone desligado, controles simulados | 3,69% | 295,97 | 647,58 | 107 | 95 |
+| HID indisponível, controles simulados | 4,06% | 293,64 | 645,11 | 105 | 95 |
+| PipeWire indisponível, socket de teste | 0,25% | 288,46 | 639,33 | 103 | 102 |
+
+A referência histórica da Home (291,64 MiB de PSS e 114 descritores inicialmente) usa o mesmo tamanho e tema. As telas simuladas consomem cerca de seis MiB de PSS a mais que esta Home real, em cargas diferentes. A atividade de CPU das telas está em acompanhamento durante sessões e navegação mais longas. A sessão curta não determina a causa nem prova presença ou ausência de vazamento. Captura ativa e latência de operações físicas não foram medidas.
+
+No ensaio prolongado, 20 ciclos por teclado alternaram Controles e Configurações e confirmaram a rota persistida em cada navegação. O PSS agregado passou de 303,24 a 339,01 MiB após os ciclos e caiu para 321,04 MiB depois de estabilizar. O processo WebKit da página respondeu pela maior parte da variação (178,91 → 214,84 → 196,84 MiB). O Alloy ficou entre 92,65–92,80 MiB de PSS, e o conjunto conservou 95 descritores. O controle inicial estabilizado registrou 0% de CPU na janela de oito segundos. Após a navegação, o total de 3,25% caiu para 0,25% depois de 20 s. Esses dados servem de acompanhamento, com uma execução prolongada.
+
+No WebKitGTK em modo real, após a restauração da ACL, Controles apresentou os ganhos de Game, Chat e microfone em leitura. A ausência de permissão apareceu nos ajustes nativos e Configurações não apresentou valores HID fictícios. Uma execução de Controles em 1024×680, após oito segundos de estabilização, mediu 0,12% de CPU, 307,34 MiB de PSS, 655,03 MiB de RSS, 105 threads e 115 descritores.
+
+A fila dos sliders recebeu regressões determinísticas para o intervalo de 50 ms, uma operação em voo, preservação da última intenção e descarte após falha ou cancelamento. No Chromium com IPC simulado, mantendo a primeira confirmação em espera, oito ajustes rápidos produziram um único envio adicional com o valor final. No ensaio, os dois envios ficaram separados por 55,5 ms. Uma revisão externa durante a espera descartou o ajuste obsoleto, e a desconexão simulada retornou à Home sem reenviar a intenção pendente. A tela em inglês com nome longo, zoom de 200%, tooltip pelo teclado e Escape manteve a largura de conteúdo dentro da janela.
+
+### Primeira revisão do PR #4
+
+- Com relógio controlado e IPC atrasado, os testes de frontend verificam um envio em voo, a última intenção de cada slider e 50 ms de intervalo mínimo entre ajustes contínuos de controles distintos. Verificam também descarte do temporizador ao trocar de visualização, cancelamento ao abrir as Configurações globais, rejeição de envios com o documento oculto e retorno sem reaproveitar intenções anteriores.
+- No Chromium com IPC simulado, eventos de teclado alternaram Game e Chat sob uma resposta atrasada. Os intervalos entre envios foram de 50,5 e 50,3 ms, e cada pedido usou a revisão confirmada anterior. Abrir Configurações globais com outro ajuste em espera cancelou esse ajuste. O IPC já enviado confirmou Game. Ao voltar, foco e rolagem foram restaurados e Chat reapareceu com o último valor confirmado. O retorno também descartou a repetição automática de uma tecla mantida pressionada, um gesto de sidetone ainda sem `keyup` e a abertura anterior do menu Noise Gate. No WebKitGTK, Controles e Configurações foram conferidos novamente nos dois temas a 1440×900, 1024×768 e 800×600.
+- Os testes determinísticos do grafo entregam `Props` da instância antiga depois de ativar a nova, antes da leitura fresca. Exercitam mudança de perfil, perda e recuperação de rota dentro da mesma rodada, geração USB após perda do monitor e reaproveitamento de ID de nó. Os níveis antigos ficam ausentes e só a leitura da nova instância avança a revisão. O PipeWire entrega a leitura inicial ao assinar `Props` e libera o ID local do proxy pelo evento `remove_id`. A arquitetura usa um proxy por instância ativa, com verificação adicional dessa instância ao publicar. [Assinatura de parâmetros](https://github.com/PipeWire/pipewire/blob/1.6.12/src/pipewire/impl-node.c#L544-L587) · [Eventos de remoção no cliente](https://github.com/PipeWire/pipewire/blob/1.6.12/src/pipewire/core.c#L66-L76)
+- O ensaio passivo real confirmou novamente ganho linear e mute em Game e Chat, com dois canais cada, e no microfone, com um canal. As trocas de perfil, rota e geração foram injetadas nos testes. Serviços pessoais e estado físico permaneceram intactos.
+- No release, a Home real mediu mediana de **289,23 MiB de PSS, 114 descritores e 0,12% de CPU** nas mesmas condições de janela e amostragem anteriores, com três execuções. Em Controles real, uma execução estabilizada mediu **301,63 MiB de PSS e 115 descritores**. O acompanhamento de alocação do WebKit após navegação permanece aberto.
