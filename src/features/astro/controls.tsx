@@ -260,7 +260,7 @@ export function SliderControl({
           }}
           onPointerUp={finish}
           onPointerCancel={cancel}
-          onBlur={finish}
+          onBlur={cancel}
           onKeyDown={(event) => {
             if (event.key === "Escape") cancel();
             else if (

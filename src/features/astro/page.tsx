@@ -18,7 +18,6 @@ import {
   AstroCard,
   BalanceControl,
   BatteryIndicator,
-  CapabilityState,
   LevelMeter,
   NoiseGateControl,
   SliderControl,
@@ -95,6 +94,11 @@ export function AstroPage(props: AstroProps) {
           {t("Dispositivo indisponível.")}
         </p>
       )}
+      {controller.loading && (
+        <p role="status" className="astro-feedback">
+          {t("Carregando dados do headset…")}
+        </p>
+      )}
       {controller.error && (
         <p role="status" className="astro-feedback">
           {t(controller.error)}
@@ -118,7 +122,7 @@ function AstroControls({ controller }: { controller: Controller }) {
   const t = useText();
   const micId = useId();
   const micHelp = useId();
-  const { snapshot, apply, busy } = controller;
+  const { snapshot, apply, busy, externalRevision } = controller;
   const route = (role: AudioRole) =>
     snapshot?.routes.find((item) => item.role === role);
   const game = route("game_playback");
@@ -142,7 +146,7 @@ function AstroControls({ controller }: { controller: Controller }) {
   ) {
     return (
       <SliderControl
-        key={`${role}:${node?.instance}`}
+        key={`${role}:${node?.instance}:${externalRevision}`}
         label={label}
         help={help}
         value={node?.referencePercent ?? null}
@@ -190,21 +194,29 @@ function AstroControls({ controller }: { controller: Controller }) {
           "Volume Chat",
           "Ajusta a saída Chat no sistema. A roda física é independente.",
         )}
-        {audio === "available" && !game && !chat && (
-          <p className="astro-capability">
-            {t(
-              "Se as rotas não aparecerem, reabra o Alloy após o áudio estar disponível.",
-            )}
-          </p>
-        )}
+        {snapshot?.source === "system" &&
+          audio === "available" &&
+          (!game || !chat || !mic) && (
+            <p className="astro-capability">
+              {t(
+                "Se as rotas não aparecerem, reabra o Alloy após o áudio estar disponível.",
+              )}
+            </p>
+          )}
         <hr />
         <BalanceControl
-          key={`${game?.instance}:${chat?.instance}:${snapshot?.balanceResetExternal}`}
+          key={`${game?.instance}:${chat?.instance}:${snapshot?.balanceResetExternal}:${externalRevision}`}
           label={name}
           help="Atenua uma saída do sistema preservando a referência da outra."
           value={snapshot?.balance ?? null}
           allowed={balanceAllowed}
-          availability={audio}
+          availability={
+            game?.referencePercent != null &&
+            chat?.referencePercent != null &&
+            !balanceAllowed
+              ? "not_implemented"
+              : audio
+          }
           onCommit={(position) =>
             apply((confirmed) => {
               if (
@@ -266,30 +278,42 @@ function AstroControls({ controller }: { controller: Controller }) {
         )}
         <div className="astro-row">
           <label htmlFor={micId}>{t("Silenciar microfone")}</label>
-          <Switch
-            id={micId}
-            describedBy={micHelp}
-            checked={mic?.muted === true}
-            disabled={!mic?.access.canWrite || mic.muted === null}
-            busy={busy}
-            onChange={(muted) => {
-              void apply((confirmed) => {
-                const source = confirmed.routes.find(
-                  (item) =>
-                    item.role === "microphone" &&
-                    item.instance === mic?.instance,
-                );
-                return source
-                  ? {
-                      kind: "mic_mute",
-                      instance: source.instance,
-                      revision: source.revision,
-                      muted,
-                    }
-                  : null;
-              });
-            }}
-          />
+          {mic?.muted === undefined || mic.muted === null ? (
+            <span
+              id={micId}
+              className="astro-switch-unavailable"
+              role="img"
+              aria-label={t("Não disponível")}
+              aria-describedby={micHelp}
+            >
+              —
+            </span>
+          ) : (
+            <Switch
+              id={micId}
+              describedBy={micHelp}
+              checked={mic.muted}
+              disabled={!mic.access.canWrite}
+              busy={busy}
+              onChange={(muted) => {
+                void apply((confirmed) => {
+                  const source = confirmed.routes.find(
+                    (item) =>
+                      item.role === "microphone" &&
+                      item.instance === mic?.instance,
+                  );
+                  return source
+                    ? {
+                        kind: "mic_mute",
+                        instance: source.instance,
+                        revision: source.revision,
+                        muted,
+                      }
+                    : null;
+                });
+              }}
+            />
+          )}
         </div>
         <span className="sr-only" id={micHelp}>
           {t("O braço do microfone pode silenciar o fone separadamente.")}
@@ -299,7 +323,7 @@ function AstroControls({ controller }: { controller: Controller }) {
         <hr />
         <h3>{t("Ajustes do headset")}</h3>
         <SliderControl
-          key={snapshot?.hidGeneration}
+          key={`${snapshot?.hidGeneration}:${externalRevision}`}
           label="Retorno de voz"
           value={snapshot?.sidetone?.active ?? null}
           allowed={sidetone?.canWrite === true}
@@ -367,7 +391,7 @@ function AstroSettings({
   onBattery,
 }: AstroProps & { controller: Controller }) {
   const t = useText();
-  const { snapshot, apply } = controller;
+  const { snapshot, apply, externalRevision } = controller;
   const preference = preferences?.battery ?? { mode: "global" as const };
   const state = snapshot?.headset ?? "unknown";
   const unavailable = t("Não disponível");
@@ -405,7 +429,7 @@ function AstroSettings({
             <span>{device.displayName}</span>
             <button
               type="button"
-              className="size-9"
+              className="size-9 alloy-button"
               disabled
               aria-label={t("Editar nome")}
             >
@@ -416,7 +440,9 @@ function AstroSettings({
         <p>ASTRO Gaming · Gen 4 · PC/Xbox</p>
         <p className="astro-caption">Headset A00085 · Base A00087</p>
         {!device.persistentIdentity && (
-          <CapabilityState availability="inconclusive_identity" />
+          <p className="astro-capability">
+            {t("A unidade não possui identidade persistente verificável.")}
+          </p>
         )}
       </header>
       <div className="astro-grid">
@@ -441,7 +467,7 @@ function AstroSettings({
           </AstroCard>
           <AstroCard title="Preferências">
             <SliderControl
-              key={snapshot?.hidGeneration}
+              key={`${snapshot?.hidGeneration}:${externalRevision}`}
               label="Volume dos alertas"
               help="Ajusta os alertas nativos do headset."
               value={snapshot?.alerts?.active ?? null}

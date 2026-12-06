@@ -94,6 +94,7 @@ pub(super) fn physical_snapshot(device: &DeviceSnapshot, audio: &AudioState) -> 
         generation: device.generation,
         hid_generation: device.hid_generation,
         revision: device.revision,
+        confirmed_operation_id: None,
         headset: HeadsetState::Unknown,
         usb_port: None,
         base_firmware: None,
@@ -516,6 +517,42 @@ mod tests {
             revision: demo.snapshot.revision,
             operation_id: 1,
             intent,
+        }
+    }
+
+    #[test]
+    fn fixtures_distinguish_power_age_permission_and_missing_routes() {
+        use alloy_core::astro::BatteryPower;
+
+        let off = fixture(DemoScenario::Off).snapshot;
+        assert_eq!(off.headset, HeadsetState::Off);
+        assert_eq!(off.battery.unwrap().freshness, ValueFreshness::Stale);
+        let low = fixture(DemoScenario::LowBattery).snapshot;
+        assert_eq!(low.battery.unwrap().percent, 10);
+        let charging = fixture(DemoScenario::Charging).snapshot;
+        assert_eq!(charging.headset, HeadsetState::Docked);
+        assert_eq!(charging.battery.unwrap().power, BatteryPower::Charging);
+        let stale = fixture(DemoScenario::Stale).snapshot;
+        assert_eq!(stale.battery.unwrap().freshness, ValueFreshness::Stale);
+        let denied = fixture(DemoScenario::PermissionDenied).snapshot;
+        assert_eq!(
+            denied.hid_access.availability,
+            Availability::PermissionDenied
+        );
+        assert!(denied.battery.is_none());
+        assert_eq!(denied.routes.len(), 3);
+        let disconnected = fixture(DemoScenario::Disconnected).snapshot;
+        assert!(disconnected.routes.is_empty());
+        assert_eq!(disconnected.audio_availability, Availability::Disconnected);
+        for (scenario, expected) in [
+            (DemoScenario::NoGame, AudioRole::GamePlayback),
+            (DemoScenario::NoChat, AudioRole::ChatPlayback),
+            (DemoScenario::NoMicrophone, AudioRole::Microphone),
+        ] {
+            let view = fixture(scenario).snapshot;
+            assert_eq!(view.source, InventorySource::Simulation);
+            assert_eq!(view.routes.len(), 2);
+            assert!(!view.routes.iter().any(|route| route.role == expected));
         }
     }
 

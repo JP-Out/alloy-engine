@@ -40,6 +40,7 @@ pub struct Published {
     listener: Option<(u32, Channel<InventorySnapshot>)>,
     audio: AudioState,
     astro_revision: u32,
+    astro_operation: Option<u32>,
     astro_ports: Vec<(DeviceId, u32, String)>,
     demo: Option<DemoAstro>,
     astro_listener: Option<(DeviceId, u32, Channel<Option<AstroSnapshot>>)>,
@@ -107,6 +108,7 @@ impl Inventory {
             listener: None,
             audio: AudioState::default(),
             astro_revision: 1,
+            astro_operation: None,
             astro_ports: Vec::new(),
             demo,
             astro_listener: None,
@@ -190,7 +192,7 @@ impl Inventory {
             AstroOutcome::Rejected
         };
         if outcome == AstroOutcome::Confirmed {
-            state.astro_changed();
+            state.astro_changed(Some(operation.operation_id));
         }
         AstroResult {
             operation_id: operation.operation_id,
@@ -274,7 +276,7 @@ impl Published {
         let changed = astro_changed(&self.snapshot.devices) != astro_changed(&devices);
         self.snapshot.devices = devices;
         if changed {
-            self.astro_changed();
+            self.astro_changed(None);
         }
         self.snapshot.revision = self
             .snapshot
@@ -314,10 +316,12 @@ impl Published {
                 .map(|(_, _, port)| port.clone());
         }
         next.revision = self.astro_revision;
+        next.confirmed_operation_id = self.astro_operation;
         Some(next)
     }
 
-    fn astro_changed(&mut self) {
+    fn astro_changed(&mut self, confirmed_operation: Option<u32>) {
+        self.astro_operation = confirmed_operation;
         self.astro_revision = self
             .astro_revision
             .checked_add(1)
@@ -351,14 +355,14 @@ impl Published {
             .collect();
         if next != self.astro_ports {
             self.astro_ports = next;
-            self.astro_changed();
+            self.astro_changed(None);
         }
     }
 
     pub fn audio_update(&mut self, audio: AudioState) {
         if self.audio != audio {
             self.audio = audio;
-            self.astro_changed();
+            self.astro_changed(None);
         }
     }
 }
@@ -366,6 +370,39 @@ impl Published {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn astro_confirmations_correlate_with_intents_and_unsolicited_updates_do_not() {
+        use alloy_core::{CONTRACT_VERSION, astro::AstroIntent};
+
+        let inventory =
+            Inventory::with_demo(Some(SimulationScenario::Present), true, DemoScenario::On);
+        let device = inventory.snapshot().devices.remove(0);
+        let request = AstroOperation {
+            contract_version: CONTRACT_VERSION,
+            id: device.id.clone(),
+            generation: device.generation,
+            hid_generation: device.hid_generation,
+            revision: 1,
+            operation_id: 20,
+            intent: AstroIntent::Sidetone { percent: 42 },
+        };
+        let confirmed = inventory.apply_astro(request.clone());
+        assert_eq!(confirmed.outcome, AstroOutcome::Confirmed);
+        let confirmed = confirmed.snapshot.unwrap();
+        assert_eq!(confirmed.confirmed_operation_id, Some(20));
+        assert_eq!(confirmed.sidetone.unwrap().active, 42);
+
+        let replay = inventory.apply_astro(request);
+        assert_eq!(replay.outcome, AstroOutcome::Conflict);
+        assert_eq!(replay.snapshot.unwrap().revision, confirmed.revision);
+
+        let mut state = inventory.state.lock().unwrap();
+        state.astro_changed(None);
+        let published = state.astro_snapshot(&device.id, device.generation).unwrap();
+        assert_eq!(published.confirmed_operation_id, None);
+        assert!(published.revision > confirmed.revision);
+    }
 
     #[test]
     fn a_simulated_device_has_no_authority_over_physical_preferences() {
@@ -383,6 +420,7 @@ mod tests {
             listener: None,
             audio: AudioState::default(),
             astro_revision: 1,
+            astro_operation: None,
             astro_ports: Vec::new(),
             demo: None,
             astro_listener: None,
@@ -432,6 +470,7 @@ mod tests {
             listener: None,
             audio: audio(endpoint.clone()),
             astro_revision: 1,
+            astro_operation: None,
             astro_ports: Vec::new(),
             demo: None,
             astro_listener: None,

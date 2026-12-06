@@ -249,6 +249,10 @@
   filter: brightness(0.87);
 }
 
+.astro-slider-track[data-value="false"] .astro-rail > span {
+  display: none;
+}
+
 .astro-slider-track[data-value="false"] input::-webkit-slider-thumb {
   opacity: 0;
 }
@@ -270,6 +274,17 @@
   border-radius: 6px;
   background: var(--alloy-selected);
   color: var(--astro-value);
+}
+
+.astro-switch-unavailable {
+  display: grid;
+  place-items: center;
+  inline-size: 36px;
+  block-size: 20px;
+  border-radius: 10px;
+  background: var(--astro-rail);
+  color: var(--alloy-background);
+  font-size: 14px;
 }
 
 .astro-meter {

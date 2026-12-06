@@ -184,6 +184,9 @@ const english = {
   "Voltar à Home": "Back to Home",
   "Navegação do dispositivo": "Device navigation",
   Controles: "Controls",
+  Equalizador: "Equalizer",
+  "Equalizador indisponível nesta etapa.":
+    "Equalizer unavailable in this stage.",
   Iluminação: "Lighting",
   "Configurações do dispositivo": "Device settings",
   "Dispositivo indisponível.": "Device unavailable.",
@@ -204,10 +207,13 @@ const english = {
   "Não foi possível confirmar a alteração.":
     "The change could not be confirmed.",
   "A leitura do dispositivo falhou.": "Could not read the device.",
+  "Carregando dados do headset…": "Loading headset data…",
   "Sem permissão para acessar o dispositivo.":
     "Permission to access the device is missing.",
   "A identidade da conexão ainda não foi confirmada.":
     "The connection identity is not confirmed.",
+  "A unidade não possui identidade persistente verificável.":
+    "This unit has no verified persistent identity.",
   "A operação ainda aguarda validação.":
     "This operation is awaiting validation.",
   "Indisponível nesta sessão.": "Unavailable in this session.",

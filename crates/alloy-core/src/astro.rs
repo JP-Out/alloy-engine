@@ -213,6 +213,7 @@ pub struct AstroSnapshot {
     pub generation: u32,
     pub hid_generation: Option<u32>,
     pub revision: u32,
+    pub confirmed_operation_id: Option<u32>,
     pub headset: HeadsetState,
     pub usb_port: Option<String>,
     pub base_firmware: Option<FirmwareReading>,
@@ -266,7 +267,7 @@ pub enum AstroIntent {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct AstroOperation {
     pub contract_version: u16,
     pub id: DeviceId,

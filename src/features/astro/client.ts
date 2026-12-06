@@ -8,6 +8,7 @@ import {
   type DeviceId,
 } from "../../lib/contracts";
 import type { Text } from "../../lib/i18n";
+import { acceptsAstroSnapshot } from "./model";
 
 const feedback = {
   rejected: "A alteração não foi aplicada.",
@@ -19,25 +20,45 @@ const feedback = {
 export function useAstro(id: DeviceId, generation: number) {
   const current = useRef<AstroSnapshot | null>(null);
   const operation = useRef(0);
+  const externalStamp = useRef(0);
   const session = useRef<{ active: boolean } | null>(null);
   const [snapshot, setSnapshot] = useState<AstroSnapshot | null>(null);
   const [error, setError] = useState<Text | null>(null);
   const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [externalRevision, setExternalRevision] = useState(0);
   const receive = useCallback(
-    (next: AstroSnapshot | null) => {
+    (next: AstroSnapshot | null, fromConfirmedResult = false) => {
+      const invalidateIntents = () => {
+        setExternalRevision(++externalStamp.current);
+      };
       if (!next) {
+        if (current.current) invalidateIntents();
         current.current = null;
         setSnapshot(null);
         return;
       }
-      if (
-        next.contractVersion !== CONTRACT_VERSION ||
-        next.id !== id ||
-        next.generation !== generation ||
-        (current.current && current.current.revision >= next.revision)
-      ) {
+      if (next.contractVersion !== CONTRACT_VERSION) {
+        current.current = null;
+        setSnapshot(null);
+        setError("A leitura do dispositivo falhou.");
+        invalidateIntents();
         return;
       }
+      if (
+        !acceptsAstroSnapshot(current.current, next, {
+          version: CONTRACT_VERSION,
+          id,
+          generation,
+        })
+      )
+        return;
+      if (
+        current.current &&
+        !fromConfirmedResult &&
+        next.confirmedOperationId !== operation.current
+      )
+        invalidateIntents();
       current.current = next;
       setSnapshot(next);
     },
@@ -50,6 +71,7 @@ export function useAstro(id: DeviceId, generation: number) {
     const changes = new Channel<AstroSnapshot | null>((next) => {
       if (!observation.active) return;
       changed = true;
+      setLoading(false);
       receive(next);
     });
     const ready = invoke<AstroSnapshot | null>("watch_astro", {
@@ -58,10 +80,16 @@ export function useAstro(id: DeviceId, generation: number) {
       changes,
     })
       .then((initial) => {
-        if (observation.active && !changed) receive(initial);
+        if (observation.active && !changed) {
+          setLoading(false);
+          receive(initial);
+        }
       })
       .catch(() => {
-        if (observation.active) setError("A leitura do dispositivo falhou.");
+        if (observation.active) {
+          setLoading(false);
+          setError("A leitura do dispositivo falhou.");
+        }
       });
     return () => {
       observation.active = false;
@@ -76,7 +104,12 @@ export function useAstro(id: DeviceId, generation: number) {
     intent: (confirmed: AstroSnapshot) => AstroIntent | null,
   ) {
     const confirmed = current.current;
-    if (!confirmed || operation.current !== 0) return false;
+    if (
+      !confirmed ||
+      operation.current !== 0 ||
+      externalRevision !== externalStamp.current
+    )
+      return false;
     const next = intent(confirmed);
     if (!next) return false;
     const context = session.current;
@@ -97,7 +130,8 @@ export function useAstro(id: DeviceId, generation: number) {
         },
       });
       if (!context?.active || result.operationId !== operationId) return false;
-      if (result.snapshot) receive(result.snapshot);
+      if (result.snapshot)
+        receive(result.snapshot, result.outcome === "confirmed");
       if (result.outcome !== "confirmed") setError(feedback[result.outcome]);
       return result.outcome === "confirmed";
     } catch {
@@ -109,7 +143,7 @@ export function useAstro(id: DeviceId, generation: number) {
     }
   }
 
-  return { snapshot, busy, error, apply };
+  return { snapshot, busy, error, loading, externalRevision, apply };
 }
 
 let operationSequence = 0;

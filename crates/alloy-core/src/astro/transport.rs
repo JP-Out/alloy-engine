@@ -7,7 +7,10 @@ use crate::{
     operations::{OperationError, TransportQueue},
 };
 
-use super::protocol::{REPORT_SIZE, Reply, Request};
+use super::{
+    NativeNoiseGate, NativePercent, NoiseGate,
+    protocol::{Bank, REPORT_SIZE, Reply, Request},
+};
 
 pub const READ_TIMEOUT: Duration = Duration::from_millis(1200);
 
@@ -122,6 +125,113 @@ impl<T: ReportIo> Drop for HidSession<T> {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NativeChange {
+    Sidetone(u8),
+    NoiseGate(NoiseGate),
+    Alerts(u8),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NativeState {
+    Sidetone(NativePercent),
+    NoiseGate(NativeNoiseGate),
+    Alerts(NativePercent),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NativeResult {
+    Confirmed(NativeState),
+    Diverged(NativeState),
+}
+
+impl<T: ReportIo> HidSession<T> {
+    pub fn confirm_native_change(
+        &mut self,
+        expected: &Context,
+        gates: Gates,
+        change: NativeChange,
+        now: impl Fn() -> Instant,
+    ) -> Result<NativeResult, OperationError> {
+        let request = match change {
+            NativeChange::Sidetone(percent) => Request::SetSidetone(percent),
+            NativeChange::NoiseGate(mode) => Request::SetNoiseGate(mode),
+            NativeChange::Alerts(percent) => Request::SetAlerts(percent),
+        };
+        if !gates.allows(request) {
+            return Err(OperationError::NotAuthorized);
+        }
+        // Reject invalid domains before even gathering the rollback/readback context.
+        request.encode()?;
+        let mut query = |request| self.transact(expected, gates, request, now(), &now);
+        let before = native_state(change, &mut query)?;
+        if expected_native(before, change) == Some(before) {
+            return Ok(NativeResult::Confirmed(before));
+        }
+        if query(request)? != Reply::Echo {
+            return Err(OperationError::Malformed);
+        }
+        let after = native_state(change, &mut query)?;
+        if expected_native(before, change) == Some(after) {
+            Ok(NativeResult::Confirmed(after))
+        } else {
+            // Publish the observed state without sending a retry or overwriting an external change.
+            Ok(NativeResult::Diverged(after))
+        }
+    }
+}
+
+fn native_state(
+    change: NativeChange,
+    query: &mut impl FnMut(Request) -> Result<Reply, OperationError>,
+) -> Result<NativeState, OperationError> {
+    match change {
+        NativeChange::Sidetone(_) => match query(Request::Sidetone)? {
+            Reply::Sidetone(value) => Ok(NativeState::Sidetone(value)),
+            _ => Err(OperationError::Malformed),
+        },
+        NativeChange::NoiseGate(_) => match query(Request::NoiseGate)? {
+            Reply::NoiseGate(value) => Ok(NativeState::NoiseGate(value)),
+            _ => Err(OperationError::Malformed),
+        },
+        NativeChange::Alerts(_) => {
+            let Reply::AlertVolume {
+                bank: Bank::Active,
+                percent: active,
+            } = query(Request::AlertVolume(Bank::Active))?
+            else {
+                return Err(OperationError::Malformed);
+            };
+            let Reply::AlertVolume {
+                bank: Bank::Saved,
+                percent: saved,
+            } = query(Request::AlertVolume(Bank::Saved))?
+            else {
+                return Err(OperationError::Malformed);
+            };
+            Ok(NativeState::Alerts(NativePercent { active, saved }))
+        }
+    }
+}
+
+fn expected_native(before: NativeState, change: NativeChange) -> Option<NativeState> {
+    Some(match (before, change) {
+        (NativeState::Sidetone(mut old), NativeChange::Sidetone(active)) => {
+            old.active = active;
+            NativeState::Sidetone(old)
+        }
+        (NativeState::NoiseGate(mut old), NativeChange::NoiseGate(active)) => {
+            old.active = active;
+            NativeState::NoiseGate(old)
+        }
+        (NativeState::Alerts(mut old), NativeChange::Alerts(active)) => {
+            old.active = active;
+            NativeState::Alerts(old)
+        }
+        _ => return None,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -155,6 +265,56 @@ mod tests {
             usb_generation: 1,
             hid_generation: generation,
         }
+    }
+
+    #[test]
+    fn native_set_echo_cannot_hide_divergent_readback() {
+        use std::{cell::RefCell, collections::VecDeque};
+
+        struct Readback<'a>(&'a RefCell<VecDeque<(u8, Vec<u8>)>>);
+        impl ReportIo for Readback<'_> {
+            fn exchange(
+                &mut self,
+                _: &Context,
+                report: &[u8; REPORT_SIZE],
+                _: Instant,
+            ) -> Result<[u8; REPORT_SIZE], OperationError> {
+                let (command, payload) = self
+                    .0
+                    .borrow_mut()
+                    .pop_front()
+                    .expect("comando não previsto");
+                assert_eq!(command, report[1]);
+                let mut response = [0; REPORT_SIZE];
+                response[..3].copy_from_slice(&[2, 2, u8::try_from(payload.len()).unwrap()]);
+                response[3..3 + payload.len()].copy_from_slice(&payload);
+                Ok(response)
+            }
+            fn close(&mut self) {}
+        }
+        let exchanges = RefCell::new(VecDeque::from([
+            (0x68, vec![0x68, 5, 10, 10]),
+            (0x62, vec![0x62, 5]),
+            (0x68, vec![0x68, 5, 11, 5]),
+        ]));
+        let ctx = context(1);
+        let mut session = HidSession::new(ctx.clone(), Readback(&exchanges));
+        let gates = Gates {
+            read: true,
+            sidetone: true,
+            ..Gates::default()
+        };
+        let result = session
+            .confirm_native_change(&ctx, gates, NativeChange::Sidetone(11), Instant::now)
+            .unwrap();
+        assert_eq!(
+            result,
+            NativeResult::Diverged(NativeState::Sidetone(NativePercent {
+                active: 11,
+                saved: 5
+            }))
+        );
+        assert!(exchanges.borrow().is_empty());
     }
 
     #[test]
