@@ -11,6 +11,7 @@
     "allow-get-device-snapshot",
     "allow-watch-astro",
     "allow-unwatch-astro",
+    "allow-set-astro-activity",
     "allow-apply-astro",
     "allow-get-session-services",
     "allow-get-theme-preference",

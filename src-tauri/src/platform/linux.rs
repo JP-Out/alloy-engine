@@ -254,6 +254,9 @@ pub(super) fn close_requested(window: &tauri::Window, api: &tauri::CloseRequestA
     if matches!(window.is_visible(), Ok(false)) || window.hide().is_err() {
         return;
     }
+    window
+        .state::<crate::inventory::Inventory>()
+        .set_astro_activity(alloy_core::astro::AstroActivity::Hidden);
     let window = window.clone();
     glib::timeout_add_local(Duration::from_secs(2), move || {
         if !matches!(window.is_visible(), Ok(false)) {

@@ -4,13 +4,14 @@ pub mod catalog;
 
 use crate::{platform, simulation};
 use alloy_core::astro::{
-    AstroAudioRoute, AstroOperation, AstroOutcome, AstroResult, AstroSnapshot,
+    AstroActivity, AstroAudioRoute, AstroOperation, AstroOutcome, AstroResult, AstroSnapshot,
+    transport::Context,
 };
 use alloy_core::{
     AudioEndpoint, DeviceId, DeviceModel, DeviceSnapshot, DiscoveryState, InventorySnapshot,
     InventorySource, ServiceStatus, SimulationScenario, inventory::system_snapshot,
 };
-use astro::{DemoAstro, DemoScenario, physical_snapshot};
+use astro::{DemoAstro, DemoScenario, HidReading, physical_snapshot};
 use std::sync::{Arc, Mutex};
 use tauri::ipc::Channel;
 
@@ -42,6 +43,7 @@ pub struct Published {
     astro_revision: u32,
     astro_operation: Option<u32>,
     astro_ports: Vec<(DeviceId, u32, String)>,
+    hid_readings: Vec<(Context, HidReading)>,
     demo: Option<DemoAstro>,
     astro_listener: Option<(DeviceId, u32, Channel<Option<AstroSnapshot>>)>,
 }
@@ -110,6 +112,7 @@ impl Inventory {
             astro_revision: 1,
             astro_operation: None,
             astro_ports: Vec::new(),
+            hid_readings: Vec::new(),
             demo,
             astro_listener: None,
         }));
@@ -229,6 +232,15 @@ impl Inventory {
         }
     }
 
+    pub fn set_astro_activity(&self, activity: AstroActivity) {
+        #[cfg(target_os = "linux")]
+        if let Some(worker) = self.worker.lock().unwrap().as_ref() {
+            worker.set_astro_activity(activity);
+        }
+        #[cfg(not(target_os = "linux"))]
+        let _ = activity;
+    }
+
     pub fn persistent_model(&self, id: &DeviceId) -> Option<DeviceModel> {
         if self.source() == InventorySource::Simulation {
             return simulation::model(id);
@@ -261,7 +273,19 @@ impl Published {
         self.replace(DiscoveryState::Searching, devices);
     }
 
-    pub fn replace(&mut self, discovery: DiscoveryState, devices: Vec<DeviceSnapshot>) {
+    pub fn replace(&mut self, discovery: DiscoveryState, mut devices: Vec<DeviceSnapshot>) {
+        if self.snapshot.source == InventorySource::System {
+            self.hid_readings.retain(|(context, _)| {
+                devices
+                    .iter()
+                    .any(|device| Self::matches_hid(context, device))
+            });
+            for device in &mut devices {
+                if device.model == DeviceModel::AstroA50Gen4PcXbox {
+                    HidReading::reflect_inventory(self.hid_reading(device), device);
+                }
+            }
+        }
         if self.snapshot.discovery == discovery && self.snapshot.devices == devices {
             return;
         }
@@ -290,6 +314,48 @@ impl Published {
         }
     }
 
+    fn matches_hid(context: &Context, device: &DeviceSnapshot) -> bool {
+        device.model == DeviceModel::AstroA50Gen4PcXbox
+            && device.recognition == alloy_core::Recognition::Recognized
+            && device.id == context.device
+            && device.generation == context.usb_generation
+            && device.hid_generation == Some(context.hid_generation)
+            && device.connection == alloy_core::ConnectionState::Connected
+            && device.access == alloy_core::TransportAccess::PermittedByMetadata
+    }
+
+    fn hid_reading(&self, device: &DeviceSnapshot) -> Option<&HidReading> {
+        self.hid_readings
+            .iter()
+            .find_map(|(context, reading)| Self::matches_hid(context, device).then_some(reading))
+    }
+
+    #[cfg(target_os = "linux")]
+    pub fn publish_hid(&mut self, context: &Context, reading: HidReading) {
+        if self.snapshot.source != InventorySource::System
+            || !self
+                .snapshot
+                .devices
+                .iter()
+                .any(|device| Self::matches_hid(context, device))
+        {
+            return;
+        }
+        if let Some((_, previous)) = self.hid_readings.iter_mut().find(|(key, _)| key == context) {
+            if *previous == reading {
+                return;
+            }
+            *previous = reading;
+        } else {
+            self.hid_readings.push((context.clone(), reading));
+        }
+        let previous = self.astro_revision;
+        self.replace(self.snapshot.discovery, self.snapshot.devices.clone());
+        if self.astro_revision == previous {
+            self.astro_changed(None);
+        }
+    }
+
     fn astro_snapshot(&self, id: &DeviceId, generation: u32) -> Option<AstroSnapshot> {
         let device = self.snapshot.devices.iter().find(|device| {
             device.id == *id
@@ -299,7 +365,7 @@ impl Published {
         let mut next = if let Some(demo) = &self.demo {
             demo.snapshot.clone()
         } else {
-            physical_snapshot(device, &self.audio)
+            physical_snapshot(device, &self.audio, self.hid_reading(device))
         };
         // A mounted page can observe a replacement of its context, but operation results
         // never disclose or accept the replacement generation as the original target.
@@ -422,6 +488,7 @@ mod tests {
             astro_revision: 1,
             astro_operation: None,
             astro_ports: Vec::new(),
+            hid_readings: Vec::new(),
             demo: None,
             astro_listener: None,
         };
@@ -433,6 +500,102 @@ mod tests {
         assert_eq!(real.persistent_model(&id), None);
         assert_eq!(real.snapshot().devices.len(), 0);
     }
+    #[test]
+    #[cfg(target_os = "linux")]
+    fn hid_readings_update_home_and_cannot_cross_an_acl_or_generation_change() {
+        use alloy_core::{
+            Availability, CapabilityId, CapabilityValue, Recognition, TransportAccess,
+            ValueFreshness,
+            astro::{BatteryReading, HeadsetState, telemetry::Telemetry},
+            inventory::{Observation, Scan, Supervisor},
+        };
+        use std::{collections::BTreeSet, time::Instant};
+
+        let scan = |access| Scan {
+            present: BTreeSet::from(["port".into()]),
+            observed: vec![Observation {
+                key: "port".into(),
+                incarnation: Some("attachment".into()),
+                hid_incarnation: Some("hid".into()),
+                model: DeviceModel::AstroA50Gen4PcXbox,
+                recognition: Recognition::Recognized,
+                access,
+            }],
+        };
+        let permitted = TransportAccess::PermittedByMetadata;
+        let mut supervisor = Supervisor::new("test".into());
+        let initial = supervisor.reconcile(scan(permitted), &BTreeSet::new(), true);
+        let device = &initial[0];
+        let context = Context {
+            device: device.id.clone(),
+            usb_generation: device.generation,
+            hid_generation: device.hid_generation.unwrap(),
+        };
+        let mut state = Published {
+            snapshot: system_snapshot(DiscoveryState::Initializing),
+            listener: None,
+            audio: AudioState::default(),
+            astro_revision: 1,
+            astro_operation: None,
+            astro_ports: Vec::new(),
+            hid_readings: Vec::new(),
+            demo: None,
+            astro_listener: None,
+        };
+        state.replace(DiscoveryState::Available, initial);
+        let now = Instant::now();
+        let battery = BatteryReading::new(73, false, context.hid_generation, now, 10.0).unwrap();
+        let telemetry = Telemetry {
+            headset: HeadsetState::On,
+            battery: Some(battery),
+            ..Telemetry::default()
+        };
+        let read =
+            |now| HidReading::from_telemetry(&context, &telemetry, Availability::Available, now);
+        let battery_capability = |published: &Published| {
+            published.snapshot.devices[0]
+                .capabilities
+                .iter()
+                .find(|capability| capability.id == CapabilityId::Battery)
+                .unwrap()
+                .clone()
+        };
+        state.publish_hid(&context, read(now));
+        assert_eq!(
+            battery_capability(&state).value,
+            Some(CapabilityValue::BatteryPercent(73))
+        );
+        let rendered = state
+            .astro_snapshot(&context.device, context.usb_generation)
+            .unwrap();
+        assert_eq!(rendered.headset, HeadsetState::On);
+        assert!(!rendered.hid_access.can_write);
+
+        let expiry = battery.expires_at().unwrap();
+        state.publish_hid(&context, read(expiry));
+        assert_eq!(battery_capability(&state).freshness, ValueFreshness::Stale);
+        assert!(!battery_capability(&state).can_read);
+
+        let denied = supervisor.reconcile(
+            scan(TransportAccess::PermissionDenied),
+            &BTreeSet::new(),
+            false,
+        );
+        state.replace(DiscoveryState::Available, denied);
+        assert_eq!(
+            battery_capability(&state).availability,
+            Availability::PermissionDenied
+        );
+        assert_eq!(battery_capability(&state).value, None);
+
+        let recovered = supervisor.reconcile(scan(permitted), &BTreeSet::new(), false);
+        assert_ne!(recovered[0].hid_generation, Some(context.hid_generation));
+        state.replace(DiscoveryState::Available, recovered);
+        state.publish_hid(&context, read(now));
+        assert_eq!(battery_capability(&state).value, None);
+        assert!(state.hid_readings.is_empty());
+    }
+
     #[test]
     fn publication_drops_stale_audio_during_and_after_an_unverified_transition() {
         use alloy_core::{
@@ -472,6 +635,7 @@ mod tests {
             astro_revision: 1,
             astro_operation: None,
             astro_ports: Vec::new(),
+            hid_readings: Vec::new(),
             demo: None,
             astro_listener: None,
         };

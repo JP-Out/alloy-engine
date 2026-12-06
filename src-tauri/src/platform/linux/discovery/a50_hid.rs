@@ -1,0 +1,334 @@
+//! Only the fingerprinted A50 configuration interface can be opened here.
+
+use std::{
+    fs::{self, File, Metadata},
+    io::{self, Read, Write},
+    os::unix::fs::{FileTypeExt, MetadataExt},
+    path::{Path, PathBuf},
+    time::Instant,
+};
+
+use alloy_core::{
+    astro::{
+        protocol::{REPORT_SIZE, Request},
+        transport::{Context, ReportIo},
+    },
+    operations::OperationError,
+};
+use rustix::{
+    event::{PollFd, PollFlags, Timespec, poll},
+    fs::{Access, AtFlags, CWD, FlockOperation, Mode, OFlags, accessat, flock, open},
+    io::Errno,
+};
+
+use super::{
+    super::sysfs::{DirectoryWitness, UsbWitness},
+    sysfs::descriptor_hash,
+};
+use crate::inventory::catalog::ASTRO_DESCRIPTOR;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct NodePath {
+    pub usb: PathBuf,
+    pub hid: PathBuf,
+    pub raw: PathBuf,
+    pub hid_token: String,
+}
+
+#[derive(PartialEq, Eq)]
+struct NodeStamp {
+    filesystem: u64,
+    inode: u64,
+    node: u64,
+    ctime: (i64, i64),
+}
+
+impl NodeStamp {
+    fn from_metadata(meta: Metadata) -> Option<Self> {
+        meta.file_type().is_char_device().then(|| Self {
+            filesystem: meta.dev(),
+            inode: meta.ino(),
+            node: meta.rdev(),
+            ctime: (meta.ctime(), meta.ctime_nsec()),
+        })
+    }
+}
+
+struct VerifiedNode {
+    usb: PathBuf,
+    usb_token: String,
+    usb_directory: DirectoryWitness,
+    hid: PathBuf,
+    hid_directory: DirectoryWitness,
+    raw: PathBuf,
+    stamp: NodeStamp,
+}
+
+impl VerifiedNode {
+    fn pin(paths: NodePath, usb_token: String, hid_token: &str) -> Option<Self> {
+        let NodePath { usb, hid, raw, .. } = paths;
+        let name = raw.file_name()?.to_str()?;
+        let index = name.strip_prefix("hidraw")?;
+        if raw.parent()? != Path::new("/dev")
+            || index.is_empty()
+            || !index.bytes().all(|byte| byte.is_ascii_digit())
+            || !hid.starts_with(&usb)
+        {
+            return None;
+        }
+        let usb_directory = DirectoryWitness::open(&usb)?;
+        let hid_directory = DirectoryWitness::open(&hid)?;
+        let stamp = NodeStamp::from_metadata(fs::symlink_metadata(&raw).ok()?)?;
+        let metadata = hid.metadata().ok()?;
+        if format!(
+            "{}:{}:{}:{}:{}",
+            metadata.dev(),
+            metadata.ino(),
+            stamp.inode,
+            stamp.ctime.0,
+            stamp.ctime.1
+        ) != hid_token
+        {
+            return None;
+        }
+        let verified = Self {
+            usb,
+            usb_token,
+            usb_directory,
+            hid,
+            hid_directory,
+            raw,
+            stamp,
+        };
+        verified.matches().then_some(verified)
+    }
+
+    fn matches(&self) -> bool {
+        let Ok(usb) = udev::Device::from_syspath(&self.usb) else {
+            return false;
+        };
+        let attr = |key, expected: &str| {
+            usb.attribute_value(key)
+                .is_some_and(|value| value == expected)
+        };
+        self.usb_directory.matches(&self.usb)
+            && attr("idVendor", "9886")
+            && attr("idProduct", "002c")
+            && attr("bcdDevice", "0000")
+            && configured_interface(&self.hid, &self.usb)
+            && UsbWitness::open(&usb).is_some_and(|witness| witness.token == self.usb_token)
+            && self.hid_directory.matches(&self.hid)
+            && descriptor_hash(&self.hid).as_ref() == Some(&ASTRO_DESCRIPTOR)
+            && fs::symlink_metadata(&self.raw)
+                .ok()
+                .and_then(NodeStamp::from_metadata)
+                .as_ref()
+                == Some(&self.stamp)
+    }
+
+    fn matches_fd(&self, file: &File) -> bool {
+        self.matches()
+            && file
+                .metadata()
+                .ok()
+                .and_then(NodeStamp::from_metadata)
+                .as_ref()
+                == Some(&self.stamp)
+    }
+}
+
+fn configured_interface(hid: &Path, usb: &Path) -> bool {
+    udev::Device::from_syspath(hid)
+        .ok()
+        .and_then(|device| {
+            device
+                .parent_with_subsystem_devtype("usb", "usb_interface")
+                .ok()
+                .flatten()
+        })
+        .is_some_and(|interface| {
+            interface.syspath().parent() == Some(usb)
+                && interface
+                    .attribute_value("bInterfaceNumber")
+                    .is_some_and(|value| value == "06")
+        })
+}
+
+pub(super) struct HidRaw {
+    node: VerifiedNode,
+    context: Context,
+    handle: Option<File>,
+    authorized: Box<dyn Fn() -> bool + Send>,
+}
+
+impl HidRaw {
+    pub(super) fn open(
+        paths: NodePath,
+        usb_token: String,
+        hid_token: &str,
+        context: Context,
+        authorized: impl Fn() -> bool + Send + 'static,
+    ) -> Result<Self, OperationError> {
+        if !authorized() || rustix::process::geteuid().as_raw() == 0 {
+            return Err(OperationError::NotAuthorized);
+        }
+        let node = VerifiedNode::pin(paths, usb_token, hid_token).ok_or(OperationError::Stale)?;
+        // hidraw GETs are sent as output reports, so read-only access is insufficient.
+        let fd = open(
+            &node.raw,
+            OFlags::RDWR | OFlags::CLOEXEC | OFlags::NOFOLLOW | OFlags::NONBLOCK,
+            Mode::empty(),
+        )
+        .map_err(|error| operation_error(error.into()))?;
+        let file = File::from(fd);
+        flock(&file, FlockOperation::NonBlockingLockExclusive).map_err(|error| {
+            if error == Errno::WOULDBLOCK {
+                OperationError::Full
+            } else {
+                operation_error(error.into())
+            }
+        })?;
+        if !authorized() || !node.matches_fd(&file) {
+            return Err(OperationError::Stale);
+        }
+        Ok(Self {
+            node,
+            context,
+            handle: Some(file),
+            authorized: Box::new(authorized),
+        })
+    }
+}
+
+impl ReportIo for HidRaw {
+    fn exchange(
+        &mut self,
+        expected: &Context,
+        request: Request,
+        deadline: Instant,
+    ) -> Result<[u8; REPORT_SIZE], OperationError> {
+        if request.modifies() || !(self.authorized)() {
+            return Err(OperationError::NotAuthorized);
+        }
+        let report = request.encode()?;
+        let mut file = self.handle.as_ref().ok_or(OperationError::Disconnected)?;
+        if *expected != self.context {
+            return Err(OperationError::Stale);
+        }
+        accessat(
+            CWD,
+            &self.node.raw,
+            Access::READ_OK | Access::WRITE_OK,
+            AtFlags::EACCESS,
+        )
+        .map_err(|error| operation_error(error.into()))?;
+        if !self.node.matches_fd(file) {
+            return Err(OperationError::Stale);
+        }
+        if Instant::now() >= deadline {
+            return Err(OperationError::Timeout);
+        }
+
+        let mut response = [0; REPORT_SIZE + 1];
+        match file.read(&mut response) {
+            Err(error) if error.kind() == io::ErrorKind::WouldBlock => {}
+            Ok(0) => return Err(OperationError::Disconnected),
+            Ok(_) => return Err(OperationError::Partial),
+            Err(error) => return Err(operation_error(error)),
+        }
+        if !(self.authorized)() {
+            return Err(OperationError::NotAuthorized);
+        }
+        if file.write(&report).map_err(operation_error)? != REPORT_SIZE {
+            return Err(OperationError::Partial);
+        }
+
+        loop {
+            let wait = deadline
+                .checked_duration_since(Instant::now())
+                .ok_or(OperationError::Timeout)?;
+            let timeout = Timespec {
+                tv_sec: wait.as_secs() as i64,
+                tv_nsec: wait.subsec_nanos().into(),
+            };
+            let mut ready = [PollFd::new(file, PollFlags::IN)];
+            match poll(&mut ready, Some(&timeout)) {
+                Ok(0) => return Err(OperationError::Timeout),
+                Ok(_)
+                    if ready[0]
+                        .revents()
+                        .intersects(PollFlags::ERR | PollFlags::HUP | PollFlags::NVAL) =>
+                {
+                    return Err(OperationError::Disconnected);
+                }
+                Ok(_) => {}
+                Err(rustix::io::Errno::INTR) => continue,
+                Err(error) => return Err(operation_error(error.into())),
+            }
+            match file.read(&mut response) {
+                Ok(REPORT_SIZE) if self.node.matches_fd(file) => {
+                    return response[..REPORT_SIZE]
+                        .try_into()
+                        .map_err(|_| OperationError::Malformed);
+                }
+                Ok(0) => return Err(OperationError::Disconnected),
+                Ok(REPORT_SIZE) => return Err(OperationError::Partial),
+                Ok(_) => return Err(OperationError::Malformed),
+                Err(error)
+                    if matches!(
+                        error.kind(),
+                        io::ErrorKind::WouldBlock | io::ErrorKind::Interrupted
+                    ) =>
+                {
+                    continue;
+                }
+                Err(error) => {
+                    return Err(match operation_error(error) {
+                        OperationError::PermissionDenied => OperationError::Partial,
+                        error => error,
+                    });
+                }
+            }
+        }
+    }
+
+    fn close(&mut self) {
+        self.handle.take();
+    }
+}
+
+fn operation_error(error: io::Error) -> OperationError {
+    match error.kind() {
+        io::ErrorKind::PermissionDenied => OperationError::PermissionDenied,
+        io::ErrorKind::TimedOut => OperationError::Timeout,
+        io::ErrorKind::WouldBlock => OperationError::Partial,
+        _ => OperationError::Disconnected,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use alloy_core::DeviceId;
+
+    #[test]
+    fn permission_to_open_is_checked_before_touching_the_supplied_path() {
+        let result = HidRaw::open(
+            NodePath {
+                usb: "/invalid-usb".into(),
+                hid: "/invalid-hid".into(),
+                raw: "/nonexistent".into(),
+                hid_token: "fixture".into(),
+            },
+            "fixture".into(),
+            "fixture",
+            Context {
+                device: DeviceId::from_verified_key("test-unit").unwrap(),
+                usb_generation: 1,
+                hid_generation: 1,
+            },
+            || false,
+        );
+        assert_eq!(result.err(), Some(OperationError::NotAuthorized));
+    }
+}

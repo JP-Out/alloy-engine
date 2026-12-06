@@ -81,6 +81,21 @@ pub fn unwatch_astro(inventory: State<'_, Inventory>, id: u32) {
 }
 
 #[tauri::command]
+pub fn set_astro_activity(
+    inventory: State<'_, Inventory>,
+    window: tauri::WebviewWindow,
+    activity: alloy_core::astro::AstroActivity,
+) {
+    let visible =
+        matches!(window.is_visible(), Ok(true)) && matches!(window.is_minimized(), Ok(false));
+    inventory.set_astro_activity(if visible {
+        activity
+    } else {
+        alloy_core::astro::AstroActivity::Hidden
+    });
+}
+
+#[tauri::command]
 pub fn apply_astro(
     inventory: State<'_, Inventory>,
     request: alloy_core::astro::AstroOperation,

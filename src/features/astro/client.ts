@@ -9,6 +9,7 @@ import {
 import {
   ASTRO_AUDIO_UPDATE_INTERVAL_MS,
   CONTRACT_VERSION,
+  type AstroActivity,
   type AstroIntent,
   type AstroResult,
   type AstroSnapshot,
@@ -25,6 +26,10 @@ const feedback = {
   partial: "A alteração foi parcial. Verifique os valores atuais.",
   unknown: "Não foi possível confirmar a alteração.",
 } as const satisfies Record<string, Text>;
+
+export async function setAstroActivity(activity: AstroActivity) {
+  await invoke("set_astro_activity", { activity }).catch(() => {});
+}
 
 type AstroControl =
   AudioRole | "balance" | "mic_mute" | "sidetone" | "noise_gate" | "alerts";

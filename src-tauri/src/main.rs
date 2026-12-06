@@ -48,6 +48,7 @@ fn main() {
             commands::inventory::get_device_snapshot,
             commands::inventory::watch_astro,
             commands::inventory::unwatch_astro,
+            commands::inventory::set_astro_activity,
             commands::inventory::apply_astro,
             commands::inventory::get_session_services,
             commands::get_theme_preference,

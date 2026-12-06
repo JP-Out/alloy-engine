@@ -123,3 +123,9 @@ A janela recebe snapshots por canal inscrito antes da leitura inicial. Uma revis
 A bancada Linux usa `rustix` e hidraw não bloqueante, com revalidação da instância, do descritor e do inode, sem nova dependência de HIDAPI. O adaptador de bancada é compilado só em testes e o ensaio é opt-in. A janela normal não abre o transporte HID nesta entrega intermediária. A disponibilidade de redirecionar o transporte para outra plataforma depende de um adaptador igualmente restrito.
 
 A publicação inclui o identificador da intenção confirmada quando a revisão resulta do próprio comando. Revisões externas sem essa correlação invalidam rascunhos pendentes. Um eco HID só inicia a releitura dos bancos ativo e salvo. Divergência é publicada sem novo envio.
+
+## Etapa 05.1 · Transporte físico
+
+O leitor Linux tem um dono por contexto HID e roda fora do observador PipeWire e do mutex de publicação. Ele abre apenas a interface 06, após opt-in de leitura do processo e revalidação de ACL, descritor, geração e inode. A Home consulta estado e bateria com cadência esparsa. As duas telas ASTRO compartilham a agenda ativa. Ocultação fecha o descritor e a expiração da bateria continua por um único prazo monotônico. Uma resposta que possa pertencer a uma transação anterior bloqueia outra troca na mesma instância USB.
+
+A autorização da interface indica somente demanda de visibilidade. Ela não habilita comandos ou substitui a autorização de lançamento, a revisão da unidade ou a permissão do sistema. O inventário aplica resultados apenas a uma geração HID e USB compatível. O PipeWire conserva os próprios proxies e faz novas tentativas limitadas quando falta a leitura inicial.

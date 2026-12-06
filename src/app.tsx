@@ -1,5 +1,6 @@
 import {
   useCallback,
+  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -8,6 +9,7 @@ import {
 } from "react";
 import { Header } from "./components/header";
 import { AstroPage } from "./features/astro/page";
+import { setAstroActivity } from "./features/astro/client";
 import { Home } from "./features/home/home";
 import { deviceVisuals } from "./features/home/device-card";
 import {
@@ -124,6 +126,31 @@ function AppContent({
     route.kind === "device"
       ? devices.find(({ id }) => id === route.id)
       : undefined;
+  const astroId = device?.model === "astro_a50_gen4_pc_xbox" ? device.id : null;
+  const astroGeneration = astroId ? device?.generation : undefined;
+  const systemInventory = inventory.snapshot?.source === "system";
+  const onHome = route.kind === "home";
+  useEffect(() => {
+    if (!systemInventory) return;
+    function sync() {
+      void setAstroActivity(
+        document.hidden || settingsOpen
+          ? { kind: "hidden" }
+          : onHome
+            ? { kind: "home" }
+            : astroId && astroGeneration !== undefined
+              ? { kind: "device", id: astroId, generation: astroGeneration }
+              : { kind: "hidden" },
+      );
+    }
+    sync();
+    document.addEventListener("visibilitychange", sync);
+    window.addEventListener("focus", sync);
+    return () => {
+      document.removeEventListener("visibilitychange", sync);
+      window.removeEventListener("focus", sync);
+    };
+  }, [astroId, astroGeneration, onHome, settingsOpen, systemInventory]);
   const snapshot = inventory.snapshot
     ? { ...inventory.snapshot, devices }
     : null;

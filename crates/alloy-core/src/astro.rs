@@ -11,6 +11,18 @@ use ts_rs::TS;
 
 pub const BATTERY_MAX_AGE: Duration = Duration::from_secs(60);
 
+#[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum AstroActivity {
+    #[default]
+    Hidden,
+    Home,
+    Device {
+        id: DeviceId,
+        generation: u32,
+    },
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 pub enum HeadsetState {
@@ -75,6 +87,15 @@ impl BatteryReading {
 
     pub fn invalidate(&mut self) {
         self.continuous = false;
+    }
+
+    pub fn expires_at(self) -> Option<Instant> {
+        self.continuous
+            .then(|| {
+                self.received
+                    .checked_add(BATTERY_MAX_AGE + Duration::from_nanos(1))
+            })
+            .flatten()
     }
 
     pub fn classify(

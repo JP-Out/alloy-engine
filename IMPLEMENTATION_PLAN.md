@@ -49,3 +49,7 @@ Cada entrega inclui código/revisão (quando houver), testes reproduzíveis, cri
 ## ASTRO A50 · Etapa 05
 
 O plano histórico acima reúne a família A50 em uma fase. A Etapa 05 corrente entrega apenas Controles e Configurações, com simulação, leitura observacional PipeWire e integração HID progressiva. Escrita e captura são liberadas individualmente. O Equalizador, biblioteca, slots e persistência física ficam na etapa de equalização, sujeitos a validação própria. Consulte [ASTRO_A50.md](ASTRO_A50.md) e [TESTING.md](TESTING.md).
+
+## Etapa 05.1 · Consolidação física do ASTRO
+
+A Etapa 05, integrada pelo PR #4, estabeleceu interface, simulação e observação do PipeWire. A 05.1 liga o transporte restrito e a telemetria ao aplicativo e valida, capacidade por capacidade, o escritor do sistema, ajustes nativos, recuperação e medição. Cada gate tem autorização e evidência próprias. O Equalizador permanece na Etapa 06.

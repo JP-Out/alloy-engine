@@ -1,5 +1,7 @@
 //! Passive USB/HID metadata. Only sysfs attributes and udev are read.
 
+mod a50_hid;
+mod a50_read;
 mod sysfs;
 
 #[cfg(test)]
@@ -16,6 +18,8 @@ use std::{
     thread::{self, JoinHandle},
 };
 
+use a50_read::{ReadTargets, Reader};
+use alloy_core::astro::AstroActivity;
 use alloy_core::{ConnectionState, DeviceSnapshot, DiscoveryState, inventory::Supervisor};
 use rustix::{
     event::{PollFd, PollFlags, Timespec, poll},
@@ -47,6 +51,7 @@ pub struct Worker {
     wake: UnixStream,
     thread: Option<JoinHandle<()>>,
     _audio: Option<audio::Observer>,
+    astro: Option<Reader>,
 }
 
 impl Worker {
@@ -59,13 +64,18 @@ impl Worker {
             ..Signal::default()
         });
         let targets = UsbTargets::default();
+        let astro = (cfg!(not(test))
+            && std::env::var("ALLOY_ASTRO_HID_READ").is_ok_and(|mode| mode == "read-only"))
+        .then(|| Reader::start(shared.clone()))
+        .flatten();
         let thread = {
             let signals = signals.clone();
             let shared = shared.clone();
             let targets = targets.clone();
+            let astro = astro.as_ref().map(|reader| reader.targets.clone());
             thread::Builder::new()
                 .name("alloy-udev".into())
-                .spawn(move || run(incoming, signals, shared, targets))
+                .spawn(move || run(incoming, signals, shared, targets, astro))
                 .ok()?
         };
         let audio = audio::Observer::start(shared, targets);
@@ -74,6 +84,7 @@ impl Worker {
             wake,
             thread: Some(thread),
             _audio: audio,
+            astro,
         })
     }
 
@@ -89,6 +100,12 @@ impl Worker {
     pub fn set_automatic(&self, automatic: bool) {
         if self.signals.automatic.swap(automatic, Ordering::AcqRel) != automatic {
             self.notify();
+        }
+    }
+
+    pub fn set_astro_activity(&self, activity: AstroActivity) {
+        if let Some(reader) = self.astro.as_ref() {
+            reader.targets.set_activity(activity);
         }
     }
 }
@@ -160,6 +177,7 @@ fn run(
     signals: Arc<Signal>,
     shared: Arc<Mutex<Published>>,
     targets: UsbTargets,
+    astro: Option<ReadTargets>,
 ) {
     let mut supervisor = Supervisor::new(uuid::Uuid::new_v4().simple().to_string());
     let mut socket = monitor().ok();
@@ -177,6 +195,9 @@ fn run(
         }
         supervisor.confirm_removals(&batch.invalidated);
         if continuity_lost || !batch.uncertain.is_empty() {
+            if let Some(astro) = &astro {
+                astro.clear();
+            }
             if continuity_lost {
                 supervisor.suspend();
                 continuity_lost = false;
@@ -197,16 +218,23 @@ fn run(
             Ok(scan) => {
                 let devices = supervisor.reconcile(scan, &batch.invalidated, accept_new);
                 let status = discovery_state(socket.is_some(), &devices);
+                let astro_devices = astro.as_ref().map(|_| devices.clone());
                 {
                     let mut state = shared.lock().unwrap();
                     state.update_astro_ports(&supervisor);
                     state.replace(status, devices);
+                }
+                if let (Some(astro), Some(devices)) = (&astro, astro_devices) {
+                    astro.replace(&scanner.astro_targets, &supervisor, &devices);
                 }
                 targets.replace(&supervisor);
                 initial = false;
                 batch.invalidated.clear();
             }
             Err(_) => {
+                if let Some(astro) = &astro {
+                    astro.clear();
+                }
                 supervisor.suspend();
                 shared
                     .lock()

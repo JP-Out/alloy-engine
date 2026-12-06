@@ -7,6 +7,7 @@ fn main() {
         "get_device_snapshot",
         "watch_astro",
         "unwatch_astro",
+        "set_astro_activity",
         "apply_astro",
         "get_session_services",
         "get_theme_preference",

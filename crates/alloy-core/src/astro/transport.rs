@@ -26,7 +26,7 @@ pub trait ReportIo {
     fn exchange(
         &mut self,
         expected: &Context,
-        report: &[u8; REPORT_SIZE],
+        request: Request,
         deadline: Instant,
     ) -> Result<[u8; REPORT_SIZE], OperationError>;
 
@@ -88,7 +88,7 @@ impl<T: ReportIo> HidSession<T> {
         if !gates.allows(request) {
             return Err(OperationError::NotAuthorized);
         }
-        let encoded = request.encode()?;
+        request.encode()?;
         self.queue.enqueue(request)?;
         let Some((ticket, queued)) = self.queue.start(start, READ_TIMEOUT)? else {
             self.close();
@@ -96,7 +96,7 @@ impl<T: ReportIo> HidSession<T> {
         };
         let result = self
             .io
-            .exchange(expected, &encoded, start + READ_TIMEOUT)
+            .exchange(expected, queued, start + READ_TIMEOUT)
             .and_then(|report| {
                 self.queue
                     .complete(now(), ticket, &report, REPORT_SIZE, |bytes| {
@@ -247,7 +247,7 @@ mod tests {
         fn exchange(
             &mut self,
             _: &Context,
-            _: &[u8; REPORT_SIZE],
+            _: Request,
             _: Instant,
         ) -> Result<[u8; REPORT_SIZE], OperationError> {
             self.sends.set(self.sends.get() + 1);
@@ -276,7 +276,7 @@ mod tests {
             fn exchange(
                 &mut self,
                 _: &Context,
-                report: &[u8; REPORT_SIZE],
+                request: Request,
                 _: Instant,
             ) -> Result<[u8; REPORT_SIZE], OperationError> {
                 let (command, payload) = self
@@ -284,7 +284,7 @@ mod tests {
                     .borrow_mut()
                     .pop_front()
                     .expect("comando não previsto");
-                assert_eq!(command, report[1]);
+                assert_eq!(command, request.encode()?[1]);
                 let mut response = [0; REPORT_SIZE];
                 response[..3].copy_from_slice(&[2, 2, u8::try_from(payload.len()).unwrap()]);
                 response[3..3 + payload.len()].copy_from_slice(&payload);

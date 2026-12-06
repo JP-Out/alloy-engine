@@ -96,3 +96,7 @@ Notion do projeto (referência interna) · Figma (referência interna)
 ### Demonstração do ASTRO A50
 
 Para abrir a demonstração com bateria baixa, use `ALLOY_SIMULATION_SCENARIO=present ALLOY_ASTRO_DEMO=low_battery npm run tauri dev`. A variável adicional só vale no inventário explicitamente simulado e aceita os cenários listados em [TESTING.md](TESTING.md#etapa-05--astro-a50-gen-4). No inventário padrão, o PipeWire é consultado em leitura e a interface mantém as operações físicas sem gate bloqueadas.
+
+### Leitura física do ASTRO A50
+
+A leitura de produção no Linux exige opt-in de lançamento por `ALLOY_ASTRO_HID_READ=read-only` e uma ACL na interface 06 validada e autorizada pelo responsável. Use a política temporária antes de considerar uma instalação persistente. O gate de escrita é independente. [Procedimento, revogação e evidências](TESTING.md#etapa-051--integração-física-do-astro)

@@ -47,6 +47,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         AstroAccess::decl(&config),
         AstroAudioRoute::decl(&config),
         AstroSnapshot::decl(&config),
+        AstroActivity::decl(&config),
         AstroIntent::decl(&config),
         AstroOperation::decl(&config),
         AstroOutcome::decl(&config),
