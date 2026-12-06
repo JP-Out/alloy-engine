@@ -154,7 +154,8 @@ impl Session {
         source: u32,
         serial: u64,
     ) -> Option<Self> {
-        if !demand.permit.load(Ordering::Acquire) {
+        let limit = demand.started + VALIDATION_LIMIT;
+        if !demand.permit.load(Ordering::Acquire) || Instant::now() >= limit {
             return None;
         }
         let stream = StreamRc::new(
@@ -168,6 +169,8 @@ impl Session {
                 "node.dont-move" => "true",
                 "node.dont-fallback" => "true",
                 "node.dont-reconnect" => "true",
+                "state.restore-props" => "false",
+                "state.restore-target" => "false",
                 "target.object" => serial.to_string(),
             },
         )
@@ -185,12 +188,22 @@ impl Session {
                         && (pod.is_some() || negotiated.get().is_some())
                     {
                         let mut audio = AudioInfoRaw::new();
-                        negotiated.set(Some(pod.is_some_and(|pod| {
+                        let compatible = pod.is_some_and(|pod| {
                             audio.parse(pod).is_ok()
                                 && audio.format() == AudioFormat::F32LE
                                 && audio.channels() == 1
                                 && audio.rate() == SAMPLE_RATE
-                        })));
+                        });
+                        if negotiated.replace(Some(compatible)) != Some(compatible) {
+                            eprintln!(
+                                "astro-meter: {}",
+                                if compatible {
+                                    "format-confirmed"
+                                } else {
+                                    "format-unavailable"
+                                }
+                            );
+                        }
                     }
                 }
             })
@@ -204,6 +217,7 @@ impl Session {
                         return;
                     };
                     if !permit.load(Ordering::Acquire)
+                        || Instant::now() >= limit
                         || !authorized.get()
                         || negotiated.get() != Some(true)
                     {
@@ -297,6 +311,7 @@ impl Session {
             if linked {
                 self.authorized_to_sample.set(true);
                 self.stream.set_active(true).ok()?;
+                eprintln!("astro-meter: exclusive-link-confirmed");
                 self.active = true;
                 self.last_buffer = now;
             } else {
@@ -330,10 +345,21 @@ impl Session {
         Some((now + WINDOW).min(limit))
     }
 
-    pub(super) fn finish(self) {
+    pub(super) fn exit_frame(&self, now: Instant) -> AstroMeterFrame {
+        if self.demand.permit.load(Ordering::Acquire)
+            && now < self.demand.started + VALIDATION_LIMIT
+        {
+            AstroMeterFrame::Unavailable
+        } else {
+            AstroMeterFrame::Stopped
+        }
+    }
+
+    pub(super) fn finish(self, frame: AstroMeterFrame) {
         let changes = self.demand.changes.clone();
         drop(self);
-        let _ = changes.send(AstroMeterFrame::Stopped);
+        eprintln!("astro-meter: stream-closed");
+        let _ = changes.send(frame);
     }
 }
 
@@ -366,6 +392,124 @@ fn pcm_peak(data: &[u8], offset: usize, size: usize) -> Option<f32> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    #[ignore = "Requer grafo PipeWire isolado composto apenas pela fonte virtual alloy-test-mic"]
+    fn isolated_virtual_meter_disconnects_after_revocation() {
+        use pw::types::ObjectType;
+        use tauri::ipc::InvokeResponseBody;
+        let runtime = std::path::PathBuf::from(std::env::var_os("PIPEWIRE_RUNTIME_DIR").unwrap());
+        assert!(runtime.starts_with("/tmp") && runtime.is_dir());
+        assert_eq!(
+            std::env::var("PIPEWIRE_REMOTE").as_deref(),
+            Ok("alloy-test")
+        );
+        let loop_ = pw::main_loop::MainLoopRc::new(None).unwrap();
+        let ctx = pw::context::ContextRc::new(&loop_, None).unwrap();
+        let core = ctx.connect_rc(None).unwrap();
+        let registry = core.get_registry_rc().unwrap();
+        let graph = Rc::new(RefCell::new(Graph::default()));
+        let fixture = Rc::new(Cell::new(None));
+        let _registry_listener = registry
+            .add_listener_local()
+            .global({
+                let graph = graph.clone();
+                let fixture = fixture.clone();
+                move |global| match global.type_ {
+                    ObjectType::Link => graph.borrow_mut().register_link(global.id, global.props),
+                    ObjectType::Node
+                        if global.props.is_some_and(|p| {
+                            p.get("node.name") == Some("alloy-test-mic")
+                                && p.get("media.class") == Some("Audio/Source/Virtual")
+                        }) =>
+                    {
+                        let serial: u64 = global
+                            .props
+                            .unwrap()
+                            .get("object.serial")
+                            .unwrap()
+                            .parse()
+                            .unwrap();
+                        fixture.set(Some((global.id, serial)));
+                    }
+                    _ => {}
+                }
+            })
+            .global_remove({
+                let graph = graph.clone();
+                move |id| graph.borrow_mut().remove(id)
+            })
+            .register();
+        let wait = loop_.loop_();
+        let ready = Instant::now() + Duration::from_secs(3);
+        let (source, serial) = loop {
+            assert!(Instant::now() < ready, "fonte virtual ausente");
+            wait.iterate(pw::loop_::Timeout::Finite(Duration::from_millis(10)));
+            if let Some(found) = fixture.get() {
+                break found;
+            }
+        };
+        graph.borrow_mut().add_virtual_test_source(source, 1);
+        assert!(!graph.borrow().has_links(source));
+        let frames = Arc::new(Mutex::new(Vec::new()));
+        let changes = Channel::new({
+            let frames = frames.clone();
+            move |payload| {
+                let InvokeResponseBody::Json(body) = payload else {
+                    panic!("recebido formato diferente do contrato")
+                };
+                frames
+                    .lock()
+                    .unwrap()
+                    .push(serde_json::from_str::<AstroMeterFrame>(&body).unwrap());
+                Ok(())
+            }
+        });
+        let permit = Arc::new(AtomicBool::new(true));
+        let demand = Demand {
+            target: Target {
+                id: DeviceId::from_verified_key("virtual-fixture").unwrap(),
+                generation: 1,
+                instance: 1,
+            },
+            changes,
+            permit: permit.clone(),
+            started: Instant::now(),
+        };
+        let mut session = Session::open(&core, graph.clone(), demand, source, serial).unwrap();
+        let deadline = Instant::now() + Duration::from_secs(4);
+        loop {
+            wait.iterate(pw::loop_::Timeout::Finite(Duration::from_millis(10)));
+            let now = Instant::now();
+            assert!(
+                now < deadline && session.advance(&graph.borrow(), now).is_some(),
+                "medidor encerrado antes de confirmar áudio virtual: state={:?}; link={:?}; format={:?}",
+                session.stream.state(),
+                graph
+                    .borrow()
+                    .capture_link(source, session.stream.node_id()),
+                session.negotiated.get()
+            );
+            if !frames.lock().unwrap().is_empty() {
+                break;
+            }
+        }
+        let captured = frames.lock().unwrap().len();
+        permit.store(false, Ordering::Release);
+        assert!(session.advance(&graph.borrow(), Instant::now()).is_none());
+        let ended = session.exit_frame(Instant::now());
+        session.finish(ended);
+        assert_eq!(frames.lock().unwrap().len(), captured + 1);
+        assert!(matches!(
+            frames.lock().unwrap().last(),
+            Some(AstroMeterFrame::Stopped)
+        ));
+        let deadline = Instant::now() + Duration::from_secs(2);
+        while graph.borrow().has_links(source) {
+            assert!(Instant::now() < deadline, "link virtual não liberado");
+            wait.iterate(pw::loop_::Timeout::Finite(Duration::from_millis(10)));
+        }
+    }
 
     #[test]
     fn peak_from_pcm_respects_chunk_bounds_and_ignores_non_finite_values() {

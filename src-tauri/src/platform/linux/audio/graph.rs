@@ -502,6 +502,28 @@ impl Graph {
             .as_reading(instance, observation.revision)
     }
 
+    #[cfg(test)]
+    pub(super) fn add_virtual_test_source(&mut self, id: u32, instance: u32) {
+        self.register_node(id);
+        let node = self.nodes.get_mut(&id).unwrap();
+        node.observation = Some(ObservedNode {
+            context: NodeContext {
+                generation: 1,
+                card: 0,
+                role: AudioRole::Microphone,
+                route: Some(0),
+                profile_device: Some(0),
+                active: true,
+            },
+            instance,
+            revision: 1,
+        });
+        node.levels = Some(Levels {
+            channels: Some(vec![1.0]),
+            muted: Some(false),
+        });
+    }
+
     pub(super) fn invalidate_level_instance(&mut self, id: u32, instance: u32) {
         if let Some(node) = self.nodes.get_mut(&id)
             && node

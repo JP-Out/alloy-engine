@@ -104,10 +104,22 @@ pub fn start_astro_meter(
     instance: u32,
     changes: Channel<alloy_core::astro::AstroMeterFrame>,
 ) -> bool {
-    matches!(window.is_visible(), Ok(true))
+    let visible = matches!(window.is_visible(), Ok(true))
         && matches!(window.is_minimized(), Ok(false))
-        && matches!(window.is_focused(), Ok(true))
-        && inventory.start_astro_meter(id, generation, instance, changes)
+        && matches!(window.is_focused(), Ok(true));
+    let accepted = visible && inventory.start_astro_meter(id, generation, instance, changes);
+    #[cfg(target_os = "linux")]
+    if std::env::var("ALLOY_ASTRO_METER").as_deref() == Ok("validation") {
+        eprintln!(
+            "astro-meter: {}",
+            match (visible, accepted) {
+                (_, true) => "demand-accepted",
+                (true, false) => "demand-rejected",
+                (false, false) => "window-not-active",
+            }
+        );
+    }
+    accepted
 }
 
 #[tauri::command]

@@ -25,7 +25,7 @@ use std::{
 
 use alloy_core::{
     ServiceStatus,
-    astro::audio::WriteError,
+    astro::{AstroMeterFrame, audio::WriteError},
     inventory::{AudioTarget, Supervisor},
 };
 use graph::{Graph, card, endpoint, levels, profile_index, route};
@@ -587,7 +587,7 @@ fn observe(
     }
     meter.stop();
     if let Some(capture) = capture {
-        capture.finish();
+        capture.finish(AstroMeterFrame::Stopped);
     }
     if let Some(write) = pending {
         write.finish(Err(WriteError::Unconfirmed));
@@ -607,10 +607,12 @@ fn service_capture(
     state: &AudioState,
 ) -> Option<Instant> {
     if let Some(session) = capture {
-        let until = session.advance(&graph.borrow(), Instant::now());
+        let now = Instant::now();
+        let until = session.advance(&graph.borrow(), now);
         if until.is_none() {
+            let frame = session.exit_frame(now);
             meter.stop();
-            capture.take().unwrap().finish();
+            capture.take().unwrap().finish(frame);
         }
         return until;
     }
@@ -642,11 +644,13 @@ fn service_capture(
             meter::Session::open(core, graph.clone(), demand, id, serial)
         });
     if capture.is_none() {
+        eprintln!("astro-meter: stream-unavailable");
         meter.stop();
-        let _ = changes.send(alloy_core::astro::AstroMeterFrame::Stopped);
+        let _ = changes.send(AstroMeterFrame::Unavailable);
         None
     } else {
-        let _ = changes.send(alloy_core::astro::AstroMeterFrame::Waiting);
+        eprintln!("astro-meter: stream-opened");
+        let _ = changes.send(AstroMeterFrame::Waiting);
         Some(Instant::now() + Duration::from_secs(2))
     }
 }

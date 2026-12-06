@@ -576,6 +576,7 @@ impl Published {
         self.snapshot.source == InventorySource::System
             && self.astro_revision == edit.revision
             && self.native_gates.permits_change(edit.change)
+            && edit.permits_process_mode()
             && self
                 .snapshot
                 .devices

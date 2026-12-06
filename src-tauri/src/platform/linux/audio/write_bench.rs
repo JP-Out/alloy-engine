@@ -51,13 +51,26 @@ fn find(inventory: &Inventory, role: AudioRole) -> Option<AudioTarget> {
 
 fn ready(inventory: &Inventory, role: AudioRole) -> AudioTarget {
     let deadline = Instant::now() + Duration::from_secs(7);
+    let mut stable = None::<(AudioTarget, Instant)>;
     loop {
         if let Some(target) = find(inventory, role) {
-            return target;
+            if let Some((expected, since)) = &stable
+                && target.id == expected.id
+                && target.generation == expected.generation
+                && target.observed == expected.observed
+            {
+                if since.elapsed() >= Duration::from_millis(200) {
+                    return target;
+                }
+            } else {
+                stable = Some((target, Instant::now()));
+            }
+        } else {
+            stable = None;
         }
         assert!(
             Instant::now() < deadline,
-            "rota verificada indisponível: {role:?}"
+            "rota verificada sem leitura estável: {role:?}"
         );
         thread::sleep(Duration::from_millis(40));
     }
@@ -67,9 +80,9 @@ fn reversible(
     inventory: &Inventory,
     sender: &Sender,
     before: AudioTarget,
+    peer: Option<AudioTarget>,
     change: Effect,
     restore: Effect,
-    other_unchanged: impl FnOnce() -> bool,
 ) {
     println!(
         "Estado inicial {:?}: ganhos {:?}, mute {}",
@@ -77,8 +90,9 @@ fn reversible(
     );
     let started = Instant::now();
     let changed = sender
-        .set(
+        .set_checked(
             before.clone(),
+            peer.clone(),
             change.clone(),
             started + Duration::from_millis(500),
             || true,
@@ -94,18 +108,17 @@ fn reversible(
         after.observed, changed,
         "alteração externa; restauração bloqueada"
     );
-    let other_unchanged = other_unchanged();
     let started = Instant::now();
     let recovered = sender
-        .set(after, restore, started + Duration::from_millis(500), || {
-            true
-        })
+        .set_checked(
+            after,
+            peer,
+            restore,
+            started + Duration::from_millis(500),
+            || true,
+        )
         .expect("restauração não confirmada; não repetir");
     assert!(change.confirmed(&before.observed, &changed));
-    assert!(
-        other_unchanged,
-        "rota não selecionada variou durante o ensaio"
-    );
     assert_eq!(recovered.instance, before.observed.instance);
     assert_eq!(recovered.muted, before.observed.muted);
     assert!(same_gains(&recovered.gains, &before.observed.gains));
@@ -156,9 +169,9 @@ fn authorized_astro_pipewire_outputs() {
             &inventory,
             &sender,
             before.clone(),
+            Some(untouched.clone()),
             lower_one_point(&before),
             Effect::Gains(before.observed.gains),
-            || find(&inventory, other).is_some_and(|route| route.observed == untouched.observed),
         );
         assert_eq!(
             find(&inventory, other).unwrap().observed,
@@ -183,9 +196,9 @@ fn authorized_astro_pipewire_microphone() {
         &inventory,
         &sender,
         source.clone(),
+        None,
         lower_one_point(&source),
         Effect::Gains(source.observed.gains),
-        || true,
     );
     let source = find(&inventory, AudioRole::Microphone).unwrap();
     assert_eq!(source.observed.muted, before_mute);
@@ -193,9 +206,9 @@ fn authorized_astro_pipewire_microphone() {
         &inventory,
         &sender,
         source,
+        None,
         Effect::MicMute(!before_mute),
         Effect::MicMute(before_mute),
-        || true,
     );
 }
 

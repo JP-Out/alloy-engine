@@ -252,7 +252,7 @@ export function useAstroMeter(
     const changes = new Channel<AstroMeterFrame>((next) => {
       if (active.current !== changes) return;
       setFrame(next);
-      if (next.state === "stopped") {
+      if (next.state === "stopped" || next.state === "unavailable") {
         active.current = null;
         changes.onmessage = () => {};
       }
@@ -280,7 +280,7 @@ export function useAstroMeter(
     if (active.current === changes) {
       changes.onmessage = () => {};
       active.current = null;
-      setFrame({ state: "stopped" });
+      setFrame({ state: "unavailable" });
     }
   }
 

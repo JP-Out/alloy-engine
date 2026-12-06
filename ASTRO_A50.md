@@ -269,3 +269,5 @@ A autorização já executada cobriu só o acesso temporário e uma rodada GET. 
 | Avisos de bateria e exceções individuais | Política e rearme testados com dados sintéticos. Unidade sem identidade persistente | Emissão e exceções para a unidade real bloqueadas |
 
 O estado de bancada não ativa uma capacidade no caminho normal. O modo simulado mantém a própria autoridade e não acessa as integrações físicas. [Como os ensaios foram executados](TESTING.md#etapa-051--integração-física-do-astro)
+
+Os modos de ensaio do desktop `validation-sidetone` e `validation-noise-gate` restringem a edição ao campo já verificado e aos valores confirmados para essa rodada. Cada modo exige o opt-in HID e a ACL aplicável. A liberação normal continua fechada enquanto a validação integrada não for concluída.

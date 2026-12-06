@@ -294,4 +294,21 @@ Com a interface 06 sob ACL temporária, a bancada nativa confirmou Sidetone **0/
 
 ### Medidor · Gate I
 
-O Chromium com IPC controlado mostrou que a medição exige ativação e aceita teclado. As seis combinações de tema e dimensão produziram uma única ativação e parada por execução, 14 de 20 segmentos a −20 dBFS e largura dentro da área útil. No ensaio autorizado com o release WebKitGTK e a fonte física ociosa, o vínculo exclusivo não foi confirmado. O teste terminou, removeu o processo temporário e verificou fonte padrão idêntica e zero links de captura no microfone. Nenhum nível real foi confirmado. O recurso permanece restrito ao opt-in de validação e indisponível no fluxo normal.
+O Chromium com IPC controlado mostrou que a medição exige ativação e aceita teclado. As seis combinações de tema e dimensão produziram uma única ativação e parada por execução, 14 de 20 segmentos a −20 dBFS e largura dentro da área útil. Dois ensaios autorizados no release WebKitGTK com a fonte física ociosa terminaram sem confirmar o vínculo exclusivo. O segundo confirmou demanda aceita, stream aberto e stream encerrado. Não houve confirmação de formato ou nível. Após cada encerramento o grafo tinha zero links de captura no microfone e a fonte padrão permanecia idêntica. O medidor permanece restrito ao opt-in de validação.
+
+O teste opt-in `isolated_virtual_meter_disconnects_after_revocation` passou no PipeWire nativo com uma fonte exclusivamente sintética. Ele confirma nível, revoga a demanda, recebe encerramento e observa a remoção do link. Para reproduzir, use runtime e barramento D-Bus descartáveis, servidor com nome `alloy-test`, fonte mono `alloy-test-mic` com `support.null-audio-sink` e classe `Audio/Source/Virtual`, e WirePlumber com perfil `policy`. Verifique que apenas a fonte sintética está presente antes de executar. [Perfis sem monitores de hardware](https://pipewire.pages.freedesktop.org/wireplumber/daemon/multi_instance.html)
+
+### Validação visual e desempenho
+
+As vistas Controles e Configurações foram capturadas no WebKitGTK/Hyprland em 1440×900, 1024×768 e 800×600, nos temas claro e escuro. Em modo real, essas capturas mostram áudio observacional e ausência de acesso HID. Em modo simulado, incluem os valores de demonstração. A 800×600, a rolagem mantém disponíveis os controles abaixo da dobra. Os registros visuais ficam fora do repositório.
+
+O release da Etapa 05.1 mediu 330,29 MiB de PSS na primeira série de Home real, ante 289,23 MiB no histórico da Etapa 05. A comparação pareada recompilou as duas versões com o mesmo comando Tauri e alternou os binários no mesmo host, com perfis novos e ausência de acesso HID. As duas Homes foram conferidas no WebKitGTK. Cada mediana agrega três arranques em 1024×680 no tema claro, com 11 amostras de 0,8 s após cinco segundos de estabilização.
+
+| Home real | CPU em um núcleo | RSS (MiB) | PSS (MiB) | Threads | Descritores | PSS do Alloy / WebKit da página / rede (MiB) |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| Etapa 05 recompilada | 0,12% | 633,69 | 332,19 | 106 | 114 | 111,01 / 189,54 / 31,60 |
+| Etapa 05.1 | 0,00% | 632,16 | 330,54 | 105 | 116 | 111,25 / 187,34 / 31,64 |
+
+A diferença de memória da primeira série em relação ao histórico não se repetiu na comparação pareada. O acréscimo de dois descritores está em acompanhamento junto aos canais de despertar do escritor e do medidor. Os ensaios sem ACL não medem o custo da telemetria ativa, da captura física ou de escritas confirmadas.
+
+Em uma série de 20 ciclos Controles ↔ Configurações por modo, com acessibilidade do WebKit habilitada para dirigir a navegação e o mesmo tamanho de janela, a PSS do modo real passou de 344,28 para 373,31 MiB e recuou a 364,24 MiB após 20 s. Os descritores foram 122 → 126 → 125. No modo simulado, a PSS foi 344,09 → 377,86 → 370,28 MiB e os descritores permaneceram em 100. O WebKit da página concentrou a maior parte da variação. Ao estabilizar a CPU foi 0,12% real e 0,00% em simulação na janela amostrada. A série é única por modo e sustenta acompanhamento, sem diagnóstico de vazamento.

@@ -73,7 +73,7 @@ impl Sender {
         self.set_checked(target, None, effect, deadline, permit)
     }
 
-    fn set_checked(
+    pub(super) fn set_checked(
         &self,
         target: AudioTarget,
         peer: Option<AudioTarget>,
@@ -268,6 +268,15 @@ impl Pending {
             return Some(Err(WriteError::Conflict));
         };
         if self.message.target.require_idle && graph.has_links(self.probe.node) {
+            return Some(Err(WriteError::Conflict));
+        }
+        if let Some(peer) = &self.message.peer
+            && (current(state, peer).as_ref() != Some(&peer.observed)
+                || (peer.require_idle
+                    && !graph.active_level_instances().any(|(id, instance)| {
+                        instance == peer.observed.instance && !graph.has_links(id)
+                    })))
+        {
             return Some(Err(WriteError::Conflict));
         }
         if let Some(fresh) = self.probe.received.borrow_mut().take() {

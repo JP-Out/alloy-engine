@@ -308,7 +308,7 @@ export function LevelMeter({
   const t = useText();
   const id = useId();
   const level = frame.state === "level" ? frame : null;
-  const active = frame.state !== "stopped";
+  const active = frame.state === "waiting" || frame.state === "level";
   const lit = level ? Math.ceil((level.dbfs + 60) / 3) : 0;
   return (
     <div className="astro-meter">
@@ -323,7 +323,13 @@ export function LevelMeter({
             {t(active ? "Parar medição" : "Ativar medição")}
           </button>
         ) : (
-          <span className="astro-caption">{t("Medição desativada")}</span>
+          <span className="astro-caption" role="status">
+            {t(
+              frame.state === "unavailable"
+                ? "Medição indisponível"
+                : "Medição desativada",
+            )}
+          </span>
         )}
       </div>
       {active && (
@@ -341,7 +347,11 @@ export function LevelMeter({
         aria-valuemin={level ? -60 : undefined}
         aria-valuemax={level ? 0 : undefined}
         aria-valuenow={level?.dbfs}
-        aria-valuetext={level ? `${level.dbfs.toFixed(1)} dBFS` : undefined}
+        aria-valuetext={
+          level
+            ? `${level.dbfs.toFixed(1)} dBFS${level.clipped ? ` · ${t("Pico em saturação")}` : ""}`
+            : undefined
+        }
       >
         {Array.from({ length: 20 }, (_, index) => (
           <span

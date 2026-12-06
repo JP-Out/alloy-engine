@@ -30,6 +30,7 @@ pub enum AstroMeterFrame {
     Waiting,
     Level { dbfs: f64, clipped: bool },
     Stopped,
+    Unavailable,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
