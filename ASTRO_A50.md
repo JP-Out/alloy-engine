@@ -236,3 +236,19 @@ A revisão anterior conferiu Básico, Avançado e Microfone nos dois temas a 144
 - [Dispositivo e parsing no Gen 4](https://github.com/onepushmain/astro-a50-linux/blob/main/app/js/device.js) e [comandos e domínios](https://github.com/onepushmain/astro-a50-linux/blob/main/app/js/protocol.js)
 - [Manual da variante PC/Xbox](https://www.logitech.com/content/dam/astro/en/support/qsg/a50-gen-4/astro-webqsg-a50-gen4-xb1-amr-rev003.pdf)
 - [PipeWire SPA Parameters](https://pipewire.pages.freedesktop.org/pipewire/group__spa__param.html) e [políticas de rota do WirePlumber](https://pipewire.pages.freedesktop.org/wireplumber/daemon/configuration/settings.html)
+
+## Etapa 05 · Desenvolvimento e liberação
+
+A entrega desta etapa delimita Controles e Configurações. Equalizador, biblioteca, slots, SAVE_VALUES, ganho interno do microfone e mixer Stream permanecem fora do escopo. A imagem segue a ilustração provisória autorizada do Alloy.
+
+| Capacidade | Evidência da Etapa 05 | Disponibilidade no aplicativo |
+| --- | --- | --- |
+| Identidade USB, porta atual e conexão da base | Catálogo e correspondência por fingerprint, com indicação sanitizada de porta | Real. A porta é informativa e só vale na conexão atual |
+| Firmware da base e estado do fone | GET do adaptador de bancada confirmou 40372.43 e fone desligado | Bancada autorizada. A janela normal permanece sem leitura HID |
+| Bateria, firmware do fone e valores nativos ativos/salvos | Contrato e parsing testados offline. O fone estava desligado no ensaio; as consultas dependentes foram suspensas | Demonstração, com atualidade e falhas explícitas. Pendente em modo real |
+| Ganhos Game/Chat/microfone e mute | Três objetos correlacionados pela API nativa PipeWire; dois canais por saída, um na fonte | Leitura observacional real. Escritas do sistema bloqueadas até os gates próprios |
+| Balanço e valores nativos modificáveis | Fórmula linear, intenções, confirmação simulada e restauração seletiva verificadas em fixtures | Edição simulada. Balanço segue Experimental; nenhuma escrita real liberada |
+| Captura para medidor e envio de notificação | Cálculo de pico e política de episódio verificados com entradas sintéticas | Medidor neutro. Captura e emissão permanecem bloqueadas |
+| Preferências e renomeação | Herança, revisão e persistência local pela migração 003 | Disponíveis para identidades de demonstração verificadas. Unidades reais sem identidade persistente não recebem exceções |
+
+A autorização já executada cobriu só o acesso temporário e uma rodada GET. A associação de áudio tem vida própria e mantém seus parâmetros de leitura quando o acesso HID está ausente. Sem evidência inicial que sustente uma associação, a interface orienta reabrir o Alloy depois de o áudio estar disponível, sem reiniciar o PipeWire ou o WirePlumber. [Autorizações e bancada](TESTING.md#etapa-05--astro-a50-gen-4)

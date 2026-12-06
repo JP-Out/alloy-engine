@@ -1,19 +1,32 @@
+pub mod astro;
 #[cfg(target_os = "linux")]
 pub mod catalog;
 
 use crate::{platform, simulation};
+use alloy_core::astro::{
+    AstroAudioRoute, AstroOperation, AstroOutcome, AstroResult, AstroSnapshot,
+};
 use alloy_core::{
     AudioEndpoint, DeviceId, DeviceModel, DeviceSnapshot, DiscoveryState, InventorySnapshot,
     InventorySource, ServiceStatus, SimulationScenario, inventory::system_snapshot,
 };
+use astro::{DemoAstro, DemoScenario, physical_snapshot};
 use std::sync::{Arc, Mutex};
 use tauri::ipc::Channel;
 
-#[derive(Debug, Default, Clone, PartialEq, Eq)]
+#[derive(Debug, Default, Clone, PartialEq)]
 pub struct AudioState {
     pub pipewire: Option<ServiceStatus>,
     pub wireplumber: Option<ServiceStatus>,
     pub endpoints: Vec<AudioEndpoint>,
+    pub levels: Vec<AudioReading>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct AudioReading {
+    pub id: DeviceId,
+    pub generation: u32,
+    pub route: AstroAudioRoute,
 }
 
 pub struct Inventory {
@@ -26,18 +39,77 @@ pub struct Published {
     snapshot: InventorySnapshot,
     listener: Option<(u32, Channel<InventorySnapshot>)>,
     audio: AudioState,
+    astro_revision: u32,
+    astro_ports: Vec<(DeviceId, u32, String)>,
+    demo: Option<DemoAstro>,
+    astro_listener: Option<(DeviceId, u32, Channel<Option<AstroSnapshot>>)>,
 }
 
 impl Inventory {
     pub fn new(mode: Option<SimulationScenario>, automatic: bool) -> Self {
-        let snapshot = match mode {
+        let fixture = mode
+            .and_then(|_| std::env::var("ALLOY_ASTRO_DEMO").ok())
+            .and_then(|value| DemoScenario::from_environment(&value))
+            .unwrap_or_default();
+        Self::with_demo(mode, automatic, fixture)
+    }
+
+    fn with_demo(mode: Option<SimulationScenario>, automatic: bool, fixture: DemoScenario) -> Self {
+        let mut snapshot = match mode {
             Some(scenario) => simulation::snapshot(scenario),
             None => system_snapshot(DiscoveryState::Initializing),
         };
+        let demo = mode.and_then(|scenario| {
+            let device = snapshot
+                .devices
+                .iter_mut()
+                .find(|d| d.model == DeviceModel::AstroA50Gen4PcXbox)?;
+            if fixture.disconnects_base() {
+                device.connection = alloy_core::ConnectionState::Disconnected;
+                device.hid_generation = None;
+            }
+            let demo = DemoAstro::new(device, scenario, fixture);
+            if let Some(capability) = device
+                .capabilities
+                .iter_mut()
+                .find(|c| c.id == alloy_core::CapabilityId::Battery)
+            {
+                capability.freshness = demo
+                    .snapshot
+                    .battery
+                    .map_or(alloy_core::ValueFreshness::Missing, |sample| {
+                        sample.freshness
+                    });
+                capability.value = demo
+                    .snapshot
+                    .battery
+                    .map(|sample| alloy_core::CapabilityValue::BatteryPercent(sample.percent));
+                capability.availability =
+                    if capability.freshness == alloy_core::ValueFreshness::Stale {
+                        alloy_core::Availability::Stale
+                    } else {
+                        demo.snapshot.hid_access.availability
+                    };
+                capability.can_read =
+                    demo.snapshot.battery.is_some() && demo.snapshot.hid_access.can_write;
+            }
+            device.headset = Some(match demo.snapshot.headset {
+                alloy_core::astro::HeadsetState::On | alloy_core::astro::HeadsetState::Docked => {
+                    alloy_core::ConnectionState::Connected
+                }
+                alloy_core::astro::HeadsetState::Off => alloy_core::ConnectionState::Disconnected,
+                alloy_core::astro::HeadsetState::Unknown => alloy_core::ConnectionState::Unknown,
+            });
+            Some(demo)
+        });
         let state = Arc::new(Mutex::new(Published {
             snapshot,
             listener: None,
             audio: AudioState::default(),
+            astro_revision: 1,
+            astro_ports: Vec::new(),
+            demo,
+            astro_listener: None,
         }));
         #[cfg(target_os = "linux")]
         let worker = mode
@@ -80,6 +152,52 @@ impl Inventory {
         let mut state = self.state.lock().unwrap();
         if state.listener.as_ref().is_some_and(|entry| entry.0 == id) {
             state.listener = None;
+        }
+    }
+
+    pub fn watch_astro(
+        &self,
+        id: DeviceId,
+        generation: u32,
+        listener: Channel<Option<AstroSnapshot>>,
+    ) -> Option<AstroSnapshot> {
+        let mut state = self.state.lock().unwrap();
+        let snapshot = state.astro_snapshot(&id, generation);
+        if snapshot.is_some() {
+            state.astro_listener = Some((id, generation, listener));
+        }
+        snapshot
+    }
+
+    pub fn unwatch_astro(&self, channel: u32) {
+        let mut state = self.state.lock().unwrap();
+        if state
+            .astro_listener
+            .as_ref()
+            .is_some_and(|entry| entry.2.id() == channel)
+        {
+            state.astro_listener = None;
+        }
+    }
+
+    pub fn apply_astro(&self, operation: AstroOperation) -> AstroResult {
+        let mut state = self.state.lock().unwrap();
+        let outcome = if state.snapshot.source == InventorySource::Simulation
+            && let Some(demo) = &mut state.demo
+        {
+            demo.apply(&operation)
+        } else {
+            AstroOutcome::Rejected
+        };
+        if outcome == AstroOutcome::Confirmed {
+            state.astro_changed();
+        }
+        AstroResult {
+            operation_id: operation.operation_id,
+            outcome,
+            snapshot: state
+                .astro_snapshot(&operation.id, operation.generation)
+                .filter(|snapshot| snapshot.generation == operation.generation),
         }
     }
 
@@ -146,7 +264,18 @@ impl Published {
             return;
         }
         self.snapshot.discovery = discovery;
+        let astro_changed = |devices: &[DeviceSnapshot]| {
+            devices
+                .iter()
+                .filter(|d| d.model == DeviceModel::AstroA50Gen4PcXbox)
+                .cloned()
+                .collect::<Vec<_>>()
+        };
+        let changed = astro_changed(&self.snapshot.devices) != astro_changed(&devices);
         self.snapshot.devices = devices;
+        if changed {
+            self.astro_changed();
+        }
         self.snapshot.revision = self
             .snapshot
             .revision
@@ -159,8 +288,78 @@ impl Published {
         }
     }
 
+    fn astro_snapshot(&self, id: &DeviceId, generation: u32) -> Option<AstroSnapshot> {
+        let device = self.snapshot.devices.iter().find(|device| {
+            device.id == *id
+                && device.model == DeviceModel::AstroA50Gen4PcXbox
+                && device.recognition == alloy_core::Recognition::Recognized
+        })?;
+        let mut next = if let Some(demo) = &self.demo {
+            demo.snapshot.clone()
+        } else {
+            physical_snapshot(device, &self.audio)
+        };
+        // A mounted page can observe a replacement of its context, but operation results
+        // never disclose or accept the replacement generation as the original target.
+        if next.generation != generation && next.source == InventorySource::Simulation {
+            return None;
+        }
+        if device.connection == alloy_core::ConnectionState::Connected
+            && next.source == InventorySource::System
+        {
+            next.usb_port = self
+                .astro_ports
+                .iter()
+                .find(|(key, generation, _)| *key == device.id && *generation == device.generation)
+                .map(|(_, _, port)| port.clone());
+        }
+        next.revision = self.astro_revision;
+        Some(next)
+    }
+
+    fn astro_changed(&mut self) {
+        self.astro_revision = self
+            .astro_revision
+            .checked_add(1)
+            .expect("revisão do ASTRO esgotada");
+        if let Some(demo) = &mut self.demo {
+            demo.snapshot.revision = self.astro_revision;
+        }
+        if let Some((id, generation, listener)) = &self.astro_listener
+            && listener.send(self.astro_snapshot(id, *generation)).is_err()
+        {
+            self.astro_listener = None;
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    pub fn update_astro_ports(&mut self, supervisor: &alloy_core::inventory::Supervisor) {
+        let next: Vec<_> = supervisor
+            .astro_sessions()
+            .into_iter()
+            .filter_map(|(path, target)| {
+                let port = std::path::Path::new(&path).file_name()?.to_str()?;
+                let (bus, location) = port.split_once('-')?;
+                if port.len() > 24
+                    || bus.parse::<u16>().is_err()
+                    || !location.split('.').all(|part| part.parse::<u16>().is_ok())
+                {
+                    return None;
+                }
+                Some((target.id, target.generation, port.to_owned()))
+            })
+            .collect();
+        if next != self.astro_ports {
+            self.astro_ports = next;
+            self.astro_changed();
+        }
+    }
+
     pub fn audio_update(&mut self, audio: AudioState) {
-        self.audio = audio;
+        if self.audio != audio {
+            self.audio = audio;
+            self.astro_changed();
+        }
     }
 }
 
@@ -183,6 +382,10 @@ mod tests {
             snapshot: system_snapshot(DiscoveryState::Unavailable),
             listener: None,
             audio: AudioState::default(),
+            astro_revision: 1,
+            astro_ports: Vec::new(),
+            demo: None,
+            astro_listener: None,
         };
         let real = Inventory {
             state: Arc::new(Mutex::new(published)),
@@ -228,6 +431,10 @@ mod tests {
             snapshot: system_snapshot(DiscoveryState::Initializing),
             listener: None,
             audio: audio(endpoint.clone()),
+            astro_revision: 1,
+            astro_ports: Vec::new(),
+            demo: None,
+            astro_listener: None,
         };
         published.replace(DiscoveryState::Available, devices);
         let inventory = Inventory {
@@ -361,6 +568,55 @@ mod tests {
         inventory.shutdown();
         inventory.shutdown();
     }
+    #[cfg(target_os = "linux")]
+    #[test]
+    #[ignore = "requer A50 e sessão PipeWire ativa; assinatura de metadados somente"]
+    fn passive_astro_node_props() {
+        use std::{
+            thread,
+            time::{Duration, Instant},
+        };
+        let inventory = Inventory::new(None, true);
+        let deadline = Instant::now() + Duration::from_secs(8);
+        loop {
+            let state = inventory.audio();
+            if state
+                .levels
+                .iter()
+                .filter(|entry| entry.route.channels.is_some() && entry.route.muted.is_some())
+                .count()
+                == 3
+            {
+                for entry in state.levels {
+                    println!(
+                        "nó {:?}: {} canais lineares, mute observado: {}",
+                        entry.route.role,
+                        entry.route.channels.as_ref().map_or(0, Vec::len),
+                        entry.route.muted.is_some()
+                    );
+                    assert!(!entry.route.access.can_write);
+                }
+                break;
+            }
+            assert!(
+                Instant::now() < deadline,
+                "leituras publicadas: {:?}",
+                state
+                    .levels
+                    .iter()
+                    .map(|e| (
+                        e.route.role,
+                        e.route.channels.is_some(),
+                        e.route.muted.is_some(),
+                        e.route.access.availability
+                    ))
+                    .collect::<Vec<_>>()
+            );
+            thread::sleep(Duration::from_millis(40));
+        }
+        inventory.shutdown();
+    }
+
     #[cfg(target_os = "linux")]
     #[test]
     #[ignore = "requer PIPEWIRE_REMOTE apontando para socket de teste inexistente"]

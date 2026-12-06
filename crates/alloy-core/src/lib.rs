@@ -1,3 +1,4 @@
+pub mod astro;
 pub mod inventory;
 pub mod operations;
 pub mod settings;

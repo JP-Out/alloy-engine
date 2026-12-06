@@ -45,3 +45,7 @@ Versões concretas e compatibilidade da stack; estrutura do repositório; biblio
 ## Definition of Done
 
 Cada entrega inclui código/revisão (quando houver), testes reproduzíveis, critérios de aceite, atualização dos documentos afetados e relatório de limitações. Para escrita física, referenciar evidência e gate por recurso. Para UI, conferir tela principal nos dois temas. Não declarar finalização de operação não executada.
+
+## ASTRO A50 · Etapa 05
+
+O plano histórico acima reúne a família A50 em uma fase. A Etapa 05 corrente entrega apenas Controles e Configurações, com simulação, leitura observacional PipeWire e integração HID progressiva. Escrita e captura são liberadas individualmente. O Equalizador, biblioteca, slots e persistência física ficam na etapa de equalização, sujeitos a validação própria. Consulte [ASTRO_A50.md](ASTRO_A50.md) e [TESTING.md](TESTING.md).

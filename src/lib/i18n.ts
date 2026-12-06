@@ -196,6 +196,95 @@ const english = {
   "Arraste os dispositivos ou use Alt + setas para reordenar.":
     "Drag devices or use Alt + arrow keys to reorder.",
   "Ordem atualizada.": "Order updated.",
+  "A alteração não foi aplicada.": "The change was not applied.",
+  "O estado mudou. Confira o valor atual e tente novamente.":
+    "The device changed. Review the current value and try again.",
+  "A alteração foi parcial. Verifique os valores atuais.":
+    "The change was partially applied. Check the current values.",
+  "Não foi possível confirmar a alteração.":
+    "The change could not be confirmed.",
+  "A leitura do dispositivo falhou.": "Could not read the device.",
+  "Sem permissão para acessar o dispositivo.":
+    "Permission to access the device is missing.",
+  "A identidade da conexão ainda não foi confirmada.":
+    "The connection identity is not confirmed.",
+  "A operação ainda aguarda validação.":
+    "This operation is awaiting validation.",
+  "Indisponível nesta sessão.": "Unavailable in this session.",
+  Equilíbrio: "Center",
+  "Ganho externo acima de 100%.": "External gain above 100%.",
+  "Nível de entrada": "Input level",
+  "Medição desativada": "Meter disabled",
+  "Não disponível": "Unavailable",
+  "Último valor": "Last reading",
+  Transmissão: "Streaming",
+  Noturno: "Night",
+  Casa: "Home",
+  Torneio: "Tournament",
+  "Noise Gate": "Noise Gate",
+  "Reduz a captação de ruídos entre as falas.":
+    "Reduces background noise when you are not speaking.",
+  "Ligado · Fora da base": "On · Undocked",
+  "Na base": "Docked",
+  Desligado: "Off",
+  Desconhecido: "Unknown",
+  Carregando: "Charging",
+  Descarregando: "Discharging",
+  "Sem indicação": "Not reported",
+  "Balanço Game/Chat": "Game/Chat balance",
+  Áudio: "Audio",
+  "Áudio do sistema": "System audio",
+  "Volume Game": "Game volume",
+  "Volume Chat": "Chat volume",
+  "Ajusta a saída Game no sistema. A roda física é independente.":
+    "Adjusts the Game output in the system. The physical wheel is independent.",
+  "Ajusta a saída Chat no sistema. A roda física é independente.":
+    "Adjusts the Chat output in the system. The physical wheel is independent.",
+  "Se as rotas não aparecerem, reabra o Alloy após o áudio estar disponível.":
+    "If the routes remain missing, reopen Alloy after audio is available.",
+  "Atenua uma saída do sistema preservando a referência da outra.":
+    "Attenuates one system output while preserving the other’s reference level.",
+  Centralizar: "Center balance",
+  "Balanço do sistema": "System balance",
+  Experimental: "Experimental",
+  "Balanço desativado após ajuste externo de volume.":
+    "Balance reset after an external volume change.",
+  Microfone: "Microphone",
+  "Entrada do sistema": "System input",
+  Sensibilidade: "Sensitivity",
+  "Ajusta o ganho da entrada no sistema operacional.":
+    "Adjusts input gain in the operating system.",
+  "Silenciar microfone": "Mute microphone",
+  "O braço do microfone pode silenciar o fone separadamente.":
+    "The microphone boom can mute the headset independently.",
+  "Ajustes do headset": "Headset adjustments",
+  "Retorno de voz": "Sidetone",
+  "Valor salvo": "Saved value",
+  "O modo ativo difere do modo salvo.":
+    "The active mode differs from the saved mode.",
+  "Conectada · Modo PC": "Connected · PC mode",
+  Identificação: "Identification",
+  "Firmware do headset": "Headset firmware",
+  "Firmware da base": "Base station firmware",
+  Conexão: "Connection",
+  "USB na base · Rádio no headset": "USB base station · Wireless headset",
+  "Porta USB": "USB port",
+  "ID USB": "USB ID",
+  "Número de série do headset": "Headset serial number",
+  Preferências: "Preferences",
+  "Volume dos alertas": "Alert volume",
+  "Ajusta os alertas nativos do headset.":
+    "Adjusts the headset’s built-in alerts.",
+  Carga: "Charge",
+  Carregamento: "Charging",
+  "Leitura da bateria": "Battery reading",
+  Disponível: "Available",
+  Base: "Base station",
+  Headset: "Headset",
+  "Notificações de bateria": "Battery notifications",
+  "Limiar individual": "Device threshold",
+  "O envio está suspenso pela preferência global.":
+    "Delivery is suspended by the global setting.",
 } as const;
 
 export type Text = keyof typeof english;

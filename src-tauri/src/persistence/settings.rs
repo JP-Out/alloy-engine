@@ -231,6 +231,33 @@ impl PreferenceStore {
         Ok(result)
     }
 
+    pub fn set_device_battery(
+        &mut self,
+        id: &DeviceId,
+        battery: alloy_core::settings::BatteryPreference,
+        revision: u32,
+    ) -> Result<SettingsSnapshot, CommandError> {
+        if let alloy_core::settings::BatteryPreference::Custom(value) = battery {
+            alloy_core::settings::valid_threshold(value)?;
+        }
+        let transaction = self
+            .0
+            .transaction_with_behavior(TransactionBehavior::Immediate)
+            .map_err(storage_error)?;
+        let global = check_revision(&transaction, revision)?;
+        prepare_device(&transaction, id)?;
+        transaction
+            .execute(
+                "UPDATE device_preferences SET battery_json = ?1 WHERE id = ?2",
+                (json!(battery).to_string(), id.as_str()),
+            )
+            .map_err(storage_error)?;
+        write_global(&transaction, &global, revision)?;
+        let result = snapshot(&transaction)?;
+        transaction.commit().map_err(storage_error)?;
+        Ok(result)
+    }
+
     pub fn record_route(
         &mut self,
         route: &SessionRoute,
@@ -564,6 +591,42 @@ mod tests {
             after_reset.devices[1].custom_name.as_deref(),
             Some("Áudio 🎧")
         );
+    }
+
+    #[test]
+    fn individual_battery_policy_uses_the_existing_revision_and_interchange() {
+        use alloy_core::settings::BatteryPreference;
+        let temp = tempfile::tempdir().unwrap();
+        let (astro, _) = fixtures();
+        {
+            let mut store = PreferenceStore::open(temp.path()).unwrap();
+            assert_eq!(
+                store
+                    .set_device_battery(&astro, BatteryPreference::Custom(26), 0)
+                    .unwrap_err()
+                    .code,
+                ErrorCode::InvalidValue
+            );
+            let updated = store
+                .set_device_battery(&astro, BatteryPreference::Custom(25), 0)
+                .unwrap();
+            assert_eq!(updated.devices[0].battery, BatteryPreference::Custom(25));
+            assert_eq!(
+                store
+                    .set_device_battery(&astro, BatteryPreference::Disabled, 0)
+                    .unwrap_err()
+                    .code,
+                ErrorCode::StaleRevision
+            );
+            let exported = store.export_settings(|_| true).unwrap().to_string();
+            assert!(exported.contains("\"threshold\":25"));
+            assert!(!exported.contains(astro.as_str()));
+        }
+        let reopened = PreferenceStore::open(temp.path())
+            .unwrap()
+            .settings()
+            .unwrap();
+        assert_eq!(reopened.devices[0].battery, BatteryPreference::Custom(25));
     }
 
     #[test]

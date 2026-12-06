@@ -27,6 +27,8 @@ struct Usb {
     interfaces: Vec<Interface>,
     descriptor: Option<[u8; 32]>,
     raw: Option<PathBuf>,
+    #[cfg(test)]
+    hid_path: Option<PathBuf>,
     config_count: usize,
     ambiguous_hid: bool,
 }
@@ -34,10 +36,14 @@ struct Usb {
 #[derive(Default)]
 pub(super) struct Scanner {
     witnesses: BTreeMap<String, UsbWitness>,
+    #[cfg(test)]
+    pub(super) astro_bench_targets: Vec<(PathBuf, PathBuf, PathBuf)>,
 }
 
 impl Scanner {
     pub(super) fn enumerate(&mut self) -> std::io::Result<Scan> {
+        #[cfg(test)]
+        self.astro_bench_targets.clear();
         let mut scan = udev::Enumerator::new()?;
         scan.match_subsystem("usb")?;
         let mut candidates = BTreeMap::new();
@@ -66,6 +72,8 @@ impl Scanner {
                             interfaces: Vec::new(),
                             descriptor: None,
                             raw: None,
+                            #[cfg(test)]
+                            hid_path: None,
                             config_count: 0,
                             ambiguous_hid: false,
                         },
@@ -150,6 +158,10 @@ impl Scanner {
                 device.ambiguous_hid = true;
             }
             device.descriptor = descriptor_hash(node.syspath());
+            #[cfg(test)]
+            {
+                device.hid_path = Some(node.syspath().to_owned());
+            }
             if let Ok(metadata) = node.syspath().metadata() {
                 device.hid_incarnation = Some(format!("{}:{}", metadata.dev(), metadata.ino()));
             }
@@ -199,6 +211,15 @@ impl Scanner {
                         self.witnesses.insert(key.clone(), witness);
                         token
                     });
+                #[cfg(test)]
+                if model == alloy_core::DeviceModel::AstroA50Gen4PcXbox
+                    && recognition == alloy_core::Recognition::Recognized
+                    && incarnation.is_some()
+                    && usb.hid_incarnation.is_some()
+                    && let (Some(hid), Some(raw)) = (usb.hid_path, usb.raw)
+                {
+                    self.astro_bench_targets.push((path, hid, raw));
+                }
                 Some(Observation {
                     key,
                     incarnation,
@@ -222,7 +243,7 @@ fn byte(node: &udev::Device, field: &str) -> Option<u8> {
     hex(node, field)?.try_into().ok()
 }
 
-fn descriptor_hash(hid: &Path) -> Option<[u8; 32]> {
+pub(super) fn descriptor_hash(hid: &Path) -> Option<[u8; 32]> {
     let file = File::open(hid.join("report_descriptor")).ok()?;
     let mut data = Vec::new();
     file.take(4097).read_to_end(&mut data).ok()?;

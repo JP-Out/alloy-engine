@@ -26,3 +26,8 @@
 - Verificações e limites da etapa em [TESTING.md](TESTING.md#integração-linux--etapa-04). Os controles de áudio e do headset dependem da Etapa 05 e de autorização própria.
 
 Comandos e resultados de validação em [README.md](README.md) e [TESTING.md](TESTING.md).
+
+## Etapa 05 · ASTRO A50 em implementação
+
+- Controles e Configurações ligados aos contratos ASTRO e a cenários de demonstração. O observador PipeWire publica ganho linear e mute dos três nós verificados com uma instância de áudio própria. Os controles reais de escrita e o medidor seguem bloqueados.
+- Os Gates A e B verificaram a regra temporária, o firmware da base e o estado do fone desligado. A regra foi removida e as ACLs foram comparadas com as originais. As leituras que exigem o fone ativo ficam pendentes de outro ensaio autorizado. O adaptador de bancada só é incluído em binários de teste. [Bancada e gates](TESTING.md#etapa-05--astro-a50-gen-4)

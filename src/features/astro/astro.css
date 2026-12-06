@@ -1,0 +1,400 @@
+.device-scroll.astro-scroll {
+  padding-inline: clamp(20px, 3.34vw, 48px);
+  padding-block-start: 24px;
+}
+
+.astro-page {
+  --astro-rail: color-mix(
+    in srgb,
+    var(--alloy-muted) 57%,
+    var(--alloy-surface)
+  );
+  --astro-value: var(--alloy-battery);
+  display: grid;
+  container-type: inline-size;
+  gap: 24px;
+  max-inline-size: 1280px;
+  margin-inline: auto;
+}
+
+.astro-heading,
+.astro-heading-status,
+.astro-row,
+.astro-label,
+.astro-battery {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.astro-heading,
+.astro-row {
+  justify-content: space-between;
+}
+
+.astro-heading {
+  flex-wrap: wrap;
+  gap: 12px 24px;
+}
+
+.astro-heading > div {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.astro-eyebrow {
+  color: var(--astro-value);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.astro-heading-status {
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.astro-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 20px;
+}
+
+.astro-column,
+.astro-card {
+  display: grid;
+  gap: 16px;
+  min-inline-size: 0;
+}
+
+.astro-card {
+  background: var(--alloy-surface);
+  border: 1px solid var(--alloy-outline);
+  border-radius: 12px;
+  padding: clamp(16px, 2vw, 24px);
+  font-size: 16px;
+  line-height: 22px;
+}
+
+.astro-card hr {
+  border-color: var(--alloy-outline);
+}
+
+.astro-caption,
+.astro-capability,
+.astro-feedback {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--alloy-muted);
+}
+
+.astro-device {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  gap: 3px;
+  text-align: center;
+  overflow-wrap: anywhere;
+  color: var(--alloy-muted);
+  padding-block-end: 24px;
+}
+
+.astro-device img {
+  object-fit: contain;
+  display: block;
+}
+
+.astro-device .device-local-name {
+  color: var(--alloy-text);
+  font-size: 22px;
+  line-height: 30px;
+  font-weight: 600;
+  max-inline-size: 100%;
+}
+
+.astro-details {
+  display: grid;
+  gap: 10px;
+  font-size: 15px;
+  line-height: 22px;
+}
+
+.astro-details dt {
+  color: var(--alloy-muted);
+}
+
+.astro-details dd {
+  overflow-wrap: anywhere;
+  text-align: end;
+}
+
+.astro-battery {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  font-size: 13px;
+  white-space: normal;
+}
+
+.astro-battery svg {
+  color: var(--astro-value);
+  flex: none;
+}
+
+.astro-slider {
+  display: grid;
+  gap: 5px;
+  min-inline-size: 0;
+}
+
+.astro-slider + .astro-slider {
+  margin-block-start: 8px;
+}
+
+.astro-value {
+  flex: none;
+  min-inline-size: 68px;
+  padding: 4px 9px;
+  border: 1px solid color-mix(in srgb, var(--alloy-muted) 40%, transparent);
+  border-radius: 6px;
+  font-weight: 600;
+  font-size: 17px;
+  line-height: 24px;
+  text-align: center;
+  background: var(--alloy-background);
+  color: var(--astro-value);
+  font-variant-numeric: tabular-nums;
+}
+
+.astro-slider-track {
+  display: grid;
+  align-items: center;
+  min-block-size: 34px;
+}
+
+.astro-slider-track > * {
+  grid-area: 1 / 1;
+}
+
+.astro-rail {
+  position: relative;
+  margin-inline: 8px;
+  height: 8px;
+  border-radius: 3px;
+  background: var(--astro-rail);
+}
+
+.astro-rail::after {
+  position: absolute;
+  inset: 11px 0 auto;
+  height: 4px;
+  background: repeating-linear-gradient(
+    to right,
+    var(--astro-rail) 0 1px,
+    transparent 1px 25%
+  );
+  border-inline-end: 1px solid var(--astro-rail);
+  content: "";
+}
+
+.astro-slider-track[data-family="balance"] .astro-rail {
+  height: 6px;
+}
+
+.astro-rail > span {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: var(--fill-start);
+  inline-size: var(--fill-width);
+  border-radius: inherit;
+  background: var(--alloy-accent);
+}
+
+.astro-slider-track input {
+  position: relative;
+  appearance: none;
+  inline-size: 100%;
+  block-size: 34px;
+  background: transparent;
+  cursor: pointer;
+  border-radius: 6px;
+}
+
+.astro-slider-track input:focus-visible {
+  outline: 2px solid var(--alloy-accent);
+  outline-offset: 2px;
+}
+
+.astro-slider-track input::-webkit-slider-thumb {
+  appearance: none;
+  width: 17px;
+  height: 21px;
+  border: 1px solid var(--alloy-background);
+  border-radius: 4px;
+  background:
+    linear-gradient(
+        90deg,
+        transparent 0 44%,
+        var(--alloy-background) 44% 56%,
+        transparent 56% 100%
+      )
+      no-repeat center / 100% 45%,
+    var(--alloy-accent);
+}
+
+.astro-slider-track input:hover:not(:disabled)::-webkit-slider-thumb {
+  filter: brightness(1.12);
+}
+
+.astro-slider-track input:active:not(:disabled)::-webkit-slider-thumb {
+  filter: brightness(0.87);
+}
+
+.astro-slider-track[data-value="false"] input::-webkit-slider-thumb {
+  opacity: 0;
+}
+
+.astro-slider-track input:disabled {
+  cursor: default;
+}
+
+.astro-scale {
+  display: flex;
+  justify-content: space-between;
+  color: var(--alloy-muted);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.astro-badge {
+  padding: 3px 10px;
+  border-radius: 6px;
+  background: var(--alloy-selected);
+  color: var(--astro-value);
+}
+
+.astro-meter {
+  display: grid;
+  gap: 6px;
+}
+
+.astro-level {
+  display: grid;
+  grid-template-columns: repeat(20, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.astro-level span {
+  background: var(--astro-rail);
+  block-size: 8px;
+  border-radius: 2px;
+}
+
+.astro-help {
+  position: relative;
+  display: inline-flex;
+  color: var(--alloy-muted);
+  flex: none;
+}
+
+.astro-help button {
+  display: grid;
+  place-items: center;
+  width: 27px;
+  height: 27px;
+  border-radius: 4px;
+}
+
+.astro-help button:focus-visible {
+  outline: 2px solid var(--alloy-accent);
+}
+
+.astro-help [role="tooltip"] {
+  position: absolute;
+  z-index: 4;
+  inset: 100% auto auto 0;
+  inline-size: max-content;
+  max-inline-size: min(220px, 48vw);
+  padding: 8px 10px;
+  border: 1px solid var(--alloy-outline);
+  border-radius: 6px;
+  color: var(--alloy-text);
+  background: var(--alloy-background);
+  font-size: 13px;
+  line-height: 18px;
+  visibility: hidden;
+}
+
+.astro-help:is(:hover, :focus-within) [data-dismissed="false"] {
+  visibility: visible;
+}
+
+.astro-choice,
+.astro-gate {
+  background: var(--alloy-background);
+  border: 1px solid var(--alloy-outline);
+  border-radius: 8px;
+}
+
+.astro-choice {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 40px;
+  padding-inline: 12px;
+  flex: none;
+  font-size: 14px;
+}
+
+.astro-gate {
+  z-index: 20;
+  padding: 4px;
+  color: var(--alloy-text);
+}
+
+.astro-gate button {
+  display: grid;
+  grid-template-columns: 18px 1fr 16px;
+  align-items: center;
+  gap: 8px;
+  border-radius: 6px;
+  width: 100%;
+  min-block-size: 40px;
+  padding-inline: 10px;
+  text-align: start;
+}
+
+.astro-gate button[aria-selected="true"] {
+  background: var(--alloy-selected);
+}
+
+@container (max-width: 624px) {
+  .astro-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .astro-row {
+    flex-wrap: wrap;
+  }
+}
+
+@container (max-width: 340px) {
+  .astro-card {
+    position: relative;
+  }
+  .astro-help {
+    position: static;
+  }
+  .astro-help [role="tooltip"] {
+    inset: auto 16px auto;
+    inline-size: auto;
+    max-inline-size: none;
+    transform: translateY(24px);
+  }
+  .astro-details .astro-row {
+    display: grid;
+    gap: 3px;
+  }
+  .astro-details dd {
+    text-align: start;
+  }
+}

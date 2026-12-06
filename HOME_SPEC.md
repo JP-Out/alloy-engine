@@ -41,3 +41,5 @@ O cabeçalho e as regras de grade/lista da Home são compartilhados. A busca man
 
 
 Após perda de continuidade, um card conhecido cuja presença não pôde ser revalidada exibe **Conexão desconhecida** e a Home oferece busca manual. O filtro de desconectados continua restrito a remoções confirmadas. A recuperação automática de conexões já conhecidas respeita a preferência de não incluir candidatos novos.
+
+A Home encaminha o A50 identificado para Controles na Etapa 05. A bateria da demonstração segue o cenário do headset. No inventário real, a presença da base e a leitura dos nós de áudio não comprovam bateria ou conexão do fone. A Home só apresenta percentual atual quando o snapshot confirma a validade da amostra.

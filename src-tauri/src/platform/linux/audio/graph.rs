@@ -1,9 +1,16 @@
 use std::{
     collections::{BTreeMap, BTreeSet},
     path::PathBuf,
+    sync::atomic::{AtomicU32, Ordering},
 };
 
-use alloy_core::{AudioEndpoint, AudioRole, DeviceId, ServiceStatus};
+use alloy_core::{
+    AudioEndpoint, AudioRole, Availability, DeviceId, ServiceStatus,
+    astro::{
+        AstroAccess, AstroAudioRoute,
+        audio::{peak, valid_channels},
+    },
+};
 use pipewire::spa::{
     pod::Pod,
     sys,
@@ -12,7 +19,7 @@ use pipewire::spa::{
 
 use super::Connections;
 use crate::{
-    inventory::AudioState,
+    inventory::{AudioReading, AudioState},
     platform::linux::sysfs::{DirectoryWitness, UsbWitness},
 };
 
@@ -28,6 +35,7 @@ pub(super) struct Graph {
     route_subscriptions: BTreeSet<u32>,
     registry_had_removal: bool,
     pub(super) routes: BTreeMap<(u32, u32), Route>,
+    level_queries: BTreeSet<u32>,
 }
 
 #[derive(Clone)]
@@ -46,6 +54,7 @@ pub(super) struct Endpoint {
 
 #[derive(Clone, Copy)]
 pub(super) struct Route {
+    index: Option<u32>,
     profile_device: u32,
     input: bool,
     availability: ServiceStatus,
@@ -68,6 +77,9 @@ pub(super) fn route(pod: &Pod) -> Option<Route> {
             _ => ServiceStatus::Unknown,
         });
     Some(Route {
+        index: field(sys::SPA_PARAM_ROUTE_index)
+            .and_then(|value| value.get_int().ok())
+            .and_then(|value| value.try_into().ok()),
         profile_device: field(sys::SPA_PARAM_ROUTE_device)?
             .get_int()
             .ok()?
@@ -82,6 +94,77 @@ struct Node {
     registered_with: u64,
     endpoint: Option<Endpoint>,
     binding: NodeBinding,
+    levels: Option<Levels>,
+    observation: Option<ObservedNode>,
+}
+
+#[derive(Clone, Default, PartialEq)]
+pub(super) struct Levels {
+    channels: Option<Vec<f64>>,
+    muted: Option<bool>,
+}
+
+pub(super) fn levels(pod: &Pod) -> Option<Levels> {
+    let object = pod.as_object().ok()?;
+    let channels = object
+        .find_prop(Id(sys::SPA_PROP_channelVolumes))
+        .and_then(|field| linear_channels(field.value()));
+    let muted = object
+        .find_prop(Id(sys::SPA_PROP_mute))
+        .and_then(|field| field.value().get_bool().ok());
+    (channels.is_some() || muted.is_some()).then_some(Levels { channels, muted })
+}
+
+fn linear_channels(pod: &Pod) -> Option<Vec<f64>> {
+    // as_bytes() omits external eight-byte padding. A mono pod has a four-byte
+    // tail, so feeding it to a deserializer for padded POD streams loses the value.
+    let raw = pod.as_bytes();
+    let array_type = u32::from_ne_bytes(raw.get(4..8)?.try_into().ok()?);
+    let value_size = u32::from_ne_bytes(raw.get(8..12)?.try_into().ok()?);
+    let value_type = u32::from_ne_bytes(raw.get(12..16)?.try_into().ok()?);
+    let payload = raw.get(16..)?;
+    if array_type != sys::SPA_TYPE_Array
+        || value_type != sys::SPA_TYPE_Float
+        || value_size != 4
+        || !(4..=256).contains(&payload.len())
+        || !payload.len().is_multiple_of(4)
+    {
+        return None;
+    }
+    let values: Vec<f64> = payload
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|bytes| f64::from(f32::from_ne_bytes(*bytes)))
+        .collect();
+    valid_channels(&values).then_some(values)
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct NodeContext {
+    generation: u32,
+    card: u32,
+    role: AudioRole,
+    route: Option<u32>,
+    profile_device: Option<u32>,
+    active: bool,
+}
+
+struct ObservedNode {
+    context: NodeContext,
+    instance: u32,
+    revision: u32,
+}
+
+static AUDIO_INSTANCE: AtomicU32 = AtomicU32::new(0);
+
+fn next_instance() -> u32 {
+    AUDIO_INSTANCE
+        .try_update(Ordering::Relaxed, Ordering::Relaxed, |previous| {
+            previous.checked_add(1)
+        })
+        .expect("identidades de áudio esgotadas")
+        + 1
 }
 
 enum NodeBinding {
@@ -232,6 +315,8 @@ impl Graph {
             registered_with: self.instance,
             endpoint: None,
             binding: NodeBinding::Unobserved,
+            levels: None,
+            observation: None,
         });
     }
 
@@ -281,6 +366,38 @@ impl Graph {
             _ => {}
         }
         node.endpoint = (!matches!(node.binding, NodeBinding::Retired)).then_some(endpoint);
+    }
+
+    pub(super) fn update_levels(&mut self, id: u32, levels: Option<Levels>) {
+        let Some(node) = self.nodes.get_mut(&id) else {
+            return;
+        };
+        if let Some(observation) = &mut node.observation
+            && observation.context.active
+            && node.levels != levels
+        {
+            observation.revision = observation
+                .revision
+                .checked_add(1)
+                .expect("revisão de nó de áudio esgotada");
+            node.levels = levels;
+        }
+    }
+
+    pub(super) fn take_level_queries(&mut self) -> BTreeSet<u32> {
+        std::mem::take(&mut self.level_queries)
+    }
+
+    pub(super) fn profile_changed(&mut self, card: u32) {
+        self.routes.retain(|&(id, _), _| id != card);
+        for node in self
+            .nodes
+            .values_mut()
+            .filter(|node| node.endpoint.is_some_and(|endpoint| endpoint.card == card))
+        {
+            node.observation = None;
+            node.levels = None;
+        }
     }
 
     pub(super) fn can_observe_routes(&self, id: u32) -> bool {
@@ -383,13 +500,18 @@ impl Graph {
             }
         }
         let mut endpoints = Vec::new();
-        for (device, generation) in confirmed.values() {
+        let mut desired = BTreeMap::new();
+        let owners: BTreeMap<_, _> = confirmed
+            .values()
+            .map(|(id, generation)| (id.as_str(), (id, generation)))
+            .collect();
+        for (device, generation) in owners.into_values() {
             for role in [
                 AudioRole::GamePlayback,
                 AudioRole::ChatPlayback,
                 AudioRole::Microphone,
             ] {
-                let mut matches = self.nodes.values().filter_map(|node| {
+                let mut matches = self.nodes.iter().filter_map(|(&id, node)| {
                     let NodeBinding::Bound { card, instance } = node.binding else {
                         return None;
                     };
@@ -404,9 +526,11 @@ impl Graph {
                             .get(&card)
                             .is_some_and(|(id, current)| id == device && current == generation)
                         && endpoint.role == role)
-                        .then_some(endpoint)
+                        .then_some((id, endpoint))
                 });
-                let Some(node) = matches.next() else { continue };
+                let Some((node_id, node)) = matches.next() else {
+                    continue;
+                };
                 if matches.next().is_some()
                     || endpoints.iter().any(|endpoint: &AudioEndpoint| {
                         endpoint.id == *device && endpoint.role == role
@@ -421,6 +545,22 @@ impl Graph {
                         .then_some(route)
                 });
                 let active = routes.next().filter(|_| routes.next().is_none());
+                desired.insert(
+                    node_id,
+                    (
+                        device.clone(),
+                        NodeContext {
+                            generation: *generation,
+                            card: node.card,
+                            role,
+                            route: active.and_then(|route| route.index),
+                            profile_device: node.profile_device,
+                            active: active.is_some_and(|route| {
+                                route.availability != ServiceStatus::Unavailable
+                            }),
+                        },
+                    ),
+                );
                 endpoints.push(AudioEndpoint {
                     id: device.clone(),
                     generation: *generation,
@@ -431,6 +571,52 @@ impl Graph {
                 });
             }
         }
+        let mut levels = Vec::new();
+        for (&id, node) in &mut self.nodes {
+            let Some((device, context)) = desired.remove(&id) else {
+                node.observation = None;
+                node.levels = None;
+                continue;
+            };
+            if !node
+                .observation
+                .as_ref()
+                .is_some_and(|observation| observation.context == context)
+            {
+                node.observation = Some(ObservedNode {
+                    context,
+                    instance: next_instance(),
+                    revision: 1,
+                });
+                node.levels = None;
+                if context.active {
+                    self.level_queries.insert(id);
+                }
+            }
+            let Some(observation) = &node.observation else {
+                continue;
+            };
+            let params = node.levels.as_ref();
+            levels.push(AudioReading {
+                id: device,
+                generation: context.generation,
+                route: AstroAudioRoute {
+                    role: context.role,
+                    instance: observation.instance,
+                    revision: observation.revision,
+                    channels: params.and_then(|p| p.channels.clone()),
+                    reference_percent: params
+                        .and_then(|p| p.channels.as_deref())
+                        .map(|values| peak(values) * 100.0),
+                    muted: params.and_then(|p| p.muted),
+                    access: AstroAccess::unavailable(if params.is_some() {
+                        Availability::Available
+                    } else {
+                        Availability::TemporarilyUnavailable
+                    }),
+                },
+            });
+        }
         AudioState {
             pipewire: Some(ServiceStatus::Available),
             wireplumber: Some(if self.clients.values().any(|&seen| seen) {
@@ -439,6 +625,7 @@ impl Graph {
                 ServiceStatus::Unknown
             }),
             endpoints,
+            levels,
         }
     }
 }
@@ -668,6 +855,7 @@ mod tests {
             graph.routes.insert(
                 (10, index),
                 Route {
+                    index: Some(index),
                     profile_device: index,
                     input,
                     availability: ServiceStatus::Unknown,
@@ -688,6 +876,78 @@ mod tests {
                 access,
             }],
         }
+    }
+
+    #[test]
+    fn mono_and_stereo_channel_arrays_do_not_require_padding_in_the_pod_slice() {
+        use pipewire::spa::pod::{Value, ValueArray, serialize::PodSerializer};
+        use std::io::Cursor;
+        for (input, output) in [
+            (vec![1.0_f32], Some(vec![1.0])),
+            (vec![1.25_f32, 0.0], Some(vec![1.25, 0.0])),
+            (vec![-1.0_f32], None),
+            (vec![f32::NAN], None),
+        ] {
+            let (data, _) = PodSerializer::serialize(
+                Cursor::new(Vec::new()),
+                &Value::ValueArray(ValueArray::Float(input)),
+            )
+            .unwrap();
+            let padding_safe = data.into_inner();
+            assert_eq!(
+                linear_channels(Pod::from_bytes(&padding_safe).unwrap()),
+                output
+            );
+        }
+    }
+
+    #[test]
+    fn levels_are_scoped_to_the_verified_node_and_profile_instance() {
+        let root = test_directories();
+        let mut graph = Graph::default();
+        register(&mut graph, root.path(), "usb-a");
+        let resolve = |_: &Card| witness(root.path(), "usb-a");
+        let targets = targets_for("usb-a");
+        let initial = graph.snapshot(&targets, resolve);
+        let initial = &initial.levels[0].route;
+        assert_eq!(initial.channels, None);
+        assert_eq!(graph.take_level_queries(), BTreeSet::from([11, 12, 13]));
+        graph.update_levels(
+            11,
+            Some(Levels {
+                channels: Some(vec![1.20, 0.90]),
+                muted: Some(false),
+            }),
+        );
+        let observed = graph.snapshot(&targets, resolve);
+        let observed = &observed.levels[0].route;
+        assert_eq!(observed.instance, initial.instance);
+        assert!(observed.revision > initial.revision);
+        assert_eq!(observed.reference_percent, Some(120.0));
+        assert_eq!(observed.muted, Some(false));
+        assert!(!observed.access.can_write);
+        assert!(graph.take_level_queries().is_empty());
+
+        graph.profile_changed(10);
+        graph.update_levels(
+            11,
+            Some(Levels {
+                channels: Some(vec![1.20, 0.90]),
+                muted: Some(false),
+            }),
+        );
+        let changed = graph.snapshot(&targets, resolve);
+        let changed = &changed.levels[0].route;
+        assert_ne!(changed.instance, initial.instance);
+        assert_eq!(changed.channels, None);
+        assert_eq!(changed.muted, None);
+
+        graph.remove(11);
+        graph.register_node(11);
+        graph.update_node(11, Some(game_node()));
+        let replacement = graph.snapshot(&targets, resolve);
+        assert_ne!(replacement.levels[0].route.instance, changed.instance);
+        assert_eq!(replacement.levels[0].route.channels, None);
     }
 
     #[test]
@@ -919,6 +1179,7 @@ mod tests {
         graph.routes.insert(
             (10, 0),
             Route {
+                index: Some(0),
                 profile_device: 4,
                 input: false,
                 availability: ServiceStatus::Available,

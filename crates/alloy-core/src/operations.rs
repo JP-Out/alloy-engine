@@ -20,6 +20,8 @@ pub enum OperationError {
     Timeout,
     Malformed,
     Partial,
+    NotAuthorized,
+    PermissionDenied,
 }
 
 struct InFlight {

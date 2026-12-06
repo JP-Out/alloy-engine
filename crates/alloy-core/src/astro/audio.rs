@@ -1,0 +1,407 @@
+//! Linear gain and verified transactions shared by the simulator and future gated writers.
+
+use std::time::{Duration, Instant};
+
+pub const COALESCE_INTERVAL: Duration = Duration::from_millis(50);
+pub const BALANCE_BUDGET: Duration = Duration::from_millis(500);
+pub const CONFIRMATION_TOLERANCE: f64 = 0.002;
+
+pub fn valid_channels(channels: &[f64]) -> bool {
+    (1..=64).contains(&channels.len())
+        && channels
+            .iter()
+            .all(|value| value.is_finite() && *value >= 0.0)
+}
+
+pub fn peak(channels: &[f64]) -> f64 {
+    channels.iter().copied().fold(0.0, f64::max)
+}
+
+pub fn same_gains(left: &[f64], right: &[f64]) -> bool {
+    left.len() == right.len()
+        && left
+            .iter()
+            .zip(right)
+            .all(|(left, right)| (left - right).abs() <= CONFIRMATION_TOLERANCE)
+}
+
+pub fn resize_channels(
+    channels: &[f64],
+    previous: Option<&[f64]>,
+    percent: u8,
+) -> Option<Vec<f64>> {
+    if percent > 100 || !valid_channels(channels) {
+        return None;
+    }
+    let requested = f64::from(percent) / 100.0;
+    let ratios = if peak(channels) > 0.0 {
+        Some(channels)
+    } else {
+        previous.filter(|values| {
+            values.len() == channels.len() && valid_channels(values) && peak(values) > 0.0
+        })
+    };
+    Some(match ratios {
+        None => vec![requested; channels.len()],
+        Some(values) => {
+            let maximum = peak(values);
+            values
+                .iter()
+                .map(|value| (value / maximum) * requested)
+                .collect()
+        }
+    })
+}
+
+pub fn mix_gains(game: &[f64], chat: &[f64], position: i16) -> Option<[Vec<f64>; 2]> {
+    if !(-100..=100).contains(&position) || !valid_channels(game) || !valid_channels(chat) {
+        return None;
+    }
+    let t = f64::from(position) / 100.0;
+    Some([
+        game.iter().map(|gain| gain * (1.0 - t.max(0.0))).collect(),
+        chat.iter()
+            .map(|gain| gain * (1.0 - (-t).max(0.0)))
+            .collect(),
+    ])
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct RouteReading {
+    pub instance: u32,
+    pub revision: u32,
+    pub gains: Vec<f64>,
+    pub muted: bool,
+}
+
+impl RouteReading {
+    fn unchanged_from(&self, old: &Self) -> bool {
+        self == old
+    }
+
+    fn valid(&self) -> bool {
+        valid_channels(&self.gains)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PairRoute {
+    Game,
+    Chat,
+}
+
+impl PairRoute {
+    const ALL: [Self; 2] = [Self::Game, Self::Chat];
+    fn index(self) -> usize {
+        match self {
+            Self::Game => 0,
+            Self::Chat => 1,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WriteError {
+    Unavailable,
+    Conflict,
+    Timeout,
+    Unconfirmed,
+}
+
+pub trait PairWriter {
+    fn read_pair(&mut self, deadline: Instant) -> Result<[RouteReading; 2], WriteError>;
+
+    /// Revalidate both endpoints in the writer's own context immediately before sending.
+    /// Return the affected route after a correlated event or readback. An ACK is not a reading.
+    fn write_gain(
+        &mut self,
+        route: PairRoute,
+        expected: &[RouteReading; 2],
+        gains: &[f64],
+        deadline: Instant,
+    ) -> Result<RouteReading, WriteError>;
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum PairOutcome {
+    Confirmed([RouteReading; 2]),
+    Restored([RouteReading; 2]),
+    Partial(Option<[RouteReading; 2]>),
+    Conflict,
+}
+
+pub fn apply_pair(
+    writer: &mut impl PairWriter,
+    original: &[RouteReading; 2],
+    targets: &[Vec<f64>; 2],
+    now: Instant,
+) -> PairOutcome {
+    let deadline = now + BALANCE_BUDGET;
+    if original[0].instance == original[1].instance
+        || original
+            .iter()
+            .zip(targets)
+            .any(|(old, new)| !old.valid() || !valid_channels(new) || old.gains.len() != new.len())
+        || !writer
+            .read_pair(deadline)
+            .is_ok_and(|current| current == *original)
+    {
+        return PairOutcome::Conflict;
+    }
+
+    let mut expected = original.clone();
+    let mut changed = [false; 2];
+    for route in PairRoute::ALL {
+        let index = route.index();
+        if same_gains(&expected[index].gains, &targets[index]) {
+            continue;
+        }
+        match writer.write_gain(route, &expected, &targets[index], deadline) {
+            Ok(confirmed)
+                if confirmed.valid()
+                    && confirmed.instance == expected[index].instance
+                    && confirmed.revision != expected[index].revision
+                    && confirmed.muted == expected[index].muted
+                    && same_gains(&confirmed.gains, &targets[index]) =>
+            {
+                expected[index] = confirmed;
+                changed[index] = true;
+            }
+            _ => return rollback_pair(writer, original, &expected, changed, deadline),
+        }
+    }
+    match writer.read_pair(deadline) {
+        Ok(current) if current == expected => PairOutcome::Confirmed(current),
+        Ok(current) => PairOutcome::Partial(Some(current)),
+        Err(_) => PairOutcome::Partial(None),
+    }
+}
+
+fn rollback_pair(
+    writer: &mut impl PairWriter,
+    original: &[RouteReading; 2],
+    expected: &[RouteReading; 2],
+    changed: [bool; 2],
+    deadline: Instant,
+) -> PairOutcome {
+    let Ok(mut current) = writer.read_pair(deadline) else {
+        return PairOutcome::Partial(None);
+    };
+    // Any revision change, mute change or endpoint replacement makes ownership inconclusive.
+    if current
+        .iter()
+        .zip(expected)
+        .any(|(live, known)| !live.unchanged_from(known))
+    {
+        return PairOutcome::Partial(Some(current));
+    }
+    for route in PairRoute::ALL {
+        let index = route.index();
+        if !changed[index] {
+            continue;
+        }
+        let Ok(restored) = writer.write_gain(route, &current, &original[index].gains, deadline)
+        else {
+            return PairOutcome::Partial(writer.read_pair(deadline).ok());
+        };
+        if restored.instance != original[index].instance
+            || restored.revision == current[index].revision
+            || restored.muted != original[index].muted
+            || !same_gains(&restored.gains, &original[index].gains)
+        {
+            return PairOutcome::Partial(writer.read_pair(deadline).ok());
+        }
+        current[index] = restored;
+    }
+    match writer.read_pair(deadline) {
+        Ok(actual) if actual == current => PairOutcome::Restored(actual),
+        result => PairOutcome::Partial(result.ok()),
+    }
+}
+
+/// Meter calculation used by synthetic tests. No capture or buffering is done here.
+#[derive(Debug, Clone, Copy)]
+pub struct Meter {
+    level: f64,
+    clip_until: Option<Instant>,
+}
+
+impl Default for Meter {
+    fn default() -> Self {
+        Self {
+            level: -60.0,
+            clip_until: None,
+        }
+    }
+}
+
+impl Meter {
+    pub fn update(&mut self, samples: &[f32], elapsed: Duration, now: Instant) -> (f64, bool) {
+        let peak = samples
+            .iter()
+            .filter(|sample| sample.is_finite())
+            .map(|sample| f64::from(sample.abs()))
+            .fold(0.0, f64::max);
+        let measured = if peak > 0.0 {
+            (20.0 * peak.log10()).clamp(-60.0, 0.0)
+        } else {
+            -60.0
+        };
+        self.level = measured.max(self.level - 24.0 * elapsed.as_secs_f64());
+        if peak >= 1.0 {
+            self.clip_until = now.checked_add(Duration::from_secs(1));
+        }
+        (self.level, self.clip_until.is_some_and(|until| now < until))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn channel_proportions_and_zero_recovery_are_linear() {
+        assert_eq!(resize_channels(&[1.2, 0.6], None, 80), Some(vec![0.8, 0.4]));
+        assert_eq!(
+            resize_channels(&[0.0, 0.0], Some(&[0.8, 0.4]), 60),
+            Some(vec![0.6, 0.3])
+        );
+        assert_eq!(resize_channels(&[0.0, 0.0], None, 60), Some(vec![0.6; 2]));
+        assert_eq!(resize_channels(&[0.7], None, 0), Some(vec![0.0]));
+        assert_eq!(resize_channels(&[0.7], None, 101), None);
+        assert_eq!(resize_channels(&[f64::NAN], None, 0), None);
+    }
+
+    #[test]
+    fn balance_preserves_reference_and_never_boosts() {
+        for (position, game, chat) in [
+            (-100, 0.8, 0.0),
+            (-50, 0.8, 0.3),
+            (0, 0.8, 0.6),
+            (50, 0.4, 0.6),
+            (100, 0.0, 0.6),
+        ] {
+            assert_eq!(
+                mix_gains(&[0.8, 0.4], &[0.6], position),
+                Some([vec![game, game / 2.0], vec![chat]])
+            );
+        }
+        assert!(mix_gains(&[0.8], &[], 0).is_none());
+        assert!(mix_gains(&[0.8], &[0.6], -101).is_none());
+    }
+
+    struct Fake {
+        state: [RouteReading; 2],
+        reject_chat: bool,
+        external: bool,
+        replacement: bool,
+        writes: Vec<PairRoute>,
+    }
+
+    impl PairWriter for Fake {
+        fn read_pair(&mut self, _: Instant) -> Result<[RouteReading; 2], WriteError> {
+            Ok(self.state.clone())
+        }
+
+        fn write_gain(
+            &mut self,
+            route: PairRoute,
+            expected: &[RouteReading; 2],
+            gains: &[f64],
+            _: Instant,
+        ) -> Result<RouteReading, WriteError> {
+            if self.state != *expected {
+                return Err(WriteError::Conflict);
+            }
+            self.writes.push(route);
+            if route == PairRoute::Chat && self.reject_chat {
+                if self.external {
+                    self.state[0].gains = vec![0.23];
+                    self.state[0].revision += 1;
+                }
+                if self.replacement {
+                    self.state[0].instance = 6;
+                }
+                return Err(WriteError::Unavailable);
+            }
+            let reading = &mut self.state[route.index()];
+            reading.gains = gains.to_vec();
+            reading.revision += 1;
+            Ok(reading.clone())
+        }
+    }
+
+    #[test]
+    fn failed_second_write_restores_only_unchanged_confirmed_instance() {
+        for (external, replacement, restores) in [
+            (false, false, true),
+            (true, false, false),
+            (false, true, false),
+        ] {
+            let original = [
+                RouteReading {
+                    instance: 1,
+                    revision: 1,
+                    gains: vec![0.8],
+                    muted: true,
+                },
+                RouteReading {
+                    instance: 2,
+                    revision: 3,
+                    gains: vec![0.6],
+                    muted: false,
+                },
+            ];
+            let mut fake = Fake {
+                state: original.clone(),
+                reject_chat: true,
+                external,
+                replacement,
+                writes: Vec::new(),
+            };
+            let result = apply_pair(
+                &mut fake,
+                &original,
+                &[vec![0.0], vec![0.2]],
+                Instant::now(),
+            );
+            if restores {
+                assert!(matches!(result, PairOutcome::Restored(_)));
+                assert_eq!(
+                    fake.writes,
+                    [PairRoute::Game, PairRoute::Chat, PairRoute::Game]
+                );
+                assert_eq!(fake.state[0].gains, vec![0.8]);
+            } else {
+                assert!(matches!(result, PairOutcome::Partial(_)));
+                assert_eq!(fake.writes, [PairRoute::Game, PairRoute::Chat]);
+            }
+            assert!(fake.state[0].muted);
+        }
+    }
+
+    #[test]
+    fn digital_silence_attacks_and_recovers_with_clip_hold() {
+        let now = Instant::now();
+        let mut meter = Meter::default();
+        assert_eq!(
+            meter.update(&[0.0], Duration::from_millis(50), now),
+            (-60.0, false)
+        );
+        assert_eq!(
+            meter.update(&[-1.0], Duration::from_millis(50), now),
+            (0.0, true)
+        );
+        let (fall, clipped) = meter.update(
+            &[0.0],
+            Duration::from_millis(50),
+            now + Duration::from_millis(50),
+        );
+        assert!((fall + 1.2).abs() < 1e-9);
+        assert!(clipped);
+        assert_eq!(
+            meter.update(&[], Duration::from_secs(3), now + Duration::from_secs(3)),
+            (-60.0, false)
+        );
+    }
+}

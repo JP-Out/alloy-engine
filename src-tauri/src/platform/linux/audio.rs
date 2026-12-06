@@ -20,7 +20,7 @@ use alloy_core::{
     ServiceStatus,
     inventory::{AudioTarget, Supervisor},
 };
-use graph::{Graph, card, endpoint, route};
+use graph::{Graph, card, endpoint, levels, route};
 use pipewire as pw;
 use pw::{
     spa::{param::ParamType, utils::dict::DictRef},
@@ -88,7 +88,7 @@ impl Observer {
                     shared.lock().unwrap().audio_update(AudioState {
                         pipewire: Some(status),
                         wireplumber: Some(ServiceStatus::Unknown),
-                        endpoints: Vec::new(),
+                        ..Default::default()
                     });
                     if worker_stop.load(Ordering::Acquire) {
                         break;
@@ -148,7 +148,8 @@ enum Proxy {
     },
     Node {
         _listener: pw::node::NodeListener,
-        _proxy: pw::node::Node,
+        proxy: pw::node::Node,
+        subscribed: bool,
     },
     Client {
         _listener: pw::client::ClientListener,
@@ -183,7 +184,7 @@ fn bind(
                         return;
                     }
                     if kind == ParamType::Profile {
-                        graph.routes.retain(|&(card, _), _| card != id);
+                        graph.profile_changed(id);
                         if let Some(proxy) = weak_route_proxy.upgrade() {
                             proxy.enum_params(0, Some(ParamType::Route), 0, 32);
                         }
@@ -210,15 +211,24 @@ fn bind(
             let proxy: pw::node::Node = registry.bind(global).ok()?;
             let listener = proxy
                 .add_listener_local()
-                .info(move |info| {
-                    if let Some(props) = info.props() {
-                        graph.borrow_mut().update_node(id, endpoint(props));
+                .info({
+                    let graph = graph.clone();
+                    move |info| {
+                        if let Some(props) = info.props() {
+                            graph.borrow_mut().update_node(id, endpoint(props));
+                        }
+                    }
+                })
+                .param(move |_, kind, index, _, pod| {
+                    if kind == ParamType::Props && index == 0 {
+                        graph.borrow_mut().update_levels(id, pod.and_then(levels));
                     }
                 })
                 .register();
             Some(Proxy::Node {
                 _listener: listener,
-                _proxy: proxy,
+                proxy,
+                subscribed: false,
             })
         }
         ObjectType::Client
@@ -349,6 +359,19 @@ fn observe(
             for id in subscriptions {
                 if let Some(Proxy::Device { _proxy: proxy, .. }) = proxies.borrow().get(&id) {
                     proxy.subscribe_params(&[ParamType::Profile, ParamType::Route]);
+                }
+            }
+            for id in graph.borrow_mut().take_level_queries() {
+                if let Some(Proxy::Node {
+                    proxy, subscribed, ..
+                }) = proxies.borrow_mut().get_mut(&id)
+                {
+                    if std::mem::replace(subscribed, true) {
+                        proxy.enum_params(0, Some(ParamType::Props), 0, 1);
+                    } else {
+                        proxy.subscribe_params(&[ParamType::Props]);
+                        proxy.enum_params(0, Some(ParamType::Props), 0, 1);
+                    }
                 }
             }
             targets.0.lock().unwrap().needs_recheck = needs_recheck;

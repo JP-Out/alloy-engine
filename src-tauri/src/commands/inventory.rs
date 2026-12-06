@@ -64,3 +64,26 @@ pub async fn get_session_services(app: AppHandle) -> Result<SessionServices, Com
         audio_endpoints: audio.endpoints,
     })
 }
+
+#[tauri::command]
+pub fn watch_astro(
+    inventory: State<'_, Inventory>,
+    id: DeviceId,
+    generation: u32,
+    changes: Channel<Option<alloy_core::astro::AstroSnapshot>>,
+) -> Option<alloy_core::astro::AstroSnapshot> {
+    inventory.watch_astro(id, generation, changes)
+}
+
+#[tauri::command]
+pub fn unwatch_astro(inventory: State<'_, Inventory>, id: u32) {
+    inventory.unwatch_astro(id);
+}
+
+#[tauri::command]
+pub fn apply_astro(
+    inventory: State<'_, Inventory>,
+    request: alloy_core::astro::AstroOperation,
+) -> alloy_core::astro::AstroResult {
+    inventory.apply_astro(request)
+}

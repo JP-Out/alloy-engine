@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "../features/home/home.css";
 @import "../features/settings/settings.css";
+@import "../features/astro/astro.css";
 
 :root {
   color-scheme: dark;

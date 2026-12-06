@@ -137,3 +137,7 @@ A preferência de detecção automática regula a inclusão de novas conexões n
 ## Contratos complementares
 
 A [arquitetura](ARCHITECTURE.md) define integração com a sessão e o [modelo de dados](DATA_MODEL.md) define transações, escopo de exportação, migrações e estado de notificação. A fluidez é um teto solicitado, independente da taxa efetiva de desenho; reduzir a cadência não altera a preferência. O tratamento visual da restauração segue os [estados interativos do Design System](DESIGN_SYSTEM.md#estados-interativos).
+
+### ASTRO · Uso da política individual
+
+A tela Bateria do A50 reutiliza o padrão global, a opção personalizada e a desativação. A preferência individual é persistida em transação para identidades compatíveis quando verificadas, inclusive nas fixtures de demonstração. Desligar avisos globalmente preserva a exceção. O A50 real observado permanece sem preferência individual e sem emissão de alertas, pois a identificação da conexão atual não basta para deduplicar episódios entre reinícios. O volume de alertas nativos continua independente da política de notificação.
