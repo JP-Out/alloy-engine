@@ -201,6 +201,7 @@ pub(super) fn physical_snapshot(
         balance: None,
         balance_reset_external: false,
         audio_availability,
+        meter_available: false,
         sidetone_access: setting(reading.is_some_and(|value| value.sidetone.is_some())),
         noise_gate_access: setting(reading.is_some_and(|value| value.noise_gate.is_some())),
         alerts_access: setting(reading.is_some_and(|value| value.alerts.is_some())),
@@ -312,6 +313,10 @@ impl DemoAstro {
             access: AstroAccess {
                 availability: Availability::Available,
                 can_write: true,
+            },
+            mute_access: AstroAccess {
+                availability: Availability::Available,
+                can_write: role == AudioRole::Microphone,
             },
         })
         .collect();

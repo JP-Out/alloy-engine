@@ -144,3 +144,5 @@ A [Home](HOME_SPEC.md) define estados e inventário; [ARCHITECTURE.md](ARCHITECT
 ### Controles e Configurações do A50
 
 As telas reutilizam o cabeçalho e a navegação contextual, com Controles como destino inicial. Ajustes de volume, sensibilidade e balanço têm trilho compartilhado. O seletor de Noise Gate é ancorado e inclui ícone, item ativo e navegação de teclado. O medidor permanece neutro até que a captura esteja disponível e seja ativada. A indisponibilidade é explicada junto ao controle. Configurações preserva o nome centralizado e reutiliza a edição em modal, condicionada à identidade persistente. O ajuste volta para a Home com foco restaurado. A posição reservada ao Equalizador não abre um destino nesta etapa.
+
+Quando o Gate I está disponível, Ativar medição ocupa o lado direito da linha Nível de entrada. A mesma ação permite parar. A confirmação indica que o medidor usa o microfone, com valor dBFS acessível junto à escala. O renderer mantém os segmentos neutros até chegar uma medida e volta a esse estado no encerramento. Abrir as configurações globais e sair de Controles encerram a sessão no backend.

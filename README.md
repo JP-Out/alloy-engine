@@ -54,6 +54,8 @@ npm run build
 
 A execução padrão no Linux usa o inventário do sistema. **Buscar dispositivos** reconcilia metadados passivos, inclusive quando a preferência de inclusão automática estiver desativada. Falha de descoberta aparece na Home. A base USB do A50 pode estar presente enquanto o estado do fone continua desconhecido.
 
+O ASTRO publica ganho e mute confirmados pelo PipeWire em modo real. A leitura HID pode ser habilitada com `ALLOY_ASTRO_HID_READ=read-only` em uma execução autorizada com a ACL específica da interface 06. Os gates de escrita e captura têm validação independente. [Capacidades do ASTRO](ASTRO_A50.md#etapa-051--matriz-de-evidências) · [Procedimentos e resultados](TESTING.md#etapa-051--integração-física-do-astro)
+
 Para iniciar em demonstração, use `ALLOY_SIMULATION_SCENARIO=present npm run tauri dev`. O release aceita a mesma variável. Os cenários são `present`, `absent`, `unavailable`, `communication_failure` e `failure`. Valor inválido entra em falha simulada. Nesse modo, os workers udev e PipeWire ficam desligados. Use um perfil XDG descartável para ensaios que gravem preferências. [Validação e gates](TESTING.md#integração-linux--etapa-04)
 
 Alterações nos DTOs do núcleo pedem `npm run contracts:generate` e revisão do TypeScript gerado. O núcleo pode ser testado sem GTK, WebKitGTK ou hardware. Consulte [PROGRESS.md](PROGRESS.md) para continuidade.

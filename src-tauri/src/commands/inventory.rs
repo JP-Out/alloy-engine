@@ -96,9 +96,43 @@ pub fn set_astro_activity(
 }
 
 #[tauri::command]
-pub fn apply_astro(
+pub fn start_astro_meter(
     inventory: State<'_, Inventory>,
+    window: tauri::WebviewWindow,
+    id: DeviceId,
+    generation: u32,
+    instance: u32,
+    changes: Channel<alloy_core::astro::AstroMeterFrame>,
+) -> bool {
+    matches!(window.is_visible(), Ok(true))
+        && matches!(window.is_minimized(), Ok(false))
+        && matches!(window.is_focused(), Ok(true))
+        && inventory.start_astro_meter(id, generation, instance, changes)
+}
+
+#[tauri::command]
+pub fn stop_astro_meter(inventory: State<'_, Inventory>) {
+    inventory.stop_astro_meter();
+}
+
+#[tauri::command]
+pub async fn apply_astro(
+    app: AppHandle,
     request: alloy_core::astro::AstroOperation,
 ) -> alloy_core::astro::AstroResult {
+    let inventory = app.state::<Inventory>();
+    #[cfg(target_os = "linux")]
+    if let Some(result) = inventory
+        .queue_astro_audio(&request)
+        .or_else(|| inventory.enqueue_native(&request))
+    {
+        use alloy_core::astro::AstroOutcome;
+        let outcome = tauri::async_runtime::spawn_blocking(move || {
+            result.recv().unwrap_or(AstroOutcome::Unknown)
+        })
+        .await
+        .unwrap_or(AstroOutcome::Unknown);
+        return inventory.complete_astro_audio(&request, outcome);
+    }
     inventory.apply_astro(request)
 }

@@ -1,6 +1,8 @@
 //! Passive USB/HID metadata. Only sysfs attributes and udev are read.
 
+mod a50_edit;
 mod a50_hid;
+pub(crate) use a50_edit::Edit as NativeEdit;
 mod a50_read;
 mod sysfs;
 
@@ -50,7 +52,7 @@ pub struct Worker {
     signals: Arc<Signal>,
     wake: UnixStream,
     thread: Option<JoinHandle<()>>,
-    _audio: Option<audio::Observer>,
+    audio: Option<audio::Observer>,
     astro: Option<Reader>,
 }
 
@@ -83,7 +85,7 @@ impl Worker {
             signals,
             wake,
             thread: Some(thread),
-            _audio: audio,
+            audio,
             astro,
         })
     }
@@ -107,6 +109,27 @@ impl Worker {
         if let Some(reader) = self.astro.as_ref() {
             reader.targets.set_activity(activity);
         }
+    }
+
+    pub fn native_gates(&self) -> alloy_core::astro::transport::Gates {
+        self.astro
+            .as_ref()
+            .map_or(Default::default(), |reader| reader.gates)
+    }
+
+    pub fn queue_native(
+        &self,
+        edit: NativeEdit,
+    ) -> Option<std::sync::mpsc::Receiver<alloy_core::astro::AstroOutcome>> {
+        self.astro.as_ref()?.submit(edit)
+    }
+
+    pub fn meter(&self) -> Option<Arc<audio::meter::Control>> {
+        self.audio.as_ref().map(audio::Observer::meter)
+    }
+
+    pub fn audio_writer(&self) -> Option<audio::writer::Sender> {
+        self.audio.as_ref().map(audio::Observer::writer)
     }
 }
 

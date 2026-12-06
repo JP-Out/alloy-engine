@@ -8,6 +8,8 @@ fn main() {
         "watch_astro",
         "unwatch_astro",
         "set_astro_activity",
+        "start_astro_meter",
+        "stop_astro_meter",
         "apply_astro",
         "get_session_services",
         "get_theme_preference",

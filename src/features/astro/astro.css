@@ -304,6 +304,31 @@
   border-radius: 2px;
 }
 
+.astro-level [data-lit] {
+  background: var(--alloy-accent);
+}
+
+.astro-level [data-clip] {
+  background: var(--alloy-error);
+}
+
+.astro-meter-button {
+  color: var(--alloy-muted);
+  border-radius: 4px;
+  padding-inline: 4px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.astro-meter-button:hover,
+.astro-meter-button:active {
+  color: var(--alloy-accent);
+}
+
+.astro-meter-button:focus-visible {
+  outline: 2px solid var(--alloy-accent);
+}
+
 .astro-help {
   position: relative;
   display: inline-flex;

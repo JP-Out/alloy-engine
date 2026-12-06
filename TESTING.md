@@ -281,3 +281,17 @@ Para uma instalação persistente da regra, obtenha uma autorização distinta e
 Em uma segunda janela temporária autorizada, o release normal no WebKitGTK/Hyprland abriu a interface 06 e a Home em perfil descartável exibiu **72%**. A verificação acompanhou o descritor do próprio processo e inspecionou a captura local da Home. O roteiro de navegação perdeu o foco antes de completar Controles e Configurações. Essa execução comprova telemetria real no aplicativo na Home. A apresentação das duas telas com dados físicos permanece pendente. Regra, tag e as três ACLs originais foram novamente conferidas após o ensaio.
 
 A falha na assinatura inicial de `Props` usa tentativas limitadas com espera crescente. Cada reinstalação recaptura `Props` pelo proxy próprio e preserva a verificação de instância observacional. Os testes com relógio controlado cobrem falha de bind, primeira leitura ausente, retorno antes do limite e indisponibilidade após esgotar tentativas.
+
+### Escritor PipeWire · evidência e restauração
+
+O Gate C interrompeu na pré-verificação porque Game tinha streams ligados. Nenhum ganho de Game ou Chat foi alterado pelo ensaio. No Gate D, a fonte `mono-chat` estava ociosa, em ganho linear 1,0 e com mute desligado. A transição para 0,99 chegou ao PipeWire, mas o escritor reportou conflito antes de confirmar. O roteiro parou antes de testar mute. Uma segunda operação, autorizada somente para restauração, pediu 1,0. O escritor voltou a reportar conflito. Uma leitura independente do grafo verificou ganho 1,0, mute desligado e ausência de captura. O ganho original foi restaurado. A confirmação pelo escritor continua inconclusiva e a capacidade segue bloqueada no aplicativo normal.
+
+Os testes offline garantem que uma leitura inicial atrasada pode esperar até o mesmo prazo, que uma mudança de instância ou valor externo não pode ser substituída e que atualizações parciais de `Props` só reutilizam outros campos dentro da mesma observação. Esses testes não substituem uma nova confirmação física autorizada. O escritor usa propriedades SPA por canal e o mute real da fonte. A política WirePlumber de volume da rota pode reter alterações do sistema. A restauração em bancada exige uma leitura positiva da instância e dos valores originais. Não há alteração de perfil, rota, padrão ou configuração do gerenciador da sessão.
+
+### Sidetone e Noise Gate · Gates F e G
+
+Com a interface 06 sob ACL temporária, a bancada nativa confirmou Sidetone **0/0 → 1/0 → 0/0** e Noise Gate **Casa/Casa → Torneio/Casa → Casa/Casa**. As confirmações da mudança levaram 6 ms e 10 ms, respectivamente. Após cada restauração, o teste releu os três ajustes ativos e salvos. A fonte de microfone correlacionada estava ociosa e foi revalidada durante o ensaio. A evidência cobre o valor efetivo no protocolo e a restauração. A mudança acústica e a operação pela interface normal ainda não foram verificadas.
+
+### Medidor · Gate I
+
+O Chromium com IPC controlado mostrou que a medição exige ativação e aceita teclado. As seis combinações de tema e dimensão produziram uma única ativação e parada por execução, 14 de 20 segmentos a −20 dBFS e largura dentro da área útil. No ensaio autorizado com o release WebKitGTK e a fonte física ociosa, o vínculo exclusivo não foi confirmado. O teste terminou, removeu o processo temporário e verificou fonte padrão idêntica e zero links de captura no microfone. Nenhum nível real foi confirmado. O recurso permanece restrito ao opt-in de validação e indisponível no fluxo normal.

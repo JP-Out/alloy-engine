@@ -8,7 +8,7 @@ use alloy_core::{
     AudioEndpoint, AudioRole, Availability, DeviceId, ServiceStatus,
     astro::{
         AstroAccess, AstroAudioRoute,
-        audio::{peak, valid_channels},
+        audio::{RouteReading, peak, valid_channels},
     },
 };
 use pipewire::spa::{
@@ -27,7 +27,10 @@ use crate::{
 pub(super) struct Graph {
     pub(super) clients: BTreeMap<u32, bool>,
     cards: BTreeMap<u32, Card>,
+    profiles: BTreeMap<u32, u32>,
     nodes: BTreeMap<u32, Node>,
+    links: BTreeMap<u32, (u32, u32)>,
+    unclassified_links: BTreeSet<u32>,
     card_instances: BTreeMap<u32, u64>,
     instance: u64,
     needs_recheck: bool,
@@ -89,11 +92,23 @@ pub(super) fn route(pod: &Pod) -> Option<Route> {
     })
 }
 
+pub(super) fn profile_index(pod: &Pod) -> Option<u32> {
+    pod.as_object()
+        .ok()?
+        .find_prop(Id(sys::SPA_PARAM_PROFILE_index))?
+        .value()
+        .get_int()
+        .ok()?
+        .try_into()
+        .ok()
+}
+
 struct Node {
     registered_with: u64,
     endpoint: Option<Endpoint>,
     binding: NodeBinding,
     levels: Option<Levels>,
+    last_nonzero: Option<Vec<f64>>,
     observation: Option<ObservedNode>,
 }
 
@@ -101,6 +116,7 @@ impl Node {
     fn invalidate_levels(&mut self) {
         self.observation = None;
         self.levels = None;
+        self.last_nonzero = None;
     }
 }
 
@@ -108,6 +124,17 @@ impl Node {
 pub(super) struct Levels {
     channels: Option<Vec<f64>>,
     muted: Option<bool>,
+}
+
+impl Levels {
+    pub(super) fn as_reading(&self, instance: u32, revision: u32) -> Option<RouteReading> {
+        Some(RouteReading {
+            instance,
+            revision,
+            gains: self.channels.clone()?,
+            muted: self.muted?,
+        })
+    }
 }
 
 pub(super) fn levels(pod: &Pod) -> Option<Levels> {
@@ -322,8 +349,47 @@ impl Graph {
             endpoint: None,
             binding: NodeBinding::Unobserved,
             levels: None,
+            last_nonzero: None,
             observation: None,
         });
+    }
+
+    pub(super) fn register_link(&mut self, id: u32, props: Option<&DictRef>) {
+        if let Some(ends) = props.and_then(|props| {
+            let output = props.get("link.output.node")?.parse().ok()?;
+            let input = props.get("link.input.node")?.parse().ok()?;
+            Some((output, input))
+        }) {
+            self.unclassified_links.remove(&id);
+            self.links.insert(id, ends);
+        } else {
+            self.links.remove(&id);
+            self.unclassified_links.insert(id);
+        }
+    }
+
+    pub(super) fn has_links(&self, node: u32) -> bool {
+        !self.unclassified_links.is_empty()
+            || self
+                .links
+                .values()
+                .any(|&(output, input)| node == output || node == input)
+    }
+
+    pub(super) fn capture_link(&self, source: u32, capture: u32) -> Option<bool> {
+        if !self.unclassified_links.is_empty() {
+            return None;
+        }
+        let mut connected = false;
+        for &(output, input) in self.links.values() {
+            if [source, capture].contains(&output) || [source, capture].contains(&input) {
+                if output != source || input != capture || connected {
+                    return None;
+                }
+                connected = true;
+            }
+        }
+        Some(connected)
     }
 
     pub(super) fn update_node(&mut self, id: u32, observed: Option<Endpoint>) {
@@ -384,13 +450,34 @@ impl Graph {
         if let Some(observation) = &mut node.observation
             && observation.context.active
             && observation.instance == instance
-            && node.levels != levels
         {
+            // A Props notification can carry just one changed property.
+            // Carry the other field only within this verified observation.
+            let levels = levels.map(|mut next| {
+                if let Some(previous) = &node.levels {
+                    if next.channels.is_none() {
+                        next.channels.clone_from(&previous.channels);
+                    }
+                    next.muted = next.muted.or(previous.muted);
+                }
+                next
+            });
+            if node.levels == levels {
+                return;
+            }
             observation.revision = observation
                 .revision
                 .checked_add(1)
                 .expect("revisão de nó de áudio esgotada");
             node.levels = levels;
+            if let Some(channels) = node
+                .levels
+                .as_ref()
+                .and_then(|level| level.channels.as_ref())
+                && peak(channels) > 0.0
+            {
+                node.last_nonzero = Some(channels.clone());
+            }
         }
     }
 
@@ -402,6 +489,28 @@ impl Graph {
                 .active
                 .then_some((id, observation.instance))
         })
+    }
+
+    pub(super) fn confirmed_levels(&self, id: u32, instance: u32) -> Option<RouteReading> {
+        let node = self.nodes.get(&id)?;
+        let observation = node.observation.as_ref()?;
+        if !observation.context.active || observation.instance != instance {
+            return None;
+        }
+        node.levels
+            .as_ref()?
+            .as_reading(instance, observation.revision)
+    }
+
+    pub(super) fn invalidate_level_instance(&mut self, id: u32, instance: u32) {
+        if let Some(node) = self.nodes.get_mut(&id)
+            && node
+                .observation
+                .as_ref()
+                .is_some_and(|observation| observation.instance == instance)
+        {
+            node.invalidate_levels();
+        }
     }
 
     pub(super) fn update_route(&mut self, card: u32, index: u32, route: Option<Route>) {
@@ -436,6 +545,18 @@ impl Graph {
         }
     }
 
+    pub(super) fn observe_profile(&mut self, card: u32, profile: Option<u32>) -> bool {
+        if let Some(index) = profile {
+            if self.profiles.insert(card, index) == Some(index) {
+                return false;
+            }
+        } else {
+            self.profiles.remove(&card);
+        }
+        self.profile_changed(card);
+        true
+    }
+
     pub(super) fn can_observe_routes(&self, id: u32) -> bool {
         matches!(
             self.associations.get(&id),
@@ -447,7 +568,10 @@ impl Graph {
         self.registry_had_removal = true;
         self.clients.remove(&id);
         self.nodes.remove(&id);
+        self.links.remove(&id);
+        self.unclassified_links.remove(&id);
         self.cards.remove(&id);
+        self.profiles.remove(&id);
         self.card_instances.remove(&id);
         self.associations.remove(&id);
         self.route_subscriptions.remove(&id);
@@ -625,6 +749,7 @@ impl Graph {
                     revision: 1,
                 });
                 node.levels = None;
+                node.last_nonzero = None;
             }
             let Some(observation) = &node.observation else {
                 continue;
@@ -633,6 +758,14 @@ impl Graph {
             levels.push(AudioReading {
                 id: device,
                 generation: context.generation,
+                writable: false,
+                #[cfg(test)]
+                idle: self.unclassified_links.is_empty()
+                    && !self
+                        .links
+                        .values()
+                        .any(|&(out, input)| out == id || input == id),
+                last_nonzero: node.last_nonzero.clone(),
                 route: AstroAudioRoute {
                     role: context.role,
                     instance: observation.instance,
@@ -647,6 +780,13 @@ impl Graph {
                     } else {
                         Availability::TemporarilyUnavailable
                     }),
+                    mute_access: AstroAccess::unavailable(
+                        if params.and_then(|p| p.muted).is_some() {
+                            Availability::Available
+                        } else {
+                            Availability::TemporarilyUnavailable
+                        },
+                    ),
                 },
             });
         }
@@ -939,6 +1079,67 @@ mod tests {
             channels: Some(vec![amount, 0.90]),
             muted: Some(false),
         })
+    }
+
+    #[test]
+    fn a_partial_props_change_keeps_the_other_field_only_in_the_same_observation() {
+        let root = test_directories();
+        let mut graph = Graph::default();
+        assert!(graph.observe_profile(10, Some(0)));
+        register(&mut graph, root.path(), "usb-a");
+        let resolve = |_: &Card| witness(root.path(), "usb-a");
+        let targets = targets_for("usb-a");
+        let instance = graph.snapshot(&targets, resolve).levels[0].route.instance;
+        graph.update_levels(11, instance, game_levels(1.0));
+        let gain = Some(Levels {
+            channels: Some(vec![0.99, 0.891]),
+            muted: None,
+        });
+        graph.update_levels(11, instance, gain.clone());
+        assert_eq!(
+            graph
+                .confirmed_levels(11, instance)
+                .map(|level| (level.gains, level.muted)),
+            Some((vec![0.99, 0.891], false)),
+        );
+        assert!(!graph.observe_profile(10, Some(0)));
+        assert!(graph.confirmed_levels(11, instance).is_some());
+
+        assert!(graph.observe_profile(10, Some(1)));
+        graph.update_route(
+            10,
+            0,
+            Some(Route {
+                index: Some(0),
+                profile_device: 0,
+                input: false,
+                availability: ServiceStatus::Available,
+            }),
+        );
+        let replacement = graph.snapshot(&targets, resolve).levels[0].route.instance;
+        assert_ne!(replacement, instance);
+        graph.update_levels(11, instance, game_levels(1.0));
+        graph.update_levels(11, replacement, gain);
+        assert!(graph.confirmed_levels(11, replacement).is_none());
+    }
+
+    #[test]
+    fn capture_requires_the_only_link_to_be_the_expected_source_to_the_owned_stream() {
+        let mut graph = Graph::default();
+        assert_eq!(graph.capture_link(11, 20), Some(false));
+        graph.links.insert(1, (11, 20));
+        assert_eq!(graph.capture_link(11, 20), Some(true));
+        graph.links.insert(2, (11, 21));
+        assert_eq!(graph.capture_link(11, 20), None);
+        graph.remove(2);
+        graph.links.insert(3, (12, 20));
+        assert_eq!(graph.capture_link(11, 20), None);
+        graph.remove(3);
+        graph.register_link(4, None);
+        assert_eq!(graph.capture_link(11, 20), None);
+        graph.remove(4);
+        graph.remove(1);
+        assert_eq!(graph.capture_link(11, 20), Some(false));
     }
 
     #[test]

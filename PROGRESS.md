@@ -35,4 +35,5 @@ Comandos e resultados de validação em [README.md](README.md) e [TESTING.md](TE
 
 ## Etapa 05.1 · Consolidação física
 
-- Base integrada no PR #4. A nova rodada GET com fone ligado completou firmware, bateria e ajustes ativo/salvo. Regra e ACL foram restauradas. A validação do aplicativo normal tem autorização separada. [Gates e testes](TESTING.md#etapa-051--integração-física-do-astro)
+- O transporte de leitura confirmou firmware, bateria e ajustes nativos, com 72% na Home do Alloy. A ACL temporária foi restaurada. Sidetone e Noise Gate tiveram mudança e restauração confirmadas em bancada. A decisão de liberar escrita permanece separada.
+- O escritor PipeWire ficou inconclusivo no Gate D. O ganho original foi restaurado e verificado por leitura independente. Game/Chat aguardam rotas ociosas. O Gate I terminou sem confirmação do vínculo físico e sem conexão de captura residual. [Gates e testes](TESTING.md#etapa-051--integração-física-do-astro)

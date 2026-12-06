@@ -130,6 +130,7 @@ function AppContent({
   const astroGeneration = astroId ? device?.generation : undefined;
   const systemInventory = inventory.snapshot?.source === "system";
   const onHome = route.kind === "home";
+  const onAstroControls = route.kind === "device" && route.view === "controls";
   useEffect(() => {
     if (!systemInventory) return;
     function sync() {
@@ -139,7 +140,12 @@ function AppContent({
           : onHome
             ? { kind: "home" }
             : astroId && astroGeneration !== undefined
-              ? { kind: "device", id: astroId, generation: astroGeneration }
+              ? {
+                  kind: "device",
+                  id: astroId,
+                  generation: astroGeneration,
+                  controls: onAstroControls,
+                }
               : { kind: "hidden" },
       );
     }
@@ -150,7 +156,14 @@ function AppContent({
       document.removeEventListener("visibilitychange", sync);
       window.removeEventListener("focus", sync);
     };
-  }, [astroId, astroGeneration, onHome, settingsOpen, systemInventory]);
+  }, [
+    astroId,
+    astroGeneration,
+    onHome,
+    onAstroControls,
+    settingsOpen,
+    systemInventory,
+  ]);
   const snapshot = inventory.snapshot
     ? { ...inventory.snapshot, devices }
     : null;

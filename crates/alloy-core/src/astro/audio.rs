@@ -84,6 +84,115 @@ impl RouteReading {
     }
 }
 
+/// Confirmed software balance for one pair of observed PipeWire instances.
+#[derive(Debug, Clone, PartialEq)]
+pub struct BalanceSession {
+    pub position: i16,
+    pub reset_external: bool,
+    pub references: [Vec<f64>; 2],
+    pub confirmed: [RouteReading; 2],
+}
+
+impl BalanceSession {
+    pub fn new(confirmed: [RouteReading; 2]) -> Self {
+        Self {
+            position: 0,
+            reset_external: false,
+            references: [confirmed[0].gains.clone(), confirmed[1].gains.clone()],
+            confirmed,
+        }
+    }
+
+    pub fn observe(&mut self, confirmed: [RouteReading; 2]) {
+        if !self
+            .confirmed
+            .iter()
+            .zip(&confirmed)
+            .all(|(old, new)| old.instance == new.instance && old.gains.len() == new.gains.len())
+        {
+            *self = Self::new(confirmed);
+            return;
+        }
+        if self
+            .confirmed
+            .iter()
+            .zip(&confirmed)
+            .any(|(old, new)| !same_gains(&old.gains, &new.gains))
+        {
+            self.reset_external |= self.position != 0;
+            self.position = 0;
+            self.references = [confirmed[0].gains.clone(), confirmed[1].gains.clone()];
+        }
+        self.confirmed = confirmed;
+    }
+
+    pub fn confirm(
+        &mut self,
+        position: i16,
+        references: [Vec<f64>; 2],
+        confirmed: [RouteReading; 2],
+    ) {
+        self.confirmed = confirmed;
+        self.references = references;
+        self.position = position;
+        self.reset_external = false;
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn external_gain_recenters_but_external_mute_preserves_the_balance() {
+    let game = RouteReading {
+        instance: 1,
+        revision: 1,
+        gains: vec![0.8],
+        muted: false,
+    };
+    let chat = RouteReading {
+        instance: 2,
+        revision: 1,
+        gains: vec![0.6],
+        muted: false,
+    };
+    let mut session = BalanceSession::new([game.clone(), chat.clone()]);
+    let attenuated = RouteReading {
+        gains: vec![0.4],
+        revision: 2,
+        ..game.clone()
+    };
+    session.confirm(
+        50,
+        [game.gains.clone(), chat.gains.clone()],
+        [attenuated.clone(), chat.clone()],
+    );
+    let muted = RouteReading {
+        muted: true,
+        revision: 2,
+        ..chat
+    };
+    session.observe([attenuated.clone(), muted.clone()]);
+    assert_eq!(session.position, 50);
+    assert!(!session.reset_external);
+    let external = RouteReading {
+        gains: vec![0.55],
+        revision: 3,
+        ..attenuated
+    };
+    session.observe([external.clone(), muted.clone()]);
+    assert_eq!(session.position, 0);
+    assert!(session.reset_external);
+    assert_eq!(session.references[0], vec![0.55]);
+    session.observe([
+        RouteReading {
+            instance: 3,
+            ..external
+        },
+        muted,
+    ]);
+    assert_eq!(session.position, 0);
+    assert!(!session.reset_external);
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PairRoute {
     Game,

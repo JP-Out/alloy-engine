@@ -252,3 +252,20 @@ A entrega desta etapa delimita Controles e Configurações. Equalizador, bibliot
 | Preferências e renomeação | Herança, revisão e persistência local pela migração 003 | Disponíveis para identidades de demonstração verificadas. Unidades reais sem identidade persistente não recebem exceções |
 
 A autorização já executada cobriu só o acesso temporário e uma rodada GET. A associação de áudio tem vida própria e mantém seus parâmetros de leitura quando o acesso HID está ausente. Sem evidência inicial que sustente uma associação, a interface orienta reabrir o Alloy depois de o áudio estar disponível, sem reiniciar o PipeWire ou o WirePlumber. [Autorizações e bancada](TESTING.md#etapa-05--astro-a50-gen-4)
+
+## Etapa 05.1 · Matriz de evidências
+
+| Capacidade | Evidência de bancada | Disponibilidade no Alloy |
+| --- | --- | --- |
+| Interface HID 06 | Gates A e B temporários verificados. Regra removida e ACL original restaurada | Transporte integrado com opt-in de leitura e acesso confirmado |
+| Firmware, estado e bateria | Base 40372.43, fone 39964.43, ligado, 73% sem carga. A Home mostrou 72% na execução normal posterior | Leitura autorizada. Estado, atualidade e contexto HID validados no backend |
+| Sidetone ativo e salvo | Gate F confirmou 0/0 → 1/0 → 0/0 no transporte nativo | Leitura autorizada. Escrita validada por GET em bancada |
+| Noise Gate ativo e salvo | Gate G confirmou Casa/Casa → Torneio/Casa → Casa/Casa no transporte nativo | Leitura autorizada. Escrita validada por GET em bancada |
+| Alertas ativos e salvos | GET retornou 35/35 no transporte atual | Leitura autorizada. Validação de SET no transporte atual pendente |
+| Ganhos Game e Chat | Leitura observacional. Gate C interrompido antes de escrever devido a streams ativos | Leitura. Escrita bloqueada |
+| Ganho e mute do microfone | Uma mudança de ganho chegou à fonte. O escritor reportou conflito. A restauração autorizada foi confirmada por leitura independente. Mute de escrita segue pendente | Leitura. Escrita bloqueada |
+| Balanço | Cálculo, serialização e recuperação de falhas cobertos offline | Escrita bloqueada. Experimental |
+| Medidor | Interface e agregação de pico verificadas em fixture. O Gate I terminou sem confirmação do vínculo de captura | Bloqueado no fluxo normal |
+| Avisos de bateria e exceções individuais | Política e rearme testados com dados sintéticos. Unidade sem identidade persistente | Emissão e exceções para a unidade real bloqueadas |
+
+O estado de bancada não ativa uma capacidade no caminho normal. O modo simulado mantém a própria autoridade e não acessa as integrações físicas. [Como os ensaios foram executados](TESTING.md#etapa-051--integração-física-do-astro)

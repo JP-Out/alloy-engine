@@ -2,6 +2,7 @@ import { Pencil, Radio } from "lucide-react";
 import { useId, type ReactNode, type RefObject } from "react";
 import type {
   AstroAudioRoute,
+  AstroSnapshot,
   AudioRole,
   BatteryPreference,
   DeviceSnapshot,
@@ -13,7 +14,7 @@ import { useText, type Text } from "../../lib/i18n";
 import { deviceVisuals } from "../home/device-card";
 import { Choice, Switch } from "../settings/controls";
 import { DeviceName } from "../settings/device-name";
-import { useAstro } from "./client";
+import { useAstro, useAstroMeter } from "./client";
 import {
   AstroCard,
   BalanceControl,
@@ -310,14 +311,14 @@ function AstroControls({
               id={micId}
               describedBy={micHelp}
               checked={mic.muted}
-              disabled={!mic.access.canWrite}
+              disabled={!mic.muteAccess.canWrite}
               onChange={(muted) => {
                 void apply("mic_mute", (confirmed) => {
                   const source = confirmed.routes.find(
                     (item) =>
                       item.role === "microphone" &&
                       item.instance === mic?.instance &&
-                      item.access.canWrite,
+                      item.muteAccess.canWrite,
                   );
                   return source
                     ? {
@@ -336,7 +337,12 @@ function AstroControls({
           {t("O braço do microfone pode silenciar o fone separadamente.")}
         </span>
         <hr />
-        <LevelMeter />
+        <AstroMeter
+          key={`${snapshot?.id}:${snapshot?.generation}:${mic?.instance}:${visible}`}
+          snapshot={snapshot}
+          instance={mic?.instance}
+          visible={visible}
+        />
         <hr />
         <h3>{t("Ajustes do headset")}</h3>
         <SliderControl
@@ -389,6 +395,25 @@ function AstroControls({
 
 export function DeviceInformation({ children }: { children: ReactNode }) {
   return <dl className="astro-details">{children}</dl>;
+}
+
+function AstroMeter({
+  snapshot,
+  instance,
+  visible,
+}: {
+  snapshot: AstroSnapshot | null;
+  instance: number | undefined;
+  visible: boolean;
+}) {
+  const meter = useAstroMeter(snapshot, instance, visible);
+  return (
+    <LevelMeter
+      frame={meter.frame}
+      available={meter.available}
+      onToggle={() => void meter.toggle()}
+    />
+  );
 }
 
 function Field({ title, children }: { title: Text; children: ReactNode }) {

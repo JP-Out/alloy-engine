@@ -285,3 +285,7 @@ Decisão de produto posterior à investigação: a interface e a implementação
 ### Atualização da Etapa 05 · ASTRO
 
 A regra de ensaio foi validada, instalada temporariamente só para a interface 06 e removida, com a ACL original verificada. A rodada GET do novo transporte confirmou o firmware da base e estado desligado. Os demais GETs ficaram condicionados ao estado do fone. A leitura de ganhos e mute Game/Chat/Microfone foi confirmada separadamente por PipeWire, sem captura nem modificação. A evidência de escrita volátil dos alertas na investigação histórica continua independente do gate de escrita do produto. O [quadro de liberação do ASTRO](ASTRO_A50.md#etapa-05--desenvolvimento-e-liberação) registra a disponibilidade efetiva.
+
+### Etapa 05.1 · ASTRO
+
+A bancada GET com fone ligado e a validação do leitor da Home completam a evidência da Etapa 05. A identificação por conexão permite leitura autorizada mesmo sem identidade persistente. A ACL não libera SET, alterações PipeWire ou captura por si só. O [quadro de capacidades da Etapa 05.1](ASTRO_A50.md#etapa-051--matriz-de-evidências) acompanha os gates e a liberação efetiva.

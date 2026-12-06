@@ -20,7 +20,16 @@ pub enum AstroActivity {
     Device {
         id: DeviceId,
         generation: u32,
+        controls: bool,
     },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, TS)]
+#[serde(tag = "state", rename_all = "snake_case")]
+pub enum AstroMeterFrame {
+    Waiting,
+    Level { dbfs: f64, clipped: bool },
+    Stopped,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -223,6 +232,7 @@ pub struct AstroAudioRoute {
     pub reference_percent: Option<f64>,
     pub muted: Option<bool>,
     pub access: AstroAccess,
+    pub mute_access: AstroAccess,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
@@ -248,6 +258,7 @@ pub struct AstroSnapshot {
     pub balance: Option<i16>,
     pub balance_reset_external: bool,
     pub audio_availability: Availability,
+    pub meter_available: bool,
     pub sidetone_access: AstroAccess,
     pub noise_gate_access: AstroAccess,
     pub alerts_access: AstroAccess,

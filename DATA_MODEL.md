@@ -67,3 +67,5 @@ Não persistir áudio, digitação ou relatórios HID brutos por padrão. Logs n
 ## ASTRO · Estado e preferências
 
 O snapshot do dispositivo mantém porta USB apenas como texto informativo da conexão atual. Instância do nó, revisões, telemetria, ativo/salvo, operação e intenções não entram em preferências ou no JSON portátil. O comando de política individual de bateria reutiliza `device_preferences.battery_json` da migração 003 e a revisão existente. Somente a autoridade de identidade persistente pode associar a exceção. A unidade real observada não tem essa autoridade. A máquina de episódio é testada separadamente e a emissão real depende de identidade, armazenamento de episódios compatível e confirmação do serviço.
+
+O snapshot ASTRO informa capacidade de ganho e de mute separadamente. O canal dedicado do medidor envia apenas estado, dBFS e clip. O consumidor pode abandonar o canal ao fechar a tela, e o backend encerra a captura pelo ciclo da visualização. A publicação de nível não muda a revisão das operações de áudio. Nenhuma amostra é armazenada no SQLite ou no formato portátil.

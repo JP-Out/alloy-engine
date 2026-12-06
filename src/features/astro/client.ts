@@ -11,6 +11,7 @@ import {
   CONTRACT_VERSION,
   type AstroActivity,
   type AstroIntent,
+  type AstroMeterFrame,
   type AstroResult,
   type AstroSnapshot,
   type AudioRole,
@@ -215,3 +216,77 @@ export function useAstro(
 }
 
 let operationSequence = 0;
+
+export function useAstroMeter(
+  snapshot: AstroSnapshot | null,
+  instance: number | undefined,
+  visible: boolean,
+) {
+  const id = snapshot?.id;
+  const generation = snapshot?.generation;
+  const active = useRef<Channel<AstroMeterFrame> | null>(null);
+  const [frame, setFrame] = useState<AstroMeterFrame>({ state: "stopped" });
+  const [consumed, setConsumed] = useState(false);
+  const available =
+    visible && !!snapshot?.meterAvailable && instance !== undefined;
+
+  const disconnect = useCallback(() => {
+    if (!active.current) return;
+    active.current.onmessage = () => {};
+    active.current = null;
+    void invoke("stop_astro_meter").catch(() => {});
+  }, []);
+
+  useLayoutEffect(
+    () => disconnect,
+    [id, generation, instance, visible, disconnect],
+  );
+
+  async function toggle() {
+    if (active.current) {
+      disconnect();
+      setFrame({ state: "stopped" });
+      return;
+    }
+    if (!available || consumed || !id || generation === undefined) return;
+    const changes = new Channel<AstroMeterFrame>((next) => {
+      if (active.current !== changes) return;
+      setFrame(next);
+      if (next.state === "stopped") {
+        active.current = null;
+        changes.onmessage = () => {};
+      }
+    });
+    active.current = changes;
+    setFrame({ state: "waiting" });
+    try {
+      if (
+        await invoke<boolean>("start_astro_meter", {
+          id,
+          generation,
+          instance,
+          changes,
+        })
+      ) {
+        setConsumed(true);
+        // A navigation may have reached the backend while the command was pending.
+        if (active.current !== changes) await invoke("stop_astro_meter");
+        return;
+      }
+    } catch {
+      // A failed IPC must also disarm the backend.
+      void invoke("stop_astro_meter").catch(() => {});
+    }
+    if (active.current === changes) {
+      changes.onmessage = () => {};
+      active.current = null;
+      setFrame({ state: "stopped" });
+    }
+  }
+
+  return {
+    frame: visible ? frame : ({ state: "stopped" } as const),
+    available: available && !consumed,
+    toggle,
+  };
+}

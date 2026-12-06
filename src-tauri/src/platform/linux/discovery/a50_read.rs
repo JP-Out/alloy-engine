@@ -1,8 +1,11 @@
-//! Read-only A50 worker. The desktop opens hidraw only for an opted-in process.
+//! Owns the A50 transport and its work for an explicitly opted-in process.
 
 use std::{
     collections::BTreeSet,
-    sync::{Arc, Condvar, Mutex},
+    sync::{
+        Arc, Condvar, Mutex,
+        mpsc::{Receiver, sync_channel},
+    },
     thread::{self, JoinHandle},
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
@@ -10,23 +13,20 @@ use std::{
 use alloy_core::{
     Availability, ConnectionState, DeviceSnapshot, TransportAccess,
     astro::{
-        AstroActivity,
+        AstroActivity, AstroOutcome,
+        protocol::Request,
         telemetry::{ReadSchedule, ReadScope, Telemetry, observe},
-        transport::{Context, Gates, HidSession},
+        transport::{Context, Gates, HidSession, NativeResult, NativeState},
     },
     inventory::Supervisor,
     operations::OperationError,
 };
 
-use super::a50_hid::{HidRaw, NodePath};
-use crate::inventory::{Published, astro::HidReading};
-
-const READ_ONLY: Gates = Gates {
-    read: true,
-    sidetone: false,
-    noise_gate: false,
-    alerts: false,
+use super::{
+    a50_edit::{self, Active, Edit, Job},
+    a50_hid::{HidRaw, NodePath},
 };
+use crate::inventory::{Published, astro::HidReading};
 
 #[derive(Clone, PartialEq, Eq)]
 struct Target {
@@ -36,12 +36,15 @@ struct Target {
     context: Context,
 }
 
-#[derive(Clone, Default)]
+#[derive(Default)]
 struct Input {
     targets: Vec<Target>,
     activity: AstroActivity,
     stop: bool,
     version: u64,
+    view_epoch: u64,
+    jobs: Vec<Job>,
+    active: Option<Active>,
 }
 
 #[derive(Clone, Default)]
@@ -77,6 +80,16 @@ impl ReadTargets {
                 return false;
             }
             state.targets = targets;
+            state.jobs.retain(|job| {
+                let valid = state
+                    .targets
+                    .iter()
+                    .any(|target| target.context == job.edit.context);
+                if !valid {
+                    let _ = job.response.send(AstroOutcome::Conflict);
+                }
+                valid
+            });
             true
         });
     }
@@ -85,6 +98,7 @@ impl ReadTargets {
         self.modify(|state| {
             let changed = !state.targets.is_empty();
             state.targets.clear();
+            state.cancel_edits();
             changed
         });
     }
@@ -95,6 +109,7 @@ impl ReadTargets {
                 return false;
             }
             state.activity = activity;
+            state.cancel_edits();
             true
         });
     }
@@ -108,31 +123,87 @@ impl ReadTargets {
         }
     }
 
-    fn authorizes(&self, target: &Target) -> bool {
+    fn authorizes(&self, target: &Target, request: Option<Request>) -> bool {
         let input = self.0.0.lock().unwrap();
-        !input.stop
-            && scope(&input.activity, &target.context) != ReadScope::Hidden
-            && input.targets.contains(target)
+        if input.stop || !input.targets.contains(target) {
+            return false;
+        }
+        let active = input
+            .active
+            .as_ref()
+            .filter(|active| active.context == target.context);
+        match request {
+            Some(request) if request.modifies() => active.is_some_and(|active| {
+                active.view_epoch == input.view_epoch
+                    && a50_edit::visible(&input.activity, &target.context, active.change)
+                    && a50_edit::matches_command(active.change, request)
+            }),
+            Some(_) if active.is_some() => true,
+            _ => scope(&input.activity, &target.context) != ReadScope::Hidden,
+        }
+    }
+}
+
+impl Input {
+    fn cancel_edits(&mut self) {
+        self.view_epoch = self.view_epoch.wrapping_add(1);
+        for pending in self.jobs.drain(..) {
+            let _ = pending.response.send(AstroOutcome::Rejected);
+        }
     }
 }
 
 pub(super) struct Reader {
     pub(super) targets: ReadTargets,
     thread: Option<JoinHandle<()>>,
+    pub(super) gates: Gates,
 }
 
 impl Reader {
     pub(super) fn start(shared: Arc<Mutex<Published>>) -> Option<Self> {
         let targets = ReadTargets::default();
         let worker = targets.clone();
+        let gates = a50_edit::process_gates();
         let thread = thread::Builder::new()
             .name("alloy-astro-read".into())
-            .spawn(move || run(&worker, &shared))
+            .spawn(move || run(&worker, &shared, gates))
             .ok()?;
         Some(Self {
             targets,
             thread: Some(thread),
+            gates,
         })
+    }
+    pub(super) fn submit(&self, edit: Edit) -> Option<Receiver<AstroOutcome>> {
+        if !self.gates.permits_change(edit.change) {
+            return None;
+        }
+        let (response, result) = sync_channel(1);
+        self.targets.modify(move |state| {
+            if state.stop
+                || !a50_edit::visible(&state.activity, &edit.context, edit.change)
+                || !state
+                    .targets
+                    .iter()
+                    .any(|target| target.context == edit.context)
+            {
+                let _ = response.send(AstroOutcome::Rejected);
+                return false;
+            }
+            if let Some(index) = state.jobs.iter().position(|job| {
+                std::mem::discriminant(&job.edit.change) == std::mem::discriminant(&edit.change)
+            }) {
+                let old = state.jobs.remove(index);
+                let _ = old.response.send(AstroOutcome::Rejected);
+            }
+            state.jobs.push(Job {
+                edit,
+                response,
+                view_epoch: state.view_epoch,
+            });
+            true
+        });
+        Some(result)
     }
 }
 
@@ -140,6 +211,7 @@ impl Drop for Reader {
     fn drop(&mut self) {
         self.targets.modify(|state| {
             state.stop = true;
+            state.cancel_edits();
             true
         });
         if let Some(thread) = self.thread.take() {
@@ -159,37 +231,69 @@ struct ReadSession {
     expired: bool,
 }
 
-fn run(control: &ReadTargets, shared: &Mutex<Published>) {
+fn run(control: &ReadTargets, shared: &Mutex<Published>, gates: Gates) {
     let (state, wake) = &*control.0;
     let mut sessions: Vec<(Target, ReadSession)> = Vec::new();
     // A new fd or an ACL change on the same USB incarnation cannot disambiguate a
     // late untagged response. Retain these exclusions for the life of the worker.
     let mut retired_usb = BTreeSet::new();
     loop {
-        let input = state.lock().unwrap().clone();
-        if input.stop {
-            break;
-        }
-        sessions.retain(|(target, _)| input.targets.contains(target));
-        for target in input.targets {
+        let (activity, targets, version, edit) = {
+            let mut input = state.lock().unwrap();
+            if input.stop {
+                break;
+            }
+            let edit = if input.jobs.is_empty() {
+                None
+            } else {
+                Some(input.jobs.remove(0))
+            };
+            (
+                input.activity.clone(),
+                input.targets.clone(),
+                input.version,
+                edit,
+            )
+        };
+        sessions.retain(|(target, _)| targets.contains(target));
+        for target in targets {
             if !sessions.iter().any(|(known, _)| *known == target) {
                 sessions.push((target, ReadSession::default()));
             }
+        }
+        if let Some(job) = edit {
+            let outcome = sessions
+                .iter_mut()
+                .find(|(target, _)| target.context == job.edit.context)
+                .map_or(AstroOutcome::Conflict, |(target, session)| {
+                    apply_edit(
+                        target,
+                        session,
+                        control,
+                        shared,
+                        gates,
+                        &mut retired_usb,
+                        &job,
+                    )
+                });
+            let _ = job.response.send(outcome);
+            continue;
         }
         let next = sessions
             .iter_mut()
             .filter_map(|(target, session)| {
                 session.poll(
                     target,
-                    scope(&input.activity, &target.context),
+                    scope(&activity, &target.context),
                     control,
                     shared,
+                    gates,
                     &mut retired_usb,
                 )
             })
             .min();
         let guard = state.lock().unwrap();
-        let same = |current: &mut Input| current.version == input.version && !current.stop;
+        let same = |current: &mut Input| current.version == version && !current.stop;
         if let Some(next) = next {
             drop(wake.wait_timeout_while(
                 guard,
@@ -205,7 +309,7 @@ fn run(control: &ReadTargets, shared: &Mutex<Published>) {
 fn scope(activity: &AstroActivity, context: &Context) -> ReadScope {
     match activity {
         AstroActivity::Home => ReadScope::Home,
-        AstroActivity::Device { id, generation }
+        AstroActivity::Device { id, generation, .. }
             if id == &context.device && generation == &context.usb_generation =>
         {
             ReadScope::Device
@@ -221,6 +325,7 @@ impl ReadSession {
         scope: ReadScope,
         control: &ReadTargets,
         shared: &Mutex<Published>,
+        gates: Gates,
         retired_usb: &mut BTreeSet<String>,
     ) -> Option<Instant> {
         let now = Instant::now();
@@ -263,31 +368,18 @@ impl ReadSession {
         if now < due {
             return expiry(self).into_iter().chain([due]).min();
         }
-        if !control.authorizes(target) {
+        if !control.authorizes(target, None) {
             return expiry(self);
         }
-        if self.handle.is_none() {
-            let authority = control.clone();
-            let selected = target.clone();
-            match HidRaw::open(
-                target.path.clone(),
-                target.usb_token.clone(),
-                &target.hid_token,
-                target.context.clone(),
-                move || authority.authorizes(&selected),
-            ) {
-                Ok(io) => self.handle = Some(HidSession::new(target.context.clone(), io)),
-                Err(error) => {
-                    self.defer(availability(error), now);
-                    self.publish(target, shared, availability(error), now);
-                    return expiry(self).into_iter().chain(self.retry).min();
-                }
-            }
+        if let Err(error) = self.connect(target, control, gates) {
+            self.defer(availability(error), now);
+            self.publish(target, shared, availability(error), now);
+            return expiry(self).into_iter().chain(self.retry).min();
         }
         let result = observe(
             self.handle.as_mut().expect("handle do A50"),
             &target.context,
-            READ_ONLY,
+            gates,
             &mut self.schedule,
             &mut self.telemetry,
             scope,
@@ -339,6 +431,28 @@ impl ReadSession {
         }
     }
 
+    fn connect(
+        &mut self,
+        target: &Target,
+        control: &ReadTargets,
+        gates: Gates,
+    ) -> Result<(), OperationError> {
+        if self.handle.is_none() {
+            let authority = control.clone();
+            let selected = target.clone();
+            let transport = HidRaw::open(
+                target.path.clone(),
+                target.usb_token.clone(),
+                &target.hid_token,
+                target.context.clone(),
+                gates,
+                move |request| authority.authorizes(&selected, request),
+            )?;
+            self.handle = Some(HidSession::new(target.context.clone(), transport));
+        }
+        Ok(())
+    }
+
     fn defer(&mut self, status: Availability, now: Instant) {
         self.telemetry.invalidate();
         self.schedule = ReadSchedule::default();
@@ -362,6 +476,91 @@ impl ReadSession {
             HidReading::from_telemetry(&target.context, &self.telemetry, status, now),
         );
     }
+}
+
+fn apply_edit(
+    target: &Target,
+    session: &mut ReadSession,
+    control: &ReadTargets,
+    shared: &Mutex<Published>,
+    gates: Gates,
+    retired_usb: &mut BTreeSet<String>,
+    job: &Job,
+) -> AstroOutcome {
+    if retired_usb.contains(&target.usb_token) || !gates.permits_change(job.edit.change) {
+        return AstroOutcome::Rejected;
+    }
+    {
+        let mut input = control.0.0.lock().unwrap();
+        if input.stop
+            || input.view_epoch != job.view_epoch
+            || !a50_edit::visible(&input.activity, &target.context, job.edit.change)
+        {
+            return AstroOutcome::Rejected;
+        }
+        input.active = Some(Active {
+            context: target.context.clone(),
+            change: job.edit.change,
+            view_epoch: job.view_epoch,
+        });
+    }
+    let result = if !shared.lock().unwrap().valid_native_edit(&job.edit) {
+        Err(OperationError::Stale)
+    } else {
+        session.connect(target, control, gates).and_then(|_| {
+            session.handle.as_mut().unwrap().confirm_native_change(
+                &target.context,
+                gates,
+                job.edit.change,
+                Some(job.edit.expected),
+                Instant::now,
+            )
+        })
+    };
+    control.0.0.lock().unwrap().active = None;
+    let (outcome, status, operation) = match result {
+        Ok(confirmed) => {
+            let (reading, outcome) = match confirmed {
+                NativeResult::Confirmed(reading) => (reading, AstroOutcome::Confirmed),
+                NativeResult::Diverged(reading) => (reading, AstroOutcome::Partial),
+            };
+            match reading {
+                NativeState::Sidetone(value) => session.telemetry.sidetone = Some(value),
+                NativeState::NoiseGate(value) => session.telemetry.noise_gate = Some(value),
+                NativeState::Alerts(value) => session.telemetry.alerts = Some(value),
+            }
+            (
+                outcome,
+                Availability::Available,
+                (outcome == AstroOutcome::Confirmed).then_some(job.edit.operation),
+            )
+        }
+        Err(error) => {
+            session.telemetry.invalidate();
+            session.handle = None;
+            session.schedule = ReadSchedule::default();
+            let outcome = match error {
+                OperationError::NotAuthorized | OperationError::PermissionDenied => {
+                    AstroOutcome::Rejected
+                }
+                OperationError::Stale => AstroOutcome::Conflict,
+                _ => {
+                    retired_usb.insert(target.usb_token.clone());
+                    AstroOutcome::Unknown
+                }
+            };
+            (outcome, availability(error), None)
+        }
+    };
+    if !shared.lock().unwrap().publish_native_result(
+        &job.edit,
+        HidReading::from_telemetry(&target.context, &session.telemetry, status, Instant::now()),
+        operation,
+    ) && outcome == AstroOutcome::Confirmed
+    {
+        return AstroOutcome::Unknown;
+    }
+    outcome
 }
 
 fn availability(error: OperationError) -> Availability {

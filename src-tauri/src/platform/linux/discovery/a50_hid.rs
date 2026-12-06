@@ -11,7 +11,7 @@ use std::{
 use alloy_core::{
     astro::{
         protocol::{REPORT_SIZE, Request},
-        transport::{Context, ReportIo},
+        transport::{Context, Gates, ReportIo},
     },
     operations::OperationError,
 };
@@ -158,7 +158,8 @@ pub(super) struct HidRaw {
     node: VerifiedNode,
     context: Context,
     handle: Option<File>,
-    authorized: Box<dyn Fn() -> bool + Send>,
+    authorized: Box<dyn Fn(Option<Request>) -> bool + Send>,
+    gates: Gates,
 }
 
 impl HidRaw {
@@ -167,9 +168,10 @@ impl HidRaw {
         usb_token: String,
         hid_token: &str,
         context: Context,
-        authorized: impl Fn() -> bool + Send + 'static,
+        gates: Gates,
+        authorized: impl Fn(Option<Request>) -> bool + Send + 'static,
     ) -> Result<Self, OperationError> {
-        if !authorized() || rustix::process::geteuid().as_raw() == 0 {
+        if !gates.read || !authorized(None) || rustix::process::geteuid().as_raw() == 0 {
             return Err(OperationError::NotAuthorized);
         }
         let node = VerifiedNode::pin(paths, usb_token, hid_token).ok_or(OperationError::Stale)?;
@@ -188,7 +190,7 @@ impl HidRaw {
                 operation_error(error.into())
             }
         })?;
-        if !authorized() || !node.matches_fd(&file) {
+        if !authorized(None) || !node.matches_fd(&file) {
             return Err(OperationError::Stale);
         }
         Ok(Self {
@@ -196,6 +198,7 @@ impl HidRaw {
             context,
             handle: Some(file),
             authorized: Box::new(authorized),
+            gates,
         })
     }
 }
@@ -207,7 +210,7 @@ impl ReportIo for HidRaw {
         request: Request,
         deadline: Instant,
     ) -> Result<[u8; REPORT_SIZE], OperationError> {
-        if request.modifies() || !(self.authorized)() {
+        if !self.gates.allows(request) || !(self.authorized)(Some(request)) {
             return Err(OperationError::NotAuthorized);
         }
         let report = request.encode()?;
@@ -236,7 +239,7 @@ impl ReportIo for HidRaw {
             Ok(_) => return Err(OperationError::Partial),
             Err(error) => return Err(operation_error(error)),
         }
-        if !(self.authorized)() {
+        if !(self.authorized)(Some(request)) {
             return Err(OperationError::NotAuthorized);
         }
         if file.write(&report).map_err(operation_error)? != REPORT_SIZE {
@@ -327,7 +330,8 @@ mod tests {
                 usb_generation: 1,
                 hid_generation: 1,
             },
-            || false,
+            Gates::READ_ONLY,
+            |_| false,
         );
         assert_eq!(result.err(), Some(OperationError::NotAuthorized));
     }

@@ -1,24 +1,27 @@
-//! Opt-in read-only bench, excluded from desktop builds.
+//! Opt-in physical benches. The test executable is separate from the desktop.
 
-use std::{collections::BTreeSet, time::Instant};
+use std::{
+    collections::BTreeSet,
+    sync::Arc,
+    thread,
+    time::{Duration, Instant},
+};
 
 use alloy_core::{
     astro::{
+        NoiseGate,
         protocol::{Bank, Reply, Request},
-        transport::{Context, Gates, HidSession},
+        transport::{Context, Gates, HidSession, NativeChange, NativeResult, NativeState},
     },
     inventory::Supervisor,
 };
 
 use super::{a50_hid::HidRaw, sysfs::Scanner};
 
-#[test]
-#[ignore = "Gate B: transmite GET aos dispositivos reais; exige autorização específica"]
-fn authorized_astro_hid_read() {
-    assert_eq!(
-        std::env::var("ALLOY_ASTRO_BENCH_READ").as_deref(),
-        Ok("approved-read-only")
-    );
+fn open(
+    gates: Gates,
+    authorized: impl Fn(Option<Request>) -> bool + Send + 'static,
+) -> (Context, HidSession<HidRaw>) {
     assert_ne!(rustix::process::geteuid().as_raw(), 0);
     let mut scanner = Scanner::default();
     let scan = scanner.enumerate().expect("metadados USB indisponíveis");
@@ -55,14 +58,22 @@ fn authorized_astro_hid_read() {
         target.incarnation,
         &expected_hid,
         context.clone(),
-        || true,
+        gates,
+        authorized,
     )
     .expect("abertura recusada");
-    let mut session = HidSession::new(context.clone(), transport);
-    let gates = Gates {
-        read: true,
-        ..Gates::default()
-    };
+    (context.clone(), HidSession::new(context, transport))
+}
+
+#[test]
+#[ignore = "Gate B: transmite GET aos dispositivos reais; exige autorização específica"]
+fn authorized_astro_hid_read() {
+    assert_eq!(
+        std::env::var("ALLOY_ASTRO_BENCH_READ").as_deref(),
+        Ok("approved-read-only")
+    );
+    let gates = Gates::READ_ONLY;
+    let (context, mut session) = open(gates, |_| true);
     let mut read =
         |request| session.transact(&context, gates, request, Instant::now(), Instant::now);
     for request in [Request::BaseMajor, Request::BaseMinor] {
@@ -85,4 +96,152 @@ fn authorized_astro_hid_read() {
             println!("{request:?}: {:?}", read(request).expect("consulta ASTRO"));
         }
     }
+}
+
+#[test]
+#[ignore = "Gate F, G ou H: altera um campo nativo volátil no ASTRO verificado"]
+fn authorized_astro_native_change() {
+    let mode = std::env::var("ALLOY_ASTRO_NATIVE_BENCH").expect("gate específico obrigatório");
+    let gates = match mode.as_str() {
+        "approved-sidetone" => Gates {
+            sidetone: true,
+            ..Gates::READ_ONLY
+        },
+        "approved-noise-gate" => Gates {
+            noise_gate: true,
+            ..Gates::READ_ONLY
+        },
+        "approved-alerts" => Gates {
+            alerts: true,
+            ..Gates::READ_ONLY
+        },
+        _ => panic!("gate desconhecido"),
+    };
+    let inventory = Arc::new(crate::inventory::Inventory::new(None, true));
+    let idle_source = move || {
+        let audio = inventory.audio();
+        let mut sources = audio
+            .levels
+            .into_iter()
+            .filter(|entry| entry.route.role == alloy_core::AudioRole::Microphone);
+        let source = sources.next()?;
+        if sources.next().is_some() || !source.idle || source.route.muted.is_none() {
+            return None;
+        }
+        Some((source.id, source.generation, source.route.instance))
+    };
+    let deadline = Instant::now() + Duration::from_secs(5);
+    let initial = loop {
+        if let Some(initial) = idle_source() {
+            break initial;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "microfone ASTRO ocioso não confirmado"
+        );
+        thread::sleep(Duration::from_millis(25));
+    };
+    let (context, mut session) = open(gates, move |_| idle_source().as_ref() == Some(&initial));
+    let mut read = |request| {
+        session
+            .transact(&context, gates, request, Instant::now(), Instant::now)
+            .expect("GET inicial não confirmado")
+    };
+    assert!(
+        matches!(read(Request::Status), Reply::Status(state) if state.permits_battery()),
+        "headset indisponível"
+    );
+    let step = |active| if active == 0 { 1 } else { active - 1 };
+    let originals = settings(&mut read);
+    let (before, action, original, field) = match mode.as_str() {
+        "approved-sidetone" => {
+            let NativeState::Sidetone(state) = originals[0] else {
+                unreachable!("campo de sidetone da bancada")
+            };
+            (
+                NativeState::Sidetone(state),
+                NativeChange::Sidetone(step(state.active)),
+                NativeChange::Sidetone(state.active),
+                0,
+            )
+        }
+        "approved-noise-gate" => {
+            let NativeState::NoiseGate(state) = originals[1] else {
+                unreachable!("campo de Noise Gate da bancada")
+            };
+            let adjacent = match state.active {
+                NoiseGate::Home => NoiseGate::Tournament,
+                NoiseGate::Tournament => NoiseGate::Home,
+                _ => panic!("Gate G só autoriza alternar Casa e Torneio"),
+            };
+            (
+                NativeState::NoiseGate(state),
+                NativeChange::NoiseGate(adjacent),
+                NativeChange::NoiseGate(state.active),
+                1,
+            )
+        }
+        "approved-alerts" => {
+            let NativeState::Alerts(state) = originals[2] else {
+                unreachable!("campo de alertas da bancada")
+            };
+            (
+                NativeState::Alerts(state),
+                NativeChange::Alerts(step(state.active)),
+                NativeChange::Alerts(state.active),
+                2,
+            )
+        }
+        _ => unreachable!("gate filtrado"),
+    };
+    println!("Estado inicial: {before:?}");
+    let started = Instant::now();
+    let changed =
+        match session.confirm_native_change(&context, gates, action, Some(before), Instant::now) {
+            Ok(NativeResult::Confirmed(confirmed)) => confirmed,
+            result => panic!("alteração inconclusiva ou divergente; não repetir: {result:?}"),
+        };
+    println!(
+        "Estado confirmado em {} ms: {changed:?}",
+        started.elapsed().as_millis()
+    );
+    let restored =
+        session.confirm_native_change(&context, gates, original, Some(changed), Instant::now);
+    assert_eq!(restored, Ok(NativeResult::Confirmed(before)));
+    let after = settings(&mut |request| {
+        session
+            .transact(&context, gates, request, Instant::now(), Instant::now)
+            .expect("GET após restauração não confirmado")
+    });
+    assert_eq!(after[field], before);
+    assert_eq!(after, originals, "outro ajuste monitorado divergiu");
+    println!("Estados ativos e salvos dos três ajustes confirmados após restauração.");
+}
+
+fn settings(read: &mut impl FnMut(Request) -> Reply) -> [NativeState; 3] {
+    let Reply::Sidetone(sidetone) = read(Request::Sidetone) else {
+        panic!("leitura sidetone inválida")
+    };
+    let Reply::NoiseGate(gate) = read(Request::NoiseGate) else {
+        panic!("leitura gate inválida")
+    };
+    let Reply::AlertVolume {
+        bank: Bank::Active,
+        percent: active,
+    } = read(Request::AlertVolume(Bank::Active))
+    else {
+        panic!("leitura alerta ativo inválida")
+    };
+    let Reply::AlertVolume {
+        bank: Bank::Saved,
+        percent: saved,
+    } = read(Request::AlertVolume(Bank::Saved))
+    else {
+        panic!("leitura alerta salvo inválida")
+    };
+    [
+        NativeState::Sidetone(sidetone),
+        NativeState::NoiseGate(gate),
+        NativeState::Alerts(alloy_core::astro::NativePercent { active, saved }),
+    ]
 }

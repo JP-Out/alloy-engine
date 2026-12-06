@@ -12,6 +12,8 @@
     "allow-watch-astro",
     "allow-unwatch-astro",
     "allow-set-astro-activity",
+    "allow-start-astro-meter",
+    "allow-stop-astro-meter",
     "allow-apply-astro",
     "allow-get-session-services",
     "allow-get-theme-preference",
