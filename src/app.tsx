@@ -322,6 +322,7 @@ function AppContent({
                   key={`${device.id}:${device.generation}`}
                   device={device}
                   settings={route.view === "settings"}
+                  visible={!settingsOpen}
                   heading={heading}
                   originalName={
                     original.find(({ id }) => id === device.id)?.displayName ??

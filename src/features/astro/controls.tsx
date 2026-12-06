@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import {
   useContext,
-  useEffect,
+  useLayoutEffect,
   useId,
   useRef,
   useState,
@@ -21,13 +21,11 @@ import {
   type ReactNode,
 } from "react";
 import {
-  ASTRO_AUDIO_UPDATE_INTERVAL_MS,
   type AstroBattery,
   type Availability,
   type NoiseGate,
 } from "../../lib/contracts";
 import { LocaleContext, useText, type Text } from "../../lib/i18n";
-import { SliderRequests } from "./slider-requests";
 
 const reason: Partial<Record<Availability, Text>> = {
   disconnected: "Dispositivo indisponível.",
@@ -111,8 +109,21 @@ type SliderProps = {
   availability: Availability;
   continuous?: boolean;
   balance?: boolean;
+  interactionRevision: number;
   onCommit: (value: number) => Promise<boolean>;
+  onCancel: () => void;
 };
+
+const rangeKeys = new Set([
+  "ArrowLeft",
+  "ArrowRight",
+  "ArrowUp",
+  "ArrowDown",
+  "Home",
+  "End",
+  "PageUp",
+  "PageDown",
+]);
 
 export function SliderControl({
   label,
@@ -121,25 +132,26 @@ export function SliderControl({
   allowed,
   availability,
   onCommit,
+  onCancel,
+  interactionRevision,
   continuous = false,
   balance = false,
 }: SliderProps) {
   const t = useText();
   const id = useId();
-  const [draft, setDraft] = useState<number | null>(null);
+  const [draft, setDraft] = useState<{
+    value: number;
+    revision: number;
+  } | null>(null);
   const gesture = useRef(false);
+  const heldKey = useRef<string | null>(null);
   const draftValue = useRef<number | null>(null);
-  const [requests] = useState(
-    () => new SliderRequests(continuous ? ASTRO_AUDIO_UPDATE_INTERVAL_MS : 0),
-  );
-  const timer = useRef<number | undefined>(undefined);
-  const latest = useRef(onCommit);
-  const live = useRef(true);
-  const permitted = useRef(allowed);
+  const serial = useRef(0);
+  const pending = useRef<number | null>(null);
   const locale = useContext(LocaleContext);
   const format = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
   const min = balance ? -100 : 0;
-  const visual = draft ?? value;
+  const visual = draft?.revision === interactionRevision ? draft.value : value;
   const handle = visual === null ? min : Math.min(100, Math.max(min, visual));
   const position = ((handle - min) / (100 - min)) * 100;
   const percent =
@@ -149,76 +161,52 @@ export function SliderControl({
         ? `${format.format((100 - visual) / 2)} / ${format.format((100 + visual) / 2)}`
         : `${format.format(visual)}%`;
 
-  useEffect(() => {
-    latest.current = onCommit;
-    permitted.current = allowed;
-  }, [onCommit, allowed]);
-  useEffect(() => {
-    live.current = true;
+  useLayoutEffect(() => {
     return () => {
-      live.current = false;
-      requests.cancel();
-      window.clearTimeout(timer.current);
+      gesture.current = false;
+      heldKey.current = null;
+      draftValue.current = null;
+      pending.current = null;
     };
-  }, [requests]);
+  }, [interactionRevision]);
 
-  function schedule() {
-    if (!live.current || !permitted.current) return;
-    const wait = requests.delay(performance.now());
-    if (wait === null) return;
-    window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => {
-      if (!live.current || !permitted.current) return;
-      const amount = requests.start(performance.now());
-      if (amount === null) {
-        schedule();
-        return;
-      }
-      void commit(amount);
-    }, Math.ceil(wait));
+  function clearDraft() {
+    draftValue.current = null;
+    setDraft(null);
   }
 
-  async function commit(amount: number) {
-    let accepted = false;
-    try {
-      accepted = await latest.current(amount);
-    } catch {
-      accepted = false;
-    } finally {
-      const hasWaiting = requests.finish(accepted);
-      if (live.current) {
-        if (!accepted) gesture.current = false;
-        if (!gesture.current && !hasWaiting) {
-          draftValue.current = null;
-          setDraft(null);
-        }
-        schedule();
-      }
-    }
-  }
-
-  function queue(next: number) {
-    requests.queue(next);
-    schedule();
+  async function queue(next: number) {
+    const request = ++serial.current;
+    pending.current = request;
+    await onCommit(next);
+    if (pending.current !== request) return;
+    pending.current = null;
+    if (!gesture.current) clearDraft();
   }
 
   function finish() {
     if (!gesture.current) return;
     gesture.current = false;
-    if (!continuous && draftValue.current !== null) queue(draftValue.current);
-    else if (requests.pending) schedule();
-    else {
-      draftValue.current = null;
-      setDraft(null);
+    if (!continuous && draftValue.current !== null) {
+      void queue(draftValue.current);
+    } else if (pending.current === null) {
+      clearDraft();
     }
+  }
+
+  function blur() {
+    const unfinished = gesture.current;
+    gesture.current = false;
+    heldKey.current = null;
+    if (pending.current === null || (!continuous && unfinished)) clearDraft();
   }
 
   function cancel() {
     gesture.current = false;
-    draftValue.current = null;
-    requests.cancel();
-    window.clearTimeout(timer.current);
-    setDraft(null);
+    heldKey.current = null;
+    pending.current = null;
+    clearDraft();
+    onCancel();
   }
 
   return (
@@ -260,30 +248,28 @@ export function SliderControl({
           }}
           onPointerUp={finish}
           onPointerCancel={cancel}
-          onBlur={cancel}
+          onBlur={blur}
           onKeyDown={(event) => {
             if (event.key === "Escape") cancel();
-            else if (
-              !continuous &&
-              [
-                "ArrowLeft",
-                "ArrowRight",
-                "ArrowUp",
-                "ArrowDown",
-                "Home",
-                "End",
-                "PageUp",
-                "PageDown",
-              ].includes(event.key)
-            )
-              gesture.current = true;
+            else if (rangeKeys.has(event.key)) {
+              if (event.repeat && heldKey.current !== event.key) {
+                event.preventDefault();
+                return;
+              }
+              heldKey.current = event.key;
+              if (!continuous) gesture.current = true;
+            }
           }}
-          onKeyUp={finish}
+          onKeyUp={(event) => {
+            if (event.key !== heldKey.current) return;
+            heldKey.current = null;
+            finish();
+          }}
           onChange={(event) => {
             const next = event.currentTarget.valueAsNumber;
             draftValue.current = next;
-            setDraft(next);
-            if (continuous || !gesture.current) queue(next);
+            setDraft({ value: next, revision: interactionRevision });
+            if (continuous || !gesture.current) void queue(next);
           }}
         />
       </div>
@@ -370,17 +356,21 @@ export function NoiseGateControl({
   disabled,
   onChange,
   availability,
+  visible,
+  interactionRevision,
 }: {
   value: NoiseGate | null;
   disabled: boolean;
   onChange: (preset: NoiseGate) => void;
   availability: Availability;
+  visible: boolean;
+  interactionRevision: number;
 }) {
   const t = useText();
   const current = value ? modes[value] : undefined;
   const Icon = current?.[1];
   const itemRefs = useRef<Array<HTMLButtonElement | null>>([]);
-  const [open, setOpen] = useState(false);
+  const [openFor, setOpenFor] = useState<number | null>(null);
   function navigate(event: KeyboardEvent<HTMLButtonElement>, index: number) {
     const next = {
       ArrowDown: (index + 1) % 4,
@@ -403,7 +393,10 @@ export function NoiseGateControl({
             text="Reduz a captação de ruídos entre as falas."
           />
         </span>
-        <Popover.Root open={open && !disabled} onOpenChange={setOpen}>
+        <Popover.Root
+          open={visible && openFor === interactionRevision && !disabled}
+          onOpenChange={(open) => setOpenFor(open ? interactionRevision : null)}
+        >
           <Popover.Trigger asChild>
             <button
               className="astro-choice alloy-button"
@@ -423,6 +416,9 @@ export function NoiseGateControl({
               sideOffset={4}
               role="listbox"
               aria-label="Noise Gate"
+              onCloseAutoFocus={(event) => {
+                if (!visible) event.preventDefault();
+              }}
               onOpenAutoFocus={(event) => {
                 event.preventDefault();
                 itemRefs.current[value ? gateModes.indexOf(value) : 0]?.focus();
@@ -443,7 +439,7 @@ export function NoiseGateControl({
                     onKeyDown={(event) => navigate(event, index)}
                     onClick={() => {
                       onChange(mode);
-                      setOpen(false);
+                      setOpenFor(null);
                     }}
                   >
                     <ModeIcon size={18} aria-hidden />

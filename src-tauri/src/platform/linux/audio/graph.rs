@@ -34,8 +34,7 @@ pub(super) struct Graph {
     associations: BTreeMap<u32, Association>,
     route_subscriptions: BTreeSet<u32>,
     registry_had_removal: bool,
-    pub(super) routes: BTreeMap<(u32, u32), Route>,
-    level_queries: BTreeSet<u32>,
+    routes: BTreeMap<(u32, u32), Route>,
 }
 
 #[derive(Clone)]
@@ -44,7 +43,7 @@ pub(super) struct Card {
     bus_path: Option<String>,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) struct Endpoint {
     card: u32,
     alsa_index: Option<u32>,
@@ -52,7 +51,7 @@ pub(super) struct Endpoint {
     profile_device: Option<u32>,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) struct Route {
     index: Option<u32>,
     profile_device: u32,
@@ -96,6 +95,13 @@ struct Node {
     binding: NodeBinding,
     levels: Option<Levels>,
     observation: Option<ObservedNode>,
+}
+
+impl Node {
+    fn invalidate_levels(&mut self) {
+        self.observation = None;
+        self.levels = None;
+    }
 }
 
 #[derive(Clone, Default, PartialEq)]
@@ -332,6 +338,9 @@ impl Graph {
     ) {
         self.register_node(id);
         let node = self.nodes.get_mut(&id).expect("nó registrado");
+        if observed != node.endpoint {
+            node.invalidate_levels();
+        }
         let Some(endpoint) = observed else {
             node.endpoint = None;
             return;
@@ -368,12 +377,13 @@ impl Graph {
         node.endpoint = (!matches!(node.binding, NodeBinding::Retired)).then_some(endpoint);
     }
 
-    pub(super) fn update_levels(&mut self, id: u32, levels: Option<Levels>) {
+    pub(super) fn update_levels(&mut self, id: u32, instance: u32, levels: Option<Levels>) {
         let Some(node) = self.nodes.get_mut(&id) else {
             return;
         };
         if let Some(observation) = &mut node.observation
             && observation.context.active
+            && observation.instance == instance
             && node.levels != levels
         {
             observation.revision = observation
@@ -384,8 +394,35 @@ impl Graph {
         }
     }
 
-    pub(super) fn take_level_queries(&mut self) -> BTreeSet<u32> {
-        std::mem::take(&mut self.level_queries)
+    pub(super) fn active_level_instances(&self) -> impl Iterator<Item = (u32, u32)> {
+        self.nodes.iter().filter_map(|(&id, node)| {
+            let observation = node.observation.as_ref()?;
+            observation
+                .context
+                .active
+                .then_some((id, observation.instance))
+        })
+    }
+
+    pub(super) fn update_route(&mut self, card: u32, index: u32, route: Option<Route>) {
+        let previous = match route {
+            Some(route) => self.routes.insert((card, index), route),
+            None => self.routes.remove(&(card, index)),
+        };
+        if previous == route {
+            return;
+        }
+        for node in self.nodes.values_mut() {
+            if node.endpoint.is_some_and(|endpoint| {
+                endpoint.card == card
+                    && [previous, route].into_iter().flatten().any(|route| {
+                        Some(route.profile_device) == endpoint.profile_device
+                            && route.input == (endpoint.role == AudioRole::Microphone)
+                    })
+            }) {
+                node.invalidate_levels();
+            }
+        }
     }
 
     pub(super) fn profile_changed(&mut self, card: u32) {
@@ -395,8 +432,7 @@ impl Graph {
             .values_mut()
             .filter(|node| node.endpoint.is_some_and(|endpoint| endpoint.card == card))
         {
-            node.observation = None;
-            node.levels = None;
+            node.invalidate_levels();
         }
     }
 
@@ -421,6 +457,7 @@ impl Graph {
             {
                 node.binding = NodeBinding::Retired;
                 node.endpoint = None;
+                node.invalidate_levels();
             }
         }
     }
@@ -574,8 +611,7 @@ impl Graph {
         let mut levels = Vec::new();
         for (&id, node) in &mut self.nodes {
             let Some((device, context)) = desired.remove(&id) else {
-                node.observation = None;
-                node.levels = None;
+                node.invalidate_levels();
                 continue;
             };
             if !node
@@ -589,9 +625,6 @@ impl Graph {
                     revision: 1,
                 });
                 node.levels = None;
-                if context.active {
-                    self.level_queries.insert(id);
-                }
             }
             let Some(observation) = &node.observation else {
                 continue;
@@ -901,53 +934,107 @@ mod tests {
         }
     }
 
+    fn game_levels(amount: f64) -> Option<Levels> {
+        Some(Levels {
+            channels: Some(vec![amount, 0.90]),
+            muted: Some(false),
+        })
+    }
+
     #[test]
-    fn levels_are_scoped_to_the_verified_node_and_profile_instance() {
+    fn late_props_are_rejected_after_a_profile_change_and_reused_node_id() {
         let root = test_directories();
         let mut graph = Graph::default();
         register(&mut graph, root.path(), "usb-a");
         let resolve = |_: &Card| witness(root.path(), "usb-a");
         let targets = targets_for("usb-a");
-        let initial = graph.snapshot(&targets, resolve);
-        let initial = &initial.levels[0].route;
+        let initial = graph.snapshot(&targets, resolve).levels.remove(0).route;
         assert_eq!(initial.channels, None);
-        assert_eq!(graph.take_level_queries(), BTreeSet::from([11, 12, 13]));
-        graph.update_levels(
-            11,
-            Some(Levels {
-                channels: Some(vec![1.20, 0.90]),
-                muted: Some(false),
-            }),
+        assert_eq!(
+            graph.active_level_instances().next(),
+            Some((11, initial.instance))
         );
-        let observed = graph.snapshot(&targets, resolve);
-        let observed = &observed.levels[0].route;
+        graph.update_levels(11, initial.instance, game_levels(1.20));
+        let observed = graph.snapshot(&targets, resolve).levels.remove(0).route;
         assert_eq!(observed.instance, initial.instance);
         assert!(observed.revision > initial.revision);
         assert_eq!(observed.reference_percent, Some(120.0));
         assert_eq!(observed.muted, Some(false));
         assert!(!observed.access.can_write);
-        assert!(graph.take_level_queries().is_empty());
 
         graph.profile_changed(10);
-        graph.update_levels(
-            11,
-            Some(Levels {
-                channels: Some(vec![1.20, 0.90]),
-                muted: Some(false),
+        graph.update_route(
+            10,
+            0,
+            Some(Route {
+                index: Some(0),
+                profile_device: 0,
+                input: false,
+                availability: ServiceStatus::Available,
             }),
         );
-        let changed = graph.snapshot(&targets, resolve);
-        let changed = &changed.levels[0].route;
+        let changed = graph.snapshot(&targets, resolve).levels.remove(0).route;
         assert_ne!(changed.instance, initial.instance);
+        graph.update_levels(11, initial.instance, game_levels(1.20));
+        assert_eq!(graph.snapshot(&targets, resolve).levels[0].route, changed);
         assert_eq!(changed.channels, None);
-        assert_eq!(changed.muted, None);
+        graph.update_levels(11, changed.instance, game_levels(0.95));
+        assert_eq!(
+            graph.snapshot(&targets, resolve).levels[0]
+                .route
+                .reference_percent,
+            Some(95.0)
+        );
 
         graph.remove(11);
         graph.register_node(11);
-        graph.update_node(11, Some(game_node()));
-        let replacement = graph.snapshot(&targets, resolve);
-        assert_ne!(replacement.levels[0].route.instance, changed.instance);
-        assert_eq!(replacement.levels[0].route.channels, None);
+        graph.update_node(
+            11,
+            Some(Endpoint {
+                profile_device: Some(0),
+                ..game_node()
+            }),
+        );
+        let replacement = graph.snapshot(&targets, resolve).levels.remove(0).route;
+        assert_ne!(replacement.instance, changed.instance);
+        graph.update_levels(11, changed.instance, game_levels(0.95));
+        assert_eq!(
+            graph.snapshot(&targets, resolve).levels[0].route,
+            replacement
+        );
+        graph.update_levels(11, replacement.instance, game_levels(1.0));
+        assert_eq!(
+            graph.snapshot(&targets, resolve).levels[0]
+                .route
+                .reference_percent,
+            Some(100.0)
+        );
+    }
+
+    #[test]
+    fn late_props_are_rejected_after_a_route_changes_and_returns_in_one_batch() {
+        let root = test_directories();
+        let mut graph = Graph::default();
+        register(&mut graph, root.path(), "usb-a");
+        let resolve = |_: &Card| witness(root.path(), "usb-a");
+        let targets = targets_for("usb-a");
+        let initial = graph.snapshot(&targets, resolve).levels.remove(0).route;
+        let first_route = graph.routes[&(10, 0)];
+        graph.update_route(10, 0, Some(first_route));
+        assert_eq!(graph.snapshot(&targets, resolve).levels[0].route, initial);
+        graph.update_route(10, 0, None);
+        graph.update_route(10, 0, Some(first_route));
+        let changed = graph.snapshot(&targets, resolve).levels.remove(0).route;
+        assert_ne!(changed.instance, initial.instance);
+        graph.update_levels(11, initial.instance, game_levels(1.20));
+        assert_eq!(graph.snapshot(&targets, resolve).levels[0].route, changed);
+        graph.update_levels(11, changed.instance, game_levels(1.05));
+        assert_eq!(
+            graph.snapshot(&targets, resolve).levels[0]
+                .route
+                .reference_percent,
+            Some(105.0)
+        );
     }
 
     #[test]
@@ -997,6 +1084,21 @@ mod tests {
         assert!(graph.needs_recheck);
         let recovered = graph.snapshot(&supervisor.astro_sessions(), resolve);
         assert!(!graph.needs_recheck);
+        let old = &first.levels[0].route;
+        let new = &recovered.levels[0].route;
+        assert_ne!(new.instance, old.instance);
+        graph.update_levels(11, old.instance, game_levels(1.20));
+        assert_eq!(
+            graph.snapshot(&supervisor.astro_sessions(), resolve).levels[0].route,
+            *new
+        );
+        graph.update_levels(11, new.instance, game_levels(0.95));
+        assert_eq!(
+            graph.snapshot(&supervisor.astro_sessions(), resolve).levels[0]
+                .route
+                .reference_percent,
+            Some(95.0),
+        );
         assert_eq!(recovered.endpoints.len(), 3);
         assert!(
             recovered

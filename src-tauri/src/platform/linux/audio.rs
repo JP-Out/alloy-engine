@@ -23,6 +23,7 @@ use alloy_core::{
 use graph::{Graph, card, endpoint, levels, route};
 use pipewire as pw;
 use pw::{
+    registry::GlobalObject,
     spa::{param::ParamType, utils::dict::DictRef},
     types::ObjectType,
 };
@@ -148,13 +149,50 @@ enum Proxy {
     },
     Node {
         _listener: pw::node::NodeListener,
-        proxy: pw::node::Node,
-        subscribed: bool,
+        _proxy: pw::node::Node,
+        binding: GlobalObject<&'static DictRef>,
     },
     Client {
         _listener: pw::client::ClientListener,
         _proxy: pw::client::Client,
     },
+}
+
+struct LevelSubscription {
+    _listener: pw::node::NodeListener,
+    _proxy: pw::node::Node,
+}
+
+impl LevelSubscription {
+    fn bind(
+        registry: &pw::registry::Registry,
+        binding: &GlobalObject<&DictRef>,
+        graph: &Rc<RefCell<Graph>>,
+        instance: u32,
+    ) -> Option<Self> {
+        let proxy: pw::node::Node = registry.bind(binding).ok()?;
+        let graph = graph.clone();
+        let id = binding.id;
+        // Bind Props on its own proxy for this observation. PipeWire dispatches
+        // events by client proxy ID, which it releases after core remove_id.
+        // The original registry ID can survive a change of profile or route.
+        let listener = proxy
+            .add_listener_local()
+            .param(move |_, kind, index, _, pod| {
+                if kind == ParamType::Props && index == 0 {
+                    graph
+                        .borrow_mut()
+                        .update_levels(id, instance, pod.and_then(levels));
+                }
+            })
+            .register();
+        // The native subscription first returns the current Props, then changes.
+        proxy.subscribe_params(&[ParamType::Props]);
+        Some(Self {
+            _listener: listener,
+            _proxy: proxy,
+        })
+    }
 }
 
 fn bind(
@@ -189,11 +227,7 @@ fn bind(
                             proxy.enum_params(0, Some(ParamType::Route), 0, 32);
                         }
                     } else if kind == ParamType::Route && index < 32 {
-                        if let Some(route) = pod.and_then(route) {
-                            graph.routes.insert((id, index), route);
-                        } else {
-                            graph.routes.remove(&(id, index));
-                        }
+                        graph.update_route(id, index, pod.and_then(route));
                     }
                 })
                 .register();
@@ -211,24 +245,22 @@ fn bind(
             let proxy: pw::node::Node = registry.bind(global).ok()?;
             let listener = proxy
                 .add_listener_local()
-                .info({
-                    let graph = graph.clone();
-                    move |info| {
-                        if let Some(props) = info.props() {
-                            graph.borrow_mut().update_node(id, endpoint(props));
-                        }
-                    }
-                })
-                .param(move |_, kind, index, _, pod| {
-                    if kind == ParamType::Props && index == 0 {
-                        graph.borrow_mut().update_levels(id, pod.and_then(levels));
+                .info(move |info| {
+                    if let Some(props) = info.props() {
+                        graph.borrow_mut().update_node(id, endpoint(props));
                     }
                 })
                 .register();
             Some(Proxy::Node {
                 _listener: listener,
-                proxy,
-                subscribed: false,
+                _proxy: proxy,
+                binding: GlobalObject {
+                    id,
+                    permissions: global.permissions,
+                    type_: ObjectType::Node,
+                    version: global.version,
+                    props: None,
+                },
             })
         }
         ObjectType::Client
@@ -348,6 +380,7 @@ fn observe(
     let handshake_deadline = Instant::now() + Duration::from_secs(3);
     let loop_ = mainloop.loop_();
     let mut initial_registry = true;
+    let mut level_subscriptions = BTreeMap::new();
     while !stop.load(Ordering::Acquire) && error.get().is_none() {
         if ready.get() {
             if std::mem::take(&mut initial_registry) {
@@ -361,17 +394,16 @@ fn observe(
                     proxy.subscribe_params(&[ParamType::Profile, ParamType::Route]);
                 }
             }
-            for id in graph.borrow_mut().take_level_queries() {
-                if let Some(Proxy::Node {
-                    proxy, subscribed, ..
-                }) = proxies.borrow_mut().get_mut(&id)
-                {
-                    if std::mem::replace(subscribed, true) {
-                        proxy.enum_params(0, Some(ParamType::Props), 0, 1);
-                    } else {
-                        proxy.subscribe_params(&[ParamType::Props]);
-                        proxy.enum_params(0, Some(ParamType::Props), 0, 1);
-                    }
+            let active: BTreeMap<_, _> = graph.borrow().active_level_instances().collect();
+            level_subscriptions.retain(|id, (instance, _)| active.get(id) == Some(instance));
+            for (id, instance) in active {
+                if let Some(Proxy::Node { binding, .. }) = proxies.borrow().get(&id) {
+                    level_subscriptions.entry(id).or_insert_with(|| {
+                        (
+                            instance,
+                            LevelSubscription::bind(&registry, binding, &graph, instance),
+                        )
+                    });
                 }
             }
             targets.0.lock().unwrap().needs_recheck = needs_recheck;

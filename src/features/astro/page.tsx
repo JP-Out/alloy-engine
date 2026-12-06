@@ -25,6 +25,7 @@ import {
 
 type AstroProps = {
   settings: boolean;
+  visible: boolean;
   device: DeviceSnapshot;
   originalName: string;
   heading: RefObject<HTMLHeadingElement | null>;
@@ -56,9 +57,13 @@ const batteryPolicies = {
 const limits = [5, 10, 15, 20, 25, 30, 35, 40, 45, 50] as const;
 
 export function AstroPage(props: AstroProps) {
-  const { settings, device, heading } = props;
+  const { settings, visible, device, heading } = props;
   const t = useText();
-  const controller = useAstro(device.id, device.generation);
+  const controller = useAstro(
+    device.id,
+    device.generation,
+    visible ? (settings ? "settings" : "controls") : null,
+  );
   const snapshot = controller.snapshot;
   const title = settings ? "Configurações" : "Controles";
   return (
@@ -107,7 +112,7 @@ export function AstroPage(props: AstroProps) {
       {settings ? (
         <AstroSettings {...props} controller={controller} />
       ) : (
-        <AstroControls controller={controller} />
+        <AstroControls controller={controller} visible={visible} />
       )}
       {snapshot?.source === "simulation" && (
         <p className="astro-demo astro-caption">{t("Dados de demonstração")}</p>
@@ -118,11 +123,17 @@ export function AstroPage(props: AstroProps) {
 
 type Controller = ReturnType<typeof useAstro>;
 
-function AstroControls({ controller }: { controller: Controller }) {
+function AstroControls({
+  controller,
+  visible,
+}: {
+  controller: Controller;
+  visible: boolean;
+}) {
   const t = useText();
   const micId = useId();
   const micHelp = useId();
-  const { snapshot, apply, busy, externalRevision } = controller;
+  const { snapshot, apply, cancel, interactionRevision } = controller;
   const route = (role: AudioRole) =>
     snapshot?.routes.find((item) => item.role === role);
   const game = route("game_playback");
@@ -138,6 +149,34 @@ function AstroControls({ controller }: { controller: Controller }) {
     snapshot?.balance !== null &&
     snapshot?.balance !== undefined
   );
+  function setBalance(position: number) {
+    return apply(
+      "balance",
+      (confirmed) => {
+        const matches = (role: AudioRole, instance: number) =>
+          confirmed.routes.some(
+            (route) =>
+              route.role === role &&
+              route.instance === instance &&
+              route.access.canWrite,
+          );
+        return game &&
+          chat &&
+          confirmed.balance !== null &&
+          matches("game_playback", game.instance) &&
+          matches("chat_playback", chat.instance)
+          ? {
+              kind: "balance",
+              gameInstance: game.instance,
+              chatInstance: chat.instance,
+              position,
+            }
+          : null;
+      },
+      true,
+    );
+  }
+
   function gain(
     role: AudioRole,
     node: AstroAudioRoute | undefined,
@@ -146,7 +185,9 @@ function AstroControls({ controller }: { controller: Controller }) {
   ) {
     return (
       <SliderControl
-        key={`${role}:${node?.instance}:${externalRevision}`}
+        key={role}
+        interactionRevision={interactionRevision}
+        onCancel={() => cancel(role)}
         label={label}
         help={help}
         value={node?.referencePercent ?? null}
@@ -157,23 +198,27 @@ function AstroControls({ controller }: { controller: Controller }) {
         }
         continuous
         onCommit={(percent) =>
-          apply((confirmed) => {
-            const current = confirmed.routes.find(
-              (item) =>
-                item.role === role &&
-                item.instance === node?.instance &&
-                item.access.canWrite,
-            );
-            return current
-              ? {
-                  kind: "route_gain",
-                  role,
-                  instance: current.instance,
-                  revision: current.revision,
-                  percent,
-                }
-              : null;
-          })
+          apply(
+            role,
+            (confirmed) => {
+              const current = confirmed.routes.find(
+                (item) =>
+                  item.role === role &&
+                  item.instance === node?.instance &&
+                  item.access.canWrite,
+              );
+              return current
+                ? {
+                    kind: "route_gain",
+                    role,
+                    instance: current.instance,
+                    revision: current.revision,
+                    percent,
+                  }
+                : null;
+            },
+            true,
+          )
         }
       />
     );
@@ -205,7 +250,8 @@ function AstroControls({ controller }: { controller: Controller }) {
           )}
         <hr />
         <BalanceControl
-          key={`${game?.instance}:${chat?.instance}:${snapshot?.balanceResetExternal}:${externalRevision}`}
+          interactionRevision={interactionRevision}
+          onCancel={() => cancel("balance")}
           label={name}
           help="Atenua uma saída do sistema preservando a referência da outra."
           value={snapshot?.balance ?? null}
@@ -217,43 +263,14 @@ function AstroControls({ controller }: { controller: Controller }) {
               ? "not_implemented"
               : audio
           }
-          onCommit={(position) =>
-            apply((confirmed) => {
-              if (
-                !game ||
-                !chat ||
-                !confirmed.routes.some(
-                  (item) => item.instance === game.instance,
-                ) ||
-                !confirmed.routes.some(
-                  (item) => item.instance === chat.instance,
-                )
-              )
-                return null;
-              return {
-                kind: "balance",
-                gameInstance: game.instance,
-                chatInstance: chat.instance,
-                position,
-              };
-            })
-          }
+          onCommit={setBalance}
         />
         <div className="astro-row astro-caption">
           {balanceAllowed && snapshot?.balance !== 0 ? (
             <button
               type="button"
               className="astro-choice alloy-button"
-              disabled={busy}
-              onClick={() => {
-                if (game && chat)
-                  void apply(() => ({
-                    kind: "balance",
-                    gameInstance: game.instance,
-                    chatInstance: chat.instance,
-                    position: 0,
-                  }));
-              }}
+              onClick={() => void setBalance(0)}
             >
               {t("Centralizar")}
             </button>
@@ -294,13 +311,13 @@ function AstroControls({ controller }: { controller: Controller }) {
               describedBy={micHelp}
               checked={mic.muted}
               disabled={!mic.access.canWrite}
-              busy={busy}
               onChange={(muted) => {
-                void apply((confirmed) => {
+                void apply("mic_mute", (confirmed) => {
                   const source = confirmed.routes.find(
                     (item) =>
                       item.role === "microphone" &&
-                      item.instance === mic?.instance,
+                      item.instance === mic?.instance &&
+                      item.access.canWrite,
                   );
                   return source
                     ? {
@@ -323,13 +340,15 @@ function AstroControls({ controller }: { controller: Controller }) {
         <hr />
         <h3>{t("Ajustes do headset")}</h3>
         <SliderControl
-          key={`${snapshot?.hidGeneration}:${externalRevision}`}
+          interactionRevision={interactionRevision}
+          onCancel={() => cancel("sidetone")}
           label="Retorno de voz"
           value={snapshot?.sidetone?.active ?? null}
           allowed={sidetone?.canWrite === true}
           availability={sidetone?.availability ?? "unknown"}
           onCommit={(percent) =>
-            apply((confirmed) =>
+            apply("sidetone", (confirmed) =>
+              confirmed.sidetoneAccess.canWrite &&
               confirmed.hidGeneration === snapshot?.hidGeneration
                 ? { kind: "sidetone", percent }
                 : null,
@@ -343,11 +362,14 @@ function AstroControls({ controller }: { controller: Controller }) {
             </p>
           )}
         <NoiseGateControl
+          visible={visible}
+          interactionRevision={interactionRevision}
           value={snapshot?.noiseGate?.active ?? null}
-          disabled={!noiseGate?.canWrite || busy}
+          disabled={!noiseGate?.canWrite}
           availability={noiseGate?.availability ?? "unknown"}
           onChange={(preset) => {
-            void apply((confirmed) =>
+            void apply("noise_gate", (confirmed) =>
+              confirmed.noiseGateAccess.canWrite &&
               confirmed.hidGeneration === snapshot?.hidGeneration
                 ? { kind: "noise_gate", preset }
                 : null,
@@ -391,7 +413,7 @@ function AstroSettings({
   onBattery,
 }: AstroProps & { controller: Controller }) {
   const t = useText();
-  const { snapshot, apply, externalRevision } = controller;
+  const { snapshot, apply, cancel, interactionRevision } = controller;
   const preference = preferences?.battery ?? { mode: "global" as const };
   const state = snapshot?.headset ?? "unknown";
   const unavailable = t("Não disponível");
@@ -467,14 +489,16 @@ function AstroSettings({
           </AstroCard>
           <AstroCard title="Preferências">
             <SliderControl
-              key={`${snapshot?.hidGeneration}:${externalRevision}`}
+              interactionRevision={interactionRevision}
+              onCancel={() => cancel("alerts")}
               label="Volume dos alertas"
               help="Ajusta os alertas nativos do headset."
               value={snapshot?.alerts?.active ?? null}
               allowed={alerts?.canWrite === true}
               availability={alerts?.availability ?? "unknown"}
               onCommit={(percent) =>
-                apply((confirmed) =>
+                apply("alerts", (confirmed) =>
+                  confirmed.alertsAccess.canWrite &&
                   confirmed.hidGeneration === snapshot?.hidGeneration
                     ? { kind: "alerts", percent }
                     : null,

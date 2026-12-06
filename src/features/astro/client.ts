@@ -1,14 +1,23 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
-import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import {
+  ASTRO_AUDIO_UPDATE_INTERVAL_MS,
   CONTRACT_VERSION,
   type AstroIntent,
   type AstroResult,
   type AstroSnapshot,
+  type AudioRole,
   type DeviceId,
 } from "../../lib/contracts";
 import type { Text } from "../../lib/i18n";
 import { acceptsAstroSnapshot } from "./model";
+import { AstroRequests, type AstroView } from "./requests";
 
 const feedback = {
   rejected: "A alteração não foi aplicada.",
@@ -17,21 +26,55 @@ const feedback = {
   unknown: "Não foi possível confirmar a alteração.",
 } as const satisfies Record<string, Text>;
 
-export function useAstro(id: DeviceId, generation: number) {
+type AstroControl =
+  AudioRole | "balance" | "mic_mute" | "sidetone" | "noise_gate" | "alerts";
+
+export function useAstro(
+  id: DeviceId,
+  generation: number,
+  view: AstroView | null,
+) {
   const current = useRef<AstroSnapshot | null>(null);
   const operation = useRef(0);
-  const externalStamp = useRef(0);
   const session = useRef<{ active: boolean } | null>(null);
   const [snapshot, setSnapshot] = useState<AstroSnapshot | null>(null);
   const [error, setError] = useState<Text | null>(null);
-  const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [externalRevision, setExternalRevision] = useState(0);
+  const [interaction, setInteraction] = useState({ view, revision: 0 });
+  if (interaction.view !== view) {
+    setInteraction({ view, revision: interaction.revision + 1 });
+  }
+  const [requests] = useState(
+    () =>
+      new AstroRequests(
+        ASTRO_AUDIO_UPDATE_INTERVAL_MS,
+        {
+          now: () => performance.now(),
+          schedule: (task, delay) => window.setTimeout(task, delay),
+          cancel: (timer: number) => window.clearTimeout(timer),
+        },
+        () => !document.hidden,
+      ),
+  );
   const invalidateIntents = useCallback(() => {
-    setExternalRevision(++externalStamp.current);
-  }, []);
+    requests.invalidate();
+    setInteraction((current) => ({
+      ...current,
+      revision: current.revision + 1,
+    }));
+  }, [requests]);
+
+  useLayoutEffect(() => {
+    requests.setView(view);
+  }, [requests, view]);
+  useLayoutEffect(
+    () => () => {
+      requests.setView(null);
+    },
+    [requests],
+  );
   const receive = useCallback(
-    (next: AstroSnapshot | null, fromConfirmedResult = false) => {
+    (next: AstroSnapshot | null, fromResult = false) => {
       if (!next) {
         if (current.current) invalidateIntents();
         current.current = null;
@@ -55,7 +98,7 @@ export function useAstro(id: DeviceId, generation: number) {
         return;
       if (
         current.current &&
-        !fromConfirmedResult &&
+        !fromResult &&
         next.confirmedOperationId !== operation.current
       )
         invalidateIntents();
@@ -105,51 +148,65 @@ export function useAstro(id: DeviceId, generation: number) {
     };
   }, [id, generation, invalidateIntents, receive]);
 
-  async function apply(
+  function apply(
+    control: AstroControl,
     intent: (confirmed: AstroSnapshot) => AstroIntent | null,
+    continuous = false,
   ) {
-    const confirmed = current.current;
-    if (
-      !confirmed ||
-      document.hidden ||
-      operation.current !== 0 ||
-      externalRevision !== externalStamp.current
-    )
-      return false;
-    const next = intent(confirmed);
-    if (!next) return false;
-    const context = session.current;
-    const operationId = ++operationSequence;
-    operation.current = operationId;
-    setBusy(true);
-    setError(null);
-    try {
-      const result = await invoke<AstroResult>("apply_astro", {
-        request: {
-          contractVersion: CONTRACT_VERSION,
-          id,
-          generation,
-          hidGeneration: confirmed.hidGeneration,
-          revision: confirmed.revision,
-          operationId,
-          intent: next,
-        },
-      });
-      if (!context?.active || result.operationId !== operationId) return false;
-      if (result.snapshot)
-        receive(result.snapshot, result.outcome === "confirmed");
-      if (result.outcome !== "confirmed") setError(feedback[result.outcome]);
-      return result.outcome === "confirmed";
-    } catch {
-      if (context?.active) setError("Não foi possível confirmar a alteração.");
-      return false;
-    } finally {
-      operation.current = 0;
-      if (context?.active) setBusy(false);
-    }
+    if (view === null) return Promise.resolve(false);
+    return requests.submit(view, control, continuous, async (isCurrent) => {
+      const context = session.current;
+      const confirmed = current.current;
+      if (!context?.active || !confirmed || !isCurrent()) return false;
+      const next = intent(confirmed);
+      if (!next) {
+        setError(feedback.conflict);
+        return false;
+      }
+      const operationId = ++operationSequence;
+      operation.current = operationId;
+      setError(null);
+      try {
+        const result = await invoke<AstroResult>("apply_astro", {
+          request: {
+            contractVersion: CONTRACT_VERSION,
+            id,
+            generation,
+            hidGeneration: confirmed.hidGeneration,
+            revision: confirmed.revision,
+            operationId,
+            intent: next,
+          },
+        });
+        if (!context.active) return false;
+        if (result.operationId !== operationId)
+          throw new Error("Resultado ASTRO sem correlação.");
+        if (result.snapshot) receive(result.snapshot, true);
+        if (result.outcome !== "confirmed" && isCurrent()) {
+          invalidateIntents();
+          setError(feedback[result.outcome]);
+        }
+        return result.outcome === "confirmed";
+      } catch {
+        if (context.active && isCurrent()) {
+          invalidateIntents();
+          setError(feedback.unknown);
+        }
+        return false;
+      } finally {
+        operation.current = 0;
+      }
+    });
   }
 
-  return { snapshot, busy, error, loading, externalRevision, apply };
+  return {
+    snapshot,
+    error,
+    loading,
+    interactionRevision: interaction.revision,
+    apply,
+    cancel: (control: AstroControl) => requests.cancel(control),
+  };
 }
 
 let operationSequence = 0;
