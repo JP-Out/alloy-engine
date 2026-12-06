@@ -20,12 +20,14 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
-import type {
-  AstroBattery,
-  Availability,
-  NoiseGate,
+import {
+  ASTRO_AUDIO_UPDATE_INTERVAL_MS,
+  type AstroBattery,
+  type Availability,
+  type NoiseGate,
 } from "../../lib/contracts";
 import { LocaleContext, useText, type Text } from "../../lib/i18n";
+import { SliderRequests } from "./slider-requests";
 
 const reason: Partial<Record<Availability, Text>> = {
   disconnected: "Dispositivo indisponível.",
@@ -126,12 +128,12 @@ export function SliderControl({
   const id = useId();
   const [draft, setDraft] = useState<number | null>(null);
   const gesture = useRef(false);
-  const request = useRef<number | null>(null);
+  const draftValue = useRef<number | null>(null);
+  const [requests] = useState(
+    () => new SliderRequests(continuous ? ASTRO_AUDIO_UPDATE_INTERVAL_MS : 0),
+  );
   const timer = useRef<number | undefined>(undefined);
   const latest = useRef(onCommit);
-  const inFlight = useRef(false);
-  const lastSend = useRef(-Infinity);
-  const sentValue = useRef<number | null>(null);
   const live = useRef(true);
   const permitted = useRef(allowed);
   const locale = useContext(LocaleContext);
@@ -155,68 +157,66 @@ export function SliderControl({
     live.current = true;
     return () => {
       live.current = false;
-      request.current = null;
+      requests.cancel();
       window.clearTimeout(timer.current);
     };
-  }, []);
+  }, [requests]);
 
   function schedule() {
-    if (
-      !live.current ||
-      !permitted.current ||
-      inFlight.current ||
-      request.current === null
-    )
-      return;
-    const wait = continuous
-      ? Math.max(0, 50 - (performance.now() - lastSend.current))
-      : 0;
+    if (!live.current || !permitted.current) return;
+    const wait = requests.delay(performance.now());
+    if (wait === null) return;
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => {
-      const amount = request.current;
-      if (amount === null || !live.current || !permitted.current) return;
-      request.current = null;
-      inFlight.current = true;
-      sentValue.current = amount;
-      lastSend.current = performance.now();
-      void latest
-        .current(amount)
-        .then((accepted) => {
-          if (!live.current) return;
-          if (!accepted) {
-            request.current = null;
-            gesture.current = false;
-          }
-          if (!gesture.current && request.current === null) setDraft(null);
-        })
-        .finally(() => {
-          inFlight.current = false;
-          if (!gesture.current) sentValue.current = null;
-          schedule();
-        });
-    }, wait);
+      if (!live.current || !permitted.current) return;
+      const amount = requests.start(performance.now());
+      if (amount === null) {
+        schedule();
+        return;
+      }
+      void commit(amount);
+    }, Math.ceil(wait));
+  }
+
+  async function commit(amount: number) {
+    let accepted = false;
+    try {
+      accepted = await latest.current(amount);
+    } catch {
+      accepted = false;
+    } finally {
+      const hasWaiting = requests.finish(accepted);
+      if (live.current) {
+        if (!accepted) gesture.current = false;
+        if (!gesture.current && !hasWaiting) {
+          draftValue.current = null;
+          setDraft(null);
+        }
+        schedule();
+      }
+    }
   }
 
   function queue(next: number) {
-    request.current = next;
+    requests.queue(next);
     schedule();
   }
 
   function finish() {
     if (!gesture.current) return;
     gesture.current = false;
-    if (draft === null) return;
-    if (sentValue.current !== draft || request.current !== null) queue(draft);
-    else if (!inFlight.current) {
-      sentValue.current = null;
+    if (!continuous && draftValue.current !== null) queue(draftValue.current);
+    else if (requests.pending) schedule();
+    else {
+      draftValue.current = null;
       setDraft(null);
     }
   }
 
   function cancel() {
     gesture.current = false;
-    request.current = null;
-    sentValue.current = null;
+    draftValue.current = null;
+    requests.cancel();
     window.clearTimeout(timer.current);
     setDraft(null);
   }
@@ -281,6 +281,7 @@ export function SliderControl({
           onKeyUp={finish}
           onChange={(event) => {
             const next = event.currentTarget.valueAsNumber;
+            draftValue.current = next;
             setDraft(next);
             if (continuous || !gesture.current) queue(next);
           }}

@@ -27,11 +27,11 @@ export function useAstro(id: DeviceId, generation: number) {
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [externalRevision, setExternalRevision] = useState(0);
+  const invalidateIntents = useCallback(() => {
+    setExternalRevision(++externalStamp.current);
+  }, []);
   const receive = useCallback(
     (next: AstroSnapshot | null, fromConfirmedResult = false) => {
-      const invalidateIntents = () => {
-        setExternalRevision(++externalStamp.current);
-      };
       if (!next) {
         if (current.current) invalidateIntents();
         current.current = null;
@@ -62,11 +62,15 @@ export function useAstro(id: DeviceId, generation: number) {
       current.current = next;
       setSnapshot(next);
     },
-    [id, generation],
+    [id, generation, invalidateIntents],
   );
   useEffect(() => {
     const observation = { active: true };
     session.current = observation;
+    function onVisibilityChange() {
+      if (document.hidden) invalidateIntents();
+    }
+    document.addEventListener("visibilitychange", onVisibilityChange);
     let changed = false;
     const changes = new Channel<AstroSnapshot | null>((next) => {
       if (!observation.active) return;
@@ -93,12 +97,13 @@ export function useAstro(id: DeviceId, generation: number) {
       });
     return () => {
       observation.active = false;
+      document.removeEventListener("visibilitychange", onVisibilityChange);
       changes.onmessage = () => {};
       void ready
         .then(() => invoke("unwatch_astro", { id: changes.id }))
         .catch(() => {});
     };
-  }, [id, generation, receive]);
+  }, [id, generation, invalidateIntents, receive]);
 
   async function apply(
     intent: (confirmed: AstroSnapshot) => AstroIntent | null,
@@ -106,6 +111,7 @@ export function useAstro(id: DeviceId, generation: number) {
     const confirmed = current.current;
     if (
       !confirmed ||
+      document.hidden ||
       operation.current !== 0 ||
       externalRevision !== externalStamp.current
     )

@@ -1,5 +1,6 @@
 // Gerado pelo alloy-core. Use npm run contracts:generate.
 export const CONTRACT_VERSION = 3 as const;
+export const ASTRO_AUDIO_UPDATE_INTERVAL_MS = 50 as const;
 export type DeviceId = string;
 export type DeviceModel = "astro_a50_gen4_pc_xbox" | "redragon_vata_pro_abnt2" | "unknown";
 export type ConnectionState = "connected" | "disconnected" | "unknown";

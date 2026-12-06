@@ -9,6 +9,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "// Gerado pelo alloy-core. Use npm run contracts:generate.\nexport const CONTRACT_VERSION = {CONTRACT_VERSION} as const;\n"
     );
 
+    writeln!(
+        output,
+        "export const ASTRO_AUDIO_UPDATE_INTERVAL_MS = {} as const;",
+        audio::COALESCE_INTERVAL.as_millis()
+    )?;
     let config = Config::default();
     for declaration in [
         DeviceId::decl(&config),
