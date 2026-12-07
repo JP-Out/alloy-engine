@@ -226,15 +226,16 @@ export function useAstroMeter(
   const generation = snapshot?.generation;
   const active = useRef<Channel<AstroMeterFrame> | null>(null);
   const [frame, setFrame] = useState<AstroMeterFrame>({ state: "stopped" });
-  const [consumed, setConsumed] = useState(false);
   const available =
     visible && !!snapshot?.meterAvailable && instance !== undefined;
 
   const disconnect = useCallback(() => {
-    if (!active.current) return;
-    active.current.onmessage = () => {};
+    const changes = active.current;
+    if (!changes) return;
+    changes.onmessage = () => {};
     active.current = null;
-    void invoke("stop_astro_meter").catch(() => {});
+    setFrame({ state: "stopped" });
+    void invoke("stop_astro_meter", { channelId: changes.id }).catch(() => {});
   }, []);
 
   useLayoutEffect(
@@ -245,10 +246,9 @@ export function useAstroMeter(
   async function toggle() {
     if (active.current) {
       disconnect();
-      setFrame({ state: "stopped" });
       return;
     }
-    if (!available || consumed || !id || generation === undefined) return;
+    if (!available || !id || generation === undefined) return;
     const changes = new Channel<AstroMeterFrame>((next) => {
       if (active.current !== changes) return;
       setFrame(next);
@@ -268,14 +268,17 @@ export function useAstroMeter(
           changes,
         })
       ) {
-        setConsumed(true);
         // A navigation may have reached the backend while the command was pending.
-        if (active.current !== changes) await invoke("stop_astro_meter");
+        if (active.current !== changes) {
+          await invoke("stop_astro_meter", { channelId: changes.id });
+        }
         return;
       }
     } catch {
       // A failed IPC must also disarm the backend.
-      void invoke("stop_astro_meter").catch(() => {});
+      void invoke("stop_astro_meter", { channelId: changes.id }).catch(
+        () => {},
+      );
     }
     if (active.current === changes) {
       changes.onmessage = () => {};
@@ -286,7 +289,7 @@ export function useAstroMeter(
 
   return {
     frame: visible ? frame : ({ state: "stopped" } as const),
-    available: available && !consumed,
+    available,
     toggle,
   };
 }

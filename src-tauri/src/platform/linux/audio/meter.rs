@@ -35,7 +35,7 @@ use super::graph::Graph;
 
 const WINDOW: Duration = Duration::from_millis(50);
 const LINK_TIMEOUT: Duration = Duration::from_secs(2);
-const VALIDATION_LIMIT: Duration = Duration::from_secs(20);
+const VALIDATION_LIMIT: Duration = Duration::from_secs(10);
 const SAMPLE_RATE: u32 = 16_000;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -45,11 +45,39 @@ pub(crate) struct Target {
     pub instance: u32,
 }
 
+#[derive(Clone)]
 pub(super) struct Demand {
     pub target: Target,
     pub changes: Channel<AstroMeterFrame>,
     permit: Arc<AtomicBool>,
-    started: Instant,
+    limit: Option<Instant>,
+}
+
+impl Demand {
+    fn permits_at(&self, now: Instant) -> bool {
+        self.permit.load(Ordering::Acquire) && self.limit.is_none_or(|limit| now < limit)
+    }
+
+    fn wake_at(&self, deadline: Instant) -> Instant {
+        self.limit.map_or(deadline, |limit| deadline.min(limit))
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Mode {
+    Disabled,
+    Validation,
+    Enabled,
+}
+
+impl Mode {
+    fn select(value: Option<&str>) -> Self {
+        match value {
+            Some("validation") => Self::Validation,
+            Some("enabled") => Self::Enabled,
+            _ => Self::Disabled,
+        }
+    }
 }
 
 #[derive(Default)]
@@ -60,31 +88,38 @@ struct Signal {
 }
 
 pub(crate) struct Control {
-    enabled: bool,
+    mode: Mode,
     state: Mutex<Signal>,
     wake: UnixStream,
 }
 
 impl Control {
     pub(super) fn new(wake: UnixStream) -> Self {
-        // The bench grants one bounded session. Normal availability requires
-        // a separate release decision after validation.
-        let enabled =
-            !cfg!(test) && std::env::var("ALLOY_ASTRO_METER").as_deref() == Ok("validation");
         Self {
-            enabled,
+            mode: if cfg!(test) {
+                Mode::Disabled
+            } else {
+                Mode::select(std::env::var("ALLOY_ASTRO_METER").ok().as_deref())
+            },
             state: Mutex::new(Signal::default()),
             wake,
         }
     }
 
     pub(crate) fn available(&self) -> bool {
-        self.enabled && !self.state.lock().unwrap().used
+        match self.mode {
+            Mode::Disabled => false,
+            Mode::Validation => !self.state.lock().unwrap().used,
+            Mode::Enabled => true,
+        }
     }
 
     pub(crate) fn start(&self, target: Target, changes: Channel<AstroMeterFrame>) -> bool {
         let mut state = self.state.lock().unwrap();
-        if !self.enabled || state.used {
+        if self.mode == Mode::Disabled
+            || state.demand.is_some()
+            || (self.mode == Mode::Validation && state.used)
+        {
             return false;
         }
         state.used = true;
@@ -92,21 +127,44 @@ impl Control {
             target,
             changes,
             permit: Arc::new(AtomicBool::new(true)),
-            started: Instant::now(),
+            limit: (self.mode == Mode::Validation).then(|| Instant::now() + VALIDATION_LIMIT),
         });
         let _ = (&self.wake).write(&[1]);
         true
     }
 
-    pub(crate) fn stop(&self) {
+    pub(crate) fn stop(&self, channel_id: Option<u32>) {
         let mut state = self.state.lock().unwrap();
+        if channel_id.is_some_and(|id| {
+            state
+                .demand
+                .as_ref()
+                .is_some_and(|demand| demand.changes.id() != id)
+        }) {
+            return;
+        }
         if let Some(demand) = state.demand.take() {
+            let claimed = std::mem::take(&mut state.claimed);
             demand.permit.store(false, Ordering::Release);
             let _ = (&self.wake).write(&[1]);
-            if !state.claimed {
+            drop(state);
+            if !claimed {
                 let _ = demand.changes.send(AstroMeterFrame::Stopped);
             }
         }
+    }
+
+    pub(super) fn complete(&self, finished: &Demand) {
+        let mut state = self.state.lock().unwrap();
+        if state
+            .demand
+            .as_ref()
+            .is_some_and(|current| Arc::ptr_eq(&current.permit, &finished.permit))
+        {
+            state.demand = None;
+            state.claimed = false;
+        }
+        finished.permit.store(false, Ordering::Release);
     }
 
     pub(super) fn claim(&self) -> Option<Demand> {
@@ -115,12 +173,7 @@ impl Control {
             return None;
         }
         state.claimed = true;
-        state.demand.as_ref().map(|demand| Demand {
-            target: demand.target.clone(),
-            changes: demand.changes.clone(),
-            permit: demand.permit.clone(),
-            started: demand.started,
-        })
+        state.demand.clone()
     }
 }
 
@@ -154,8 +207,7 @@ impl Session {
         source: u32,
         serial: u64,
     ) -> Option<Self> {
-        let limit = demand.started + VALIDATION_LIMIT;
-        if !demand.permit.load(Ordering::Acquire) || Instant::now() >= limit {
+        if !demand.permits_at(Instant::now()) {
             return None;
         }
         let stream = StreamRc::new(
@@ -183,7 +235,7 @@ impl Session {
             .add_local_listener_with_user_data(())
             .param_changed({
                 let negotiated = negotiated.clone();
-                let permit = demand.permit.clone();
+                let demand = demand.clone();
                 move |_, _, id, pod| {
                     if id == ParamType::Format.as_raw()
                         && (pod.is_some() || negotiated.get().is_some())
@@ -196,7 +248,8 @@ impl Session {
                                 && audio.rate() == SAMPLE_RATE
                         });
                         if negotiated.replace(Some(compatible)) != Some(compatible)
-                            && permit.load(Ordering::Acquire)
+                            && demand.limit.is_some()
+                            && demand.permits_at(Instant::now())
                         {
                             eprintln!(
                                 "astro-meter: {}",
@@ -214,13 +267,12 @@ impl Session {
                 let authorized = authorized_to_sample.clone();
                 let negotiated = negotiated.clone();
                 let peak = peak.clone();
-                let permit = demand.permit.clone();
+                let demand = demand.clone();
                 move |stream, _| {
                     let Some(mut buffer) = stream.dequeue_buffer() else {
                         return;
                     };
-                    if !permit.load(Ordering::Acquire)
-                        || Instant::now() >= limit
+                    if !demand.permits_at(Instant::now())
                         || !authorized.get()
                         || negotiated.get() != Some(true)
                     {
@@ -293,9 +345,7 @@ impl Session {
 
     /// Returns the next wake time or `None` once the stream must be destroyed.
     pub(super) fn advance(&mut self, graph: &Graph, now: Instant) -> Option<Instant> {
-        let limit = self.demand.started + VALIDATION_LIMIT;
-        if !self.demand.permit.load(Ordering::Acquire)
-            || now >= limit
+        if !self.demand.permits_at(now)
             || self.negotiated.get() == Some(false)
             || matches!(
                 self.stream.state(),
@@ -310,12 +360,14 @@ impl Session {
             if linked {
                 self.authorized_to_sample.set(true);
                 self.stream.set_active(true).ok()?;
-                eprintln!("astro-meter: exclusive-link-confirmed");
+                if self.demand.limit.is_some() {
+                    eprintln!("astro-meter: exclusive-link-confirmed");
+                }
                 self.active = true;
                 self.last_buffer = now;
             } else {
                 let deadline = self.started + LINK_TIMEOUT;
-                return (now < deadline).then_some(deadline);
+                return (now < deadline).then(|| self.demand.wake_at(deadline));
             }
         } else if !linked {
             return None;
@@ -323,7 +375,7 @@ impl Session {
 
         let update = self.last_update + WINDOW;
         if now < update {
-            return Some(update.min(limit));
+            return Some(self.demand.wake_at(update));
         }
         let value = std::mem::take(&mut *self.peak.borrow_mut());
         if value.received {
@@ -334,30 +386,38 @@ impl Session {
                 .changes
                 .send(AstroMeterFrame::Level { dbfs, clipped })
                 .ok()?;
+            if self.last_update == self.started && self.demand.limit.is_some() {
+                eprintln!("astro-meter: first-level-published");
+            }
             self.last_update = now;
             self.last_buffer = now;
         } else if now >= self.last_buffer + LINK_TIMEOUT {
             return None;
         } else {
-            return Some((self.last_buffer + LINK_TIMEOUT).min(limit));
+            return Some(self.demand.wake_at(self.last_buffer + LINK_TIMEOUT));
         }
-        Some((now + WINDOW).min(limit))
+        Some(self.demand.wake_at(now + WINDOW))
     }
 
     pub(super) fn exit_frame(&self, now: Instant) -> AstroMeterFrame {
-        if self.demand.permit.load(Ordering::Acquire)
-            && now < self.demand.started + VALIDATION_LIMIT
-        {
+        if self.demand.permits_at(now) {
             AstroMeterFrame::Unavailable
         } else {
             AstroMeterFrame::Stopped
         }
     }
 
+    pub(super) fn demand(&self) -> &Demand {
+        &self.demand
+    }
+
     pub(super) fn finish(self, frame: AstroMeterFrame) {
         let changes = self.demand.changes.clone();
+        let diagnostic = self.demand.limit.is_some();
         drop(self);
-        eprintln!("astro-meter: stream-closed");
+        if diagnostic {
+            eprintln!("astro-meter: stream-closed");
+        }
         let _ = changes.send(frame);
     }
 }
@@ -391,6 +451,47 @@ fn pcm_peak(data: &[u8], offset: usize, size: usize) -> Option<f32> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn opt_in_allows_restart_and_delayed_stops_cannot_revoke_a_new_channel() {
+        let (wake, _receiver) = UnixStream::pair().unwrap();
+        let mut control = Control::new(wake);
+        let target = Target {
+            id: DeviceId::from_verified_key("virtual-fixture").unwrap(),
+            generation: 1,
+            instance: 1,
+        };
+        let channel = || Channel::new(|_| Ok(()));
+        assert!(!control.available());
+        assert!(!control.start(target.clone(), channel()));
+        assert!(control.claim().is_none());
+        control.mode = Mode::select(Some("enabled"));
+        let previous = channel();
+        let previous_id = previous.id();
+        assert!(control.start(target.clone(), previous));
+        assert!(!control.start(target.clone(), channel()));
+        let previous = control.claim().unwrap();
+        assert!(previous.limit.is_none());
+
+        control.stop(Some(previous_id));
+        assert!(!previous.permits_at(Instant::now()));
+        assert!(control.start(target.clone(), channel()));
+        control.stop(Some(previous_id));
+        control.complete(&previous);
+        let current = control.claim().unwrap();
+        assert!(current.permits_at(Instant::now()));
+        control.stop(None);
+        assert!(!current.permits_at(Instant::now()));
+
+        control.mode = Mode::select(Some("validation"));
+        control.state.get_mut().unwrap().used = false;
+        assert!(control.start(target.clone(), channel()));
+        let one_trial = control.claim().unwrap();
+        assert!(!one_trial.permits_at(one_trial.limit.unwrap()));
+        control.complete(&one_trial);
+        assert!(!control.available());
+        assert!(!control.start(target, channel()));
+    }
 
     #[test]
     #[ignore = "Requer grafo PipeWire isolado composto apenas pela fonte virtual alloy-test-mic"]
@@ -465,63 +566,66 @@ mod tests {
         );
         assert_eq!(restored.gains, vec![1.0]);
         assert!(!restored.muted);
-        let frames = Arc::new(Mutex::new(Vec::new()));
-        let changes = Channel::new({
-            let frames = frames.clone();
-            move |payload| {
-                let InvokeResponseBody::Json(body) = payload else {
-                    panic!("recebido formato diferente do contrato")
-                };
-                frames
-                    .lock()
-                    .unwrap()
-                    .push(serde_json::from_str::<AstroMeterFrame>(&body).unwrap());
-                Ok(())
-            }
-        });
-        let permit = Arc::new(AtomicBool::new(true));
-        let demand = Demand {
-            target: Target {
-                id: DeviceId::from_verified_key("virtual-fixture").unwrap(),
-                generation: 1,
-                instance: 1,
-            },
-            changes,
-            permit: permit.clone(),
-            started: Instant::now(),
+        let (wake, _receiver) = UnixStream::pair().unwrap();
+        let mut control = Control::new(wake);
+        control.mode = Mode::Enabled;
+        let target = Target {
+            id: DeviceId::from_verified_key("virtual-fixture").unwrap(),
+            generation: 1,
+            instance: 1,
         };
-        let mut session = Session::open(&core, graph.clone(), demand, source, serial).unwrap();
-        let deadline = Instant::now() + Duration::from_secs(4);
-        loop {
-            wait.iterate(pw::loop_::Timeout::Finite(Duration::from_millis(10)));
-            let now = Instant::now();
-            assert!(
-                now < deadline && session.advance(&graph.borrow(), now).is_some(),
-                "medidor encerrado antes de confirmar áudio virtual: state={:?}; link={:?}; format={:?}",
-                session.stream.state(),
-                graph
-                    .borrow()
-                    .capture_link(source, session.stream.node_id()),
-                session.negotiated.get()
-            );
-            if !frames.lock().unwrap().is_empty() {
-                break;
+        for _ in 0..2 {
+            let frames = Arc::new(Mutex::new(Vec::new()));
+            let changes = Channel::new({
+                let frames = frames.clone();
+                move |payload| {
+                    let InvokeResponseBody::Json(body) = payload else {
+                        panic!("recebido formato diferente do contrato")
+                    };
+                    frames
+                        .lock()
+                        .unwrap()
+                        .push(serde_json::from_str::<AstroMeterFrame>(&body).unwrap());
+                    Ok(())
+                }
+            });
+            let channel = changes.id();
+            assert!(control.start(target.clone(), changes));
+            let demand = control.claim().unwrap();
+            let mut session = Session::open(&core, graph.clone(), demand, source, serial).unwrap();
+            let deadline = Instant::now() + Duration::from_secs(4);
+            loop {
+                wait.iterate(pw::loop_::Timeout::Finite(Duration::from_millis(10)));
+                let now = Instant::now();
+                assert!(
+                    now < deadline && session.advance(&graph.borrow(), now).is_some(),
+                    "medidor encerrado antes de confirmar áudio virtual: state={:?}; link={:?}; format={:?}",
+                    session.stream.state(),
+                    graph
+                        .borrow()
+                        .capture_link(source, session.stream.node_id()),
+                    session.negotiated.get()
+                );
+                if !frames.lock().unwrap().is_empty() {
+                    break;
+                }
             }
-        }
-        let captured = frames.lock().unwrap().len();
-        permit.store(false, Ordering::Release);
-        assert!(session.advance(&graph.borrow(), Instant::now()).is_none());
-        let ended = session.exit_frame(Instant::now());
-        session.finish(ended);
-        assert_eq!(frames.lock().unwrap().len(), captured + 1);
-        assert!(matches!(
-            frames.lock().unwrap().last(),
-            Some(AstroMeterFrame::Stopped)
-        ));
-        let deadline = Instant::now() + Duration::from_secs(2);
-        while graph.borrow().has_links(source) {
-            assert!(Instant::now() < deadline, "link virtual não liberado");
-            wait.iterate(pw::loop_::Timeout::Finite(Duration::from_millis(10)));
+            let captured = frames.lock().unwrap().len();
+            control.stop(Some(channel));
+            assert!(session.advance(&graph.borrow(), Instant::now()).is_none());
+            let ended = session.exit_frame(Instant::now());
+            control.complete(session.demand());
+            session.finish(ended);
+            assert_eq!(frames.lock().unwrap().len(), captured + 1);
+            assert!(matches!(
+                frames.lock().unwrap().last(),
+                Some(AstroMeterFrame::Stopped)
+            ));
+            let deadline = Instant::now() + Duration::from_secs(2);
+            while graph.borrow().has_links(source) {
+                assert!(Instant::now() < deadline, "link virtual não liberado");
+                wait.iterate(pw::loop_::Timeout::Finite(Duration::from_millis(10)));
+            }
         }
     }
 

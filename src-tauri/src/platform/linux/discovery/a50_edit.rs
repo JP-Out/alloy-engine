@@ -6,11 +6,11 @@ use alloy_core::astro::{
     transport::{Context, Gates, NativeChange, NativeState},
 };
 
-// Only the two capabilities confirmed in the integrated desktop trial are
-// released. The explicit process opt-in still controls whether either is writable.
+// The desktop trials and process opt-in authorize these volatile changes.
 const RELEASED: Gates = Gates {
     sidetone: true,
     noise_gate: true,
+    alerts: true,
     ..Gates::READ_ONLY
 };
 
@@ -31,6 +31,10 @@ fn select_gates(mode: Option<&str>) -> Gates {
             noise_gate: true,
             ..Gates::READ_ONLY
         },
+        Some("validation-alerts") => Gates {
+            alerts: true,
+            ..Gates::READ_ONLY
+        },
         _ => Gates::READ_ONLY,
     }
 }
@@ -45,16 +49,19 @@ pub(crate) struct Edit {
 
 impl Edit {
     pub(crate) fn permits_process_mode(&self) -> bool {
-        let mode = std::env::var("ALLOY_ASTRO_HID_NATIVE");
-        match (mode.as_deref(), self.expected, self.change) {
-            (Ok("enabled"), _, _) => true,
+        self.permits_mode(std::env::var("ALLOY_ASTRO_HID_NATIVE").ok().as_deref())
+    }
+
+    fn permits_mode(&self, mode: Option<&str>) -> bool {
+        match (mode, self.expected, self.change) {
+            (Some("enabled"), _, change) => RELEASED.permits_change(change),
             (
-                Ok("validation-sidetone"),
+                Some("validation-sidetone"),
                 NativeState::Sidetone(previous),
                 NativeChange::Sidetone(next),
             ) => previous.saved == 0 && matches!((previous.active, next), (0, 1) | (1, 0)),
             (
-                Ok("validation-noise-gate"),
+                Some("validation-noise-gate"),
                 NativeState::NoiseGate(previous),
                 NativeChange::NoiseGate(next),
             ) => {
@@ -65,6 +72,11 @@ impl Edit {
                             | (NoiseGate::Tournament, NoiseGate::Home)
                     )
             }
+            (
+                Some("validation-alerts"),
+                NativeState::Alerts(previous),
+                NativeChange::Alerts(next),
+            ) => previous.saved == 35 && matches!((previous.active, next), (35, 34) | (34, 35)),
             _ => false,
         }
     }
@@ -143,7 +155,7 @@ mod tests {
 
     #[test]
     fn trials_only_enable_one_capability_with_confirmed_bench_evidence() {
-        for default in [None, Some("validation-alerts"), Some("unknown")] {
+        for default in [None, Some("unknown")] {
             let gates = select_gates(default);
             assert!(gates.read && !gates.sidetone && !gates.noise_gate && !gates.alerts);
         }
@@ -154,9 +166,34 @@ mod tests {
         assert!(gate.permits_change(NativeChange::NoiseGate(NoiseGate::Tournament)));
         assert!(!gate.permits_change(NativeChange::Sidetone(1)));
         assert!(!gate.permits_change(NativeChange::Alerts(34)));
+        let alerts = select_gates(Some("validation-alerts"));
+        assert!(alerts.permits_change(NativeChange::Alerts(34)));
+        assert!(!alerts.permits_change(NativeChange::Sidetone(1)));
+        assert!(!alerts.permits_change(NativeChange::NoiseGate(NoiseGate::Home)));
         let released = select_gates(Some("enabled"));
         assert!(released.permits_change(NativeChange::Sidetone(1)));
         assert!(released.permits_change(NativeChange::NoiseGate(NoiseGate::Tournament)));
-        assert!(!released.permits_change(NativeChange::Alerts(34)));
+        assert!(released.permits_change(NativeChange::Alerts(34)));
+    }
+
+    #[test]
+    fn alert_trial_only_accepts_the_verified_round_trip() {
+        let edit = |active, saved, next| Edit {
+            context: Context {
+                device: DeviceId::from_verified_key("a50-a").unwrap(),
+                usb_generation: 3,
+                hid_generation: 2,
+            },
+            change: NativeChange::Alerts(next),
+            expected: NativeState::Alerts(alloy_core::astro::NativePercent { active, saved }),
+            revision: 1,
+            operation: 1,
+        };
+        let trial = Some("validation-alerts");
+        assert!(edit(35, 35, 34).permits_mode(trial));
+        assert!(edit(34, 35, 35).permits_mode(trial));
+        assert!(!edit(34, 34, 35).permits_mode(trial));
+        assert!(!edit(35, 35, 36).permits_mode(trial));
+        assert!(!edit(35, 35, 34).permits_mode(None));
     }
 }

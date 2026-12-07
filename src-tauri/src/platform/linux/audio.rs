@@ -591,7 +591,7 @@ fn observe(
             break;
         }
     }
-    meter.stop();
+    meter.stop(None);
     if let Some(capture) = capture {
         capture.finish(AstroMeterFrame::Stopped);
     }
@@ -617,8 +617,10 @@ fn service_capture(
         let until = session.advance(&graph.borrow(), now);
         if until.is_none() {
             let frame = session.exit_frame(now);
-            meter.stop();
+            meter.complete(session.demand());
             capture.take().unwrap().finish(frame);
+            // A new explicit start may be waiting for the revoked stream to close.
+            return Some(now);
         }
         return until;
     }
@@ -647,13 +649,13 @@ fn service_capture(
                 Some(Proxy::Node { serial, .. }) => *serial,
                 _ => None,
             }?;
-            meter::Session::open(core, graph.clone(), demand, id, serial)
+            meter::Session::open(core, graph.clone(), demand.clone(), id, serial)
         });
     if capture.is_none() {
         eprintln!("astro-meter: stream-unavailable");
-        meter.stop();
+        meter.complete(&demand);
         let _ = changes.send(AstroMeterFrame::Unavailable);
-        None
+        Some(Instant::now())
     } else {
         eprintln!("astro-meter: stream-opened");
         let _ = changes.send(AstroMeterFrame::Waiting);

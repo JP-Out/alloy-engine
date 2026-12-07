@@ -39,7 +39,7 @@ fn main() {
             if matches!(event, tauri::WindowEvent::Focused(false))
                 && let Some(inventory) = window.try_state::<inventory::Inventory>()
             {
-                inventory.stop_astro_meter();
+                inventory.stop_astro_meter(None);
             }
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 platform::close_requested(window, api);

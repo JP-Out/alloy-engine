@@ -261,13 +261,13 @@ A autorização já executada cobriu só o acesso temporário e uma rodada GET. 
 | Firmware, estado e bateria | Base 40372.43, fone 39964.43, ligado, 73% sem carga. A Home mostrou 72% na execução normal posterior | Leitura autorizada. Estado, atualidade e contexto HID validados no backend |
 | Sidetone ativo e salvo | Gate F confirmou 0/0 → 1/0 → 0/0 na bancada e no Alloy | Leitura autorizada. Escrita volátil liberada com opt-in explícito por execução |
 | Noise Gate ativo e salvo | Gate G confirmou Casa/Casa → Torneio/Casa → Casa/Casa na bancada e no Alloy | Leitura autorizada. Escrita volátil liberada com opt-in explícito por execução |
-| Alertas ativos e salvos | GET retornou 35/35 no transporte atual | Leitura autorizada. Validação de SET no transporte atual pendente |
-| Ganhos Game e Chat | Leitura observacional. Gate C interrompido antes de escrever devido a streams ativos | Leitura. Escrita bloqueada |
-| Ganho e mute do microfone | Uma mudança de ganho chegou à fonte. O escritor reportou conflito. A restauração autorizada foi confirmada por leitura independente. Mute de escrita segue pendente | Leitura. Escrita bloqueada |
-| Balanço | Cálculo, serialização e recuperação de falhas cobertos offline | Escrita bloqueada. Experimental |
-| Medidor | Interface e agregação de pico verificadas em fixture. O Gate I terminou sem confirmação do vínculo de captura | Bloqueado no fluxo normal |
+| Alertas ativos e salvos | Gate H confirmou 35/35 → 34/35 → 35/35 na bancada e no Alloy | Leitura autorizada. Escrita volátil por opt-in explícito por execução |
+| Ganhos Game e Chat | Gate C confirmou 100 → 99 → 100% em cada rota, com os canais proporcionais e mutes intactos, na bancada e no Alloy | Escrita por opt-in explícito por execução |
+| Ganho e mute do microfone | Gate D confirmou 100 → 99 → 100% e mute desligado → ligado → desligado, na bancada e no Alloy | Escrita por opt-in explícito por execução |
+| Balanço | Gate E confirmou −1 → 0 → +1 → 0 na bancada e no Alloy. Ganhos e mutes originais restaurados | Experimental. Escrita por opt-in explícito por execução |
+| Medidor | Gate I confirmou a fonte física exclusiva, negociação, nível na interface e encerramento ao abrir Configurações | Captura por opt-in explícito por execução e ativação na interface. Publica somente nível e clipping |
 | Avisos de bateria e exceções individuais | Política e rearme testados com dados sintéticos. Unidade sem identidade persistente | Emissão e exceções para a unidade real bloqueadas |
 
-O modo simulado mantém a própria autoridade e não acessa as integrações físicas. Sidetone e Noise Gate foram aprovados para uso com `ALLOY_ASTRO_HID_NATIVE=enabled`, além do opt-in de leitura e da ACL aplicável. A carga de preferências e a reconexão não reaplicam ajustes. [Como os ensaios foram executados](TESTING.md#etapa-051--integração-física-do-astro)
+O modo simulado mantém a própria autoridade e não acessa as integrações físicas. Sidetone, Noise Gate e alertas exigem `ALLOY_ASTRO_HID_NATIVE=enabled`, opt-in de leitura e ACL aplicável. `ALLOY_ASTRO_AUDIO_WRITE=enabled` habilita os cinco controles PipeWire validados. Cada escrita exige um gesto e uma releitura na instância verificada. `ALLOY_ASTRO_METER=enabled` disponibiliza o botão Ativar medição sem iniciar captura. A carga de preferências e a reconexão não reaplicam ajustes. [Como os ensaios foram executados](TESTING.md#etapa-051--integração-física-do-astro)
 
-Os modos `validation-sidetone` e `validation-noise-gate` são restritos aos valores dos ensaios e exigem o opt-in HID e a ACL aplicável.
+Os modos `validation-sidetone`, `validation-noise-gate` e `validation-alerts` são restritos aos valores dos ensaios e exigem o opt-in HID e a ACL aplicável.

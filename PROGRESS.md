@@ -36,4 +36,5 @@ Comandos e resultados de validação em [README.md](README.md) e [TESTING.md](TE
 ## Etapa 05.1 · Consolidação física
 
 - O transporte confirmou firmware, bateria e ajustes nativos, com 72% na Home do Alloy. Sidetone e Noise Gate foram confirmados e restaurados em bancada e no aplicativo. A liberação por opt-in foi aprovada. As ACLs temporárias foram restauradas.
-- O Gate D ficou inconclusivo e o ganho original foi verificado após a restauração. A perda da associação observacional recebeu correções e regressões. Game/Chat aguardam rotas ociosas. O medidor passou em fonte virtual. O Gate I físico terminou sem confirmação do vínculo e sem conexão de captura residual. [Gates e testes](TESTING.md#etapa-051--integração-física-do-astro)
+- Após corrigir a perda da associação observacional, os Gates C, D e E confirmaram ganhos, mute e balanço com restauração na bancada e no Alloy. A liberação exige opt-in por execução. [Gates e testes](TESTING.md#etapa-051--integração-física-do-astro)
+- O Gate H confirmou a mudança volátil de alertas e a restauração dos ajustes e ACLs. O Gate I confirmou nível na interface e remoção da captura ao abrir Configurações. Ambos foram liberados por opt-in. As notificações reais aguardam identidade persistente comprovada. [Matriz de evidências](ASTRO_A50.md#etapa-051--matriz-de-evidências)

@@ -19,7 +19,7 @@ use alloy_core::{
         AstroActivity, AstroAudioRoute, AstroIntent, AstroOperation, AstroOutcome,
         audio::{
             BalanceSession, COALESCE_INTERVAL, PairOutcome, RouteReading, WriteError, apply_pair,
-            mix_gains, resize_channels,
+            mix_gains, peak, resize_channels,
         },
     },
 };
@@ -35,25 +35,44 @@ pub(super) struct AudioGates {
     microphone_gain: bool,
     microphone_mute: bool,
     balance: bool,
+    validation: bool,
 }
 
 impl AudioGates {
     // Published capabilities must be explicitly released after the isolated
     // bench and an authorized test of the integrated application.
     const RELEASED: Self = Self {
-        game_gain: false,
-        chat_gain: false,
-        microphone_gain: false,
-        microphone_mute: false,
-        balance: false,
+        game_gain: true,
+        chat_gain: true,
+        microphone_gain: true,
+        microphone_mute: true,
+        balance: true,
+        validation: false,
     };
 
     pub(super) fn for_process() -> Self {
-        if std::env::var("ALLOY_ASTRO_AUDIO_WRITE").is_ok_and(|value| value == "enabled") {
-            Self::RELEASED
-        } else {
-            Self::default()
+        Self::select_mode(std::env::var("ALLOY_ASTRO_AUDIO_WRITE").ok().as_deref())
+    }
+
+    fn select_mode(mode: Option<&str>) -> Self {
+        match mode {
+            Some("enabled") => Self::RELEASED,
+            Some("validation") => Self {
+                validation: true,
+                ..Self::RELEASED
+            },
+            _ => Self::default(),
         }
+    }
+
+    fn permits_trial_intent(self, intent: &AstroIntent) -> bool {
+        !self.validation
+            || match intent {
+                AstroIntent::RouteGain { percent, .. } => matches!(percent, 99 | 100),
+                AstroIntent::MicMute { .. } => true,
+                AstroIntent::Balance { position, .. } => matches!(position, -1..=1),
+                _ => false,
+            }
     }
 
     fn allows(self, control: Control) -> bool {
@@ -337,7 +356,7 @@ fn audio_target(
             muted: route.muted?,
         },
         last_nonzero: reading.last_nonzero.clone(),
-        require_idle: false,
+        require_idle: state.audio_gates.validation,
     })
 }
 
@@ -417,6 +436,9 @@ impl Plan {
 }
 
 fn prepare(state: &Published, request: &AstroOperation, exact_revision: bool) -> Option<Plan> {
+    if !state.audio_gates.permits_trial_intent(&request.intent) {
+        return None;
+    }
     let get = |role| audio_target(state, request, role);
     let verified = |role, instance, revision| {
         let target = get(role)?;
@@ -432,6 +454,12 @@ fn prepare(state: &Published, request: &AstroOperation, exact_revision: bool) ->
             percent,
         } => {
             let route = verified(role, instance, revision)?;
+            if state.audio_gates.validation {
+                let previous = if percent == 99 { 1.0 } else { 0.99 };
+                if (peak(&route.observed.gains) - previous).abs() > 0.000_05 {
+                    return None;
+                }
+            }
             if role != AudioRole::Microphone
                 && let Some(balance) = state.balance_for(&request.id, request.generation)
                 && balance.position != 0
@@ -471,6 +499,15 @@ fn prepare(state: &Published, request: &AstroOperation, exact_revision: bool) ->
             let chat = get(AudioRole::ChatPlayback)?;
             let balance = state.balance_for(&request.id, request.generation)?;
             if game_instance != game.observed.instance || chat_instance != chat.observed.instance {
+                return None;
+            }
+            if state.audio_gates.validation
+                && (balance
+                    .references
+                    .iter()
+                    .any(|channels| peak(channels) != 1.0)
+                    || (balance.position != 0 && position != 0))
+            {
                 return None;
             }
             Some(Plan::Pair {
@@ -604,8 +641,21 @@ mod tests {
         let chat = Control::Gain(AudioRole::ChatPlayback);
         let mic_gain = Control::Gain(AudioRole::Microphone);
         for control in [game, chat, mic_gain, Control::MicMute, Control::Balance] {
-            assert!(!AudioGates::default().allows(control));
+            assert!(!AudioGates::select_mode(None).allows(control));
+            assert!(!AudioGates::select_mode(Some("unknown")).allows(control));
+            assert!(AudioGates::select_mode(Some("enabled")).allows(control));
         }
+        let validation = AudioGates::select_mode(Some("validation"));
+        let gain = |percent| AstroIntent::RouteGain {
+            role: AudioRole::GamePlayback,
+            instance: 3,
+            revision: 1,
+            percent,
+        };
+        assert!(validation.permits_trial_intent(&gain(99)));
+        assert!(validation.permits_trial_intent(&gain(100)));
+        assert!(!validation.permits_trial_intent(&gain(98)));
+        assert!(AudioGates::select_mode(Some("enabled")).permits_trial_intent(&gain(98)));
         let policy = AudioGates {
             microphone_mute: true,
             ..AudioGates::default()

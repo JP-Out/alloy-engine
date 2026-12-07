@@ -294,7 +294,7 @@ impl Inventory {
                 let mut previous = self.astro_activity.lock().unwrap();
                 if *previous != activity {
                     *previous = activity.clone();
-                    self.stop_astro_meter();
+                    self.stop_astro_meter(None);
                 }
             }
             if let Some(control) = self.astro_control.lock().unwrap().as_ref() {
@@ -340,26 +340,25 @@ impl Inventory {
                 return false;
             }
             drop(state);
-            let started = self
-                .worker
+            self.worker
                 .lock()
                 .unwrap()
                 .as_ref()
                 .and_then(|worker| worker.meter())
                 .is_some_and(|meter| {
-                    meter.start(
+                    let started = meter.start(
                         platform::linux::audio::meter::Target {
                             id,
                             generation,
                             instance,
                         },
                         changes,
-                    )
-                });
-            if started {
-                self.state.lock().unwrap().meter_allowed = false;
-            }
-            started
+                    );
+                    if started && !meter.available() {
+                        self.state.lock().unwrap().meter_allowed = false;
+                    }
+                    started
+                })
         }
         #[cfg(not(target_os = "linux"))]
         {
@@ -368,7 +367,7 @@ impl Inventory {
         }
     }
 
-    pub fn stop_astro_meter(&self) {
+    pub fn stop_astro_meter(&self, channel_id: Option<u32>) {
         #[cfg(target_os = "linux")]
         if let Some(meter) = self
             .worker
@@ -377,8 +376,10 @@ impl Inventory {
             .as_ref()
             .and_then(|worker| worker.meter())
         {
-            meter.stop();
+            meter.stop(channel_id);
         }
+        #[cfg(not(target_os = "linux"))]
+        let _ = channel_id;
     }
 
     pub fn persistent_model(&self, id: &DeviceId) -> Option<DeviceModel> {

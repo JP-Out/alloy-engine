@@ -185,9 +185,14 @@ fn authorized_astro_native_change() {
             let NativeState::Alerts(state) = originals[2] else {
                 unreachable!("campo de alertas da bancada")
             };
+            assert_eq!(
+                (state.active, state.saved),
+                (35, 35),
+                "Gate H exige 35/35 inicialmente"
+            );
             (
                 NativeState::Alerts(state),
-                NativeChange::Alerts(step(state.active)),
+                NativeChange::Alerts(34),
                 NativeChange::Alerts(state.active),
                 2,
             )

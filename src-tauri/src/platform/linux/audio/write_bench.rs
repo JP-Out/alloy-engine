@@ -1,6 +1,7 @@
 //! Gate C/D bench, compiled only into the opted-in Linux tests.
 
 use std::{
+    sync::Arc,
     thread,
     time::{Duration, Instant},
 };
@@ -8,12 +9,12 @@ use std::{
 use crate::inventory::Inventory;
 use alloy_core::{
     AudioRole, DeviceModel,
-    astro::audio::{RouteReading, peak, same_gains},
+    astro::audio::{PairOutcome, RouteReading, apply_pair, mix_gains, peak, same_gains},
 };
 
 use super::{
     write_props::Effect,
-    writer::{AudioTarget, Sender},
+    writer::{AudioPair, AudioTarget, Sender},
 };
 
 fn find(inventory: &Inventory, role: AudioRole) -> Option<AudioTarget> {
@@ -178,6 +179,59 @@ fn authorized_astro_pipewire_outputs() {
             untouched.observed
         );
     }
+}
+
+#[test]
+#[ignore = "Gate E: move o balanço físico em ±1 e restaura os ganhos originais"]
+fn authorized_astro_pipewire_balance() {
+    assert_eq!(
+        std::env::var("ALLOY_ASTRO_PIPEWIRE_BENCH").as_deref(),
+        Ok("approved-e")
+    );
+    assert_ne!(rustix::process::geteuid().as_raw(), 0);
+    let inventory = Inventory::new(None, true);
+    let sender = inventory.audio_writer().expect("observador indisponível");
+    let targets = [
+        ready(&inventory, AudioRole::GamePlayback),
+        ready(&inventory, AudioRole::ChatPlayback),
+    ];
+    let original = targets.clone().map(|target| target.observed);
+    assert!(
+        original
+            .iter()
+            .all(|route| { route.gains.len() == 2 && (peak(&route.gains) - 1.0).abs() < 0.000_05 })
+    );
+    let mut bridge = AudioPair {
+        sender: &sender,
+        targets,
+        observe: &|| inventory.audio(),
+        permit: Arc::new(|| true),
+    };
+    let mut confirmed = original.clone();
+    for position in [-1, 0, 1, 0] {
+        let expected = mix_gains(&original[0].gains, &original[1].gains, position).unwrap();
+        let started = Instant::now();
+        let PairOutcome::Confirmed(readback) =
+            apply_pair(&mut bridge, &confirmed, &expected, started)
+        else {
+            panic!("balanço sem confirmação em {position}; interromper sem repetição");
+        };
+        for index in 0..2 {
+            assert_eq!(original[index].instance, readback[index].instance);
+            assert_eq!(original[index].muted, readback[index].muted);
+            assert!(same_gains(&expected[index], &readback[index].gains));
+        }
+        confirmed = readback;
+        println!(
+            "Balanço {position}: Game {:?}, Chat {:?}, confirmação em {} ms",
+            confirmed[0].gains,
+            confirmed[1].gains,
+            started.elapsed().as_millis()
+        );
+    }
+    assert!(confirmed.iter().zip(&original).all(|(actual, original)| {
+        same_gains(&actual.gains, &original.gains) && actual.muted == original.muted
+    }));
 }
 
 #[test]

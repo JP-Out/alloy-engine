@@ -123,8 +123,8 @@ pub fn start_astro_meter(
 }
 
 #[tauri::command]
-pub fn stop_astro_meter(inventory: State<'_, Inventory>) {
-    inventory.stop_astro_meter();
+pub fn stop_astro_meter(inventory: State<'_, Inventory>, channel_id: u32) {
+    inventory.stop_astro_meter(Some(channel_id));
 }
 
 #[tauri::command]
