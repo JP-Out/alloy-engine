@@ -32,3 +32,9 @@ Comandos e resultados de validação em [README.md](README.md) e [TESTING.md](TE
 - Controles e Configurações ligados aos contratos ASTRO e a cenários de demonstração. O observador PipeWire publica ganho linear e mute dos três nós verificados com uma instância de áudio própria. Os controles reais de escrita e o medidor seguem bloqueados.
 - Os Gates A e B verificaram a regra temporária, o firmware da base e o estado do fone desligado. A regra foi removida e as ACLs foram comparadas com as originais. As leituras que exigem o fone ativo ficam pendentes de outro ensaio autorizado. O adaptador de bancada só é incluído em binários de teste. [Bancada e gates](TESTING.md#etapa-05--astro-a50-gen-4)
 - A primeira revisão do PR #4 consolidou a fila dos controles ASTRO e vinculou as leituras PipeWire à instância que originou cada assinatura. As regressões cobrem ajustes concorrentes, ocultação da tela e respostas antigas após troca de perfil, rota ou geração USB. [Validação da revisão](TESTING.md#primeira-revisão-do-pr-4)
+
+## Etapa 05.1 · Consolidação física
+
+- O transporte confirmou firmware, bateria e ajustes nativos, com 72% na Home do Alloy. Sidetone e Noise Gate foram confirmados e restaurados em bancada e no aplicativo. A liberação por opt-in foi aprovada. As ACLs temporárias foram restauradas.
+- Após corrigir a perda da associação observacional, os Gates C, D e E confirmaram ganhos, mute e balanço com restauração na bancada e no Alloy. A liberação exige opt-in por execução. [Gates e testes](TESTING.md#etapa-051--integração-física-do-astro)
+- O Gate H confirmou a mudança volátil de alertas e a restauração dos ajustes e ACLs. O Gate I confirmou nível na interface e remoção da captura ao abrir Configurações. Ambos foram liberados por opt-in. As notificações reais aguardam identidade persistente comprovada. [Matriz de evidências](ASTRO_A50.md#etapa-051--matriz-de-evidências)

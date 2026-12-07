@@ -141,3 +141,5 @@ A [arquitetura](ARCHITECTURE.md) define integração com a sessão e o [modelo d
 ### ASTRO · Uso da política individual
 
 A tela Bateria do A50 reutiliza o padrão global, a opção personalizada e a desativação. A preferência individual é persistida em transação para identidades compatíveis quando verificadas, inclusive nas fixtures de demonstração. Desligar avisos globalmente preserva a exceção. O A50 real observado permanece sem preferência individual e sem emissão de alertas, pois a identificação da conexão atual não basta para deduplicar episódios entre reinícios. O volume de alertas nativos continua independente da política de notificação.
+
+Na Etapa 05.1, a máquina de episódios entrega ao armazenamento um checkpoint após a confirmação do serviço e outro após o rearme confirmado. O teste reabre o estado serializado para conferir a continuidade. O vínculo a uma tabela durável e o serviço real continuam condicionados à identidade da unidade. A migração 003 permanece vigente.

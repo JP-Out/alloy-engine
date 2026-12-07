@@ -4,12 +4,15 @@ use alloy_core::{
     AudioRole, Availability, CONTRACT_VERSION, ConnectionState, DeviceSnapshot, InventorySource,
     ServiceStatus, SimulationScenario, TransportAccess, ValueFreshness,
     astro::{
-        AstroAccess, AstroAudioRoute, AstroIntent, AstroOperation, AstroOutcome, AstroSnapshot,
-        BatteryReading, FirmwareReading, HeadsetState, NativeNoiseGate, NativePercent, NoiseGate,
+        AstroAccess, AstroAudioRoute, AstroBattery, AstroIntent, AstroOperation, AstroOutcome,
+        AstroSnapshot, BatteryReading, FirmwareReading, HeadsetState, NativeNoiseGate,
+        NativePercent, NoiseGate,
         audio::{
             PairOutcome, PairRoute, PairWriter, RouteReading, WriteError, apply_pair, mix_gains,
             peak, resize_channels,
         },
+        telemetry::Telemetry,
+        transport::Context,
     },
 };
 
@@ -60,14 +63,104 @@ impl DemoScenario {
     }
 }
 
-pub(super) fn physical_snapshot(device: &DeviceSnapshot, audio: &AudioState) -> AstroSnapshot {
-    let connected = device.connection == ConnectionState::Connected;
-    let hid = match (device.connection, device.access) {
+#[derive(Clone, PartialEq)]
+pub struct HidReading {
+    status: Availability,
+    headset: HeadsetState,
+    battery: Option<AstroBattery>,
+    base_firmware: Option<FirmwareReading>,
+    headset_firmware: Option<FirmwareReading>,
+    sidetone: Option<NativePercent>,
+    noise_gate: Option<NativeNoiseGate>,
+    alerts: Option<NativePercent>,
+}
+
+impl HidReading {
+    #[cfg(target_os = "linux")]
+    pub fn from_telemetry(
+        context: &Context,
+        telemetry: &Telemetry,
+        status: Availability,
+        now: Instant,
+    ) -> Self {
+        Self {
+            status,
+            headset: telemetry.headset,
+            battery: telemetry
+                .battery
+                .map(|value| value.classify(Some(context.hid_generation), telemetry.headset, now)),
+            base_firmware: telemetry.base_firmware.clone(),
+            headset_firmware: telemetry.headset_firmware.clone(),
+            sidetone: telemetry.sidetone,
+            noise_gate: telemetry.noise_gate,
+            alerts: telemetry.alerts,
+        }
+    }
+
+    pub(super) fn reflect_inventory(reading: Option<&Self>, device: &mut DeviceSnapshot) {
+        if device.recognition != alloy_core::Recognition::Recognized {
+            return;
+        }
+        device.headset = Some(match reading.map(|reading| reading.headset) {
+            Some(HeadsetState::On | HeadsetState::Docked) => ConnectionState::Connected,
+            Some(HeadsetState::Off) => ConnectionState::Disconnected,
+            _ => ConnectionState::Unknown,
+        });
+        let Some(capability) = device
+            .capabilities
+            .iter_mut()
+            .find(|capability| capability.id == alloy_core::CapabilityId::Battery)
+        else {
+            return;
+        };
+        let sample = reading.and_then(|reading| reading.battery);
+        capability.freshness = sample.map_or(ValueFreshness::Missing, |sample| sample.freshness);
+        capability.value =
+            sample.map(|sample| alloy_core::CapabilityValue::BatteryPercent(sample.percent));
+        capability.can_read = capability.freshness == ValueFreshness::Current;
+        capability.availability = match capability.freshness {
+            ValueFreshness::Current => Availability::Available,
+            ValueFreshness::Stale => Availability::Stale,
+            ValueFreshness::Missing => reading.map_or_else(
+                || base_hid_availability(device.connection, device.access),
+                |reading| {
+                    if reading.status == Availability::Available {
+                        Availability::TemporarilyUnavailable
+                    } else {
+                        reading.status
+                    }
+                },
+            ),
+        };
+    }
+}
+
+fn base_hid_availability(connection: ConnectionState, access: TransportAccess) -> Availability {
+    match (connection, access) {
         (ConnectionState::Disconnected, _) => Availability::Disconnected,
         (ConnectionState::Unknown, _) => Availability::InconclusiveIdentity,
         (_, TransportAccess::PermissionDenied) => Availability::PermissionDenied,
         (_, TransportAccess::Missing) => Availability::TemporarilyUnavailable,
         _ => Availability::NotImplemented,
+    }
+}
+
+pub(super) fn physical_snapshot(
+    device: &DeviceSnapshot,
+    audio: &AudioState,
+    reading: Option<&HidReading>,
+) -> AstroSnapshot {
+    let connected = device.connection == ConnectionState::Connected;
+    let hid = reading.map_or_else(
+        || base_hid_availability(device.connection, device.access),
+        |reading| reading.status,
+    );
+    let setting = |present: bool| {
+        AstroAccess::unavailable(if !present && hid == Availability::Available {
+            Availability::TemporarilyUnavailable
+        } else {
+            hid
+        })
     };
     let routes = audio
         .levels
@@ -95,22 +188,23 @@ pub(super) fn physical_snapshot(device: &DeviceSnapshot, audio: &AudioState) -> 
         hid_generation: device.hid_generation,
         revision: device.revision,
         confirmed_operation_id: None,
-        headset: HeadsetState::Unknown,
+        headset: reading.map_or(HeadsetState::Unknown, |reading| reading.headset),
         usb_port: None,
-        base_firmware: None,
-        headset_firmware: None,
-        battery: None,
+        base_firmware: reading.and_then(|value| value.base_firmware.clone()),
+        headset_firmware: reading.and_then(|value| value.headset_firmware.clone()),
+        battery: reading.and_then(|value| value.battery),
         hid_access: AstroAccess::unavailable(hid),
-        sidetone: None,
-        noise_gate: None,
-        alerts: None,
+        sidetone: reading.and_then(|value| value.sidetone),
+        noise_gate: reading.and_then(|value| value.noise_gate),
+        alerts: reading.and_then(|value| value.alerts),
         routes,
         balance: None,
         balance_reset_external: false,
         audio_availability,
-        sidetone_access: AstroAccess::unavailable(hid),
-        noise_gate_access: AstroAccess::unavailable(hid),
-        alerts_access: AstroAccess::unavailable(hid),
+        meter_available: false,
+        sidetone_access: setting(reading.is_some_and(|value| value.sidetone.is_some())),
+        noise_gate_access: setting(reading.is_some_and(|value| value.noise_gate.is_some())),
+        alerts_access: setting(reading.is_some_and(|value| value.alerts.is_some())),
     }
 }
 
@@ -127,7 +221,7 @@ impl DemoAstro {
         inventory: SimulationScenario,
         scenario: DemoScenario,
     ) -> Self {
-        let mut snapshot = physical_snapshot(device, &AudioState::default());
+        let mut snapshot = physical_snapshot(device, &AudioState::default(), None);
         let connected = !scenario.disconnects_base();
         let simulated_hid = inventory == SimulationScenario::Present
             && !matches!(
@@ -219,6 +313,10 @@ impl DemoAstro {
             access: AstroAccess {
                 availability: Availability::Available,
                 can_write: true,
+            },
+            mute_access: AstroAccess {
+                availability: Availability::Available,
+                can_write: role == AudioRole::Microphone,
             },
         })
         .collect();

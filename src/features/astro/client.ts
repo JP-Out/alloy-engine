@@ -9,7 +9,9 @@ import {
 import {
   ASTRO_AUDIO_UPDATE_INTERVAL_MS,
   CONTRACT_VERSION,
+  type AstroActivity,
   type AstroIntent,
+  type AstroMeterFrame,
   type AstroResult,
   type AstroSnapshot,
   type AudioRole,
@@ -25,6 +27,10 @@ const feedback = {
   partial: "A alteração foi parcial. Verifique os valores atuais.",
   unknown: "Não foi possível confirmar a alteração.",
 } as const satisfies Record<string, Text>;
+
+export async function setAstroActivity(activity: AstroActivity) {
+  await invoke("set_astro_activity", { activity }).catch(() => {});
+}
 
 type AstroControl =
   AudioRole | "balance" | "mic_mute" | "sidetone" | "noise_gate" | "alerts";
@@ -210,3 +216,80 @@ export function useAstro(
 }
 
 let operationSequence = 0;
+
+export function useAstroMeter(
+  snapshot: AstroSnapshot | null,
+  instance: number | undefined,
+  visible: boolean,
+) {
+  const id = snapshot?.id;
+  const generation = snapshot?.generation;
+  const active = useRef<Channel<AstroMeterFrame> | null>(null);
+  const [frame, setFrame] = useState<AstroMeterFrame>({ state: "stopped" });
+  const available =
+    visible && !!snapshot?.meterAvailable && instance !== undefined;
+
+  const disconnect = useCallback(() => {
+    const changes = active.current;
+    if (!changes) return;
+    changes.onmessage = () => {};
+    active.current = null;
+    setFrame({ state: "stopped" });
+    void invoke("stop_astro_meter", { channelId: changes.id }).catch(() => {});
+  }, []);
+
+  useLayoutEffect(
+    () => disconnect,
+    [id, generation, instance, visible, disconnect],
+  );
+
+  async function toggle() {
+    if (active.current) {
+      disconnect();
+      return;
+    }
+    if (!available || !id || generation === undefined) return;
+    const changes = new Channel<AstroMeterFrame>((next) => {
+      if (active.current !== changes) return;
+      setFrame(next);
+      if (next.state === "stopped" || next.state === "unavailable") {
+        active.current = null;
+        changes.onmessage = () => {};
+      }
+    });
+    active.current = changes;
+    setFrame({ state: "waiting" });
+    try {
+      if (
+        await invoke<boolean>("start_astro_meter", {
+          id,
+          generation,
+          instance,
+          changes,
+        })
+      ) {
+        // A navigation may have reached the backend while the command was pending.
+        if (active.current !== changes) {
+          await invoke("stop_astro_meter", { channelId: changes.id });
+        }
+        return;
+      }
+    } catch {
+      // A failed IPC must also disarm the backend.
+      void invoke("stop_astro_meter", { channelId: changes.id }).catch(
+        () => {},
+      );
+    }
+    if (active.current === changes) {
+      changes.onmessage = () => {};
+      active.current = null;
+      setFrame({ state: "unavailable" });
+    }
+  }
+
+  return {
+    frame: visible ? frame : ({ state: "stopped" } as const),
+    available,
+    toggle,
+  };
+}

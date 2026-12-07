@@ -81,9 +81,70 @@ pub fn unwatch_astro(inventory: State<'_, Inventory>, id: u32) {
 }
 
 #[tauri::command]
-pub fn apply_astro(
+pub fn set_astro_activity(
     inventory: State<'_, Inventory>,
+    window: tauri::WebviewWindow,
+    activity: alloy_core::astro::AstroActivity,
+) {
+    let visible =
+        matches!(window.is_visible(), Ok(true)) && matches!(window.is_minimized(), Ok(false));
+    inventory.set_astro_activity(if visible {
+        activity
+    } else {
+        alloy_core::astro::AstroActivity::Hidden
+    });
+}
+
+#[tauri::command]
+pub fn start_astro_meter(
+    inventory: State<'_, Inventory>,
+    window: tauri::WebviewWindow,
+    id: DeviceId,
+    generation: u32,
+    instance: u32,
+    changes: Channel<alloy_core::astro::AstroMeterFrame>,
+) -> bool {
+    let visible = matches!(window.is_visible(), Ok(true))
+        && matches!(window.is_minimized(), Ok(false))
+        && matches!(window.is_focused(), Ok(true));
+    let accepted = visible && inventory.start_astro_meter(id, generation, instance, changes);
+    #[cfg(target_os = "linux")]
+    if std::env::var("ALLOY_ASTRO_METER").as_deref() == Ok("validation") {
+        eprintln!(
+            "astro-meter: {}",
+            match (visible, accepted) {
+                (_, true) => "demand-accepted",
+                (true, false) => "demand-rejected",
+                (false, false) => "window-not-active",
+            }
+        );
+    }
+    accepted
+}
+
+#[tauri::command]
+pub fn stop_astro_meter(inventory: State<'_, Inventory>, channel_id: u32) {
+    inventory.stop_astro_meter(Some(channel_id));
+}
+
+#[tauri::command]
+pub async fn apply_astro(
+    app: AppHandle,
     request: alloy_core::astro::AstroOperation,
 ) -> alloy_core::astro::AstroResult {
+    let inventory = app.state::<Inventory>();
+    #[cfg(target_os = "linux")]
+    if let Some(result) = inventory
+        .queue_astro_audio(&request)
+        .or_else(|| inventory.enqueue_native(&request))
+    {
+        use alloy_core::astro::AstroOutcome;
+        let outcome = tauri::async_runtime::spawn_blocking(move || {
+            result.recv().unwrap_or(AstroOutcome::Unknown)
+        })
+        .await
+        .unwrap_or(AstroOutcome::Unknown);
+        return inventory.complete_astro_audio(&request, outcome);
+    }
     inventory.apply_astro(request)
 }

@@ -1,272 +1,37 @@
-//! Opt-in A50 read bench. This module is excluded from desktop builds.
+//! Opt-in physical benches. The test executable is separate from the desktop.
 
 use std::{
     collections::BTreeSet,
-    fs::{self, File, Metadata},
-    io::{self, Read, Write},
-    os::unix::fs::{FileTypeExt, MetadataExt},
-    path::{Path, PathBuf},
-    time::Instant,
+    sync::Arc,
+    thread,
+    time::{Duration, Instant},
 };
 
 use alloy_core::{
     astro::{
-        protocol::{Bank, REPORT_SIZE, Reply, Request},
-        transport::{Context, Gates, HidSession, ReportIo},
+        NoiseGate,
+        protocol::{Bank, Reply, Request},
+        transport::{Context, Gates, HidSession, NativeChange, NativeResult, NativeState},
     },
     inventory::Supervisor,
-    operations::OperationError,
-};
-use rustix::{
-    event::{PollFd, PollFlags, Timespec, poll},
-    fs::{Mode, OFlags, open},
 };
 
-use super::{
-    super::sysfs::{DirectoryWitness, UsbWitness},
-    sysfs::{Scanner, descriptor_hash},
-};
-use crate::inventory::catalog::ASTRO_DESCRIPTOR;
+use super::{a50_hid::HidRaw, sysfs::Scanner};
 
-#[derive(PartialEq, Eq)]
-struct NodeStamp {
-    filesystem: u64,
-    inode: u64,
-    node: u64,
-    ctime: (i64, i64),
-}
-
-impl NodeStamp {
-    fn from_metadata(meta: Metadata) -> Option<Self> {
-        meta.file_type().is_char_device().then(|| Self {
-            filesystem: meta.dev(),
-            inode: meta.ino(),
-            node: meta.rdev(),
-            ctime: (meta.ctime(), meta.ctime_nsec()),
-        })
-    }
-}
-
-struct VerifiedNode {
-    usb: PathBuf,
-    usb_token: String,
-    usb_directory: DirectoryWitness,
-    hid: PathBuf,
-    hid_directory: DirectoryWitness,
-    raw: PathBuf,
-    stamp: NodeStamp,
-}
-
-impl VerifiedNode {
-    fn pin(
-        usb: PathBuf,
-        hid: PathBuf,
-        raw: PathBuf,
-        usb_token: String,
-        hid_token: &str,
-    ) -> Option<Self> {
-        let name = raw.file_name()?.to_str()?;
-        let index = name.strip_prefix("hidraw")?;
-        if raw.parent()? != Path::new("/dev")
-            || index.is_empty()
-            || !index.bytes().all(|byte| byte.is_ascii_digit())
-            || !hid.starts_with(&usb)
-        {
-            return None;
-        }
-        let usb_directory = DirectoryWitness::open(&usb)?;
-        let hid_directory = DirectoryWitness::open(&hid)?;
-        let stamp = NodeStamp::from_metadata(fs::symlink_metadata(&raw).ok()?)?;
-        let metadata = hid.metadata().ok()?;
-        if format!(
-            "{}:{}:{}:{}:{}",
-            metadata.dev(),
-            metadata.ino(),
-            stamp.inode,
-            stamp.ctime.0,
-            stamp.ctime.1
-        ) != hid_token
-        {
-            return None;
-        }
-        let verified = Self {
-            usb,
-            usb_token,
-            usb_directory,
-            hid,
-            hid_directory,
-            raw,
-            stamp,
-        };
-        verified.matches().then_some(verified)
-    }
-
-    fn matches(&self) -> bool {
-        self.usb_directory.matches(&self.usb)
-            && udev::Device::from_syspath(&self.usb)
-                .ok()
-                .and_then(|device| UsbWitness::open(&device))
-                .is_some_and(|witness| witness.token == self.usb_token)
-            && self.hid_directory.matches(&self.hid)
-            && descriptor_hash(&self.hid).as_ref() == Some(&ASTRO_DESCRIPTOR)
-            && fs::symlink_metadata(&self.raw)
-                .ok()
-                .and_then(NodeStamp::from_metadata)
-                .as_ref()
-                == Some(&self.stamp)
-    }
-
-    fn matches_fd(&self, file: &File) -> bool {
-        self.matches()
-            && file
-                .metadata()
-                .ok()
-                .and_then(NodeStamp::from_metadata)
-                .as_ref()
-                == Some(&self.stamp)
-    }
-}
-
-struct HidRawReadBench {
-    node: VerifiedNode,
-    context: Context,
-    handle: Option<File>,
-}
-
-impl HidRawReadBench {
-    fn open(node: VerifiedNode, context: Context) -> Result<Self, OperationError> {
-        if !node.matches() {
-            return Err(OperationError::Stale);
-        }
-        // The interface requires writes for GET requests. This adapter refuses every SET.
-        let fd = open(
-            &node.raw,
-            OFlags::RDWR | OFlags::CLOEXEC | OFlags::NOFOLLOW | OFlags::NONBLOCK,
-            Mode::empty(),
-        )
-        .map_err(|error| operation_error(error.into()))?;
-        let file = File::from(fd);
-        if !node.matches_fd(&file) {
-            return Err(OperationError::Stale);
-        }
-        Ok(Self {
-            node,
-            context,
-            handle: Some(file),
-        })
-    }
-}
-
-impl ReportIo for HidRawReadBench {
-    fn exchange(
-        &mut self,
-        expected: &Context,
-        report: &[u8; REPORT_SIZE],
-        deadline: Instant,
-    ) -> Result<[u8; REPORT_SIZE], OperationError> {
-        // The typed protocol is in the core. Defense in depth limits this bench to exact read codes
-        // even if a caller gives the generic session permission to encode setters.
-        if !matches!(
-            report[1],
-            0x03 | 0x54 | 0x55 | 0x68 | 0x6a | 0x7a | 0x7c | 0xd6 | 0xda
-        ) || (report[1] == 0x68 && report[3] != 5)
-        {
-            return Err(OperationError::NotAuthorized);
-        }
-        let mut file = self.handle.as_ref().ok_or(OperationError::Disconnected)?;
-        if *expected != self.context || !self.node.matches_fd(file) {
-            return Err(OperationError::Stale);
-        }
-        if Instant::now() >= deadline {
-            return Err(OperationError::Timeout);
-        }
-
-        let mut response = [0; REPORT_SIZE + 1];
-        match file.read(&mut response) {
-            Err(error) if error.kind() == io::ErrorKind::WouldBlock => {}
-            Ok(0) => return Err(OperationError::Disconnected),
-            Ok(_) => return Err(OperationError::Stale),
-            Err(error) => return Err(operation_error(error)),
-        }
-        if file.write(report).map_err(operation_error)? != REPORT_SIZE {
-            return Err(OperationError::Partial);
-        }
-
-        loop {
-            let wait = deadline
-                .checked_duration_since(Instant::now())
-                .ok_or(OperationError::Timeout)?;
-            let timeout = Timespec {
-                tv_sec: wait.as_secs() as i64,
-                tv_nsec: wait.subsec_nanos().into(),
-            };
-            let mut ready = [PollFd::new(file, PollFlags::IN)];
-            match poll(&mut ready, Some(&timeout)) {
-                Ok(0) => return Err(OperationError::Timeout),
-                Ok(_)
-                    if ready[0]
-                        .revents()
-                        .intersects(PollFlags::ERR | PollFlags::HUP | PollFlags::NVAL) =>
-                {
-                    return Err(OperationError::Disconnected);
-                }
-                Ok(_) => {}
-                Err(rustix::io::Errno::INTR) => continue,
-                Err(error) => return Err(operation_error(error.into())),
-            }
-            match file.read(&mut response) {
-                Ok(REPORT_SIZE) if self.node.matches_fd(file) => {
-                    return response[..REPORT_SIZE]
-                        .try_into()
-                        .map_err(|_| OperationError::Malformed);
-                }
-                Ok(0) => return Err(OperationError::Disconnected),
-                Ok(REPORT_SIZE) => return Err(OperationError::Stale),
-                Ok(_) => return Err(OperationError::Malformed),
-                Err(error)
-                    if matches!(
-                        error.kind(),
-                        io::ErrorKind::WouldBlock | io::ErrorKind::Interrupted
-                    ) =>
-                {
-                    continue;
-                }
-                Err(error) => return Err(operation_error(error)),
-            }
-        }
-    }
-
-    fn close(&mut self) {
-        self.handle.take();
-    }
-}
-
-fn operation_error(error: io::Error) -> OperationError {
-    match error.kind() {
-        io::ErrorKind::PermissionDenied => OperationError::PermissionDenied,
-        io::ErrorKind::TimedOut => OperationError::Timeout,
-        io::ErrorKind::WouldBlock => OperationError::Partial,
-        _ => OperationError::Disconnected,
-    }
-}
-
-#[test]
-#[ignore = "Gate B: transmite GET aos dispositivos reais; exige autorização específica"]
-fn authorized_astro_hid_read() {
-    assert_eq!(
-        std::env::var("ALLOY_ASTRO_BENCH_READ").as_deref(),
-        Ok("approved-read-only")
-    );
+fn open(
+    gates: Gates,
+    authorized: impl Fn(Option<Request>) -> bool + Send + 'static,
+) -> (Context, HidSession<HidRaw>) {
     assert_ne!(rustix::process::geteuid().as_raw(), 0);
     let mut scanner = Scanner::default();
     let scan = scanner.enumerate().expect("metadados USB indisponíveis");
     assert_eq!(
-        scanner.astro_bench_targets.len(),
+        scanner.astro_targets.len(),
         1,
         "esperada uma única unidade ASTRO verificada"
     );
-    let (usb, hid, raw) = scanner.astro_bench_targets.pop().unwrap();
-    let key = usb.to_str().expect("caminho do USB");
+    let paths = scanner.astro_targets.pop().unwrap();
+    let key = paths.usb.to_str().expect("caminho do USB");
     let expected_hid = scan
         .observed
         .iter()
@@ -288,14 +53,27 @@ fn authorized_astro_hid_read() {
         usb_generation: target.generation,
         hid_generation: device.hid_generation.expect("geração HID"),
     };
-    let node = VerifiedNode::pin(usb, hid, raw, target.incarnation, &expected_hid)
-        .expect("evidências do nó não conferem");
-    let transport = HidRawReadBench::open(node, context.clone()).expect("abertura recusada");
-    let mut session = HidSession::new(context.clone(), transport);
-    let gates = Gates {
-        read: true,
-        ..Gates::default()
-    };
+    let transport = HidRaw::open(
+        paths,
+        target.incarnation,
+        &expected_hid,
+        context.clone(),
+        gates,
+        authorized,
+    )
+    .expect("abertura recusada");
+    (context.clone(), HidSession::new(context, transport))
+}
+
+#[test]
+#[ignore = "Gate B: transmite GET aos dispositivos reais; exige autorização específica"]
+fn authorized_astro_hid_read() {
+    assert_eq!(
+        std::env::var("ALLOY_ASTRO_BENCH_READ").as_deref(),
+        Ok("approved-read-only")
+    );
+    let gates = Gates::READ_ONLY;
+    let (context, mut session) = open(gates, |_| true);
     let mut read =
         |request| session.transact(&context, gates, request, Instant::now(), Instant::now);
     for request in [Request::BaseMajor, Request::BaseMinor] {
@@ -318,4 +96,157 @@ fn authorized_astro_hid_read() {
             println!("{request:?}: {:?}", read(request).expect("consulta ASTRO"));
         }
     }
+}
+
+#[test]
+#[ignore = "Gate F, G ou H: altera um campo nativo volátil no ASTRO verificado"]
+fn authorized_astro_native_change() {
+    let mode = std::env::var("ALLOY_ASTRO_NATIVE_BENCH").expect("gate específico obrigatório");
+    let gates = match mode.as_str() {
+        "approved-sidetone" => Gates {
+            sidetone: true,
+            ..Gates::READ_ONLY
+        },
+        "approved-noise-gate" => Gates {
+            noise_gate: true,
+            ..Gates::READ_ONLY
+        },
+        "approved-alerts" => Gates {
+            alerts: true,
+            ..Gates::READ_ONLY
+        },
+        _ => panic!("gate desconhecido"),
+    };
+    let inventory = Arc::new(crate::inventory::Inventory::new(None, true));
+    let idle_source = move || {
+        let audio = inventory.audio();
+        let mut sources = audio
+            .levels
+            .into_iter()
+            .filter(|entry| entry.route.role == alloy_core::AudioRole::Microphone);
+        let source = sources.next()?;
+        if sources.next().is_some() || !source.idle || source.route.muted.is_none() {
+            return None;
+        }
+        Some((source.id, source.generation, source.route.instance))
+    };
+    let deadline = Instant::now() + Duration::from_secs(5);
+    let initial = loop {
+        if let Some(initial) = idle_source() {
+            break initial;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "microfone ASTRO ocioso não confirmado"
+        );
+        thread::sleep(Duration::from_millis(25));
+    };
+    let (context, mut session) = open(gates, move |_| idle_source().as_ref() == Some(&initial));
+    let mut read = |request| {
+        session
+            .transact(&context, gates, request, Instant::now(), Instant::now)
+            .expect("GET inicial não confirmado")
+    };
+    assert!(
+        matches!(read(Request::Status), Reply::Status(state) if state.permits_battery()),
+        "headset indisponível"
+    );
+    let step = |active| if active == 0 { 1 } else { active - 1 };
+    let originals = settings(&mut read);
+    let (before, action, original, field) = match mode.as_str() {
+        "approved-sidetone" => {
+            let NativeState::Sidetone(state) = originals[0] else {
+                unreachable!("campo de sidetone da bancada")
+            };
+            (
+                NativeState::Sidetone(state),
+                NativeChange::Sidetone(step(state.active)),
+                NativeChange::Sidetone(state.active),
+                0,
+            )
+        }
+        "approved-noise-gate" => {
+            let NativeState::NoiseGate(state) = originals[1] else {
+                unreachable!("campo de Noise Gate da bancada")
+            };
+            let adjacent = match state.active {
+                NoiseGate::Home => NoiseGate::Tournament,
+                NoiseGate::Tournament => NoiseGate::Home,
+                _ => panic!("Gate G só autoriza alternar Casa e Torneio"),
+            };
+            (
+                NativeState::NoiseGate(state),
+                NativeChange::NoiseGate(adjacent),
+                NativeChange::NoiseGate(state.active),
+                1,
+            )
+        }
+        "approved-alerts" => {
+            let NativeState::Alerts(state) = originals[2] else {
+                unreachable!("campo de alertas da bancada")
+            };
+            assert_eq!(
+                (state.active, state.saved),
+                (35, 35),
+                "Gate H exige 35/35 inicialmente"
+            );
+            (
+                NativeState::Alerts(state),
+                NativeChange::Alerts(34),
+                NativeChange::Alerts(state.active),
+                2,
+            )
+        }
+        _ => unreachable!("gate filtrado"),
+    };
+    println!("Estado inicial: {before:?}");
+    let started = Instant::now();
+    let changed =
+        match session.confirm_native_change(&context, gates, action, Some(before), Instant::now) {
+            Ok(NativeResult::Confirmed(confirmed)) => confirmed,
+            result => panic!("alteração inconclusiva ou divergente; não repetir: {result:?}"),
+        };
+    println!(
+        "Estado confirmado em {} ms: {changed:?}",
+        started.elapsed().as_millis()
+    );
+    let restored =
+        session.confirm_native_change(&context, gates, original, Some(changed), Instant::now);
+    assert_eq!(restored, Ok(NativeResult::Confirmed(before)));
+    let after = settings(&mut |request| {
+        session
+            .transact(&context, gates, request, Instant::now(), Instant::now)
+            .expect("GET após restauração não confirmado")
+    });
+    assert_eq!(after[field], before);
+    assert_eq!(after, originals, "outro ajuste monitorado divergiu");
+    println!("Estados ativos e salvos dos três ajustes confirmados após restauração.");
+}
+
+fn settings(read: &mut impl FnMut(Request) -> Reply) -> [NativeState; 3] {
+    let Reply::Sidetone(sidetone) = read(Request::Sidetone) else {
+        panic!("leitura sidetone inválida")
+    };
+    let Reply::NoiseGate(gate) = read(Request::NoiseGate) else {
+        panic!("leitura gate inválida")
+    };
+    let Reply::AlertVolume {
+        bank: Bank::Active,
+        percent: active,
+    } = read(Request::AlertVolume(Bank::Active))
+    else {
+        panic!("leitura alerta ativo inválida")
+    };
+    let Reply::AlertVolume {
+        bank: Bank::Saved,
+        percent: saved,
+    } = read(Request::AlertVolume(Bank::Saved))
+    else {
+        panic!("leitura alerta salvo inválida")
+    };
+    [
+        NativeState::Sidetone(sidetone),
+        NativeState::NoiseGate(gate),
+        NativeState::Alerts(alloy_core::astro::NativePercent { active, saved }),
+    ]
 }

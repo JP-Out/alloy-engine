@@ -8,7 +8,7 @@ use crate::{
 };
 
 use super::{
-    NativeNoiseGate, NativePercent, NoiseGate,
+    HeadsetState, NativeNoiseGate, NativePercent, NoiseGate,
     protocol::{Bank, REPORT_SIZE, Reply, Request},
 };
 
@@ -26,7 +26,7 @@ pub trait ReportIo {
     fn exchange(
         &mut self,
         expected: &Context,
-        report: &[u8; REPORT_SIZE],
+        request: Request,
         deadline: Instant,
     ) -> Result<[u8; REPORT_SIZE], OperationError>;
 
@@ -42,13 +42,24 @@ pub struct Gates {
 }
 
 impl Gates {
-    fn allows(self, request: Request) -> bool {
+    pub const READ_ONLY: Self = Self {
+        read: true,
+        sidetone: false,
+        noise_gate: false,
+        alerts: false,
+    };
+
+    pub fn allows(self, request: Request) -> bool {
         match request {
             Request::SetSidetone(_) => self.sidetone && self.read,
             Request::SetNoiseGate(_) => self.noise_gate && self.read,
             Request::SetAlerts(_) => self.alerts && self.read,
             _ => self.read,
         }
+    }
+
+    pub fn permits_change(self, change: NativeChange) -> bool {
+        self.allows(change.request())
     }
 }
 
@@ -88,7 +99,7 @@ impl<T: ReportIo> HidSession<T> {
         if !gates.allows(request) {
             return Err(OperationError::NotAuthorized);
         }
-        let encoded = request.encode()?;
+        request.encode()?;
         self.queue.enqueue(request)?;
         let Some((ticket, queued)) = self.queue.start(start, READ_TIMEOUT)? else {
             self.close();
@@ -96,7 +107,7 @@ impl<T: ReportIo> HidSession<T> {
         };
         let result = self
             .io
-            .exchange(expected, &encoded, start + READ_TIMEOUT)
+            .exchange(expected, queued, start + READ_TIMEOUT)
             .and_then(|report| {
                 self.queue
                     .complete(now(), ticket, &report, REPORT_SIZE, |bytes| {
@@ -132,6 +143,16 @@ pub enum NativeChange {
     Alerts(u8),
 }
 
+impl NativeChange {
+    fn request(self) -> Request {
+        match self {
+            Self::Sidetone(percent) => Request::SetSidetone(percent),
+            Self::NoiseGate(mode) => Request::SetNoiseGate(mode),
+            Self::Alerts(percent) => Request::SetAlerts(percent),
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NativeState {
     Sidetone(NativePercent),
@@ -141,6 +162,7 @@ pub enum NativeState {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NativeResult {
+    HeadsetUnavailable(HeadsetState),
     Confirmed(NativeState),
     Diverged(NativeState),
 }
@@ -151,13 +173,10 @@ impl<T: ReportIo> HidSession<T> {
         expected: &Context,
         gates: Gates,
         change: NativeChange,
+        expected_before: Option<NativeState>,
         now: impl Fn() -> Instant,
     ) -> Result<NativeResult, OperationError> {
-        let request = match change {
-            NativeChange::Sidetone(percent) => Request::SetSidetone(percent),
-            NativeChange::NoiseGate(mode) => Request::SetNoiseGate(mode),
-            NativeChange::Alerts(percent) => Request::SetAlerts(percent),
-        };
+        let request = change.request();
         if !gates.allows(request) {
             return Err(OperationError::NotAuthorized);
         }
@@ -165,13 +184,29 @@ impl<T: ReportIo> HidSession<T> {
         request.encode()?;
         let mut query = |request| self.transact(expected, gates, request, now(), &now);
         let before = native_state(change, &mut query)?;
+        if expected_before.is_some_and(|expected| before != expected) {
+            return Err(OperationError::Stale);
+        }
         if expected_native(before, change) == Some(before) {
             return Ok(NativeResult::Confirmed(before));
+        }
+        let Reply::Status(headset) = query(Request::Status)? else {
+            return Err(OperationError::Malformed);
+        };
+        if !headset.permits_battery() {
+            return Ok(NativeResult::HeadsetUnavailable(headset));
         }
         if query(request)? != Reply::Echo {
             return Err(OperationError::Malformed);
         }
-        let after = native_state(change, &mut query)?;
+        let after = native_state(change, &mut query).map_err(|error| match error {
+            // After a SET, a lost authorization or witness makes the result
+            // inconclusive even if the next GET was blocked before sending.
+            OperationError::NotAuthorized
+            | OperationError::PermissionDenied
+            | OperationError::Stale => OperationError::Partial,
+            error => error,
+        })?;
         if expected_native(before, change) == Some(after) {
             Ok(NativeResult::Confirmed(after))
         } else {
@@ -247,7 +282,7 @@ mod tests {
         fn exchange(
             &mut self,
             _: &Context,
-            _: &[u8; REPORT_SIZE],
+            _: Request,
             _: Instant,
         ) -> Result<[u8; REPORT_SIZE], OperationError> {
             self.sends.set(self.sends.get() + 1);
@@ -267,33 +302,36 @@ mod tests {
         }
     }
 
+    use std::cell::RefCell;
+    use std::collections::VecDeque;
+
+    struct Readback<'a>(&'a RefCell<VecDeque<(u8, Vec<u8>)>>);
+    impl ReportIo for Readback<'_> {
+        fn exchange(
+            &mut self,
+            _: &Context,
+            request: Request,
+            _: Instant,
+        ) -> Result<[u8; REPORT_SIZE], OperationError> {
+            let (command, payload) = self
+                .0
+                .borrow_mut()
+                .pop_front()
+                .expect("comando não previsto");
+            assert_eq!(command, request.encode()?[1]);
+            let mut response = [0; REPORT_SIZE];
+            response[..3].copy_from_slice(&[2, 2, u8::try_from(payload.len()).unwrap()]);
+            response[3..3 + payload.len()].copy_from_slice(&payload);
+            Ok(response)
+        }
+        fn close(&mut self) {}
+    }
+
     #[test]
     fn native_set_echo_cannot_hide_divergent_readback() {
-        use std::{cell::RefCell, collections::VecDeque};
-
-        struct Readback<'a>(&'a RefCell<VecDeque<(u8, Vec<u8>)>>);
-        impl ReportIo for Readback<'_> {
-            fn exchange(
-                &mut self,
-                _: &Context,
-                report: &[u8; REPORT_SIZE],
-                _: Instant,
-            ) -> Result<[u8; REPORT_SIZE], OperationError> {
-                let (command, payload) = self
-                    .0
-                    .borrow_mut()
-                    .pop_front()
-                    .expect("comando não previsto");
-                assert_eq!(command, report[1]);
-                let mut response = [0; REPORT_SIZE];
-                response[..3].copy_from_slice(&[2, 2, u8::try_from(payload.len()).unwrap()]);
-                response[3..3 + payload.len()].copy_from_slice(&payload);
-                Ok(response)
-            }
-            fn close(&mut self) {}
-        }
         let exchanges = RefCell::new(VecDeque::from([
             (0x68, vec![0x68, 5, 10, 10]),
+            (0x54, vec![2]),
             (0x62, vec![0x62, 5]),
             (0x68, vec![0x68, 5, 11, 5]),
         ]));
@@ -305,7 +343,7 @@ mod tests {
             ..Gates::default()
         };
         let result = session
-            .confirm_native_change(&ctx, gates, NativeChange::Sidetone(11), Instant::now)
+            .confirm_native_change(&ctx, gates, NativeChange::Sidetone(11), None, Instant::now)
             .unwrap();
         assert_eq!(
             result,
@@ -315,6 +353,71 @@ mod tests {
             }))
         );
         assert!(exchanges.borrow().is_empty());
+    }
+
+    #[test]
+    fn headset_off_after_snapshot_prevents_native_set() {
+        let snapshot = NativeState::Sidetone(NativePercent {
+            active: 10,
+            saved: 10,
+        });
+        let exchanges = RefCell::new(VecDeque::from([
+            (0x68, vec![0x68, 5, 10, 10]),
+            (0x54, vec![0]),
+        ]));
+        let ctx = context(1);
+        let mut session = HidSession::new(ctx.clone(), Readback(&exchanges));
+        let gates = Gates {
+            sidetone: true,
+            ..Gates::READ_ONLY
+        };
+        assert_eq!(
+            session.confirm_native_change(
+                &ctx,
+                gates,
+                NativeChange::Sidetone(11),
+                Some(snapshot),
+                Instant::now
+            ),
+            Ok(NativeResult::HeadsetUnavailable(HeadsetState::Off))
+        );
+        assert!(exchanges.borrow().is_empty());
+    }
+
+    #[test]
+    fn an_external_change_to_the_native_base_value_blocks_set() {
+        let sends = Cell::new(0);
+        let closes = Cell::new(0);
+        let ctx = context(1);
+        let mut reply = [0; REPORT_SIZE];
+        reply[..7].copy_from_slice(&[2, 2, 4, 0x68, 5, 12, 10]);
+        let mut session = HidSession::new(
+            ctx.clone(),
+            Fake {
+                sends: &sends,
+                closes: &closes,
+                result: Ok(reply),
+            },
+        );
+        let gates = Gates {
+            read: true,
+            sidetone: true,
+            ..Gates::default()
+        };
+        assert_eq!(
+            session.confirm_native_change(
+                &ctx,
+                gates,
+                NativeChange::Sidetone(11),
+                Some(NativeState::Sidetone(NativePercent {
+                    active: 10,
+                    saved: 10
+                })),
+                Instant::now,
+            ),
+            Err(OperationError::Stale)
+        );
+        assert_eq!(sends.get(), 1);
     }
 
     #[test]

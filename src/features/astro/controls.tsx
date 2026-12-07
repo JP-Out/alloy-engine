@@ -22,6 +22,7 @@ import {
 } from "react";
 import {
   type AstroBattery,
+  type AstroMeterFrame,
   type Availability,
   type NoiseGate,
 } from "../../lib/contracts";
@@ -295,17 +296,69 @@ export const BalanceControl = (
   props: Omit<SliderProps, "balance" | "continuous">,
 ) => <SliderControl {...props} balance continuous />;
 
-export function LevelMeter() {
+export function LevelMeter({
+  frame,
+  available,
+  onToggle,
+}: {
+  frame: AstroMeterFrame;
+  available: boolean;
+  onToggle: () => void;
+}) {
   const t = useText();
+  const id = useId();
+  const level = frame.state === "level" ? frame : null;
+  const active = frame.state === "waiting" || frame.state === "level";
+  const lit = level ? Math.ceil((level.dbfs + 60) / 3) : 0;
   return (
     <div className="astro-meter">
       <div className="astro-row">
-        <span>{t("Nível de entrada")}</span>
-        <span className="astro-caption">{t("Medição desativada")}</span>
+        <span id={id}>{t("Nível de entrada")}</span>
+        {active || available ? (
+          <button
+            type="button"
+            className="astro-meter-button"
+            onClick={onToggle}
+          >
+            {t(active ? "Parar medição" : "Ativar medição")}
+          </button>
+        ) : (
+          <span className="astro-caption" role="status">
+            {t(
+              frame.state === "unavailable"
+                ? "Medição indisponível"
+                : "Medição desativada",
+            )}
+          </span>
+        )}
       </div>
-      <div className="astro-level" aria-hidden>
+      {active && (
+        <span className="astro-caption" role="status">
+          {t(
+            level ? "Microfone em uso pelo medidor" : "Aguardando o microfone…",
+          )}
+        </span>
+      )}
+      <div
+        className="astro-level"
+        role={level ? "meter" : undefined}
+        aria-hidden={level ? undefined : true}
+        aria-labelledby={level ? id : undefined}
+        aria-valuemin={level ? -60 : undefined}
+        aria-valuemax={level ? 0 : undefined}
+        aria-valuenow={level?.dbfs}
+        aria-valuetext={
+          level
+            ? `${level.dbfs.toFixed(1)} dBFS${level.clipped ? ` · ${t("Pico em saturação")}` : ""}`
+            : undefined
+        }
+      >
         {Array.from({ length: 20 }, (_, index) => (
-          <span key={index} />
+          <span
+            key={index}
+            data-lit={index < lit || undefined}
+            data-clip={(level?.clipped && index === 19) || undefined}
+          />
         ))}
       </div>
       <div className="astro-scale" aria-hidden>

@@ -11,6 +11,28 @@ use ts_rs::TS;
 
 pub const BATTERY_MAX_AGE: Duration = Duration::from_secs(60);
 
+#[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum AstroActivity {
+    #[default]
+    Hidden,
+    Home,
+    Device {
+        id: DeviceId,
+        generation: u32,
+        controls: bool,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, TS)]
+#[serde(tag = "state", rename_all = "snake_case")]
+pub enum AstroMeterFrame {
+    Waiting,
+    Level { dbfs: f64, clipped: bool },
+    Stopped,
+    Unavailable,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 pub enum HeadsetState {
@@ -75,6 +97,15 @@ impl BatteryReading {
 
     pub fn invalidate(&mut self) {
         self.continuous = false;
+    }
+
+    pub fn expires_at(self) -> Option<Instant> {
+        self.continuous
+            .then(|| {
+                self.received
+                    .checked_add(BATTERY_MAX_AGE + Duration::from_nanos(1))
+            })
+            .flatten()
     }
 
     pub fn classify(
@@ -202,6 +233,7 @@ pub struct AstroAudioRoute {
     pub reference_percent: Option<f64>,
     pub muted: Option<bool>,
     pub access: AstroAccess,
+    pub mute_access: AstroAccess,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
@@ -227,6 +259,7 @@ pub struct AstroSnapshot {
     pub balance: Option<i16>,
     pub balance_reset_external: bool,
     pub audio_availability: Availability,
+    pub meter_available: bool,
     pub sidetone_access: AstroAccess,
     pub noise_gate_access: AstroAccess,
     pub alerts_access: AstroAccess,

@@ -1,16 +1,23 @@
 pub mod astro;
 #[cfg(target_os = "linux")]
+mod audio_control;
+#[cfg(target_os = "linux")]
+use alloy_core::astro::audio::{BalanceSession, RouteReading, peak};
+#[cfg(target_os = "linux")]
+use audio_control::{AudioControl, AudioGates};
+#[cfg(target_os = "linux")]
 pub mod catalog;
 
 use crate::{platform, simulation};
 use alloy_core::astro::{
-    AstroAudioRoute, AstroOperation, AstroOutcome, AstroResult, AstroSnapshot,
+    AstroActivity, AstroAudioRoute, AstroOperation, AstroOutcome, AstroResult, AstroSnapshot,
+    transport::Context,
 };
 use alloy_core::{
     AudioEndpoint, DeviceId, DeviceModel, DeviceSnapshot, DiscoveryState, InventorySnapshot,
     InventorySource, ServiceStatus, SimulationScenario, inventory::system_snapshot,
 };
-use astro::{DemoAstro, DemoScenario, physical_snapshot};
+use astro::{DemoAstro, DemoScenario, HidReading, physical_snapshot};
 use std::sync::{Arc, Mutex};
 use tauri::ipc::Channel;
 
@@ -26,6 +33,10 @@ pub struct AudioState {
 pub struct AudioReading {
     pub id: DeviceId,
     pub generation: u32,
+    pub writable: bool,
+    #[cfg(test)]
+    pub idle: bool,
+    pub last_nonzero: Option<Vec<f64>>,
     pub route: AstroAudioRoute,
 }
 
@@ -33,15 +44,29 @@ pub struct Inventory {
     state: Arc<Mutex<Published>>,
     #[cfg(target_os = "linux")]
     worker: Mutex<Option<platform::linux::discovery::Worker>>,
+    #[cfg(target_os = "linux")]
+    astro_control: Mutex<Option<AudioControl>>,
+    #[cfg(target_os = "linux")]
+    astro_activity: Mutex<AstroActivity>,
 }
 
 pub struct Published {
     snapshot: InventorySnapshot,
     listener: Option<(u32, Channel<InventorySnapshot>)>,
     audio: AudioState,
+    audio_epoch: u64,
+    audio_operation: Option<u32>,
+    #[cfg(target_os = "linux")]
+    audio_gates: AudioGates,
+    #[cfg(target_os = "linux")]
+    native_gates: alloy_core::astro::transport::Gates,
+    #[cfg(target_os = "linux")]
+    balances: Vec<(DeviceId, u32, BalanceSession)>,
+    meter_allowed: bool,
     astro_revision: u32,
     astro_operation: Option<u32>,
     astro_ports: Vec<(DeviceId, u32, String)>,
+    hid_readings: Vec<(Context, HidReading)>,
     demo: Option<DemoAstro>,
     astro_listener: Option<(DeviceId, u32, Channel<Option<AstroSnapshot>>)>,
 }
@@ -107,9 +132,19 @@ impl Inventory {
             snapshot,
             listener: None,
             audio: AudioState::default(),
+            audio_epoch: 0,
+            audio_operation: None,
+            #[cfg(target_os = "linux")]
+            audio_gates: AudioGates::default(),
+            #[cfg(target_os = "linux")]
+            native_gates: Default::default(),
+            #[cfg(target_os = "linux")]
+            balances: Vec::new(),
+            meter_allowed: false,
             astro_revision: 1,
             astro_operation: None,
             astro_ports: Vec::new(),
+            hid_readings: Vec::new(),
             demo,
             astro_listener: None,
         }));
@@ -120,10 +155,31 @@ impl Inventory {
             .flatten();
         #[cfg(not(target_os = "linux"))]
         let _ = automatic;
+        #[cfg(target_os = "linux")]
+        let astro_control = {
+            if let Some(worker) = &worker {
+                let mut published = state.lock().unwrap();
+                published.native_gates = worker.native_gates();
+                published.meter_allowed = worker.meter().is_some_and(|meter| meter.available());
+            }
+            let gates = AudioGates::for_process();
+            let control = worker
+                .as_ref()
+                .and_then(|worker| worker.audio_writer())
+                .and_then(|writer| AudioControl::start(gates, writer, state.clone()));
+            if control.is_some() {
+                state.lock().unwrap().audio_gates = gates;
+            }
+            Mutex::new(control)
+        };
         let this = Self {
             state,
             #[cfg(target_os = "linux")]
             worker: Mutex::new(worker),
+            #[cfg(target_os = "linux")]
+            astro_control,
+            #[cfg(target_os = "linux")]
+            astro_activity: Mutex::new(AstroActivity::Hidden),
         };
         if mode.is_none() {
             #[cfg(target_os = "linux")]
@@ -224,9 +280,106 @@ impl Inventory {
     pub fn shutdown(&self) {
         #[cfg(target_os = "linux")]
         {
+            let control = self.astro_control.lock().unwrap().take();
+            drop(control);
             let worker = self.worker.lock().unwrap().take();
             drop(worker);
         }
+    }
+
+    pub fn set_astro_activity(&self, activity: AstroActivity) {
+        #[cfg(target_os = "linux")]
+        {
+            {
+                let mut previous = self.astro_activity.lock().unwrap();
+                if *previous != activity {
+                    *previous = activity.clone();
+                    self.stop_astro_meter(None);
+                }
+            }
+            if let Some(control) = self.astro_control.lock().unwrap().as_ref() {
+                control.set_activity(activity.clone());
+            }
+            if let Some(worker) = self.worker.lock().unwrap().as_ref() {
+                worker.set_astro_activity(activity);
+            }
+        }
+        #[cfg(not(target_os = "linux"))]
+        let _ = activity;
+    }
+
+    pub fn start_astro_meter(
+        &self,
+        id: DeviceId,
+        generation: u32,
+        instance: u32,
+        changes: Channel<alloy_core::astro::AstroMeterFrame>,
+    ) -> bool {
+        #[cfg(target_os = "linux")]
+        {
+            let activity = self.astro_activity.lock().unwrap();
+            if !matches!(&*activity, AstroActivity::Device {id:current, generation:usb, controls:true}
+                if current == &id && *usb == generation)
+            {
+                return false;
+            }
+            let state = self.state.lock().unwrap();
+            if state.snapshot.source != InventorySource::System
+                || !state
+                    .astro_snapshot(&id, generation)
+                    .is_some_and(|snapshot| {
+                        snapshot.generation == generation
+                            && snapshot.meter_available
+                            && snapshot.routes.iter().any(|route| {
+                                route.role == alloy_core::AudioRole::Microphone
+                                    && route.instance == instance
+                                    && route.muted == Some(false)
+                            })
+                    })
+            {
+                return false;
+            }
+            drop(state);
+            self.worker
+                .lock()
+                .unwrap()
+                .as_ref()
+                .and_then(|worker| worker.meter())
+                .is_some_and(|meter| {
+                    let started = meter.start(
+                        platform::linux::audio::meter::Target {
+                            id,
+                            generation,
+                            instance,
+                        },
+                        changes,
+                    );
+                    if started && !meter.available() {
+                        self.state.lock().unwrap().meter_allowed = false;
+                    }
+                    started
+                })
+        }
+        #[cfg(not(target_os = "linux"))]
+        {
+            let _ = (id, generation, instance, changes);
+            false
+        }
+    }
+
+    pub fn stop_astro_meter(&self, channel_id: Option<u32>) {
+        #[cfg(target_os = "linux")]
+        if let Some(meter) = self
+            .worker
+            .lock()
+            .unwrap()
+            .as_ref()
+            .and_then(|worker| worker.meter())
+        {
+            meter.stop(channel_id);
+        }
+        #[cfg(not(target_os = "linux"))]
+        let _ = channel_id;
     }
 
     pub fn persistent_model(&self, id: &DeviceId) -> Option<DeviceModel> {
@@ -253,6 +406,98 @@ impl Inventory {
         });
         audio
     }
+
+    #[cfg(target_os = "linux")]
+    pub fn queue_astro_audio(
+        &self,
+        request: &AstroOperation,
+    ) -> Option<std::sync::mpsc::Receiver<AstroOutcome>> {
+        let control = self.astro_control.lock().unwrap();
+        control
+            .as_ref()?
+            .submit(request, &self.state.lock().unwrap())
+    }
+
+    #[cfg(target_os = "linux")]
+    pub fn enqueue_native(
+        &self,
+        request: &AstroOperation,
+    ) -> Option<std::sync::mpsc::Receiver<AstroOutcome>> {
+        use alloy_core::astro::{
+            AstroIntent,
+            transport::{NativeChange, NativeState},
+        };
+        let state = self.state.lock().unwrap();
+        if state.snapshot.source != InventorySource::System
+            || request.contract_version != alloy_core::CONTRACT_VERSION
+            || request.operation_id == 0
+        {
+            return None;
+        }
+        let snapshot = state.astro_snapshot(&request.id, request.generation)?;
+        let (change, expected) = match request.intent {
+            AstroIntent::Sidetone { percent }
+                if percent <= 100 && snapshot.sidetone_access.can_write =>
+            {
+                (
+                    NativeChange::Sidetone(percent),
+                    NativeState::Sidetone(snapshot.sidetone?),
+                )
+            }
+            AstroIntent::NoiseGate { preset } if snapshot.noise_gate_access.can_write => (
+                NativeChange::NoiseGate(preset),
+                NativeState::NoiseGate(snapshot.noise_gate?),
+            ),
+            AstroIntent::Alerts { percent }
+                if percent <= 100 && snapshot.alerts_access.can_write =>
+            {
+                (
+                    NativeChange::Alerts(percent),
+                    NativeState::Alerts(snapshot.alerts?),
+                )
+            }
+            _ => return None,
+        };
+        let edit = platform::linux::discovery::NativeEdit {
+            context: Context {
+                device: request.id.clone(),
+                usb_generation: request.generation,
+                hid_generation: request.hid_generation?,
+            },
+            revision: request.revision,
+            operation: request.operation_id,
+            change,
+            expected,
+        };
+        if !state.valid_native_edit(&edit) {
+            let (response, result) = std::sync::mpsc::sync_channel(1);
+            let _ = response.send(AstroOutcome::Conflict);
+            return Some(result);
+        }
+        drop(state);
+        self.worker.lock().unwrap().as_ref()?.queue_native(edit)
+    }
+
+    #[cfg(target_os = "linux")]
+    pub fn complete_astro_audio(
+        &self,
+        request: &AstroOperation,
+        outcome: AstroOutcome,
+    ) -> AstroResult {
+        let state = self.state.lock().unwrap();
+        AstroResult {
+            operation_id: request.operation_id,
+            outcome,
+            snapshot: state
+                .astro_snapshot(&request.id, request.generation)
+                .filter(|snapshot| snapshot.generation == request.generation),
+        }
+    }
+
+    #[cfg(all(target_os = "linux", test))]
+    pub fn audio_writer(&self) -> Option<platform::linux::audio::writer::Sender> {
+        self.worker.lock().unwrap().as_ref()?.audio_writer()
+    }
 }
 
 impl Published {
@@ -261,7 +506,19 @@ impl Published {
         self.replace(DiscoveryState::Searching, devices);
     }
 
-    pub fn replace(&mut self, discovery: DiscoveryState, devices: Vec<DeviceSnapshot>) {
+    pub fn replace(&mut self, discovery: DiscoveryState, mut devices: Vec<DeviceSnapshot>) {
+        if self.snapshot.source == InventorySource::System {
+            self.hid_readings.retain(|(context, _)| {
+                devices
+                    .iter()
+                    .any(|device| Self::matches_hid(context, device))
+            });
+            for device in &mut devices {
+                if device.model == DeviceModel::AstroA50Gen4PcXbox {
+                    HidReading::reflect_inventory(self.hid_reading(device), device);
+                }
+            }
+        }
         if self.snapshot.discovery == discovery && self.snapshot.devices == devices {
             return;
         }
@@ -275,6 +532,10 @@ impl Published {
         };
         let changed = astro_changed(&self.snapshot.devices) != astro_changed(&devices);
         self.snapshot.devices = devices;
+        #[cfg(target_os = "linux")]
+        if self.audio_operation.is_none() {
+            self.refresh_balances();
+        }
         if changed {
             self.astro_changed(None);
         }
@@ -290,6 +551,82 @@ impl Published {
         }
     }
 
+    fn matches_hid(context: &Context, device: &DeviceSnapshot) -> bool {
+        device.model == DeviceModel::AstroA50Gen4PcXbox
+            && device.recognition == alloy_core::Recognition::Recognized
+            && device.id == context.device
+            && device.generation == context.usb_generation
+            && device.hid_generation == Some(context.hid_generation)
+            && device.connection == alloy_core::ConnectionState::Connected
+            && device.access == alloy_core::TransportAccess::PermittedByMetadata
+    }
+
+    fn hid_reading(&self, device: &DeviceSnapshot) -> Option<&HidReading> {
+        self.hid_readings
+            .iter()
+            .find_map(|(context, reading)| Self::matches_hid(context, device).then_some(reading))
+    }
+
+    #[cfg(target_os = "linux")]
+    pub fn publish_hid(&mut self, context: &Context, reading: HidReading) {
+        self.publish_hid_reading(context, reading, None);
+    }
+
+    #[cfg(target_os = "linux")]
+    pub fn valid_native_edit(&self, edit: &platform::linux::discovery::NativeEdit) -> bool {
+        self.snapshot.source == InventorySource::System
+            && self.astro_revision == edit.revision
+            && self.native_gates.permits_change(edit.change)
+            && edit.permits_process_mode()
+            && self
+                .snapshot
+                .devices
+                .iter()
+                .any(|device| Self::matches_hid(&edit.context, device))
+    }
+
+    #[cfg(target_os = "linux")]
+    pub fn publish_native_result(
+        &mut self,
+        edit: &platform::linux::discovery::NativeEdit,
+        reading: HidReading,
+        operation: Option<u32>,
+    ) -> bool {
+        self.publish_hid_reading(&edit.context, reading, operation)
+    }
+
+    #[cfg(target_os = "linux")]
+    fn publish_hid_reading(
+        &mut self,
+        context: &Context,
+        reading: HidReading,
+        operation: Option<u32>,
+    ) -> bool {
+        if self.snapshot.source != InventorySource::System
+            || !self
+                .snapshot
+                .devices
+                .iter()
+                .any(|device| Self::matches_hid(context, device))
+        {
+            return false;
+        }
+        if let Some((_, previous)) = self.hid_readings.iter_mut().find(|(key, _)| key == context) {
+            if *previous == reading && operation.is_none() {
+                return true;
+            }
+            *previous = reading;
+        } else {
+            self.hid_readings.push((context.clone(), reading));
+        }
+        let previous = self.astro_revision;
+        self.replace(self.snapshot.discovery, self.snapshot.devices.clone());
+        if self.astro_revision == previous {
+            self.astro_changed(operation);
+        }
+        true
+    }
+
     fn astro_snapshot(&self, id: &DeviceId, generation: u32) -> Option<AstroSnapshot> {
         let device = self.snapshot.devices.iter().find(|device| {
             device.id == *id
@@ -299,7 +636,54 @@ impl Published {
         let mut next = if let Some(demo) = &self.demo {
             demo.snapshot.clone()
         } else {
-            physical_snapshot(device, &self.audio)
+            let mut snapshot = physical_snapshot(device, &self.audio, self.hid_reading(device));
+            #[cfg(target_os = "linux")]
+            {
+                snapshot.sidetone_access.can_write = self.native_gates.sidetone
+                    && snapshot.sidetone_access.availability == alloy_core::Availability::Available
+                    && snapshot.sidetone.is_some();
+                snapshot.noise_gate_access.can_write = self.native_gates.noise_gate
+                    && snapshot.noise_gate_access.availability
+                        == alloy_core::Availability::Available
+                    && snapshot.noise_gate.is_some();
+                snapshot.alerts_access.can_write = self.native_gates.alerts
+                    && snapshot.alerts_access.availability == alloy_core::Availability::Available
+                    && snapshot.alerts.is_some();
+            }
+            #[cfg(target_os = "linux")]
+            for route in &mut snapshot.routes {
+                let writable = self.audio.levels.iter().any(|reading| {
+                    reading.route.instance == route.instance
+                        && reading.id == snapshot.id
+                        && reading.generation == snapshot.generation
+                        && reading.writable
+                });
+                route.access.can_write = writable && self.audio_gates.can_write_route(route);
+                route.mute_access.can_write = writable && self.audio_gates.can_mute(route);
+            }
+            #[cfg(target_os = "linux")]
+            if let Some(balance) = self.balance_for(&snapshot.id, snapshot.generation) {
+                snapshot.balance = Some(balance.position);
+                snapshot.balance_reset_external = balance.reset_external;
+                for route in &mut snapshot.routes {
+                    let index = match route.role {
+                        alloy_core::AudioRole::GamePlayback => 0,
+                        alloy_core::AudioRole::ChatPlayback => 1,
+                        _ => continue,
+                    };
+                    route.reference_percent = Some(peak(&balance.references[index]) * 100.0);
+                }
+            }
+            snapshot.meter_available = self.meter_allowed
+                && snapshot.routes.iter().any(|route| {
+                    route.role == alloy_core::AudioRole::Microphone
+                        && route.muted == Some(false)
+                        && route
+                            .channels
+                            .as_ref()
+                            .is_some_and(|channels| channels.len() == 1)
+                });
+            snapshot
         };
         // A mounted page can observe a replacement of its context, but operation results
         // never disclose or accept the replacement generation as the original target.
@@ -359,10 +743,79 @@ impl Published {
         }
     }
 
+    #[cfg(target_os = "linux")]
+    fn balance_for(&self, id: &DeviceId, generation: u32) -> Option<&BalanceSession> {
+        self.balances
+            .iter()
+            .find_map(|(key, usb, balance)| (key == id && *usb == generation).then_some(balance))
+    }
+
+    #[cfg(target_os = "linux")]
+    fn set_balance(&mut self, id: &DeviceId, generation: u32, balance: BalanceSession) {
+        if let Some((_, _, previous)) = self
+            .balances
+            .iter_mut()
+            .find(|(key, usb, _)| key == id && *usb == generation)
+        {
+            *previous = balance;
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    fn refresh_balances(&mut self) {
+        if !self.audio_gates.can_balance() {
+            self.balances.clear();
+            return;
+        }
+        let prior = std::mem::take(&mut self.balances);
+        self.balances = self
+            .snapshot
+            .devices
+            .iter()
+            .filter(|device| device.connection == alloy_core::ConnectionState::Connected)
+            .filter_map(|device| {
+                let get = |role| {
+                    let reading = self.audio.levels.iter().find(|reading| {
+                        reading.id == device.id
+                            && reading.generation == device.generation
+                            && reading.route.role == role
+                            && reading.writable
+                    })?;
+                    let route = &reading.route;
+                    Some(RouteReading {
+                        instance: route.instance,
+                        revision: route.revision,
+                        gains: route.channels.clone()?,
+                        muted: route.muted?,
+                    })
+                };
+                let pair = [
+                    get(alloy_core::AudioRole::GamePlayback)?,
+                    get(alloy_core::AudioRole::ChatPlayback)?,
+                ];
+                let mut balance = prior.iter().find_map(|(id, generation, balance)| {
+                    (id == &device.id && *generation == device.generation).then(|| balance.clone())
+                });
+                let balance = if let Some(balance) = balance.as_mut() {
+                    balance.observe(pair);
+                    balance.clone()
+                } else {
+                    BalanceSession::new(pair)
+                };
+                Some((device.id.clone(), device.generation, balance))
+            })
+            .collect();
+    }
+
     pub fn audio_update(&mut self, audio: AudioState) {
         if self.audio != audio {
             self.audio = audio;
-            self.astro_changed(None);
+            if self.audio_operation.is_none() {
+                #[cfg(target_os = "linux")]
+                self.refresh_balances();
+                self.audio_epoch = self.audio_epoch.wrapping_add(1);
+                self.astro_changed(None);
+            }
         }
     }
 }
@@ -419,9 +872,19 @@ mod tests {
             snapshot: system_snapshot(DiscoveryState::Unavailable),
             listener: None,
             audio: AudioState::default(),
+            audio_epoch: 0,
+            audio_operation: None,
+            #[cfg(target_os = "linux")]
+            audio_gates: AudioGates::default(),
+            #[cfg(target_os = "linux")]
+            native_gates: Default::default(),
+            #[cfg(target_os = "linux")]
+            balances: Vec::new(),
+            meter_allowed: false,
             astro_revision: 1,
             astro_operation: None,
             astro_ports: Vec::new(),
+            hid_readings: Vec::new(),
             demo: None,
             astro_listener: None,
         };
@@ -429,10 +892,119 @@ mod tests {
             state: Arc::new(Mutex::new(published)),
             #[cfg(target_os = "linux")]
             worker: Mutex::new(None),
+            #[cfg(target_os = "linux")]
+            astro_control: Mutex::new(None),
+            #[cfg(target_os = "linux")]
+            astro_activity: Mutex::new(AstroActivity::Hidden),
         };
         assert_eq!(real.persistent_model(&id), None);
         assert_eq!(real.snapshot().devices.len(), 0);
     }
+    #[test]
+    #[cfg(target_os = "linux")]
+    fn hid_readings_update_home_and_cannot_cross_an_acl_or_generation_change() {
+        use alloy_core::{
+            Availability, CapabilityId, CapabilityValue, Recognition, TransportAccess,
+            ValueFreshness,
+            astro::{BatteryReading, HeadsetState, telemetry::Telemetry},
+            inventory::{Observation, Scan, Supervisor},
+        };
+        use std::{collections::BTreeSet, time::Instant};
+
+        let scan = |access| Scan {
+            present: BTreeSet::from(["port".into()]),
+            observed: vec![Observation {
+                key: "port".into(),
+                incarnation: Some("attachment".into()),
+                hid_incarnation: Some("hid".into()),
+                model: DeviceModel::AstroA50Gen4PcXbox,
+                recognition: Recognition::Recognized,
+                access,
+            }],
+        };
+        let permitted = TransportAccess::PermittedByMetadata;
+        let mut supervisor = Supervisor::new("test".into());
+        let initial = supervisor.reconcile(scan(permitted), &BTreeSet::new(), true);
+        let device = &initial[0];
+        let context = Context {
+            device: device.id.clone(),
+            usb_generation: device.generation,
+            hid_generation: device.hid_generation.unwrap(),
+        };
+        let mut state = Published {
+            snapshot: system_snapshot(DiscoveryState::Initializing),
+            listener: None,
+            audio: AudioState::default(),
+            audio_epoch: 0,
+            audio_operation: None,
+            #[cfg(target_os = "linux")]
+            audio_gates: AudioGates::default(),
+            #[cfg(target_os = "linux")]
+            native_gates: Default::default(),
+            #[cfg(target_os = "linux")]
+            balances: Vec::new(),
+            meter_allowed: false,
+            astro_revision: 1,
+            astro_operation: None,
+            astro_ports: Vec::new(),
+            hid_readings: Vec::new(),
+            demo: None,
+            astro_listener: None,
+        };
+        state.replace(DiscoveryState::Available, initial);
+        let now = Instant::now();
+        let battery = BatteryReading::new(73, false, context.hid_generation, now, 10.0).unwrap();
+        let telemetry = Telemetry {
+            headset: HeadsetState::On,
+            battery: Some(battery),
+            ..Telemetry::default()
+        };
+        let read =
+            |now| HidReading::from_telemetry(&context, &telemetry, Availability::Available, now);
+        let battery_capability = |published: &Published| {
+            published.snapshot.devices[0]
+                .capabilities
+                .iter()
+                .find(|capability| capability.id == CapabilityId::Battery)
+                .unwrap()
+                .clone()
+        };
+        state.publish_hid(&context, read(now));
+        assert_eq!(
+            battery_capability(&state).value,
+            Some(CapabilityValue::BatteryPercent(73))
+        );
+        let rendered = state
+            .astro_snapshot(&context.device, context.usb_generation)
+            .unwrap();
+        assert_eq!(rendered.headset, HeadsetState::On);
+        assert!(!rendered.hid_access.can_write);
+
+        let expiry = battery.expires_at().unwrap();
+        state.publish_hid(&context, read(expiry));
+        assert_eq!(battery_capability(&state).freshness, ValueFreshness::Stale);
+        assert!(!battery_capability(&state).can_read);
+
+        let denied = supervisor.reconcile(
+            scan(TransportAccess::PermissionDenied),
+            &BTreeSet::new(),
+            false,
+        );
+        state.replace(DiscoveryState::Available, denied);
+        assert_eq!(
+            battery_capability(&state).availability,
+            Availability::PermissionDenied
+        );
+        assert_eq!(battery_capability(&state).value, None);
+
+        let recovered = supervisor.reconcile(scan(permitted), &BTreeSet::new(), false);
+        assert_ne!(recovered[0].hid_generation, Some(context.hid_generation));
+        state.replace(DiscoveryState::Available, recovered);
+        state.publish_hid(&context, read(now));
+        assert_eq!(battery_capability(&state).value, None);
+        assert!(state.hid_readings.is_empty());
+    }
+
     #[test]
     fn publication_drops_stale_audio_during_and_after_an_unverified_transition() {
         use alloy_core::{
@@ -469,9 +1041,19 @@ mod tests {
             snapshot: system_snapshot(DiscoveryState::Initializing),
             listener: None,
             audio: audio(endpoint.clone()),
+            audio_epoch: 0,
+            audio_operation: None,
+            #[cfg(target_os = "linux")]
+            audio_gates: AudioGates::default(),
+            #[cfg(target_os = "linux")]
+            native_gates: Default::default(),
+            #[cfg(target_os = "linux")]
+            balances: Vec::new(),
+            meter_allowed: false,
             astro_revision: 1,
             astro_operation: None,
             astro_ports: Vec::new(),
+            hid_readings: Vec::new(),
             demo: None,
             astro_listener: None,
         };
@@ -480,6 +1062,10 @@ mod tests {
             state: Arc::new(Mutex::new(published)),
             #[cfg(target_os = "linux")]
             worker: Mutex::new(None),
+            #[cfg(target_os = "linux")]
+            astro_control: Mutex::new(None),
+            #[cfg(target_os = "linux")]
+            astro_activity: Mutex::new(AstroActivity::Hidden),
         };
         assert_eq!(inventory.audio().endpoints, vec![endpoint.clone()]);
 

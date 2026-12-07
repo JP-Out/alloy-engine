@@ -16,7 +16,7 @@ use rustix::{
 };
 use sha2::{Digest, Sha256};
 
-use super::super::sysfs::UsbWitness;
+use super::{super::sysfs::UsbWitness, a50_hid::NodePath};
 use crate::inventory::catalog::{Candidate, Interface, classify};
 
 struct Usb {
@@ -27,7 +27,6 @@ struct Usb {
     interfaces: Vec<Interface>,
     descriptor: Option<[u8; 32]>,
     raw: Option<PathBuf>,
-    #[cfg(test)]
     hid_path: Option<PathBuf>,
     config_count: usize,
     ambiguous_hid: bool,
@@ -36,14 +35,12 @@ struct Usb {
 #[derive(Default)]
 pub(super) struct Scanner {
     witnesses: BTreeMap<String, UsbWitness>,
-    #[cfg(test)]
-    pub(super) astro_bench_targets: Vec<(PathBuf, PathBuf, PathBuf)>,
+    pub(super) astro_targets: Vec<NodePath>,
 }
 
 impl Scanner {
     pub(super) fn enumerate(&mut self) -> std::io::Result<Scan> {
-        #[cfg(test)]
-        self.astro_bench_targets.clear();
+        self.astro_targets.clear();
         let mut scan = udev::Enumerator::new()?;
         scan.match_subsystem("usb")?;
         let mut candidates = BTreeMap::new();
@@ -72,7 +69,6 @@ impl Scanner {
                             interfaces: Vec::new(),
                             descriptor: None,
                             raw: None,
-                            #[cfg(test)]
                             hid_path: None,
                             config_count: 0,
                             ambiguous_hid: false,
@@ -158,10 +154,7 @@ impl Scanner {
                 device.ambiguous_hid = true;
             }
             device.descriptor = descriptor_hash(node.syspath());
-            #[cfg(test)]
-            {
-                device.hid_path = Some(node.syspath().to_owned());
-            }
+            device.hid_path = Some(node.syspath().to_owned());
             if let Ok(metadata) = node.syspath().metadata() {
                 device.hid_incarnation = Some(format!("{}:{}", metadata.dev(), metadata.ino()));
             }
@@ -211,14 +204,18 @@ impl Scanner {
                         self.witnesses.insert(key.clone(), witness);
                         token
                     });
-                #[cfg(test)]
                 if model == alloy_core::DeviceModel::AstroA50Gen4PcXbox
                     && recognition == alloy_core::Recognition::Recognized
                     && incarnation.is_some()
-                    && usb.hid_incarnation.is_some()
-                    && let (Some(hid), Some(raw)) = (usb.hid_path, usb.raw)
+                    && let (Some(hid), Some(raw), Some(hid_token)) =
+                        (usb.hid_path, usb.raw, usb.hid_incarnation.as_ref())
                 {
-                    self.astro_bench_targets.push((path, hid, raw));
+                    self.astro_targets.push(NodePath {
+                        usb: path,
+                        hid,
+                        raw,
+                        hid_token: hid_token.clone(),
+                    });
                 }
                 Some(Observation {
                     key,

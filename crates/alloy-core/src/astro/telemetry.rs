@@ -13,6 +13,25 @@ use super::{
 
 const STATUS_INTERVAL: Duration = Duration::from_secs(15);
 const BATTERY_INTERVAL: Duration = Duration::from_secs(30);
+const HOME_STATUS_INTERVAL: Duration = Duration::from_secs(30);
+const HOME_BATTERY_INTERVAL: Duration = Duration::from_secs(45);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ReadScope {
+    Hidden,
+    Home,
+    Device,
+}
+
+impl ReadScope {
+    fn intervals(self) -> Option<(Duration, Duration)> {
+        match self {
+            Self::Hidden => None,
+            Self::Home => Some((HOME_STATUS_INTERVAL, HOME_BATTERY_INTERVAL)),
+            Self::Device => Some((STATUS_INTERVAL, BATTERY_INTERVAL)),
+        }
+    }
+}
 
 #[derive(Clone, Copy, Default)]
 pub struct ReadPlan {
@@ -22,11 +41,17 @@ pub struct ReadPlan {
     pub settings: bool,
 }
 
+impl ReadPlan {
+    pub fn is_empty(self) -> bool {
+        !(self.status || self.battery || self.firmware || self.settings)
+    }
+}
+
 #[derive(Default)]
 pub struct ReadSchedule {
-    next_status: Option<Instant>,
-    next_battery: Option<Instant>,
-    next_settings: Option<Instant>,
+    last_status: Option<Instant>,
+    last_battery: Option<Instant>,
+    last_settings: Option<Instant>,
     checked_firmware: bool,
     invalidated: bool,
 }
@@ -34,16 +59,69 @@ pub struct ReadSchedule {
 impl ReadSchedule {
     /// This schedule belongs to one HID generation. On a desynchronized handle,
     /// drop it and revalidate the context instead of polling the same session.
-    pub fn due(&mut self, now: Instant, view_active: bool, read_authorized: bool) -> ReadPlan {
-        if !view_active || !read_authorized || self.invalidated {
+    pub fn due(
+        &self,
+        now: Instant,
+        scope: ReadScope,
+        read_authorized: bool,
+        headset: HeadsetState,
+    ) -> ReadPlan {
+        let Some((status_interval, battery_interval)) = scope.intervals() else {
+            return ReadPlan::default();
+        };
+        if !read_authorized || self.invalidated {
             return ReadPlan::default();
         }
+        let status = deadline(self.last_status, status_interval, now) <= now;
+        let dependent = headset.permits_battery() || status;
         ReadPlan {
-            status: schedule(&mut self.next_status, now, STATUS_INTERVAL),
-            battery: schedule(&mut self.next_battery, now, BATTERY_INTERVAL),
-            settings: schedule(&mut self.next_settings, now, STATUS_INTERVAL),
-            firmware: !std::mem::replace(&mut self.checked_firmware, true),
+            status,
+            battery: dependent && deadline(self.last_battery, battery_interval, now) <= now,
+            settings: scope == ReadScope::Device
+                && dependent
+                && deadline(self.last_settings, STATUS_INTERVAL, now) <= now,
+            firmware: scope == ReadScope::Device && !self.checked_firmware,
         }
+    }
+
+    pub fn next_poll(
+        &self,
+        now: Instant,
+        scope: ReadScope,
+        headset: HeadsetState,
+    ) -> Option<Instant> {
+        let (status_interval, battery_interval) = scope.intervals()?;
+        if self.invalidated {
+            return None;
+        }
+        let mut next = deadline(self.last_status, status_interval, now);
+        if headset.permits_battery() {
+            next = next.min(deadline(self.last_battery, battery_interval, now));
+            if scope == ReadScope::Device {
+                next = next.min(deadline(self.last_settings, STATUS_INTERVAL, now));
+            }
+        }
+        if scope == ReadScope::Device && !self.checked_firmware {
+            next = next.min(now);
+        }
+        Some(next)
+    }
+
+    pub fn complete(&mut self, observed: ReadPlan, now: Instant, headset: HeadsetState) {
+        if observed.status {
+            self.last_status = Some(now);
+            if !headset.permits_battery() {
+                self.last_battery = None;
+                self.last_settings = None;
+            }
+        }
+        if observed.battery {
+            self.last_battery = Some(now);
+        }
+        if observed.settings {
+            self.last_settings = Some(now);
+        }
+        self.checked_firmware |= observed.firmware;
     }
 
     pub fn invalidate(&mut self) {
@@ -51,14 +129,12 @@ impl ReadSchedule {
     }
 }
 
-fn schedule(next: &mut Option<Instant>, now: Instant, interval: Duration) -> bool {
-    if next.is_some_and(|due| now < due) {
-        return false;
-    }
-    *next = now.checked_add(interval);
-    true
+fn deadline(last: Option<Instant>, interval: Duration, now: Instant) -> Instant {
+    last.and_then(|instant| instant.checked_add(interval))
+        .unwrap_or(now)
 }
 
+#[derive(Clone)]
 pub struct Telemetry {
     pub headset: HeadsetState,
     pub battery: Option<BatteryReading>,
@@ -91,15 +167,17 @@ impl Telemetry {
         mut query: impl FnMut(Request) -> Result<Reply, OperationError>,
         monotonic_now: impl Fn() -> Instant,
         wall_now_ms: impl Fn() -> f64,
-    ) -> Result<(), OperationError> {
+    ) -> Result<ReadPlan, OperationError> {
+        let mut observed = ReadPlan::default();
         if plan.firmware {
             self.base_firmware = Some(read_version(
                 &mut query,
                 Request::BaseMajor,
                 Request::BaseMinor,
             )?);
+            observed.firmware = true;
         }
-        if plan.status || plan.battery {
+        if plan.status || plan.battery || plan.firmware {
             self.headset = HeadsetState::Unknown;
             let Reply::Status(headset) = query(Request::Status)? else {
                 return Err(OperationError::Malformed);
@@ -109,6 +187,7 @@ impl Telemetry {
                 .as_ref()
                 .is_some_and(|reading| reading.freshness == ValueFreshness::Current);
             self.headset = headset;
+            observed.status = true;
             if self.headset.permits_battery() && (plan.firmware || !was_fresh) {
                 self.headset_firmware = Some(read_version(
                     &mut query,
@@ -119,7 +198,7 @@ impl Telemetry {
         }
         if !self.headset.permits_battery() {
             self.mark_headset_stale();
-            return Ok(());
+            return Ok(observed);
         }
         if plan.battery {
             let Reply::Battery { percent, charging } = query(Request::Battery)? else {
@@ -135,6 +214,7 @@ impl Telemetry {
             if self.battery.is_none() {
                 return Err(OperationError::Malformed);
             }
+            observed.battery = true;
         }
         if plan.settings {
             let Reply::Sidetone(sidetone) = query(Request::Sidetone)? else {
@@ -160,8 +240,9 @@ impl Telemetry {
             self.sidetone = Some(sidetone);
             self.noise_gate = Some(noise_gate);
             self.alerts = Some(NativePercent { active, saved });
+            observed.settings = true;
         }
-        Ok(())
+        Ok(observed)
     }
 
     pub fn invalidate(&mut self) {
@@ -191,7 +272,7 @@ pub fn observe<T: ReportIo>(
     gates: Gates,
     schedule: &mut ReadSchedule,
     telemetry: &mut Telemetry,
-    view_active: bool,
+    scope: ReadScope,
     wall_now_ms: impl Fn() -> f64,
 ) -> Result<(), OperationError> {
     if !gates.read {
@@ -200,20 +281,28 @@ pub fn observe<T: ReportIo>(
         telemetry.invalidate();
         return Err(OperationError::NotAuthorized);
     }
-    let plan = schedule.due(Instant::now(), view_active, gates.read);
-    if let Err(error) = telemetry.update(
+    let plan = schedule.due(Instant::now(), scope, gates.read, telemetry.headset);
+    if plan.is_empty() {
+        return Ok(());
+    }
+    match telemetry.update(
         plan,
         context,
         |request| session.transact(context, gates, request, Instant::now(), Instant::now),
         Instant::now,
         wall_now_ms,
     ) {
-        session.close();
-        schedule.invalidate();
-        telemetry.invalidate();
-        return Err(error);
+        Ok(observed) => {
+            schedule.complete(observed, Instant::now(), telemetry.headset);
+            Ok(())
+        }
+        Err(error) => {
+            session.close();
+            schedule.invalidate();
+            telemetry.invalidate();
+            Err(error)
+        }
     }
-    Ok(())
 }
 
 fn read_version(
@@ -242,17 +331,40 @@ mod tests {
     fn cadence_is_monotonic_and_stops_when_hidden_or_invalidated() {
         let now = Instant::now();
         let mut schedule = ReadSchedule::default();
-        assert!(!schedule.due(now, false, true).status);
-        assert!(!schedule.due(now, true, false).firmware);
-        let first = schedule.due(now, true, true);
-        assert!(first.status && first.battery && first.firmware);
-        assert!(!schedule.due(now, true, true).settings);
-        let next = schedule.due(now + STATUS_INTERVAL, true, true);
-        assert!(next.status && !next.battery && !next.firmware);
-        assert!(schedule.due(now + BATTERY_INTERVAL, true, true).battery);
+        let due = |schedule: &ReadSchedule, now| {
+            schedule.due(now, ReadScope::Device, true, HeadsetState::On)
+        };
+        assert!(
+            schedule
+                .due(now, ReadScope::Hidden, true, HeadsetState::On)
+                .is_empty()
+        );
+        assert!(
+            schedule
+                .due(now, ReadScope::Device, false, HeadsetState::On)
+                .is_empty()
+        );
+        let first = due(&schedule, now);
+        assert!(first.status && first.battery && first.firmware && first.settings);
+        assert!(
+            due(&schedule, now).settings,
+            "consulta cancelada não altera a agenda"
+        );
+        schedule.complete(first, now, HeadsetState::On);
+        assert!(due(&schedule, now).is_empty());
+        let next = due(&schedule, now + STATUS_INTERVAL);
+        assert!(next.status && next.settings && !next.battery && !next.firmware);
+        assert!(due(&schedule, now + BATTERY_INTERVAL).battery);
+        assert_eq!(
+            schedule.next_poll(now, ReadScope::Home, HeadsetState::On),
+            Some(now + HOME_STATUS_INTERVAL)
+        );
         schedule.invalidate();
-        let closed = schedule.due(now + BATTERY_INTERVAL * 2, true, true);
-        assert!(!closed.status && !closed.battery && !closed.settings && !closed.firmware);
+        assert!(due(&schedule, now + BATTERY_INTERVAL * 2).is_empty());
+        assert_eq!(
+            schedule.next_poll(now, ReadScope::Device, HeadsetState::On),
+            None
+        );
     }
 
     #[test]
@@ -265,9 +377,9 @@ mod tests {
         };
         let mut requests = Vec::new();
         let mut telemetry = Telemetry::default();
-        telemetry
+        let completed = telemetry
             .update(
-                ReadSchedule::default().due(now, true, true),
+                ReadSchedule::default().due(now, ReadScope::Device, true, HeadsetState::Unknown),
                 &context,
                 |request| {
                     requests.push(request);
@@ -287,7 +399,73 @@ mod tests {
             [Request::BaseMajor, Request::BaseMinor, Request::Status]
         );
         assert_eq!(telemetry.headset, HeadsetState::Off);
-        assert_eq!(telemetry.base_firmware.unwrap().version, "40372.43");
+        assert_eq!(
+            telemetry.base_firmware.as_ref().unwrap().version,
+            "40372.43"
+        );
         assert!(telemetry.battery.is_none());
+
+        let mut schedule = ReadSchedule::default();
+        schedule.complete(completed, now, telemetry.headset);
+        assert_eq!(
+            schedule.next_poll(now, ReadScope::Device, HeadsetState::Off),
+            Some(now + STATUS_INTERVAL)
+        );
+        assert!(
+            schedule
+                .due(now, ReadScope::Device, true, HeadsetState::Off)
+                .is_empty()
+        );
+
+        let ready = now + STATUS_INTERVAL;
+        let plan = schedule.due(ready, ReadScope::Device, true, telemetry.headset);
+        assert!(plan.status && plan.battery && plan.settings && !plan.firmware);
+        let completed = telemetry
+            .update(
+                plan,
+                &context,
+                |request| {
+                    Ok(match request {
+                        Request::Status => Reply::Status(HeadsetState::On),
+                        Request::HeadsetMajor => Reply::FirmwareMajor(39964),
+                        Request::HeadsetMinor => Reply::FirmwareMinor(43),
+                        Request::Battery => Reply::Battery {
+                            percent: 73,
+                            charging: false,
+                        },
+                        Request::Sidetone => Reply::Sidetone(NativePercent {
+                            active: 0,
+                            saved: 0,
+                        }),
+                        Request::NoiseGate => Reply::NoiseGate(NativeNoiseGate {
+                            active: super::super::NoiseGate::Home,
+                            saved: super::super::NoiseGate::Home,
+                        }),
+                        Request::AlertVolume(bank) => Reply::AlertVolume { bank, percent: 35 },
+                        _ => panic!("consulta fora da rodada do fone"),
+                    })
+                },
+                || ready,
+                || 1000.0,
+            )
+            .unwrap();
+        assert!(completed.status && completed.battery && completed.settings && !completed.firmware);
+        assert_eq!(telemetry.headset_firmware.unwrap().version, "39964.43");
+        let battery = telemetry.battery.unwrap();
+        let expiry = battery.expires_at().unwrap();
+        assert_eq!(
+            battery.classify(Some(2), HeadsetState::On, ready).freshness,
+            ValueFreshness::Current
+        );
+        assert_eq!(
+            battery
+                .classify(Some(2), HeadsetState::On, expiry)
+                .freshness,
+            ValueFreshness::Stale
+        );
+        assert_eq!(
+            battery.classify(Some(3), HeadsetState::On, ready).freshness,
+            ValueFreshness::Stale
+        );
     }
 }

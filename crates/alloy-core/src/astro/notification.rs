@@ -1,6 +1,9 @@
 //! Session-side delivery policy. Persistent episode ownership belongs to the caller.
 
-use std::time::{Duration, Instant};
+use std::{
+    sync::atomic::{AtomicU64, Ordering},
+    time::{Duration, Instant},
+};
 
 use crate::{
     DeviceId, InventorySource,
@@ -10,20 +13,37 @@ use crate::{
 use super::{AstroBattery, HeadsetState};
 
 const RETRY_AFTER: Duration = Duration::from_secs(60);
+static DELIVERY_SEQUENCE: AtomicU64 = AtomicU64::new(0);
+
+fn next_revision() -> Option<u64> {
+    DELIVERY_SEQUENCE
+        .try_update(Ordering::Relaxed, Ordering::Relaxed, |current| {
+            current.checked_add(1)
+        })
+        .ok()
+        .map(|previous| previous + 1)
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Delivery {
-    pub id: u32,
+    pub id: u64,
     pub device: DeviceId,
     pub threshold: u8,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EpisodeCheckpoint {
+    pub revision: u64,
+    pub episode: BatteryEpisode,
 }
 
 #[derive(Debug, Default)]
 pub struct BatteryDelivery {
     episode: BatteryEpisode,
+    device: Option<DeviceId>,
     in_flight: Option<Delivery>,
     retry_after: Option<Instant>,
-    sequence: u32,
+    checkpoint: Option<EpisodeCheckpoint>,
 }
 
 impl BatteryDelivery {
@@ -36,6 +56,25 @@ impl BatteryDelivery {
 
     pub fn episode(&self) -> BatteryEpisode {
         self.episode
+    }
+
+    pub fn checkpoint(&self) -> Option<EpisodeCheckpoint> {
+        self.checkpoint
+    }
+
+    pub fn saved(&mut self, checkpoint: EpisodeCheckpoint) {
+        if self.checkpoint == Some(checkpoint) {
+            self.checkpoint = None;
+        }
+    }
+
+    fn mark_checkpoint(&mut self) {
+        if let Some(revision) = next_revision() {
+            self.checkpoint = Some(EpisodeCheckpoint {
+                revision,
+                episode: self.episode,
+            });
+        }
     }
 
     pub fn observe(&mut self, observation: BatteryObservation<'_>) -> Option<Delivery> {
@@ -53,19 +92,35 @@ impl BatteryDelivery {
             return None;
         }
         let device = persistent_device?;
+        if self.device.as_ref().is_some_and(|known| known != device) {
+            return None;
+        }
+        self.device.get_or_insert_with(|| device.clone());
         let threshold = preference.threshold(settings);
-        if !self
-            .episode
-            .eligible(battery.notification_sample(headset), threshold)
-            || self.in_flight.is_some()
-            || self.retry_after.is_some_and(|next| now < next)
+        let sample = battery.notification_sample(headset);
+        if self.in_flight.as_ref().is_some_and(|delivery| {
+            sample.recent
+                && sample.connected
+                && (sample.charging == Some(true)
+                    || (sample.charging == Some(false)
+                        && sample.percent.is_some_and(|percent| {
+                            percent <= 100 && percent >= delivery.threshold.saturating_add(5)
+                        })))
+        }) {
+            self.in_flight = None;
+        }
+        let before = self.episode;
+        let eligible = self.episode.eligible(sample, threshold);
+        if self.episode != before {
+            self.mark_checkpoint();
+        }
+        if !eligible || self.in_flight.is_some() || self.retry_after.is_some_and(|next| now < next)
         {
             return None;
         }
         let threshold = threshold?;
-        self.sequence = self.sequence.checked_add(1)?;
         let delivery = Delivery {
-            id: self.sequence,
+            id: next_revision()?,
             device: device.clone(),
             threshold,
         };
@@ -73,8 +128,8 @@ impl BatteryDelivery {
         Some(delivery)
     }
 
-    /// A stale callback cannot accept another delivery. The caller persists the
-    /// returned episode only after the desktop service confirms acceptance.
+    /// A stale callback cannot accept another delivery. A checkpoint becomes
+    /// pending on delivery acceptance or recovery, until the store confirms it.
     pub fn resolve(
         &mut self,
         delivery: &Delivery,
@@ -88,6 +143,7 @@ impl BatteryDelivery {
         if accepted {
             self.episode.accepted(delivery.threshold);
             self.retry_after = None;
+            self.mark_checkpoint();
             Some(self.episode)
         } else {
             self.retry_after = now.checked_add(RETRY_AFTER);
@@ -226,6 +282,10 @@ mod tests {
             .unwrap();
         assert!(guard.resolve(&first, true, later).is_none());
         let persisted = guard.resolve(&second, true, later).unwrap();
+        let accepted = guard.checkpoint().unwrap();
+        assert_eq!(accepted.episode, persisted);
+        guard.saved(accepted);
+        assert!(guard.checkpoint().is_none());
         let mut restored = BatteryDelivery::with_episode(persisted);
         assert!(
             restored
@@ -267,17 +327,24 @@ mod tests {
                 ))
                 .is_none()
         );
-        assert!(
-            restored
-                .observe(observation(
-                    &settings,
-                    InventorySource::System,
-                    Some(&id),
-                    true,
-                    battery,
-                    later
-                ))
-                .is_some()
-        );
+        let rearmed = restored.checkpoint().unwrap();
+        assert_ne!(rearmed.revision, accepted.revision);
+        restored.saved(accepted);
+        assert_eq!(restored.checkpoint(), Some(rearmed));
+        let serialized = serde_json::to_vec(&rearmed.episode).unwrap();
+        let mut restarted =
+            BatteryDelivery::with_episode(serde_json::from_slice(&serialized).unwrap());
+        let next = restarted
+            .observe(observation(
+                &settings,
+                InventorySource::System,
+                Some(&id),
+                true,
+                battery,
+                later,
+            ))
+            .unwrap();
+        assert!(restarted.resolve(&second, true, later).is_none());
+        assert!(restarted.resolve(&next, true, later).is_some());
     }
 }

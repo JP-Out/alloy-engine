@@ -54,6 +54,14 @@ npm run build
 
 A execução padrão no Linux usa o inventário do sistema. **Buscar dispositivos** reconcilia metadados passivos, inclusive quando a preferência de inclusão automática estiver desativada. Falha de descoberta aparece na Home. A base USB do A50 pode estar presente enquanto o estado do fone continua desconhecido.
 
+O ASTRO publica ganho e mute confirmados pelo PipeWire em modo real. A leitura HID pode ser habilitada com `ALLOY_ASTRO_HID_READ=read-only` em uma execução autorizada com a ACL específica da interface 06. Os gates de escrita e captura têm validação independente. [Capacidades do ASTRO](ASTRO_A50.md#etapa-051--matriz-de-evidências) · [Procedimentos e resultados](TESTING.md#etapa-051--integração-física-do-astro)
+
+O opt-in adicional `ALLOY_ASTRO_HID_NATIVE=enabled` libera Sidetone, Noise Gate e volume dos alertas na mesma execução com acesso HID autorizado. Cada gesto concluído altera somente o valor ativo e depende de confirmação por releitura. A execução padrão inicia sem esse opt-in. A regra udev permanece uma configuração opcional do ambiente, sob autorização própria.
+
+No inventário real, `ALLOY_ASTRO_AUDIO_WRITE=enabled` habilita volumes Game e Chat, sensibilidade e mute do microfone e balanço Experimental para a execução atual. A escrita PipeWire é independente do HID e depende de gesto explícito e confirmação dos valores na instância verificada.
+
+`ALLOY_ASTRO_METER=enabled` disponibiliza **Ativar medição** nos Controles do ASTRO quando o microfone verificado está disponível. O botão inicia captura local de nível e clipping. A captura termina ao desativar, sair da tela, abrir Configurações, perder visibilidade ou foco, silenciar ou perder a fonte. A aplicação não grava nem transmite amostras.
+
 Para iniciar em demonstração, use `ALLOY_SIMULATION_SCENARIO=present npm run tauri dev`. O release aceita a mesma variável. Os cenários são `present`, `absent`, `unavailable`, `communication_failure` e `failure`. Valor inválido entra em falha simulada. Nesse modo, os workers udev e PipeWire ficam desligados. Use um perfil XDG descartável para ensaios que gravem preferências. [Validação e gates](TESTING.md#integração-linux--etapa-04)
 
 Alterações nos DTOs do núcleo pedem `npm run contracts:generate` e revisão do TypeScript gerado. O núcleo pode ser testado sem GTK, WebKitGTK ou hardware. Consulte [PROGRESS.md](PROGRESS.md) para continuidade.
@@ -96,3 +104,7 @@ Notion do projeto (referência interna) · Figma (referência interna)
 ### Demonstração do ASTRO A50
 
 Para abrir a demonstração com bateria baixa, use `ALLOY_SIMULATION_SCENARIO=present ALLOY_ASTRO_DEMO=low_battery npm run tauri dev`. A variável adicional só vale no inventário explicitamente simulado e aceita os cenários listados em [TESTING.md](TESTING.md#etapa-05--astro-a50-gen-4). No inventário padrão, o PipeWire é consultado em leitura e a interface mantém as operações físicas sem gate bloqueadas.
+
+### Leitura física do ASTRO A50
+
+A leitura de produção no Linux exige opt-in de lançamento por `ALLOY_ASTRO_HID_READ=read-only` e uma ACL na interface 06 validada e autorizada pelo responsável. Use a política temporária antes de considerar uma instalação persistente. O gate de escrita é independente. [Procedimento, revogação e evidências](TESTING.md#etapa-051--integração-física-do-astro)

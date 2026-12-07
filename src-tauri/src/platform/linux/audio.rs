@@ -1,6 +1,12 @@
-//! Event-driven, read-only PipeWire registry and object properties. No audio streams.
+//! Event-driven PipeWire observation with individually gated ASTRO operations.
 
 mod graph;
+pub(crate) mod meter;
+mod recovery;
+#[cfg(test)]
+mod write_bench;
+pub(crate) mod write_props;
+pub(crate) mod writer;
 
 use std::{
     cell::{Cell, RefCell},
@@ -11,6 +17,7 @@ use std::{
     sync::{
         Arc, Mutex,
         atomic::{AtomicBool, Ordering},
+        mpsc::Receiver,
     },
     thread::{self, JoinHandle},
     time::{Duration, Instant},
@@ -18,13 +25,18 @@ use std::{
 
 use alloy_core::{
     ServiceStatus,
+    astro::{AstroMeterFrame, audio::WriteError},
     inventory::{AudioTarget, Supervisor},
 };
-use graph::{Graph, card, endpoint, levels, route};
+use graph::{Graph, card, endpoint, levels, profile_index, route};
 use pipewire as pw;
 use pw::{
+    proxy::ProxyT,
     registry::GlobalObject,
-    spa::{param::ParamType, utils::dict::DictRef},
+    spa::{
+        param::{ParamInfoFlags, ParamType},
+        utils::dict::DictRef,
+    },
     types::ObjectType,
 };
 use rustix::{
@@ -70,6 +82,8 @@ pub struct Observer {
     wake: UnixStream,
     stop: Arc<AtomicBool>,
     thread: Option<JoinHandle<()>>,
+    writer: writer::Sender,
+    meter: Arc<meter::Control>,
 }
 
 impl Observer {
@@ -80,12 +94,22 @@ impl Observer {
         targets.0.lock().unwrap().wake = Some(wake.try_clone().ok()?);
         let stop = Arc::new(AtomicBool::new(false));
         let worker_stop = stop.clone();
+        let (writer, effects) = writer::Sender::new(wake.try_clone().ok()?);
+        let meter = Arc::new(meter::Control::new(wake.try_clone().ok()?));
+        let worker_meter = meter.clone();
         let thread = thread::Builder::new()
             .name("alloy-pipewire".into())
             .spawn(move || {
                 let mut backoff = 1;
                 while !worker_stop.load(Ordering::Acquire) {
-                    let (status, ran) = observe(&incoming, &worker_stop, &shared, &targets);
+                    let (status, ran) = observe(
+                        &incoming,
+                        &worker_stop,
+                        &shared,
+                        &targets,
+                        &effects,
+                        &worker_meter,
+                    );
                     shared.lock().unwrap().audio_update(AudioState {
                         pipewire: Some(status),
                         wireplumber: Some(ServiceStatus::Unknown),
@@ -106,7 +130,16 @@ impl Observer {
             wake,
             stop,
             thread: Some(thread),
+            writer,
+            meter,
         })
+    }
+
+    pub fn writer(&self) -> writer::Sender {
+        self.writer.clone()
+    }
+    pub fn meter(&self) -> Arc<meter::Control> {
+        self.meter.clone()
     }
 }
 
@@ -151,6 +184,8 @@ enum Proxy {
         _listener: pw::node::NodeListener,
         _proxy: pw::node::Node,
         binding: GlobalObject<&'static DictRef>,
+        writable: Rc<Cell<bool>>,
+        serial: Option<u64>,
     },
     Client {
         _listener: pw::client::ClientListener,
@@ -158,9 +193,18 @@ enum Proxy {
     },
 }
 
+impl Proxy {
+    fn allows_props_write(&self) -> bool {
+        matches!(self, Self::Node { binding, writable, .. } if writable.get()
+            && binding.permissions.contains(pw::permissions::PermissionFlags::W | pw::permissions::PermissionFlags::X))
+    }
+}
+
 struct LevelSubscription {
     _listener: pw::node::NodeListener,
+    _proxy_listener: pw::proxy::ProxyListener,
     _proxy: pw::node::Node,
+    status: Rc<Cell<recovery::Status>>,
 }
 
 impl LevelSubscription {
@@ -173,16 +217,45 @@ impl LevelSubscription {
         let proxy: pw::node::Node = registry.bind(binding).ok()?;
         let graph = graph.clone();
         let id = binding.id;
+        let status = Rc::new(Cell::new(recovery::Status::Waiting));
+        let _proxy_listener = proxy
+            .upcast_ref()
+            .add_listener_local()
+            .removed({
+                let status = status.clone();
+                let graph = graph.clone();
+                move || {
+                    status.set(recovery::Status::Failed);
+                    graph.borrow_mut().update_levels(id, instance, None);
+                }
+            })
+            .error({
+                let status = status.clone();
+                let graph = graph.clone();
+                move |_, _, _| {
+                    status.set(recovery::Status::Failed);
+                    graph.borrow_mut().update_levels(id, instance, None);
+                }
+            })
+            .register();
         // Bind Props on its own proxy for this observation. PipeWire dispatches
         // events by client proxy ID, which it releases after core remove_id.
         // The original registry ID can survive a change of profile or route.
         let listener = proxy
             .add_listener_local()
-            .param(move |_, kind, index, _, pod| {
-                if kind == ParamType::Props && index == 0 {
-                    graph
-                        .borrow_mut()
-                        .update_levels(id, instance, pod.and_then(levels));
+            .param({
+                let status = status.clone();
+                move |_, kind, index, _, pod| {
+                    if kind == ParamType::Props
+                        && index == 0
+                        && status.get() != recovery::Status::Failed
+                    {
+                        let reading = pod.and_then(levels);
+                        if reading.is_some() {
+                            status.set(recovery::Status::Ready);
+                        }
+                        graph.borrow_mut().update_levels(id, instance, reading);
+                    }
                 }
             })
             .register();
@@ -190,7 +263,9 @@ impl LevelSubscription {
         proxy.subscribe_params(&[ParamType::Props]);
         Some(Self {
             _listener: listener,
+            _proxy_listener,
             _proxy: proxy,
+            status,
         })
     }
 }
@@ -212,8 +287,14 @@ fn bind(
                 .info({
                     let graph = graph.clone();
                     move |info| {
-                        let Some(props) = info.props() else { return };
-                        graph.borrow_mut().update_card(id, card(props));
+                        if info
+                            .change_mask()
+                            .contains(pw::device::DeviceChangeMask::PROPS)
+                        {
+                            graph
+                                .borrow_mut()
+                                .update_card(id, info.props().and_then(card));
+                        }
                     }
                 })
                 .param(move |_, kind, index, _, pod| {
@@ -222,12 +303,13 @@ fn bind(
                         return;
                     }
                     if kind == ParamType::Profile {
-                        graph.profile_changed(id);
-                        if let Some(proxy) = weak_route_proxy.upgrade() {
+                        if graph.observe_profile(id, pod.and_then(profile_index))
+                            && let Some(proxy) = weak_route_proxy.upgrade()
+                        {
                             proxy.enum_params(0, Some(ParamType::Route), 0, 32);
                         }
                     } else if kind == ParamType::Route && index < 32 {
-                        graph.update_route(id, index, pod.and_then(route));
+                        graph.update_route(id, pod.and_then(route));
                     }
                 })
                 .register();
@@ -243,17 +325,34 @@ fn bind(
             ) =>
         {
             let proxy: pw::node::Node = registry.bind(global).ok()?;
+            let writable = Rc::new(Cell::new(false));
             let listener = proxy
                 .add_listener_local()
-                .info(move |info| {
-                    if let Some(props) = info.props() {
-                        graph.borrow_mut().update_node(id, endpoint(props));
+                .info({
+                    let writable = writable.clone();
+                    move |info| {
+                        graph
+                            .borrow_mut()
+                            .update_node_info(id, info.change_mask(), info.props());
+                        if info
+                            .change_mask()
+                            .contains(pw::node::NodeChangeMask::PARAMS)
+                        {
+                            writable.set(info.params().iter().any(|param| {
+                                param.id() == ParamType::Props
+                                    && param.flags().contains(ParamInfoFlags::READWRITE)
+                            }));
+                        }
                     }
                 })
                 .register();
             Some(Proxy::Node {
                 _listener: listener,
                 _proxy: proxy,
+                writable,
+                serial: props
+                    .get("object.serial")
+                    .and_then(|value| value.parse().ok()),
                 binding: GlobalObject {
                     id,
                     permissions: global.permissions,
@@ -293,6 +392,8 @@ fn observe(
     stop: &AtomicBool,
     shared: &Mutex<Published>,
     targets: &UsbTargets,
+    effects: &Receiver<writer::Message>,
+    meter: &meter::Control,
 ) -> (ServiceStatus, bool) {
     let unavailable = (ServiceStatus::Unavailable, false);
     let Ok(mainloop) = pw::main_loop::MainLoopRc::new(None) else {
@@ -347,6 +448,10 @@ fn observe(
             let graph = graph.clone();
             let proxies = proxies.clone();
             move |global| {
+                if global.type_ == ObjectType::Link {
+                    graph.borrow_mut().register_link(global.id, global.props);
+                    return;
+                }
                 if proxies.borrow().contains_key(&global.id) {
                     return;
                 }
@@ -381,13 +486,16 @@ fn observe(
     let loop_ = mainloop.loop_();
     let mut initial_registry = true;
     let mut level_subscriptions = BTreeMap::new();
+    let mut pending: Option<writer::Pending> = None;
+    let mut capture = None;
     while !stop.load(Ordering::Acquire) && error.get().is_none() {
+        let mut next_retry = None;
         if ready.get() {
             if std::mem::take(&mut initial_registry) {
                 graph.borrow_mut().finish_initial_registry();
             }
             let connections = targets.0.lock().unwrap().connections.clone();
-            let (state, needs_recheck) = graph.borrow_mut().current_snapshot(&connections);
+            let (mut state, needs_recheck) = graph.borrow_mut().current_snapshot(&connections);
             let subscriptions = graph.borrow_mut().take_route_subscriptions();
             for id in subscriptions {
                 if let Some(Proxy::Device { _proxy: proxy, .. }) = proxies.borrow().get(&id) {
@@ -398,35 +506,81 @@ fn observe(
             level_subscriptions.retain(|id, (instance, _)| active.get(id) == Some(instance));
             for (id, instance) in active {
                 if let Some(Proxy::Node { binding, .. }) = proxies.borrow().get(&id) {
-                    level_subscriptions.entry(id).or_insert_with(|| {
-                        (
-                            instance,
-                            LevelSubscription::bind(&registry, binding, &graph, instance),
-                        )
-                    });
+                    let now = Instant::now();
+                    let (_, recovery) = level_subscriptions
+                        .entry(id)
+                        .or_insert_with(|| (instance, recovery::Recovery::new(now)));
+                    if let Some(retry) = recovery.step(
+                        now,
+                        |subscription: &LevelSubscription| subscription.status.get(),
+                        || LevelSubscription::bind(&registry, binding, &graph, instance),
+                    ) {
+                        next_retry =
+                            Some(next_retry.map_or(retry, |next: Instant| next.min(retry)));
+                    }
                 }
             }
             targets.0.lock().unwrap().needs_recheck = needs_recheck;
+            let finished = pending
+                .as_ref()
+                .and_then(|p| p.poll(&state, &mut graph.borrow_mut()));
+            if finished.is_some() {
+                (state, _) = graph.borrow_mut().current_snapshot(&connections);
+            }
+            if pending.is_none()
+                && let Ok(effect) = effects.try_recv()
+            {
+                pending = effect.start(&graph.borrow(), &state, &proxies.borrow(), &registry);
+            }
+            for (id, instance) in graph.borrow().active_level_instances() {
+                if proxies
+                    .borrow()
+                    .get(&id)
+                    .is_some_and(Proxy::allows_props_write)
+                    && let Some(reading) = state
+                        .levels
+                        .iter_mut()
+                        .find(|entry| entry.route.instance == instance)
+                {
+                    reading.writable = true;
+                }
+            }
+            if let Some(deadline) =
+                service_capture(&mut capture, meter, &core, &graph, &proxies, &state)
+            {
+                next_retry = Some(next_retry.map_or(deadline, |next: Instant| next.min(deadline)));
+            }
             shared.lock().unwrap().audio_update(state);
+            if let Some(result) = finished {
+                pending.take().unwrap().finish(result);
+            }
+            if let Some(write) = &pending {
+                let deadline = write.deadline();
+                next_retry = Some(next_retry.map_or(deadline, |next: Instant| next.min(deadline)));
+            }
         }
         let mut fds = [
             PollFd::new(incoming, PollFlags::IN),
             PollFd::from_borrowed_fd(loop_.fd(), PollFlags::IN),
         ];
-        let timeout = if ready.get() {
-            None
+        let deadline = if ready.get() {
+            next_retry
         } else {
-            let left = handshake_deadline.saturating_duration_since(Instant::now());
-            if left.is_zero() {
+            if Instant::now() >= handshake_deadline {
                 break;
             }
-            Some(Timespec {
+            Some(handshake_deadline)
+        };
+        let timeout = deadline.map(|deadline| {
+            let left = deadline.saturating_duration_since(Instant::now());
+            Timespec {
                 tv_sec: left.as_secs() as i64,
                 tv_nsec: left.subsec_nanos().into(),
-            })
-        };
+            }
+        });
         match poll(&mut fds, timeout.as_ref()) {
             Err(Errno::INTR) => continue,
+            Ok(0) if ready.get() => continue,
             Ok(n) if n > 0 => {}
             _ => break,
         }
@@ -437,8 +591,74 @@ fn observe(
             break;
         }
     }
+    meter.stop(None);
+    if let Some(capture) = capture {
+        capture.finish(AstroMeterFrame::Stopped);
+    }
+    if let Some(write) = pending {
+        write.finish(Err(WriteError::Unconfirmed));
+    }
     (
         error.get().unwrap_or(ServiceStatus::Unavailable),
         ready.get(),
     )
+}
+
+fn service_capture(
+    capture: &mut Option<meter::Session>,
+    meter: &meter::Control,
+    core: &pw::core::CoreRc,
+    graph: &Rc<RefCell<Graph>>,
+    proxies: &RefCell<BTreeMap<u32, Proxy>>,
+    state: &AudioState,
+) -> Option<Instant> {
+    if let Some(session) = capture {
+        let now = Instant::now();
+        let until = session.advance(&graph.borrow(), now);
+        if until.is_none() {
+            let frame = session.exit_frame(now);
+            meter.complete(session.demand());
+            capture.take().unwrap().finish(frame);
+            // A new explicit start may be waiting for the revoked stream to close.
+            return Some(now);
+        }
+        return until;
+    }
+    let demand = meter.claim()?;
+    let source = state
+        .levels
+        .iter()
+        .find(|level| {
+            level.id == demand.target.id
+                && level.generation == demand.target.generation
+                && level.route.instance == demand.target.instance
+                && level.route.role == alloy_core::AudioRole::Microphone
+                && level.route.muted == Some(false)
+        })
+        .and_then(|_| {
+            graph
+                .borrow()
+                .active_level_instances()
+                .find_map(|(id, instance)| (instance == demand.target.instance).then_some(id))
+        });
+    let changes = demand.changes.clone();
+    *capture = source
+        .filter(|id| !graph.borrow().has_links(*id))
+        .and_then(|id| {
+            let serial = match proxies.borrow().get(&id) {
+                Some(Proxy::Node { serial, .. }) => *serial,
+                _ => None,
+            }?;
+            meter::Session::open(core, graph.clone(), demand.clone(), id, serial)
+        });
+    if capture.is_none() {
+        eprintln!("astro-meter: stream-unavailable");
+        meter.complete(&demand);
+        let _ = changes.send(AstroMeterFrame::Unavailable);
+        Some(Instant::now())
+    } else {
+        eprintln!("astro-meter: stream-opened");
+        let _ = changes.send(AstroMeterFrame::Waiting);
+        Some(Instant::now() + Duration::from_secs(2))
+    }
 }

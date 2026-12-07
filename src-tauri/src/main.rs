@@ -36,6 +36,11 @@ fn main() {
             Ok(())
         })
         .on_window_event(|window, event| {
+            if matches!(event, tauri::WindowEvent::Focused(false))
+                && let Some(inventory) = window.try_state::<inventory::Inventory>()
+            {
+                inventory.stop_astro_meter(None);
+            }
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 platform::close_requested(window, api);
             }
@@ -48,6 +53,9 @@ fn main() {
             commands::inventory::get_device_snapshot,
             commands::inventory::watch_astro,
             commands::inventory::unwatch_astro,
+            commands::inventory::set_astro_activity,
+            commands::inventory::start_astro_meter,
+            commands::inventory::stop_astro_meter,
             commands::inventory::apply_astro,
             commands::inventory::get_session_services,
             commands::get_theme_preference,
