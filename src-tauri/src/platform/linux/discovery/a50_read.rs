@@ -519,10 +519,21 @@ fn apply_edit(
     };
     control.0.0.lock().unwrap().active = None;
     let (outcome, status, operation) = match result {
+        Ok(NativeResult::HeadsetUnavailable(headset)) => {
+            session.telemetry.invalidate();
+            session.telemetry.headset = headset;
+            session.schedule = ReadSchedule::default();
+            (
+                AstroOutcome::Rejected,
+                Availability::TemporarilyUnavailable,
+                None,
+            )
+        }
         Ok(confirmed) => {
             let (reading, outcome) = match confirmed {
                 NativeResult::Confirmed(reading) => (reading, AstroOutcome::Confirmed),
                 NativeResult::Diverged(reading) => (reading, AstroOutcome::Partial),
+                NativeResult::HeadsetUnavailable(_) => unreachable!(),
             };
             match reading {
                 NativeState::Sidetone(value) => session.telemetry.sidetone = Some(value),

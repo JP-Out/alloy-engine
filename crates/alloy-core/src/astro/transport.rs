@@ -8,7 +8,7 @@ use crate::{
 };
 
 use super::{
-    NativeNoiseGate, NativePercent, NoiseGate,
+    HeadsetState, NativeNoiseGate, NativePercent, NoiseGate,
     protocol::{Bank, REPORT_SIZE, Reply, Request},
 };
 
@@ -162,6 +162,7 @@ pub enum NativeState {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NativeResult {
+    HeadsetUnavailable(HeadsetState),
     Confirmed(NativeState),
     Diverged(NativeState),
 }
@@ -188,6 +189,12 @@ impl<T: ReportIo> HidSession<T> {
         }
         if expected_native(before, change) == Some(before) {
             return Ok(NativeResult::Confirmed(before));
+        }
+        let Reply::Status(headset) = query(Request::Status)? else {
+            return Err(OperationError::Malformed);
+        };
+        if !headset.permits_battery() {
+            return Ok(NativeResult::HeadsetUnavailable(headset));
         }
         if query(request)? != Reply::Echo {
             return Err(OperationError::Malformed);
@@ -295,33 +302,36 @@ mod tests {
         }
     }
 
+    use std::cell::RefCell;
+    use std::collections::VecDeque;
+
+    struct Readback<'a>(&'a RefCell<VecDeque<(u8, Vec<u8>)>>);
+    impl ReportIo for Readback<'_> {
+        fn exchange(
+            &mut self,
+            _: &Context,
+            request: Request,
+            _: Instant,
+        ) -> Result<[u8; REPORT_SIZE], OperationError> {
+            let (command, payload) = self
+                .0
+                .borrow_mut()
+                .pop_front()
+                .expect("comando não previsto");
+            assert_eq!(command, request.encode()?[1]);
+            let mut response = [0; REPORT_SIZE];
+            response[..3].copy_from_slice(&[2, 2, u8::try_from(payload.len()).unwrap()]);
+            response[3..3 + payload.len()].copy_from_slice(&payload);
+            Ok(response)
+        }
+        fn close(&mut self) {}
+    }
+
     #[test]
     fn native_set_echo_cannot_hide_divergent_readback() {
-        use std::{cell::RefCell, collections::VecDeque};
-
-        struct Readback<'a>(&'a RefCell<VecDeque<(u8, Vec<u8>)>>);
-        impl ReportIo for Readback<'_> {
-            fn exchange(
-                &mut self,
-                _: &Context,
-                request: Request,
-                _: Instant,
-            ) -> Result<[u8; REPORT_SIZE], OperationError> {
-                let (command, payload) = self
-                    .0
-                    .borrow_mut()
-                    .pop_front()
-                    .expect("comando não previsto");
-                assert_eq!(command, request.encode()?[1]);
-                let mut response = [0; REPORT_SIZE];
-                response[..3].copy_from_slice(&[2, 2, u8::try_from(payload.len()).unwrap()]);
-                response[3..3 + payload.len()].copy_from_slice(&payload);
-                Ok(response)
-            }
-            fn close(&mut self) {}
-        }
         let exchanges = RefCell::new(VecDeque::from([
             (0x68, vec![0x68, 5, 10, 10]),
+            (0x54, vec![2]),
             (0x62, vec![0x62, 5]),
             (0x68, vec![0x68, 5, 11, 5]),
         ]));
@@ -341,6 +351,35 @@ mod tests {
                 active: 11,
                 saved: 5
             }))
+        );
+        assert!(exchanges.borrow().is_empty());
+    }
+
+    #[test]
+    fn headset_off_after_snapshot_prevents_native_set() {
+        let snapshot = NativeState::Sidetone(NativePercent {
+            active: 10,
+            saved: 10,
+        });
+        let exchanges = RefCell::new(VecDeque::from([
+            (0x68, vec![0x68, 5, 10, 10]),
+            (0x54, vec![0]),
+        ]));
+        let ctx = context(1);
+        let mut session = HidSession::new(ctx.clone(), Readback(&exchanges));
+        let gates = Gates {
+            sidetone: true,
+            ..Gates::READ_ONLY
+        };
+        assert_eq!(
+            session.confirm_native_change(
+                &ctx,
+                gates,
+                NativeChange::Sidetone(11),
+                Some(snapshot),
+                Instant::now
+            ),
+            Ok(NativeResult::HeadsetUnavailable(HeadsetState::Off))
         );
         assert!(exchanges.borrow().is_empty());
     }
