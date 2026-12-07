@@ -4,6 +4,8 @@ import {
   EqualizerLibrary,
   bandValue,
   curveLimit,
+  draggedBand,
+  plotY,
   frequencyPosition,
   plotFrequency,
 } from "../src/features/astro/equalizer/model.ts";
@@ -98,7 +100,10 @@ test("failed revisions preserve the draft and retry requires the latest confirme
   latest = { ...preset, revision: 6, name: "External rename" };
   assert.equal(library.get(preset.id).error, "conflict");
   assert.equal(library.get(preset.id).draft[0].gainDb, 2);
-  await library.retry(preset.id);
+  assert.equal(await library.retry(preset.id), false);
+  assert.equal(writes.length, 1);
+  assert.equal(await library.refresh(preset.id), true);
+  assert.equal(await library.retry(preset.id, 6), true);
   assert.equal(writes[1].preset.expectedRevision, 6);
   assert.equal(library.get(preset.id).preset.name, latest.name);
   assert.equal(library.get(preset.id).error, null);
@@ -121,4 +126,109 @@ test("factory drafts persist between selections and restoration does not write",
   assert.equal(library.get(factory.id).draft[0].gainDb, 0);
   library.undo(factory.id);
   assert.equal(library.get(factory.id).draft[0].gainDb, 5);
+});
+
+test("an external refresh upgrades a failed write to a conflict and approval only covers one revision", async () => {
+  let latest = preset;
+  const writes = [];
+  const library = new EqualizerLibrary({
+    list: async () => [latest],
+    edit: async (request) => {
+      writes.push(request);
+      if (writes.length === 1) throw { code: "storage_failure" };
+      if (request.preset.expectedRevision !== latest.revision)
+        throw { code: "stale_revision" };
+      latest = {
+        ...latest,
+        revision: latest.revision + 1,
+        bands: request.bands,
+      };
+      return latest;
+    },
+  });
+  await library.load();
+  library.previewBand(preset.id, 0, { gainDb: 2 });
+  library.finish(preset.id);
+  await settled();
+  assert.equal(library.get(preset.id).error, "failed");
+
+  const externalBands = structuredClone(preset.bands);
+  externalBands[1].gainDb = -4;
+  latest = { ...preset, revision: 4, bands: externalBands };
+  assert.equal(await library.refresh(preset.id), true);
+  assert.equal(library.get(preset.id).error, "conflict");
+  assert.equal(library.get(preset.id).completed[0].gainDb, 2);
+  assert.equal(await library.retry(preset.id), false);
+  assert.equal(writes.length, 1);
+
+  latest = { ...latest, revision: 5 };
+  assert.equal(await library.retry(preset.id, 4), false);
+  assert.equal(writes[1].preset.expectedRevision, 4);
+  assert.equal(latest.bands[1].gainDb, -4);
+  assert.equal(await library.refresh(preset.id), true);
+  assert.equal(await library.retry(preset.id, 4), false);
+  assert.equal(writes.length, 2);
+  assert.equal(await library.retry(preset.id, 5), true);
+  assert.equal(latest.bands[0].gainDb, 2);
+});
+
+test("refresh keeps a live gesture and ignores a list response older than a completed save", async () => {
+  let latest = preset;
+  let respond;
+  const library = new EqualizerLibrary({
+    list: () =>
+      respond === undefined
+        ? Promise.resolve([latest])
+        : new Promise((resolve) => {
+            respond = resolve;
+          }),
+    edit: async (request) => ({
+      ...latest,
+      revision: latest.revision + 1,
+      bands: request.bands,
+    }),
+  });
+  await library.load();
+  latest = { ...preset, revision: 4 };
+  library.previewBand(preset.id, 0, { gainDb: 6 });
+  assert.equal(await library.refresh(preset.id), true);
+  assert.equal(library.get(preset.id).draft[0].gainDb, 6);
+  assert.equal(library.get(preset.id).error, "conflict");
+  library.finish(preset.id);
+  assert.equal(await library.retry(preset.id, 4), true);
+  respond = null;
+  const delayed = library.refresh(preset.id);
+  library.previewBand(preset.id, 0, { gainDb: 7 });
+  latest = { ...preset, revision: 5 };
+  library.finish(preset.id);
+  await settled();
+  respond([{ ...preset, revision: 5 }]);
+  assert.equal(await delayed, false);
+  assert.equal(library.get(preset.id).preset.revision, 6);
+  assert.equal(library.get(preset.id).draft[0].gainDb, 7);
+});
+
+test("the presentation expands in either direction while drag deltas keep their original scale", () => {
+  for (const sign of [1, -1]) {
+    const start = { gainDb: sign * 5, frequencyHz: 500 };
+    const original = curveLimit([{ calculatedGainDb: sign * 11.5 }]);
+    assert.deepEqual(draggedBand(start, original, { x: 0, y: 0 }), start);
+    const delta = { x: 0.1, y: -sign / 24 };
+    const changed = draggedBand(start, original, delta);
+    assert.equal(changed.gainDb, sign * 6);
+    const response = sign * 12.5;
+    const expanded = curveLimit([{ calculatedGainDb: response }]);
+    assert.equal(expanded, 18);
+    assert.ok(plotY(response, expanded) > 0 && plotY(response, expanded) < 100);
+    assert.notEqual(plotY(response, expanded), plotY(changed.gainDb, expanded));
+    assert.equal(draggedBand(start, original, delta).gainDb, changed.gainDb);
+    assert.equal(
+      draggedBand(start, original, { x: 3, y: -sign }).gainDb,
+      sign * 7,
+    );
+    assert.equal(
+      draggedBand(start, original, { x: 3, y: -sign }).frequencyHz,
+      15000,
+    );
+  }
 });

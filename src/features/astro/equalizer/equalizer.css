@@ -254,8 +254,19 @@
 
 .eq-curve-title {
   display: flex;
+  align-items: center;
   justify-content: space-between;
   padding-block-end: 14px;
+}
+
+.eq-curve-caption {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.eq-curve-caption .astro-help button {
+  height: 18px;
 }
 
 .eq-chart {

@@ -8,8 +8,13 @@ const english = {
   Ganho: "Gain",
   Frequência: "Frequency",
   "Largura de banda": "Bandwidth",
-  "Modelo visual dos filtros, sem medição do DSP.":
-    "Visual filter model without DSP measurements.",
+  "Como ler o gráfico do equalizador": "How to read the equalizer graph",
+  "Cada ponto mostra a frequência e o ganho de uma banda. A linha mostra a resposta calculada dos cinco filtros em conjunto. Por isso, um ponto pode ficar fora da linha. O gráfico usa um modelo visual, sem medição do DSP.":
+    "Each point shows the frequency and gain of one band. The line shows the calculated response of all five filters together. A point can therefore sit away from the line. The graph uses a visual model without DSP measurements.",
+  "Não foi possível obter a revisão do preset. Seu rascunho foi preservado.":
+    "Could not load the preset revision. Your draft was kept.",
+  "Substituir as bandas da revisão": "Replace the bands in revision",
+  "pelos valores do seu rascunho?": "with the values from your draft?",
   "Resposta calculada": "Calculated response",
   "Não foi possível calcular a curva.": "Could not calculate the response.",
   "Valor fora da faixa ou do incremento.": "Value outside the range or step.",
@@ -48,8 +53,6 @@ const english = {
   "Deseja excluir": "Delete",
   "Restaurar as bandas do snapshot carregado ao iniciar a edição?":
     "Restore the bands loaded at the start of editing?",
-  "Aplicar o rascunho sobre a revisão atual da biblioteca?":
-    "Apply the draft over the current library revision?",
   "Salve uma cópia, guarde o rascunho nesta sessão ou descarte a edição.":
     "Save a copy, keep the draft for this session, or discard the edits.",
   "Estrutura compatível. A origem Gen 4 e a interoperabilidade com o Command Center ainda não foram confirmadas.":

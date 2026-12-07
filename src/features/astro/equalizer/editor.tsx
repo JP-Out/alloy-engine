@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { EqBand, EqBands, EqResponsePoint } from "../../../lib/contracts";
 import { useText } from "../../../lib/i18n";
+import { Help } from "../controls";
 import { calculateEqResponse } from "../equalizer-ipc";
 import {
   bandValue,
   clamp,
   curveLimit,
   frequencyPosition,
-  plotFrequency,
+  draggedBand,
+  plotY,
   MAX_FREQUENCY,
   MAX_GAIN,
   MIN_FREQUENCY,
@@ -156,11 +158,12 @@ function useResponse(bands: EqBands) {
 
 const axisHz = [20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000];
 
-function plotY(db: number, limit: number) {
-  return ((limit - db) * 50) / limit;
-}
-
-type Drag = { pointer: number; band: number; limit: number };
+type Drag = {
+  pointer: number;
+  band: EqBand;
+  scaleAtPress: number;
+  origin: { x: number; y: number };
+};
 
 function plotCoordinates(
   plot: HTMLElement,
@@ -178,8 +181,7 @@ function Curve({ bands, band, select, update, finish, cancel }: EditorProps) {
   const plot = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | null>(null);
   const { points, error } = useResponse(bands);
-  const [dragLimit, setDragLimit] = useState<number | null>(null);
-  const limit = dragLimit ?? curveLimit(points);
+  const limit = curveLimit(points);
   const positions = points
     .map(
       ({ frequencyHz, calculatedGainDb }) =>
@@ -190,8 +192,12 @@ function Curve({ bands, band, select, update, finish, cancel }: EditorProps) {
   return (
     <div>
       <div className="eq-curve-title">
-        <span title={t("Modelo visual dos filtros, sem medição do DSP.")}>
+        <span className="eq-curve-caption">
           {t("Resposta calculada")}
+          <Help
+            label="Como ler o gráfico do equalizador"
+            text="Cada ponto mostra a frequência e o ganho de uma banda. A linha mostra a resposta calculada dos cinco filtros em conjunto. Por isso, um ponto pode ficar fora da linha. O gráfico usa um modelo visual, sem medição do DSP."
+          />
         </span>
         <span>dB</span>
       </div>
@@ -207,25 +213,23 @@ function Curve({ bands, band, select, update, finish, cancel }: EditorProps) {
           onPointerMove={(event) => {
             if (drag.current?.pointer !== event.pointerId) return;
             const { x, y } = plotCoordinates(event.currentTarget, event);
-            update(drag.current.band, {
-              frequencyHz: plotFrequency(x),
-              gainDb: clamp(
-                Math.round((1 - 2 * y) * drag.current.limit),
-                MIN_GAIN,
-                MAX_GAIN,
-              ),
-            });
+            const { band, scaleAtPress, origin } = drag.current;
+            update(
+              band.index - 1,
+              draggedBand(band, scaleAtPress, {
+                x: x - origin.x,
+                y: y - origin.y,
+              }),
+            );
           }}
           onPointerUp={(event) => {
             if (drag.current?.pointer !== event.pointerId) return;
             drag.current = null;
-            setDragLimit(null);
             finish();
           }}
           onLostPointerCapture={(event) => {
             if (drag.current?.pointer !== event.pointerId) return;
             drag.current = null;
-            setDragLimit(null);
             cancel();
           }}
         >
@@ -281,11 +285,16 @@ function Curve({ bands, band, select, update, finish, cancel }: EditorProps) {
               }}
               onClick={() => select(index)}
               onPointerDown={(event) => {
-                if (event.button !== 0 || !event.isPrimary) return;
+                if (event.button !== 0 || !event.isPrimary || !plot.current)
+                  return;
                 select(index);
-                drag.current = { pointer: event.pointerId, band: index, limit };
-                setDragLimit(limit);
-                plot.current?.setPointerCapture(event.pointerId);
+                drag.current = {
+                  pointer: event.pointerId,
+                  band: item,
+                  scaleAtPress: limit,
+                  origin: plotCoordinates(plot.current, event),
+                };
+                plot.current.setPointerCapture(event.pointerId);
               }}
               onKeyDown={(event) => {
                 const direction =

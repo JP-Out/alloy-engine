@@ -32,6 +32,25 @@ export function curveLimit(points: EqResponsePoint[]) {
   return Math.max(12, Math.ceil(largest / 6) * 6);
 }
 
+export function plotY(db: number, limit: number) {
+  return ((limit - db) * 50) / limit;
+}
+
+export function draggedBand(
+  start: Pick<EqBand, "gainDb" | "frequencyHz">,
+  scaleAtPress: number,
+  delta: { x: number; y: number },
+) {
+  return {
+    frequencyHz: plotFrequency(frequencyPosition(start.frequencyHz) + delta.x),
+    gainDb: clamp(
+      Math.round(start.gainDb - 2 * delta.y * scaleAtPress),
+      MIN_GAIN,
+      MAX_GAIN,
+    ),
+  };
+}
+
 export function bandValue(field: keyof BandPatch, text: string, band: EqBand) {
   const normalized = text.trim().replace(",", ".");
   if (!/^[+-]?\d+(?:\.\d+)?$/.test(normalized)) return null;
@@ -223,17 +242,27 @@ export class EqualizerLibrary {
   }
 
   async refresh(id: string) {
+    const before = this.get(id);
+    if (!before || before.saving) return false;
     const latest = (await this.api.list()).find((preset) => preset.id === id);
     const current = this.get(id);
-    if (!latest || !current) return false;
+    // An older list response cannot replace a save or a metadata update.
     if (
-      !current.saving &&
-      !current.error &&
-      sameBands(current.completed, current.preset.bands)
-    ) {
-      this.update(id, entry(latest));
+      !latest ||
+      !current ||
+      current.saving ||
+      current.preset !== before.preset ||
+      latest.revision < current.preset.revision
+    )
+      return false;
+    if (latest.revision === current.preset.revision) return true;
+    const pending =
+      !sameBands(current.completed, current.preset.bands) ||
+      !sameBands(current.draft, current.completed);
+    if (pending || current.error === "conflict") {
+      this.update(id, { preset: latest, error: "conflict" });
     } else {
-      this.update(id, { preset: latest });
+      this.update(id, entry(latest));
     }
     return true;
   }
@@ -299,25 +328,18 @@ export class EqualizerLibrary {
     void this.flush(id);
   }
 
-  async retry(id: string) {
+  async retry(id: string, approvedRevision?: number) {
     const current = this.get(id);
-    if (!current || current.saving || !current.error) return;
-    if (current.error === "conflict") {
-      this.update(id, { saving: true });
-      try {
-        const latest = (await this.api.list()).find(
-          (preset) => preset.id === id,
-        );
-        if (!latest) return;
-        this.update(id, { preset: latest });
-      } catch {
-        return;
-      } finally {
-        this.update(id, { saving: false });
-      }
+    if (!current || current.saving || !current.error) return false;
+    if (
+      current.error === "conflict" &&
+      approvedRevision !== current.preset.revision
+    ) {
+      return false;
     }
     this.update(id, { error: null });
     await this.flush(id);
+    return !this.get(id)?.error;
   }
 
   private async flush(id: string) {

@@ -30,7 +30,8 @@ import { PresetMenu, type PresetAction } from "./preset-menu";
 type Dialog =
   | { kind: "new"; bands: EqBands }
   | { kind: "rename" | "duplicate" | "delete"; preset: EqPreset }
-  | { kind: "restore" | "retry"; id: string }
+  | { kind: "restore"; id: string }
+  | { kind: "retry"; id: string; revision: number }
   | { kind: "switch"; id: string; next: string }
   | { kind: "import"; preview: EqImportPreview | null };
 
@@ -129,6 +130,27 @@ export function EqualizerPage({
     }
   }
 
+  async function prepareConflict(id: string) {
+    setBusy(true);
+    setFailure(null);
+    try {
+      if (await library.refresh(id)) {
+        const current = library.get(id);
+        if (current?.error === "conflict") {
+          open({ kind: "retry", id, revision: current.preset.revision });
+          return;
+        }
+      }
+      setFailure(
+        "Não foi possível obter a revisão do preset. Seu rascunho foi preservado.",
+      );
+    } catch (reason) {
+      setFailure(errorText(reason));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function submit() {
     if (!dialog || busy) return;
     setBusy(true);
@@ -169,7 +191,7 @@ export function EqualizerPage({
           library.restore(dialog.id);
           break;
         case "retry":
-          await library.retry(dialog.id);
+          await library.retry(dialog.id, dialog.revision);
           break;
         case "switch": {
           const previous = library.get(dialog.id);
@@ -256,7 +278,7 @@ export function EqualizerPage({
                 disabled={saving || busy}
                 onClick={() =>
                   error === "conflict"
-                    ? open({ kind: "retry", id: preset.id })
+                    ? void prepareConflict(preset.id)
                     : void library.retry(preset.id)
                 }
               >
@@ -512,7 +534,8 @@ export function EqualizerPage({
             )}
             {dialog.kind === "retry" && (
               <p>
-                {t("Aplicar o rascunho sobre a revisão atual da biblioteca?")}
+                {t("Substituir as bandas da revisão")} {dialog.revision}{" "}
+                {t("pelos valores do seu rascunho?")}
               </p>
             )}
             {dialog.kind === "switch" && (
