@@ -1,3 +1,4 @@
+use alloy_core::astro::equalizer::*;
 use alloy_core::astro::*;
 use alloy_core::settings::*;
 use alloy_core::*;
@@ -53,6 +54,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         AstroOperation::decl(&config),
         AstroOutcome::decl(&config),
         AstroResult::decl(&config),
+        EqFilterKind::decl(&config),
+        EqBand::decl(&config),
+        EqBands::decl(&config),
+        EqPresetOrigin::decl(&config),
+        EqPreset::decl(&config),
+        EqPresetDraft::decl(&config),
+        EqPresetKey::decl(&config),
+        EqPresetEdit::decl(&config),
+        EqPresetNamedAction::decl(&config),
+        EqResponseRequest::decl(&config),
+        EqResponsePoint::decl(&config),
         SessionServices::decl(&config),
         ErrorCode::decl(&config),
         CommandError::decl(&config),

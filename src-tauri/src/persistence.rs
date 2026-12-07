@@ -6,9 +6,11 @@ use alloy_core::{
 };
 use rusqlite::{Connection, TransactionBehavior};
 
-const SCHEMA_VERSION: u32 = 3;
+const SCHEMA_VERSION: u32 = 4;
+const EQ_PRESETS_SCHEMA: &str = include_str!("../migrations/004_eq_presets.sql");
 const GLOBAL_SETTINGS_SCHEMA: &str = include_str!("../migrations/003_global_settings.sql");
 
+mod equalizer;
 mod settings;
 const DATABASE_NAME: &str = "preferences.sqlite3";
 const INITIAL_SCHEMA: &str = include_str!("../migrations/001_initial.sql");
@@ -153,6 +155,11 @@ fn migrate(connection: &mut Connection, initial_schema: &str) -> Result<(), Comm
     if version < 3 {
         transaction
             .execute_batch(GLOBAL_SETTINGS_SCHEMA)
+            .map_err(storage_error)?;
+    }
+    if version < 4 {
+        transaction
+            .execute_batch(EQ_PRESETS_SCHEMA)
             .map_err(storage_error)?;
         transaction
             .pragma_update(None, "user_version", SCHEMA_VERSION)

@@ -30,6 +30,16 @@ fn main() {
         "discard_settings_import",
         "list_diagnostics",
         "export_diagnostics",
+        "list_eq_presets",
+        "create_eq_preset",
+        "edit_eq_preset",
+        "rename_eq_preset",
+        "duplicate_eq_preset",
+        "delete_eq_preset",
+        "preview_astroeq",
+        "import_astroeq",
+        "export_eq_preset",
+        "calculate_eq_response",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(manifest))
         .expect("falha ao preparar o manifesto Tauri");

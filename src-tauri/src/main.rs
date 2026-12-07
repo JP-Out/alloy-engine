@@ -76,6 +76,16 @@ fn main() {
             commands::settings::discard_settings_import,
             commands::settings::list_diagnostics,
             commands::settings::export_diagnostics,
+            commands::equalizer::list_eq_presets,
+            commands::equalizer::create_eq_preset,
+            commands::equalizer::edit_eq_preset,
+            commands::equalizer::rename_eq_preset,
+            commands::equalizer::duplicate_eq_preset,
+            commands::equalizer::delete_eq_preset,
+            commands::equalizer::preview_astroeq,
+            commands::equalizer::import_astroeq,
+            commands::equalizer::export_eq_preset,
+            commands::equalizer::calculate_eq_response,
         ])
         .build(tauri::generate_context!())
         .expect("falha ao executar Alloy Engine")

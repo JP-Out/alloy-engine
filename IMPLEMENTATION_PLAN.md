@@ -53,3 +53,11 @@ O plano histórico acima reúne a família A50 em uma fase. A Etapa 05 corrente 
 ## Etapa 05.1 · Consolidação física do ASTRO
 
 A Etapa 05, integrada pelo PR #4, estabeleceu interface, simulação e observação do PipeWire. A 05.1 liga o transporte restrito e a telemetria ao aplicativo e valida, capacidade por capacidade, o escritor do sistema, ajustes nativos, recuperação e medição. Cada gate tem autorização e evidência próprias. O Equalizador permanece na Etapa 06.
+
+### Etapa 06 · Equalizador ASTRO A50 Gen 4
+
+| Incremento | Entrega |
+| --- | --- |
+| 06.1 | Núcleo de cinco bandas, curva calculada, catálogo de fábrica, biblioteca SQLite, intercâmbio `.astroeq` e IPC local. |
+| 06.2 | Interface dos modos Básico e Avançado, edição, curva, histórico de edição e biblioteca com seleção de arquivo e confirmação. |
+| Incrementos posteriores | Leitura e comparação dos slots. Ativação, pré-escuta e gravação física em entregas separadas, conforme evidências e autorizações. |

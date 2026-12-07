@@ -38,3 +38,9 @@ Comandos e resultados de validação em [README.md](README.md) e [TESTING.md](TE
 - O transporte confirmou firmware, bateria e ajustes nativos, com 72% na Home do Alloy. Sidetone e Noise Gate foram confirmados e restaurados em bancada e no aplicativo. A liberação por opt-in foi aprovada. As ACLs temporárias foram restauradas.
 - Após corrigir a perda da associação observacional, os Gates C, D e E confirmaram ganhos, mute e balanço com restauração na bancada e no Alloy. A liberação exige opt-in por execução. [Gates e testes](TESTING.md#etapa-051--integração-física-do-astro)
 - O Gate H confirmou a mudança volátil de alertas e a restauração dos ajustes e ACLs. O Gate I confirmou nível na interface e remoção da captura ao abrir Configurações. Ambos foram liberados por opt-in. As notificações reais aguardam identidade persistente comprovada. [Matriz de evidências](ASTRO_A50.md#etapa-051--matriz-de-evidências)
+
+## Etapa 06.1 · Núcleo e biblioteca do equalizador
+
+- Base integrada pelo PR #5. Núcleo de cinco bandas com Q12 exato, cinco presets de fábrica, resposta visual calculada, biblioteca SQLite na migração 004 e IPC local para edição e intercâmbio `.astroeq`.
+- Validação local: 109 testes Rust e 17 frontend passaram, com 10 ensaios opt-in ignorados. Formatação, Clippy, contratos, ESLint, TypeScript e builds frontend/Tauri release passaram.
+- Pendentes nos próximos incrementos: interface e fluxo de arquivos, validação do intercâmbio no Command Center Gen 4 e integração de slots com gates próprios. A curva usa a hipótese de visualização, sem medição do DSP.
