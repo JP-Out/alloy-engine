@@ -1,7 +1,11 @@
 # Alloy Engine
 
 - Trabalhe por etapas de [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md). Consulte os documentos afetados e mantenha [PROGRESS.md](PROGRESS.md) enxuto. Preserve diagnósticos, experimentos e evidências.
+- Use `alloy-engine/` como único repositório ativo. Consulte as especificações locais em `../alloy-engine-private/desenvolvimento/` e acesse o legado somente quando houver necessidade explícita de investigação histórica.
+- Comece pelo estado do Git, pelo progresso e pelas referências específicas da etapa. Agrupe consultas e reutilize contexto e resultados já verificados. Execute testes incrementais, aproveite builds válidos e investigue a causa das falhas antes de repetir comandos. Faça a validação completa exigida antes da entrega.
+- Limite a saída das ferramentas ao que for relevante. Reutilize scripts de diagnóstico dentro das autorizações da etapa, registre checkpoints concisos para retomada e instale dependências somente quando necessárias.
 - Crie uma branch por etapa, abra um PR revisável e aguarde CI e revisão independente antes do merge manual. Faça correções na mesma branch. Inicie a etapa seguinte após autorização e integração da anterior. Consulte o [fluxo no README](README.md#fluxo-de-desenvolvimento).
+- Quando o CI for a única pendência, registre o commit, o link da execução e o estado das verificações. Encerre a execução ativa sem consultas repetitivas.
 - A especificação funcional vigente define comportamento, o Figma define a referência visual, a bancada limita capacidades físicas e o Notion guarda contexto histórico. Registre conflitos antes de mudar uma decisão relevante.
 - Preserve o núcleo independente e o IPC semântico. Mantenha dependências do SO nas bordas e diferencie capacidade do modelo, acesso da plataforma e estado efetivo. Consulte [ARCHITECTURE.md](ARCHITECTURE.md) e [DATA_MODEL.md](DATA_MODEL.md).
 - Execute como usuário comum. Não rode diagnósticos físicos automaticamente. Operações de hardware exigem identidade inequívoca, evidência, autorização e os gates de [DEVICE_CAPABILITIES.md](DEVICE_CAPABILITIES.md) e [TESTING.md](TESTING.md). Não reaplique configurações físicas na conexão, inicialização ou encerramento.
