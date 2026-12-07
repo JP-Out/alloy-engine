@@ -20,6 +20,7 @@ fn main() {
             app.manage(preferences);
             app.manage(platform::ClosePolicy::new(&initial));
             app.manage(commands::settings::ImportDraft::default());
+            app.manage(commands::equalizer::SimulatedMemory::default());
             let scenario = std::env::var_os("ALLOY_SIMULATION_SCENARIO").map(|raw| {
                 raw.into_string()
                     .ok()
@@ -86,6 +87,8 @@ fn main() {
             commands::equalizer::import_astroeq,
             commands::equalizer::export_eq_preset,
             commands::equalizer::calculate_eq_response,
+            commands::equalizer::read_eq_memory,
+            commands::equalizer::simulate_eq_memory,
         ])
         .build(tauri::generate_context!())
         .expect("falha ao executar Alloy Engine")

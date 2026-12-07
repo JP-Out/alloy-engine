@@ -124,6 +124,17 @@ impl Worker {
         self.astro.as_ref()?.submit(edit)
     }
 
+    pub fn read_eq_memory(
+        &self,
+        context: alloy_core::astro::transport::Context,
+    ) -> Option<
+        std::sync::mpsc::Receiver<
+            Result<alloy_core::astro::equalizer::memory::EqMemory, alloy_core::Availability>,
+        >,
+    > {
+        self.astro.as_ref()?.read_memory(context)
+    }
+
     pub fn meter(&self) -> Option<Arc<audio::meter::Control>> {
         self.audio.as_ref().map(audio::Observer::meter)
     }

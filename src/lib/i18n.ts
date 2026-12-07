@@ -1,6 +1,27 @@
 import { createContext, useContext } from "react";
 
 const english = {
+  "Use até 11 caracteres ASCII imprimíveis.":
+    "Use up to 11 printable ASCII characters.",
+  "Ler memória": "Read memory",
+  "Simular gravação": "Simulate saving",
+  Inspecionar: "Inspect",
+  Gravado: "Saved",
+  Ativo: "Active",
+  "Sem nome": "Unnamed",
+  "Alterações voláteis": "Volatile changes",
+  "Slot em uso": "Slot in use",
+  "Acesso HID negado.": "HID access denied.",
+  "Leitura da memória indisponível.": "Headset memory read unavailable.",
+  "O slot mudou. Seu rascunho foi preservado.":
+    "The slot changed. Your draft was kept.",
+  "Slot de destino": "Destination slot",
+  "Simular ativação": "Simulate activation",
+  "Simular aplicação volátil": "Simulate volatile application",
+  "Simular ciclo de energia": "Simulate power cycle",
+  "Confirmar operação simulada": "Confirm simulated operation",
+  "A gravação é bloqueada quando há outras alterações pendentes.":
+    "Saving is blocked when other changes are pending.",
   "Selecionar arquivo": "Select file",
   "Criar preset": "Create preset",
   "Preset do ASTRO (.astroeq)": "ASTRO preset (.astroeq)",

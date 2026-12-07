@@ -1,5 +1,6 @@
 //! Typed reports for the verified A50 Gen 4 PC/Xbox interface. No transport I/O.
 
+use super::equalizer::memory::{EqReply, EqReport};
 use super::{HeadsetState, NativeNoiseGate, NativePercent, NoiseGate};
 use crate::operations::OperationError;
 
@@ -23,6 +24,7 @@ pub enum Request {
     Sidetone,
     NoiseGate,
     AlertVolume(Bank),
+    Equalizer(EqReport),
     SetSidetone(u8),
     SetNoiseGate(NoiseGate),
     SetAlerts(u8),
@@ -30,6 +32,7 @@ pub enum Request {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Reply {
+    Equalizer(EqReply),
     FirmwareMajor(u32),
     FirmwareMinor(u8),
     Status(HeadsetState),
@@ -49,6 +52,9 @@ pub enum Reply {
 
 impl Request {
     pub fn modifies(self) -> bool {
+        if let Self::Equalizer(report) = self {
+            return report.modifies();
+        }
         matches!(
             self,
             Self::SetSidetone(_) | Self::SetNoiseGate(_) | Self::SetAlerts(_)
@@ -57,6 +63,10 @@ impl Request {
 
     pub fn encode(self) -> Result<[u8; REPORT_SIZE], OperationError> {
         let mut report = [0; REPORT_SIZE];
+        if let Self::Equalizer(request) = self {
+            request.encode(&mut report)?;
+            return Ok(report);
+        }
         let (command, length, args) = match self {
             Self::BaseMajor => (0x03, 0, [0, 0]),
             Self::BaseMinor => (0x55, 0, [0, 0]),
@@ -95,6 +105,7 @@ impl Request {
         };
         let mode = |value| NoiseGate::from_wire(value).ok_or(OperationError::Malformed);
         Ok(match self {
+            Self::Equalizer(request) => Reply::Equalizer(request.decode(body)?),
             Self::BaseMajor => Reply::FirmwareMajor(dword(body, 21)?),
             Self::HeadsetMajor => Reply::FirmwareMajor(dword(body, 0)?),
             Self::BaseMinor | Self::HeadsetMinor if body.len() == 1 => Reply::FirmwareMinor(byte),

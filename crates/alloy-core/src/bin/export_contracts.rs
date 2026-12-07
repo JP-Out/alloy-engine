@@ -1,3 +1,4 @@
+use alloy_core::astro::equalizer::memory::*;
 use alloy_core::astro::equalizer::*;
 use alloy_core::astro::*;
 use alloy_core::settings::*;
@@ -66,6 +67,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         EqPresetNamedAction::decl(&config),
         EqResponseRequest::decl(&config),
         EqResponsePoint::decl(&config),
+        EqSlotValues::decl(&config),
+        EqSlotBanks::decl(&config),
+        EqMemory::decl(&config),
+        EqMemorySnapshot::decl(&config),
+        EqMemoryIntent::decl(&config),
         SessionServices::decl(&config),
         ErrorCode::decl(&config),
         CommandError::decl(&config),

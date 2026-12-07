@@ -725,3 +725,26 @@
   background-color: var(--alloy-selected);
   color: var(--alloy-battery);
 }
+
+.eq-memory-actions,
+.eq-memory-bank {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.eq-memory-bank select {
+  border: 1px solid var(--alloy-outline);
+  border-radius: 6px;
+  background: var(--alloy-background);
+  padding: 6px 8px;
+}
+
+.eq-memory > .eq-toolbar {
+  flex-wrap: wrap;
+}
+
+.eq-slot small {
+  color: var(--alloy-muted);
+}

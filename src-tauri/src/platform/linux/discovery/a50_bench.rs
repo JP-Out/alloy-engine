@@ -250,3 +250,29 @@ fn settings(read: &mut impl FnMut(Request) -> Reply) -> [NativeState; 3] {
         NativeState::Alerts(alloy_core::astro::NativePercent { active, saved }),
     ]
 }
+
+#[test]
+#[ignore = "Gate EQ 2: somente GETs na unidade física; exige autorização específica"]
+fn authorized_astro_eq_memory_read() {
+    use alloy_core::astro::equalizer::memory::read_memory;
+
+    assert_eq!(
+        std::env::var("ALLOY_ASTRO_EQ_BENCH").as_deref(),
+        Ok("approved-eq-get-only")
+    );
+    let gates = Gates::READ_ONLY;
+    let (context, mut session) = open(gates, |request| {
+        request.is_none_or(|operation| {
+            matches!(operation, Request::Status | Request::Equalizer(_)) && !operation.modifies()
+        })
+    });
+    let mut query =
+        |request| session.transact(&context, gates, request, Instant::now(), Instant::now);
+    let first = read_memory(&mut query).expect("primeira leitura EQ completa");
+    let second = read_memory(&mut query).expect("segunda leitura EQ completa");
+    assert_eq!(first, second, "memória alterada durante o ensaio");
+    println!(
+        "{}",
+        serde_json::to_string_pretty(&second).expect("JSON de bancada")
+    );
+}

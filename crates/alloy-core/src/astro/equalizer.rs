@@ -1,6 +1,7 @@
 //! Local five-band ASTRO A50 Gen 4 presets. No device access.
 
 mod exchange;
+pub mod memory;
 mod response;
 
 pub use exchange::{ASTROEQ_MAX_BYTES, export_astroeq, parse_astroeq};

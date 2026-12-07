@@ -43,6 +43,8 @@
     "allow-preview-astroeq",
     "allow-import-astroeq",
     "allow-export-eq-preset",
-    "allow-calculate-eq-response"
+    "allow-calculate-eq-response",
+    "allow-read-eq-memory",
+    "allow-simulate-eq-memory"
   ]
 }

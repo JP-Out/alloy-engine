@@ -54,6 +54,7 @@ impl Gates {
             Request::SetSidetone(_) => self.sidetone && self.read,
             Request::SetNoiseGate(_) => self.noise_gate && self.read,
             Request::SetAlerts(_) => self.alerts && self.read,
+            Request::Equalizer(report) => self.read && !report.modifies(),
             _ => self.read,
         }
     }

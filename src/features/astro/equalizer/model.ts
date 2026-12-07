@@ -216,29 +216,24 @@ export class EqualizerLibrary {
       this.update(id, entry(current.preset));
   }
 
-  addDemoSlot() {
-    if (this.get("demo-slot-2")) return;
-    const template = this.state.entries[0]?.preset.bands;
-    if (!template) return;
-    const fixture = [
-      [7, 80, 0],
-      [2, 122, 5734],
-      [1, 4048, 7372],
-      [3, 5489, 10649],
-      [2, 8696, 0],
-    ] as const;
-    const bands: EqBands = [...template];
-    fixture.forEach(([gainDb, frequencyHz, bandwidthRaw], index) => {
-      bands[index] = { ...bands[index]!, gainDb, frequencyHz, bandwidthRaw };
-    });
+  registerSlot(base: string, values: { name: string; bands: EqBands }) {
+    const entries = this.state.entries.filter(({ preset }) =>
+      preset.id.startsWith(base + ":"),
+    );
+    const existing = entries.find(
+      ({ preset }) =>
+        preset.name === values.name && sameBands(preset.bands, values.bands),
+    );
+    if (existing) return existing.preset.id;
+    const id = `${base}:${entries.length}`;
     this.accept({
-      id: "demo-slot-2",
+      id,
       origin: "factory",
-      name: "REFERENCE+",
       schemaVersion: 1,
       revision: 0,
-      bands,
+      ...values,
     });
+    return id;
   }
 
   async refresh(id: string) {

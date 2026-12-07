@@ -1,4 +1,4 @@
-import { Download, HardDrive, Plus, RotateCcw, Undo2, X } from "lucide-react";
+import { Download, Plus, RotateCcw, Undo2, X } from "lucide-react";
 import {
   useEffect,
   useRef,
@@ -8,6 +8,7 @@ import {
 } from "react";
 import { Button } from "../../../components/ui/button";
 import type {
+  DeviceSnapshot,
   EqBands,
   EqImportPreview,
   EqPreset,
@@ -24,6 +25,7 @@ import {
   renameEqPreset,
 } from "../equalizer-ipc";
 import { AdvancedEditor, BasicEditor } from "./editor";
+import { SlotMemory } from "./memory";
 import { eqKey, sameBands, staleEq, type EqualizerLibrary } from "./model";
 import { PresetMenu, type PresetAction } from "./preset-menu";
 
@@ -50,10 +52,14 @@ export function EqualizerPage({
   library,
   heading,
   demo,
+  device,
+  active,
 }: {
   library: EqualizerLibrary;
   heading: RefObject<HTMLHeadingElement | null>;
   demo: boolean;
+  device?: DeviceSnapshot;
+  active: boolean;
 }) {
   const t = useText();
   const state = useSyncExternalStore(library.subscribe, library.snapshot);
@@ -252,7 +258,8 @@ export function EqualizerPage({
   function group(origin: EqPreset["origin"]) {
     return state.entries
       .filter(
-        ({ preset }) => preset.origin === origin && preset.id !== "demo-slot-2",
+        ({ preset }) =>
+          preset.origin === origin && !preset.id.startsWith("slot:"),
       )
       .map(({ preset, saving, error }) => (
         <div key={preset.id} data-eq-preset={preset.id}>
@@ -430,52 +437,18 @@ export function EqualizerPage({
           </div>
         </aside>
       </div>
-      <section className="eq-panel eq-memory">
-        <div className="eq-toolbar">
-          <h2 className="text-heading-2 font-semibold">
-            {t("Memória do headset")}
-            {demo && <small> · {t("Simulação")}</small>}
-          </h2>
-          <Button
-            type="button"
-            disabled
-            title={t("Gravação física indisponível nesta etapa.")}
-          >
-            <HardDrive size={16} />
-            {t("Gravar no headset")}
-          </Button>
-        </div>
-        <div className="eq-slot-list">
-          {[1, 2, 3].map((slot) => {
-            const reference = demo && slot === 2;
-            return (
-              <button
-                type="button"
-                key={slot}
-                className="eq-slot"
-                disabled={!reference || state.loading || !state.entries.length}
-                aria-pressed={
-                  reference && id === "demo-slot-2" ? true : undefined
-                }
-                onClick={() => {
-                  library.addDemoSlot();
-                  choose("demo-slot-2");
-                }}
-              >
-                <strong>{String(slot).padStart(2, "0")}</strong>
-                <span>{reference ? "REFERENCE+" : t("Não disponível")}</span>
-                {reference && (
-                  <span
-                    className="eq-active-slot"
-                    role="img"
-                    aria-label={t("Slot ativo simulado")}
-                  />
-                )}
-              </button>
-            );
-          })}
-        </div>
-      </section>
+      <SlotMemory
+        key={`${device?.id}:${device?.generation}:${device?.hidGeneration}:${device?.connection}:${device?.access}:${active}`}
+        device={device}
+        demo={demo}
+        active={active}
+        selected={id}
+        draft={
+          current && { name: current.preset.name, bands: current.completed }
+        }
+        baseline={current?.preset}
+        onInspect={(key, values) => choose(library.registerSlot(key, values))}
+      />
       {dialog && (
         <SettingsDialog
           label={dialogLabels[dialog.kind]}

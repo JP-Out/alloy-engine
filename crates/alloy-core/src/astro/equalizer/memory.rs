@@ -1,0 +1,753 @@
+//! A50 slot banks and explicit memory mutations. No platform I/O.
+
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+use crate::operations::OperationError;
+
+use super::{EqBand, EqBands, factory_presets};
+use crate::astro::{
+    HeadsetState,
+    protocol::{Bank, Reply, Request},
+};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EqReport {
+    ActiveSlot,
+    Name(u8, Bank),
+    Gains(u8),
+    Band(u8, u8),
+    Activate(u8),
+    SetName(u8, [u8; 11]),
+    SetGains(u8, [i8; 5]),
+    SetBand(u8, EqBand),
+    Save,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EqReply {
+    Slot(u8),
+    Name([u8; 11]),
+    Gains([i8; 5], [i8; 5]),
+    Band {
+        widths: [u16; 2],
+        frequencies: [u16; 2],
+    },
+    Echo,
+}
+
+fn slot(value: u8) -> bool {
+    (1..=3).contains(&value)
+}
+
+fn band(value: u8) -> bool {
+    (1..=5).contains(&value)
+}
+
+impl EqReport {
+    pub fn modifies(self) -> bool {
+        matches!(
+            self,
+            Self::Activate(_)
+                | Self::SetName(..)
+                | Self::SetGains(..)
+                | Self::SetBand(..)
+                | Self::Save
+        )
+    }
+
+    pub(crate) fn encode(self, report: &mut [u8]) -> Result<(), OperationError> {
+        let (command, length, payload) = match self {
+            Self::ActiveSlot => (0x6c, 0, [0; 14]),
+            Self::Name(n, bank) if slot(n) => {
+                let mut data = [0; 14];
+                data[..2].copy_from_slice(&[n, u8::from(bank == Bank::Saved)]);
+                (0x6e, 2, data)
+            }
+            Self::Gains(n) if slot(n) => {
+                let mut data = [0; 14];
+                data[0] = n;
+                (0x69, 1, data)
+            }
+            Self::Band(n, b) if slot(n) && band(b) => {
+                let mut data = [0; 14];
+                data[..2].copy_from_slice(&[n, b]);
+                (0x70, 2, data)
+            }
+            Self::Activate(n) if slot(n) => {
+                let mut data = [0; 14];
+                data[0] = n;
+                (0x67, 1, data)
+            }
+            Self::SetName(n, name) if slot(n) => {
+                let end = name.iter().position(|&byte| byte == 0).unwrap_or(11);
+                if !name[..end].iter().all(|byte| (32..=126).contains(byte))
+                    || name[end..].iter().any(|&byte| byte != 0)
+                {
+                    return Err(OperationError::Invalid);
+                }
+                let mut data = [0; 14];
+                data[0] = n;
+                data[1] = (end + 1) as u8;
+                data[2..2 + end].copy_from_slice(&name[..end]);
+                (0x6d, end + 3, data)
+            }
+            Self::SetGains(n, gains) if slot(n) && gains.iter().all(|g| (-7..=7).contains(g)) => {
+                let mut data = [0; 14];
+                data[0] = n;
+                data[1..6].copy_from_slice(&gains.map(|gain| (gain + 12) as u8));
+                (0x63, 6, data)
+            }
+            Self::SetBand(n, item) if slot(n) && band(item.index) && valid_band(item) => {
+                let mut data = [0; 14];
+                data[..2].copy_from_slice(&[n, item.index]);
+                data[2..4].copy_from_slice(&item.bandwidth_raw.to_le_bytes());
+                data[4..6].copy_from_slice(&item.frequency_hz.to_le_bytes());
+                (0x6f, 6, data)
+            }
+            Self::Save => (0x61, 0, [0; 14]),
+            _ => return Err(OperationError::Invalid),
+        };
+        report[..3].copy_from_slice(&[2, command, length as u8]);
+        report[3..3 + length].copy_from_slice(&payload[..length]);
+        Ok(())
+    }
+
+    pub(crate) fn decode(self, body: &[u8]) -> Result<EqReply, OperationError> {
+        let malformed = OperationError::Malformed;
+        match (self, body) {
+            (Self::ActiveSlot, [n]) if slot(*n) => Ok(EqReply::Slot(*n)),
+            (Self::Name(slot, _), [0x6e, n, data @ ..]) if *n == slot && !data.is_empty() => {
+                let end = data
+                    .iter()
+                    .position(|byte| *byte == 0)
+                    .unwrap_or(data.len());
+                let bytes = &data[..end];
+                if end > 11 || !bytes.iter().all(|byte| (32..=126).contains(byte)) {
+                    return Err(malformed);
+                }
+                let mut name = [0; 11];
+                name[..end].copy_from_slice(bytes);
+                Ok(EqReply::Name(name))
+            }
+            (Self::Gains(slot), [0x69, n, data @ ..]) if *n == slot && data.len() == 10 => {
+                if !data.iter().all(|byte| (5..=19).contains(byte)) {
+                    return Err(malformed);
+                }
+                let [a, b, c, d, e, f, g, h, i, j] = <[u8; 10]>::try_from(data)
+                    .map_err(|_| malformed)?
+                    .map(|v| v as i8 - 12);
+                Ok(EqReply::Gains([a, b, c, d, e], [f, g, h, i, j]))
+            }
+            (Self::Band(slot, band), [0x70, n, b, a, c, d, e, f, g, h, i])
+                if *n == slot && *b == band =>
+            {
+                Ok(EqReply::Band {
+                    widths: [u16::from_le_bytes([*a, *c]), u16::from_le_bytes([*d, *e])],
+                    frequencies: [u16::from_le_bytes([*f, *g]), u16::from_le_bytes([*h, *i])],
+                })
+            }
+            (Self::Activate(slot), [0x67, n, ..]) if *n == slot => Ok(EqReply::Echo),
+            (Self::SetName(slot, _), [0x6d, n, ..]) if *n == slot => Ok(EqReply::Echo),
+            (Self::SetGains(slot, _), [0x63, n, ..]) if *n == slot => Ok(EqReply::Echo),
+            (Self::SetBand(slot, item), [0x6f, n, b, 0, ..]) if *n == slot && *b == item.index => {
+                Ok(EqReply::Echo)
+            }
+            (Self::Save, [0x61, 0, ..]) => Ok(EqReply::Echo),
+            _ => Err(malformed),
+        }
+    }
+}
+
+fn valid_band(item: EqBand) -> bool {
+    (80..=15000).contains(&item.frequency_hz)
+        && if matches!(item.index, 1 | 5) {
+            item.bandwidth_raw == 0
+        } else {
+            (409..=12288).contains(&item.bandwidth_raw)
+        }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct EqSlotValues {
+    pub name: String,
+    pub bands: EqBands,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+pub struct EqSlotBanks {
+    pub active: EqSlotValues,
+    pub saved: EqSlotValues,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct EqMemory {
+    pub active_slot: u8,
+    pub slots: [EqSlotBanks; 3],
+}
+
+pub fn read_memory(
+    query: &mut impl FnMut(Request) -> Result<Reply, OperationError>,
+) -> Result<EqMemory, OperationError> {
+    fn powered(
+        query: &mut impl FnMut(Request) -> Result<Reply, OperationError>,
+    ) -> Result<(), OperationError> {
+        match query(Request::Status)? {
+            Reply::Status(HeadsetState::On | HeadsetState::Docked) => Ok(()),
+            Reply::Status(_) => Err(OperationError::NotAuthorized),
+            _ => Err(OperationError::Malformed),
+        }
+    }
+    fn eq(
+        query: &mut impl FnMut(Request) -> Result<Reply, OperationError>,
+        op: EqReport,
+    ) -> Result<EqReply, OperationError> {
+        match query(Request::Equalizer(op))? {
+            Reply::Equalizer(reply) => Ok(reply),
+            _ => Err(OperationError::Malformed),
+        }
+    }
+    powered(query)?;
+    let EqReply::Slot(active_slot) = eq(query, EqReport::ActiveSlot)? else {
+        return Err(OperationError::Malformed);
+    };
+    let mut slots = Vec::with_capacity(3);
+    for slot in 1..=3 {
+        let mut names = Vec::with_capacity(2);
+        for bank in [Bank::Active, Bank::Saved] {
+            let EqReply::Name(bytes) = eq(query, EqReport::Name(slot, bank))? else {
+                return Err(OperationError::Malformed);
+            };
+            let name = String::from_utf8(bytes.to_vec()).map_err(|_| OperationError::Malformed)?;
+            names.push(name.trim_end_matches('\0').trim_end().to_owned());
+        }
+        let EqReply::Gains(active, saved) = eq(query, EqReport::Gains(slot))? else {
+            return Err(OperationError::Malformed);
+        };
+        let mut bands = [Vec::with_capacity(5), Vec::with_capacity(5)];
+        for index in 1..=5 {
+            let EqReply::Band {
+                widths,
+                frequencies,
+            } = eq(query, EqReport::Band(slot, index))?
+            else {
+                return Err(OperationError::Malformed);
+            };
+            for bank in 0..2 {
+                bands[bank].push(EqBand {
+                    index,
+                    kind: EqBand::kind_at(index),
+                    gain_db: [active, saved][bank][usize::from(index - 1)],
+                    frequency_hz: frequencies[bank],
+                    bandwidth_raw: widths[bank],
+                });
+            }
+        }
+        let make = |name, bands: Vec<EqBand>| {
+            let array: [EqBand; 5] = bands.try_into().map_err(|_| OperationError::Malformed)?;
+            Ok(EqSlotValues {
+                name,
+                bands: EqBands::try_from(array).map_err(|_| OperationError::Malformed)?,
+            })
+        };
+        let [a, b] = bands;
+        let [active_name, saved_name] = names.try_into().map_err(|_| OperationError::Malformed)?;
+        slots.push(EqSlotBanks {
+            active: make(active_name, a)?,
+            saved: make(saved_name, b)?,
+        });
+    }
+    powered(query)?;
+    if eq(query, EqReport::ActiveSlot)? != EqReply::Slot(active_slot) {
+        return Err(OperationError::Stale);
+    }
+    Ok(EqMemory {
+        active_slot,
+        slots: slots.try_into().map_err(|_| OperationError::Malformed)?,
+    })
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, TS)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum EqMemoryIntent {
+    Activate { slot: u8 },
+    Apply { slot: u8, values: EqSlotValues },
+    Save { slot: u8 },
+    PowerCycle,
+}
+
+pub fn demo_memory() -> EqMemory {
+    let [a, mut b, mut c, ..] = factory_presets();
+    b.name = "REFERENCE+".to_owned();
+    b.bands = super::fixture(
+        [7, 2, 1, 3, 2],
+        [80, 122, 4048, 5489, 8696],
+        [0, 5734, 7372, 10649, 0],
+    );
+    c.name.clear();
+    let banks = |preset: super::EqPreset| {
+        let active = EqSlotValues {
+            name: preset.name,
+            bands: preset.bands,
+        };
+        EqSlotBanks {
+            active: active.clone(),
+            saved: active,
+        }
+    };
+    EqMemory {
+        active_slot: 2,
+        slots: [banks(a), banks(b), banks(c)],
+    }
+}
+
+pub fn plan_volatile(
+    memory: &EqMemory,
+    intent: &EqMemoryIntent,
+) -> Result<Vec<EqReport>, OperationError> {
+    Ok(match intent {
+        EqMemoryIntent::Activate { slot: n } if slot(*n) => {
+            if *n == memory.active_slot {
+                Vec::new()
+            } else {
+                vec![EqReport::Activate(*n)]
+            }
+        }
+        EqMemoryIntent::Apply { slot: n, values } if slot(*n) => {
+            let active = &memory.slots[usize::from(*n - 1)].active;
+            let mut ops = Vec::new();
+            if values.name != active.name {
+                let bytes = values.name.trim_end().as_bytes();
+                if bytes.len() > 11 || !bytes.iter().all(|byte| (32..=126).contains(byte)) {
+                    return Err(OperationError::Invalid);
+                }
+                let mut name = [0; 11];
+                name[..bytes.len()].copy_from_slice(bytes);
+                ops.push(EqReport::SetName(*n, name));
+            }
+            let gains = values.bands.as_array().map(|band| band.gain_db);
+            if gains != active.bands.as_array().map(|band| band.gain_db) {
+                ops.push(EqReport::SetGains(*n, gains));
+            }
+            for (before, after) in active.bands.as_array().iter().zip(values.bands.as_array()) {
+                if before.frequency_hz != after.frequency_hz
+                    || before.bandwidth_raw != after.bandwidth_raw
+                {
+                    ops.push(EqReport::SetBand(*n, *after));
+                }
+            }
+            ops
+        }
+        _ => return Err(OperationError::Invalid),
+    })
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct EqMemorySnapshot {
+    pub availability: crate::Availability,
+    pub memory: Option<EqMemory>,
+    pub revision: Option<u32>,
+}
+
+impl EqMemorySnapshot {
+    pub fn unavailable(availability: crate::Availability) -> Self {
+        Self {
+            availability,
+            memory: None,
+            revision: None,
+        }
+    }
+}
+
+pub struct EqSimulation {
+    pub memory: EqMemory,
+    pub revision: u32,
+    pub other_changes: bool,
+}
+
+impl Default for EqSimulation {
+    fn default() -> Self {
+        Self {
+            memory: demo_memory(),
+            revision: 0,
+            other_changes: false,
+        }
+    }
+}
+
+impl EqSimulation {
+    pub fn snapshot(&self) -> EqMemorySnapshot {
+        EqMemorySnapshot {
+            availability: crate::Availability::Available,
+            memory: Some(self.memory.clone()),
+            revision: Some(self.revision),
+        }
+    }
+
+    pub fn operate(
+        &mut self,
+        expected: u32,
+        intent: EqMemoryIntent,
+    ) -> Result<EqMemorySnapshot, OperationError> {
+        if expected != self.revision {
+            return Err(OperationError::Stale);
+        }
+        let mut next = self.memory.clone();
+        match intent {
+            EqMemoryIntent::Save { slot: destination } if slot(destination) => {
+                if self.other_changes
+                    || self.memory.slots.iter().enumerate().any(|(i, banks)| {
+                        i != usize::from(destination - 1) && banks.active != banks.saved
+                    })
+                {
+                    return Err(OperationError::NotAuthorized);
+                }
+                Request::Equalizer(EqReport::Save).encode()?;
+                let item = &mut next.slots[usize::from(destination - 1)];
+                item.saved = item.active.clone();
+            }
+            EqMemoryIntent::PowerCycle => {
+                for banks in &mut next.slots {
+                    banks.active = banks.saved.clone();
+                }
+                // Slot selection is independent. This model makes no claim about its retention by firmware.
+            }
+            intent => {
+                let work = std::cell::RefCell::new(next);
+                let observe = || Ok(work.borrow().clone());
+                let transmit = |report| {
+                    Request::Equalizer(report).encode()?;
+                    update_volatile(&mut work.borrow_mut(), report)
+                };
+                next = verify_volatile(&self.memory, &intent, observe, transmit)?;
+            }
+        }
+        if next != self.memory {
+            self.revision = self.revision.checked_add(1).ok_or(OperationError::Stale)?;
+            self.memory = next;
+        }
+        Ok(self.snapshot())
+    }
+}
+
+fn update_volatile(memory: &mut EqMemory, report: EqReport) -> Result<(), OperationError> {
+    let slot = match report {
+        EqReport::Activate(slot) => {
+            memory.active_slot = slot;
+            return Ok(());
+        }
+        EqReport::SetName(slot, _) | EqReport::SetGains(slot, _) | EqReport::SetBand(slot, _) => {
+            slot
+        }
+        _ => return Err(OperationError::Invalid),
+    };
+    let active = &mut memory.slots[usize::from(slot - 1)].active;
+    let mut bands = *active.bands.as_array();
+    match report {
+        EqReport::SetName(_, name) => {
+            active.name = std::str::from_utf8(&name)
+                .map_err(|_| OperationError::Invalid)?
+                .trim_end_matches('\0')
+                .trim_end()
+                .to_owned();
+        }
+        EqReport::SetGains(_, gains) => {
+            for (band, gain) in bands.iter_mut().zip(gains) {
+                band.gain_db = gain;
+            }
+        }
+        EqReport::SetBand(_, band) => {
+            let target = &mut bands[usize::from(band.index - 1)];
+            target.frequency_hz = band.frequency_hz;
+            target.bandwidth_raw = band.bandwidth_raw;
+        }
+        _ => unreachable!(),
+    }
+    active.bands = EqBands::try_from(bands).map_err(|_| OperationError::Invalid)?;
+    Ok(())
+}
+
+/// Verify each intermediate state. Callers supply connection/epoch checks for
+/// every read and transmission. No operation is retried on uncertain results.
+pub fn verify_volatile(
+    expected: &EqMemory,
+    intent: &EqMemoryIntent,
+    mut observe: impl FnMut() -> Result<EqMemory, OperationError>,
+    mut transmit: impl FnMut(EqReport) -> Result<(), OperationError>,
+) -> Result<EqMemory, OperationError> {
+    let mut confirmed = observe()?;
+    if &confirmed != expected {
+        return Err(OperationError::Stale);
+    }
+    for report in plan_volatile(&confirmed, intent)? {
+        let mut desired = confirmed.clone();
+        update_volatile(&mut desired, report)?;
+        if observe()? != confirmed {
+            return Err(OperationError::Stale);
+        }
+        transmit(report).map_err(|_| OperationError::Partial)?;
+        confirmed = observe().map_err(|_| OperationError::Partial)?;
+        if confirmed != desired {
+            return Err(OperationError::Partial);
+        }
+    }
+    Ok(confirmed)
+}
+
+/// Plan a separate rollback only from a complete readback matching every
+/// confirmed intermediate value. A missing or contested observation needs
+/// inspection, not another SET.
+pub fn plan_owned_rollback(
+    original: &EqMemory,
+    confirmed: &EqMemory,
+    observed: &EqMemory,
+) -> Result<Vec<EqReport>, OperationError> {
+    if observed != confirmed
+        || original
+            .slots
+            .iter()
+            .zip(&confirmed.slots)
+            .any(|(before, after)| before.saved != after.saved)
+    {
+        return Err(OperationError::Stale);
+    }
+    let mut commands = Vec::new();
+    for (index, before) in original.slots.iter().enumerate() {
+        commands.extend(plan_volatile(
+            observed,
+            &EqMemoryIntent::Apply {
+                slot: (index + 1) as u8,
+                values: before.active.clone(),
+            },
+        )?);
+    }
+    commands.extend(plan_volatile(
+        observed,
+        &EqMemoryIntent::Activate {
+            slot: original.active_slot,
+        },
+    )?);
+    Ok(commands)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::astro::transport::Gates;
+
+    #[test]
+    fn wire_vectors_and_permissions_cover_all_eq_operations() {
+        let memory = demo_memory();
+        let items = [
+            (EqReport::ActiveSlot, vec![2, 0x6c, 0]),
+            (EqReport::Name(3, Bank::Saved), vec![2, 0x6e, 2, 3, 1]),
+            (EqReport::Gains(1), vec![2, 0x69, 1, 1]),
+            (EqReport::Band(2, 5), vec![2, 0x70, 2, 2, 5]),
+            (EqReport::Activate(2), vec![2, 0x67, 1, 2]),
+            (
+                EqReport::SetName(2, [b'A', 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
+                vec![2, 0x6d, 4, 2, 2, 65, 0],
+            ),
+            (
+                EqReport::SetGains(3, [-7, -1, 0, 1, 7]),
+                vec![2, 0x63, 6, 3, 5, 11, 12, 13, 19],
+            ),
+            (
+                EqReport::SetBand(3, memory.slots[0].active.bands.as_array()[1]),
+                vec![2, 0x6f, 6, 3, 2, 0, 32, 150, 1],
+            ),
+            (EqReport::Save, vec![2, 0x61, 0]),
+        ];
+        let gates = Gates {
+            sidetone: true,
+            noise_gate: true,
+            alerts: true,
+            ..Gates::READ_ONLY
+        };
+        for (op, prefix) in items {
+            assert_eq!(
+                &Request::Equalizer(op).encode().unwrap()[..prefix.len()],
+                prefix
+            );
+            assert_eq!(gates.allows(Request::Equalizer(op)), !op.modifies());
+        }
+        assert!(
+            EqReport::Gains(1)
+                .decode(&[0x69, 2, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12])
+                .is_err()
+        );
+        assert!(
+            EqReport::Band(1, 2)
+                .decode(&[0x70, 1, 2, 1, 0, 1, 0, 80, 0, 90])
+                .is_err()
+        );
+    }
+
+    fn memory_reader(memory: &EqMemory, request: Request) -> Reply {
+        let get = |slot: u8| &memory.slots[usize::from(slot - 1)];
+        Reply::Equalizer(match request {
+            Request::Status => return Reply::Status(HeadsetState::On),
+            Request::Equalizer(EqReport::ActiveSlot) => EqReply::Slot(memory.active_slot),
+            Request::Equalizer(EqReport::Name(slot, bank)) => {
+                let value = if bank == Bank::Active {
+                    &get(slot).active
+                } else {
+                    &get(slot).saved
+                };
+                let mut bytes = [0; 11];
+                bytes[..value.name.len()].copy_from_slice(value.name.as_bytes());
+                EqReply::Name(bytes)
+            }
+            Request::Equalizer(EqReport::Gains(slot)) => EqReply::Gains(
+                get(slot).active.bands.as_array().map(|b| b.gain_db),
+                get(slot).saved.bands.as_array().map(|b| b.gain_db),
+            ),
+            Request::Equalizer(EqReport::Band(slot, index)) => {
+                let [a, b] = [&get(slot).active, &get(slot).saved]
+                    .map(|values| values.bands.as_array()[usize::from(index - 1)]);
+                EqReply::Band {
+                    widths: [a.bandwidth_raw, b.bandwidth_raw],
+                    frequencies: [a.frequency_hz, b.frequency_hz],
+                }
+            }
+            _ => panic!("read issued a modifying command"),
+        })
+    }
+
+    #[test]
+    fn complete_reads_distinguish_banks_and_fail_closed_on_loss_or_change() {
+        let mut snapshot = demo_memory();
+        snapshot.slots[0].saved.name.clear();
+        snapshot.slots[2].active = snapshot.slots[1].active.clone();
+        assert_eq!(
+            read_memory(&mut |req| Ok(memory_reader(&snapshot, req))).unwrap(),
+            snapshot
+        );
+        for failure in [
+            OperationError::Timeout,
+            OperationError::PermissionDenied,
+            OperationError::Disconnected,
+            OperationError::Malformed,
+        ] {
+            assert_eq!(
+                read_memory(&mut |req| {
+                    if req == Request::Equalizer(EqReport::Band(3, 4)) {
+                        Err(failure)
+                    } else {
+                        Ok(memory_reader(&snapshot, req))
+                    }
+                }),
+                Err(failure)
+            );
+        }
+        let mut first_slot = true;
+        assert_eq!(
+            read_memory(&mut |req| {
+                if req == Request::Equalizer(EqReport::ActiveSlot)
+                    && !std::mem::replace(&mut first_slot, false)
+                {
+                    return Ok(Reply::Equalizer(EqReply::Slot(3)));
+                }
+                Ok(memory_reader(&snapshot, req))
+            }),
+            Err(OperationError::Stale)
+        );
+    }
+
+    #[test]
+    fn explicit_simulated_application_save_and_power_cycle_preserve_banks() {
+        let mut demo = EqSimulation::default();
+        let original = demo.memory.clone();
+        let values = original.slots[1].active.clone();
+        demo.operate(
+            0,
+            EqMemoryIntent::Apply {
+                slot: 3,
+                values: values.clone(),
+            },
+        )
+        .unwrap();
+        assert_eq!(demo.memory.active_slot, original.active_slot);
+        assert_eq!(demo.memory.slots[2].saved, original.slots[2].saved);
+        assert_eq!(
+            demo.operate(0, EqMemoryIntent::Save { slot: 3 }),
+            Err(OperationError::Stale)
+        );
+        assert_eq!(
+            demo.operate(1, EqMemoryIntent::Save { slot: 2 }),
+            Err(OperationError::NotAuthorized)
+        );
+        demo.other_changes = true;
+        assert_eq!(
+            demo.operate(1, EqMemoryIntent::Save { slot: 3 }),
+            Err(OperationError::NotAuthorized)
+        );
+        demo.other_changes = false;
+        demo.operate(1, EqMemoryIntent::Save { slot: 3 }).unwrap();
+        demo.operate(2, EqMemoryIntent::Activate { slot: 1 })
+            .unwrap();
+        demo.operate(3, EqMemoryIntent::PowerCycle).unwrap();
+        assert_eq!(demo.memory.slots[2].saved, values);
+        assert_eq!(demo.memory.slots[2].active, values);
+        assert_eq!(demo.memory.active_slot, 1);
+    }
+
+    #[test]
+    fn volatile_batch_never_retries_an_unconfirmed_command_or_writes_after_conflict() {
+        let baseline = demo_memory();
+        let intent = EqMemoryIntent::Activate { slot: 1 };
+        let mut writes = 0;
+        assert_eq!(
+            verify_volatile(
+                &baseline,
+                &intent,
+                || Ok(baseline.clone()),
+                |_| {
+                    writes += 1;
+                    Err(OperationError::Timeout)
+                }
+            ),
+            Err(OperationError::Partial)
+        );
+        assert_eq!(writes, 1);
+
+        let mut reads = 0;
+        assert_eq!(
+            verify_volatile(
+                &baseline,
+                &intent,
+                || {
+                    reads += 1;
+                    let mut current = baseline.clone();
+                    if reads > 1 {
+                        current.slots[2].active.name = "External".into();
+                    }
+                    Ok(current)
+                },
+                |_| panic!("write after external edit")
+            ),
+            Err(OperationError::Stale)
+        );
+    }
+
+    #[test]
+    fn restore_plan_is_volatile_and_requires_an_unchanged_readback() {
+        let mut demo = EqSimulation::default();
+        let original = demo.memory.clone();
+        demo.operate(0, EqMemoryIntent::Activate { slot: 3 })
+            .unwrap();
+        let confirmed = demo.memory.clone();
+        assert_eq!(
+            plan_owned_rollback(&original, &confirmed, &confirmed).unwrap(),
+            [EqReport::Activate(2)]
+        );
+        demo.memory.slots[2].active.name = "External".to_owned();
+        assert_eq!(
+            plan_owned_rollback(&original, &confirmed, &demo.memory),
+            Err(OperationError::Stale)
+        );
+    }
+}

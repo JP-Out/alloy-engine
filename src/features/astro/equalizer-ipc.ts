@@ -1,6 +1,8 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
   EqImportPreview,
+  EqMemoryIntent,
+  EqMemorySnapshot,
   EqPreset,
   EqPresetDraft,
   EqPresetEdit,
@@ -38,3 +40,19 @@ export const exportEqPreset = (request: EqPresetKey) =>
 
 export const calculateEqResponse = (request: EqResponseRequest) =>
   invoke<EqResponsePoint[]>("calculate_eq_response", { request });
+
+export const readEqMemory = (id: string, generation: number) =>
+  invoke<EqMemorySnapshot>("read_eq_memory", { id, generation });
+
+export const simulateEqMemory = (
+  id: string,
+  generation: number,
+  expectedRevision: number,
+  intent: EqMemoryIntent,
+) =>
+  invoke<EqMemorySnapshot>("simulate_eq_memory", {
+    id,
+    generation,
+    expectedRevision,
+    intent,
+  });

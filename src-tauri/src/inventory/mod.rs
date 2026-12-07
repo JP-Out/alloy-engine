@@ -287,6 +287,33 @@ impl Inventory {
         }
     }
 
+    #[cfg(target_os = "linux")]
+    pub fn read_eq_memory(
+        &self,
+        context: Context,
+    ) -> Option<
+        std::sync::mpsc::Receiver<
+            Result<alloy_core::astro::equalizer::memory::EqMemory, alloy_core::Availability>,
+        >,
+    > {
+        let state = self.state.lock().unwrap();
+        if state.snapshot.source != InventorySource::System
+            || !state
+                .snapshot
+                .devices
+                .iter()
+                .any(|device| Published::matches_hid(&context, device))
+        {
+            return None;
+        }
+        drop(state);
+        self.worker
+            .lock()
+            .unwrap()
+            .as_ref()?
+            .read_eq_memory(context)
+    }
+
     pub fn set_astro_activity(&self, activity: AstroActivity) {
         #[cfg(target_os = "linux")]
         {

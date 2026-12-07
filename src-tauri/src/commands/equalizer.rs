@@ -166,3 +166,117 @@ mod tests {
         }
     }
 }
+
+use crate::inventory::Inventory;
+use alloy_core::{
+    Availability, ConnectionState, DeviceId, DeviceModel, InventorySource,
+    astro::equalizer::memory::{EqMemoryIntent, EqMemorySnapshot, EqSimulation},
+};
+use std::sync::Mutex;
+
+#[derive(Default)]
+pub struct SimulatedMemory(Mutex<EqSimulation>);
+
+fn memory_device(
+    window: &WebviewWindow,
+    id: &DeviceId,
+    generation: u32,
+) -> Option<alloy_core::DeviceSnapshot> {
+    if !matches!(window.is_visible(), Ok(true)) || !matches!(window.is_minimized(), Ok(false)) {
+        return None;
+    }
+    window
+        .state::<Inventory>()
+        .snapshot()
+        .devices
+        .into_iter()
+        .find(|device| {
+            device.id == *id
+                && device.generation == generation
+                && device.model == DeviceModel::AstroA50Gen4PcXbox
+                && device.connection == ConnectionState::Connected
+        })
+}
+
+#[tauri::command]
+pub async fn read_eq_memory(
+    window: WebviewWindow,
+    id: DeviceId,
+    generation: u32,
+) -> EqMemorySnapshot {
+    let unavailable = EqMemorySnapshot::unavailable;
+    let Some(device) = memory_device(&window, &id, generation) else {
+        return unavailable(Availability::Disconnected);
+    };
+    if window.state::<Inventory>().source() == InventorySource::Simulation {
+        return window
+            .state::<SimulatedMemory>()
+            .0
+            .lock()
+            .unwrap()
+            .snapshot();
+    }
+    #[cfg(target_os = "linux")]
+    {
+        if device.access == alloy_core::TransportAccess::PermissionDenied {
+            return unavailable(Availability::PermissionDenied);
+        }
+        let Some(hid_generation) = device.hid_generation else {
+            return unavailable(Availability::NotImplemented);
+        };
+        let context = alloy_core::astro::transport::Context {
+            device: id.clone(),
+            usb_generation: generation,
+            hid_generation,
+        };
+        let Some(receiver) = window.state::<Inventory>().read_eq_memory(context) else {
+            return unavailable(Availability::NotImplemented);
+        };
+        let result = tauri::async_runtime::spawn_blocking(move || receiver.recv()).await;
+        if memory_device(&window, &id, generation).and_then(|d| d.hid_generation)
+            != Some(hid_generation)
+        {
+            return unavailable(Availability::Stale);
+        }
+        match result {
+            Ok(Ok(Ok(memory))) => EqMemorySnapshot {
+                availability: Availability::Available,
+                memory: Some(memory),
+                revision: None,
+            },
+            Ok(Ok(Err(reason))) => unavailable(reason),
+            _ => unavailable(Availability::CommunicationFailure),
+        }
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = device;
+        unavailable(Availability::NotImplemented)
+    }
+}
+
+#[tauri::command]
+pub async fn simulate_eq_memory(
+    window: WebviewWindow,
+    id: DeviceId,
+    generation: u32,
+    expected_revision: u32,
+    intent: Value,
+) -> Result<EqMemorySnapshot, CommandError> {
+    if window.state::<Inventory>().source() != InventorySource::Simulation
+        || memory_device(&window, &id, generation).is_none()
+    {
+        return Err(ErrorCode::PlatformUnavailable.into());
+    }
+    let intent: EqMemoryIntent = decode_request(intent)?;
+    window
+        .state::<SimulatedMemory>()
+        .0
+        .lock()
+        .unwrap()
+        .operate(expected_revision, intent)
+        .map_err(|error| match error {
+            alloy_core::operations::OperationError::Stale => ErrorCode::StaleRevision.into(),
+            _ => ErrorCode::InvalidValue.into(),
+        })
+}

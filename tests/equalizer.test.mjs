@@ -232,3 +232,40 @@ test("the presentation expands in either direction while drag deltas keep their 
     );
   }
 });
+
+test("an external slot revision can be inspected without rewriting an earlier draft", async () => {
+  const library = new EqualizerLibrary({
+    list: async () => [preset],
+    edit: () => assert.fail("slot inspection must not save presets"),
+  });
+  await library.load();
+  const slot = "slot:fixture:1:1:2:saved";
+  const original = library.registerSlot(slot, {
+    name: "Reference",
+    bands: preset.bands,
+  });
+  library.select(original);
+  library.previewBand(original, 0, { gainDb: 6 });
+  library.finish(original);
+  const changed = structuredClone(preset.bands);
+  changed[0].gainDb = -2;
+  const external = library.registerSlot(slot, {
+    name: "Reference",
+    bands: changed,
+  });
+  assert.notEqual(external, original);
+  assert.equal(library.snapshot().selected, original);
+  assert.equal(library.get(original).draft[0].gainDb, 6);
+  assert.equal(library.get(external).draft[0].gainDb, -2);
+  assert.equal(
+    library.registerSlot(slot, { name: "Reference", bands: changed }),
+    external,
+  );
+  assert.notEqual(
+    library.registerSlot("slot:fixture:1:2:2:saved", {
+      name: "Reference",
+      bands: changed,
+    }),
+    external,
+  );
+});

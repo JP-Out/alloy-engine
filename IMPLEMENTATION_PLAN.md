@@ -61,3 +61,11 @@ A Etapa 05, integrada pelo PR #4, estabeleceu interface, simulação e observaç
 | 06.1 | Núcleo de cinco bandas, curva calculada, catálogo de fábrica, biblioteca SQLite, intercâmbio `.astroeq` e IPC local. |
 | 06.2 | Interface dos modos Básico e Avançado, edição, curva, histórico de edição e biblioteca com seleção de arquivo e confirmação. |
 | Incrementos posteriores | Leitura e comparação dos slots. Ativação, pré-escuta e gravação física em entregas separadas, conforme evidências e autorizações. |
+
+### Memória do ASTRO · incrementos 06.3 a 06.5
+
+| Incremento | Entrega preparada offline | Liberação física |
+| --- | --- | --- |
+| 06.3 | Leitura tipada de três slots, dois bancos e slot em uso pelo worker existente. Atualização sob demanda na visão Equalizador, com rascunhos locais separados da inspeção. | Somente ensaio GET autorizado em processo de validação. |
+| 06.4 | Relatórios tipados e lote volátil verificável por releitura, política de restauração e simulação de ativação, aplicação, gravação e ciclo de energia. | Escrita bloqueada no transporte. A gravação exige comprovar o escopo global de SAVE_VALUES. |
+| 06.5 | Validações offline, fluxos simulados e roteiro de bancada e interoperabilidade. | Cada operação requer autorização, evidência e decisão de liberação próprias. |

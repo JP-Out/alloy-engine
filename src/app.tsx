@@ -142,17 +142,23 @@ function AppContent({
     if (!systemInventory) return;
     function sync() {
       void setAstroActivity(
-        document.hidden || settingsOpen || onEqualizer
+        document.hidden || settingsOpen
           ? { kind: "hidden" }
           : onHome
             ? { kind: "home" }
             : astroId && astroGeneration !== undefined
-              ? {
-                  kind: "device",
-                  id: astroId,
-                  generation: astroGeneration,
-                  controls: onAstroControls,
-                }
+              ? onEqualizer
+                ? {
+                    kind: "equalizer",
+                    id: astroId,
+                    generation: astroGeneration,
+                  }
+                : {
+                    kind: "device",
+                    id: astroId,
+                    generation: astroGeneration,
+                    controls: onAstroControls,
+                  }
               : { kind: "hidden" },
       );
     }
@@ -370,6 +376,8 @@ function AppContent({
                   library={equalizer}
                   heading={heading}
                   demo={inventory.snapshot?.source === "simulation"}
+                  device={device}
+                  active={!settingsOpen}
                 />
               ) : device?.model === "astro_a50_gen4_pc_xbox" ? (
                 <AstroPage

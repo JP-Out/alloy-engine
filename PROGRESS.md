@@ -52,3 +52,16 @@ Comandos e resultados de validação em [README.md](README.md) e [TESTING.md](TE
 - O slot 02 é uma demonstração identificada e os demais aparecem indisponíveis. A interoperabilidade com o Command Center e os gates físicos permanecem pendentes. Capturas conservadas em diretório privado.
 - Revisão do PR #6: rascunhos pendentes exigem confirmação vinculada à revisão externa antes de substituir bandas. A escala de exibição expande durante o arraste, preservando a escala inicial do gesto. A ajuda distingue os pontos da resposta combinada.
 - Regressões e trajetos afetados verificados no Chromium e no WebKitGTK. Em XWayland, o fluxo GTK com perfil descartável passou por cancelamento, rejeição acima de 16 KiB, prévia cancelada sem gravação, confirmação, exportação e reimportação com cinco bandas e Q12 idênticos. A revisão teve 110 testes Rust e 24 frontend aprovados. A interoperabilidade com o Command Center continua pendente.
+
+## Etapa 06.3 · Leitura de memória
+
+- GET tipado dos três slots em dois bancos, com dupla leitura concordante e autorização do worker limitada à visão Equalizador. A inspeção mantém seleção e rascunho locais distintos do slot ativo. Falha ou mudança de contexto invalida a leitura, e o estado Vazio continua sem evidência física.
+
+## Etapa 06.4 · Operações preparadas
+
+- Ativação, aplicação volátil, gravação e ciclo de energia simulados com destino explícito. O lote tipado confirma os estados intermediários e o plano de reversão exige releitura coerente. O transporte real bloqueia SET e SAVE_VALUES. A gravação aguarda comprovação de que outras mudanças nativas não seriam persistidas.
+
+## Etapa 06.5 · Integração offline
+
+- WebKitGTK/Hyprland em perfil simulado descartável confirmou os bancos, gravação e ciclo, com biblioteca intacta. Capturas dos dois temas ficam privadas. Chromium verificou confirmação, cancelamento, teclado e largura de 800 e 1024 px. Em uma execução release nativa, a soma de PSS do processo e de dois filhos foi de 387,4 para 386,2 MiB. A sequência automatizada de aplicação, gravação e ciclo levou 222 ms, incluindo a automação. A amostra não caracteriza o consumo em sessão longa.
+- O roteiro de [TESTING.md](TESTING.md#etapa-06--gates-da-memória-astro) inclui sete gates, sonda GET e ensaio de interoperabilidade. Nenhum gate físico foi executado. O executor de escrita física permanece condicionado à bancada e à autorização específica.

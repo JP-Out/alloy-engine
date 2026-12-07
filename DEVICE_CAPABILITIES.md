@@ -289,3 +289,7 @@ A regra de ensaio foi validada, instalada temporariamente só para a interface 0
 ### Etapa 05.1 · ASTRO
 
 A bancada GET com fone ligado e a validação do leitor da Home completam a evidência da Etapa 05. A identificação por conexão permite leitura autorizada mesmo sem identidade persistente. A ACL não libera SET, alterações PipeWire ou captura por si só. O [quadro de capacidades da Etapa 05.1](ASTRO_A50.md#etapa-051--matriz-de-evidências) acompanha os gates e a liberação efetiva.
+
+### EQ · integração 06
+
+Leitura de memória disponível no caminho de validação por opt-in, pendente de rodada física dos três slots. Ativação, escrita volátil e gravação exercitadas em simulação, com permissão física negada no transporte. O salvamento global exige evidência do escopo de todas as mudanças nativas. A identificação de slot vazio continua sem evidência. [Gates](TESTING.md#etapa-06--gates-da-memória-astro)

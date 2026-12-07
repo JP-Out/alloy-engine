@@ -4,7 +4,7 @@ use std::{
     collections::BTreeSet,
     sync::{
         Arc, Condvar, Mutex,
-        mpsc::{Receiver, sync_channel},
+        mpsc::{Receiver, SyncSender, sync_channel},
     },
     thread::{self, JoinHandle},
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
@@ -14,6 +14,7 @@ use alloy_core::{
     Availability, ConnectionState, DeviceSnapshot, TransportAccess,
     astro::{
         AstroActivity, AstroOutcome,
+        equalizer::memory::{EqMemory, read_memory},
         protocol::Request,
         telemetry::{ReadSchedule, ReadScope, Telemetry, observe},
         transport::{Context, Gates, HidSession, NativeResult, NativeState},
@@ -36,6 +37,19 @@ struct Target {
     context: Context,
 }
 
+type MemoryResult = Result<EqMemory, Availability>;
+
+struct MemoryJob {
+    context: Context,
+    epoch: u64,
+    response: SyncSender<MemoryResult>,
+}
+
+fn equalizer_visible(activity: &AstroActivity, context: &Context) -> bool {
+    matches!(activity, AstroActivity::Equalizer { id, generation }
+        if id == &context.device && *generation == context.usb_generation)
+}
+
 #[derive(Default)]
 struct Input {
     targets: Vec<Target>,
@@ -45,6 +59,8 @@ struct Input {
     view_epoch: u64,
     jobs: Vec<Job>,
     active: Option<Active>,
+    memory_job: Option<MemoryJob>,
+    active_memory: Option<(Context, u64)>,
 }
 
 #[derive(Clone, Default)]
@@ -132,7 +148,17 @@ impl ReadTargets {
             .active
             .as_ref()
             .filter(|active| active.context == target.context);
+        let reading_memory = input
+            .active_memory
+            .as_ref()
+            .is_some_and(|(context, epoch)| {
+                context == &target.context
+                    && *epoch == input.view_epoch
+                    && equalizer_visible(&input.activity, context)
+            });
         match request {
+            Some(Request::Equalizer(report)) => reading_memory && !report.modifies(),
+            None | Some(Request::Status) if reading_memory => true,
             Some(request) if request.modifies() => active.is_some_and(|active| {
                 active.view_epoch == input.view_epoch
                     && a50_edit::visible(&input.activity, &target.context, active.change)
@@ -147,6 +173,9 @@ impl ReadTargets {
 impl Input {
     fn cancel_edits(&mut self) {
         self.view_epoch = self.view_epoch.wrapping_add(1);
+        if let Some(job) = self.memory_job.take() {
+            let _ = job.response.send(Err(Availability::TemporarilyUnavailable));
+        }
         for pending in self.jobs.drain(..) {
             let _ = pending.response.send(AstroOutcome::Rejected);
         }
@@ -174,6 +203,31 @@ impl Reader {
             gates,
         })
     }
+    pub(super) fn read_memory(&self, context: Context) -> Option<Receiver<MemoryResult>> {
+        if std::env::var("ALLOY_ASTRO_EQ_READ").as_deref() != Ok("validation") {
+            return None;
+        }
+        let (response, receiver) = sync_channel(1);
+        self.targets.modify(move |state| {
+            if state.stop
+                || state.memory_job.is_some()
+                || state.active_memory.is_some()
+                || !equalizer_visible(&state.activity, &context)
+                || !state.targets.iter().any(|target| target.context == context)
+            {
+                let _ = response.send(Err(Availability::TemporarilyUnavailable));
+                return false;
+            }
+            state.memory_job = Some(MemoryJob {
+                context,
+                epoch: state.view_epoch,
+                response,
+            });
+            true
+        });
+        Some(receiver)
+    }
+
     pub(super) fn submit(&self, edit: Edit) -> Option<Receiver<AstroOutcome>> {
         if !self.gates.permits_change(edit.change) {
             return None;
@@ -238,7 +292,7 @@ fn run(control: &ReadTargets, shared: &Mutex<Published>, gates: Gates) {
     // late untagged response. Retain these exclusions for the life of the worker.
     let mut retired_usb = BTreeSet::new();
     loop {
-        let (activity, targets, version, edit) = {
+        let (activity, targets, version, edit, memory) = {
             let mut input = state.lock().unwrap();
             if input.stop {
                 break;
@@ -248,11 +302,20 @@ fn run(control: &ReadTargets, shared: &Mutex<Published>, gates: Gates) {
             } else {
                 Some(input.jobs.remove(0))
             };
+            let memory = if edit.is_none() {
+                input.memory_job.take()
+            } else {
+                None
+            };
+            if let Some(job) = &memory {
+                input.active_memory = Some((job.context.clone(), job.epoch));
+            }
             (
                 input.activity.clone(),
                 input.targets.clone(),
                 input.version,
                 edit,
+                memory,
             )
         };
         sessions.retain(|(target, _)| targets.contains(target));
@@ -277,6 +340,65 @@ fn run(control: &ReadTargets, shared: &Mutex<Published>, gates: Gates) {
                     )
                 });
             let _ = job.response.send(outcome);
+            continue;
+        }
+        if let Some(job) = memory {
+            let result = sessions
+                .iter_mut()
+                .find(|(target, _)| target.context == job.context)
+                .ok_or(Availability::Disconnected)
+                .and_then(|(target, session)| {
+                    if retired_usb.contains(&target.usb_token) || retired_usb.len() >= 32 {
+                        return Err(Availability::CommunicationFailure);
+                    }
+                    session
+                        .connect(target, control, gates)
+                        .map_err(availability)?;
+                    let handle = session.handle.as_mut().expect("handle do A50");
+                    let mut request = |command| {
+                        handle.transact(
+                            &target.context,
+                            gates,
+                            command,
+                            Instant::now(),
+                            Instant::now,
+                        )
+                    };
+                    let result = read_memory(&mut request).and_then(|first| {
+                        let second = read_memory(&mut request)?;
+                        if first == second {
+                            Ok(second)
+                        } else {
+                            Err(OperationError::Stale)
+                        }
+                    });
+                    if let Err(error) = result {
+                        session.handle = None;
+                        if matches!(
+                            error,
+                            OperationError::Timeout
+                                | OperationError::Malformed
+                                | OperationError::Partial
+                                | OperationError::Disconnected
+                        ) {
+                            retired_usb.insert(target.usb_token.clone());
+                        }
+                    }
+                    result.map_err(availability)
+                });
+            let mut guard = state.lock().unwrap();
+            guard.active_memory = None;
+            let current = guard.view_epoch == job.epoch
+                && !guard.stop
+                && guard
+                    .targets
+                    .iter()
+                    .any(|target| target.context == job.context);
+            let _ = job.response.send(if current {
+                result
+            } else {
+                Err(Availability::Stale)
+            });
             continue;
         }
         let next = sessions
