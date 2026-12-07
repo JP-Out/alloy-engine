@@ -276,3 +276,146 @@ fn authorized_astro_eq_memory_read() {
         serde_json::to_string_pretty(&second).expect("JSON de bancada")
     );
 }
+
+#[test]
+#[ignore = "Gates EQ 3/4: alteração volátil real e reversível; exigem autorização específica"]
+fn authorized_astro_eq_reversible_trial() {
+    use std::cell::RefCell;
+
+    use alloy_core::astro::equalizer::{
+        EqBands,
+        memory::{EqMemoryIntent, EqReply, EqReport, read_memory, verify_volatile},
+    };
+    use alloy_core::operations::OperationError;
+
+    let mode = std::env::var("ALLOY_ASTRO_EQ_BENCH").expect("gate específico obrigatório");
+    let slot: u8 = std::env::var("ALLOY_ASTRO_EQ_SLOT")
+        .expect("destino autorizado obrigatório")
+        .parse()
+        .expect("destino 1 a 3");
+    assert!((1..=3).contains(&slot));
+    let gates = match mode.as_str() {
+        "approved-eq-activate" => Gates {
+            eq_activate_bench: true,
+            ..Gates::READ_ONLY
+        },
+        "approved-eq-gain" | "approved-eq-frequency" | "approved-eq-q12" | "approved-eq-name" => {
+            Gates {
+                eq_volatile_bench: true,
+                ..Gates::READ_ONLY
+            }
+        }
+        _ => panic!("gate EQ desconhecido"),
+    };
+
+    let gate = mode.clone();
+    let allowed_activation_slots = Arc::new(std::sync::atomic::AtomicU8::new(0));
+    let activation_scope = Arc::clone(&allowed_activation_slots);
+    let (context, session) = open(gates, move |request| match request {
+        None | Some(Request::Status) => true,
+        Some(Request::Equalizer(report)) if !report.modifies() => true,
+        Some(Request::Equalizer(EqReport::Activate(n))) if (1..=3).contains(&n) => {
+            gate == "approved-eq-activate"
+                && activation_scope.load(std::sync::atomic::Ordering::Acquire) & (1 << n) != 0
+        }
+        Some(Request::Equalizer(EqReport::SetGains(n, _))) => {
+            gate == "approved-eq-gain" && n == slot
+        }
+        Some(Request::Equalizer(EqReport::SetName(n, _))) => {
+            gate == "approved-eq-name" && n == slot
+        }
+        Some(Request::Equalizer(EqReport::SetBand(n, item))) => {
+            n == slot
+                && item.index == 3
+                && matches!(gate.as_str(), "approved-eq-frequency" | "approved-eq-q12")
+        }
+        _ => false,
+    });
+    let session = RefCell::new(session);
+    let query = |request| {
+        session
+            .borrow_mut()
+            .transact(&context, gates, request, Instant::now(), Instant::now)
+    };
+    let read = || read_memory(&mut |request| query(request));
+    let send = |report| match query(Request::Equalizer(report))? {
+        Reply::Equalizer(EqReply::Echo) => Ok(()),
+        _ => Err(OperationError::Malformed),
+    };
+    let original = read().expect("snapshot inicial completo");
+    assert_eq!(read().expect("segunda leitura"), original);
+    assert!(
+        original.slots.iter().all(|item| item.active == item.saved),
+        "EQ tem alterações voláteis anteriores; cancelar bancada"
+    );
+    let source = original.slots[usize::from(slot - 1)].active.clone();
+    let (change, restore) = if gates.eq_activate_bench {
+        assert_ne!(original.active_slot, slot, "escolher outro slot");
+        allowed_activation_slots.store(
+            (1 << original.active_slot) | (1 << slot),
+            std::sync::atomic::Ordering::Release,
+        );
+        (
+            EqMemoryIntent::Activate { slot },
+            EqMemoryIntent::Activate {
+                slot: original.active_slot,
+            },
+        )
+    } else {
+        assert_ne!(
+            original.active_slot, slot,
+            "escolher um destino fora de uso"
+        );
+        let mut value = source.clone();
+        let mut bands = *value.bands.as_array();
+        let item = &mut bands[2];
+        match mode.as_str() {
+            "approved-eq-gain" => item.gain_db += if item.gain_db == 7 { -1 } else { 1 },
+            "approved-eq-frequency" => {
+                item.frequency_hz = if item.frequency_hz == 15000 {
+                    14999
+                } else {
+                    item.frequency_hz + 1
+                };
+            }
+            "approved-eq-q12" => {
+                item.bandwidth_raw = if item.bandwidth_raw == 12288 {
+                    12287
+                } else {
+                    item.bandwidth_raw + 1
+                };
+            }
+            "approved-eq-name" => {
+                value.name = if source.name == "ALLOY TEST" {
+                    "ALLOY EQ"
+                } else {
+                    "ALLOY TEST"
+                }
+                .into();
+            }
+            _ => unreachable!(),
+        }
+        value.bands = EqBands::try_from(bands).expect("alteração dentro dos limites");
+        (
+            EqMemoryIntent::Apply {
+                slot,
+                values: value,
+            },
+            EqMemoryIntent::Apply {
+                slot,
+                values: source,
+            },
+        )
+    };
+    println!(
+        "Estado original verificado. Backup privado: {}",
+        serde_json::to_string(&original).expect("serializar snapshot")
+    );
+    let confirmed = verify_volatile(&original, &change, read, send)
+        .expect("alteração inconclusiva; interromper e inspecionar, sem repetir o SET");
+    assert_ne!(confirmed, original, "nenhuma alteração confirmada");
+    let restored = verify_volatile(&confirmed, &restore, read, send)
+        .expect("restauração inconclusiva; interromper e inspecionar, sem repetir o SET");
+    assert_eq!(restored, original, "releitura final divergiu do backup");
+    println!("Alteração volátil e restauração confirmadas nos dois bancos.");
+}

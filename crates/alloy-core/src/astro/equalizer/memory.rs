@@ -586,6 +586,29 @@ mod tests {
         );
     }
 
+    #[test]
+    fn bench_gates_are_independent_and_neither_can_save() {
+        let activate = Gates {
+            eq_activate_bench: true,
+            ..Gates::READ_ONLY
+        };
+        let volatile = Gates {
+            eq_volatile_bench: true,
+            ..Gates::READ_ONLY
+        };
+        for (gate, activation, writing) in [(activate, true, false), (volatile, false, true)] {
+            assert_eq!(
+                gate.allows(Request::Equalizer(EqReport::Activate(1))),
+                activation
+            );
+            assert_eq!(
+                gate.allows(Request::Equalizer(EqReport::SetGains(1, [0; 5]))),
+                writing
+            );
+            assert!(!gate.allows(Request::Equalizer(EqReport::Save)));
+        }
+    }
+
     fn memory_reader(memory: &EqMemory, request: Request) -> Reply {
         let get = |slot: u8| &memory.slots[usize::from(slot - 1)];
         Reply::Equalizer(match request {

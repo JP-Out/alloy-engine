@@ -39,6 +39,8 @@ pub struct Gates {
     pub sidetone: bool,
     pub noise_gate: bool,
     pub alerts: bool,
+    pub eq_activate_bench: bool,
+    pub eq_volatile_bench: bool,
 }
 
 impl Gates {
@@ -47,6 +49,8 @@ impl Gates {
         sidetone: false,
         noise_gate: false,
         alerts: false,
+        eq_activate_bench: false,
+        eq_volatile_bench: false,
     };
 
     pub fn allows(self, request: Request) -> bool {
@@ -54,7 +58,18 @@ impl Gates {
             Request::SetSidetone(_) => self.sidetone && self.read,
             Request::SetNoiseGate(_) => self.noise_gate && self.read,
             Request::SetAlerts(_) => self.alerts && self.read,
-            Request::Equalizer(report) => self.read && !report.modifies(),
+            Request::Equalizer(report) => {
+                use super::equalizer::memory::EqReport;
+                self.read
+                    && match report {
+                        EqReport::Save => false,
+                        EqReport::Activate(_) => self.eq_activate_bench,
+                        EqReport::SetGains(..) | EqReport::SetName(..) | EqReport::SetBand(..) => {
+                            self.eq_volatile_bench
+                        }
+                        _ => true,
+                    }
+            }
             _ => self.read,
         }
     }
