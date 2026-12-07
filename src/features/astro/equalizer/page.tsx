@@ -1,0 +1,624 @@
+import { Download, HardDrive, Plus, RotateCcw, Undo2, X } from "lucide-react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type RefObject,
+} from "react";
+import { Button } from "../../../components/ui/button";
+import type {
+  EqBands,
+  EqImportPreview,
+  EqPreset,
+} from "../../../lib/contracts";
+import { errorText, useText, type Text } from "../../../lib/i18n";
+import { SettingsDialog } from "../../settings/controls";
+import {
+  createEqPreset,
+  deleteEqPreset,
+  duplicateEqPreset,
+  exportEqPreset,
+  importAstroeq,
+  previewAstroeq,
+  renameEqPreset,
+} from "../equalizer-ipc";
+import { AdvancedEditor, BasicEditor } from "./editor";
+import { eqKey, sameBands, staleEq, type EqualizerLibrary } from "./model";
+import { PresetMenu, type PresetAction } from "./preset-menu";
+
+type Dialog =
+  | { kind: "new"; bands: EqBands }
+  | { kind: "rename" | "duplicate" | "delete"; preset: EqPreset }
+  | { kind: "restore" | "retry"; id: string }
+  | { kind: "switch"; id: string; next: string }
+  | { kind: "import"; preview: EqImportPreview | null };
+
+const dialogLabels = {
+  new: "Novo preset",
+  rename: "Renomear preset",
+  duplicate: "Duplicar preset",
+  delete: "Excluir preset",
+  restore: "Restaurar parâmetros do preset",
+  switch: "Edição do preset de fábrica",
+  import: "Importar preset",
+  retry: "Aplicar rascunho",
+} as const satisfies Record<Dialog["kind"], Text>;
+
+export function EqualizerPage({
+  library,
+  heading,
+  demo,
+}: {
+  library: EqualizerLibrary;
+  heading: RefObject<HTMLHeadingElement | null>;
+  demo: boolean;
+}) {
+  const t = useText();
+  const state = useSyncExternalStore(library.subscribe, library.snapshot);
+  const current = state.entries.find(
+    ({ preset }) => preset.id === state.selected,
+  );
+  const id = current?.preset.id;
+  const [dialog, setDialog] = useState<Dialog | null>(null);
+  const [name, setName] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<Text | null>(null);
+  const customList = useRef<HTMLDivElement>(null);
+  const addButton = useRef<HTMLButtonElement>(null);
+  const afterClose = useRef<string | null>(null);
+
+  useEffect(() => {
+    void library.load();
+  }, [library]);
+  useEffect(
+    () => () => {
+      if (id) library.cancelGesture(id);
+    },
+    [id, library, state.mode],
+  );
+
+  function open(next: Dialog) {
+    setFailure(null);
+    setName(
+      next.kind === "rename" || next.kind === "duplicate"
+        ? next.preset.name
+        : "",
+    );
+    setDialog(next);
+  }
+
+  function choose(next: string) {
+    if (
+      current?.preset.origin === "factory" &&
+      id &&
+      !sameBands(current.completed, current.baseline)
+    ) {
+      if (next !== id) open({ kind: "switch", id, next });
+    } else {
+      library.select(next);
+    }
+  }
+
+  async function loadFile() {
+    setBusy(true);
+    setFailure(null);
+    try {
+      const preview = await previewAstroeq();
+      if (preview) open({ kind: "import", preview });
+    } catch (reason) {
+      setFailure(errorText(reason));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function action(type: PresetAction, preset: EqPreset) {
+    if (type !== "export") {
+      open({ kind: type, preset });
+      return;
+    }
+    setBusy(true);
+    setFailure(null);
+    try {
+      await exportEqPreset(eqKey(preset));
+    } catch (reason) {
+      setFailure(errorText(reason));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function submit() {
+    if (!dialog || busy) return;
+    setBusy(true);
+    setFailure(null);
+    try {
+      switch (dialog.kind) {
+        case "new":
+          library.accept(
+            await createEqPreset({ name, bands: dialog.bands }),
+            true,
+          );
+          break;
+        case "duplicate":
+          library.accept(
+            await duplicateEqPreset({ preset: eqKey(dialog.preset), name }),
+            true,
+          );
+          break;
+        case "rename":
+          library.accept(
+            await renameEqPreset({ preset: eqKey(dialog.preset), name }),
+          );
+          break;
+        case "delete": {
+          await deleteEqPreset(eqKey(dialog.preset));
+          const other = state.entries.filter(
+            ({ preset }) => preset.origin === "custom",
+          );
+          const index = other.findIndex(
+            ({ preset }) => preset.id === dialog.preset.id,
+          );
+          afterClose.current =
+            (other[index + 1] ?? other[index - 1])?.preset.id ?? "";
+          library.remove(dialog.preset.id);
+          break;
+        }
+        case "restore":
+          library.restore(dialog.id);
+          break;
+        case "retry":
+          await library.retry(dialog.id);
+          break;
+        case "switch": {
+          const previous = library.get(dialog.id);
+          if (!previous) return;
+          library.accept(
+            await createEqPreset({ name, bands: previous.completed }),
+          );
+          library.discard(dialog.id);
+          library.select(dialog.next);
+          break;
+        }
+        case "import":
+          if (!dialog.preview) return;
+          library.accept(await importAstroeq(dialog.preview.text), true);
+          break;
+      }
+      setDialog(null);
+    } catch (reason) {
+      if ("preset" in dialog && staleEq(reason)) {
+        setFailure(
+          "O preset mudou. Feche a janela e recarregue o item antes de tentar novamente.",
+        );
+        void library.refresh(dialog.preset.id).catch(() => {});
+      } else {
+        setFailure(errorText(reason));
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  useEffect(() => {
+    if (dialog || afterClose.current === null) return;
+    const adjacent = afterClose.current;
+    afterClose.current = null;
+    const item = Array.from(
+      customList.current?.querySelectorAll<HTMLElement>("[data-eq-preset]") ??
+        [],
+    ).find((row) => row.dataset.eqPreset === adjacent);
+    (item?.querySelector("button") ?? addButton.current)?.focus();
+  }, [dialog]);
+
+  const named =
+    dialog && ["new", "rename", "duplicate", "switch"].includes(dialog.kind);
+  const editorProps = current && {
+    bands: current.draft,
+    band: state.band,
+    select: (band: number) => library.selectBand(band),
+    update: (
+      band: number,
+      patch: Partial<
+        Pick<EqBands[number], "gainDb" | "frequencyHz" | "bandwidthRaw">
+      >,
+    ) => library.previewBand(current.preset.id, band, patch),
+    finish: () => library.finish(current.preset.id),
+    cancel: () => library.cancelGesture(current.preset.id),
+  };
+  function group(origin: EqPreset["origin"]) {
+    return state.entries
+      .filter(
+        ({ preset }) => preset.origin === origin && preset.id !== "demo-slot-2",
+      )
+      .map(({ preset, saving, error }) => (
+        <div key={preset.id} data-eq-preset={preset.id}>
+          <PresetMenu
+            name={preset.name}
+            factory={origin === "factory"}
+            disabled={busy || saving}
+            selected={id === preset.id}
+            onSelect={() => choose(preset.id)}
+            onAction={(kind) => void action(kind, preset)}
+          />
+          {error && (
+            <div className="eq-save-problem" role="status">
+              <span>
+                {t(
+                  error === "conflict"
+                    ? "O preset mudou. Seu rascunho foi preservado."
+                    : "Falha ao salvar. Seu rascunho foi preservado.",
+                )}
+              </span>
+              <Button
+                type="button"
+                disabled={saving || busy}
+                onClick={() =>
+                  error === "conflict"
+                    ? open({ kind: "retry", id: preset.id })
+                    : void library.retry(preset.id)
+                }
+              >
+                {t(
+                  error === "conflict"
+                    ? "Aplicar rascunho"
+                    : "Tentar novamente",
+                )}
+              </Button>
+            </div>
+          )}
+        </div>
+      ));
+  }
+
+  return (
+    <div className="eq-page">
+      <header className="eq-heading">
+        <h1 ref={heading} tabIndex={-1} className="text-view font-semibold">
+          {t("Equalizador")}
+        </h1>
+        <p>ASTRO A50 Wireless · Gen 4</p>
+      </header>
+      <div className="eq-columns">
+        <section
+          className="eq-panel eq-editor"
+          aria-label={t("Editor do equalizador")}
+        >
+          <div className="eq-toolbar">
+            <h2
+              className="text-section font-semibold"
+              title={current?.preset.name}
+            >
+              {current?.preset.name ?? t("Equalizador")}
+            </h2>
+            <div className="eq-toolbar-actions">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="eq-tool"
+                title={t("Restaurar parâmetros do preset")}
+                aria-label={t("Restaurar parâmetros do preset")}
+                disabled={
+                  !current || sameBands(current.completed, current.baseline)
+                }
+                onClick={() => {
+                  if (!current) return;
+                  if (current.preset.origin === "custom")
+                    open({ kind: "restore", id: current.preset.id });
+                  else library.restore(current.preset.id);
+                }}
+              >
+                <RotateCcw size={18} aria-hidden />
+              </Button>
+              {current && current.history.length > 0 && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="eq-tool"
+                  aria-label={t("Desfazer")}
+                  title={t("Desfazer")}
+                  onClick={() => library.undo(current.preset.id)}
+                >
+                  <Undo2 size={16} aria-hidden />
+                </Button>
+              )}
+              <div
+                className="eq-modes"
+                role="group"
+                aria-label={t("Modo do equalizador")}
+              >
+                {(["basic", "advanced"] as const).map((mode) => (
+                  <button
+                    type="button"
+                    key={mode}
+                    aria-pressed={state.mode === mode}
+                    onClick={() => library.setMode(mode)}
+                  >
+                    {t(mode === "basic" ? "Básico" : "Avançado")}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+          {id &&
+            editorProps &&
+            (state.mode === "basic" ? (
+              <BasicEditor key={id} {...editorProps} />
+            ) : (
+              <AdvancedEditor key={id} {...editorProps} />
+            ))}
+          {state.loading && <p role="status">{t("Carregando presets…")}</p>}
+          {state.loadError && (
+            <div role="alert">
+              {t("Não foi possível carregar os presets.")}{" "}
+              <Button type="button" onClick={() => void library.load()}>
+                {t("Tentar novamente")}
+              </Button>
+            </div>
+          )}
+        </section>
+        <aside className="eq-panel eq-library" aria-label={t("Presets")}>
+          <div className="eq-toolbar">
+            <h2 className="text-section font-semibold">{t("Presets")}</h2>
+            <Button
+              type="button"
+              size="icon"
+              className="eq-tool eq-library-action"
+              disabled={busy}
+              title={t("Importar .astroeq")}
+              aria-label={t("Importar .astroeq")}
+              onClick={() => open({ kind: "import", preview: null })}
+            >
+              <Download size={18} />
+            </Button>
+          </div>
+          {failure && !dialog && (
+            <p role="alert" className="text-error">
+              {t(failure)}
+            </p>
+          )}
+          <div className="eq-library-group">
+            <h3 className="eq-caption">{t("De fábrica")}</h3>
+            <div className="eq-preset-list">{group("factory")}</div>
+          </div>
+          <div className="eq-library-group">
+            <div className="eq-toolbar">
+              <h3 className="eq-caption">{t("Meus presets")}</h3>
+              <Button
+                ref={addButton}
+                type="button"
+                size="icon"
+                className="eq-tool eq-library-action"
+                disabled={!current || busy}
+                title={t("Novo preset")}
+                aria-label={t("Novo preset")}
+                onClick={() => {
+                  if (current) open({ kind: "new", bands: current.completed });
+                }}
+              >
+                <Plus size={18} />
+              </Button>
+            </div>
+            <div ref={customList} className="eq-preset-list eq-custom-list">
+              {group("custom")}
+            </div>
+          </div>
+        </aside>
+      </div>
+      <section className="eq-panel eq-memory">
+        <div className="eq-toolbar">
+          <h2 className="text-heading-2 font-semibold">
+            {t("Memória do headset")}
+            {demo && <small> · {t("Simulação")}</small>}
+          </h2>
+          <Button
+            type="button"
+            disabled
+            title={t("Gravação física indisponível nesta etapa.")}
+          >
+            <HardDrive size={16} />
+            {t("Gravar no headset")}
+          </Button>
+        </div>
+        <div className="eq-slot-list">
+          {[1, 2, 3].map((slot) => {
+            const reference = demo && slot === 2;
+            return (
+              <button
+                type="button"
+                key={slot}
+                className="eq-slot"
+                disabled={!reference || state.loading || !state.entries.length}
+                aria-pressed={
+                  reference && id === "demo-slot-2" ? true : undefined
+                }
+                onClick={() => {
+                  library.addDemoSlot();
+                  choose("demo-slot-2");
+                }}
+              >
+                <strong>{String(slot).padStart(2, "0")}</strong>
+                <span>{reference ? "REFERENCE+" : t("Não disponível")}</span>
+                {reference && (
+                  <span
+                    className="eq-active-slot"
+                    role="img"
+                    aria-label={t("Slot ativo simulado")}
+                  />
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </section>
+      {dialog && (
+        <SettingsDialog
+          label={dialogLabels[dialog.kind]}
+          className="eq-dialog"
+          busy={busy}
+          onClose={() => setDialog(null)}
+        >
+          <form
+            className="eq-dialog-form"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void submit();
+            }}
+          >
+            {dialog.kind !== "delete" && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="eq-dismiss"
+                aria-label={t("Fechar")}
+                disabled={busy}
+                onClick={() => setDialog(null)}
+              >
+                <X size={18} aria-hidden />
+              </Button>
+            )}
+            {named && (
+              <label>
+                {t("Nome do preset")}
+                <input
+                  autoFocus
+                  className="settings-association-select"
+                  value={name}
+                  maxLength={4096}
+                  disabled={busy}
+                  onChange={(event) => setName(event.currentTarget.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" && event.nativeEvent.isComposing)
+                      event.preventDefault();
+                  }}
+                />
+              </label>
+            )}
+            {dialog.kind === "delete" && (
+              <p>
+                {t("Deseja excluir")} ‘{dialog.preset.name}’?
+              </p>
+            )}
+            {dialog.kind === "restore" && (
+              <p>
+                {t(
+                  "Restaurar as bandas do snapshot carregado ao iniciar a edição?",
+                )}
+              </p>
+            )}
+            {dialog.kind === "retry" && (
+              <p>
+                {t("Aplicar o rascunho sobre a revisão atual da biblioteca?")}
+              </p>
+            )}
+            {dialog.kind === "switch" && (
+              <p>
+                {t(
+                  "Salve uma cópia, guarde o rascunho nesta sessão ou descarte a edição.",
+                )}
+              </p>
+            )}
+            {dialog.kind === "import" && (
+              <p className="eq-import-format">
+                <Download size={18} aria-hidden />
+                {dialog.preview?.draft.name ?? t("Preset do ASTRO (.astroeq)")}
+              </p>
+            )}
+            {dialog.kind === "import" && dialog.preview && (
+              <div className="eq-import-preview">
+                <p>
+                  {t(
+                    "Estrutura compatível. A origem Gen 4 e a interoperabilidade com o Command Center ainda não foram confirmadas.",
+                  )}
+                </p>
+                <ul>
+                  {dialog.preview.draft.bands.map((band) => (
+                    <li key={band.index}>
+                      {t("Banda")} {band.index} · {band.frequencyHz} Hz ·{" "}
+                      {band.gainDb} dB
+                      {band.kind === "peaking" &&
+                        ` · ${(band.bandwidthRaw / 4096).toFixed(2)}`}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {failure && (
+              <p role="alert" className="text-error">
+                {t(failure)}
+              </p>
+            )}
+            <div className="settings-dialog-actions">
+              {dialog.kind === "switch" && (
+                <>
+                  <Button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => {
+                      library.select(dialog.next);
+                      setDialog(null);
+                    }}
+                  >
+                    {t("Guardar rascunho")}
+                  </Button>
+                  <Button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => {
+                      library.discard(dialog.id);
+                      library.select(dialog.next);
+                      setDialog(null);
+                    }}
+                  >
+                    {t("Descartar")}
+                  </Button>
+                </>
+              )}
+              <Button
+                type="button"
+                disabled={busy}
+                onClick={() => setDialog(null)}
+              >
+                {t("Cancelar")}
+              </Button>
+              {dialog.kind === "import" && !dialog.preview ? (
+                <Button
+                  type="button"
+                  className="eq-primary"
+                  disabled={busy}
+                  onClick={() => void loadFile()}
+                >
+                  {t("Selecionar arquivo")}
+                </Button>
+              ) : (
+                <Button
+                  type="submit"
+                  className={
+                    dialog.kind === "delete" ? "eq-destructive" : "eq-primary"
+                  }
+                  disabled={busy || (Boolean(named) && !name.trim())}
+                >
+                  {t(
+                    dialog.kind === "delete"
+                      ? "Excluir"
+                      : dialog.kind === "switch"
+                        ? "Salvar cópia"
+                        : dialog.kind === "new"
+                          ? "Criar preset"
+                          : dialog.kind === "import"
+                            ? "Importar"
+                            : "Confirmar",
+                  )}
+                </Button>
+              )}
+            </div>
+          </form>
+        </SettingsDialog>
+      )}
+    </div>
+  );
+}

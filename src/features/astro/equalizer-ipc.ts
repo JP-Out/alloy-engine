@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
+  EqImportPreview,
   EqPreset,
   EqPresetDraft,
   EqPresetEdit,
@@ -26,14 +27,14 @@ export const duplicateEqPreset = (request: EqPresetNamedAction) =>
 export const deleteEqPreset = (request: EqPresetKey) =>
   invoke<void>("delete_eq_preset", { request });
 
-export const previewAstroeq = (text: string) =>
-  invoke<EqPresetDraft>("preview_astroeq", { text });
+export const previewAstroeq = () =>
+  invoke<EqImportPreview | null>("preview_astroeq");
 
 export const importAstroeq = (text: string) =>
   invoke<EqPreset>("import_astroeq", { text });
 
 export const exportEqPreset = (request: EqPresetKey) =>
-  invoke<string>("export_eq_preset", { request });
+  invoke<boolean>("export_eq_preset", { request });
 
 export const calculateEqResponse = (request: EqResponseRequest) =>
   invoke<EqResponsePoint[]>("calculate_eq_response", { request });

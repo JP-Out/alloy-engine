@@ -3,7 +3,7 @@ use std::fmt::Write;
 use super::{EqBand, EqBands, EqPresetDraft, Q12_SCALE};
 use crate::{CommandError, ErrorCode};
 
-const MAX_BYTES: usize = 16 * 1024;
+pub const ASTROEQ_MAX_BYTES: usize = 16 * 1024;
 
 enum Section {
     General,
@@ -11,7 +11,7 @@ enum Section {
 }
 
 pub fn parse_astroeq(text: &str) -> Result<EqPresetDraft, CommandError> {
-    if text.len() > MAX_BYTES {
+    if text.len() > ASTROEQ_MAX_BYTES {
         return Err(ErrorCode::InvalidValue.into());
     }
     parse(text).ok_or_else(|| ErrorCode::InvalidValue.into())

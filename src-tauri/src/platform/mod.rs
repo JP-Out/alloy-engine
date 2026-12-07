@@ -178,9 +178,24 @@ pub async fn choose_json(
     filename: Option<&'static str>,
     english: bool,
 ) -> Result<Option<std::path::PathBuf>, CommandError> {
+    choose_file(window, filename, english, FileKind::Json).await
+}
+
+#[derive(Clone, Copy)]
+pub enum FileKind {
+    Json,
+    AstroEq,
+}
+
+pub async fn choose_file(
+    window: WebviewWindow,
+    filename: Option<&'static str>,
+    english: bool,
+    kind: FileKind,
+) -> Result<Option<std::path::PathBuf>, CommandError> {
     #[cfg(not(target_os = "linux"))]
     {
-        let _ = (window, filename, english);
+        let _ = (window, filename, english, kind);
         Err(ErrorCode::PlatformUnavailable.into())
     }
     #[cfg(target_os = "linux")]
@@ -190,7 +205,8 @@ pub async fn choose_json(
         window
             .run_on_main_thread(move || {
                 gtk::glib::MainContext::default().spawn_local(async move {
-                    let _ = sender.try_send(linux::choose_json(&target, filename, english).await);
+                    let _ =
+                        sender.try_send(linux::choose_file(&target, filename, english, kind).await);
                 });
             })
             .map_err(|_| ErrorCode::PlatformUnavailable)?;

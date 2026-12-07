@@ -3,7 +3,7 @@
 mod exchange;
 mod response;
 
-pub use exchange::{export_astroeq, parse_astroeq};
+pub use exchange::{ASTROEQ_MAX_BYTES, export_astroeq, parse_astroeq};
 pub use response::{EqResponsePoint, calculate_response};
 
 use crate::{CommandError, settings::validated_name};
@@ -110,6 +110,13 @@ impl EqPresetDraft {
             bands: self.bands,
         })
     }
+}
+
+#[derive(Clone, Debug, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct EqImportPreview {
+    pub text: String,
+    pub draft: EqPresetDraft,
 }
 
 #[derive(Clone, Debug, Deserialize, TS)]

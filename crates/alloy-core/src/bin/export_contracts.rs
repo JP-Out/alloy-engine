@@ -60,6 +60,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         EqPresetOrigin::decl(&config),
         EqPreset::decl(&config),
         EqPresetDraft::decl(&config),
+        EqImportPreview::decl(&config),
         EqPresetKey::decl(&config),
         EqPresetEdit::decl(&config),
         EqPresetNamedAction::decl(&config),

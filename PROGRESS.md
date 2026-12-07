@@ -44,3 +44,9 @@ Comandos e resultados de validação em [README.md](README.md) e [TESTING.md](TE
 - Base integrada pelo PR #5. Núcleo de cinco bandas com Q12 exato, cinco presets de fábrica, resposta visual calculada, biblioteca SQLite na migração 004 e IPC local para edição e intercâmbio `.astroeq`.
 - Validação local: 109 testes Rust e 17 frontend passaram, com 10 ensaios opt-in ignorados. Formatação, Clippy, contratos, ESLint, TypeScript e builds frontend/Tauri release passaram.
 - Pendentes nos próximos incrementos: interface e fluxo de arquivos, validação do intercâmbio no Command Center Gen 4 e integração de slots com gates próprios. A curva usa a hipótese de visualização, sem medição do DSP.
+
+## Etapa 06.2 · Interface do Equalizador
+
+- Destino contextual ASTRO com modos Básico e Avançado, rascunho compartilhado pela sessão, histórico, restauração e curva calculada com consolidação de IPC. A biblioteca usa salvamento após o gesto, revisão otimista e recuperação explícita de conflitos. O seletor GTK valida o arquivo antes da prévia.
+- Validado em Chromium isolado e WebKitGTK real com inventário simulado. Os dois modos e temas foram capturados em 1440 × 900, 1024 × 768 e 800 × 600. Os 110 testes Rust e 21 frontend passaram, com 10 ensaios opt-in ignorados. Formatação, Clippy, contratos, lint, TypeScript e builds frontend/Tauri release passaram.
+- O slot 02 é uma demonstração identificada e os demais aparecem indisponíveis. A interoperabilidade com o Command Center e os gates físicos permanecem pendentes. Capturas conservadas em diretório privado.

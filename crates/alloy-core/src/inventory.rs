@@ -20,7 +20,7 @@ impl DeviceModel {
         use DevicePage::*;
         matches!(
             (self, page),
-            (Self::AstroA50Gen4PcXbox, Controls | Settings)
+            (Self::AstroA50Gen4PcXbox, Controls | Equalizer | Settings)
                 | (Self::RedragonVataProAbnt2, Lighting | Settings)
         )
     }

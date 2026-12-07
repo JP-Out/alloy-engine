@@ -8,6 +8,9 @@ import {
   useSyncExternalStore,
 } from "react";
 import { Header } from "./components/header";
+import { EqualizerPage } from "./features/astro/equalizer/page";
+import { EqualizerLibrary } from "./features/astro/equalizer/model";
+import { listEqPresets, editEqPreset } from "./features/astro/equalizer-ipc";
 import { AstroPage } from "./features/astro/page";
 import { setAstroActivity } from "./features/astro/client";
 import { Home } from "./features/home/home";
@@ -81,6 +84,9 @@ function AppContent({
   locale: "pt-BR" | "en";
 }) {
   const t = useText();
+  const [equalizer] = useState(
+    () => new EqualizerLibrary({ list: listEqPresets, edit: editEqPreset }),
+  );
   const [routeOverride, setRoute] = useState<Route | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [routeError, setRouteError] = useState<Text | null>(null);
@@ -131,11 +137,12 @@ function AppContent({
   const systemInventory = inventory.snapshot?.source === "system";
   const onHome = route.kind === "home";
   const onAstroControls = route.kind === "device" && route.view === "controls";
+  const onEqualizer = route.kind === "device" && route.view === "equalizer";
   useEffect(() => {
     if (!systemInventory) return;
     function sync() {
       void setAstroActivity(
-        document.hidden || settingsOpen
+        document.hidden || settingsOpen || onEqualizer
           ? { kind: "hidden" }
           : onHome
             ? { kind: "home" }
@@ -161,6 +168,7 @@ function AppContent({
     astroGeneration,
     onHome,
     onAstroControls,
+    onEqualizer,
     settingsOpen,
     systemInventory,
   ]);
@@ -357,7 +365,13 @@ function AppContent({
                   : "device-scroll"
               }
             >
-              {device?.model === "astro_a50_gen4_pc_xbox" ? (
+              {route.view === "equalizer" ? (
+                <EqualizerPage
+                  library={equalizer}
+                  heading={heading}
+                  demo={inventory.snapshot?.source === "simulation"}
+                />
+              ) : device?.model === "astro_a50_gen4_pc_xbox" ? (
                 <AstroPage
                   key={`${device.id}:${device.generation}`}
                   device={device}

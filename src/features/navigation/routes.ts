@@ -7,7 +7,7 @@ import type {
 
 type KnownModel = Exclude<DeviceModel, "unknown">;
 
-export type DeviceView = "controls" | "lighting" | "settings";
+export type DeviceView = Extract<SessionRoute, { kind: "device" }>["view"];
 
 export type Route =
   | { kind: "home" }
@@ -28,6 +28,7 @@ export const primaryDeviceView = {
 
 export const deviceViewLabels = {
   controls: "Controles",
+  equalizer: "Equalizador",
   lighting: "Iluminação",
   settings: "Configurações do dispositivo",
 } as const;
@@ -48,7 +49,9 @@ export function deviceRoute(
 export function allowsView(model: DeviceModel, view: DeviceView) {
   return (
     model !== "unknown" &&
-    (view === "settings" || view === primaryDeviceView[model])
+    (view === "settings" ||
+      view === primaryDeviceView[model] ||
+      (model === "astro_a50_gen4_pc_xbox" && view === "equalizer"))
   );
 }
 

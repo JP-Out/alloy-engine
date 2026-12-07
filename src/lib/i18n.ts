@@ -1,6 +1,66 @@
 import { createContext, useContext } from "react";
 
 const english = {
+  "Selecionar arquivo": "Select file",
+  "Criar preset": "Create preset",
+  "Preset do ASTRO (.astroeq)": "ASTRO preset (.astroeq)",
+  Banda: "Band",
+  Ganho: "Gain",
+  Frequência: "Frequency",
+  "Largura de banda": "Bandwidth",
+  "Modelo visual dos filtros, sem medição do DSP.":
+    "Visual filter model without DSP measurements.",
+  "Resposta calculada": "Calculated response",
+  "Não foi possível calcular a curva.": "Could not calculate the response.",
+  "Valor fora da faixa ou do incremento.": "Value outside the range or step.",
+  "Novo preset": "New preset",
+  "Renomear preset": "Rename preset",
+  "Duplicar preset": "Duplicate preset",
+  "Excluir preset": "Delete preset",
+  "Restaurar parâmetros do preset": "Restore preset settings",
+  "Edição do preset de fábrica": "Factory preset edits",
+  "Importar preset": "Import preset",
+  "Aplicar rascunho": "Apply draft",
+  "O preset mudou. Feche a janela e recarregue o item antes de tentar novamente.":
+    "The preset changed. Close this dialog and try again.",
+  "O preset mudou. Seu rascunho foi preservado.":
+    "The preset changed. Your draft was kept.",
+  "Falha ao salvar. Seu rascunho foi preservado.":
+    "Could not save. Your draft was kept.",
+  "Editor do equalizador": "Equalizer editor",
+  Desfazer: "Undo",
+  "Modo do equalizador": "Equalizer mode",
+  Básico: "Basic",
+  Avançado: "Advanced",
+  "Carregando presets…": "Loading presets…",
+  "Não foi possível carregar os presets.": "Could not load presets.",
+  Presets: "Presets",
+  "Importar .astroeq": "Import .astroeq",
+  "De fábrica": "Factory",
+  "Meus presets": "My presets",
+  "Memória do headset": "Headset memory",
+  Simulação: "Simulation",
+  "Gravação física indisponível nesta etapa.":
+    "Writing to the headset is unavailable at this stage.",
+  "Gravar no headset": "Write to headset",
+  "Slot ativo simulado": "Simulated active slot",
+  "Nome do preset": "Preset name",
+  "Deseja excluir": "Delete",
+  "Restaurar as bandas do snapshot carregado ao iniciar a edição?":
+    "Restore the bands loaded at the start of editing?",
+  "Aplicar o rascunho sobre a revisão atual da biblioteca?":
+    "Apply the draft over the current library revision?",
+  "Salve uma cópia, guarde o rascunho nesta sessão ou descarte a edição.":
+    "Save a copy, keep the draft for this session, or discard the edits.",
+  "Estrutura compatível. A origem Gen 4 e a interoperabilidade com o Command Center ainda não foram confirmadas.":
+    "Compatible file structure. Gen 4 origin and Command Center interoperability are unconfirmed.",
+  "Guardar rascunho": "Keep draft",
+  Descartar: "Discard",
+  "Salvar cópia": "Save a copy",
+  "Opções do preset": "Preset options",
+  Renomear: "Rename",
+  Duplicar: "Duplicate",
+  Excluir: "Delete",
   Configurações: "Settings",
   Geral: "General",
   Aparência: "Appearance",

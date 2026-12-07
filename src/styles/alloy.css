@@ -2,6 +2,7 @@
 @import "../features/home/home.css";
 @import "../features/settings/settings.css";
 @import "../features/astro/astro.css";
+@import "../features/astro/equalizer/equalizer.css";
 
 :root {
   color-scheme: dark;
