@@ -292,4 +292,4 @@ A bancada GET com fone ligado e a validação do leitor da Home completam a evid
 
 ### EQ · integração 06
 
-Leitura de memória disponível no caminho de validação por opt-in, pendente de rodada física dos três slots. Ativação, escrita volátil e gravação exercitadas em simulação, com permissão física negada no transporte. O salvamento global exige evidência do escopo de todas as mudanças nativas. A identificação de slot vazio continua sem evidência. [Gates](TESTING.md#etapa-06--gates-da-memória-astro)
+Leitura de memória disponível no caminho de validação por opt-in, pendente de rodada física dos três slots. A tela distingue a última leitura confirmada do estado em tempo real. Erros de associação de resposta, incluindo perda de identidade após transmissão, bloqueiam a conexão observada também para telemetria e ajustes nativos. Ativação, escrita volátil e gravação exercitadas em simulação, com permissão física negada no transporte. O salvamento global exige evidência do escopo de todas as mudanças nativas. A identificação de slot vazio continua sem evidência. [Gates](TESTING.md#etapa-06--gates-da-memória-astro)

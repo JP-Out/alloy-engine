@@ -348,21 +348,24 @@ fn run(control: &ReadTargets, shared: &Mutex<Published>, gates: Gates) {
                 .find(|(target, _)| target.context == job.context)
                 .ok_or(Availability::Disconnected)
                 .and_then(|(target, session)| {
-                    if retired_usb.contains(&target.usb_token) || retired_usb.len() >= 32 {
+                    if usb_quarantined(&retired_usb, &target.usb_token) {
                         return Err(Availability::CommunicationFailure);
                     }
                     session
                         .connect(target, control, gates)
                         .map_err(availability)?;
                     let handle = session.handle.as_mut().expect("handle do A50");
+                    let mut transport_changed = false;
                     let mut request = |command| {
-                        handle.transact(
+                        let result = handle.transact(
                             &target.context,
                             gates,
                             command,
                             Instant::now(),
                             Instant::now,
-                        )
+                        );
+                        transport_changed |= matches!(result, Err(OperationError::Stale));
+                        result
                     };
                     let result = read_memory(&mut request).and_then(|first| {
                         let second = read_memory(&mut request)?;
@@ -374,17 +377,12 @@ fn run(control: &ReadTargets, shared: &Mutex<Published>, gates: Gates) {
                     });
                     if let Err(error) = result {
                         session.handle = None;
-                        if matches!(
-                            error,
-                            OperationError::Timeout
-                                | OperationError::Malformed
-                                | OperationError::Partial
-                                | OperationError::Disconnected
-                        ) {
-                            retired_usb.insert(target.usb_token.clone());
-                        }
+                        quarantine_after_exchange(&mut retired_usb, &target.usb_token, error);
                     }
-                    result.map_err(availability)
+                    result.map_err(|error| match error {
+                        OperationError::Stale if !transport_changed => Availability::Stale,
+                        other => availability(other),
+                    })
                 });
             let mut guard = state.lock().unwrap();
             guard.active_memory = None;
@@ -397,7 +395,7 @@ fn run(control: &ReadTargets, shared: &Mutex<Published>, gates: Gates) {
             let _ = job.response.send(if current {
                 result
             } else {
-                Err(Availability::Stale)
+                Err(Availability::InconclusiveIdentity)
             });
             continue;
         }
@@ -451,7 +449,7 @@ impl ReadSession {
         retired_usb: &mut BTreeSet<String>,
     ) -> Option<Instant> {
         let now = Instant::now();
-        if retired_usb.contains(&target.usb_token) || retired_usb.len() >= 32 {
+        if usb_quarantined(retired_usb, &target.usb_token) {
             self.handle = None;
             self.telemetry.invalidate();
             self.publish(target, shared, Availability::CommunicationFailure, now);
@@ -546,7 +544,7 @@ impl ReadSession {
                 self.handle = None;
                 // The exchange may already have transmitted a request. Only a new
                 // witnessed USB incarnation can recover an ambiguous session.
-                retired_usb.insert(target.usb_token.clone());
+                quarantine_after_exchange(retired_usb, &target.usb_token, error);
                 self.publish(target, shared, availability(error), now);
                 None
             }
@@ -609,7 +607,7 @@ fn apply_edit(
     retired_usb: &mut BTreeSet<String>,
     job: &Job,
 ) -> AstroOutcome {
-    if retired_usb.contains(&target.usb_token) || !gates.permits_change(job.edit.change) {
+    if usb_quarantined(retired_usb, &target.usb_token) || !gates.permits_change(job.edit.change) {
         return AstroOutcome::Rejected;
     }
     {
@@ -678,7 +676,7 @@ fn apply_edit(
                 }
                 OperationError::Stale => AstroOutcome::Conflict,
                 _ => {
-                    retired_usb.insert(target.usb_token.clone());
+                    quarantine_after_exchange(retired_usb, &target.usb_token, error);
                     AstroOutcome::Unknown
                 }
             };
@@ -696,6 +694,23 @@ fn apply_edit(
     outcome
 }
 
+fn usb_quarantined(retired: &BTreeSet<String>, usb_token: &str) -> bool {
+    retired.contains(usb_token) || retired.len() >= 32
+}
+
+fn quarantine_after_exchange(
+    retired: &mut BTreeSet<String>,
+    usb_token: &str,
+    error: OperationError,
+) {
+    if !matches!(
+        error,
+        OperationError::NotAuthorized | OperationError::PermissionDenied | OperationError::Stale
+    ) {
+        retired.insert(usb_token.to_owned());
+    }
+}
+
 fn availability(error: OperationError) -> Availability {
     match error {
         OperationError::PermissionDenied => Availability::PermissionDenied,
@@ -704,5 +719,28 @@ fn availability(error: OperationError) -> Availability {
             Availability::TemporarilyUnavailable
         }
         _ => Availability::CommunicationFailure,
+    }
+}
+
+#[cfg(test)]
+mod quarantine_tests {
+    use super::*;
+
+    #[test]
+    fn ambiguous_eq_read_retires_usb_for_both_reads_and_edits() {
+        let mut retired = BTreeSet::new();
+        for error in [
+            OperationError::Partial,
+            OperationError::Timeout,
+            OperationError::Malformed,
+        ] {
+            assert!(!usb_quarantined(&retired, "original"));
+            quarantine_after_exchange(&mut retired, "original", error);
+            assert!(usb_quarantined(&retired, "original"));
+            assert!(!usb_quarantined(&retired, "replacement"));
+            retired.clear();
+        }
+        quarantine_after_exchange(&mut retired, "original", OperationError::Stale);
+        assert!(!usb_quarantined(&retired, "original"));
     }
 }

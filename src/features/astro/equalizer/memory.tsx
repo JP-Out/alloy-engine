@@ -31,12 +31,16 @@ export function SlotMemory({
 }) {
   const t = useText();
   const [state, setState] = useState<EqMemorySnapshot | null>(null);
+  const [lastConfirmed, setLastConfirmed] = useState<{
+    snapshot: EqMemorySnapshot;
+    at: Date;
+  } | null>(null);
   const [busy, setBusy] = useState(false);
   const [destination, setDestination] = useState(2);
   const [bank, setBank] = useState<"active" | "saved">("saved");
   const [intent, setIntent] = useState<EqMemoryIntent | null>(null);
   const [error, setError] = useState<Text | null>(null);
-  const memory = state?.memory;
+  const memory = demo ? state?.memory : lastConfirmed?.snapshot.memory;
   const prefix = `slot:${device?.id}:${device?.generation}:${device?.hidGeneration}:`;
   const [slotText, bankKey] = selected?.startsWith(prefix)
     ? selected.slice(prefix.length).split(":")
@@ -55,7 +59,9 @@ export function SlotMemory({
     setBusy(true);
     setError(null);
     try {
-      setState(await readEqMemory(device.id, device.generation));
+      const next = await readEqMemory(device.id, device.generation);
+      setState(next);
+      if (next.memory) setLastConfirmed({ snapshot: next, at: new Date() });
     } catch (reason) {
       setState(null);
       setError(errorText(reason));
@@ -158,7 +164,11 @@ export function SlotMemory({
             >
               <strong>{String(slot).padStart(2, "0")}</strong>
               <span>
-                {values ? values.name || t("Sem nome") : t("Não disponível")}
+                {values
+                  ? values.name.trim()
+                    ? values.name
+                    : t("Sem nome")
+                  : t("Não disponível")}
               </span>
               {banks &&
                 (banks.active.name !== banks.saved.name ||
@@ -169,19 +179,42 @@ export function SlotMemory({
                 <span
                   className="eq-active-slot"
                   role="img"
-                  aria-label={t(demo ? "Slot ativo simulado" : "Slot em uso")}
+                  aria-label={t(
+                    demo
+                      ? "Slot ativo simulado"
+                      : "Slot em uso na última leitura",
+                  )}
                 />
               )}
             </button>
           );
         })}
       </div>
-      {state && !memory && (
+      {!demo && lastConfirmed && (
+        <p className="eq-caption">
+          {t("Última leitura confirmada")} ·{" "}
+          <time dateTime={lastConfirmed.at.toISOString()}>
+            {lastConfirmed.at.toLocaleTimeString(document.documentElement.lang)}
+          </time>
+          {" · "}
+          {t("O slot em uso pode ter mudado.")}
+        </p>
+      )}
+      {!demo && !lastConfirmed && selected?.startsWith("slot:") && (
+        <p className="eq-caption">
+          {t(
+            "Rascunho de uma leitura anterior. Confirme a memória para comparar.",
+          )}
+        </p>
+      )}
+      {state && !state.memory && (
         <p role="status">
           {t(
             state.availability === "permission_denied"
               ? "Acesso HID negado."
-              : "Leitura da memória indisponível.",
+              : state.availability === "stale"
+                ? "A memória mudou durante a leitura. Atualize para comparar."
+                : "Leitura da memória indisponível.",
           )}
         </p>
       )}

@@ -123,7 +123,10 @@ impl EqReport {
                     .position(|byte| *byte == 0)
                     .unwrap_or(data.len());
                 let bytes = &data[..end];
-                if end > 11 || !bytes.iter().all(|byte| (32..=126).contains(byte)) {
+                if end > 11
+                    || !bytes.iter().all(|byte| (32..=126).contains(byte))
+                    || data[end..].iter().any(|&byte| byte != 0)
+                {
                     return Err(malformed);
                 }
                 let mut name = [0; 11];
@@ -221,7 +224,7 @@ pub fn read_memory(
                 return Err(OperationError::Malformed);
             };
             let name = String::from_utf8(bytes.to_vec()).map_err(|_| OperationError::Malformed)?;
-            names.push(name.trim_end_matches('\0').trim_end().to_owned());
+            names.push(name.trim_end_matches('\0').to_owned());
         }
         let EqReply::Gains(active, saved) = eq(query, EqReport::Gains(slot))? else {
             return Err(OperationError::Malformed);
@@ -319,7 +322,7 @@ pub fn plan_volatile(
             let active = &memory.slots[usize::from(*n - 1)].active;
             let mut ops = Vec::new();
             if values.name != active.name {
-                let bytes = values.name.trim_end().as_bytes();
+                let bytes = values.name.as_bytes();
                 if bytes.len() > 11 || !bytes.iter().all(|byte| (32..=126).contains(byte)) {
                     return Err(OperationError::Invalid);
                 }
@@ -422,7 +425,8 @@ impl EqSimulation {
                     Request::Equalizer(report).encode()?;
                     update_volatile(&mut work.borrow_mut(), report)
                 };
-                next = verify_volatile(&self.memory, &intent, observe, transmit)?;
+                next = verify_volatile(&self.memory, &intent, observe, transmit)
+                    .map_err(|failure| failure.cause())?;
             }
         }
         if next != self.memory {
@@ -451,7 +455,6 @@ fn update_volatile(memory: &mut EqMemory, report: EqReport) -> Result<(), Operat
             active.name = std::str::from_utf8(&name)
                 .map_err(|_| OperationError::Invalid)?
                 .trim_end_matches('\0')
-                .trim_end()
                 .to_owned();
         }
         EqReport::SetGains(_, gains) => {
@@ -470,29 +473,69 @@ fn update_volatile(memory: &mut EqMemory, report: EqReport) -> Result<(), Operat
     Ok(())
 }
 
-/// Verify each intermediate state. Callers supply connection/epoch checks for
-/// every read and transmission. No operation is retried on uncertain results.
+#[derive(Debug, PartialEq, Eq)]
+pub enum VolatileFailure {
+    BeforeWrite(OperationError),
+    Interrupted {
+        cause: OperationError,
+        last_confirmed: Box<EqMemory>,
+        confirmed_writes: usize,
+        pending_write: bool,
+    },
+}
+
+impl VolatileFailure {
+    pub fn cause(&self) -> OperationError {
+        match self {
+            Self::BeforeWrite(error) | Self::Interrupted { cause: error, .. } => *error,
+        }
+    }
+}
+
+/// Verify each intermediate state. No operation is retried on uncertain results.
 pub fn verify_volatile(
     expected: &EqMemory,
     intent: &EqMemoryIntent,
     mut observe: impl FnMut() -> Result<EqMemory, OperationError>,
     mut transmit: impl FnMut(EqReport) -> Result<(), OperationError>,
-) -> Result<EqMemory, OperationError> {
-    let mut confirmed = observe()?;
+) -> Result<EqMemory, VolatileFailure> {
+    let mut confirmed = observe().map_err(VolatileFailure::BeforeWrite)?;
     if &confirmed != expected {
-        return Err(OperationError::Stale);
+        return Err(VolatileFailure::BeforeWrite(OperationError::Stale));
     }
-    for report in plan_volatile(&confirmed, intent)? {
+    let reports = plan_volatile(&confirmed, intent).map_err(VolatileFailure::BeforeWrite)?;
+    for (confirmed_writes, report) in reports.into_iter().enumerate() {
+        let failure = |cause, pending_write: bool| {
+            if confirmed_writes == 0 && !pending_write {
+                return VolatileFailure::BeforeWrite(cause);
+            }
+            VolatileFailure::Interrupted {
+                cause,
+                last_confirmed: Box::new(confirmed.clone()),
+                confirmed_writes,
+                pending_write,
+            }
+        };
         let mut desired = confirmed.clone();
-        update_volatile(&mut desired, report)?;
-        if observe()? != confirmed {
-            return Err(OperationError::Stale);
+        update_volatile(&mut desired, report).map_err(|error| failure(error, false))?;
+        if observe().map_err(|error| failure(error, false))? != confirmed {
+            return Err(failure(OperationError::Stale, false));
         }
-        transmit(report).map_err(|_| OperationError::Partial)?;
-        confirmed = observe().map_err(|_| OperationError::Partial)?;
-        if confirmed != desired {
-            return Err(OperationError::Partial);
+        transmit(report).map_err(|error| {
+            // The adapter only returns these three after a proven pre-send rejection.
+            let pending = !matches!(
+                error,
+                OperationError::NotAuthorized
+                    | OperationError::PermissionDenied
+                    | OperationError::Stale
+            );
+            failure(error, pending)
+        })?;
+        let readback = observe().map_err(|error| failure(error, true))?;
+        if readback != desired {
+            return Err(failure(OperationError::Partial, true));
         }
+        confirmed = readback;
     }
     Ok(confirmed)
 }
@@ -733,7 +776,12 @@ mod tests {
                     Err(OperationError::Timeout)
                 }
             ),
-            Err(OperationError::Partial)
+            Err(VolatileFailure::Interrupted {
+                cause: OperationError::Timeout,
+                last_confirmed: Box::new(baseline.clone()),
+                confirmed_writes: 0,
+                pending_write: true,
+            })
         );
         assert_eq!(writes, 1);
 
@@ -752,7 +800,69 @@ mod tests {
                 },
                 |_| panic!("write after external edit")
             ),
-            Err(OperationError::Stale)
+            Err(VolatileFailure::BeforeWrite(OperationError::Stale))
+        );
+    }
+
+    #[test]
+    fn physical_names_keep_ascii_spaces_and_reject_unknown_padding() {
+        let request = EqReport::Name(2, Bank::Active);
+        let mut snapshot = demo_memory();
+        snapshot.slots[1].active.name = "TEST ".to_owned();
+        let values = read_memory(&mut |request| Ok(memory_reader(&snapshot, request))).unwrap();
+        assert_eq!(values.slots[1].active.name, "TEST ");
+        let observed = request.decode(&[0x6e, 2, b'T', b' ', 0, 0]).unwrap();
+        let EqReply::Name(bytes) = observed else {
+            unreachable!()
+        };
+        let write = Request::Equalizer(EqReport::SetName(2, bytes))
+            .encode()
+            .unwrap();
+        assert_eq!(&write[3..8], &[2, 3, b'T', b' ', 0]);
+        assert!(request.decode(&[0x6e, 2, b'T', 0, 7]).is_err());
+    }
+
+    #[test]
+    fn interruption_before_second_write_preserves_own_confirmed_snapshot() {
+        let backup = demo_memory();
+        let mut draft = backup.slots[0].active.clone();
+        draft.name = "TRIAL ".into();
+        let mut bands = *draft.bands.as_array();
+        bands[1].gain_db = 3;
+        draft.bands = EqBands::try_from(bands).unwrap();
+        let intent = EqMemoryIntent::Apply {
+            slot: 1,
+            values: draft,
+        };
+        let own = std::cell::RefCell::new(backup.clone());
+        let mut reads = 0;
+        let mut writes = 0;
+        let failure = verify_volatile(
+            &backup,
+            &intent,
+            || {
+                reads += 1;
+                if reads == 4 {
+                    return Err(OperationError::PermissionDenied);
+                }
+                Ok(own.borrow().clone())
+            },
+            |report| {
+                writes += 1;
+                update_volatile(&mut own.borrow_mut(), report)
+            },
+        )
+        .unwrap_err();
+        assert_eq!(writes, 1);
+        assert_eq!(own.borrow().slots[0].active.name, "TRIAL ");
+        assert_eq!(
+            failure,
+            VolatileFailure::Interrupted {
+                cause: OperationError::PermissionDenied,
+                last_confirmed: Box::new(own.into_inner()),
+                confirmed_writes: 1,
+                pending_write: false,
+            }
         );
     }
 

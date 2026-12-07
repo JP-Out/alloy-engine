@@ -1,6 +1,13 @@
 import { createContext, useContext } from "react";
 
 const english = {
+  "Slot em uso na última leitura": "Slot in use at last read",
+  "Última leitura confirmada": "Last confirmed read",
+  "O slot em uso pode ter mudado.": "The active slot may have changed.",
+  "Rascunho de uma leitura anterior. Confirme a memória para comparar.":
+    "Draft from an earlier read. Read memory again to compare.",
+  "A memória mudou durante a leitura. Atualize para comparar.":
+    "Memory changed during the read. Refresh to compare.",
   "Use até 11 caracteres ASCII imprimíveis.":
     "Use up to 11 printable ASCII characters.",
   "Ler memória": "Read memory",

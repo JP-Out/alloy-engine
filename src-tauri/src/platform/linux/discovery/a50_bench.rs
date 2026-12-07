@@ -251,6 +251,13 @@ fn settings(read: &mut impl FnMut(Request) -> Reply) -> [NativeState; 3] {
     ]
 }
 
+fn eq_backup_query(request: Request) -> bool {
+    matches!(
+        request,
+        Request::Status | Request::Sidetone | Request::NoiseGate | Request::AlertVolume(_)
+    ) || matches!(request, Request::Equalizer(report) if !report.modifies())
+}
+
 #[test]
 #[ignore = "Gate EQ 2: somente GETs na unidade física; exige autorização específica"]
 fn authorized_astro_eq_memory_read() {
@@ -261,16 +268,20 @@ fn authorized_astro_eq_memory_read() {
         Ok("approved-eq-get-only")
     );
     let gates = Gates::READ_ONLY;
-    let (context, mut session) = open(gates, |request| {
-        request.is_none_or(|operation| {
-            matches!(operation, Request::Status | Request::Equalizer(_)) && !operation.modifies()
-        })
-    });
+    let (context, mut session) = open(gates, |request| request.is_none_or(eq_backup_query));
     let mut query =
         |request| session.transact(&context, gates, request, Instant::now(), Instant::now);
     let first = read_memory(&mut query).expect("primeira leitura EQ completa");
+    let native = settings(&mut |request| query(request).expect("leitura nativa do backup"));
     let second = read_memory(&mut query).expect("segunda leitura EQ completa");
     assert_eq!(first, second, "memória alterada durante o ensaio");
+    assert_eq!(
+        settings(&mut |request| query(request).expect("confirmação do backup nativo")),
+        native,
+        "ajuste nativo alterado durante o ensaio"
+    );
+    println!("Ajustes nativos ativos e salvos confirmados: {native:?}");
+    println!("Memória EQ (JSON):");
     println!(
         "{}",
         serde_json::to_string_pretty(&second).expect("JSON de bancada")
@@ -312,8 +323,8 @@ fn authorized_astro_eq_reversible_trial() {
     let allowed_activation_slots = Arc::new(std::sync::atomic::AtomicU8::new(0));
     let activation_scope = Arc::clone(&allowed_activation_slots);
     let (context, session) = open(gates, move |request| match request {
-        None | Some(Request::Status) => true,
-        Some(Request::Equalizer(report)) if !report.modifies() => true,
+        None => true,
+        Some(request) if eq_backup_query(request) => true,
         Some(Request::Equalizer(EqReport::Activate(n))) if (1..=3).contains(&n) => {
             gate == "approved-eq-activate"
                 && activation_scope.load(std::sync::atomic::Ordering::Acquire) & (1 << n) != 0
@@ -343,7 +354,16 @@ fn authorized_astro_eq_reversible_trial() {
         _ => Err(OperationError::Malformed),
     };
     let original = read().expect("snapshot inicial completo");
+    let monitor_native = || {
+        settings(&mut |request| query(request).expect("leitura nativa para proteção do ensaio EQ"))
+    };
+    let native = monitor_native();
     assert_eq!(read().expect("segunda leitura"), original);
+    assert_eq!(
+        monitor_native(),
+        native,
+        "ajustes nativos mudaram antes do ensaio"
+    );
     assert!(
         original.slots.iter().all(|item| item.active == item.saved),
         "EQ tem alterações voláteis anteriores; cancelar bancada"
@@ -411,11 +431,28 @@ fn authorized_astro_eq_reversible_trial() {
         "Estado original verificado. Backup privado: {}",
         serde_json::to_string(&original).expect("serializar snapshot")
     );
+    println!("Ajustes nativos ativos e salvos antes do ensaio: {native:?}");
+    <std::io::Stdout as std::io::Write>::flush(&mut std::io::stdout())
+        .expect("backup privado deve ser registrado antes de modificar");
     let confirmed = verify_volatile(&original, &change, read, send)
         .expect("alteração inconclusiva; interromper e inspecionar, sem repetir o SET");
     assert_ne!(confirmed, original, "nenhuma alteração confirmada");
+    println!(
+        "Último estado próprio confirmado: {}",
+        serde_json::to_string(&confirmed).expect("serializar confirmação")
+    );
+    assert_eq!(
+        monitor_native(),
+        native,
+        "ajustes nativos mudaram após o envio; interromper"
+    );
     let restored = verify_volatile(&confirmed, &restore, read, send)
         .expect("restauração inconclusiva; interromper e inspecionar, sem repetir o SET");
     assert_eq!(restored, original, "releitura final divergiu do backup");
+    assert_eq!(
+        monitor_native(),
+        native,
+        "ajustes nativos finais divergiram do backup"
+    );
     println!("Alteração volátil e restauração confirmadas nos dois bancos.");
 }
