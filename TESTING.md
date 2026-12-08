@@ -375,3 +375,5 @@ Para isolar o formato sem repetir a leitura completa, a sonda abaixo exige outra
 ALLOY_ASTRO_EQ_BENCH=approved-eq-name-frame ALLOY_ASTRO_EQ_REJECTED_NAME_FILE=/diretorio/privado/relatorio-rejeitado.bin \
   cargo test --locked -p alloy-engine authorized_astro_eq_slot_one_name_frame -- --ignored --nocapture
 ```
+
+A captura autorizada da consulta isolada confirmou o eco correto e o nome ASCII terminado em NUL, seguido de quatro bytes não nulos no corpo declarado de 52 bytes. A regra foi removida e a ACL original conferida. A regressão `extended_name_reply_preserves_opaque_bytes_in_each_bank_without_allowing_rename` usa bytes sintéticos com a mesma estrutura. A leitura conserva o payload integral na comparação e na sonda de backup, enquanto o IPC recebe apenas o texto. A restauração exata dos bytes adicionais por SET é desconhecida. Qualquer tentativa de renomear um slot com essa extensão em algum banco é rejeitada. Validar novamente a leitura integral em nova conexão autorizada.

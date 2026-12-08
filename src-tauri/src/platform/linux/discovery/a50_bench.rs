@@ -13,7 +13,7 @@ use std::{
 use alloy_core::{
     astro::{
         HeadsetState, NoiseGate,
-        equalizer::memory::EqReport,
+        equalizer::memory::{EqMemory, EqReport},
         protocol::{Bank, REPORT_SIZE, Reply, Request},
         transport::{
             Context, Gates, HidSession, NativeChange, NativeResult, NativeState, ReportIo,
@@ -316,6 +316,19 @@ impl ReportIo for EqGetTrace {
     }
 }
 
+fn print_private_name_payloads(memory: &EqMemory) {
+    for (index, slot) in memory.slots.iter().enumerate() {
+        for bank in [Bank::Active, Bank::Saved] {
+            if let Some(payload) = slot.unverified_name_payload(bank) {
+                println!(
+                    "Backup privado do nome físico: slot {}, banco {bank:?}, payload {payload:02x?}",
+                    index + 1
+                );
+            }
+        }
+    }
+}
+
 #[test]
 #[ignore = "Gate EQ 2: somente GETs na unidade física; exige autorização específica"]
 fn authorized_astro_eq_memory_read() {
@@ -356,6 +369,7 @@ fn authorized_astro_eq_memory_read() {
         "ajuste nativo alterado durante o ensaio"
     );
     println!("Ajustes nativos ativos e salvos confirmados: {native:?}");
+    print_private_name_payloads(&second);
     println!("Memória EQ (JSON):");
     println!(
         "{}",
@@ -555,6 +569,7 @@ fn authorized_astro_eq_reversible_trial() {
         "Estado original verificado. Backup privado: {}",
         serde_json::to_string(&original).expect("serializar snapshot")
     );
+    print_private_name_payloads(&original);
     println!("Ajustes nativos ativos e salvos antes do ensaio: {native:?}");
     <std::io::Stdout as std::io::Write>::flush(&mut std::io::stdout())
         .expect("backup privado deve ser registrado antes de modificar");
@@ -565,6 +580,7 @@ fn authorized_astro_eq_reversible_trial() {
         "Último estado próprio confirmado: {}",
         serde_json::to_string(&confirmed).expect("serializar confirmação")
     );
+    print_private_name_payloads(&confirmed);
     assert_eq!(
         monitor_native(),
         native,

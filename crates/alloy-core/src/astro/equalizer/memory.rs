@@ -27,7 +27,10 @@ pub enum EqReport {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum EqReply {
     Slot(u8),
-    Name([u8; 11]),
+    Name {
+        text: [u8; 11],
+        unverified_payload: Option<[u8; EXTENDED_NAME_PAYLOAD]>,
+    },
     Gains([i8; 5], [i8; 5]),
     Band {
         widths: [u16; 2],
@@ -35,6 +38,9 @@ pub enum EqReply {
     },
     Echo,
 }
+
+// Observed in a 52-byte GET body after the command and slot echoes.
+const EXTENDED_NAME_PAYLOAD: usize = 50;
 
 fn slot(value: u8) -> bool {
     (1..=3).contains(&value)
@@ -123,15 +129,22 @@ impl EqReport {
                     .position(|byte| *byte == 0)
                     .unwrap_or(data.len());
                 let bytes = &data[..end];
-                if end > 11
-                    || !bytes.iter().all(|byte| (32..=126).contains(byte))
-                    || data[end..].iter().any(|&byte| byte != 0)
-                {
+                if end > 11 || !bytes.iter().all(|byte| (32..=126).contains(byte)) {
                     return Err(malformed);
                 }
-                let mut name = [0; 11];
-                name[..end].copy_from_slice(bytes);
-                Ok(EqReply::Name(name))
+                let unverified_payload = if data[end..].iter().any(|&byte| byte != 0) {
+                    // Keep the complete payload for comparisons and recovery.
+                    // SET_NAME has no established way to restore these bytes.
+                    Some(data.try_into().map_err(|_| malformed)?)
+                } else {
+                    None
+                };
+                let mut text = [0; 11];
+                text[..end].copy_from_slice(bytes);
+                Ok(EqReply::Name {
+                    text,
+                    unverified_payload,
+                })
             }
             (Self::Gains(slot), [0x69, n, data @ ..]) if *n == slot && data.len() == 10 => {
                 if !data.iter().all(|byte| (5..=19).contains(byte)) {
@@ -182,6 +195,19 @@ pub struct EqSlotValues {
 pub struct EqSlotBanks {
     pub active: EqSlotValues,
     pub saved: EqSlotValues,
+    #[serde(skip)]
+    #[ts(skip)]
+    unverified_name_payloads: [Option<[u8; EXTENDED_NAME_PAYLOAD]>; 2],
+}
+
+impl EqSlotBanks {
+    /// Used by the private bench backup. Raw name payloads are excluded from IPC.
+    pub fn unverified_name_payload(&self, bank: Bank) -> Option<&[u8]> {
+        let index = usize::from(bank == Bank::Saved);
+        self.unverified_name_payloads[index]
+            .as_ref()
+            .map(<[_; EXTENDED_NAME_PAYLOAD]>::as_slice)
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
@@ -219,11 +245,17 @@ pub fn read_memory(
     let mut slots = Vec::with_capacity(3);
     for slot in 1..=3 {
         let mut names = Vec::with_capacity(2);
-        for bank in [Bank::Active, Bank::Saved] {
-            let EqReply::Name(bytes) = eq(query, EqReport::Name(slot, bank))? else {
+        let mut unverified_name_payloads = [None; 2];
+        for (index, bank) in [Bank::Active, Bank::Saved].into_iter().enumerate() {
+            let EqReply::Name {
+                text,
+                unverified_payload,
+            } = eq(query, EqReport::Name(slot, bank))?
+            else {
                 return Err(OperationError::Malformed);
             };
-            let name = String::from_utf8(bytes.to_vec()).map_err(|_| OperationError::Malformed)?;
+            unverified_name_payloads[index] = unverified_payload;
+            let name = String::from_utf8(text.to_vec()).map_err(|_| OperationError::Malformed)?;
             names.push(name.trim_end_matches('\0').to_owned());
         }
         let EqReply::Gains(active, saved) = eq(query, EqReport::Gains(slot))? else {
@@ -260,6 +292,7 @@ pub fn read_memory(
         slots.push(EqSlotBanks {
             active: make(active_name, a)?,
             saved: make(saved_name, b)?,
+            unverified_name_payloads,
         });
     }
     powered(query)?;
@@ -298,6 +331,7 @@ pub fn demo_memory() -> EqMemory {
         EqSlotBanks {
             active: active.clone(),
             saved: active,
+            unverified_name_payloads: [None; 2],
         }
     };
     EqMemory {
@@ -319,9 +353,13 @@ pub fn plan_volatile(
             }
         }
         EqMemoryIntent::Apply { slot: n, values } if slot(*n) => {
-            let active = &memory.slots[usize::from(*n - 1)].active;
+            let slot = &memory.slots[usize::from(*n - 1)];
+            let active = &slot.active;
             let mut ops = Vec::new();
             if values.name != active.name {
+                if slot.unverified_name_payloads.iter().any(Option::is_some) {
+                    return Err(OperationError::NotAuthorized);
+                }
                 let bytes = values.name.as_bytes();
                 if bytes.len() > 11 || !bytes.iter().all(|byte| (32..=126).contains(byte)) {
                     return Err(OperationError::Invalid);
@@ -665,7 +703,11 @@ mod tests {
                 };
                 let mut bytes = [0; 11];
                 bytes[..value.name.len()].copy_from_slice(value.name.as_bytes());
-                EqReply::Name(bytes)
+                EqReply::Name {
+                    text: bytes,
+                    unverified_payload: memory.slots[usize::from(slot - 1)]
+                        .unverified_name_payloads[usize::from(bank == Bank::Saved)],
+                }
             }
             Request::Equalizer(EqReport::Gains(slot)) => EqReply::Gains(
                 get(slot).active.bands.as_array().map(|b| b.gain_db),
@@ -812,7 +854,11 @@ mod tests {
         let values = read_memory(&mut |request| Ok(memory_reader(&snapshot, request))).unwrap();
         assert_eq!(values.slots[1].active.name, "TEST ");
         let observed = request.decode(&[0x6e, 2, b'T', b' ', 0, 0]).unwrap();
-        let EqReply::Name(bytes) = observed else {
+        let EqReply::Name {
+            text: bytes,
+            unverified_payload: None,
+        } = observed
+        else {
             unreachable!()
         };
         let write = Request::Equalizer(EqReport::SetName(2, bytes))
@@ -820,6 +866,72 @@ mod tests {
             .unwrap();
         assert_eq!(&write[3..8], &[2, 3, b'T', b' ', 0]);
         assert!(request.decode(&[0x6e, 2, b'T', 0, 7]).is_err());
+    }
+
+    #[test]
+    fn extended_name_reply_preserves_opaque_bytes_in_each_bank_without_allowing_rename() {
+        let baseline = demo_memory();
+        let mut simulated_reply = [0; 52];
+        simulated_reply[..2].copy_from_slice(&[0x6e, 1]);
+        simulated_reply[2..13].copy_from_slice(b"TRIAL \0 XYZ");
+        let sample = read_memory(&mut |request| {
+            if request == Request::Equalizer(EqReport::Name(1, Bank::Active)) {
+                return EqReport::Name(1, Bank::Active)
+                    .decode(&simulated_reply)
+                    .map(Reply::Equalizer);
+            }
+            Ok(memory_reader(&baseline, request))
+        })
+        .unwrap();
+        let banks = &sample.slots[0];
+        assert_eq!(banks.active.name, "TRIAL ");
+        assert_eq!(
+            banks.unverified_name_payload(Bank::Active),
+            Some(&simulated_reply[2..])
+        );
+        assert_eq!(banks.unverified_name_payload(Bank::Saved), None);
+        assert!(
+            EqReport::Name(2, Bank::Active)
+                .decode(&simulated_reply)
+                .is_err()
+        );
+        let mut renamed = banks.active.clone();
+        renamed.name = "RENAMED".into();
+        assert_eq!(
+            plan_volatile(
+                &sample,
+                &EqMemoryIntent::Apply {
+                    slot: 1,
+                    values: renamed
+                }
+            ),
+            Err(OperationError::NotAuthorized)
+        );
+        assert!(
+            plan_volatile(
+                &sample,
+                &EqMemoryIntent::Apply {
+                    slot: 1,
+                    values: banks.active.clone()
+                }
+            )
+            .unwrap()
+            .is_empty()
+        );
+        assert!(
+            serde_json::to_string(banks)
+                .unwrap()
+                .find("unverified")
+                .is_none()
+        );
+        let mut changed = sample.clone();
+        changed.slots[0].unverified_name_payloads[0]
+            .as_mut()
+            .unwrap()[9] ^= 1;
+        assert_ne!(
+            sample, changed,
+            "a comparação integral não pode perder bytes"
+        );
     }
 
     #[test]
