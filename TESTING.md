@@ -358,3 +358,10 @@ ALLOY_ASTRO_EQ_BENCH=approved-eq-activate ALLOY_ASTRO_EQ_SLOT=3 \
 ```
 
 A regressão de perda de continuidade após um GET ambíguo é `ambiguous_eq_read_retires_usb_for_both_reads_and_edits`. A preservação dos nomes e o diagnóstico de lote interrompido são cobertos por `physical_names_keep_ascii_spaces_and_reject_unknown_padding` e `interruption_before_second_write_preserves_own_confirmed_snapshot`.
+
+
+### Primeira bancada dos Gates 1 e 2
+
+A interface de configuração 06 correspondeu ao descritor esperado. A regra temporária concedeu a ACL somente para o ensaio. A sonda GET em `7957c3d` encerrou na primeira leitura completa com `Malformed`. O erro agregado não identificou qual consulta ou campo foi rejeitado. A leitura no aplicativo e o backup dos três slots ficaram pendentes. O ensaio enviou somente GETs e parou sem repetir.
+
+Após a remoção da regra, a tag ativa `uaccess` desapareceu, mas o nó reteve a ACL. A restauração explícita do backup de permissões devolveu a ACL original byte a byte. O acesso voltou a ser negado e a regra ficou ausente. A sonda agora registra a última consulta GET e, quando o decodificador rejeita uma resposta, identifica o ID do relatório, o status e o comprimento declarado. O registro de falha não imprime o payload. Uma nova rodada exige nova conexão USB testemunhada e autorização própria.

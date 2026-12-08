@@ -10,10 +10,13 @@ use std::{
 use alloy_core::{
     astro::{
         NoiseGate,
-        protocol::{Bank, Reply, Request},
-        transport::{Context, Gates, HidSession, NativeChange, NativeResult, NativeState},
+        protocol::{Bank, REPORT_SIZE, Reply, Request},
+        transport::{
+            Context, Gates, HidSession, NativeChange, NativeResult, NativeState, ReportIo,
+        },
     },
     inventory::Supervisor,
+    operations::OperationError,
 };
 
 use super::{a50_hid::HidRaw, sysfs::Scanner};
@@ -22,6 +25,14 @@ fn open(
     gates: Gates,
     authorized: impl Fn(Option<Request>) -> bool + Send + 'static,
 ) -> (Context, HidSession<HidRaw>) {
+    let (context, transport) = open_transport(gates, authorized);
+    (context.clone(), HidSession::new(context, transport))
+}
+
+fn open_transport(
+    gates: Gates,
+    authorized: impl Fn(Option<Request>) -> bool + Send + 'static,
+) -> (Context, HidRaw) {
     assert_ne!(rustix::process::geteuid().as_raw(), 0);
     let mut scanner = Scanner::default();
     let scan = scanner.enumerate().expect("metadados USB indisponíveis");
@@ -62,7 +73,7 @@ fn open(
         authorized,
     )
     .expect("abertura recusada");
-    (context.clone(), HidSession::new(context, transport))
+    (context, transport)
 }
 
 #[test]
@@ -258,6 +269,37 @@ fn eq_backup_query(request: Request) -> bool {
     ) || matches!(request, Request::Equalizer(report) if !report.modifies())
 }
 
+// Only the opt-in GET sonda uses this wrapper. It records rejected framing
+// without dumping names, preset parameters or raw reports.
+struct EqGetTrace(HidRaw);
+
+impl ReportIo for EqGetTrace {
+    fn exchange(
+        &mut self,
+        context: &Context,
+        request: Request,
+        deadline: Instant,
+    ) -> Result<[u8; REPORT_SIZE], OperationError> {
+        let reply = self
+            .0
+            .exchange(context, request, deadline)
+            .inspect_err(|error| {
+                eprintln!("GET {request:?}: erro antes do decode: {error:?}");
+            })?;
+        if request.decode(&reply).is_err() {
+            eprintln!(
+                "GET {request:?}: cabeçalho rejeitado ou payload inválido (id=0x{:02x}, status=0x{:02x}, comprimento={})",
+                reply[0], reply[1], reply[2]
+            );
+        }
+        Ok(reply)
+    }
+
+    fn close(&mut self) {
+        self.0.close();
+    }
+}
+
 #[test]
 #[ignore = "Gate EQ 2: somente GETs na unidade física; exige autorização específica"]
 fn authorized_astro_eq_memory_read() {
@@ -268,9 +310,20 @@ fn authorized_astro_eq_memory_read() {
         Ok("approved-eq-get-only")
     );
     let gates = Gates::READ_ONLY;
-    let (context, mut session) = open(gates, |request| request.is_none_or(eq_backup_query));
-    let mut query =
-        |request| session.transact(&context, gates, request, Instant::now(), Instant::now);
+    let (context, transport) = open_transport(gates, |request| request.is_none_or(eq_backup_query));
+    let mut session = HidSession::new(context.clone(), EqGetTrace(transport));
+    let mut query = |request| {
+        let reply = session.transact(&context, gates, request, Instant::now(), Instant::now);
+        eprintln!(
+            "GET {request:?}: {}",
+            if reply.is_ok() {
+                "aceito"
+            } else {
+                "interrompido"
+            }
+        );
+        reply
+    };
     let first = read_memory(&mut query).expect("primeira leitura EQ completa");
     let native = settings(&mut |request| query(request).expect("leitura nativa do backup"));
     let second = read_memory(&mut query).expect("segunda leitura EQ completa");
@@ -297,8 +350,6 @@ fn authorized_astro_eq_reversible_trial() {
         EqBands,
         memory::{EqMemoryIntent, EqReply, EqReport, read_memory, verify_volatile},
     };
-    use alloy_core::operations::OperationError;
-
     let mode = std::env::var("ALLOY_ASTRO_EQ_BENCH").expect("gate específico obrigatório");
     let slot: u8 = std::env::var("ALLOY_ASTRO_EQ_SLOT")
         .expect("destino autorizado obrigatório")
