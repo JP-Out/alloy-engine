@@ -13,7 +13,7 @@ use std::{
 use alloy_core::{
     astro::{
         HeadsetState, NoiseGate,
-        equalizer::memory::{EqMemory, EqReport},
+        equalizer::memory::{EqMemory, EqReport, EqSlotBanks},
         protocol::{Bank, REPORT_SIZE, Reply, Request},
         transport::{
             Context, Gates, HidSession, NativeChange, NativeResult, NativeState, ReportIo,
@@ -443,6 +443,12 @@ fn authorized_astro_eq_reversible_trial() {
         .parse()
         .expect("destino 1 a 3");
     assert!((1..=3).contains(&slot));
+    let expected_slot: u8 = std::env::var("ALLOY_ASTRO_EQ_ORIGINAL_SLOT")
+        .expect("slot em uso autorizado obrigatório")
+        .parse()
+        .expect("slot em uso de 1 a 3");
+    assert!((1..=3).contains(&expected_slot));
+    assert_ne!(slot, expected_slot);
     let gates = match mode.as_str() {
         "approved-eq-activate" => Gates {
             eq_activate_bench: true,
@@ -492,6 +498,10 @@ fn authorized_astro_eq_reversible_trial() {
         _ => Err(OperationError::Malformed),
     };
     let original = read().expect("snapshot inicial completo");
+    assert_eq!(
+        original.active_slot, expected_slot,
+        "slot em uso difere do autorizado"
+    );
     let monitor_native = || {
         settings(&mut |request| query(request).expect("leitura nativa para proteção do ensaio EQ"))
     };
@@ -503,7 +513,7 @@ fn authorized_astro_eq_reversible_trial() {
         "ajustes nativos mudaram antes do ensaio"
     );
     assert!(
-        original.slots.iter().all(|item| item.active == item.saved),
+        original.slots.iter().all(EqSlotBanks::active_matches_saved),
         "EQ tem alterações voláteis anteriores; cancelar bancada"
     );
     let source = original.slots[usize::from(slot - 1)].active.clone();

@@ -201,6 +201,11 @@ pub struct EqSlotBanks {
 }
 
 impl EqSlotBanks {
+    pub fn active_matches_saved(&self) -> bool {
+        self.active == self.saved
+            && self.unverified_name_payloads[0] == self.unverified_name_payloads[1]
+    }
+
     /// Used by the private bench backup. Raw name payloads are excluded from IPC.
     pub fn unverified_name_payload(&self, bank: Bank) -> Option<&[u8]> {
         let index = usize::from(bank == Bank::Saved);
@@ -890,6 +895,11 @@ mod tests {
             Some(&simulated_reply[2..])
         );
         assert_eq!(banks.unverified_name_payload(Bank::Saved), None);
+        let mut equal_text = banks.clone();
+        equal_text.saved = equal_text.active.clone();
+        assert!(!equal_text.active_matches_saved());
+        equal_text.unverified_name_payloads[1] = equal_text.unverified_name_payloads[0];
+        assert!(equal_text.active_matches_saved());
         assert!(
             EqReport::Name(2, Bank::Active)
                 .decode(&simulated_reply)
