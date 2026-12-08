@@ -285,3 +285,5 @@ A primeira ativação de bancada recebeu o eco de 03→02. A leitura integral co
 A repetição autorizada confirmou a ativação 03→02 e a restauração para 03 pela sonda, com os seis bancos e os ajustes nativos conhecidos iguais ao backup. O visor confirmou o retorno. A ACL original foi verificada. A evidência cobre a ativação volátil em bancada, com a liberação no aplicativo ainda pendente. [Registro do Gate 3](TESTING.md#repetição-autorizada-do-gate-3)
 
 O Gate 4 confirmou a escrita volátil de ganho e sua reversão na sonda. A banda 3 do slot 01 passou de 0 a 1 dB e voltou a 0 dB por releitura, com o slot 03 em uso. Os seis bancos e os ajustes nativos conhecidos coincidiram com o backup ao final. A liberação de escrita no aplicativo permanece pendente. [Registro do Gate 4](TESTING.md#gate-4--ganho-de-uma-banda)
+
+No ensaio exclusivo de frequência, a banda 3 do slot 01 confirmou 783 → 784 → 783 Hz, com ganho de 0 dB e Q12 bruto de 8192 preservados. O banco gravado permaneceu intacto e a releitura final conferiu os dois bancos de todos os slots. A confirmação vale para a escrita volátil na sonda. [Registro de frequência](TESTING.md#gate-4--frequência-de-uma-banda)
