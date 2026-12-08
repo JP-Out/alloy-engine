@@ -380,3 +380,9 @@ A captura autorizada da consulta isolada confirmou o eco correto e o nome ASCII 
 
 
 A rodada integral em nova conexão confirmou 64 consultas GET, dois snapshots coincidentes dos três slots, cinco bandas por banco, valores nativos conhecidos e slot 03 em uso. Os bancos ativo e gravado coincidiam em todos os slots. Os quatro payloads de nome com bytes adicionais coincidiam entre os bancos dos slots 01 e 03 e ficaram no backup privado. No release WebKitGTK, a árvore de acessibilidade confirmou os três nomes do banco gravado e o marcador histórico do slot 03. A automação parou antes das capturas e da inspeção do outro slot. O teste de ambos os temas permanece comprovado em simulação. Nenhum SET foi enviado. A regra ficou ausente, a tag temporária inativa e a ACL final idêntica à original.
+
+### Primeira ativação do Gate 3
+
+Com as três rotas suspensas, o backup foi reconfirmado antes de transmitir a ativação 03→02. O eco foi aceito, mas o slot mudou durante a leitura integral que deveria confirmar a alteração. O lote retornou `Stale` com uma escrita pendente e zero escritas confirmadas pelo readback. A sonda parou sem reenviar SET. O visor passou a 02, segundo confirmação do usuário, e voltou a 03 pelo botão físico. A ACL final coincidiu com a original. A equivalência integral dos bancos após a restauração física ainda não foi verificada.
+
+A regressão `waits_for_slot_transition_without_retrying_or_accepting_external_changes` cobre a confirmação após o eco. A sonda limita-se a oito GETs espaçados em 100 ms e exige o destino em duas observações consecutivas antes de iniciar a comparação integral. Um terceiro slot, um retorno ao anterior após observar o destino ou uma falha de transporte interrompe o lote. Uma nova rodada física depende de autorização.

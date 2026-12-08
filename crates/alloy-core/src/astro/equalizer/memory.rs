@@ -535,6 +535,34 @@ impl VolatileFailure {
     }
 }
 
+/// After an activation echo, wait for two observations of the requested slot
+/// before reading the complete memory. Seeing a third slot or a reversal
+/// after reaching the target is a conflict, not a reason to retry the SET.
+pub fn await_active_slot(
+    previous: u8,
+    target: u8,
+    mut observe: impl FnMut() -> Result<u8, OperationError>,
+    mut pause: impl FnMut(),
+) -> Result<(), OperationError> {
+    let mut reached_target = false;
+    for attempt in 0..8 {
+        match observe()? {
+            slot if slot == target => {
+                if reached_target {
+                    return Ok(());
+                }
+                reached_target = true;
+            }
+            slot if slot == previous && !reached_target => {}
+            _ => return Err(OperationError::Stale),
+        }
+        if attempt < 7 {
+            pause();
+        }
+    }
+    Err(OperationError::Timeout)
+}
+
 /// Verify each intermediate state. No operation is retried on uncertain results.
 pub fn verify_volatile(
     expected: &EqMemory,
@@ -871,6 +899,28 @@ mod tests {
             .unwrap();
         assert_eq!(&write[3..8], &[2, 3, b'T', b' ', 0]);
         assert!(request.decode(&[0x6e, 2, b'T', 0, 7]).is_err());
+    }
+
+    #[test]
+    fn waits_for_slot_transition_without_retrying_or_accepting_external_changes() {
+        let cases: &[(&[Result<u8, OperationError>], _)] = &[
+            (&[Ok(3), Ok(3), Ok(2), Ok(2)], Ok(())),
+            (&[Ok(3), Ok(1)], Err(OperationError::Stale)),
+            (&[Ok(3), Ok(2), Ok(3)], Err(OperationError::Stale)),
+            (&[Ok(3); 8], Err(OperationError::Timeout)),
+            (
+                &[Ok(3), Err(OperationError::PermissionDenied)],
+                Err(OperationError::PermissionDenied),
+            ),
+        ];
+        for (observations, expected) in cases {
+            let mut observations = observations.iter().copied();
+            assert_eq!(
+                await_active_slot(3, 2, || observations.next().unwrap(), || {}),
+                *expected
+            );
+            assert!(observations.next().is_none());
+        }
     }
 
     #[test]

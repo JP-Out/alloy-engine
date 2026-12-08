@@ -435,7 +435,7 @@ fn authorized_astro_eq_reversible_trial() {
 
     use alloy_core::astro::equalizer::{
         EqBands,
-        memory::{EqMemoryIntent, EqReply, read_memory, verify_volatile},
+        memory::{EqMemoryIntent, EqReply, await_active_slot, read_memory, verify_volatile},
     };
     let mode = std::env::var("ALLOY_ASTRO_EQ_BENCH").expect("gate específico obrigatório");
     let slot: u8 = std::env::var("ALLOY_ASTRO_EQ_SLOT")
@@ -493,9 +493,27 @@ fn authorized_astro_eq_reversible_trial() {
             .transact(&context, gates, request, Instant::now(), Instant::now)
     };
     let read = || read_memory(&mut |request| query(request));
-    let send = |report| match query(Request::Equalizer(report))? {
-        Reply::Equalizer(EqReply::Echo) => Ok(()),
-        _ => Err(OperationError::Malformed),
+    let send = |report| {
+        if query(Request::Equalizer(report))? != Reply::Equalizer(EqReply::Echo) {
+            return Err(OperationError::Malformed);
+        }
+        if let EqReport::Activate(target) = report {
+            let previous = if target == slot { expected_slot } else { slot };
+            await_active_slot(
+                previous,
+                target,
+                || match query(Request::Equalizer(EqReport::ActiveSlot))? {
+                    Reply::Equalizer(EqReply::Slot(n)) => Ok(n),
+                    _ => Err(OperationError::Malformed),
+                },
+                || thread::sleep(Duration::from_millis(100)),
+            )
+            .map_err(|error| {
+                eprintln!("Confirmação do slot após envio interrompida: {error:?}");
+                OperationError::Partial
+            })?;
+        }
+        Ok(())
     };
     let original = read().expect("snapshot inicial completo");
     assert_eq!(
