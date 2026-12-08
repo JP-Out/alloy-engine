@@ -2,6 +2,9 @@
 
 use std::{
     collections::BTreeSet,
+    fs::{File, OpenOptions},
+    io::Write,
+    os::unix::fs::OpenOptionsExt,
     sync::Arc,
     thread,
     time::{Duration, Instant},
@@ -9,7 +12,8 @@ use std::{
 
 use alloy_core::{
     astro::{
-        NoiseGate,
+        HeadsetState, NoiseGate,
+        equalizer::memory::EqReport,
         protocol::{Bank, REPORT_SIZE, Reply, Request},
         transport::{
             Context, Gates, HidSession, NativeChange, NativeResult, NativeState, ReportIo,
@@ -269,9 +273,14 @@ fn eq_backup_query(request: Request) -> bool {
     ) || matches!(request, Request::Equalizer(report) if !report.modifies())
 }
 
-// Only the opt-in GET sonda uses this wrapper. It records rejected framing
-// without dumping names, preset parameters or raw reports.
-struct EqGetTrace(HidRaw);
+const SLOT_ONE_ACTIVE_NAME: Request = Request::Equalizer(EqReport::Name(1, Bank::Active));
+
+// Used only by the ignored GET benches. A separate opt-in may retain the
+// single rejected slot-name frame in a new private file.
+struct EqGetTrace {
+    transport: HidRaw,
+    rejected_name: Option<File>,
+}
 
 impl ReportIo for EqGetTrace {
     fn exchange(
@@ -281,7 +290,7 @@ impl ReportIo for EqGetTrace {
         deadline: Instant,
     ) -> Result<[u8; REPORT_SIZE], OperationError> {
         let reply = self
-            .0
+            .transport
             .exchange(context, request, deadline)
             .inspect_err(|error| {
                 eprintln!("GET {request:?}: erro antes do decode: {error:?}");
@@ -291,12 +300,19 @@ impl ReportIo for EqGetTrace {
                 "GET {request:?}: cabeçalho rejeitado ou payload inválido (id=0x{:02x}, status=0x{:02x}, comprimento={})",
                 reply[0], reply[1], reply[2]
             );
+            if request == SLOT_ONE_ACTIVE_NAME
+                && let Some(mut file) = self.rejected_name.take()
+            {
+                file.write_all(&reply)
+                    .expect("registrar somente o GET de nome rejeitado");
+                file.sync_data().expect("sincronizar o arquivo privado");
+            }
         }
         Ok(reply)
     }
 
     fn close(&mut self) {
-        self.0.close();
+        self.transport.close();
     }
 }
 
@@ -311,7 +327,13 @@ fn authorized_astro_eq_memory_read() {
     );
     let gates = Gates::READ_ONLY;
     let (context, transport) = open_transport(gates, |request| request.is_none_or(eq_backup_query));
-    let mut session = HidSession::new(context.clone(), EqGetTrace(transport));
+    let mut session = HidSession::new(
+        context.clone(),
+        EqGetTrace {
+            transport,
+            rejected_name: None,
+        },
+    );
     let mut query = |request| {
         let reply = session.transact(&context, gates, request, Instant::now(), Instant::now);
         eprintln!(
@@ -342,13 +364,64 @@ fn authorized_astro_eq_memory_read() {
 }
 
 #[test]
+#[ignore = "Diagnóstico EQ: consulta só o nome ativo do slot 1 após verificar o fone"]
+fn authorized_astro_eq_slot_one_name_frame() {
+    assert_eq!(
+        std::env::var("ALLOY_ASTRO_EQ_BENCH").as_deref(),
+        Ok("approved-eq-name-frame")
+    );
+    let output =
+        std::env::var_os("ALLOY_ASTRO_EQ_REJECTED_NAME_FILE").expect("destino privado obrigatório");
+    let rejected_name = OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .open(output)
+        .expect("criar arquivo exclusivo para o relatório rejeitado");
+    let gates = Gates::READ_ONLY;
+    let (context, transport) = open_transport(gates, |request| {
+        request.is_none_or(|request| matches!(request, Request::Status | SLOT_ONE_ACTIVE_NAME))
+    });
+    let mut session = HidSession::new(
+        context.clone(),
+        EqGetTrace {
+            transport,
+            rejected_name: Some(rejected_name),
+        },
+    );
+    assert!(
+        matches!(
+            session.transact(
+                &context,
+                gates,
+                Request::Status,
+                Instant::now(),
+                Instant::now
+            ),
+            Ok(Reply::Status(HeadsetState::On | HeadsetState::Docked))
+        ),
+        "estado do fone indisponível"
+    );
+    match session.transact(
+        &context,
+        gates,
+        SLOT_ONE_ACTIVE_NAME,
+        Instant::now(),
+        Instant::now,
+    ) {
+        Ok(_) => println!("Nome ativo do slot 1 aceito pelo decodificador."),
+        Err(error) => panic!("GET de nome interrompido, sem repetição: {error:?}"),
+    }
+}
+
+#[test]
 #[ignore = "Gates EQ 3/4: alteração volátil real e reversível; exigem autorização específica"]
 fn authorized_astro_eq_reversible_trial() {
     use std::cell::RefCell;
 
     use alloy_core::astro::equalizer::{
         EqBands,
-        memory::{EqMemoryIntent, EqReply, EqReport, read_memory, verify_volatile},
+        memory::{EqMemoryIntent, EqReply, read_memory, verify_volatile},
     };
     let mode = std::env::var("ALLOY_ASTRO_EQ_BENCH").expect("gate específico obrigatório");
     let slot: u8 = std::env::var("ALLOY_ASTRO_EQ_SLOT")

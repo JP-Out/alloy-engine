@@ -365,3 +365,13 @@ A regressão de perda de continuidade após um GET ambíguo é `ambiguous_eq_rea
 A interface de configuração 06 correspondeu ao descritor esperado. A regra temporária concedeu a ACL somente para o ensaio. A sonda GET em `7957c3d` encerrou na primeira leitura completa com `Malformed`. O erro agregado não identificou qual consulta ou campo foi rejeitado. A leitura no aplicativo e o backup dos três slots ficaram pendentes. O ensaio enviou somente GETs e parou sem repetir.
 
 Após a remoção da regra, a tag ativa `uaccess` desapareceu, mas o nó reteve a ACL. A restauração explícita do backup de permissões devolveu a ACL original byte a byte. O acesso voltou a ser negado e a regra ficou ausente. A sonda agora registra a última consulta GET e, quando o decodificador rejeita uma resposta, identifica o ID do relatório, o status e o comprimento declarado. O registro de falha não imprime o payload. Uma nova rodada exige nova conexão USB testemunhada e autorização própria.
+
+
+Na rodada seguinte, a nova conexão USB foi testemunhada. A sonda aceitou `GET 54` e `GET 6C`, mas rejeitou o primeiro nome ativo, `GET 6E` do slot 1. O relatório tinha ID `02`, status `02` e comprimento declarado de 52 bytes no corpo. O cabeçalho por si só não identifica a condição rejeitada dentro do corpo. A sonda parou sem repetir, o backup integral continua pendente e a ACL voltou exatamente ao estado original. A mesma rodada não usou SET.
+
+Para isolar o formato sem repetir a leitura completa, a sonda abaixo exige outra autorização e outra conexão USB testemunhada. Ela consulta apenas o estado do fone e o nome ativo do slot 1. Se o decode rejeitar a resposta de nome, grava apenas esse relatório em um arquivo novo com modo 0600, no diretório privado autorizado, sem imprimi-lo. Em caso de falha, não repetir a consulta nem tentar interpretar bytes desconhecidos como preenchimento.
+
+```sh
+ALLOY_ASTRO_EQ_BENCH=approved-eq-name-frame ALLOY_ASTRO_EQ_REJECTED_NAME_FILE=/diretorio/privado/relatorio-rejeitado.bin \
+  cargo test --locked -p alloy-engine authorized_astro_eq_slot_one_name_frame -- --ignored --nocapture
+```
