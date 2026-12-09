@@ -3,7 +3,8 @@
 use super::{EqBands, memory::EqMemory};
 use crate::astro::{NativeNoiseGate, NativePercent};
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct KnownNativeBanks {
     /// HID sliders 0–3, in mic/chat/game/aux order, followed by slider 4 (mic gain).
     pub sliders: [NativePercent; 5],
@@ -24,6 +25,18 @@ impl KnownNativeBanks {
             && self.mic_eq[0] == self.mic_eq[1]
             && self.mic_eq[0] <= 2
             && self.default_balance[0] == self.default_balance[1]
+    }
+}
+
+/// Judge only whether the observed native banks are stable and clean.
+/// An exact match leaves the firmware scope unverified.
+pub fn check_native_baseline([first, second]: [&KnownNativeBanks; 2]) -> KnownScopeCheck {
+    if first != second {
+        KnownScopeCheck::UnstableRead
+    } else if !first.valid_and_clean() {
+        KnownScopeCheck::DirtyBaseline
+    } else {
+        KnownScopeCheck::ScopeUnverified
     }
 }
 
@@ -55,7 +68,7 @@ pub fn check_known_gain_trial(
 ) -> KnownScopeCheck {
     use KnownScopeCheck::*;
 
-    let (Some(native), Some(_), Some(current_native), Some(_)) = (
+    let (Some(native), Some(other_native), Some(current_native), Some(_)) = (
         &baseline.native,
         &baseline_again.native,
         &candidate.native,
@@ -66,7 +79,7 @@ pub fn check_known_gain_trial(
     if baseline != baseline_again || candidate != candidate_again {
         return UnstableRead;
     }
-    if !native.valid_and_clean()
+    if check_native_baseline([native, other_native]) == DirtyBaseline
         || !baseline
             .eq
             .slots

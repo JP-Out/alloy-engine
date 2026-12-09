@@ -489,10 +489,39 @@ O worker do aplicativo grava um registro privado antes da releitura final que pr
 
 #### Condições para um ensaio reversível posterior
 
-1. Delimitar, para a combinação de firmware da base e do fone, quais campos o comando pode persistir e como observar os dois bancos ou isolar os que ficam fora do ensaio. Demonstrar que qualquer efeito colateral detectável tem caminho de restauração fiel. Se algum campo potencialmente persistente ficar sem observação, isolamento ou recuperação demonstrada, manter o bloqueio.
+1. Delimitar os campos observáveis para a combinação de firmware da base e do fone. Preparar a restauração da mudança planejada e conter os riscos de campos com cobertura incompleta. A persistência em si será medida no ensaio. O escopo comprovado e as medidas para efeitos colaterais são requisitos para uma eventual liberação no aplicativo. [Decisão de bancada do Gate 6B.1](#gate-6b1--backup-nativo-exclusivamente-get)
 2. Autorizar separadamente o dispositivo, a mudança única, o ciclo de energia e a restauração persistente. Confirmar a unidade na mesma instância antes de transmitir e por testemunho físico após reenumerar. A unidade sem serial não pode ser vinculada por modelo, porta ou ID efêmero. Usar perfil descartável, ACL restrita à interface 06, alimentação estável, rotas ociosas, fila exclusiva e nenhum outro cliente configurando o dispositivo.
 3. Registrar e sincronizar o backup integral antes de alterar qualquer campo. Partir de dois snapshots concordantes com ativo/gravado iguais. Aplicar a única diferença já reversível em modo volátil e verificar duas releituras concordantes do candidato após gravar o registro em disco. Imediatamente antes do envio, revalidar a mesma identidade, a autorização, a disponibilidade, a revisão e a exclusividade. Registrar duravelmente a intenção pendente antes de uma transmissão. Um mutex do Alloy não exclui clientes externos nem o botão físico.
 4. Para um ensaio que venha a ser autorizado, exigir uma transmissão única com timeout próprio. Comparar todos os estados após a resposta e novamente após o ciclo de energia autorizado. Somente o ganho escolhido pode aparecer como persistido. A restauração exigiria reaplicar o valor original, conferir a leitura integral e obter uma segunda autorização de gravação. Após novo ciclo de energia, comparar os bancos e o estado do dispositivo com o backup original.
 5. Em timeout, desconexão, conflito ou energia interrompida, preservar os registros e classificar o resultado como indeterminado. Quarentenar a instância ambígua, proibir repetição automática e obter uma nova observação autorizada antes de qualquer decisão de recuperação. Restaurar o acesso do sistema e confirmar a ACL original.
 
 Os três testes offline novos passaram. Eles cobrem a recusa de mudanças externas, leituras incompletas ou instáveis, a reabertura dos backups com os nomes opacos intactos e a rejeição de um diretório inseguro. O Gate 6A foi exclusivamente documental e offline. Nenhuma operação física foi executada. O bloqueio do Gate 6 permanece no transporte e na interface.
+
+### Gate 6B.1 · Backup nativo exclusivamente GET
+
+A sonda [`hid_probe.py astro-native-backup`](diagnosticos/hid_probe.py) completou **35 GETs** no A50 Gen 4 em modo PC. A base informou **40372.43** e o fone ligado **39964.43**. O descritor coincidiu com o catálogo e a sonda verificou a continuidade da mesma instância USB/HID 06 antes e depois de cada consulta. Os três nós de áudio estavam suspensos e sem links. O backup JSON privado contém as duas observações, os pares para o preflight e os identificadores da instância. O arquivo foi sincronizado e recebeu uma soma SHA-256.
+
+| Configuração nativa | Ativo | Gravado |
+| --- | ---: | ---: |
+| Ganho HID do microfone | 77% | 77% |
+| Stream Mic | 100% | 100% |
+| Stream Chat | 69% | 69% |
+| Stream Game | 64% | 64% |
+| Stream Aux | 11% | 11% |
+| Sidetone | 0% | 0% |
+| Noise Gate | Casa (2) | Casa (2) |
+| Alertas | 35% | 35% |
+| EQ do microfone | 2 | 2 |
+| Balanço padrão Game/Chat | 126 | 126 |
+
+Os **dez pares** coincidiram entre os bancos e entre as duas leituras. O preflight Rust do Gate 6A classificou o backup real como `ScopeUnverified`. Isso registra uma linha de base nativa limpa e estável, com a abrangência de `0x61` ainda aberta. Os seis bancos do EQ vêm da evidência anterior dos Gates 2 a 5. Não foram relidos nesta rodada nem combinados com a leitura nativa como se fossem um snapshot contemporâneo.
+
+| Categoria | Implicação para um ensaio controlado |
+| --- | --- |
+| Diferenças conhecidas | Nenhuma das dez configurações nativas observadas impede o ensaio por divergência. Uma diferença futura em qualquer par nativo, nos bancos de EQ, nos bytes opacos ou no slot em uso bloqueia o envio até que seja explicada. A única exceção é o ganho ativo aprovado, após aplicar a mudança do ensaio. |
+| Riscos ainda desconhecidos | Brilho, timeout de desligamento, Dolby e outros campos não enumerados não têm comparação ativo/gravado ou restauração estabelecida nesta bancada. Também permanece aberto se a seleção e os dados opacos dos nomes são afetados por `0x61`. Esses pontos exigem registrar o alcance da observação e decidir como conter o risco residual, incluindo o uso de uma unidade de bancada se a configuração atual não puder ser arriscada. |
+| Condições de isolamento e autorização | Antes de um envio futuro, obter um baseline contemporâneo e concordante do EQ e dos pares nativos, com backup durável. Usar uma instância identificada, outro slot fora de uso para o ganho escolhido, alimentação estável, interface exclusiva, nenhum configurador concorrente e nenhum acionamento do headset durante o lote. Vincular a autorização ao destino, à restauração e aos ciclos de energia. Definir como interromper e inspecionar um resultado ambíguo, sem repetir a gravação. |
+
+O ensaio é que deve medir o efeito de `0x61` nos bancos e a retenção após o ciclo de energia. A pré-condição é ter uma referência comparável, um caminho para reverter a mudança intencional e uma decisão explícita sobre o risco residual dos campos fora da observação. Isso permite avaliar um ensaio isolado sem presumir que o resultado já foi provado, enquanto a gravação pelo produto continua bloqueada.
+
+A bancada do Gate 6B.1 terminou sem SET, `SAVE_VALUES` ou ciclo de energia comandado. O nó original saiu após a coleta e foi reenumerado durante a limpeza. A ACL temporária tinha sido aplicada à instância original. Comparei as ACLs do novo nó e dos dois nós VATA com os registros iniciais. Todas coincidiram, e a abertura do novo HID 06 pelo usuário comum foi negada.

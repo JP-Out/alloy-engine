@@ -283,7 +283,7 @@ impl Inventory {
             worker.set_automatic(automatic);
         }
         #[cfg(not(target_os = "linux"))]
-        let _ = (automatic, data_dir);
+        let _ = automatic;
     }
 
     pub fn shutdown(&self) {

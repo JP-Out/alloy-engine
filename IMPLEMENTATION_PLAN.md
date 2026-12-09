@@ -71,3 +71,4 @@ A Etapa 05, integrada pelo PR #4, estabeleceu interface, simulação e observaç
 | 06.5 | Validações offline, fluxos simulados e roteiro de bancada e interoperabilidade. | Cada operação requer autorização, evidência e decisão de liberação próprias. |
 | 06 · Integração dos Gates 1 a 5 | Ações explícitas de ativação, aplicação volátil, renomeação elegível, atualização do slot em uso e recuperação por releitura na interface real. | Opt-in separado no processo e ACL específica. A gravação física permanece bloqueada. |
 | Gate 6A | Inventário dos campos, checagem offline de diferenças, backup de recuperação durável e condições de reversibilidade. | Operação física `SAVE_VALUES` bloqueada até delimitar o escopo por firmware. |
+| Gate 6B.1 | Backup nativo completo dos campos conhecidos por GET e preflight sobre a evidência real. | Preparação isolada. O ensaio controlado depende de baseline contemporâneo, contenção do risco residual e autorização específica. |

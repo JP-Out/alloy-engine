@@ -92,3 +92,7 @@ Comandos e resultados de validação em [README.md](README.md) e [TESTING.md](TE
 ## Etapa 06 · Gate 6A
 
 - A referência trata `SAVE_VALUES` como global e o escopo por firmware continua aberto. A checagem offline rejeita diferenças além de um ganho autorizado. O EQ físico exige backup local sincronizado antes de modificar ou restaurar bancos. Gate 6A concluído sem bancada e com `0x61` bloqueado. [Evidências e condições para ensaio](TESTING.md#gate-6a--investigação-e-preparação-da-gravação-persistente)
+
+## Etapa 06 · Gate 6B.1
+
+- A bancada fez 35 GETs. Os dez pares nativos coincidiram em duas leituras e o preflight confirmou a linha de base nativa limpa, com escopo global ainda indeterminado. A documentação distingue diferenças concretas, efeitos não observados e requisitos de isolamento. `SAVE_VALUES` segue bloqueado. [Resultado e condições](TESTING.md#gate-6b1--backup-nativo-exclusivamente-get)

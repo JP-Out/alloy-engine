@@ -1,5 +1,6 @@
 """Diagnóstico isolado do Alloy Engine. Consultas HID específicas e inventário Linux."""
 import argparse
+import fcntl
 import hashlib
 import json
 import os
@@ -12,6 +13,7 @@ import time
 USB = Path("/sys/bus/usb/devices")
 HIDRAW = Path("/sys/class/hidraw")
 ASTRO = ("9886", "002c")
+ASTRO_DESCRIPTOR = "6e8f1e3e59bdf99d6041ca2285d406ad52385a4cd31f100d2084fcb54052eefa"
 VATA = ("0c45", "5004")
 DEX = {("046d", "c0a0"), ("046d", "c547"), ("046d", "c54d")}
 
@@ -143,10 +145,14 @@ def open_hid(raw):
     return fd
 
 
-def exchange(fd, report, accepts):
+def exchange(fd, report, accepts, *, strict=False):
     # Descarta relatórios pendentes sem gravar seu conteúdo, inclusive eventos de teclas.
     for _ in range(24):
-        if not select.select([fd], [], [], 0)[0] or not os.read(fd, 64):
+        if not select.select([fd], [], [], 0)[0]:
+            break
+        if strict:
+            raise RuntimeError("Relatório pendente antes da consulta A50.")
+        if not os.read(fd, 64):
             break
     if os.write(fd, report) != len(report):
         raise OSError("Envio HID incompleto.")
@@ -154,17 +160,21 @@ def exchange(fd, report, accepts):
     while time.monotonic() < deadline:
         if not select.select([fd], [], [], max(0, deadline - time.monotonic()))[0]:
             break
-        reply = os.read(fd, 64)
+        reply = os.read(fd, 65 if strict else 64)
         if not reply:
             raise OSError("Interface HID desconectada.")
         if accepts(reply):
             return reply
+        if strict:
+            raise RuntimeError("Relatório inesperado na consulta A50.")
     raise TimeoutError("Sem resposta HID correspondente em 1,2 s.")
 
 
-def a50_request(fd, code, params):
+def a50_request(fd, code, params, *, strict=False):
     request = bytes([2, code, len(params), *params]).ljust(64, b"\0")
-    reply = exchange(fd, request, lambda data: len(data) >= 3 and data[0] == 2)
+    reply = exchange(fd, request,
+                     lambda data: (len(data) == 64 if strict else len(data) >= 3)
+                     and data[0] == 2, strict=strict)
     status, length = reply[1:3]
     if length > len(reply) - 3:
         raise RuntimeError("Comprimento de resposta A50 inválido.")
@@ -177,12 +187,12 @@ def a50_request(fd, code, params):
     return body
 
 
-def a50_query(fd, code, params=()):
+def a50_query(fd, code, params=(), *, strict=False):
     # Lista fechada de operações de leitura, conforme eh-fifty e astro-a50-linux.
     if code not in {0x03, 0x54, 0x55, 0x68, 0x69, 0x6A, 0x6C, 0x6E, 0x70, 0x72,
                     0x77, 0x7A, 0x7B, 0x7C, 0x83, 0xD6, 0xDA}:
         raise ValueError("Comando HID fora da lista de consultas.")
-    return a50_request(fd, code, params)
+    return a50_request(fd, code, params, strict=strict)
 
 def require_length(value, count):
     if len(value) < count:
@@ -198,6 +208,133 @@ def echo(value, *prefix):
 
 def u16(data, offset):
     return int.from_bytes(require_length(data, offset + 2)[offset:offset + 2], "little")
+
+
+def a50_native_reads(query, *, strict=False):
+    def slider(index):
+        return list(require_length(echo(query(0x68, [index]), 0x68, index), 2)[:2])
+
+    def selected_banks(code):
+        values = []
+        for bank in (0, 1):
+            body = query(code, [bank])
+            if strict and len(body) != 1:
+                raise RuntimeError(f"Banco nativo 0x{code:02x} sem valor inequívoco.")
+            values.append(body[0])
+        return values
+
+    fields = ("stream_mic", "stream_chat", "stream_game", "stream_aux", "mic", "sidetone")
+    for index, name in enumerate(fields):
+        yield name, lambda index=index: slider(index)
+    yield "noise_gate", lambda: list(require_length(echo(query(0x6A), 0x6A), 2)[:2])
+    for name, code in (("balance_default", 0x77), ("alert_volume", 0x7A), ("mic_eq", 0x7B)):
+        yield name, lambda code=code: selected_banks(code)
+
+
+def a50_native_backup(raw):
+    """Captura apenas os pares nativos do preflight, na mesma instância USB."""
+    if os.geteuid() == 0:
+        raise RuntimeError("Execute a sonda como usuário comum.")
+    hid = (raw / "device").resolve(strict=True)
+    interface, device = hid.parent, hid.parent.parent
+    node = Path("/dev") / raw.name
+
+    def stamp(path):
+        item = path.stat(follow_symlinks=False)
+        return item.st_dev, item.st_ino, item.st_rdev, item.st_ctime_ns
+
+    def identity():
+        if (raw / "device").resolve(strict=True) != hid:
+            raise RuntimeError("A interface HID mudou.")
+        return (stamp(device), stamp(interface), stamp(hid), stamp(node),
+                attr(device, "busnum"), attr(device, "devnum"))
+
+    descriptor = hashlib.sha256((hid / "report_descriptor").read_bytes()).hexdigest()
+    if (usb_id(device) != ASTRO or attr(device, "bcdDevice") != "0000"
+            or attr(interface, "bInterfaceNumber") != "06" or descriptor != ASTRO_DESCRIPTOR):
+        raise RuntimeError("Identidade ou descritor A50 divergente.")
+    witness = identity()
+    fd = open_hid(raw)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        commands = 0
+
+        def verify():
+            item = os.fstat(fd)
+            if (identity() != witness
+                    or (item.st_dev, item.st_ino, item.st_rdev, item.st_ctime_ns) != witness[3]
+                    or not os.access(node, os.R_OK | os.W_OK)):
+                raise RuntimeError("A identidade ou a permissão HID mudou.")
+
+        def query(code, params=()):
+            nonlocal commands
+            if code not in {0x03, 0x54, 0x55, 0x68, 0x6A, 0x77, 0x7A, 0x7B, 0xD6, 0xDA}:
+                raise RuntimeError("Consulta fora do escopo dos bancos nativos.")
+            verify()
+            reply = a50_query(fd, code, params, strict=True)
+            commands += 1
+            verify()
+            return reply
+
+        def one_byte(value):
+            if len(value) != 1:
+                raise RuntimeError("Resposta A50 sem um valor inequívoco.")
+            return value[0]
+
+        def status():
+            state = one_byte(query(0x54)) & 3
+            if state == 0:
+                raise RuntimeError("Headset desligado e fora da base.")
+            return state
+
+        def capture():
+            headset = status()
+            fields = {name: read() for name, read in a50_native_reads(query, strict=True)}
+            if status() != headset:
+                raise RuntimeError("O estado do fone mudou durante as leituras.")
+            if any(any(value > 100 for value in pair) for name, pair in fields.items()
+                   if name not in {"noise_gate", "mic_eq", "balance_default"}):
+                raise RuntimeError("Percentual nativo fora do domínio.")
+            if max(fields["noise_gate"]) > 3 or max(fields["mic_eq"]) > 2:
+                raise RuntimeError("Modo nativo fora do domínio.")
+            return headset, fields
+
+        status()
+        base = f"{int.from_bytes(require_length(query(0x03), 25)[21:25], 'little')}.{one_byte(query(0x55))}"
+        headset = f"{int.from_bytes(require_length(query(0xDA, [10]), 4)[:4], 'little')}.{one_byte(query(0xD6, [10]))}"
+        samples = [capture(), capture()]
+        if samples[0][0] != samples[1][0]:
+            raise RuntimeError("O estado do fone mudou entre as leituras.")
+        dirty = sorted({name for _, sample in samples for name, pair in sample.items()
+                        if pair[0] != pair[1]})
+        unstable = [name for name in samples[0][1] if samples[0][1][name] != samples[1][1][name]]
+
+        def preflight(sample):
+            pair = lambda values: dict(zip(("active", "saved"), values))
+            return {
+                "sliders": [pair(sample[name]) for name in
+                            ("stream_mic", "stream_chat", "stream_game", "stream_aux", "mic")],
+                "sidetone": pair(sample["sidetone"]),
+                "alerts": pair(sample["alert_volume"]),
+                "noise_gate": pair(["streaming", "night", "home", "tournament"][value]
+                                   for value in sample["noise_gate"]),
+                "mic_eq": sample["mic_eq"],
+                "default_balance": sample["balance_default"],
+            }
+
+        return {
+            "version": 1,
+            "usb": {"port": device.name, "busnum": witness[4], "devnum": witness[5],
+                    "interface": "06", "hidraw": raw.name, "descriptor_sha256": descriptor},
+            "firmware": {"base": base, "headset": headset},
+            "headset_status": samples[0][0],
+            "banks": [sample for _, sample in samples],
+            "known_native_banks": [preflight(sample) for _, sample in samples],
+            "dirty": dirty, "unstable": unstable, "get_count": commands,
+        }
+    finally:
+        os.close(fd)
+
 
 
 def a50_snapshot(fd):
@@ -254,12 +391,9 @@ def a50_snapshot(fd):
         for band in range(1, 6):
             run(f"eq_band_{band}", lambda band=band: read_band(band))
 
-    for slider, key in enumerate(("stream_mic", "stream_chat", "stream_game", "stream_aux", "mic", "sidetone")):
-        run(key, lambda slider=slider: list(require_length(echo(a50_query(fd, 0x68, [slider]), 0x68, slider), 2)[:2]))
-    run("noise_gate", lambda: list(require_length(echo(a50_query(fd, 0x6A), 0x6A), 2)[:2]))
     run("balance_live", lambda: a50_query(fd, 0x72)[0])
-    for key, code in (("balance_default", 0x77), ("alert_volume", 0x7A), ("mic_eq", 0x7B)):
-        run(key, lambda code=code: [a50_query(fd, code, [saved])[0] for saved in (0, 1)])
+    for key, read in a50_native_reads(lambda code, params=(): a50_query(fd, code, params)):
+        run(key, read)
     return {**result, "errors": errors}
 
 
@@ -338,7 +472,8 @@ def close_after(raw, operation):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("scope", choices=("inventory", "status", "astro-trial", "watch-keyboard"))
+    parser.add_argument("scope", choices=("inventory", "status", "astro-native-backup",
+                                          "astro-trial", "watch-keyboard"))
     parser.add_argument("--seconds", type=int, default=45)
     args = parser.parse_args()
     if not 1 <= args.seconds <= 60:
@@ -349,6 +484,14 @@ def main():
     if args.scope == "inventory":
         print(json.dumps(snapshot(), ensure_ascii=False, indent=2))
         return 0
+    if args.scope == "astro-native-backup":
+        try:
+            backup = a50_native_backup(locate(ASTRO, "06", "ff32", 2))
+            print(json.dumps(backup, ensure_ascii=False, indent=2))
+            return int(bool(backup["unstable"]))
+        except (RuntimeError, OSError, ValueError) as exc:
+            print(str(exc), file=sys.stderr)
+            return 1
     if args.scope == "astro-trial":
         try:
             raw = locate(ASTRO, "06", "ff32", 2)
