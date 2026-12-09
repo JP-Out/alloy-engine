@@ -45,6 +45,7 @@
     "allow-export-eq-preset",
     "allow-calculate-eq-response",
     "allow-read-eq-memory",
+    "allow-change-eq-memory",
     "allow-simulate-eq-memory"
   ]
 }

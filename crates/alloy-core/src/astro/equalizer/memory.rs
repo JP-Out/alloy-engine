@@ -201,6 +201,10 @@ pub struct EqSlotBanks {
 }
 
 impl EqSlotBanks {
+    pub fn can_rename(&self) -> bool {
+        self.unverified_name_payloads.iter().all(Option::is_none) && valid_name(&self.active.name)
+    }
+
     pub fn active_matches_saved(&self) -> bool {
         self.active == self.saved
             && self.unverified_name_payloads[0] == self.unverified_name_payloads[1]
@@ -222,31 +226,38 @@ pub struct EqMemory {
     pub slots: [EqSlotBanks; 3],
 }
 
+fn powered(
+    query: &mut impl FnMut(Request) -> Result<Reply, OperationError>,
+) -> Result<(), OperationError> {
+    match query(Request::Status)? {
+        Reply::Status(HeadsetState::On | HeadsetState::Docked) => Ok(()),
+        Reply::Status(_) => Err(OperationError::NotAuthorized),
+        _ => Err(OperationError::Malformed),
+    }
+}
+fn eq(
+    query: &mut impl FnMut(Request) -> Result<Reply, OperationError>,
+    op: EqReport,
+) -> Result<EqReply, OperationError> {
+    match query(Request::Equalizer(op))? {
+        Reply::Equalizer(reply) => Ok(reply),
+        _ => Err(OperationError::Malformed),
+    }
+}
+pub fn read_active_slot(
+    query: &mut impl FnMut(Request) -> Result<Reply, OperationError>,
+) -> Result<u8, OperationError> {
+    powered(query)?;
+    match eq(query, EqReport::ActiveSlot)? {
+        EqReply::Slot(slot) => Ok(slot),
+        _ => Err(OperationError::Malformed),
+    }
+}
+
 pub fn read_memory(
     query: &mut impl FnMut(Request) -> Result<Reply, OperationError>,
 ) -> Result<EqMemory, OperationError> {
-    fn powered(
-        query: &mut impl FnMut(Request) -> Result<Reply, OperationError>,
-    ) -> Result<(), OperationError> {
-        match query(Request::Status)? {
-            Reply::Status(HeadsetState::On | HeadsetState::Docked) => Ok(()),
-            Reply::Status(_) => Err(OperationError::NotAuthorized),
-            _ => Err(OperationError::Malformed),
-        }
-    }
-    fn eq(
-        query: &mut impl FnMut(Request) -> Result<Reply, OperationError>,
-        op: EqReport,
-    ) -> Result<EqReply, OperationError> {
-        match query(Request::Equalizer(op))? {
-            Reply::Equalizer(reply) => Ok(reply),
-            _ => Err(OperationError::Malformed),
-        }
-    }
-    powered(query)?;
-    let EqReply::Slot(active_slot) = eq(query, EqReport::ActiveSlot)? else {
-        return Err(OperationError::Malformed);
-    };
+    let active_slot = read_active_slot(query)?;
     let mut slots = Vec::with_capacity(3);
     for slot in 1..=3 {
         let mut names = Vec::with_capacity(2);
@@ -300,8 +311,7 @@ pub fn read_memory(
             unverified_name_payloads,
         });
     }
-    powered(query)?;
-    if eq(query, EqReport::ActiveSlot)? != EqReply::Slot(active_slot) {
+    if read_active_slot(query)? != active_slot {
         return Err(OperationError::Stale);
     }
     Ok(EqMemory {
@@ -317,6 +327,45 @@ pub enum EqMemoryIntent {
     Apply { slot: u8, values: EqSlotValues },
     Save { slot: u8 },
     PowerCycle,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, TS)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum EqPhysicalIntent {
+    Activate { slot: u8 },
+    ApplyBands { slot: u8, bands: EqBands },
+    Rename { slot: u8, name: String },
+    Restore,
+}
+
+impl EqPhysicalIntent {
+    pub fn volatile_intent(&self, memory: &EqMemory) -> Result<EqMemoryIntent, OperationError> {
+        let (slot, bands, name) = match self {
+            Self::Activate { slot } => return Ok(EqMemoryIntent::Activate { slot: *slot }),
+            Self::ApplyBands { slot, bands } => (*slot, Some(bands), None),
+            Self::Rename { slot, name } => (*slot, None, Some(name)),
+            Self::Restore => return Err(OperationError::Invalid),
+        };
+        if !self::slot(slot) || slot == memory.active_slot {
+            return Err(OperationError::Invalid);
+        }
+        let banks = &memory.slots[usize::from(slot - 1)];
+        let mut values = banks.active.clone();
+        if let Some(bands) = bands {
+            values.bands = *bands;
+        }
+        if let Some(name) = name {
+            if !banks.can_rename() {
+                return Err(OperationError::NotAuthorized);
+            }
+            values.name.clone_from(name);
+        }
+        Ok(EqMemoryIntent::Apply { slot, values })
+    }
+}
+
+fn valid_name(name: &str) -> bool {
+    name.len() <= 11 && name.bytes().all(|byte| (32..=126).contains(&byte))
 }
 
 pub fn demo_memory() -> EqMemory {
@@ -362,11 +411,11 @@ pub fn plan_volatile(
             let active = &slot.active;
             let mut ops = Vec::new();
             if values.name != active.name {
-                if slot.unverified_name_payloads.iter().any(Option::is_some) {
+                if !slot.can_rename() {
                     return Err(OperationError::NotAuthorized);
                 }
                 let bytes = values.name.as_bytes();
-                if bytes.len() > 11 || !bytes.iter().all(|byte| (32..=126).contains(byte)) {
+                if !valid_name(&values.name) {
                     return Err(OperationError::Invalid);
                 }
                 let mut name = [0; 11];
@@ -396,6 +445,18 @@ pub struct EqMemorySnapshot {
     pub availability: crate::Availability,
     pub memory: Option<EqMemory>,
     pub revision: Option<u32>,
+    pub writable: bool,
+    pub renameable_slots: Vec<u8>,
+    pub recovery: Option<EqRecovery>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct EqRecovery {
+    pub can_restore: bool,
+    pub interrupted: bool,
+    pub confirmed_writes: u32,
+    pub pending_write: bool,
 }
 
 impl EqMemorySnapshot {
@@ -404,6 +465,9 @@ impl EqMemorySnapshot {
             availability,
             memory: None,
             revision: None,
+            writable: false,
+            renameable_slots: Vec::new(),
+            recovery: None,
         }
     }
 }
@@ -430,6 +494,9 @@ impl EqSimulation {
             availability: crate::Availability::Available,
             memory: Some(self.memory.clone()),
             revision: Some(self.revision),
+            writable: false,
+            renameable_slots: Vec::new(),
+            recovery: None,
         }
     }
 
@@ -568,13 +635,34 @@ pub fn verify_volatile(
     expected: &EqMemory,
     intent: &EqMemoryIntent,
     mut observe: impl FnMut() -> Result<EqMemory, OperationError>,
-    mut transmit: impl FnMut(EqReport) -> Result<(), OperationError>,
+    transmit: impl FnMut(EqReport) -> Result<(), OperationError>,
 ) -> Result<EqMemory, VolatileFailure> {
-    let mut confirmed = observe().map_err(VolatileFailure::BeforeWrite)?;
+    let confirmed = observe().map_err(VolatileFailure::BeforeWrite)?;
     if &confirmed != expected {
         return Err(VolatileFailure::BeforeWrite(OperationError::Stale));
     }
     let reports = plan_volatile(&confirmed, intent).map_err(VolatileFailure::BeforeWrite)?;
+    verify_reports(confirmed, reports, observe, transmit)
+}
+
+pub fn verify_rollback(
+    original: &EqMemory,
+    confirmed: &EqMemory,
+    mut observe: impl FnMut() -> Result<EqMemory, OperationError>,
+    transmit: impl FnMut(EqReport) -> Result<(), OperationError>,
+) -> Result<EqMemory, VolatileFailure> {
+    let observed = observe().map_err(VolatileFailure::BeforeWrite)?;
+    let reports = plan_owned_rollback(original, confirmed, &observed)
+        .map_err(VolatileFailure::BeforeWrite)?;
+    verify_reports(observed, reports, observe, transmit)
+}
+
+fn verify_reports(
+    mut confirmed: EqMemory,
+    reports: Vec<EqReport>,
+    mut observe: impl FnMut() -> Result<EqMemory, OperationError>,
+    mut transmit: impl FnMut(EqReport) -> Result<(), OperationError>,
+) -> Result<EqMemory, VolatileFailure> {
     for (confirmed_writes, report) in reports.into_iter().enumerate() {
         let failure = |cause, pending_write: bool| {
             if confirmed_writes == 0 && !pending_write {
@@ -905,6 +993,49 @@ mod tests {
     }
 
     #[test]
+    fn physical_parameter_application_keeps_protected_names_and_can_be_restored() {
+        let mut original = demo_memory();
+        original.slots[0].unverified_name_payloads[1] = Some([1; EXTENDED_NAME_PAYLOAD]);
+        let mut bands = *original.slots[0].active.bands.as_array();
+        bands[2].gain_db += 1;
+        bands[2].frequency_hz += 1;
+        bands[2].bandwidth_raw += 1;
+        let bands = EqBands::try_from(bands).unwrap();
+        let apply = EqPhysicalIntent::ApplyBands { slot: 1, bands };
+        let rename = EqPhysicalIntent::Rename {
+            slot: 1,
+            name: "TEST".into(),
+        };
+        assert_eq!(
+            rename.volatile_intent(&original),
+            Err(OperationError::NotAuthorized)
+        );
+        assert!(
+            EqPhysicalIntent::ApplyBands { slot: 2, bands }
+                .volatile_intent(&original)
+                .is_err()
+        );
+
+        let intent = apply.volatile_intent(&original).unwrap();
+        let state = std::cell::RefCell::new(original.clone());
+        let observe = || Ok(state.borrow().clone());
+        let send = |report| {
+            assert!(matches!(
+                report,
+                EqReport::SetGains(1, _) | EqReport::SetBand(1, _)
+            ));
+            update_volatile(&mut state.borrow_mut(), report)
+        };
+        let changed = verify_volatile(&original, &intent, observe, send).unwrap();
+        assert_eq!(changed.slots[0].active.bands, bands);
+        assert_eq!(changed.slots[0].saved, original.slots[0].saved);
+        assert_eq!(
+            verify_rollback(&original, &changed, observe, send),
+            Ok(original)
+        );
+    }
+
+    #[test]
     fn waits_for_slot_transition_without_retrying_or_accepting_external_changes() {
         let cases: &[(&[Result<u8, OperationError>], _)] = &[
             (&[Ok(3), Ok(3), Ok(2), Ok(2)], Ok(())),
@@ -1095,10 +1226,10 @@ mod tests {
     #[test]
     fn rollback_rejects_opaque_backup_differences_even_when_readback_matches() {
         let mut backup = demo_memory();
-        for bank in 0..2 {
+        for bank in &mut backup.slots[1].unverified_name_payloads {
             let mut payload = [0; EXTENDED_NAME_PAYLOAD];
             payload[12] = 7;
-            backup.slots[1].unverified_name_payloads[bank] = Some(payload);
+            *bank = Some(payload);
         }
         let mut own = backup.clone();
         own.active_slot = 3;

@@ -72,6 +72,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         EqMemory::decl(&config),
         EqMemorySnapshot::decl(&config),
         EqMemoryIntent::decl(&config),
+        EqPhysicalIntent::decl(&config),
+        EqRecovery::decl(&config),
         SessionServices::decl(&config),
         ErrorCode::decl(&config),
         CommandError::decl(&config),

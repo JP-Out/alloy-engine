@@ -84,3 +84,7 @@ Comandos e resultados de validação em [README.md](README.md) e [TESTING.md](TE
 - Gate de nome bloqueado antes de qualquer envio: os slots 01 e 03 têm bytes adicionais e o slot 02 ainda carece de evidência de restauração fiel por `SET_NAME`. [Decisão de bancada](TESTING.md#gate-4--nome-de-um-slot)
 - Gate 4D.1 confirmou o reenvio idêntico do nome no slot 02. O Gate 4D.2 confirmou a troca volátil e o retorno ao nome original com o slot 03 em uso, todos os dados dos seis bancos e ajustes nativos restaurados ou preservados e ACLs originais conferidas. [Gate 4D.1](TESTING.md#gate-4d1--reenvio-do-nome-original-do-slot-02) · [Gate 4D.2](TESTING.md#gate-4d2--alteração-reversível-do-nome-do-slot-02)
 - Gate 5 concluído com evidência física existente e testes direcionados. Uma alteração externa após o segundo eco preserva o backup e o último estado próprio confirmado. O plano de restauração passou a recusar divergência de dados opacos em ambos os bancos. [Gate 5](TESTING.md#gate-5--recuperação-de-falhas-e-alterações-externas)
+
+## Etapa 06 · Integração dos Gates 1 a 5 no PR #6
+
+- O release usa ações voláteis explícitas com opt-in separado, releitura integral, restauração do backup da operação e indicador atualizado pelo slot em uso. O roteiro via AT-SPI confirmou ativação, edição das três grandezas em lote, renomeação elegível, atualização 03 → 01 pelo botão físico, retorno a 03 e preservação do rascunho. `SAVE_VALUES` permanece bloqueado. [Validação integrada](TESTING.md#integração-dos-gates-1-a-5-no-alloy)

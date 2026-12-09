@@ -14,7 +14,7 @@ use alloy_core::{
     Availability, ConnectionState, DeviceSnapshot, TransportAccess,
     astro::{
         AstroActivity, AstroOutcome,
-        equalizer::memory::{EqMemory, read_memory},
+        equalizer::memory::{EqMemorySnapshot, EqReport},
         protocol::Request,
         telemetry::{ReadSchedule, ReadScope, Telemetry, observe},
         transport::{Context, Gates, HidSession, NativeResult, NativeState},
@@ -26,6 +26,7 @@ use alloy_core::{
 use super::{
     a50_edit::{self, Active, Edit, Job},
     a50_hid::{HidRaw, NodePath},
+    a50_memory::{self, MemoryRequest, MemorySession},
 };
 use crate::inventory::{Published, astro::HidReading};
 
@@ -37,12 +38,19 @@ struct Target {
     context: Context,
 }
 
-type MemoryResult = Result<EqMemory, Availability>;
+pub(crate) type MemoryResult = EqMemorySnapshot;
 
 struct MemoryJob {
     context: Context,
     epoch: u64,
+    request: MemoryRequest,
     response: SyncSender<MemoryResult>,
+}
+
+struct ActiveMemory {
+    context: Context,
+    epoch: u64,
+    report: Option<EqReport>,
 }
 
 fn equalizer_visible(activity: &AstroActivity, context: &Context) -> bool {
@@ -60,7 +68,7 @@ struct Input {
     jobs: Vec<Job>,
     active: Option<Active>,
     memory_job: Option<MemoryJob>,
-    active_memory: Option<(Context, u64)>,
+    active_memory: Option<ActiveMemory>,
 }
 
 #[derive(Clone, Default)]
@@ -148,17 +156,21 @@ impl ReadTargets {
             .active
             .as_ref()
             .filter(|active| active.context == target.context);
-        let reading_memory = input
-            .active_memory
-            .as_ref()
-            .is_some_and(|(context, epoch)| {
-                context == &target.context
-                    && *epoch == input.view_epoch
-                    && equalizer_visible(&input.activity, context)
-            });
+        if let Some(memory) = input.active_memory.as_ref()
+            && memory.context == target.context
+        {
+            return memory.epoch == input.view_epoch
+                && equalizer_visible(&input.activity, &target.context)
+                && match request {
+                    None => true,
+                    Some(Request::Equalizer(report)) if report.modifies() => {
+                        memory.report == Some(report)
+                    }
+                    Some(request) => a50_memory::permits_query(request),
+                };
+        }
         match request {
-            Some(Request::Equalizer(report)) => reading_memory && !report.modifies(),
-            None | Some(Request::Status) if reading_memory => true,
+            Some(Request::Equalizer(_)) => false,
             Some(request) if request.modifies() => active.is_some_and(|active| {
                 active.view_epoch == input.view_epoch
                     && a50_edit::visible(&input.activity, &target.context, active.change)
@@ -174,7 +186,9 @@ impl Input {
     fn cancel_edits(&mut self) {
         self.view_epoch = self.view_epoch.wrapping_add(1);
         if let Some(job) = self.memory_job.take() {
-            let _ = job.response.send(Err(Availability::TemporarilyUnavailable));
+            let _ = job.response.send(EqMemorySnapshot::unavailable(
+                Availability::TemporarilyUnavailable,
+            ));
         }
         for pending in self.jobs.drain(..) {
             let _ = pending.response.send(AstroOutcome::Rejected);
@@ -192,7 +206,10 @@ impl Reader {
     pub(super) fn start(shared: Arc<Mutex<Published>>) -> Option<Self> {
         let targets = ReadTargets::default();
         let worker = targets.clone();
-        let gates = a50_edit::process_gates();
+        let mut gates = a50_edit::process_gates();
+        let eq_write = std::env::var("ALLOY_ASTRO_EQ_WRITE").as_deref() == Ok("enabled");
+        gates.eq_activate_bench = eq_write;
+        gates.eq_volatile_bench = eq_write;
         let thread = thread::Builder::new()
             .name("alloy-astro-read".into())
             .spawn(move || run(&worker, &shared, gates))
@@ -203,8 +220,14 @@ impl Reader {
             gates,
         })
     }
-    pub(super) fn read_memory(&self, context: Context) -> Option<Receiver<MemoryResult>> {
-        if std::env::var("ALLOY_ASTRO_EQ_READ").as_deref() != Ok("validation") {
+    pub(super) fn eq_memory(
+        &self,
+        context: Context,
+        request: MemoryRequest,
+    ) -> Option<Receiver<MemoryResult>> {
+        if std::env::var("ALLOY_ASTRO_EQ_READ").as_deref() != Ok("validation")
+            || matches!(request, MemoryRequest::Change { .. }) && !a50_memory::writable(self.gates)
+        {
             return None;
         }
         let (response, receiver) = sync_channel(1);
@@ -215,12 +238,15 @@ impl Reader {
                 || !equalizer_visible(&state.activity, &context)
                 || !state.targets.iter().any(|target| target.context == context)
             {
-                let _ = response.send(Err(Availability::TemporarilyUnavailable));
+                let _ = response.send(EqMemorySnapshot::unavailable(
+                    Availability::TemporarilyUnavailable,
+                ));
                 return false;
             }
             state.memory_job = Some(MemoryJob {
                 context,
                 epoch: state.view_epoch,
+                request,
                 response,
             });
             true
@@ -283,6 +309,7 @@ struct ReadSession {
     retry: Option<Instant>,
     backoff: Option<Duration>,
     expired: bool,
+    memory: MemorySession,
 }
 
 fn run(control: &ReadTargets, shared: &Mutex<Published>, gates: Gates) {
@@ -308,7 +335,11 @@ fn run(control: &ReadTargets, shared: &Mutex<Published>, gates: Gates) {
                 None
             };
             if let Some(job) = &memory {
-                input.active_memory = Some((job.context.clone(), job.epoch));
+                input.active_memory = Some(ActiveMemory {
+                    context: job.context.clone(),
+                    epoch: job.epoch,
+                    report: None,
+                });
             }
             (
                 input.activity.clone(),
@@ -346,44 +377,59 @@ fn run(control: &ReadTargets, shared: &Mutex<Published>, gates: Gates) {
             let result = sessions
                 .iter_mut()
                 .find(|(target, _)| target.context == job.context)
-                .ok_or(Availability::Disconnected)
-                .and_then(|(target, session)| {
-                    if usb_quarantined(&retired_usb, &target.usb_token) {
-                        return Err(Availability::CommunicationFailure);
-                    }
-                    session
-                        .connect(target, control, gates)
-                        .map_err(availability)?;
-                    let handle = session.handle.as_mut().expect("handle do A50");
-                    let mut transport_changed = false;
-                    let mut request = |command| {
-                        let result = handle.transact(
-                            &target.context,
-                            gates,
-                            command,
-                            Instant::now(),
-                            Instant::now,
-                        );
-                        transport_changed |= matches!(result, Err(OperationError::Stale));
-                        result
-                    };
-                    let result = read_memory(&mut request).and_then(|first| {
-                        let second = read_memory(&mut request)?;
-                        if first == second {
-                            Ok(second)
-                        } else {
-                            Err(OperationError::Stale)
+                .map_or_else(
+                    || EqMemorySnapshot::unavailable(Availability::Disconnected),
+                    |(target, session)| {
+                        if usb_quarantined(&retired_usb, &target.usb_token) {
+                            return session
+                                .memory
+                                .snapshot(Availability::CommunicationFailure, false);
                         }
-                    });
-                    if let Err(error) = result {
-                        session.handle = None;
-                        quarantine_after_exchange(&mut retired_usb, &target.usb_token, error);
-                    }
-                    result.map_err(|error| match error {
-                        OperationError::Stale if !transport_changed => Availability::Stale,
-                        other => availability(other),
-                    })
-                });
+                        if let Err(error) = session.connect(target, control, gates) {
+                            session.memory.invalidate();
+                            return session.memory.snapshot(availability(error), false);
+                        }
+                        let handle = session.handle.as_mut().expect("handle do A50");
+                        let mut transport_error = None;
+                        let result = session.memory.run(job.request, |command| {
+                            {
+                                let mut input = state.lock().unwrap();
+                                let active =
+                                    input.active_memory.as_mut().expect("operação EQ ativa");
+                                active.report = match command {
+                                    Request::Equalizer(report) if report.modifies() => Some(report),
+                                    _ => None,
+                                };
+                            }
+                            let result = handle.transact(
+                                &target.context,
+                                gates,
+                                command,
+                                Instant::now(),
+                                Instant::now,
+                            );
+                            if let Err(error) = result {
+                                transport_error = Some(error);
+                            }
+                            result
+                        });
+                        if let Some(error) = transport_error {
+                            session.handle = None;
+                            quarantine_after_exchange(&mut retired_usb, &target.usb_token, error);
+                        }
+                        let status = match result {
+                            Ok(()) => Availability::Available,
+                            Err(OperationError::Stale) if transport_error.is_none() => {
+                                Availability::Stale
+                            }
+                            Err(error) => availability(error),
+                        };
+                        if result.is_err() {
+                            session.memory.invalidate();
+                        }
+                        session.memory.snapshot(status, a50_memory::writable(gates))
+                    },
+                );
             let mut guard = state.lock().unwrap();
             guard.active_memory = None;
             let current = guard.view_epoch == job.epoch
@@ -395,7 +441,7 @@ fn run(control: &ReadTargets, shared: &Mutex<Published>, gates: Gates) {
             let _ = job.response.send(if current {
                 result
             } else {
-                Err(Availability::InconclusiveIdentity)
+                EqMemorySnapshot::unavailable(Availability::InconclusiveIdentity)
             });
             continue;
         }

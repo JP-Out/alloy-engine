@@ -26,6 +26,22 @@ const english = {
   "Simular ativação": "Simulate activation",
   "Simular aplicação volátil": "Simulate volatile application",
   "Simular ciclo de energia": "Simulate power cycle",
+  "Ativar slot": "Activate slot",
+  "Aplicar bandas temporariamente": "Apply bands temporarily",
+  "Renomear slot temporariamente": "Rename slot temporarily",
+  "Restaurar alterações do Alloy": "Restore Alloy changes",
+  "Confirmar operação no headset": "Confirm headset operation",
+  "Selecione um slot fora de uso para editar.":
+    "Select an inactive slot to edit.",
+  "O nome deste slot não pode ser alterado com segurança.":
+    "This slot name cannot be changed safely.",
+  "Operação interrompida. Escritas confirmadas":
+    "Operation interrupted. Confirmed writes",
+  "O último envio ficou sem confirmação. Inspecione a memória antes de continuar.":
+    "The last write remains unconfirmed. Inspect memory before continuing.",
+  "O backup da operação foi preservado.": "The operation backup was kept.",
+  "Alteração confirmada por releitura.": "Change confirmed by readback.",
+  Rascunho: "Draft",
   "Confirmar operação simulada": "Confirm simulated operation",
   "A gravação é bloqueada quando há outras alterações pendentes.":
     "Saving is blocked when other changes are pending.",

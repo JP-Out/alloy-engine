@@ -232,6 +232,16 @@ impl<T: ReportIo> HidSession<T> {
     }
 }
 
+pub fn read_native_backup(
+    query: &mut impl FnMut(Request) -> Result<Reply, OperationError>,
+) -> Result<[NativeState; 3], OperationError> {
+    Ok([
+        native_state(NativeChange::Sidetone(0), query)?,
+        native_state(NativeChange::NoiseGate(NoiseGate::Home), query)?,
+        native_state(NativeChange::Alerts(0), query)?,
+    ])
+}
+
 fn native_state(
     change: NativeChange,
     query: &mut impl FnMut(Request) -> Result<Reply, OperationError>,

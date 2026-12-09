@@ -41,6 +41,7 @@ fn main() {
         "export_eq_preset",
         "calculate_eq_response",
         "read_eq_memory",
+        "change_eq_memory",
         "simulate_eq_memory",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(manifest))

@@ -3,6 +3,7 @@ import type {
   EqImportPreview,
   EqMemoryIntent,
   EqMemorySnapshot,
+  EqPhysicalIntent,
   EqPreset,
   EqPresetDraft,
   EqPresetEdit,
@@ -41,8 +42,23 @@ export const exportEqPreset = (request: EqPresetKey) =>
 export const calculateEqResponse = (request: EqResponseRequest) =>
   invoke<EqResponsePoint[]>("calculate_eq_response", { request });
 
-export const readEqMemory = (id: string, generation: number) =>
-  invoke<EqMemorySnapshot>("read_eq_memory", { id, generation });
+export const readEqMemory = (id: string, generation: number, observe = false) =>
+  invoke<EqMemorySnapshot>("read_eq_memory", { id, generation, observe });
+
+export const changeEqMemory = (
+  id: string,
+  generation: number,
+  hidGeneration: number,
+  expectedRevision: number,
+  intent: EqPhysicalIntent,
+) =>
+  invoke<EqMemorySnapshot>("change_eq_memory", {
+    id,
+    generation,
+    hidGeneration,
+    expectedRevision,
+    intent,
+  });
 
 export const simulateEqMemory = (
   id: string,

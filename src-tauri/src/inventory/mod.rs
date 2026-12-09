@@ -288,14 +288,12 @@ impl Inventory {
     }
 
     #[cfg(target_os = "linux")]
-    pub fn read_eq_memory(
+    pub(crate) fn eq_memory(
         &self,
         context: Context,
-    ) -> Option<
-        std::sync::mpsc::Receiver<
-            Result<alloy_core::astro::equalizer::memory::EqMemory, alloy_core::Availability>,
-        >,
-    > {
+        request: platform::linux::discovery::MemoryRequest,
+    ) -> Option<std::sync::mpsc::Receiver<alloy_core::astro::equalizer::memory::EqMemorySnapshot>>
+    {
         let state = self.state.lock().unwrap();
         if state.snapshot.source != InventorySource::System
             || !state
@@ -311,7 +309,7 @@ impl Inventory {
             .lock()
             .unwrap()
             .as_ref()?
-            .read_eq_memory(context)
+            .eq_memory(context, request)
     }
 
     pub fn set_astro_activity(&self, activity: AstroActivity) {

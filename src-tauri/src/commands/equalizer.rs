@@ -174,6 +174,9 @@ use alloy_core::{
 };
 use std::sync::Mutex;
 
+#[cfg(target_os = "linux")]
+use crate::platform::linux::discovery::MemoryRequest;
+
 #[derive(Default)]
 pub struct SimulatedMemory(Mutex<EqSimulation>);
 
@@ -203,6 +206,7 @@ pub async fn read_eq_memory(
     window: WebviewWindow,
     id: DeviceId,
     generation: u32,
+    observe: Option<bool>,
 ) -> EqMemorySnapshot {
     let unavailable = EqMemorySnapshot::unavailable;
     let Some(device) = memory_device(&window, &id, generation) else {
@@ -218,40 +222,86 @@ pub async fn read_eq_memory(
     }
     #[cfg(target_os = "linux")]
     {
-        if device.access == alloy_core::TransportAccess::PermissionDenied {
-            return unavailable(Availability::PermissionDenied);
-        }
-        let Some(hid_generation) = device.hid_generation else {
-            return unavailable(Availability::NotImplemented);
+        let request = if observe.unwrap_or(false) {
+            MemoryRequest::Observe
+        } else {
+            MemoryRequest::Read
         };
-        let context = alloy_core::astro::transport::Context {
-            device: id.clone(),
-            usb_generation: generation,
-            hid_generation,
-        };
-        let Some(receiver) = window.state::<Inventory>().read_eq_memory(context) else {
-            return unavailable(Availability::NotImplemented);
-        };
-        let result = tauri::async_runtime::spawn_blocking(move || receiver.recv()).await;
-        if memory_device(&window, &id, generation).and_then(|d| d.hid_generation)
-            != Some(hid_generation)
-        {
-            return unavailable(Availability::Stale);
-        }
-        match result {
-            Ok(Ok(Ok(memory))) => EqMemorySnapshot {
-                availability: Availability::Available,
-                memory: Some(memory),
-                revision: None,
-            },
-            Ok(Ok(Err(reason))) => unavailable(reason),
-            _ => unavailable(Availability::CommunicationFailure),
-        }
+        physical_memory(&window, device, request).await
     }
     #[cfg(not(target_os = "linux"))]
     {
-        let _ = device;
+        let _ = (device, observe);
         unavailable(Availability::NotImplemented)
+    }
+}
+
+#[tauri::command]
+pub async fn change_eq_memory(
+    window: WebviewWindow,
+    id: DeviceId,
+    generation: u32,
+    hid_generation: u32,
+    expected_revision: u32,
+    intent: Value,
+) -> Result<EqMemorySnapshot, CommandError> {
+    if window.state::<Inventory>().source() != InventorySource::System {
+        return Err(ErrorCode::PlatformUnavailable.into());
+    }
+    let Some(device) = memory_device(&window, &id, generation)
+        .filter(|device| device.hid_generation == Some(hid_generation))
+    else {
+        return Ok(EqMemorySnapshot::unavailable(Availability::Stale));
+    };
+    #[cfg(target_os = "linux")]
+    {
+        Ok(physical_memory(
+            &window,
+            device,
+            MemoryRequest::Change {
+                revision: expected_revision,
+                intent: decode_request(intent)?,
+            },
+        )
+        .await)
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = (device, expected_revision, intent);
+        Err(ErrorCode::PlatformUnavailable.into())
+    }
+}
+
+#[cfg(target_os = "linux")]
+async fn physical_memory(
+    window: &WebviewWindow,
+    device: alloy_core::DeviceSnapshot,
+    request: MemoryRequest,
+) -> EqMemorySnapshot {
+    let unavailable = EqMemorySnapshot::unavailable;
+    if device.access == alloy_core::TransportAccess::PermissionDenied {
+        return unavailable(Availability::PermissionDenied);
+    }
+    let Some(hid_generation) = device.hid_generation else {
+        return unavailable(Availability::NotImplemented);
+    };
+    let context = alloy_core::astro::transport::Context {
+        device: device.id.clone(),
+        usb_generation: device.generation,
+        hid_generation,
+    };
+    let Some(receiver) = window.state::<Inventory>().eq_memory(context, request) else {
+        return unavailable(Availability::NotImplemented);
+    };
+    let result = tauri::async_runtime::spawn_blocking(move || receiver.recv()).await;
+    if memory_device(window, &device.id, device.generation).and_then(|d| d.hid_generation)
+        != Some(hid_generation)
+    {
+        return unavailable(Availability::Stale);
+    }
+    match result {
+        Ok(Ok(snapshot)) => snapshot,
+        _ => unavailable(Availability::CommunicationFailure),
     }
 }
 

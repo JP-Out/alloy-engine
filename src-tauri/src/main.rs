@@ -88,6 +88,7 @@ fn main() {
             commands::equalizer::export_eq_preset,
             commands::equalizer::calculate_eq_response,
             commands::equalizer::read_eq_memory,
+            commands::equalizer::change_eq_memory,
             commands::equalizer::simulate_eq_memory,
         ])
         .build(tauri::generate_context!())

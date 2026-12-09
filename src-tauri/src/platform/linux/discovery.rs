@@ -3,7 +3,10 @@
 mod a50_edit;
 mod a50_hid;
 pub(crate) use a50_edit::Edit as NativeEdit;
+mod a50_memory;
 mod a50_read;
+pub(crate) use a50_memory::MemoryRequest;
+use a50_read::MemoryResult;
 mod sysfs;
 
 #[cfg(test)]
@@ -124,15 +127,12 @@ impl Worker {
         self.astro.as_ref()?.submit(edit)
     }
 
-    pub fn read_eq_memory(
+    pub(crate) fn eq_memory(
         &self,
         context: alloy_core::astro::transport::Context,
-    ) -> Option<
-        std::sync::mpsc::Receiver<
-            Result<alloy_core::astro::equalizer::memory::EqMemory, alloy_core::Availability>,
-        >,
-    > {
-        self.astro.as_ref()?.read_memory(context)
+        request: MemoryRequest,
+    ) -> Option<std::sync::mpsc::Receiver<MemoryResult>> {
+        self.astro.as_ref()?.eq_memory(context, request)
     }
 
     pub fn meter(&self) -> Option<Arc<audio::meter::Control>> {
