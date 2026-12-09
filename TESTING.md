@@ -525,3 +525,23 @@ Os **dez pares** coincidiram entre os bancos e entre as duas leituras. O preflig
 O ensaio é que deve medir o efeito de `0x61` nos bancos e a retenção após o ciclo de energia. A pré-condição é ter uma referência comparável, um caminho para reverter a mudança intencional e uma decisão explícita sobre o risco residual dos campos fora da observação. Isso permite avaliar um ensaio isolado sem presumir que o resultado já foi provado, enquanto a gravação pelo produto continua bloqueada.
 
 A bancada do Gate 6B.1 terminou sem SET, `SAVE_VALUES` ou ciclo de energia comandado. O nó original saiu após a coleta e foi reenumerado durante a limpeza. A ACL temporária tinha sido aplicada à instância original. Comparei as ACLs do novo nó e dos dois nós VATA com os registros iniciais. Todas coincidiram, e a abertura do novo HID 06 pelo usuário comum foi negada.
+
+### Gate 6B.2 · Ensaio controlado de SAVE_VALUES
+
+Ensaio restrito a uma unidade A50 Gen 4 PC/Xbox em modo PC, com base `40372.43` e fone `39964.43`. O usuário aceitou o risco residual antes da preparação volátil. Brilho, desligamento automático, Dolby e preferências não enumeradas podem sofrer efeitos fora da observação. A seleção e os bytes opacos dos nomes foram comparados, mas não têm recuperação comprovada em caso de efeito colateral. O ensaio distingue a persistência medida nessa unidade da eventual liberação do comando no aplicativo.
+
+O backup contemporâneo e sincronizado registra duas leituras dos seis bancos do EQ e dos dez pares nativos, com o slot 03 em uso. A bancada reutilizou a sonda HID restrita ao descritor validado e o decodificador, o planejador e o preflight do Alloy. O log privado registra a instância e um marcador pendente sincronizado antes de cada envio modificador. O procedimento interrompe em resposta ambígua ou diferença inesperada. A operação de gravação teve timeout de 3,5 s no roteiro privado. O caminho GET mantém o timeout de 1,2 s.
+
+| Etapa | Ganho ativo/gravado da banda 3 do slot 01 | Resultado |
+| --- | --- | --- |
+| Backup | 0 / 0 dB | Duas leituras concordantes do EQ e dos campos nativos. |
+| Preparação volátil | +1 / 0 dB | O preflight e a comparação dos relatórios confirmaram que apenas o ganho autorizado mudou. |
+| Gravação de ida | +1 / +1 dB | Um `0x61`, com autorização própria. Eco em 1,944 s e duas releituras integrais. |
+| Primeiro ciclo de energia | +1 / +1 dB | O usuário desligou o fone e desconectou a base. A nova instância reapareceu na porta 1-4, e o usuário atestou a mesma base e o mesmo fone. A releitura confirmou a retenção. |
+| Preparação da restauração | 0 / +1 dB | O preflight confirmou o retorno volátil ao ganho original e preservou os demais campos. |
+| Gravação de restauração | 0 / 0 dB | Um `0x61`, com autorização separada. Eco em 1,967 s e duas releituras integrais confirmaram o estado do backup antes do segundo ciclo. |
+| Segundo ciclo de energia | 0 / 0 dB | A nova instância na porta 1-4 confirmou a persistência da restauração. As duas leituras finais coincidiram integralmente com as do backup, inclusive os corpos brutos do EQ, os dados opacos dos nomes, o slot 03 em uso e os dez pares nativos. |
+
+O ensaio enviou dois relatórios `0x61` ao todo, um por autorização. Em cada gravação, a matriz observada mudou somente no ganho da banda 3 do slot 01. As duas releituras posteriores a cada ciclo confirmaram a retenção pelo firmware ensaiado. O resultado não delimita o efeito em campos sem cobertura. A interface e o transporte de produção continuam bloqueando `SAVE_VALUES`. As capturas, os marcadores de envio e as somas SHA-256 ficam em evidência privada.
+
+As ACLs temporárias das duas primeiras instâncias expiraram com a reenumeração. A ACL da última instância foi restaurada explicitamente e coincidiu com a original, assim como as ACLs das duas interfaces VATA. A abertura do HID 06 voltou a ser negada ao usuário comum.

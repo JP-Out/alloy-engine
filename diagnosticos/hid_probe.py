@@ -145,7 +145,7 @@ def open_hid(raw):
     return fd
 
 
-def exchange(fd, report, accepts, *, strict=False):
+def exchange(fd, report, accepts, *, strict=False, timeout=1.2):
     # Descarta relatórios pendentes sem gravar seu conteúdo, inclusive eventos de teclas.
     for _ in range(24):
         if not select.select([fd], [], [], 0)[0]:
@@ -156,7 +156,7 @@ def exchange(fd, report, accepts, *, strict=False):
             break
     if os.write(fd, report) != len(report):
         raise OSError("Envio HID incompleto.")
-    deadline = time.monotonic() + 1.2
+    deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         if not select.select([fd], [], [], max(0, deadline - time.monotonic()))[0]:
             break
@@ -167,14 +167,14 @@ def exchange(fd, report, accepts, *, strict=False):
             return reply
         if strict:
             raise RuntimeError("Relatório inesperado na consulta A50.")
-    raise TimeoutError("Sem resposta HID correspondente em 1,2 s.")
+    raise TimeoutError(f"Sem resposta HID correspondente em {timeout:g} s.")
 
 
-def a50_request(fd, code, params, *, strict=False):
+def a50_request(fd, code, params, *, strict=False, timeout=1.2):
     request = bytes([2, code, len(params), *params]).ljust(64, b"\0")
     reply = exchange(fd, request,
                      lambda data: (len(data) == 64 if strict else len(data) >= 3)
-                     and data[0] == 2, strict=strict)
+                     and data[0] == 2, strict=strict, timeout=timeout)
     status, length = reply[1:3]
     if length > len(reply) - 3:
         raise RuntimeError("Comprimento de resposta A50 inválido.")
