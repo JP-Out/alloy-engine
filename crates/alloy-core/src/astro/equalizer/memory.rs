@@ -624,7 +624,10 @@ pub fn plan_owned_rollback(
             .slots
             .iter()
             .zip(&confirmed.slots)
-            .any(|(before, after)| before.saved != after.saved)
+            .any(|(before, after)| {
+                before.saved != after.saved
+                    || before.unverified_name_payloads != after.unverified_name_payloads
+            })
     {
         return Err(OperationError::Stale);
     }
@@ -1036,6 +1039,83 @@ mod tests {
                 pending_write: false,
             }
         );
+    }
+
+    #[test]
+    fn external_saved_change_after_second_echo_keeps_last_own_state_and_backup() {
+        use std::cell::RefCell;
+
+        let backup = demo_memory();
+        let mut values = backup.slots[0].active.clone();
+        let mut bands = *values.bands.as_array();
+        bands[1].gain_db += 1;
+        bands[1].frequency_hz += 1;
+        values.bands = EqBands::try_from(bands).unwrap();
+        let intent = EqMemoryIntent::Apply { slot: 1, values };
+        let reports = plan_volatile(&backup, &intent).unwrap();
+        assert_eq!(reports.len(), 2);
+        let mut first_confirmed = backup.clone();
+        update_volatile(&mut first_confirmed, reports[0]).unwrap();
+        let hardware = RefCell::new(backup.clone());
+        let mut sent = Vec::new();
+        let result = verify_volatile(
+            &backup,
+            &intent,
+            || Ok(hardware.borrow().clone()),
+            |report| {
+                sent.push(report);
+                let mut memory = hardware.borrow_mut();
+                update_volatile(&mut memory, report)?;
+                if sent.len() == 2 {
+                    let saved = &mut memory.slots[2].saved;
+                    let mut bands = *saved.bands.as_array();
+                    bands[1].gain_db += 1;
+                    saved.bands = EqBands::try_from(bands).unwrap();
+                }
+                Ok(())
+            },
+        );
+        assert_eq!(sent, reports);
+        assert_eq!(
+            result,
+            Err(VolatileFailure::Interrupted {
+                cause: OperationError::Partial,
+                last_confirmed: Box::new(first_confirmed.clone()),
+                confirmed_writes: 1,
+                pending_write: true,
+            })
+        );
+        assert_eq!(backup, demo_memory());
+        assert_eq!(
+            plan_owned_rollback(&backup, &first_confirmed, &hardware.borrow()),
+            Err(OperationError::Stale)
+        );
+    }
+
+    #[test]
+    fn rollback_rejects_opaque_backup_differences_even_when_readback_matches() {
+        let mut backup = demo_memory();
+        for bank in 0..2 {
+            let mut payload = [0; EXTENDED_NAME_PAYLOAD];
+            payload[12] = 7;
+            backup.slots[1].unverified_name_payloads[bank] = Some(payload);
+        }
+        let mut own = backup.clone();
+        own.active_slot = 3;
+        assert_eq!(
+            plan_owned_rollback(&backup, &own, &own),
+            Ok(vec![EqReport::Activate(2)])
+        );
+        for bank in 0..2 {
+            let mut changed = own.clone();
+            changed.slots[1].unverified_name_payloads[bank]
+                .as_mut()
+                .unwrap()[12] ^= 1;
+            assert_eq!(
+                plan_owned_rollback(&backup, &changed, &changed),
+                Err(OperationError::Stale)
+            );
+        }
     }
 
     #[test]
