@@ -88,3 +88,7 @@ Comandos e resultados de validação em [README.md](README.md) e [TESTING.md](TE
 ## Etapa 06 · Integração dos Gates 1 a 5 no PR #6
 
 - O release usa ações voláteis explícitas com opt-in separado, releitura integral, restauração do backup da operação e indicador atualizado pelo slot em uso. O roteiro via AT-SPI confirmou ativação, edição das três grandezas em lote, renomeação elegível, atualização 03 → 01 pelo botão físico, retorno a 03 e preservação do rascunho. `SAVE_VALUES` permanece bloqueado. [Validação integrada](TESTING.md#integração-dos-gates-1-a-5-no-alloy)
+
+## Etapa 06 · Gate 6A
+
+- A referência trata `SAVE_VALUES` como global e o escopo por firmware continua aberto. A checagem offline rejeita diferenças além de um ganho autorizado. O EQ físico exige backup local sincronizado antes de modificar ou restaurar bancos. Gate 6A concluído sem bancada e com `0x61` bloqueado. [Evidências e condições para ensaio](TESTING.md#gate-6a--investigação-e-preparação-da-gravação-persistente)

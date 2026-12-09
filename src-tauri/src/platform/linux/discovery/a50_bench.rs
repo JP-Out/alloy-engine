@@ -132,7 +132,7 @@ fn authorized_astro_native_change() {
         },
         _ => panic!("gate desconhecido"),
     };
-    let inventory = Arc::new(crate::inventory::Inventory::new(None, true));
+    let inventory = Arc::new(crate::inventory::Inventory::new(None, true, None));
     let idle_source = move || {
         let audio = inventory.audio();
         let mut sources = audio

@@ -15,6 +15,7 @@ fn main() {
                 .path()
                 .app_local_data_dir()
                 .map_err(|_| alloy_core::ErrorCode::StorageFailure.into());
+            let recovery_directory = directory.as_ref().ok().cloned();
             let preferences = commands::Preferences::new(directory);
             let initial = preferences.initial_settings();
             app.manage(preferences);
@@ -27,7 +28,11 @@ fn main() {
                     .and_then(|raw| alloy_core::decode_request(serde_json::Value::String(raw)).ok())
                     .unwrap_or(alloy_core::SimulationScenario::Failure)
             });
-            app.manage(inventory::Inventory::new(scenario, initial.detect_devices));
+            app.manage(inventory::Inventory::new(
+                scenario,
+                initial.detect_devices,
+                recovery_directory,
+            ));
 
             let window = app
                 .get_webview_window("main")

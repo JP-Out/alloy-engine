@@ -156,7 +156,7 @@ fn authorized_astro_pipewire_outputs() {
         Ok("approved-c")
     );
     assert_ne!(rustix::process::geteuid().as_raw(), 0);
-    let inventory = Inventory::new(None, true);
+    let inventory = Inventory::new(None, true, None);
     let sender = inventory.audio_writer().expect("observador indisponível");
     ready(&inventory, AudioRole::GamePlayback);
     ready(&inventory, AudioRole::ChatPlayback);
@@ -189,7 +189,7 @@ fn authorized_astro_pipewire_balance() {
         Ok("approved-e")
     );
     assert_ne!(rustix::process::geteuid().as_raw(), 0);
-    let inventory = Inventory::new(None, true);
+    let inventory = Inventory::new(None, true, None);
     let sender = inventory.audio_writer().expect("observador indisponível");
     let targets = [
         ready(&inventory, AudioRole::GamePlayback),
@@ -242,7 +242,7 @@ fn authorized_astro_pipewire_microphone() {
         Ok("approved-d")
     );
     assert_ne!(rustix::process::geteuid().as_raw(), 0);
-    let inventory = Inventory::new(None, true);
+    let inventory = Inventory::new(None, true, None);
     let sender = inventory.audio_writer().expect("observador indisponível");
     let source = ready(&inventory, AudioRole::Microphone);
     let before_mute = source.observed.muted;
@@ -280,7 +280,7 @@ fn authorized_astro_restore_mic() {
         Ok("approved-r")
     );
     assert_ne!(rustix::process::geteuid().as_raw(), 0);
-    let inventory = Inventory::new(None, true);
+    let inventory = Inventory::new(None, true, None);
     let sender = inventory.audio_writer().expect("observador indisponível");
     let before = ready(&inventory, AudioRole::Microphone);
     assert!(

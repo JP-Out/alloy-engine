@@ -3,6 +3,7 @@
 mod exchange;
 pub mod memory;
 mod response;
+pub mod save_preflight;
 
 pub use exchange::{ASTROEQ_MAX_BYTES, export_astroeq, parse_astroeq};
 pub use response::{EqResponsePoint, calculate_response};

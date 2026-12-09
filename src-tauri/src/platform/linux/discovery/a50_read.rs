@@ -2,6 +2,7 @@
 
 use std::{
     collections::BTreeSet,
+    path::{Path, PathBuf},
     sync::{
         Arc, Condvar, Mutex,
         mpsc::{Receiver, SyncSender, sync_channel},
@@ -203,7 +204,7 @@ pub(super) struct Reader {
 }
 
 impl Reader {
-    pub(super) fn start(shared: Arc<Mutex<Published>>) -> Option<Self> {
+    pub(super) fn start(shared: Arc<Mutex<Published>>, data_dir: Option<PathBuf>) -> Option<Self> {
         let targets = ReadTargets::default();
         let worker = targets.clone();
         let mut gates = a50_edit::process_gates();
@@ -212,7 +213,7 @@ impl Reader {
         gates.eq_volatile_bench = eq_write;
         let thread = thread::Builder::new()
             .name("alloy-astro-read".into())
-            .spawn(move || run(&worker, &shared, gates))
+            .spawn(move || run(&worker, &shared, gates, data_dir.as_deref()))
             .ok()?;
         Some(Self {
             targets,
@@ -312,7 +313,7 @@ struct ReadSession {
     memory: MemorySession,
 }
 
-fn run(control: &ReadTargets, shared: &Mutex<Published>, gates: Gates) {
+fn run(control: &ReadTargets, shared: &Mutex<Published>, gates: Gates, data_dir: Option<&Path>) {
     let (state, wake) = &*control.0;
     let mut sessions: Vec<(Target, ReadSession)> = Vec::new();
     // A new fd or an ACL change on the same USB incarnation cannot disambiguate a
@@ -391,28 +392,35 @@ fn run(control: &ReadTargets, shared: &Mutex<Published>, gates: Gates) {
                         }
                         let handle = session.handle.as_mut().expect("handle do A50");
                         let mut transport_error = None;
-                        let result = session.memory.run(job.request, |command| {
-                            {
-                                let mut input = state.lock().unwrap();
-                                let active =
-                                    input.active_memory.as_mut().expect("operação EQ ativa");
-                                active.report = match command {
-                                    Request::Equalizer(report) if report.modifies() => Some(report),
-                                    _ => None,
-                                };
-                            }
-                            let result = handle.transact(
-                                &target.context,
-                                gates,
-                                command,
-                                Instant::now(),
-                                Instant::now,
-                            );
-                            if let Err(error) = result {
-                                transport_error = Some(error);
-                            }
-                            result
-                        });
+                        let result =
+                            session
+                                .memory
+                                .run(job.request, data_dir, &target.context, |command| {
+                                    {
+                                        let mut input = state.lock().unwrap();
+                                        let active = input
+                                            .active_memory
+                                            .as_mut()
+                                            .expect("operação EQ ativa");
+                                        active.report = match command {
+                                            Request::Equalizer(report) if report.modifies() => {
+                                                Some(report)
+                                            }
+                                            _ => None,
+                                        };
+                                    }
+                                    let result = handle.transact(
+                                        &target.context,
+                                        gates,
+                                        command,
+                                        Instant::now(),
+                                        Instant::now,
+                                    );
+                                    if let Err(error) = result {
+                                        transport_error = Some(error);
+                                    }
+                                    result
+                                });
                         if let Some(error) = transport_error {
                             session.handle = None;
                             quarantine_after_exchange(&mut retired_usb, &target.usb_token, error);

@@ -1,15 +1,17 @@
-use std::{cell::RefCell, thread, time::Duration};
+use std::{cell::RefCell, path::Path, thread, time::Duration};
+
+use super::a50_backup;
 
 use alloy_core::{
     Availability,
     astro::{
         equalizer::memory::{
             EqMemory, EqMemorySnapshot, EqPhysicalIntent, EqRecovery, EqReply, EqReport,
-            VolatileFailure, await_active_slot, read_active_slot, read_memory, verify_rollback,
-            verify_volatile,
+            VolatileFailure, await_active_slot, plan_volatile, read_active_slot, read_memory,
+            verify_rollback, verify_volatile,
         },
         protocol::{Reply, Request},
-        transport::{Gates, NativeState, read_native_backup},
+        transport::{Context, Gates, NativeState, read_native_backup},
     },
     operations::OperationError,
 };
@@ -88,6 +90,8 @@ impl MemorySession {
     pub(super) fn run(
         &mut self,
         action: MemoryRequest,
+        data_dir: Option<&Path>,
+        context: &Context,
         query: impl FnMut(Request) -> Result<Reply, OperationError>,
     ) -> Result<(), OperationError> {
         let query = RefCell::new(query);
@@ -113,7 +117,19 @@ impl MemorySession {
                 }
                 self.publish(second)
             }
-            MemoryRequest::Change { revision, intent } => self.change(revision, intent, query),
+            MemoryRequest::Change { revision, intent } => {
+                self.change(revision, intent, query, |original, expected, native| {
+                    a50_backup::save(
+                        data_dir.ok_or(OperationError::NotAuthorized)?,
+                        context,
+                        revision,
+                        original,
+                        expected,
+                        native,
+                    )
+                    .map_err(|_| OperationError::NotAuthorized)
+                })
+            }
         }
     }
 
@@ -122,6 +138,7 @@ impl MemorySession {
         revision: u32,
         intent: EqPhysicalIntent,
         query: impl Fn(Request) -> Result<Reply, OperationError>,
+        save_backup: impl FnOnce(&EqMemory, &EqMemory, &[NativeState; 3]) -> Result<(), OperationError>,
     ) -> Result<(), OperationError> {
         let expected = self.observed.clone().ok_or(OperationError::Stale)?;
         if revision != self.revision || self.revision == u32::MAX {
@@ -144,10 +161,21 @@ impl MemorySession {
             let native = read_native_backup(&mut |request| query(request))?;
             (expected.clone(), native, Some(planned))
         };
+        let needs_backup = match &planned {
+            Some(intent) => !plan_volatile(&expected, intent)?.is_empty(),
+            None => true,
+        };
+        let mut save_backup = needs_backup.then_some(save_backup);
         let observe = || {
             let memory = read_memory(&mut |request| query(request))?;
             if read_native_backup(&mut |request| query(request))? != native {
                 return Err(OperationError::Stale);
+            }
+            // Record the verified state before the verifier's final pre-send reread.
+            if memory == expected
+                && let Some(save_backup) = save_backup.take()
+            {
+                save_backup(&original, &expected, &native)?;
             }
             Ok(memory)
         };

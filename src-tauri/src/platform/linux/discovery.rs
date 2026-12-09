@@ -1,5 +1,6 @@
 //! Passive USB/HID metadata. Only sysfs attributes and udev are read.
 
+mod a50_backup;
 mod a50_edit;
 mod a50_hid;
 pub(crate) use a50_edit::Edit as NativeEdit;
@@ -60,7 +61,11 @@ pub struct Worker {
 }
 
 impl Worker {
-    pub fn start(shared: Arc<Mutex<Published>>, automatic: bool) -> Option<Self> {
+    pub fn start(
+        shared: Arc<Mutex<Published>>,
+        automatic: bool,
+        data_dir: Option<std::path::PathBuf>,
+    ) -> Option<Self> {
         let (wake, incoming) = UnixStream::pair().ok()?;
         wake.set_nonblocking(true).ok()?;
         incoming.set_nonblocking(true).ok()?;
@@ -71,7 +76,7 @@ impl Worker {
         let targets = UsbTargets::default();
         let astro = (cfg!(not(test))
             && std::env::var("ALLOY_ASTRO_HID_READ").is_ok_and(|mode| mode == "read-only"))
-        .then(|| Reader::start(shared.clone()))
+        .then(|| Reader::start(shared.clone(), data_dir))
         .flatten();
         let thread = {
             let signals = signals.clone();

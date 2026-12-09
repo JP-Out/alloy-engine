@@ -72,15 +72,24 @@ pub struct Published {
 }
 
 impl Inventory {
-    pub fn new(mode: Option<SimulationScenario>, automatic: bool) -> Self {
+    pub fn new(
+        mode: Option<SimulationScenario>,
+        automatic: bool,
+        data_dir: Option<std::path::PathBuf>,
+    ) -> Self {
         let fixture = mode
             .and_then(|_| std::env::var("ALLOY_ASTRO_DEMO").ok())
             .and_then(|value| DemoScenario::from_environment(&value))
             .unwrap_or_default();
-        Self::with_demo(mode, automatic, fixture)
+        Self::with_demo(mode, automatic, fixture, data_dir)
     }
 
-    fn with_demo(mode: Option<SimulationScenario>, automatic: bool, fixture: DemoScenario) -> Self {
+    fn with_demo(
+        mode: Option<SimulationScenario>,
+        automatic: bool,
+        fixture: DemoScenario,
+        data_dir: Option<std::path::PathBuf>,
+    ) -> Self {
         let mut snapshot = match mode {
             Some(scenario) => simulation::snapshot(scenario),
             None => system_snapshot(DiscoveryState::Initializing),
@@ -151,10 +160,10 @@ impl Inventory {
         #[cfg(target_os = "linux")]
         let worker = mode
             .is_none()
-            .then(|| platform::linux::discovery::Worker::start(state.clone(), automatic))
+            .then(|| platform::linux::discovery::Worker::start(state.clone(), automatic, data_dir))
             .flatten();
         #[cfg(not(target_os = "linux"))]
-        let _ = automatic;
+        let _ = (automatic, data_dir);
         #[cfg(target_os = "linux")]
         let astro_control = {
             if let Some(worker) = &worker {
@@ -274,7 +283,7 @@ impl Inventory {
             worker.set_automatic(automatic);
         }
         #[cfg(not(target_os = "linux"))]
-        let _ = automatic;
+        let _ = (automatic, data_dir);
     }
 
     pub fn shutdown(&self) {
@@ -853,8 +862,12 @@ mod tests {
     fn astro_confirmations_correlate_with_intents_and_unsolicited_updates_do_not() {
         use alloy_core::{CONTRACT_VERSION, astro::AstroIntent};
 
-        let inventory =
-            Inventory::with_demo(Some(SimulationScenario::Present), true, DemoScenario::On);
+        let inventory = Inventory::with_demo(
+            Some(SimulationScenario::Present),
+            true,
+            DemoScenario::On,
+            None,
+        );
         let device = inventory.snapshot().devices.remove(0);
         let request = AstroOperation {
             contract_version: CONTRACT_VERSION,
@@ -885,7 +898,7 @@ mod tests {
     #[test]
     fn a_simulated_device_has_no_authority_over_physical_preferences() {
         let id = DeviceId::from_verified_key("sim-astro-a50-01").unwrap();
-        let demo = Inventory::new(Some(SimulationScenario::Absent), true);
+        let demo = Inventory::new(Some(SimulationScenario::Absent), true, None);
         #[cfg(target_os = "linux")]
         assert!(demo.worker.lock().unwrap().is_none());
         assert!(demo.audio().endpoints.is_empty());
@@ -1133,7 +1146,7 @@ mod tests {
             time::{Duration, Instant},
         };
 
-        let inventory = Inventory::new(None, true);
+        let inventory = Inventory::new(None, true, None);
         let deadline = Instant::now() + Duration::from_secs(4);
         let (snapshot, audio) = loop {
             let snapshot = inventory.snapshot();
@@ -1226,7 +1239,7 @@ mod tests {
             thread,
             time::{Duration, Instant},
         };
-        let inventory = Inventory::new(None, true);
+        let inventory = Inventory::new(None, true, None);
         let deadline = Instant::now() + Duration::from_secs(8);
         loop {
             let state = inventory.audio();
@@ -1280,7 +1293,7 @@ mod tests {
             std::env::var("PIPEWIRE_REMOTE").as_deref(),
             Ok("alloy-test-no-audio")
         );
-        let inventory = Inventory::new(None, true);
+        let inventory = Inventory::new(None, true, None);
         let deadline = Instant::now() + Duration::from_secs(3);
         while inventory.audio().pipewire.is_none() && Instant::now() < deadline {
             thread::sleep(Duration::from_millis(20));
