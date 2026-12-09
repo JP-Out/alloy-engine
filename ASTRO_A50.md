@@ -289,3 +289,5 @@ O Gate 4 confirmou a escrita volátil de ganho e sua reversão na sonda. A banda
 No ensaio exclusivo de frequência, a banda 3 do slot 01 confirmou 783 → 784 → 783 Hz, com ganho de 0 dB e Q12 bruto de 8192 preservados. O banco gravado permaneceu intacto e a releitura final conferiu os dois bancos de todos os slots. A confirmação vale para a escrita volátil na sonda. [Registro de frequência](TESTING.md#gate-4--frequência-de-uma-banda)
 
 O Gate 4C confirmou Q12 bruto 8192 → 8193 → 8192 na banda 3 do slot 01, mantendo 0 dB, 783 Hz, o banco gravado e o slot 03 em uso. A releitura final confirmou os seis bancos e ajustes nativos conhecidos. [Registro do Gate 4C](TESTING.md#gate-4c--q12-de-uma-banda)
+
+A renomeação física permanece bloqueada. Os slots 01 e 03 apresentaram bytes adicionais nos dois bancos, e o slot 02, embora sem essa extensão nos backups consultados, ainda carece de evidência de restauração fiel por `SET_NAME`. A renomeação na biblioteca local continua independente da memória física. [Decisão de bancada](TESTING.md#gate-4--nome-de-um-slot)

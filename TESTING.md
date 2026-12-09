@@ -414,3 +414,11 @@ Em 9 de dezembro de 2026, a sonda `approved-eq-q12` foi executada como usuário 
 A releitura confirmou **Q12 8192 → 8193 → 8192** no banco ativo, com **0 dB** e **783 Hz** preservados. Apenas Q12 diferiu no estado intermediário. O banco gravado manteve Q12 8192 e o slot 03 permaneceu em uso. Ao final, os dois bancos dos três slots, incluindo os bytes adicionais dos nomes, e Sidetone, Noise Gate e Alertas ativos e gravados coincidiram com o backup. O ensaio durou 1,69 s e não enviou `SAVE_VALUES`. Os logs e o backup integral ficaram privados.
 
 A regra temporária foi removida. O udev retirou a tag ativa `uaccess` e a ACL residual do ASTRO foi restaurada a partir do backup. As ACLs do ASTRO e das duas interfaces VATA coincidiram byte a byte com as originais. A abertura HID voltou a ser negada ao usuário comum. A evidência de escrita cobre essa mudança volátil de Q12 na sonda.
+
+### Gate 4 · Nome de um slot
+
+Em 9 de dezembro de 2026, a revisão dos backups concordantes do Gate 4C confirmou bytes não nulos após o terminador dos nomes nos bancos ativo e gravado dos slots 01 e 03. Esses slots são inelegíveis para o ensaio. O planejador rejeita `SET_NAME` se qualquer banco do destino contiver bytes adicionais sem semântica verificada. A codificação disponível transmite o texto ASCII e o terminador, sem um caminho estabelecido para restaurar a extensão.
+
+O slot 02 foi o único candidato sem essa extensão nos dois bancos dos backups consultados. A codificação do nome original é representável pela sonda, mas a restauração fiel por `SET_NAME` ainda carece de evidência física para esse slot e firmware. A ativação reversível do slot 02 comprovou a troca do slot em uso, sem alterar seu nome. Como o ensaio exige comprovação prévia da restauração fiel, nenhum destino foi aprovado. A sonda de escrita não foi executada, nenhum comando de alteração ou `SAVE_VALUES` foi enviado e nenhuma regra ou ACL foi modificada.
+
+Para reabrir o gate, exigir evidência independente de restauração fiel no slot e firmware autorizados. Antes de qualquer envio em uma futura bancada, reconfirmar em nova conexão o destino fora de uso, os dois bancos concordantes e a ausência de bytes adicionais em ambos. Na execução, confirmar por releitura que só o nome ativo mudou e que a restauração devolveu os dois bancos de todos os slots e os ajustes nativos conhecidos ao backup.
