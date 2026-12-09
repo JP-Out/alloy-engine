@@ -316,6 +316,147 @@ impl ReportIo for EqGetTrace {
     }
 }
 
+struct EqNameTrace<'a> {
+    transport: HidRaw,
+    names: &'a std::cell::RefCell<Vec<Vec<u8>>>,
+}
+
+impl ReportIo for EqNameTrace<'_> {
+    fn exchange(
+        &mut self,
+        context: &Context,
+        request: Request,
+        deadline: Instant,
+    ) -> Result<[u8; REPORT_SIZE], OperationError> {
+        let reply = self.transport.exchange(context, request, deadline)?;
+        if matches!(request, Request::Equalizer(EqReport::Name(..))) {
+            let end = 3 + usize::from(reply[2]);
+            let body = reply.get(3..end).ok_or(OperationError::Malformed)?;
+            self.names.borrow_mut().push(body.to_vec());
+        }
+        Ok(reply)
+    }
+
+    fn close(&mut self) {
+        self.transport.close();
+    }
+}
+
+#[test]
+#[ignore = "Gate 4D: leitura ou reenvio explícito do nome original do slot 02"]
+fn authorized_astro_eq_replay_original_name() {
+    use std::{cell::RefCell, sync::Mutex};
+
+    use alloy_core::astro::equalizer::memory::{EqReply, read_memory};
+
+    let send = match std::env::var("ALLOY_ASTRO_EQ_BENCH").as_deref() {
+        Ok("approved-eq-name-replay-read") => false,
+        Ok("approved-eq-name-replay-send") => true,
+        _ => panic!("gate específico obrigatório"),
+    };
+    let backup =
+        std::env::var_os("ALLOY_ASTRO_EQ_NAME_BASELINE").expect("backup privado obrigatório");
+    let gates = Gates {
+        eq_volatile_bench: send,
+        ..Gates::READ_ONLY
+    };
+    let permitted = Arc::new(Mutex::new(None::<Request>));
+    let scope = Arc::clone(&permitted);
+    let (context, transport) = open_transport(gates, move |request| {
+        request.is_none_or(|request| {
+            eq_backup_query(request) || *scope.lock().unwrap() == Some(request)
+        })
+    });
+    let names = RefCell::new(Vec::new());
+    let mut session = HidSession::new(
+        context.clone(),
+        EqNameTrace {
+            transport,
+            names: &names,
+        },
+    );
+    let mut query =
+        |request| session.transact(&context, gates, request, Instant::now(), Instant::now);
+    let snapshot = |mut query: &mut dyn FnMut(Request) -> Result<Reply, OperationError>| {
+        names.borrow_mut().clear();
+        let memory = read_memory(&mut query).expect("leitura dos seis bancos");
+        let raw_names = names.take();
+        assert_eq!(raw_names.len(), 6);
+        assert_eq!(memory.active_slot, 3, "manter slot 03 em uso");
+        assert!(memory.slots.iter().all(EqSlotBanks::active_matches_saved));
+        let mut original_names = raw_names[2..4].iter().map(|body| {
+            let [0x6e, 2, bytes @ ..] = body.as_slice() else {
+                panic!("resposta inesperada do slot 02")
+            };
+            let end = bytes
+                .iter()
+                .position(|byte| *byte == 0)
+                .expect("NUL obrigatório");
+            assert!((1..=11).contains(&end));
+            assert!(bytes[..end].iter().all(|byte| (32..=126).contains(byte)));
+            assert!(
+                bytes[end..].iter().all(|byte| *byte == 0),
+                "bytes adicionais no slot 02"
+            );
+            let mut name = [0; 11];
+            name[..end].copy_from_slice(&bytes[..end]);
+            name
+        });
+        let name = original_names.next().unwrap();
+        assert_eq!(original_names.next(), Some(name));
+        let native = settings(&mut |request| query(request).expect("leitura dos ajustes nativos"));
+        let evidence = format!(
+            "{}\n{raw_names:?}\n{native:?}\n",
+            serde_json::to_string(&memory).unwrap()
+        );
+        (name, evidence)
+    };
+    let baseline = snapshot(&mut query);
+    assert!(
+        snapshot(&mut query) == baseline,
+        "leituras de pré-condição divergentes"
+    );
+    if !send {
+        let mut file = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .mode(0o600)
+            .open(backup)
+            .expect("criar backup privado");
+        file.write_all(baseline.1.as_bytes())
+            .expect("registrar backup");
+        file.sync_all().expect("sincronizar backup");
+        println!(
+            "Pré-condição confirmada: slot 03 em uso e nomes sem extensão nos dois bancos do slot 02. Somente GET."
+        );
+        return;
+    }
+    assert!(
+        std::fs::read(backup).expect("ler backup aprovado") == baseline.1.as_bytes(),
+        "estado divergiu do backup da pré-condição"
+    );
+    let request = Request::Equalizer(EqReport::SetName(2, baseline.0));
+    *permitted.lock().unwrap() = Some(request);
+    let result = query(request);
+    *permitted.lock().unwrap() = None;
+    assert_eq!(
+        result,
+        Ok(Reply::Equalizer(EqReply::Echo)),
+        "envio inconclusivo; parar sem repetir"
+    );
+    assert!(
+        snapshot(&mut query) == baseline,
+        "releitura integral divergiu do backup"
+    );
+    assert!(
+        snapshot(&mut query) == baseline,
+        "segunda releitura divergiu do backup"
+    );
+    println!(
+        "Um SET_NAME confirmado. Seis bancos, seis corpos de nome e ajustes nativos iguais ao backup."
+    );
+}
+
 fn print_private_name_payloads(memory: &EqMemory) {
     for (index, slot) in memory.slots.iter().enumerate() {
         for bank in [Bank::Active, Bank::Saved] {

@@ -291,3 +291,5 @@ No ensaio exclusivo de frequência, a banda 3 do slot 01 confirmou 783 → 784 �
 O Gate 4C confirmou Q12 bruto 8192 → 8193 → 8192 na banda 3 do slot 01, mantendo 0 dB, 783 Hz, o banco gravado e o slot 03 em uso. A releitura final confirmou os seis bancos e ajustes nativos conhecidos. [Registro do Gate 4C](TESTING.md#gate-4c--q12-de-uma-banda)
 
 A renomeação física permanece bloqueada. Os slots 01 e 03 apresentaram bytes adicionais nos dois bancos, e o slot 02, embora sem essa extensão nos backups consultados, ainda carece de evidência de restauração fiel por `SET_NAME`. A renomeação na biblioteca local continua independente da memória física. [Decisão de bancada](TESTING.md#gate-4--nome-de-um-slot)
+
+O Gate 4D.1 confirmou que o reenvio do próprio nome do slot 02 recebe o eco correto e mantém os seis bancos e ajustes nativos conhecidos iguais ao backup, com o slot 03 em uso. Falta evidência da reversão após uma mudança efetiva do nome. [Registro do Gate 4D.1](TESTING.md#gate-4d1--reenvio-do-nome-original-do-slot-02)
