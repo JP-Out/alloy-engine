@@ -40,7 +40,7 @@ Inventário por udev/sysfs, supervisão de conexões e IPC v3 no caminho padrão
 
 ## Decisões de engenharia a confirmar no bootstrap
 
-Versões concretas e compatibilidade da stack; estrutura do repositório; biblioteca SQLite e binding de áudio; geração/validação dos tipos IPC; ferramenta de testes; estratégia de empacotamento, licença, distribuição e assets; limites de logs/importações, timeout/polling e orçamento de desempenho medido. São decisões propostas, não pretextos para preencher capacidades desconhecidas. Registrar decisão, motivo, alternativa e consequência no documento correspondente.
+Versões concretas e compatibilidade da stack; estrutura do repositório; biblioteca SQLite e binding de áudio; geração/validação dos tipos IPC; ferramenta de testes; estratégia de empacotamento, licença, distribuição e assets; limites de logs/importações, timeout/polling e orçamento de desempenho medido. São decisões propostas, não pretextos para preencher capacidades desconhecidas. Registrar decisão, motivo, alternativa e consequência no documento correspondente. Empacotamento, versionamento, canais e distribuição seguem [RELEASE_POLICY.md](RELEASE_POLICY.md). Licença, assets e distribuição pública continuam pendentes.
 
 ## Definition of Done
 
@@ -75,3 +75,38 @@ A Etapa 05, integrada pelo PR #4, estabeleceu interface, simulação e observaç
 | Gate 6B.2 | Ensaio persistente controlado de uma banda, com restauração e dois ciclos de energia confirmados. | Evidência de bancada para o firmware observado. Gravação de produção bloqueada. |
 | 06 · Integração da gravação | **Gravar no headset** com preflight dos seis bancos e dez pares nativos, registro durável da intenção, envio único com timeout próprio e confirmação por releitura. | Opt-in `ALLOY_ASTRO_EQ_SAVE=enabled`, combinação de firmware do Gate 6B.2 e confirmação com aceite de riscos residuais. |
 | Gate 7 | Comparação final somente GET com o backup original, falhas dos registros duráveis visíveis na interface e validação em 800 × 600. | Bancada exclusivamente GET. Interoperabilidade `.astroeq` confirmada depois no Command Center, exceto STUDIO individualmente. |
+
+## Etapa 06.6 · Empacotamento e primeira Release Stable
+
+Posicionada depois da integração da Etapa 06 (PR #6) e antes da Etapa 07. Entrega a primeira Stable, `v0.1.0`, com o ASTRO A50, e os canais Stable e Development definidos em [RELEASE_POLICY.md](RELEASE_POLICY.md). Não acrescenta capacidades físicas. Libera na Stable apenas as que já têm gate e evidência.
+
+**Dependências.** Etapa 06 integrada. Decisões D1 a D6 registradas na [política](RELEASE_POLICY.md#11-decisões-registradas-e-pendências). Autorização de uso dos ícones para a release pessoal. Confirmação das fontes da importação dos registros de segurança antes da primeira execução física. Gate autorizado próprio antes de ativar qualquer regra udev (D5). CI da `main` verde.
+
+**Ordem de implementação.** 06.6.2 → 06.6.1 → 06.6.3 → 06.6.4 → 06.6.5 → 06.6.6 → (06.6.7, opcional) → 06.6.8. A segurança física compartilhada vem antes do canal Dev, porque um identifier novo sem a raiz comum deixaria as quarentenas de um canal invisíveis para o outro.
+
+| Incremento | Entrega | Critério de aceite |
+| --- | --- | --- |
+| 06.6.2 · Segurança física compartilhada | Raiz `~/.local/state/alloy-engine/hardware/` resolvida pela base de contas (D2), com validação de dono, permissões, links e falhas. Leitura dos diretórios legados e importação por cópia verificada a partir de fontes explícitas (D6). Trava de dispositivo entre processos para HID, memória do EQ, escritas PipeWire e medidor | Regressões com transporte falso: quarentena de um canal bloqueia o outro, `pending` de um canal bloqueia a gravação no outro, variáveis XDG e `HOME` alteradas não mudam a raiz, dono ou permissão incorretos e links simbólicos são recusados, falhas de E/S fecham as operações físicas e chegam à interface, segunda instância recebe dispositivo em uso, trava liberada após encerramento forçado, conflito de importação coloca tudo em quarentena sem sobrescrever e simulação não toca a raiz. As regressões das Etapas 05.1 e 06 continuam passando |
+| 06.6.1 · Canal e isolamento | Sobreposição `tauri.dev.conf.json` com identifier (D1), nome e título Dev. Canal derivado da configuração, distintivo Dev, ID de bandeja por canal, `enableGTKAppId` avaliado, instância única por canal e scripts de desenvolvimento usando o canal Dev | Dois canais abertos ao mesmo tempo com diretórios, bancos, WebKit, bandeja e classes de janela distintos, e o comportamento simultâneo da política verificado. Nenhum acesso ao perfil do outro canal. Distintivo validado nos dois temas no WebKitGTK real |
+| 06.6.3 · Capacidades sem variáveis | Perfil de capacidades por release e consentimento por capacidade nas Configurações. Variáveis de validação, bancada e simulação ignoradas ou fora da compilação na Stable (D3) e aceitas no Dev | Stable instalada não habilita capacidade fora do perfil nem entra em simulação, mesmo com variáveis no ambiente. Cada capacidade começa desligada. A gravação persistente mantém o aceite por operação e as condições de firmware. Nenhuma reaplicação na abertura ou reconexão |
+| 06.6.4 · Dados entre versões | Backup do SQLite antes de cada migração, mensagem de banco incompatível na interface, registros físicos desconhecidos tratados como quarentena e procedimento de retorno | Migração recusada se o backup falhar. Banco mais novo preservado intacto com aviso. Retorno documentado e exercitado com perfil descartável |
+| 06.6.5 · Versão e metadados | Verificação de versão no CI, versão, commit e canal em **Sobre**, e `CHANGELOG.md` com *Retorno para versões anteriores* | CI falha com versões divergentes ou com tag diferente da versão. Changelog com as seções da política |
+| 06.6.6 · Pacote Arch | `packaging/arch/PKGBUILD` alimentado pelo checkout da tag (D4), `.desktop`, ícones, documentação e regra udev como exemplo inativo | `makepkg` em chroot limpo a partir da tag, sem credenciais nas fontes, no ambiente e no pacote. Conteúdo do pacote conferido, `namcap` sem erros não justificados, dependências confirmadas por `ldd`, duas compilações comparadas e `SHA256SUMS` gerado |
+| 06.6.7 · Gate da regra udev (opcional para `v0.1.0`) | Regra mínima para o hidraw da interface 06 da base A50 (D5) | Executado só com autorização própria: correspondência exclusiva, ACLs antes e depois, remoção restaurando o estado original e nenhum efeito no VATA |
+| 06.6.8 · Candidata e release | PR *Prepara a release v0.1.0* e tag. Perfil limpo da Stable com backup do perfil anterior e importação dos registros de segurança (D6), autorizados nesse momento. Pacote, instalação no Arch/Hyprland, aceite e GitHub Release | Todos os critérios de [RELEASE_POLICY.md](RELEASE_POLICY.md#9-critérios-de-aceite-de-uma-stable) registrados em [TESTING.md](TESTING.md#aceite-da-release-stable--etapa-066). `~/.local/share/alloy-stable/` intacto. Tag e release criadas pelo responsável |
+
+**Entrega sugerida em PRs.** Um PR com 06.6.2, outro com 06.6.1 e 06.6.3 a 06.6.5 (código e testes), um com 06.6.6 (empacotamento) e o PR de preparação da release. O 06.6.7 é independente e só ocorre com autorização.
+
+**Conclusão.** A etapa termina quando a `v0.1.0` estiver publicada no GitHub Releases como Stable pessoal, instalada pelo pacman no desktop, coexistindo com o canal Dev, e com os documentos afetados atualizados. A Etapa 07 continua dependendo de autorização própria.
+
+## Sequência das próximas etapas
+
+A numeração corrente substitui, a partir daqui, as fases históricas 5 e 6 da tabela inicial.
+
+| Etapa | Escopo | Condição de início |
+| --- | --- | --- |
+| 06.6 · Empacotamento e primeira Stable | Canais, segurança física compartilhada, pacote Arch e `v0.1.0` | Autorização após a integração da Etapa 06 |
+| 07 · Redragon VATA PRO | Catálogo, prévia universal estática e campos por capacidade, com animações e escritas progressivas por gate ([REDRAGON_VATA_PRO.md](REDRAGON_VATA_PRO.md)). Release prevista: `v0.2.0` | Integração da 06.6 e autorização própria |
+| 08 · Integração e qualidade geral | Testes cruzados, desempenho, falhas, acessibilidade, pacote no alvo e decisões de licença, assets e distribuição pública ([TESTING.md](TESTING.md)) | Integração da Etapa 07 e autorização própria |
+
+Nenhuma etapa obriga uma release. Os critérios de saída das fases históricas 5 e 6 continuam valendo para as Etapas 07 e 08.

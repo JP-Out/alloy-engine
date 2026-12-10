@@ -1,0 +1,346 @@
+# Alloy Engine — Política de release e canais de distribuição
+
+Política permanente de versionamento, empacotamento e distribuição. Ela separa a versão de uso diário (**Stable**) da versão de implementação (**Development**) sem duplicar o código. A implementação acontece na [Etapa 06.6](IMPLEMENTATION_PLAN.md#etapa-066--empacotamento-e-primeira-release-stable). Este documento não afirma que algum desses mecanismos já existe.
+
+Convenções usadas aqui:
+
+- **Verificado no código** descreve o estado da `main` lido no repositório em 10/12/2026, sem ensaio físico.
+- **Decisão** é uma regra adotada por esta política. As decisões D1 a D6 foram tomadas pelo responsável.
+- **Proposta** é uma solução técnica a confirmar na Etapa 06.6, com teste ou decisão registrada antes de virar regra.
+- **Pendente** exige investigação, autorização ou decisão do responsável.
+
+## 1. Canais
+
+| | Stable — Alloy Engine | Development — Alloy Engine Dev |
+| --- | --- | --- |
+| Finalidade | Uso diário | Implementação, investigação, depuração e validação |
+| Origem | Tag `vX.Y.Z` na `main` | Qualquer branch, no ambiente de desenvolvimento |
+| Execução | Pacote nativo instalado (`pacman`) | `npm run tauri dev` ou binário local de `target/` |
+| Dependências de execução | Bibliotecas do sistema declaradas no pacote. Sem Node.js, Vite, repositório ou Codex | Toolchain completa do [README](README.md#desenvolvimento-local) |
+| Identidade visual | Nome e marca oficiais, sem distintivo | Nome **Alloy Engine Dev** e distintivo discreto de canal |
+| Dados | Perfil próprio, preservado entre atualizações | Perfil próprio e descartável |
+| Simulação | Indisponível | Disponível por `ALLOY_SIMULATION_SCENARIO` e `ALLOY_ASTRO_DEMO` |
+| Capacidades físicas | Somente as liberadas na release e consentidas pelo usuário | Gates, opt-ins de validação e bancada |
+| Atualização | Voluntária, por pacote de uma release | Contínua, a cada alteração do código |
+
+**Decisão.** Os dois canais usam o mesmo código e a mesma `main`. A Stable não tem branch permanente própria: ela é sempre o artefato de uma tag. Correções de uma release publicada entram por PR na `main` e saem em uma nova tag. Uma branch `release/vX.Y` só será criada se uma correção precisar sair sem levar trabalho já integrado depois da tag, e esse motivo deve ser registrado.
+
+**Decisão.** A Stable não recebe alterações automaticamente. Merges na `main` não geram release e não atualizam a instalação.
+
+**Decisão.** Funcionalidades ausentes ou experimentais aparecem na Stable como indisponíveis, com motivo, conforme as regras de capacidade de [DEVICE_UI_SPEC.md](DEVICE_UI_SPEC.md) e [ARCHITECTURE.md](ARCHITECTURE.md). A Stable não tem modo de simulação (D3), de modo que nada nela representa funcionamento simulado.
+
+### Identificação do canal
+
+**Decisão (D1).** A Stable mantém o identifier `com.alloyengine.desktop` e o Development usa `com.alloyengine.desktop.dev`.
+
+| Item | Stable | Development | Situação |
+| --- | --- | --- | --- |
+| `identifier` Tauri | `com.alloyengine.desktop` | `com.alloyengine.desktop.dev` | Decisão D1. O da Stable já é o atual (verificado no código) |
+| `productName` e título da janela | Alloy Engine | Alloy Engine Dev | Proposta |
+| Configuração | `src-tauri/tauri.conf.json` | Sobreposição `src-tauri/tauri.dev.conf.json` aplicada com `--config` pela CLI | Proposta |
+| `app_id` Wayland e classe no Hyprland | Igual ao `identifier`, com `app.enableGTKAppId` | Igual ao `identifier` Dev | Proposta. Hoje `enableGTKAppId` está desligado (verificado no código) e o `app_id` efetivo não foi medido |
+| Arquivo `.desktop` | `com.alloyengine.desktop.desktop` (nome igual ao `app_id`) | Nenhum instalado. Opcional e local | Proposta |
+| ID da bandeja | `alloy-engine` | `alloy-engine-dev` | Stable verificado no código (`TRAY_ID`). Dev é proposta |
+| Instância única | Uma por canal | Uma por canal | Pendente. [ARCHITECTURE.md](ARCHITECTURE.md#ciclo-de-vida-e-observabilidade) exige instância única, mas nenhum mecanismo está integrado |
+
+O backend deriva o canal da configuração carregada (`identifier`), e não de uma variável de ambiente, para que nome, distintivo, bandeja, simulação e capacidades não possam divergir. O distintivo Dev precisa de referência no Figma ou de registro de divergência, e de validação nos dois temas no WebKitGTK real ([DESIGN_SYSTEM.md](DESIGN_SYSTEM.md)).
+
+## 2. Isolamento dos ambientes
+
+**Verificado no código.** O Tauri 2.13 resolve os diretórios do aplicativo como `<base XDG>/<identifier>`. O Alloy usa `app_local_data_dir()` (`$XDG_DATA_HOME/<identifier>`, por padrão `~/.local/share/<identifier>`) para `preferences.sqlite3`. Esse banco contém preferências, perfis, sessão, ordem, registros de diagnóstico e biblioteca de presets EQ (migrações 001 a 004). No mesmo diretório ficam hoje `astro-eq-recovery/` e `astro-usb-blocked/`. O WebKitGTK grava cache e armazenamento da WebView nesse diretório.
+
+| Recurso | Stable | Development | Regra |
+| --- | --- | --- | --- |
+| Preferências, perfis, sessão, ordem e geometria | `~/.local/share/com.alloyengine.desktop/preferences.sqlite3` | `~/.local/share/com.alloyengine.desktop.dev/preferences.sqlite3` | Separados pelo identifier |
+| Biblioteca de presets EQ | Mesmo SQLite da Stable | Mesmo SQLite do Dev | Separada. Copiar presets entre canais só por exportação/importação `.astroeq` explícita |
+| Cache e armazenamento WebKit | Diretório do identifier Stable | Diretório do identifier Dev | Separados |
+| Registros de diagnóstico | Tabela de registros do SQLite Stable | SQLite Dev | Separados |
+| Evidências de testes e bancada | Nunca | Fora do Git, em diretórios privados ou descartáveis | Conforme [TESTING.md](TESTING.md) e [AGENTS.md](AGENTS.md) |
+| Inscrição de início automático | `~/.config/autostart/com.alloyengine.desktop.desktop` | Nenhuma por padrão | Proposta. Só o canal dono altera a própria inscrição |
+| Registros de segurança física | Raiz compartilhada (§3) | Raiz compartilhada (§3) | **Não** separados pelo canal |
+
+**Decisão.** O Development nunca abre, migra, copia ou sobrescreve automaticamente o perfil da Stable, e vice-versa. Testes que gravam preferências continuam usando um `XDG_DATA_HOME` descartável. Isso não altera a raiz de segurança física (D2).
+
+**Decisão.** Até o canal Dev existir, todo binário gerado localmente, inclusive `./target/release/alloy-engine`, usa o identifier que será da Stable.
+
+### Perfis existentes e primeira Stable (D6)
+
+**Decisão (D6).** A primeira Stable começa com um perfil limpo. Os dados anteriores são preservados como backup e não são migrados para o perfil da Stable. Nenhum arquivo é movido ou excluído antes da 06.6.8, e só com autorização do responsável nesse momento.
+
+Inventário somente por nomes e datas, feito em 10/12/2026:
+
+| Local | Conteúdo observado | Tratamento |
+| --- | --- | --- |
+| `~/.local/share/com.alloyengine.desktop/` | `preferences.sqlite3` e dados do WebKit, de 04/12/2026, produzidos por execuções de desenvolvimento. Sem `astro-eq-recovery/` nem `astro-usb-blocked/` | Antes da primeira abertura da Stable, renomear para `~/.local/share/com.alloyengine.desktop.pre-v0.1.0/`, com inventário e checksums registrados. A renomeação garante o perfil limpo sem apagar nada |
+| `~/.local/share/alloy-stable/` | Contém `com.alloyengine.desktop/` com `preferences.sqlite3` de 07/12/2026, além de `gvfs-metadata` e `recently-used.xbel`. Parece um `XDG_DATA_HOME` alternativo, de origem não identificada | **Preservar intacto** até identificar a origem. Não é lido pela Stable nem pelo Dev |
+| `../alloy-engine-private/desenvolvimento/evidencias-06-gravacao.*/real/data/com.alloyengine.desktop/astro-eq-recovery/` | Único diretório de registros de recuperação do EQ encontrado | Evidência privada preservada. Fonte candidata da importação abaixo |
+
+**Decisão — migração dos registros de segurança.** Antes da primeira execução física de qualquer canal com a raiz compartilhada, os registros de recuperação e as quarentenas existentes são **copiados**, nunca movidos, para a raiz de segurança (§3):
+
+1. As fontes formam uma lista explícita, confirmada pelo responsável: os diretórios dos dois identifiers, o backup `*.pre-v0.1.0` e os perfis de evidência indicados. O aplicativo não procura fontes por conta própria.
+2. Cada arquivo é copiado com `fsync` do arquivo e do diretório e comparado byte a byte com a origem.
+3. Um nome já existente com conteúdo diferente não é sobrescrito. A cópia recebe sufixo, e todas as conexões ficam em quarentena até inspeção.
+4. Quarentenas de boots anteriores não têm efeito, mas também são copiadas para auditoria.
+5. Um marcador de importação registra fontes, arquivos e resultado. Qualquer falha bloqueia as operações físicas e aparece na interface.
+6. Os diretórios legados continuam sendo lidos (§3) até uma decisão posterior de retirada. Os originais permanecem onde estão.
+
+## 3. Segurança e concorrência de hardware
+
+Stable e Development podem estar abertos ao mesmo tempo. Separar dados não separa o hardware: os dois processos enxergam o mesmo headset, o mesmo hidraw e o mesmo grafo PipeWire.
+
+### Estado atual
+
+- **Verificado no código.** A sessão HID do ASTRO abre o hidraw e aplica `flock` exclusivo e não bloqueante, mantido enquanto a sessão estiver aberta. Um segundo processo do Alloy que tente abrir o mesmo nó recebe `WOULDBLOCK`, publicado como transporte ocupado. A trava é consultiva: o Command Center, scripts de bancada ou outro configurador não a respeitam. A exclusão entre duas instâncias **não foi ensaiada**.
+- **Verificado no código.** As escritas PipeWire (ganhos, mute e balanço) e o medidor não têm coordenação entre processos. A fila única existe dentro de cada processo.
+- **Verificado no código.** As quarentenas USB (`astro-usb-blocked/`, por `boot_id` e token USB) e os registros de recuperação do EQ (`astro-eq-recovery/`, incluindo `pending` sem desfecho) ficam no diretório de dados do identifier, com verificação de dono, permissões `0700` e `fsync`. Com identifiers diferentes, uma quarentena criada por um canal seria invisível para o outro. **Esse é o principal risco a eliminar, e por isso a 06.6.2 antecede a criação do canal Dev.**
+
+### Raiz de segurança compartilhada (D2)
+
+**Decisão.** Registros de segurança física são do usuário e do hardware, não do canal. Os dois canais leem e respeitam o mesmo conjunto de quarentenas, bloqueios e registros de recuperação. Nenhum canal libera um bloqueio criado pelo outro por meio diferente do previsto hoje: reconexão física com novo token ou término limpo da operação que o armou.
+
+**Decisão (D2).** A raiz fica em `<home>/.local/state/alloy-engine/hardware/`, onde `<home>` vem da base de contas do sistema para o UID real do processo (`getpwuid_r`). A resolução ignora `XDG_STATE_HOME`, `XDG_DATA_HOME`, `HOME` e qualquer outra variável, nos dois canais. Não há variável nem opção que redirecione a raiz em produção. Os testes automatizados injetam diretórios temporários diretamente nas funções, como já fazem hoje.
+
+Validações obrigatórias antes de qualquer leitura ou escrita na raiz:
+
+- `<home>` existe, é diretório, pertence ao UID real e não é gravável por grupo ou outros.
+- Cada componente a partir de `<home>` (`.local`, `state`, `alloy-engine`, `hardware`) é diretório real, sem link simbólico. A abertura usa descritores relativos com `O_NOFOLLOW` e `O_DIRECTORY`.
+- Componentes ausentes são criados com `0700`. `alloy-engine/` e `hardware/` exigem dono igual ao UID real e nenhum bit para grupo ou outros. A permissão existente não é corrigida silenciosamente: uma divergência é falha.
+- O processo recusa operar com `euid` 0 ou com UID real diferente do efetivo.
+
+**Comportamento em falha.** UID sem entrada na base de contas, diretório pessoal ausente, dono ou permissão incorretos, link simbólico, erro de E/S, disco cheio ou falha de `fsync` resultam em:
+
+- todas as conexões em quarentena e todas as operações físicas recusadas no processo;
+- publicação de `recordFailure` com motivo tipado na interface, sem caminhos pessoais no texto;
+- nova tentativa somente por ação explícita ou na próxima abertura, nunca em laço;
+- nenhuma alternativa automática para outro diretório.
+
+O inventário passivo, a observação PipeWire somente leitura e a biblioteca local continuam funcionando.
+
+**Leitura dos legados.** Além da raiz, cada canal lê `astro-usb-blocked/` e `astro-eq-recovery/` dos diretórios de dados dos dois identifiers e das fontes da importação (§2). Falha ao ler qualquer fonte coloca todas as conexões em quarentena, como já acontece com a pasta atual. Os registros novos ganham campos aditivos de canal e versão para auditoria.
+
+### Coordenação entre processos
+
+**Decisão.** Uma trava de dispositivo cobre **todas** as operações físicas incompatíveis entre si, e não só o HID:
+
+| Operação | Exige a trava |
+| --- | --- |
+| Sessão HID, inclusive leitura (o GET é enviado como relatório de saída) | Sim, durante toda a sessão |
+| Sidetone, Noise Gate e alertas | Sim |
+| Leitura, ativação, aplicação volátil, renomeação, restauração e gravação da memória do EQ | Sim |
+| Escritas PipeWire de ganho, mute e balanço | Sim, por toda a operação, até a confirmação por releitura |
+| Captura do medidor (vínculo exclusivo) | Sim, enquanto a captura existir |
+| Inventário passivo udev/sysfs e observação PipeWire somente leitura | Não |
+| Simulação no canal Dev | Não. Não toca hardware |
+
+**Proposta — mecanismo.** `flock` exclusivo e não bloqueante em `/run/user/<UID real>/alloy-engine/device-<boot_id>-<token USB>.lock`, que se soma ao `flock` do hidraw. Pela mesma razão do D2, o caminho é derivado do UID e não de `XDG_RUNTIME_DIR`. Um valor desviado dessa variável separaria as travas de PipeWire e medidor entre os canais, enquanto o hidraw continuaria protegido só pela própria trava. O diretório de execução do usuário é privativo e apagado pelo logind no fim da última sessão. Ele passa pelas mesmas validações de dono, permissões e links simbólicos. Se estiver ausente, pertencer a outro usuário ou tiver permissões abertas, as operações físicas ficam recusadas, e o processo não recorre a `/tmp` nem a outro diretório.
+
+A instância que obtém a trava é a **dona física** do dispositivo. Ela mantém a trava enquanto tiver sessão HID aberta, escrita em andamento ou captura ativa, e a libera ao fechar a sessão (por exemplo, ao ocultar a tela, como já ocorre com o HID). A outra instância não tenta tomar a trava automaticamente. O arquivo da trava guarda canal, versão e PID da dona apenas para a mensagem da interface. Esse conteúdo não é tratado como prova de posse.
+
+**Recuperação após encerramento inesperado.** O kernel libera a trava quando o processo termina. Os bloqueios persistentes e os registros `pending` continuam valendo e são lidos pelos dois canais na abertura seguinte. O estado físico é desconhecido até nova releitura. Nenhum canal reaplica configurações na conexão, inicialização ou encerramento.
+
+### Stable e Development abertas ao mesmo tempo
+
+| Aspecto | Comportamento |
+| --- | --- |
+| Perfis, preferências, presets e WebKit | Independentes. Mudanças em um canal não aparecem no outro |
+| Inventário e observação PipeWire | Os dois mostram o dispositivo e as leituras passivas |
+| Primeira operação física | A primeira instância que precisar abre a sessão e se torna dona física |
+| Segunda instância | Mostra **Em uso pelo Alloy Engine** ou **Em uso pelo Alloy Engine Dev**, com os controles físicos desabilitados e a opção **Tentar novamente**. Rascunhos locais e a biblioteca continuam editáveis |
+| Liberação | Quando a dona fecha a sessão ou encerra. A outra só assume por nova ação do usuário, depois de nova verificação de identidade e de gerações |
+| Quarentena ou `pending` criado por um canal | Bloqueia o outro imediatamente na próxima verificação, pela raiz compartilhada |
+| Valores físicos alterados pela dona | A outra instância os vê como mudança externa e invalida rascunhos dependentes pelas regras existentes. Nada é reaplicado |
+| Dev em simulação | Não disputa a trava e não lê nem grava a raiz compartilhada. A Stable opera o hardware normalmente |
+| Bandeja, título e classe da janela | Distintos por canal (§1) |
+| Encerramento de um canal | Não afeta o outro, exceto pela liberação da trava |
+| Configuradores externos | Não coordenados. Continua valendo isolar outros escritores ([TESTING.md](TESTING.md#gates-por-capacidade-física)) |
+
+**Decisão (D3).** A simulação (`ALLOY_SIMULATION_SCENARIO` e `ALLOY_ASTRO_DEMO`) existe só no canal Development. A Stable ignora essas variáveis e registra o fato no diagnóstico. No Dev, a simulação não abre transporte físico, não obtém travas e não grava na raiz compartilhada. A memória simulada do EQ continua por processo.
+
+**Decisão.** As proteções das Etapas 05, 05.1 e 06 ficam inalteradas: opt-in por capacidade, ACL específica, verificação de identidade, firmware e gerações, confirmação por releitura, backup durável antes de escrita, registro `pending`, nenhuma retransmissão automática e quarentena em resposta ambígua. Mudanças de caminho ou de coordenação precisam de regressões que provem a equivalência ([TESTING.md](TESTING.md#aceite-da-release-stable--etapa-066)).
+
+## 4. Capacidades físicas na Stable
+
+**Verificado no código.** Hoje cada capacidade depende de uma variável lida no início do processo: `ALLOY_ASTRO_HID_READ=read-only`, `ALLOY_ASTRO_HID_NATIVE=enabled`, `ALLOY_ASTRO_AUDIO_WRITE=enabled`, `ALLOY_ASTRO_METER=enabled`, `ALLOY_ASTRO_EQ_READ=validation`, `ALLOY_ASTRO_EQ_WRITE=enabled` e `ALLOY_ASTRO_EQ_SAVE=enabled`. Também existem modos `validation*` e variáveis de bancada usadas apenas em binários de teste. A combinação de firmware exigida pela gravação persistente está no código.
+
+**Decisão.** A Stable não exige digitar variáveis de ambiente e não habilita todas as operações físicas indiscriminadamente.
+
+**Proposta — perfil de capacidades por release.**
+
+1. Cada release declara no código a lista das capacidades liberadas para produto, com o gate e a evidência de cada uma ([ASTRO_A50.md](ASTRO_A50.md#etapa-051--matriz-de-evidências)). Nada fora dessa lista pode ser habilitado na Stable.
+2. Cada capacidade liberada começa desligada e é ativada pelo usuário nas Configurações do dispositivo, com texto de consentimento e motivo de indisponibilidade quando faltar ACL, firmware compatível, identidade ou a raiz de segurança. O consentimento fica nas preferências do canal.
+3. A gravação persistente do EQ mantém, além do consentimento, o aceite de riscos a cada operação e todas as condições já exigidas.
+4. Na Stable, os modos `validation*`, a leitura `ALLOY_ASTRO_EQ_READ=validation` como gate, as variáveis de bancada e as de simulação (D3) são ignorados ou ficam fora da compilação. As variáveis continuam aceitas no canal Dev.
+5. Revogar o consentimento fecha a capacidade na sessão corrente, sem reaplicar nem desfazer estado físico.
+
+**Alternativa avaliada e não adotada.** Gravar as variáveis no `Exec` do `.desktop` é invisível na interface, vale para todas as capacidades ao mesmo tempo, não registra consentimento e só pode ser revogado editando arquivos.
+
+### Permissões do sistema
+
+- **Decisão.** O aplicativo nunca roda como root (a sessão HID já recusa `euid` 0, verificado no código). O pacote não usa setuid, capabilities de arquivo, daemon ou serviço privilegiado.
+- **Verificado no código.** As escritas PipeWire dependem apenas da sessão do usuário. A leitura e as escritas HID exigem ACL no hidraw da interface 06 da base A50, hoje aplicada temporariamente em cada ensaio autorizado.
+- **Proposta.** Uma regra udev mínima, por exemplo `/usr/lib/udev/rules.d/70-alloy-engine.rules`, com `TAG+="uaccess"` restrita ao hidraw da interface 06 da base `9886:002c`. A ACL vale para o usuário do assento ativo. Nenhuma regra para o VATA PRO ou para outros dispositivos.
+- **Decisão (D5).** A ativação definitiva da regra fica condicionada a um gate autorizado próprio (06.6.7): correspondência só com a interface pretendida, comparação de ACLs antes e depois, remoção que restaura o estado original e ausência de efeito em outras interfaces. Até a aprovação, o pacote instala a regra apenas como exemplo inativo em `/usr/share/doc/alloy-engine/`, e a Stable funciona sem HID ou com a ACL que o responsável aplicar sob autorização. O pacote nunca chama `udevadm trigger` por conta própria.
+
+## 5. Empacotamento inicial para Arch Linux
+
+**Verificado no código.** `bundle.active` é `false`, há um único ícone PNG de 192 × 192 e os builds usam `npm run tauri build -- --no-bundle`. O bundler do Tauri não gera pacotes pacman. O frontend é embutido no binário pelo Tauri.
+
+**Decisão (D4).** O pacote é gerado a partir de um checkout da tag de release:
+
+- O checkout é limpo, feito a partir da tag anotada `vX.Y.Z`. O commit é verificado contra o registrado na release, e `git status` precisa estar vazio.
+- O PKGBUILD recebe o código como fonte local: o checkout ou um arquivo `git archive` da tag. Ele não contém URL autenticada, token, chave SSH, `.netrc` nem caminho privado. A compilação não precisa de rede para o repositório.
+- Fontes, ambiente de build, logs e pacote não carregam credenciais nem recursos privados. O conteúdo do pacote é listado e conferido antes da publicação. Ele não inclui `.git`, `diagnosticos/`, `experimentos/`, evidências ou dados locais.
+- As dependências de terceiros vêm dos lockfiles, com `npm ci` e `cargo fetch --locked` antes da compilação. A compilação usa `--locked` e `--offline` quando possível.
+
+**Proposta — estrutura.**
+
+| Item | Proposta |
+| --- | --- |
+| Receita | `packaging/arch/PKGBUILD` versionado, com `pkgver` igual à tag sem o `v` |
+| Build | `npm ci`, build do frontend e `cargo build --release --locked` da configuração Stable, com toolchain de `rust-toolchain.toml` e Node de `package.json` |
+| Instalação | `/usr/bin/alloy-engine` |
+| Integração | `/usr/share/applications/com.alloyengine.desktop.desktop`, ícones em `/usr/share/icons/hicolor/<tamanho>/apps/` e `scalable/`, documentação em `/usr/share/doc/alloy-engine/` |
+| Licença | `/usr/share/licenses/alloy-engine/` quando houver licença definida (pendente) |
+| Artefato | `alloy-engine-X.Y.Z-N-x86_64.pkg.tar.zst` |
+| Verificação | `namcap` no PKGBUILD e no pacote, `ldd` do binário e build em chroot limpo (`devtools`) |
+
+**Dependências de execução, a confirmar com `namcap`/`ldd`:** `webkit2gtk-4.1`, `gtk3`, `glib2`, `systemd-libs` (libudev), `libpipewire`, `sqlite` (o build atual usa o SQLite do sistema) e a biblioteca AppIndicator usada pela bandeja. **Dependências de build:** `rustup`, `nodejs`, `npm`, `clang`, `pkgconf` e cabeçalhos PipeWire/SPA. Nenhuma dependência é declarada sem verificação.
+
+**Reprodutibilidade.** Tag, `Cargo.lock`, `package-lock.json`, `rust-toolchain.toml` e a versão de Node fixam as entradas. `SOURCE_DATE_EPOCH` vem do commit da tag. Duas compilações da mesma tag em chroot limpo devem ser comparadas, e qualquer diferença deve ser registrada. A reprodutibilidade bit a bit não é prometida antes dessa medição.
+
+**Integração com a sessão.**
+
+- Rofi (`drun`) e menus leem o `.desktop` instalado.
+- Hyprland: regras de janela por classe dependem do `app_id` (§1). A medição do valor efetivo fica na Etapa 06.6.
+- Waybar e bandeja: o ícone aparece pelo StatusNotifier já usado. O Alloy não fornece um módulo próprio de Waybar. Um módulo futuro não poderá abrir um segundo cliente HID ([DEVICE_CAPABILITIES.md](DEVICE_CAPABILITIES.md)).
+- Início automático: a inscrição XDG pertence ao canal Stable e precisa ser validada com o pacote instalado na sessão Hyprland ([APP_SETTINGS.md](APP_SETTINGS.md)). Se a sessão não consumir XDG Autostart, registrar a alternativa sem instalá-la automaticamente.
+
+**Pendente.** Os ícones precisam de tamanhos adicionais e versão vetorial derivados da marca 03B, preservando o original. A autorização de uso dos recursos gráficos para a release pessoal deve ficar registrada.
+
+## 6. Versionamento
+
+**Decisão.** Semantic Versioning `MAJOR.MINOR.PATCH`, com tag `vX.Y.Z`.
+
+**Verificado no código.** A versão `0.1.0` aparece em três lugares: `[workspace.package]` no `Cargo.toml` (herdada pelos crates), `package.json` e `src-tauri/tauri.conf.json`.
+
+**Decisão.** Essas três declarações e o `pkgver` do PKGBUILD precisam coincidir. Uma verificação automática no CI (proposta: `npm run version:check`) compara os valores e, em uma tag, compara-os também com o nome da tag.
+
+**Decisão.** A versão declarada na `main` é a da última release ou a da release em preparação. A mudança de versão acontece em um PR próprio, *Prepara a release vX.Y.Z*, com changelog. O canal Dev exibe em **Sobre** a versão, o commit curto e o canal. A Stable exibe a versão e o commit da tag.
+
+**Política para a série 0.x.**
+
+| Incremento | Pode conter | Não pode conter |
+| --- | --- | --- |
+| MINOR (`0.Y.0`) | Funcionalidades, novas capacidades físicas liberadas, migrações SQLite aditivas e mudanças incompatíveis declaradas | Mudança incompatível sem nota, sem backup e sem procedimento de recuperação |
+| PATCH (`0.Y.Z`) | Correções, restrições adicionais de segurança e ajustes de documentação | Migração SQLite, mudança de formato de exportação ou de registro físico, nova capacidade física ou dado que uma PATCH anterior da mesma MINOR leia com outro significado |
+
+**Compatibilidade de dados entre PATCHes.** Não ter migração não basta para tornar o retorno seguro. Uma PATCH também precisa manter a **compatibilidade semântica**: todo valor que ela gravar no SQLite, nos payloads JSON de preferências, nos arquivos `.astroeq`, nos registros de recuperação ou nas quarentenas precisa ser lido com o mesmo significado pelas PATCHes anteriores da mesma MINOR. Exemplos que impedem a PATCH: um valor novo de enum, um campo cuja ausência mude o comportamento antigo, um domínio ampliado ou uma regra de revisão alterada. Nesses casos, a mudança vai para uma MINOR. Uma versão que encontrar um registro de segurança física que não consegue interpretar trata a conexão como em quarentena e não o ignora. Cada release declara no changelog, em *Retorno para versões anteriores*, até qual versão o retorno foi avaliado e com quais limites.
+
+Toda mudança incompatível de dados ou comportamento aparece na seção *Incompatibilidades* do changelog. Os critérios para `1.0.0` ficam pendentes e incluem, no mínimo, a decisão sobre distribuição pública.
+
+**Roteiro proposto, sem compromisso de data ou conteúdo.**
+
+| Versão | Entrega |
+| --- | --- |
+| `v0.1.0` | Primeira Stable com o ASTRO A50 (Etapa 06.6) |
+| `v0.1.x` | Correções da primeira Stable |
+| `v0.2.0` | Integração consolidada do Redragon VATA PRO (Etapa 07) |
+| Posteriores | Conforme o [plano](IMPLEMENTATION_PLAN.md#sequência-das-próximas-etapas), inclusive a Etapa 08 de integração e qualidade |
+
+**Decisão.** Etapas de desenvolvimento não estão vinculadas a releases. Uma etapa pode terminar sem release, e uma release pode reunir várias etapas.
+
+## 7. Fluxo de desenvolvimento e publicação
+
+1. Implementação em branch de desenvolvimento ([README](README.md#fluxo-de-desenvolvimento)).
+2. Testes automatizados e validações locais.
+3. Pull Request contra a `main`.
+4. Revisão independente.
+5. CI aprovado (`rust-core`, `frontend`, `desktop-linux`).
+6. Merge manual na `main`.
+7. Avaliação dos critérios de release (§9).
+8. PR *Prepara a release vX.Y.Z* (versão e changelog), com o mesmo CI e revisão.
+9. Tag anotada `vX.Y.Z` no commit de merge desse PR, criada pelo responsável.
+10. Geração do pacote a partir do checkout da tag, em ambiente limpo, com checksums (D4).
+11. Instalação e aceite no sistema-alvo (§9).
+12. Publicação no GitHub Releases.
+13. Atualização voluntária da Stable instalada.
+
+**Decisão.** Nem todo merge gera release. Nenhuma Stable é publicada a partir de uma branch diferente da `main` (ou de uma `release/vX.Y` justificada). Um pacote que falhar no aceite não é publicado. A correção segue como nova versão, e a tag não é movida.
+
+## 8. Atualizações e recuperação
+
+| Situação | Procedimento |
+| --- | --- |
+| Primeira instalação | Executar o passo de perfil limpo e a importação dos registros de segurança (§2, D6) antes de abrir a Stable e antes de qualquer operação física |
+| Atualizar | Encerrar a Stable e executar `pacman -U alloy-engine-X.Y.Z-N-x86_64.pkg.tar.zst`. O pacman não toca nos diretórios pessoais, então preferências, presets e registros ficam preservados |
+| Migração SQLite | Na abertura, migrar em sequência e em transação, como hoje. **Proposta:** antes de qualquer migração que altere `user_version`, copiar o banco para `backups/preferences-v<schema>-<UTC>.sqlite3` no diretório do canal e recusar a migração se a cópia falhar |
+| Banco de versão superior | **Verificado no código:** o banco com `user_version` maior é recusado com `IncompatibleSchema` e preservado intacto. **Proposta:** a interface explica a incompatibilidade e indica o procedimento de retorno |
+| Retornar a uma release anterior | Encerrar a Stable, consultar *Retorno para versões anteriores* no changelog das versões envolvidas e instalar o pacote anterior pelo cache do pacman ou pelo GitHub Releases. O retorno só é considerado seguro quando o schema e a compatibilidade semântica foram avaliados (§6). Caso contrário, restaurar manualmente o backup feito antes da migração e aceitar a perda das alterações posteriores. Nunca há downgrade silencioso de banco |
+| Reinstalar | `pacman -S`/`-U` do mesmo pacote. Os dados ficam preservados |
+| Recuperar instalação com problema | Executar `alloy-engine` no terminal para ver erros, conferir a integridade com `pacman -Qkk alloy-engine` e testar com um `XDG_DATA_HOME` temporário. A raiz de segurança física continua a mesma (D2) |
+| Remover | `pacman -R alloy-engine` remove apenas arquivos do sistema. Dados pessoais e a raiz de segurança permanecem |
+| Limpeza manual | Remover os diretórios do identifier Stable só por decisão do usuário. Antes de apagar registros de recuperação, na raiz ou nos legados, seguir a [retenção dos registros do EQ](DATA_MODEL.md#retenção-dos-registros-do-eq), porque um registro pode ser o único backup do estado original do headset |
+
+**Decisão.** Não há atualizador automático. A Stable não verifica novas versões por rede.
+
+## 9. Critérios de aceite de uma Stable
+
+Uma release só é considerada apta à instalação quando:
+
+- os testes obrigatórios do [README](README.md#desenvolvimento-local) passam no commit da tag;
+- o CI do PR de preparação e do merge está verde;
+- o build release e o pacote foram gerados a partir do checkout da tag em ambiente limpo, sem credenciais, com `namcap` sem erros não justificados;
+- a instalação, a abertura pelo Rofi e o encerramento pelo menu e pela bandeja foram verificados no sistema-alvo;
+- as funcionalidades incluídas foram validadas no binário instalado, e as não incluídas aparecem como indisponíveis;
+- não há regressões bloqueantes conhecidas;
+- os temas claro e escuro foram validados no WebKitGTK real;
+- a persistência foi verificada: preferências e presets sobrevivem à atualização a partir da release anterior (a partir da `v0.1.1`), e o retorno declarado no changelog foi exercitado quando a release altera dados;
+- o isolamento entre Stable e Development foi verificado, com os dois canais abertos (§3);
+- a segurança de acesso ao hardware foi verificada: raiz compartilhada e suas falhas, trava entre processos para HID, PipeWire e medidor, capacidades limitadas ao perfil da release, simulação ausente na Stable e nenhuma reaplicação na abertura;
+- a documentação, o changelog e as limitações estão atualizados.
+
+**Decisão.** Ensaios físicos anteriores não são repetidos quando a release não altera o transporte, os gates, as condições de firmware ou o caminho de escrita envolvidos. A nota da release cita a evidência vigente. Uma mudança nesses pontos reabre o gate correspondente ([TESTING.md](TESTING.md#gates-por-capacidade-física)).
+
+## 10. GitHub Releases
+
+Cada release traz, quando aplicável:
+
+- o pacote `.pkg.tar.zst` e o `SHA256SUMS`;
+- a versão, a tag e o commit de origem;
+- o changelog com *Incompatibilidades*, *Retorno para versões anteriores*, *Adicionado*, *Corrigido* e *Limitações conhecidas*;
+- instruções de instalação, atualização, retorno e remoção (§8);
+- as dependências de execução;
+- as capacidades físicas liberadas, com a combinação de firmware e o link da evidência;
+- as capacidades indisponíveis e o motivo.
+
+**Verificado.** O repositório é privado e não declara licença. As releases nele ficam visíveis só para quem tem acesso.
+
+**Decisão.** Existem dois tipos de release:
+
+- **Stable pessoal:** release no repositório privado, marcada *Uso pessoal — não redistribuir*. Ela pode depender de recursos gráficos sem autorização de redistribuição registrada.
+- **Release pública:** exige licença do projeto, verificação de licenças transitivas, autorização dos recursos gráficos, pesquisa de marca e decisão de visibilidade ([DOCUMENTATION_REVIEW.md](DOCUMENTATION_REVIEW.md)). Nenhuma release pública está planejada nesta política.
+
+**Pendente.** Assinatura dos artefatos (GPG ou equivalente) e local de hospedagem de uma eventual release pública.
+
+## 11. Decisões registradas e pendências
+
+| ID | Decisão do responsável | Seção |
+| --- | --- | --- |
+| D1 | Manter `com.alloyengine.desktop` (Stable) e `com.alloyengine.desktop.dev` (Development) | §1 |
+| D2 | Raiz de segurança por usuário, resolvida pela base de contas e imune a variáveis XDG, com validação de dono, permissões e falhas | §3 |
+| D3 | Simulação restrita ao canal Development | §3, §4 |
+| D4 | Pacote gerado do checkout da tag, sem credenciais privadas | §5 |
+| D5 | Ativação definitiva da regra udev só após o gate específico | §4 |
+| D6 | Stable com perfil limpo, dados anteriores preservados como backup e cópia verificada dos registros de segurança antes da primeira execução física. Nada movido ou excluído agora. `~/.local/share/alloy-stable/` preservado até identificar a origem | §2 |
+
+| ID | Pendência | Encaminhamento |
+| --- | --- | --- |
+| I1 | `app_id` Wayland efetivo com e sem `enableGTKAppId` e regras do Hyprland | Medição na 06.6.1 |
+| I2 | Mecanismo de instância única por canal | Investigação na 06.6.1 |
+| I3 | Lista exata de dependências de execução e biblioteca AppIndicator | `namcap`/`ldd` na 06.6.6 |
+| I4 | XDG Autostart com o pacote instalado na sessão Hyprland | Validação na 06.6.8 |
+| I5 | Ícones derivados da 03B e autorização dos recursos gráficos | Decisão antes da 06.6.6 |
+| I6 | Exclusão entre duas instâncias com hardware real | Ensaio autorizado opcional, depois de passar com transporte falso |
+| I7 | Reprodutibilidade de duas compilações da mesma tag | Medição na 06.6.6 |
+| I8 | Origem de `~/.local/share/alloy-stable/` | Identificar antes da 06.6.8. Até lá, preservar intacto |
+| I9 | Lista final de fontes da importação dos registros de segurança | Confirmação do responsável antes da primeira execução física |

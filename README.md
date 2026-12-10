@@ -35,6 +35,8 @@ npm run tauri build -- --no-bundle
 ./target/release/alloy-engine
 ```
 
+Esse binário local é de desenvolvimento, mas, até o canal Dev (`com.alloyengine.desktop.dev`) da Etapa 06.6 existir, usa o mesmo identifier da futura Stable (`com.alloyengine.desktop`). A simulação fica restrita ao canal Dev depois da 06.6. A Stable instalada vem somente de uma release versionada. Canais, pacote e versões seguem a [política de release](RELEASE_POLICY.md).
+
 No primeiro `tauri dev`, a CLI 2.13 pode baixar um auxiliar GStreamer para o cache de ferramentas, com validação de hash feita pela própria CLI. A fundação usa a WebView local e mantém o protocolo de arquivos Tauri desativado.
 
 O Vite de desenvolvimento escuta em `127.0.0.1:1420` e pode ser recarregado manualmente. A WebView de release usa os arquivos locais empacotados. Em Linux, as preferências e os registros são gravados em `preferences.sqlite3` no diretório de dados local de `com.alloyengine.desktop` resolvido pelo Tauri. Use um diretório `XDG_DATA_HOME` descartável para ensaios de persistência sem afetar o perfil usual.
@@ -64,7 +66,7 @@ No inventário real, `ALLOY_ASTRO_AUDIO_WRITE=enabled` habilita volumes Game e C
 
 `ALLOY_ASTRO_METER=enabled` disponibiliza **Ativar medição** nos Controles do ASTRO quando o microfone verificado está disponível. O botão inicia captura local de nível e clipping. A captura termina ao desativar, sair da tela, abrir Configurações, perder visibilidade ou foco, silenciar ou perder a fonte. A aplicação não grava nem transmite amostras.
 
-Para iniciar em demonstração, use `ALLOY_SIMULATION_SCENARIO=present npm run tauri dev`. O release aceita a mesma variável. Os cenários são `present`, `absent`, `unavailable`, `communication_failure` e `failure`. Valor inválido entra em falha simulada. Nesse modo, os workers udev e PipeWire ficam desligados. Use um perfil XDG descartável para ensaios que gravem preferências. [Validação e gates](TESTING.md#integração-linux--etapa-04)
+Para iniciar em demonstração, use `ALLOY_SIMULATION_SCENARIO=present npm run tauri dev`. Até a Etapa 06.6, o release aceita a mesma variável. Depois dela, a simulação fica restrita ao canal Dev ([política de release](RELEASE_POLICY.md#stable-e-development-abertas-ao-mesmo-tempo)). Os cenários são `present`, `absent`, `unavailable`, `communication_failure` e `failure`. Valor inválido entra em falha simulada. Nesse modo, os workers udev e PipeWire ficam desligados. Use um perfil XDG descartável para ensaios que gravem preferências. [Validação e gates](TESTING.md#integração-linux--etapa-04)
 
 Alterações nos DTOs do núcleo pedem `npm run contracts:generate` e revisão do TypeScript gerado. O núcleo pode ser testado sem GTK, WebKitGTK ou hardware. Consulte [PROGRESS.md](PROGRESS.md) para continuidade.
 
@@ -73,6 +75,7 @@ Alterações nos DTOs do núcleo pedem `npm run contracts:generate` e revisão d
 1. Após a integração e a autorização da etapa anterior, atualize sua `main` com `git pull --ff-only` e crie uma branch com nome semântico, como `feat/etapa-03-configuracoes`, `fix/descricao-do-defeito` ou `chore/github-ci`. Use commits que descrevam a alteração, por exemplo `Corrige a restauração da visualização da Home`.
 2. Abra um PR contra `main` quando a entrega estiver revisável. Preencha o [template](.github/pull_request_template.md) com resultados reais, critérios de aceite, limitações e capturas quando pertinentes. Envie os ajustes de revisão na própria branch.
 3. Faça merge manual pelo PR após `rust-core`, `frontend` e `desktop-linux` passarem e a revisão independente estar registrada. Se o plano oferecer proteção para repositórios privados, exija o PR e os três checks, sem configurar um quórum obrigatório de revisores. Caso contrário, aplique os mesmos requisitos como política manual e preserve `main` de pushes diretos. Deixe a próxima etapa pendente de autorização após o merge.
+4. Um merge não gera release. A preparação, a tag, o pacote e a publicação de uma Stable seguem a [política de release](RELEASE_POLICY.md#7-fluxo-de-desenvolvimento-e-publicação).
 
 O [workflow do GitHub Actions](.github/workflows/ci.yml) executa em Ubuntu 24.04, em PRs para `main` e pushes decorrentes da integração. Verifica formatação Rust e do frontend, Clippy, testes de núcleo, workspace e frontend, ESLint, tipos TypeScript, contratos gerados e builds de frontend e desktop Linux. Os testes usam simulação e persistência de teste. O build desktop gera um binário de release sem empacotamento ou execução. As evidências de uso real do WebKitGTK, do Hyprland, dos temas e de responsividade são obtidas no Arch Linux e registradas no PR. Validações de hardware seguem os gates de [TESTING.md](TESTING.md) em bancada autorizada.
 
@@ -92,6 +95,7 @@ O [workflow do GitHub Actions](.github/workflows/ci.yml) executa em Ubuntu 24.04
 | [RGB_EFFECT_PREVIEW.md](RGB_EFFECT_PREVIEW.md) | Renderer e simulação RGB |
 | [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) | Identidade, componentes e estados |
 | [TESTING.md](TESTING.md) | Testes, gates e critérios de aceite |
+| [RELEASE_POLICY.md](RELEASE_POLICY.md) | Canais Stable e Development, versionamento, pacote e releases |
 | [DOCUMENTATION_REVIEW.md](DOCUMENTATION_REVIEW.md) | Registro de revisão e lacunas |
 
 Notion do projeto (referência interna) · Figma (referência interna)
@@ -101,7 +105,7 @@ Notion do projeto (referência interna) · Figma (referência interna)
 - Decisões aprovadas de produto regem o comportamento; evidência técnica limita a liberação real. Um protótipo não comprova suporte de hardware. Se houver conflito, bloquear escrita e registrar divergência até resolvê-la; especificações particulares complementam as regras comuns.
 - Contratos novos neste pacote são propostas de engenharia para validação no início da implementação, não resultados de bancada. Registrar alterações de contrato e atualizar links e testes correspondentes.
 - `diagnosticos/` contém scripts e evidências; `experimentos/` conserva exploração histórica; `backup_design.fig` é um retrato, não a versão atual do Figma. Não executar scripts automaticamente. Recursos privados do configurador, capturas, credenciais e dados locais ficam fora do Git e de builds. Não copiar binários ou assets de terceiros sem autorização.
-- Não presumir licença do projeto, versões das dependências ou estratégia de distribuição. Formalizar antes de publicar. Fixar lockfiles quando existir código e verificar licenças transitivas.
+- Não presumir licença do projeto ou versões das dependências. A distribuição segue [RELEASE_POLICY.md](RELEASE_POLICY.md). Licença e distribuição pública devem ser formalizadas antes de publicar. Fixar lockfiles quando existir código e verificar licenças transitivas.
 
 ### Demonstração do ASTRO A50
 

@@ -25,7 +25,7 @@ Base desta integração: `alloy-engine-documentacao.zip` e `alloy-documentation.
 | Alta | Identidade/permissões, hotplug e integração com sessão Linux | Testes com remoção, ACL, PipeWire, bandeja e notificações |
 | Média | Medir renderer e comportamento de efeitos | Baseline real, calibragem e fallback sem extrapolar efeitos |
 | Média | Limites concretos de timeout, logs/importação, polling e desempenho | Decisão de engenharia medida/testada, não estimativa apresentada como resultado |
-| Antes de publicar | Licença do projeto, assets, dependências, empacotamento e pesquisa de marca | Distribuição autorizada, 03B e nome avaliados; recursos privados excluídos |
+| Antes de publicar | Licença do projeto, assets, dependências, empacotamento e pesquisa de marca | Distribuição autorizada, 03B e nome avaliados; recursos privados excluídos. Canais, pacote e tipos de release em [RELEASE_POLICY.md](RELEASE_POLICY.md) |
 | Suspensa | Interface e implementação DEX | Chegada da unidade e atualização da matriz por investigação, antes de retomar design ou código |
 
 ## Resultado da integração e limites
