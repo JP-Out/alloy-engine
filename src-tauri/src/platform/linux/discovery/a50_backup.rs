@@ -88,7 +88,11 @@ struct Observation<'a> {
 }
 
 #[derive(Serialize)]
-#[serde(rename_all = "camelCase", tag = "state")]
+#[serde(
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase",
+    tag = "state"
+)]
 enum SaveState<'a> {
     /// Written and synced before SAVE_VALUES leaves the process.
     Pending {

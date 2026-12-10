@@ -684,6 +684,10 @@ mod save_tests {
         assert_eq!(records[0]["state"], "pending");
         assert_eq!(records[0]["operation"], "save_values");
         assert_eq!(records[0]["slot"], 1);
+        assert_eq!(
+            records[0]["expectedAfter"]["values"]["slots"][0]["saved"],
+            records[1]["observed"]["eq"]["values"]["slots"][0]["saved"]
+        );
         assert_eq!(records[0]["before"]["native"]["default_balance"][1], 126);
         assert_eq!(records[1]["state"], "confirmed");
     }
