@@ -686,3 +686,21 @@ A quarentena causada só por leituras não bloqueia a entrega. O worker grava o 
 
 Também foi validado no WebKitGTK um build release temporário, não versionado, em que a simulação publicava `recordFailure: "usb_block"`. O alerta apareceu nos dois temas em 800 × 600, em três linhas e sem transbordar, e o AT-SPI o expôs como `notification`. Depois de reverter o build temporário, o release sem bundle foi refeito e o fluxo simulado completo do EQ passou nele. Passaram 153 testes Rust, com 14 opt-in ignorados, incluindo os testes dos controles nativos e do equalizador. Também passaram 29 testes frontend, contratos, Clippy, formatação, ESLint e TypeScript. Não houve ensaio físico.
 
+
+## Aceite da release Stable · Etapa 06.6
+
+Os critérios de aptidão de uma Stable estão em [RELEASE_POLICY.md](RELEASE_POLICY.md#9-critérios-de-aceite-de-uma-stable). Cada release registra aqui a versão, o commit da tag, o checksum do pacote, o ambiente e o resultado de cada critério. Ensaios físicos anteriores são citados quando a release não altera o caminho envolvido.
+
+Verificações específicas dos canais, preparadas sem hardware:
+
+- **Raiz de segurança.** A raiz não muda com `XDG_STATE_HOME`, `XDG_DATA_HOME` ou `HOME` alterados. Dono diferente, bits de grupo ou outros, link simbólico em qualquer componente, diretório pessoal ausente, erro de E/S e disco cheio recusam as operações físicas e publicam `recordFailure`, sem tentativa em laço e sem alternativa para outro diretório.
+- **Segurança compartilhada.** Com transporte falso, a quarentena criada por um canal bloqueia escritas no outro, um `pending` sem desfecho bloqueia a gravação nos dois e uma fonte ilegível coloca tudo em quarentena. Repetir com os diretórios legados. A importação copia e compara byte a byte, não sobrescreve conflitos, deixa os originais intactos e bloqueia as operações físicas em falha.
+- **Transição.** Nenhuma capacidade física fica disponível antes da importação concluída e do marcador sincronizado. Um registro gravado no legado depois da importação, simulando um binário antigo, é importado e respeitado antes da próxima autorização. Uma quarentena criada pelo binário novo aparece no legado espelhado, e falha no espelhamento recusa a operação.
+- **Coordenação.** A segunda instância recebe dispositivo em uso para sessão HID, memória do EQ, escritas PipeWire e medidor, com o canal da dona na mensagem. Bloqueio ou `pending` criado entre a verificação inicial e a aquisição da trava é encontrado na releitura e impede a autorização. O arquivo da trava não é apagado nem substituído em nenhum caminho, e o arquivo informativo da dona não interfere na posse. Depois de encerramento forçado, a trava é liberada e os bloqueios persistentes continuam valendo. `XDG_RUNTIME_DIR` alterado não separa as travas. Diretório de execução ausente ou inseguro recusa as operações físicas.
+- **Canais simultâneos.** O comportamento da [tabela da política](RELEASE_POLICY.md#stable-e-development-abertas-ao-mesmo-tempo) é verificado: perfis independentes, mudança feita pela dona tratada como externa na outra instância e Dev em simulação sem disputar a trava.
+- **Isolamento.** Alterar tema, ordem e presets em um canal não altera o outro. O Dev não cria nem lê arquivos no perfil da Stable.
+- **Capacidades e simulação.** A Stable instalada ignora variáveis de validação, bancada e simulação de dispositivos e não habilita capacidade fora do perfil da release. A prévia RGB e a curva do EQ aparecem identificadas como calculadas e não abrem transporte. Revogar o consentimento fecha a capacidade sem alterar o estado físico.
+- **Dados entre versões.** Backup antes da migração, recusa da migração quando o backup falha, banco mais novo preservado com aviso, registro físico desconhecido tratado como quarentena e retorno declarado no changelog exercitado com perfil descartável.
+- **Pacote.** Gerado do checkout da tag, sem credenciais e com o conteúdo conferido. Instalação, atualização, reinstalação e remoção pelo pacman. Dados pessoais e raiz de segurança preservados depois da remoção. Abertura pelo Rofi, classe de janela esperada no Hyprland, bandeja no Waybar e encerramento correto.
+
+O ensaio de exclusão entre duas instâncias com o headset real e o gate da regra udev exigem autorização própria e seguem os [gates por capacidade física](#gates-por-capacidade-física).
