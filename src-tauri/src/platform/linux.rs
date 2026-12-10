@@ -1,5 +1,6 @@
 pub(crate) mod audio;
 pub(crate) mod discovery;
+pub(crate) mod safety;
 mod sysfs;
 
 use alloy_core::{CommandError, ErrorCode, settings::CloseAction};

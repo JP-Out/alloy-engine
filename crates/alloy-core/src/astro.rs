@@ -267,6 +267,7 @@ pub struct AstroSnapshot {
     pub sidetone_access: AstroAccess,
     pub noise_gate_access: AstroAccess,
     pub alerts_access: AstroAccess,
+    pub physical_safety: crate::safety::PhysicalSafety,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]

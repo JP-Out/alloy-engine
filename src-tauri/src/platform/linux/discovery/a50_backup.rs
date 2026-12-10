@@ -1,10 +1,7 @@
 //! Private, immutable EQ recovery records. Reading a record confers no hardware authority.
 
 use std::{
-    fs::{self, DirBuilder, File},
-    io::{self, Write},
-    os::unix::fs::{DirBuilderExt, MetadataExt, PermissionsExt},
-    path::Path,
+    io,
     time::{SystemTime, UNIX_EPOCH},
 };
 
@@ -14,6 +11,8 @@ use alloy_core::astro::{
     transport::{Context, NativeState},
 };
 use serde::Serialize;
+
+use crate::platform::linux::safety::{BLOCKED, RECOVERY, RecordDir, boot_id};
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -56,7 +55,7 @@ fn now_ms() -> u64 {
 }
 
 pub(super) fn save(
-    data_dir: &Path,
+    data_dir: &RecordDir,
     context: &Context,
     revision: u32,
     original: &EqMemory,
@@ -166,7 +165,7 @@ impl SaveIntent<'_> {
     /// Returns the record name that later outcome records refer to.
     pub(super) fn pending(
         &self,
-        data_dir: &Path,
+        data_dir: &RecordDir,
         before: (&EqMemory, &KnownNativeBanks),
         expected_after: &EqMemory,
     ) -> io::Result<String> {
@@ -184,7 +183,7 @@ impl SaveIntent<'_> {
 
     pub(super) fn outcome(
         &self,
-        data_dir: &Path,
+        data_dir: &RecordDir,
         intent: &str,
         outcome: SaveOutcome<'_>,
     ) -> io::Result<String> {
@@ -216,37 +215,6 @@ impl SaveIntent<'_> {
     }
 }
 
-/// A private directory owned by the user, created with mode 0700.
-fn private_directory(data_dir: &Path, name: &str) -> io::Result<std::path::PathBuf> {
-    fs::create_dir_all(data_dir)?;
-    let directory = data_dir.join(name);
-    match DirBuilder::new().mode(0o700).create(&directory) {
-        Ok(()) => (),
-        Err(error) if error.kind() == io::ErrorKind::AlreadyExists => (),
-        Err(error) => return Err(error),
-    }
-    let metadata = directory.symlink_metadata()?;
-    if !metadata.is_dir()
-        || metadata.uid() != rustix::process::geteuid().as_raw()
-        || metadata.permissions().mode() & 0o077 != 0
-    {
-        return Err(io::ErrorKind::PermissionDenied.into());
-    }
-    File::open(data_dir)?.sync_all()?;
-    Ok(directory)
-}
-
-const BLOCKED: &str = "astro-usb-blocked";
-
-/// The USB token only identifies a connection within one boot.
-fn boot_id() -> String {
-    fs::read_to_string("/proc/sys/kernel/random/boot_id")
-        .map(|id| id.trim().to_owned())
-        .ok()
-        .filter(|id| !id.is_empty() && id.bytes().all(|b| b.is_ascii_hexdigit() || b == b'-'))
-        .unwrap_or_else(|| "unknown-boot".to_owned())
-}
-
 fn blocked_name(boot: &str, usb_token: &str) -> Option<String> {
     usb_token
         .bytes()
@@ -256,75 +224,86 @@ fn blocked_name(boot: &str, usb_token: &str) -> Option<String> {
 
 /// Keep a quarantined or interrupted USB connection blocked across app restarts.
 /// Only a physical reconnection, which yields a new token, lifts it.
-pub(super) fn block_usb(data_dir: &Path, usb_token: &str) -> io::Result<()> {
+pub(super) fn block_usb(data_dir: &RecordDir, usb_token: &str) -> io::Result<()> {
     block_usb_in(data_dir, &boot_id(), usb_token)
 }
 
-fn block_usb_in(data_dir: &Path, boot: &str, usb_token: &str) -> io::Result<()> {
+fn block_usb_in(data_dir: &RecordDir, boot: &str, usb_token: &str) -> io::Result<()> {
     let name = blocked_name(boot, usb_token).ok_or(io::ErrorKind::InvalidInput)?;
-    let directory = private_directory(data_dir, BLOCKED)?;
-    let path = directory.join(name);
-    match File::create_new(&path) {
-        Ok(file) => file.sync_all()?,
-        // An earlier attempt may have created the file and then failed to sync it
-        // or its directory: an existing entry is only durable after both syncs.
-        Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
-            File::open(&path)?.sync_all()?
-        }
-        Err(error) => return Err(error),
-    }
-    File::open(directory)?.sync_all()
+    // An earlier attempt may have created the file and then failed to sync it
+    // or its directory: an existing entry is only durable after both syncs.
+    data_dir.private_child(BLOCKED)?.create_empty(&name)
 }
 
 /// Lifts a block armed before a physical write that ended cleanly. A failure
 /// leaves the connection blocked after a restart, never released.
-pub(super) fn unblock_usb(data_dir: &Path, usb_token: &str) -> io::Result<()> {
+pub(super) fn unblock_usb(data_dir: &RecordDir, usb_token: &str) -> io::Result<()> {
     unblock_usb_in(data_dir, &boot_id(), usb_token)
 }
 
-fn unblock_usb_in(data_dir: &Path, boot: &str, usb_token: &str) -> io::Result<()> {
+fn unblock_usb_in(data_dir: &RecordDir, boot: &str, usb_token: &str) -> io::Result<()> {
     let name = blocked_name(boot, usb_token).ok_or(io::ErrorKind::InvalidInput)?;
-    let directory = data_dir.join(BLOCKED);
-    fs::remove_file(directory.join(name))?;
-    File::open(directory)?.sync_all()
+    let directory = data_dir.child(BLOCKED)?.ok_or(io::ErrorKind::NotFound)?;
+    directory.remove(&name)?;
+    directory.sync()
+}
+
+/// Lifts the mirrored copy in a legacy directory. An absent copy is not an error.
+pub(super) fn unblock_mirror(data_dir: &RecordDir, usb_token: &str) -> io::Result<()> {
+    match unblock_usb(data_dir, usb_token) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+        result => result,
+    }
 }
 
 /// USB tokens blocked during this boot. Unreadable state blocks nothing new by
 /// itself, so the caller reports the error.
-pub(super) fn blocked_usb(data_dir: &Path) -> io::Result<std::collections::BTreeSet<String>> {
+pub(super) fn blocked_usb(data_dir: &RecordDir) -> io::Result<std::collections::BTreeSet<String>> {
     blocked_usb_in(data_dir, &boot_id())
 }
 
-fn blocked_usb_in(data_dir: &Path, boot: &str) -> io::Result<std::collections::BTreeSet<String>> {
-    let directory = data_dir.join(BLOCKED);
-    let entries = match fs::read_dir(&directory) {
-        Ok(entries) => entries,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Default::default()),
-        Err(error) => return Err(error),
+fn blocked_usb_in(
+    data_dir: &RecordDir,
+    boot: &str,
+) -> io::Result<std::collections::BTreeSet<String>> {
+    let Some(directory) = data_dir.child(BLOCKED)? else {
+        return Ok(Default::default());
     };
     let prefix = format!("{boot}_");
-    let mut tokens = std::collections::BTreeSet::new();
-    for entry in entries {
-        let name = entry?.file_name();
-        if let Some(token) = name.to_str().and_then(|name| name.strip_prefix(&prefix)) {
-            tokens.insert(token.replace('-', ":"));
-        }
-    }
-    Ok(tokens)
+    Ok(directory
+        .names()?
+        .iter()
+        .filter_map(|name| name.strip_prefix(&prefix))
+        .map(|token| token.replace('-', ":"))
+        .collect())
 }
 
-/// Publish one new synced record without replacing any earlier one.
-fn write(data_dir: &Path, record: &impl Serialize) -> io::Result<String> {
-    let directory = private_directory(data_dir, "astro-eq-recovery")?;
-
-    let mut temporary = tempfile::NamedTempFile::new_in(&directory)?;
-    serde_json::to_writer(temporary.as_file_mut(), record)?;
-    temporary.write_all(b"\n")?;
-    temporary.as_file().sync_all()?;
+/// Publish one new synced record without replacing any earlier one. Additive
+/// audit fields name the channel, the version and the boot that wrote it.
+fn write(data_dir: &RecordDir, record: &impl Serialize) -> io::Result<String> {
+    let directory = data_dir.private_child(RECOVERY)?;
+    let mut value = serde_json::to_value(record)?;
+    if let Some(fields) = value.as_object_mut() {
+        fields.insert(
+            "channel".into(),
+            crate::platform::linux::safety::process_channel().into(),
+        );
+        fields.insert("appVersion".into(), env!("CARGO_PKG_VERSION").into());
+        fields.insert("boot".into(), boot_id().into());
+    }
+    let mut bytes = serde_json::to_vec(&value)?;
+    bytes.push(b'\n');
     let name = format!("{}.json", uuid::Uuid::new_v4());
-    temporary.persist_noclobber(directory.join(&name))?;
-    File::open(directory)?.sync_all()?;
+    if !directory.publish(&name, &bytes, false)? {
+        return Err(io::ErrorKind::AlreadyExists.into());
+    }
     Ok(name)
+}
+
+/// A fixed directory of records for the regressions.
+#[cfg(test)]
+pub(super) fn test_dir(path: &std::path::Path) -> RecordDir {
+    RecordDir::create(path, rustix::process::geteuid().as_raw()).unwrap()
 }
 
 #[cfg(test)]
@@ -337,6 +316,10 @@ mod tests {
             equalizer::memory::{EqReply, EqReport, demo_memory, read_memory},
             protocol::{Reply, Request},
         },
+    };
+    use std::{
+        fs::{self, File},
+        os::unix::fs::PermissionsExt,
     };
 
     fn fixture() -> (EqMemory, Context, [NativeState; 3]) {
@@ -409,8 +392,24 @@ mod tests {
         let (original, context, native) = fixture();
         let mut observed = original.clone();
         observed.active_slot = 3;
-        save(directory.path(), &context, 1, &original, &original, &native).unwrap();
-        save(directory.path(), &context, 2, &original, &observed, &native).unwrap();
+        save(
+            &test_dir(directory.path()),
+            &context,
+            1,
+            &original,
+            &original,
+            &native,
+        )
+        .unwrap();
+        save(
+            &test_dir(directory.path()),
+            &context,
+            2,
+            &original,
+            &observed,
+            &native,
+        )
+        .unwrap();
         drop((original, observed, context, native));
 
         let path = directory.path().join("astro-eq-recovery");
@@ -450,34 +449,48 @@ mod tests {
         let other = tempfile::tempdir().unwrap();
         let (memory, context, native) = fixture();
         symlink(other.path(), directory.path().join("astro-eq-recovery")).unwrap();
-        let error = save(directory.path(), &context, 1, &memory, &memory, &native).unwrap_err();
-        assert_eq!(error.kind(), io::ErrorKind::PermissionDenied);
+        // The link is never followed (ELOOP from O_NOFOLLOW).
+        assert!(
+            save(
+                &test_dir(directory.path()),
+                &context,
+                1,
+                &memory,
+                &memory,
+                &native
+            )
+            .is_err()
+        );
         assert_eq!(fs::read_dir(other.path()).unwrap().count(), 0);
     }
 
     #[test]
     fn blocked_connections_survive_a_restart_only_for_the_same_boot() {
         let dir = tempfile::tempdir().unwrap();
-        block_usb_in(dir.path(), "boot-a", "1:7:22:3301").unwrap();
+        block_usb_in(&test_dir(dir.path()), "boot-a", "1:7:22:3301").unwrap();
         // Repeating the block is harmless.
-        block_usb_in(dir.path(), "boot-a", "1:7:22:3301").unwrap();
-        let tokens = blocked_usb_in(dir.path(), "boot-a").unwrap();
+        block_usb_in(&test_dir(dir.path()), "boot-a", "1:7:22:3301").unwrap();
+        let tokens = blocked_usb_in(&test_dir(dir.path()), "boot-a").unwrap();
         assert!(tokens.contains("1:7:22:3301") && tokens.len() == 1);
-        assert!(blocked_usb_in(dir.path(), "boot-b").unwrap().is_empty());
-        assert!(block_usb_in(dir.path(), "boot-a", "../x").is_err());
+        assert!(
+            blocked_usb_in(&test_dir(dir.path()), "boot-b")
+                .unwrap()
+                .is_empty()
+        );
+        assert!(block_usb_in(&test_dir(dir.path()), "boot-a", "../x").is_err());
     }
 
     #[test]
     fn an_existing_block_is_reported_durable_only_after_its_directory_syncs() {
         use std::os::unix::fs::PermissionsExt;
         let dir = tempfile::tempdir().unwrap();
-        block_usb_in(dir.path(), "boot-a", "1:7:22:3301").unwrap();
+        block_usb_in(&test_dir(dir.path()), "boot-a", "1:7:22:3301").unwrap();
         // Without read access the directory cannot be opened for its fsync, as
         // after a creation whose directory sync failed. Never a silent success.
         let blocked = dir.path().join(BLOCKED);
         fs::set_permissions(&blocked, fs::Permissions::from_mode(0o300)).unwrap();
-        assert!(block_usb_in(dir.path(), "boot-a", "1:7:22:3301").is_err());
+        assert!(block_usb_in(&test_dir(dir.path()), "boot-a", "1:7:22:3301").is_err());
         fs::set_permissions(&blocked, fs::Permissions::from_mode(0o700)).unwrap();
-        block_usb_in(dir.path(), "boot-a", "1:7:22:3301").unwrap();
+        block_usb_in(&test_dir(dir.path()), "boot-a", "1:7:22:3301").unwrap();
     }
 }

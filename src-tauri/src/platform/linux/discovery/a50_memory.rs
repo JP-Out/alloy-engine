@@ -1,11 +1,11 @@
 use std::{
     cell::{Cell, RefCell},
-    path::Path,
     thread,
     time::Duration,
 };
 
 use super::a50_backup::{self, SaveIntent, SaveOutcome};
+use crate::platform::linux::safety::RecordDir;
 
 use alloy_core::{
     Availability,
@@ -175,7 +175,7 @@ impl MemorySession {
         &mut self,
         action: MemoryRequest,
         gates: Gates,
-        data_dir: Option<&Path>,
+        data_dir: Option<&RecordDir>,
         context: &Context,
         query: impl FnMut(Request) -> Result<Reply, OperationError>,
     ) -> Result<(), OperationError> {
@@ -373,7 +373,7 @@ impl MemorySession {
         slot: u8,
         query: &impl Fn(Request) -> Result<Reply, OperationError>,
         intent: impl FnOnce([(u32, u8); 2]) -> SaveIntent<'a>,
-        data_dir: &Path,
+        data_dir: &RecordDir,
     ) -> Result<(), OperationError> {
         let expected = self.observed.clone().ok_or(OperationError::Stale)?;
         if revision != self.revision
@@ -526,6 +526,7 @@ mod save_tests {
         },
     };
     use std::cell::RefCell;
+    use std::path::Path;
 
     struct Device {
         memory: EqMemory,
@@ -723,15 +724,19 @@ mod save_tests {
 
         fn run(&mut self, action: MemoryRequest) -> Result<EqMemorySnapshot, OperationError> {
             let (device, dir, gates) = (&self.device, self.dir.path(), self.gates);
-            let result = self
-                .session
-                .run(action, gates, Some(dir), &self.context, |request| {
+            let result = self.session.run(
+                action,
+                gates,
+                Some(&a50_backup::test_dir(dir)),
+                &self.context,
+                |request| {
                     // The real transport refuses every report outside the gates.
                     if !gates.allows(request) || !(permits_query(request) || request.modifies()) {
                         return Err(OperationError::NotAuthorized);
                     }
                     reply(&mut device.borrow_mut(), dir, request)
-                });
+                },
+            );
             if result.is_err() {
                 self.session.invalidate();
             }

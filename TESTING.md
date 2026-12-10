@@ -693,7 +693,7 @@ Os critérios de aptidão de uma Stable estão em [RELEASE_POLICY.md](RELEASE_PO
 
 Verificações específicas dos canais, preparadas sem hardware:
 
-- **Raiz de segurança.** A raiz não muda com `XDG_STATE_HOME`, `XDG_DATA_HOME` ou `HOME` alterados. Dono diferente, bits de grupo ou outros, link simbólico em qualquer componente, diretório pessoal ausente, erro de E/S e disco cheio recusam as operações físicas e publicam `recordFailure`, sem tentativa em laço e sem alternativa para outro diretório.
+- **Raiz de segurança.** A raiz não muda com `XDG_STATE_HOME`, `XDG_DATA_HOME` ou `HOME` alterados. Dono diferente, bits de grupo ou outros, link simbólico em qualquer componente, diretório pessoal ausente, erro de E/S e disco cheio recusam as operações físicas e publicam `physicalSafety` com motivo tipado, sem tentativa em laço e sem alternativa para outro diretório.
 - **Segurança compartilhada.** Com transporte falso, a quarentena criada por um canal bloqueia escritas no outro, um `pending` sem desfecho bloqueia a gravação nos dois e uma fonte ilegível coloca tudo em quarentena. Repetir com os diretórios legados. A importação copia e compara byte a byte, não sobrescreve conflitos, deixa os originais intactos e bloqueia as operações físicas em falha.
 - **Transição.** Nenhuma capacidade física fica disponível antes da importação concluída e do marcador sincronizado. Um registro gravado no legado depois da importação, simulando um binário antigo, é importado e respeitado antes da próxima autorização. Uma quarentena criada pelo binário novo aparece no legado espelhado, e falha no espelhamento recusa a operação.
 - **Coordenação.** A segunda instância recebe dispositivo em uso para sessão HID, memória do EQ, escritas PipeWire e medidor, com o canal da dona na mensagem. Bloqueio ou `pending` criado entre a verificação inicial e a aquisição da trava é encontrado na releitura e impede a autorização. O arquivo da trava não é apagado nem substituído em nenhum caminho, e o arquivo informativo da dona não interfere na posse. Depois de encerramento forçado, a trava é liberada e os bloqueios persistentes continuam valendo. `XDG_RUNTIME_DIR` alterado não separa as travas. Diretório de execução ausente ou inseguro recusa as operações físicas.
@@ -703,4 +703,130 @@ Verificações específicas dos canais, preparadas sem hardware:
 - **Dados entre versões.** Backup antes da migração, recusa da migração quando o backup falha, banco mais novo preservado com aviso, registro físico desconhecido tratado como quarentena e retorno declarado no changelog exercitado com perfil descartável.
 - **Pacote.** Gerado do checkout da tag, sem credenciais e com o conteúdo conferido. Instalação, atualização, reinstalação e remoção pelo pacman. Dados pessoais e raiz de segurança preservados depois da remoção. Abertura pelo Rofi, classe de janela esperada no Hyprland, bandeja no Waybar e encerramento correto.
 
-O ensaio de exclusão entre duas instâncias com o headset real e o gate da regra udev exigem autorização própria e seguem os [gates por capacidade física](#gates-por-capacidade-física).
+### Segurança física compartilhada · 06.6.2
+
+Regressões automatizadas, sem hardware e sem registros pessoais, com diretório pessoal, diretório de execução e diretórios legados temporários injetados em `test_safety`. Processos filhos reais exercitam o ambiente alterado e o encerramento forçado.
+
+| Critério | Regressão |
+| --- | --- |
+| Quarentena de um canal bloqueia o outro | `safety::a_quarantine_of_one_channel_blocks_the_other` |
+| `pending` de um canal bloqueia a gravação no outro | `safety::a_pending_save_of_one_channel_blocks_saving_in_the_other`, `a50_read::writes_stay_closed_before_the_root_is_ready_and_with_a_pending_save` |
+| `HOME` e `XDG_*` alterados não mudam a raiz nem o diretório das travas | `safety::home_and_xdg_variables_never_change_the_root` (processo filho com `HOME`, `XDG_STATE_HOME`, `XDG_DATA_HOME` e `XDG_RUNTIME_DIR` desviados) |
+| Dono, permissão e links simbólicos recusados | `safety::wrong_owner_permissions_and_links_are_refused` |
+| Falhas de E/S fecham as operações físicas e chegam à interface | `safety::storage_failures_close_physical_operations_until_an_explicit_retry`, `inventory::physical_controls_follow_the_shared_safety_state`, `memory.test.mjs` |
+| Segunda instância recebe dispositivo em uso | `safety::a_second_instance_gets_the_device_in_use`, `inventory::physical_controls_follow_the_shared_safety_state` |
+| Trava liberada após encerramento forçado | `safety::the_lock_is_released_after_a_forced_termination` (processo filho encerrado com `SIGKILL`) |
+| Conflito de importação coloca tudo em quarentena sem sobrescrever | `safety::an_import_conflict_quarantines_everything_without_overwriting` |
+| Nenhuma capacidade física antes da importação | `safety::no_physical_capability_is_released_before_the_import`, `inventory::physical_controls_follow_the_shared_safety_state` |
+| Registro legado gravado depois da importação encontrado após a trava | `safety::a_legacy_record_written_after_the_import_is_found_after_the_lock` |
+| A trava nunca é apagada nem substituída | `safety::the_lock_file_is_never_removed_or_replaced` |
+| Simulação não toca a raiz | `inventory::simulation_never_touches_the_shared_root` |
+| Espelhamento legado e falha no espelho | `a50_read::shared_blocks_are_mirrored_for_old_binaries_and_lifted_from_both` |
+| Regressões das Etapas 05.1 e 06 | Suíte completa sem alteração de asserções, exceto o novo parâmetro de estado em `UsbBlocks::report` |
+
+Resultado inicial em 10/12/2026: `cargo test --locked --workspace` com 59 testes no núcleo e 113 no shell (14 ignorados de bancada), `npm test` com 30 testes, além de `cargo fmt`, `cargo clippy -D warnings`, `contracts:check`, `lint`, `typecheck` e `format:check` sem apontamentos.
+
+#### Revisão corretiva do PR #9
+
+Achados da revisão independente sobre `59cb30b`. As reproduções em `safety::tests::review` falharam no commit revisado (achados 2 a 4) ou demonstraram o mecanismo (achado 1) antes da correção.
+
+| Achado | Procedência | Regressão | Correção |
+| --- | --- | --- | --- |
+| 1 · Ajuste nativo armava o bloqueio antes da trava | Procedente: o próprio bloqueio voltava como quarentena na releitura, e uma aquisição recusada levava `disarm` a remover o bloqueio armado pelo dono | `a50_read::a_native_write_takes_the_lock_before_arming_its_block`, `review::finding_1_*` | `begin_native_write` obtém a trava e a releitura antes de armar |
+| 2 · Importação concorrendo com bloqueios de outra instância | Procedente: um bloqueio listado no espelho e removido pelo dono voltava à raiz | `review::finding_2_an_import_without_the_lock_never_resurrects_a_lifted_block` e variante com processo filho segurando a trava | Bloqueios da inicialização atual só são importados sob a trava do dispositivo. Os demais casos são adiados |
+| 3 · Legados e espelho dependentes de `XDG_DATA_HOME` | Procedente: com dados desviados, `~/.local/share/com.alloyengine.desktop` não era lido nem espelhado | `review::finding_3_*`, `layouts_of_both_channels_read_the_same_explicit_sources`, `shared_blocks_are_mirrored_for_old_binaries_and_lifted_from_both` | Legados nas duas bases e espelho na convencional e na desviada |
+| 4 · Cópia idêntica aceita sem `fsync` | Procedente: depois de falha de `fsync` do diretório, a importação seguinte aceitava a cópia | `review::finding_4_an_identical_copy_is_synced_before_it_counts` | `fsync` do arquivo e do diretório antes de contar, uma vez por processo |
+| Trava até a persistência de operação inconclusiva | Procedente: a sessão liberava a trava ao fechar, antes do `sync` gravar o bloqueio de uma troca ambígua sem bloqueio armado (leituras) | `a50_read::the_lock_outlives_an_inconclusive_session_until_its_block_is_durable` | A sessão guarda a trava até `release_idle` confirmar todos os bloqueios gravados |
+
+Durante a validação, execuções paralelas mostraram uma falha intermitente: um filho criado por outro teste herdava a descrição da trava até o `exec`, e o próprio processo recebia **Em uso**. A aquisição passou a esperar até 200 ms quando o arquivo informativo indica o próprio PID. A suíte `safety` passou 15 vezes seguidas depois disso.
+
+Resultado após a revisão: 59 testes no núcleo e 120 no shell (14 ignorados de bancada), `npm test` com 30, além de `cargo fmt`, `cargo clippy -D warnings`, `contracts:check`, `lint`, `typecheck` e `format:check` sem apontamentos.
+
+#### Segunda revisão do PR #9
+
+A revisão independente de `d2b0345` reprovou a etapa. Todos os achados, inclusive os opcionais, foram corrigidos com regressões que falham sem a correção.
+
+| Achado | Correção | Regressão |
+| --- | --- | --- |
+| A1 · Autoquarentena: uma escrita PipeWire ou o medidor, durante uma operação do EQ armada, liam o bloqueio do próprio processo como quarentena | Cadeado de registros do processo: `arm` grava o bloqueio e o registra como armado. A releitura ignora tokens armados aqui, e `settle` remove o token antes de levantar o bloqueio | `second_review::a1_an_armed_block_of_this_process_is_not_read_as_a_quarantine`, `a1_concurrent_clean_operations_never_quarantine_their_own_connection`, `a50_read::a_concurrent_pipewire_write_during_an_eq_write_quarantines_nothing` |
+| A1 · Bloqueio mantido continua valendo | Bloqueio mantido por troca ambígua deixa de ser armado ao terminar a operação e passa a valer para todos | `a1_a_kept_block_quarantines_once_its_operation_settles`, `a50_read::a_kept_eq_block_still_quarantines_pipewire_and_the_other_channel` |
+| A1 · Variante: importação concorrente ressuscitava um bloqueio removido pelo próprio processo | A importação lê sob o mesmo cadeado e adia tokens armados (`deferred`, `armed_here`) | `a1_a_concurrent_import_never_resurrects_a_block_lifted_by_this_process` (Barrier entre as threads) |
+| A2 · O procedimento documentado de conflito não liberava | A liberação passa a ser renomear a cópia `.conflict-*` inspecionada para `.resolved-*`. Os legados e as duas cópias ficam preservados, e a cópia resolvida com os mesmos bytes não volta a gerar conflito | `a2_a_resolved_conflict_releases_the_root_and_keeps_every_record` |
+| A3 · `stop_astro_meter` soltava a trava de outra captura, e uma captura terminada sozinha a retinha | A trava pertence à demanda do medidor e vive exatamente o tempo da captura | `meter::the_device_lock_lives_exactly_as_long_as_its_capture` |
+| TOCTOU entre validação e uso de caminhos | `RecordDir`: cada diretório é validado uma vez por descritor (`fstat`) e todas as leituras, criações, importações e publicações usam `openat`, `mkdirat`, `renameat` e `unlinkat` relativos com `O_NOFOLLOW` | `record_dir::a_directory_swapped_after_validation_is_never_used`, `links_foreign_owners_open_permissions_and_large_records_are_refused` |
+| Desempenho da aquisição | Importação reaproveita os descritores, não sincroniza cópias já confirmadas e regrava o marcador só quando algo além do horário muda | `perf_probe_acquire_latency` (ignorado, sob demanda) |
+| Marcador sem arquivos e `ok` com adiamentos | Marcador versão 2 com `summary` e `files` (`copied`, `identical`, `conflicts`, `resolved`, `deferred` com motivo) e `result` `ok`, `deferred`, `conflict` ou `failed`, gravado também em falha | `the_marker_names_files_and_outcomes_and_is_rewritten_only_on_change` |
+| Marcador idêntico aceito sem `fsync` depois de publicação que falhou ao sincronizar | Conteúdo idêntico só dispensa a regravação depois de `fsync` do arquivo e do diretório neste processo | `review::an_identical_marker_is_synced_before_it_counts` (falha sem a correção) |
+| Nova tentativa explícita durante o recuo de uma sessão recusada | **Tentar novamente** zera o recuo da sessão HID | `a50_read::an_explicit_retry_ends_the_backoff_of_a_refused_session` |
+
+Desempenho medido com 48 registros legados em ext4: `acquire` passou de p50 2,51 ms para 1,69 ms em debug e 0,84 ms em release (máximo 0,90 ms). Sem mudanças, nenhuma aquisição executa `fsync` e o marcador mantém o mesmo mtime. A espera de até 200 ms na janela do `fork` foi mantida, porque só ocorre quando o arquivo informativo indica o próprio PID.
+
+Achados da validação visual, também corrigidos:
+
+| Problema | Correção | Regressão |
+| --- | --- | --- |
+| **Tentar novamente** nunca chegava ao backend: `retry_astro_hardware` não estava no manifesto nem na capability, e o Tauri recusava a chamada em silêncio | Comando declarado em `build.rs` e `capabilities/main.json` | `ipc-permissions.test.mjs`, que compara comandos registrados, manifesto e capability (falha sem a correção) |
+| **Tentar novamente** em **Em uso** não reavaliava o dono, e o estado só mudava na próxima operação | `probe_busy` tenta cada dispositivo em uso uma vez e solta a trava em seguida | Trecho novo de `inventory::physical_controls_follow_the_shared_safety_state` |
+| O estado **Preparação** nunca aparecia, porque a preparação rodava antes da janela | Preparação em thread própria, depois de `begin_preparation` | Validação visual com atraso injetado |
+| Os controles bloqueados diziam "aguarda validação" | Texto **Bloqueado pela segurança física.** em cada controle bloqueado | Validação visual |
+| Slider desabilitado parecia ativo | Trilho e alça com opacidade reduzida | Validação visual |
+
+Resultado após a segunda revisão: ver [verificações finais](#verificações-finais-da-segunda-revisão).
+
+#### Validação visual no WebKitGTK real
+
+Build release com injeção temporária, nunca versionada, que desvia o diretório pessoal e o de execução para um perfil descartável e atrasa a preparação. Depois de cada build, o arquivo limpo foi restaurado e conferido sem marcas temporárias; o binário final não contém as variáveis injetadas. Perfis XDG descartáveis, `ALLOY_ASTRO_HID_READ=read-only` e `ALLOY_ASTRO_AUDIO_WRITE=enabled`, acionados por AT-SPI, com capturas `grim` nos temas claro e escuro em 1440×900, 1024×768 e 800×600. Evidências fora do Git, em `alloy-engine-private/desenvolvimento/evidencias-0662-visual/`.
+
+| Estado | Provocado por | Verificado |
+| --- | --- | --- |
+| Preparação | Atraso injetado | Aviso no topo, controles desabilitados com **Bloqueado pela segurança física.** |
+| Falha de permissões | `alloy-engine/` em `0750` | Aviso com o motivo, **Tentar novamente**, foco visível no botão |
+| Falha por link | Link simbólico em `astro-eq-recovery` | Motivo de link; o alvo do link continuou vazio |
+| Recuperação da falha | `chmod 700` e **Tentar novamente** | Aviso some, sliders e silenciar habilitados, raiz e marcador criados |
+| Em uso pelo Alloy Engine Dev / Alloy Engine | `flock` externo e arquivo informativo do canal | Texto do dono, controles desabilitados, "Medição indisponível", nenhuma abertura da trava em 15 s (inotify) |
+| Tentar novamente com a trava retida | Clique com o dono ativo | Estado mantido |
+| Recuperação após liberação | Fim do processo externo e **Tentar novamente** | Controles habilitados; nenhuma abertura da trava antes do clique; trava livre depois da sonda |
+
+Sem transbordamento, corte de texto ou sobreposição nas três resoluções. Rolagem normal em 800×600, leitura correta dos estados desabilitados pela árvore de acessibilidade e contraste adequado nos dois temas. O painel de memória do EQ não foi capturado nesses estados, porque o acesso HID sem ACL é recusado antes da segurança física.
+
+#### I6 · Exclusão entre instâncias com o A50 Gen 4
+
+Ensaio com o binário release limpo, raiz e diretório de execução reais, duas instâncias Stable com perfis XDG descartáveis e `ALLOY_ASTRO_METER=enabled` com `ALLOY_ASTRO_HID_READ=read-only`. Nenhuma escrita física, ACL ou regra udev foi alterada. Evidências em `alloy-engine-private/desenvolvimento/evidencias-0662-i6/`.
+
+| Verificação | Resultado |
+| --- | --- |
+| Identidade | `9886:002c` no barramento 1, porta 1-5, `hidraw6` sem ACL de usuário |
+| Primeira instância adquire | O medidor de A obtém a trava; arquivo informativo com canal e PID de A |
+| Segunda instância | B mostra os controles físicos bloqueados e não obtém o medidor; nenhuma abertura da trava em 15 s |
+| Transferência por encerramento normal | Com A fora de foco, a trava fica livre e B a obtém por **Ativar medição**; fechar B libera a trava |
+| Liberação após encerramento forçado | `SIGKILL` de A com o medidor ativo, fora de operação física: trava livre em seguida; B a obtém só por ação explícita |
+| PipeWire | Nenhum link do Alloy remanescente; volumes, mudo e padrões idênticos à referência |
+| Raiz real | Criada vazia, `0700`, marcador versão 2 com `result: ok` e nenhum arquivo |
+| Quarentenas | Nenhuma criada |
+
+Parte HID, com autorização do responsável: ACL temporária `user:<usuário local>:rw` em `/dev/hidraw6` (Astro Gaming Astro A50, `0003:9886:002C`), aplicada e removida com `lxsudo setfacl`, e duas instâncias com `ALLOY_ASTRO_HID_READ=read-only` e `ALLOY_ASTRO_EQ_READ=validation`, sem opt-in de escrita.
+
+| Verificação | Resultado |
+| --- | --- |
+| Sessão HID | A abre a sessão ao mostrar o dispositivo e obtém a trava: ligado, fora da base, bateria 98%, retorno de voz 0%, Noise Gate Casa |
+| Segunda instância | B mostra **Em uso pelo Alloy Engine**, controles bloqueados, nenhuma abertura da trava em 20 s |
+| Leitura da memória do EQ | Confirmada na dona: 01 Sharp+, 02 REFERENCE+, 03 Bass++ (slot em uso); **Gravar no headset** desabilitado |
+| Encerramento normal | Fechar A libera a trava; B continua em **Em uso**, sem tentativa em 10 s, e só assume a sessão por **Tentar novamente** |
+| Encerramento forçado | `SIGKILL` de B com a sessão ociosa, sem leitura em curso: trava livre; nova instância assume e relê a mesma memória |
+| Registros e quarentenas | Nenhum bloqueio nem registro de recuperação; marcador `ok` sem arquivos |
+| Restauração | ACL removida com `setfacl -b` (`user::rw- group::--- other::---`); raiz e diretório de travas criados pelo ensaio removidos; referência final idêntica à inicial |
+
+Nenhuma escrita física, gravação de preset, `SAVE_VALUES`, alteração de firmware, regra udev ou permissão permanente.
+
+**Limitações residuais da 06.6.2.**
+
+- **Binários antigos.** Um binário compilado antes da integração, com opt-in físico, não respeita a trava, as quarentenas da raiz nem o cadeado de registros. O espelhamento no legado da Stable reduz o risco, mas não o elimina, e nada no binário novo pode impedir esse uso. A regra operacional da [RELEASE_POLICY.md](RELEASE_POLICY.md#transição-dos-binários-antigos) continua sendo a mitigação: binários antigos só rodam sem opt-ins físicos ou em simulação. Esta etapa não ensaiou um binário antigo concorrente.
+- **Escritas PipeWire concorrentes.** Não houve ensaio físico específico de duas instâncias escrevendo volume ao mesmo tempo. A cobertura é automatizada (`a50_read::a_concurrent_pipewire_write_during_an_eq_write_quarantines_nothing`, `a_kept_eq_block_still_quarantines_pipewire_and_the_other_channel`, `second_review::a1_concurrent_clean_operations_never_quarantine_their_own_connection`) e atende ao critério da etapa. No I6 o PipeWire só foi observado, sem escrita.
+
+#### Verificações finais da segunda revisão
+
+Em 10/12/2026: `cargo fmt --check`, `cargo clippy --locked --workspace --all-targets -D warnings`, `cargo test --locked --workspace` com 59 testes no núcleo e 132 no shell (15 ignorados de bancada e sondagem), `contracts:check`, `npm test` com 31, `lint`, `typecheck`, `format:check` e `npm run tauri build -- --no-bundle` sem apontamentos. As suítes `safety`, `a50_read` e `meter` passaram 20 vezes seguidas. As regressões das Etapas 05.1 e 06 continuam na suíte sem alteração de asserções.
+
+Limitações: o painel de memória do EQ não foi capturado nos estados de segurança provocados por injeção, porque esses perfis não tinham ACL; no I6 ele foi exercitado com a trava real. A medição de desempenho é local (ext4, 48 registros), sem `strace` disponível.
+
+O gate da regra udev continua sujeito aos [gates por capacidade física](#gates-por-capacidade-física).

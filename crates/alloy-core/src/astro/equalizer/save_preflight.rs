@@ -249,6 +249,9 @@ pub enum SaveBlock {
     /// The slot in use differs from the authorized reference: an activation is
     /// unresolved. SAVE_VALUES is global and its effect on the selection is unproven.
     ActiveSlotChanged,
+    /// The shared safety root holds a pending save of this boot without an
+    /// outcome, written by this or another process or channel.
+    PendingRecord,
 }
 
 /// Clean native banks for the explicitly simulated inventory only.

@@ -32,6 +32,7 @@ use pw::{
 use tauri::ipc::Channel;
 
 use super::graph::Graph;
+use crate::platform::linux::safety::DeviceGuard;
 
 const WINDOW: Duration = Duration::from_millis(50);
 const LINK_TIMEOUT: Duration = Duration::from_secs(2);
@@ -51,6 +52,10 @@ pub(super) struct Demand {
     pub changes: Channel<AstroMeterFrame>,
     permit: Arc<AtomicBool>,
     limit: Option<Instant>,
+    /// The device lock lives exactly as long as this capture (A3): it is
+    /// released when the last copy of the demand is dropped, after a stop of
+    /// this capture or after it ends by itself, never by a late stop of another.
+    _guard: Option<DeviceGuard>,
 }
 
 impl Demand {
@@ -114,7 +119,12 @@ impl Control {
         }
     }
 
-    pub(crate) fn start(&self, target: Target, changes: Channel<AstroMeterFrame>) -> bool {
+    pub(crate) fn start(
+        &self,
+        target: Target,
+        changes: Channel<AstroMeterFrame>,
+        guard: Option<DeviceGuard>,
+    ) -> bool {
         let mut state = self.state.lock().unwrap();
         if self.mode == Mode::Disabled
             || state.demand.is_some()
@@ -128,6 +138,7 @@ impl Control {
             changes,
             permit: Arc::new(AtomicBool::new(true)),
             limit: (self.mode == Mode::Validation).then(|| Instant::now() + VALIDATION_LIMIT),
+            _guard: guard,
         });
         let _ = (&self.wake).write(&[1]);
         true
@@ -463,19 +474,19 @@ mod tests {
         };
         let channel = || Channel::new(|_| Ok(()));
         assert!(!control.available());
-        assert!(!control.start(target.clone(), channel()));
+        assert!(!control.start(target.clone(), channel(), None));
         assert!(control.claim().is_none());
         control.mode = Mode::select(Some("enabled"));
         let previous = channel();
         let previous_id = previous.id();
-        assert!(control.start(target.clone(), previous));
-        assert!(!control.start(target.clone(), channel()));
+        assert!(control.start(target.clone(), previous, None));
+        assert!(!control.start(target.clone(), channel(), None));
         let previous = control.claim().unwrap();
         assert!(previous.limit.is_none());
 
         control.stop(Some(previous_id));
         assert!(!previous.permits_at(Instant::now()));
-        assert!(control.start(target.clone(), channel()));
+        assert!(control.start(target.clone(), channel(), None));
         control.stop(Some(previous_id));
         control.complete(&previous);
         let current = control.claim().unwrap();
@@ -485,12 +496,67 @@ mod tests {
 
         control.mode = Mode::select(Some("validation"));
         control.state.get_mut().unwrap().used = false;
-        assert!(control.start(target.clone(), channel()));
+        assert!(control.start(target.clone(), channel(), None));
         let one_trial = control.claim().unwrap();
         assert!(!one_trial.permits_at(one_trial.limit.unwrap()));
         control.complete(&one_trial);
         assert!(!control.available());
-        assert!(!control.start(target, channel()));
+        assert!(!control.start(target, channel(), None));
+    }
+
+    /// Second review, A3: the device lock belongs to the capture itself. A late
+    /// stop of an earlier capture keeps it; a stop of this capture or its own
+    /// end releases it once the capture lets go of the demand.
+    #[test]
+    fn the_device_lock_lives_exactly_as_long_as_its_capture() {
+        use crate::platform::linux::safety::{STABLE_IDENTIFIER, test_safety};
+        let base = tempfile::tempdir().unwrap();
+        let safety = test_safety(
+            base.path(),
+            alloy_core::safety::ReleaseChannel::Stable,
+            STABLE_IDENTIFIER,
+        );
+        safety.prepare();
+        let (wake, _receiver) = UnixStream::pair().unwrap();
+        let mut control = Control::new(wake);
+        control.mode = Mode::select(Some("enabled"));
+        let target = Target {
+            id: DeviceId::from_verified_key("virtual-fixture").unwrap(),
+            generation: 1,
+            instance: 1,
+        };
+        let channel = || Channel::new(|_| Ok(()));
+        let earlier = channel().id();
+
+        // A late stop of an earlier capture does not release the current one.
+        let guard = safety.acquire("1:2:3:4").unwrap();
+        let lock = guard.watch();
+        assert!(control.start(target.clone(), channel(), Some(guard)));
+        control.stop(Some(earlier));
+        let capture = control.claim().unwrap();
+        assert!(lock.upgrade().is_some());
+
+        // The capture ends by itself: released when it lets go of the demand.
+        control.complete(&capture);
+        assert!(
+            lock.upgrade().is_some(),
+            "the running capture still holds it"
+        );
+        drop(capture);
+        assert!(lock.upgrade().is_none());
+
+        // A stop of this capture releases it after the capture closes.
+        let guard = safety.acquire("1:2:3:4").unwrap();
+        let lock = guard.watch();
+        let current = channel();
+        let id = current.id();
+        assert!(control.start(target, current, Some(guard)));
+        let capture = control.claim().unwrap();
+        control.stop(Some(id));
+        assert!(lock.upgrade().is_some());
+        control.complete(&capture);
+        drop(capture);
+        assert!(lock.upgrade().is_none());
     }
 
     #[test]
@@ -590,7 +656,7 @@ mod tests {
                 }
             });
             let channel = changes.id();
-            assert!(control.start(target.clone(), changes));
+            assert!(control.start(target.clone(), changes, None));
             let demand = control.claim().unwrap();
             let mut session = Session::open(&core, graph.clone(), demand, source, serial).unwrap();
             let deadline = Instant::now() + Duration::from_secs(4);

@@ -471,6 +471,8 @@ pub struct EqMemorySnapshot {
     pub recovery: Option<EqRecovery>,
     // A private recovery record could not be written to disk.
     pub record_failure: Option<EqRecordFailure>,
+    // The shared safety state of this process when it refused the operation.
+    pub physical_safety: crate::safety::PhysicalSafety,
 }
 
 /// Which durable recovery record failed. Neither is retried automatically.
@@ -513,6 +515,7 @@ impl EqMemorySnapshot {
             renameable_slots: Vec::new(),
             recovery: None,
             record_failure: None,
+            physical_safety: Default::default(),
         }
     }
 }
@@ -549,6 +552,7 @@ impl EqSimulation {
             renameable_slots: Vec::new(),
             recovery: None,
             record_failure: None,
+            physical_safety: Default::default(),
         }
     }
 

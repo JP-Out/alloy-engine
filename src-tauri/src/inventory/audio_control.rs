@@ -287,7 +287,7 @@ fn run(input: &Arc<(Mutex<Queue>, Condvar)>, published: &Mutex<Published>, write
                 state = wake.wait(state).unwrap();
             }
         };
-        let (plan, original_audio) = {
+        let (plan, original_audio, guard) = {
             let mut state = published.lock().unwrap();
             let admission = queue.lock().unwrap();
             if state.audio_epoch != job.audio_epoch {
@@ -298,12 +298,18 @@ fn run(input: &Arc<(Mutex<Queue>, Condvar)>, published: &Mutex<Published>, write
                 let _ = job.response.send(AstroOutcome::Rejected);
                 continue;
             }
+            // The device lock covers the whole write, up to the confirming reread.
+            // The target is validated again only after the lock and the reread.
+            let Ok(guard) = state.acquire_physical(&job.request.id, job.request.generation) else {
+                let _ = job.response.send(AstroOutcome::Rejected);
+                continue;
+            };
             let Some(plan) = prepare(&state, &job.request, false) else {
                 let _ = job.response.send(AstroOutcome::Conflict);
                 continue;
             };
             state.audio_operation = Some(job.request.operation_id);
-            (plan, state.audio.clone())
+            (plan, state.audio.clone(), guard)
         };
         let now = Instant::now();
         if job.control.continuous() {
@@ -320,6 +326,7 @@ fn run(input: &Arc<(Mutex<Queue>, Condvar)>, published: &Mutex<Published>, write
         let mut state = published.lock().unwrap();
         state.audio_operation = None;
         let outcome = finish(&job.request, &mut state, &original_audio, result);
+        drop(guard);
         let _ = job.response.send(outcome);
     }
 }

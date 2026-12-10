@@ -43,6 +43,7 @@ fn main() {
         "read_eq_memory",
         "change_eq_memory",
         "simulate_eq_memory",
+        "retry_astro_hardware",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(manifest))
         .expect("falha ao preparar o manifesto Tauri");

@@ -1,6 +1,7 @@
 use alloy_core::astro::equalizer::memory::*;
 use alloy_core::astro::equalizer::*;
 use alloy_core::astro::*;
+use alloy_core::safety::*;
 use alloy_core::settings::*;
 use alloy_core::*;
 use std::{fmt::Write, fs, path::Path};
@@ -48,6 +49,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         FirmwareReading::decl(&config),
         AstroAccess::decl(&config),
         AstroAudioRoute::decl(&config),
+        ReleaseChannel::decl(&config),
+        SafetyFailure::decl(&config),
+        PhysicalSafety::decl(&config),
         AstroSnapshot::decl(&config),
         AstroActivity::decl(&config),
         AstroMeterFrame::decl(&config),

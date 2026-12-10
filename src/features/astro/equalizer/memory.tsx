@@ -26,6 +26,7 @@ import {
   simulateEqMemory,
 } from "../equalizer-ipc";
 import { sameBands } from "./model";
+import { PhysicalSafetyNotice } from "../safety";
 
 type Pending = {
   revision: number;
@@ -380,6 +381,7 @@ export function SlotMemory({
           {t(error)}
         </p>
       )}
+      <PhysicalSafetyNotice state={state?.physicalSafety} />
       {memoryAlerts(state).map((alert) => (
         <p key={alert} role="alert" className="text-error">
           {t(alert)}

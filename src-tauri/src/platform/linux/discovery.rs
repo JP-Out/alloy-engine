@@ -64,7 +64,7 @@ impl Worker {
     pub fn start(
         shared: Arc<Mutex<Published>>,
         automatic: bool,
-        data_dir: Option<std::path::PathBuf>,
+        safety: Option<Arc<super::safety::HardwareSafety>>,
     ) -> Option<Self> {
         let (wake, incoming) = UnixStream::pair().ok()?;
         wake.set_nonblocking(true).ok()?;
@@ -76,7 +76,7 @@ impl Worker {
         let targets = UsbTargets::default();
         let astro = (cfg!(not(test))
             && std::env::var("ALLOY_ASTRO_HID_READ").is_ok_and(|mode| mode == "read-only"))
-        .then(|| Reader::start(shared.clone(), data_dir))
+        .then(|| Reader::start(shared.clone(), safety))
         .flatten();
         let thread = {
             let signals = signals.clone();
@@ -117,6 +117,18 @@ impl Worker {
         if let Some(reader) = self.astro.as_ref() {
             reader.targets.set_activity(activity);
         }
+    }
+
+    /// Explicit retry after the device was found in use by another process.
+    pub fn retry_astro(&self) {
+        if let Some(reader) = self.astro.as_ref() {
+            reader.targets.retry();
+        }
+    }
+
+    /// The HID reader is enabled for this process.
+    pub fn reads_astro(&self) -> bool {
+        self.astro.is_some()
     }
 
     pub fn native_gates(&self) -> alloy_core::astro::transport::Gates {

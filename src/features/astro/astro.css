@@ -88,6 +88,12 @@
   color: var(--alloy-muted);
 }
 
+.astro-safety {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+}
+
 .astro-device {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -259,6 +265,14 @@
 
 .astro-slider-track input:disabled {
   cursor: default;
+}
+
+/* Disabled keeps value, geometry and contrast, without the accent of an
+   available action (Design System, Disabled). */
+.astro-slider-track:has(input:disabled) .astro-rail > span,
+.astro-slider-track:not([data-value="false"])
+  input:disabled::-webkit-slider-thumb {
+  opacity: 0.45;
 }
 
 .astro-scale {
