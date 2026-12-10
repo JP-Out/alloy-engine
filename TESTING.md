@@ -724,7 +724,23 @@ Regressões automatizadas, sem hardware e sem registros pessoais, com diretório
 | Espelhamento legado e falha no espelho | `a50_read::shared_blocks_are_mirrored_for_old_binaries_and_lifted_from_both` |
 | Regressões das Etapas 05.1 e 06 | Suíte completa sem alteração de asserções, exceto o novo parâmetro de estado em `UsbBlocks::report` |
 
-Resultado em 10/12/2026: `cargo test --locked --workspace` com 59 testes no núcleo e 113 no shell (14 ignorados de bancada), `npm test` com 30 testes, além de `cargo fmt`, `cargo clippy -D warnings`, `contracts:check`, `lint`, `typecheck` e `format:check` sem apontamentos.
+Resultado inicial em 10/12/2026: `cargo test --locked --workspace` com 59 testes no núcleo e 113 no shell (14 ignorados de bancada), `npm test` com 30 testes, além de `cargo fmt`, `cargo clippy -D warnings`, `contracts:check`, `lint`, `typecheck` e `format:check` sem apontamentos.
+
+#### Revisão corretiva do PR #9
+
+Achados da revisão independente sobre `59cb30b`. As reproduções em `safety::tests::review` falharam no commit revisado (achados 2 a 4) ou demonstraram o mecanismo (achado 1) antes da correção.
+
+| Achado | Procedência | Regressão | Correção |
+| --- | --- | --- | --- |
+| 1 · Ajuste nativo armava o bloqueio antes da trava | Procedente: o próprio bloqueio voltava como quarentena na releitura, e uma aquisição recusada levava `disarm` a remover o bloqueio armado pelo dono | `a50_read::a_native_write_takes_the_lock_before_arming_its_block`, `review::finding_1_*` | `begin_native_write` obtém a trava e a releitura antes de armar |
+| 2 · Importação concorrendo com bloqueios de outra instância | Procedente: um bloqueio listado no espelho e removido pelo dono voltava à raiz | `review::finding_2_an_import_without_the_lock_never_resurrects_a_lifted_block` e variante com processo filho segurando a trava | Bloqueios da inicialização atual só são importados sob a trava do dispositivo. Os demais casos são adiados |
+| 3 · Legados e espelho dependentes de `XDG_DATA_HOME` | Procedente: com dados desviados, `~/.local/share/com.alloyengine.desktop` não era lido nem espelhado | `review::finding_3_*`, `layouts_of_both_channels_read_the_same_explicit_sources`, `shared_blocks_are_mirrored_for_old_binaries_and_lifted_from_both` | Legados nas duas bases e espelho na convencional e na desviada |
+| 4 · Cópia idêntica aceita sem `fsync` | Procedente: depois de falha de `fsync` do diretório, a importação seguinte aceitava a cópia | `review::finding_4_an_identical_copy_is_synced_before_it_counts` | `fsync` do arquivo e do diretório antes de contar, uma vez por processo |
+| Trava até a persistência de operação inconclusiva | Procedente: a sessão liberava a trava ao fechar, antes do `sync` gravar o bloqueio de uma troca ambígua sem bloqueio armado (leituras) | `a50_read::the_lock_outlives_an_inconclusive_session_until_its_block_is_durable` | A sessão guarda a trava até `release_idle` confirmar todos os bloqueios gravados |
+
+Durante a validação, execuções paralelas mostraram uma falha intermitente: um filho criado por outro teste herdava a descrição da trava até o `exec`, e o próprio processo recebia **Em uso**. A aquisição passou a esperar até 200 ms quando o arquivo informativo indica o próprio PID. A suíte `safety` passou 15 vezes seguidas depois disso.
+
+Resultado após a revisão: 59 testes no núcleo e 120 no shell (14 ignorados de bancada), `npm test` com 30, além de `cargo fmt`, `cargo clippy -D warnings`, `contracts:check`, `lint`, `typecheck` e `format:check` sem apontamentos.
 
 Pendências: o aviso de segurança da interface não foi validado no WebKitGTK real, porque os estados só aparecem em processo com opt-in físico, que exige autorização. A exclusão entre duas instâncias com o headset real continua no I6. Nenhum registro pessoal foi importado e nenhuma operação física foi executada.
 

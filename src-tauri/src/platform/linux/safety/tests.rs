@@ -515,10 +515,160 @@ fn the_lock_file_is_never_removed_or_replaced() {
 #[test]
 fn layouts_of_both_channels_read_the_same_explicit_sources() {
     let bench = Bench::new();
-    let (sources, mirror) = Layout::legacy(&bench.legacy(DEV_IDENTIFIER));
-    assert_eq!(mirror, Some(bench.legacy(STABLE_IDENTIFIER)));
+    let home = bench.dir.path().join("home");
+    let conventional = home.join(".local/share");
+    let (sources, mirrors) = Layout::legacy(&bench.legacy(DEV_IDENTIFIER), &home);
     assert_eq!(
-        sources,
-        [DEV_IDENTIFIER, STABLE_IDENTIFIER, BACKUP_IDENTIFIER].map(|id| bench.legacy(id))
+        mirrors,
+        [
+            bench.legacy(STABLE_IDENTIFIER),
+            conventional.join(STABLE_IDENTIFIER)
+        ]
     );
+    let mut expected = vec![
+        bench.legacy(DEV_IDENTIFIER),
+        bench.legacy(STABLE_IDENTIFIER),
+    ];
+    expected.push(bench.legacy(BACKUP_IDENTIFIER));
+    expected.extend(
+        [STABLE_IDENTIFIER, DEV_IDENTIFIER, BACKUP_IDENTIFIER].map(|id| conventional.join(id)),
+    );
+    assert_eq!(sources, expected);
+    // Without redirection both bases coincide and nothing is listed twice.
+    let (sources, mirrors) = Layout::legacy(&conventional.join(STABLE_IDENTIFIER), &home);
+    assert_eq!(sources.len(), 3);
+    assert_eq!(mirrors, [conventional.join(STABLE_IDENTIFIER)]);
+}
+
+mod review {
+    //! Reproductions of the independent review of PR #9 against 59cb30b.
+    use super::*;
+
+    /// Mechanism of finding 1: a block armed before the lock is read back by the
+    /// acquisition as a quarantine of the same process. The worker now takes the
+    /// lock first (`a50_read::a_native_write_takes_the_lock_before_arming_its_block`).
+    #[test]
+    fn finding_1_a_block_armed_before_the_lock_quarantines_its_own_process() {
+        let bench = Bench::new();
+        let stable = bench.stable();
+        stable.prepare();
+        put(&bench.root(), BLOCKED, &block_name("1:2:3:4"), b"");
+        assert_eq!(stable.acquire("1:2:3:4").err(), Some(Refusal::Quarantined));
+    }
+
+    /// Finding 2: an import without the device lock copies back a block that
+    /// the owner removed (mirror first, then root) after it was listed.
+    #[test]
+    fn finding_2_an_import_without_the_lock_never_resurrects_a_lifted_block() {
+        let bench = Bench::new();
+        let (stable, dev) = (bench.stable(), bench.dev());
+        dev.prepare();
+        let _owner = dev.acquire("1:2:3:4").unwrap();
+        // The state the importer observed: listed in the mirror, already
+        // lifted from the root by its owner.
+        put(
+            &bench.legacy(STABLE_IDENTIFIER),
+            BLOCKED,
+            &block_name("1:2:3:4"),
+            b"",
+        );
+        assert_eq!(stable.prepare(), PhysicalSafety::Ready);
+        assert!(
+            !bench
+                .root()
+                .join(BLOCKED)
+                .join(block_name("1:2:3:4"))
+                .exists()
+        );
+    }
+
+    /// Finding 3: the conventional legacy directory is read even when the data
+    /// directory of the process was redirected by XDG_DATA_HOME.
+    #[test]
+    fn finding_3_conventional_legacy_records_are_read_with_a_redirected_data_dir() {
+        let bench = Bench::new();
+        let conventional = bench
+            .dir
+            .path()
+            .join("home/.local/share")
+            .join(STABLE_IDENTIFIER);
+        put(&conventional, BLOCKED, &block_name("1:2:3:4"), b"");
+        let stable = bench.stable();
+        assert_eq!(stable.prepare(), PhysicalSafety::Ready);
+        assert!(stable.reread().blocked.contains("1:2:3:4"));
+    }
+
+    /// Finding 4: an identical copy left by a failed directory fsync is
+    /// accepted without syncing it again.
+    #[test]
+    fn finding_4_an_identical_copy_is_synced_before_it_counts() {
+        let bench = Bench::new();
+        let stable = bench.stable();
+        stable.prepare();
+        put(
+            &bench.legacy(STABLE_IDENTIFIER),
+            RECOVERY,
+            "88888888-1111.json",
+            BACKUP,
+        );
+        let target = bench.root().join(RECOVERY);
+        // Without read access the directory cannot be opened for its fsync.
+        set_mode(&target, 0o300);
+        let first = stable.import(&bench.root());
+        assert!(first.is_err());
+        assert!(target.join("88888888-1111.json").exists());
+        let second = stable.import(&bench.root());
+        set_mode(&target, 0o700);
+        assert!(second.is_err(), "the identical copy was never synced");
+    }
+
+    /// Finding 2 with an independent process holding the device lock.
+    #[test]
+    fn finding_2_a_block_held_by_another_process_is_deferred_until_its_lock_is_free() {
+        let bench = Bench::new();
+        let mut holder = child(
+            "platform::linux::safety::tests::the_lock_is_released_after_a_forced_termination",
+            "lock",
+        )
+        .env("ALLOY_SAFETY_BASE", bench.dir.path())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+        let stdout = BufReader::new(holder.stdout.take().unwrap());
+        assert!(
+            stdout
+                .lines()
+                .map_while(Result::ok)
+                .any(|line| line.contains("ALLOY_LOCKED"))
+        );
+        put(
+            &bench.legacy(STABLE_IDENTIFIER),
+            BLOCKED,
+            &block_name("1:2:3:4"),
+            b"",
+        );
+        let stable = bench.stable();
+        assert_eq!(stable.prepare(), PhysicalSafety::Ready);
+        let marker: serde_json::Value =
+            serde_json::from_slice(&fs::read(bench.root().join(MARKER)).unwrap()).unwrap();
+        assert_eq!(marker["summary"]["deferred"], 1);
+        assert!(
+            !bench
+                .root()
+                .join(BLOCKED)
+                .join(block_name("1:2:3:4"))
+                .exists()
+        );
+        holder.kill().unwrap();
+        holder.wait().unwrap();
+        // A leftover of an old binary is imported once the lock is free.
+        assert_eq!(stable.acquire("1:2:3:4").err(), Some(Refusal::Quarantined));
+        assert!(
+            bench
+                .root()
+                .join(BLOCKED)
+                .join(block_name("1:2:3:4"))
+                .exists()
+        );
+    }
 }

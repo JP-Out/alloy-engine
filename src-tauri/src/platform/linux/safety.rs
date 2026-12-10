@@ -7,7 +7,7 @@
 //! Reading a record confers no hardware authority: it can only block.
 
 use std::{
-    collections::{BTreeSet, HashMap},
+    collections::{BTreeSet, HashMap, HashSet},
     ffi::{CStr, OsStr},
     fs::{self, File},
     io::{self, Read, Write},
@@ -440,14 +440,35 @@ struct ImportSummary {
     copied: u32,
     identical: u32,
     conflicts: u32,
+    /// Blocks of this boot whose device lock another process held: the owner
+    /// keeps the root up to date, and a later acquisition imports them.
+    deferred: u32,
 }
 
 /// Places one legacy record in the root without ever replacing a different one.
+/// Syncs an existing copy and its directory once per process. An earlier copy
+/// may have been left after a failed `fsync`: it only counts once synced.
+fn ensure_durable(path: &Path, durable: &Mutex<HashSet<PathBuf>>) -> Result<(), SafetyFailure> {
+    if durable.lock().unwrap().contains(path) {
+        return Ok(());
+    }
+    File::open(path)
+        .and_then(|file| file.sync_all())
+        .map_err(io_failure)?;
+    let directory = path.parent().ok_or(SafetyFailure::Storage)?;
+    File::open(directory)
+        .and_then(|directory| directory.sync_all())
+        .map_err(io_failure)?;
+    durable.lock().unwrap().insert(path.to_path_buf());
+    Ok(())
+}
+
 fn import_record(
     directory: &Path,
     name: &str,
     bytes: &[u8],
     uid: u32,
+    durable: &Mutex<HashSet<PathBuf>>,
     summary: &mut ImportSummary,
 ) -> Result<(), SafetyFailure> {
     for _ in 0..4 {
@@ -455,6 +476,7 @@ fn import_record(
         match path.symlink_metadata() {
             Err(error) if error.kind() == io::ErrorKind::NotFound => {
                 if copy_verified(directory, name, bytes, uid)? {
+                    durable.lock().unwrap().insert(path);
                     summary.copied += 1;
                     return Ok(());
                 }
@@ -465,6 +487,7 @@ fn import_record(
             Ok(_) => {}
         }
         if read_record(&path, uid)? == bytes {
+            ensure_durable(&path, durable)?;
             summary.identical += 1;
             return Ok(());
         }
@@ -478,59 +501,15 @@ fn import_record(
                 .is_some_and(|other| other.starts_with(&prefix))
                 && read_record(&entry.path(), uid)? == bytes
             {
-                return Ok(());
+                return ensure_durable(&entry.path(), durable);
             }
         }
-        copy_verified(
-            directory,
-            &format!("{prefix}{}", uuid::Uuid::new_v4()),
-            bytes,
-            uid,
-        )?;
+        let copy = format!("{prefix}{}", uuid::Uuid::new_v4());
+        copy_verified(directory, &copy, bytes, uid)?;
+        durable.lock().unwrap().insert(directory.join(copy));
         return Ok(());
     }
     Err(SafetyFailure::Storage)
-}
-
-/// Copies every legacy record still absent from the root (D6). The originals
-/// stay where they are.
-fn import(
-    root: &Path,
-    sources: &[PathBuf],
-    uid: u32,
-    channel: ReleaseChannel,
-) -> Result<ImportSummary, SafetyFailure> {
-    let mut summary = ImportSummary::default();
-    for source in sources {
-        for kind in Kind::ALL {
-            let directory = source.join(kind.directory());
-            match directory.symlink_metadata() {
-                Err(error) if error.kind() == io::ErrorKind::NotFound => continue,
-                Err(error) => return Err(io_failure(error)),
-                Ok(metadata) if !metadata.is_dir() => return Err(SafetyFailure::SymbolicLink),
-                Ok(metadata) if metadata.uid() != uid => return Err(SafetyFailure::Ownership),
-                Ok(_) => {}
-            }
-            let target = private_subdir(root, kind.directory(), uid)?;
-            for entry in fs::read_dir(&directory).map_err(io_failure)? {
-                let entry = entry.map_err(io_failure)?;
-                let name = entry.file_name();
-                let name = name.to_str().ok_or(SafetyFailure::UnreadableRecord)?;
-                if name.starts_with('.') {
-                    continue;
-                }
-                if !kind.valid_name(name) {
-                    return Err(SafetyFailure::UnreadableRecord);
-                }
-                let bytes = read_record(&entry.path(), uid)?;
-                kind.interpret(&bytes)
-                    .ok_or(SafetyFailure::UnreadableRecord)?;
-                import_record(&target, name, &bytes, uid, &mut summary)?;
-            }
-        }
-    }
-    write_marker(root, sources, channel, &summary)?;
-    Ok(summary)
 }
 
 /// Records sources, counts and result. Replaced on every import.
@@ -570,26 +549,35 @@ pub(crate) struct Layout {
     /// Explicit legacy directories, each holding `astro-usb-blocked/` and
     /// `astro-eq-recovery/`. The application never searches for others.
     pub sources: Vec<PathBuf>,
-    /// Legacy identifier directory where old binaries look for quarantines.
-    pub mirror: Option<PathBuf>,
+    /// Legacy identifier directories where old binaries look for quarantines:
+    /// the conventional one and, if redirected, the one of this process.
+    pub mirrors: Vec<PathBuf>,
     pub boot: String,
     pub boot_time_ms: u64,
 }
 
 impl Layout {
-    /// Legacy directories next to the data directory of this identifier.
-    pub(crate) fn legacy(data_dir: &Path) -> (Vec<PathBuf>, Option<PathBuf>) {
-        let Some(parent) = data_dir.parent() else {
-            return (vec![data_dir.to_path_buf()], None);
-        };
+    /// Legacy directories of every identifier in two bases: the parent of the
+    /// data directory of this process, which `XDG_DATA_HOME` may redirect, and
+    /// the conventional `<home>/.local/share` of the account database.
+    pub(crate) fn legacy(data_dir: &Path, home: &Path) -> (Vec<PathBuf>, Vec<PathBuf>) {
         let mut sources = vec![data_dir.to_path_buf()];
-        for identifier in [STABLE_IDENTIFIER, DEV_IDENTIFIER, BACKUP_IDENTIFIER] {
-            let directory = parent.join(identifier);
-            if !sources.contains(&directory) {
-                sources.push(directory);
+        let mut mirrors = Vec::new();
+        let conventional = home.join(".local/share");
+        let bases = [data_dir.parent(), Some(conventional.as_path())];
+        for base in bases.into_iter().flatten() {
+            for identifier in [STABLE_IDENTIFIER, DEV_IDENTIFIER, BACKUP_IDENTIFIER] {
+                let directory = base.join(identifier);
+                if !sources.contains(&directory) {
+                    sources.push(directory);
+                }
+            }
+            let mirror = base.join(STABLE_IDENTIFIER);
+            if !mirrors.contains(&mirror) {
+                mirrors.push(mirror);
             }
         }
-        (sources, Some(parent.join(STABLE_IDENTIFIER)))
+        (sources, mirrors)
     }
 }
 
@@ -624,6 +612,8 @@ pub(crate) struct HardwareSafety {
     layout: Result<Layout, SafetyFailure>,
     inner: Mutex<Inner>,
     locks: Mutex<HashMap<String, Weak<Held>>>,
+    /// Root records already synced by this process.
+    durable: Mutex<HashSet<PathBuf>>,
 }
 
 impl HardwareSafety {
@@ -631,13 +621,14 @@ impl HardwareSafety {
     /// this identifier, the base of the legacy directories.
     pub(crate) fn new(data_dir: Option<&Path>) -> Arc<Self> {
         let layout = real_uid().and_then(|uid| {
-            let (sources, mirror) = Layout::legacy(data_dir.ok_or(SafetyFailure::Storage)?);
+            let home = account_home(uid)?;
+            let (sources, mirrors) = Layout::legacy(data_dir.ok_or(SafetyFailure::Storage)?, &home);
             Ok(Layout {
-                home: account_home(uid)?,
+                home,
                 runtime: PathBuf::from(format!("/run/user/{uid}")),
                 uid,
                 sources,
-                mirror,
+                mirrors,
                 boot: boot_id(),
                 boot_time_ms: boot_time_ms(),
             })
@@ -658,6 +649,7 @@ impl HardwareSafety {
                 reread: Reread::default(),
             }),
             locks: Mutex::new(HashMap::new()),
+            durable: Mutex::new(HashSet::new()),
         }
     }
 
@@ -703,7 +695,7 @@ impl HardwareSafety {
     fn refresh(&self) -> Result<(PathBuf, Reread), SafetyFailure> {
         let layout = self.layout.as_ref().map_err(|error| *error)?;
         let root = open_root(&layout.home, layout.uid)?;
-        import(&root, &layout.sources, layout.uid, self.channel)?;
+        self.import(&root)?;
         let reread = scan(
             &root,
             layout.uid,
@@ -727,8 +719,86 @@ impl HardwareSafety {
             .then(|| inner.root.clone())?
     }
 
-    pub(crate) fn mirror(&self) -> Option<PathBuf> {
-        self.layout.as_ref().ok()?.mirror.clone()
+    pub(crate) fn mirrors(&self) -> Vec<PathBuf> {
+        self.layout
+            .as_ref()
+            .map_or_else(|_| Vec::new(), |layout| layout.mirrors.clone())
+    }
+
+    /// Copies every legacy record still absent from the root (D6). The
+    /// originals stay where they are. A block of this boot is copied only while
+    /// this process holds the lock of its device, so it never races the owner
+    /// that arms and lifts it (root before mirror, mirror before root).
+    fn import(&self, root: &Path) -> Result<ImportSummary, SafetyFailure> {
+        let layout = self.layout.as_ref().map_err(|error| *error)?;
+        let uid = layout.uid;
+        let mut summary = ImportSummary::default();
+        for source in &layout.sources {
+            for kind in Kind::ALL {
+                let directory = source.join(kind.directory());
+                match directory.symlink_metadata() {
+                    Err(error) if error.kind() == io::ErrorKind::NotFound => continue,
+                    Err(error) => return Err(io_failure(error)),
+                    Ok(metadata) if !metadata.is_dir() => {
+                        return Err(SafetyFailure::SymbolicLink);
+                    }
+                    Ok(metadata) if metadata.uid() != uid => {
+                        return Err(SafetyFailure::Ownership);
+                    }
+                    Ok(_) => {}
+                }
+                let target = private_subdir(root, kind.directory(), uid)?;
+                for entry in fs::read_dir(&directory).map_err(io_failure)? {
+                    let entry = entry.map_err(io_failure)?;
+                    let name = entry.file_name();
+                    let name = name.to_str().ok_or(SafetyFailure::UnreadableRecord)?;
+                    if name.starts_with('.') {
+                        continue;
+                    }
+                    if !kind.valid_name(name) {
+                        return Err(SafetyFailure::UnreadableRecord);
+                    }
+                    let _hold = match (kind, name.split_once('_')) {
+                        (Kind::Blocked, Some((boot, token))) if boot == layout.boot => {
+                            match self.hold(layout, &format!("device-{boot}-{token}")) {
+                                Ok(guard) => Some(guard),
+                                Err(Refusal::InUse(_)) => {
+                                    summary.deferred += 1;
+                                    continue;
+                                }
+                                Err(Refusal::Unavailable(PhysicalSafety::Failed { reason })) => {
+                                    return Err(reason);
+                                }
+                                Err(_) => return Err(SafetyFailure::RuntimeDirectory),
+                            }
+                        }
+                        _ => None,
+                    };
+                    // Listed and read under the lock of its device.
+                    let bytes = match read_record(&entry.path(), uid) {
+                        Err(SafetyFailure::Storage) if !entry.path().exists() => continue,
+                        result => result?,
+                    };
+                    kind.interpret(&bytes)
+                        .ok_or(SafetyFailure::UnreadableRecord)?;
+                    import_record(&target, name, &bytes, uid, &self.durable, &mut summary)?;
+                }
+            }
+        }
+        write_marker(root, &layout.sources, self.channel, &summary)?;
+        Ok(summary)
+    }
+
+    /// The lock of one device for this process, shared by its threads.
+    fn hold(&self, layout: &Layout, stem: &str) -> Result<DeviceGuard, Refusal> {
+        let mut locks = self.locks.lock().unwrap();
+        if let Some(held) = locks.get(stem).and_then(Weak::upgrade) {
+            return Ok(DeviceGuard(held));
+        }
+        let held = Arc::new(self.lock(layout, stem)?);
+        locks.retain(|_, held| held.strong_count() > 0);
+        locks.insert(stem.to_owned(), Arc::downgrade(&held));
+        Ok(DeviceGuard(held))
     }
 
     pub(crate) fn reread(&self) -> Reread {
@@ -750,22 +820,11 @@ impl HardwareSafety {
             return Err(Refusal::Quarantined);
         }
         let stem = format!("device-{}-{}", layout.boot, usb_token.replace(':', "-"));
-        let guard = {
-            let mut locks = self.locks.lock().unwrap();
-            match locks.get(&stem).and_then(Weak::upgrade) {
-                Some(held) => DeviceGuard(held),
-                None => {
-                    let held = Arc::new(self.lock(layout, &stem).inspect_err(|refusal| {
-                        if let Refusal::Unavailable(state) = refusal {
-                            self.inner.lock().unwrap().status = *state;
-                        }
-                    })?);
-                    locks.retain(|_, held| held.strong_count() > 0);
-                    locks.insert(stem, Arc::downgrade(&held));
-                    DeviceGuard(held)
-                }
+        let guard = self.hold(layout, &stem).inspect_err(|refusal| {
+            if let Refusal::Unavailable(state) = refusal {
+                self.inner.lock().unwrap().status = *state;
             }
-        };
+        })?;
         let status = self.apply(self.refresh());
         if !status.permits_physical() {
             return Err(Refusal::Unavailable(status));
@@ -794,12 +853,24 @@ impl HardwareSafety {
             return Err(failed(SafetyFailure::RuntimeDirectory));
         }
         let file = File::from(fd);
-        match flock(&file, FlockOperation::NonBlockingLockExclusive) {
-            Ok(()) => {}
-            Err(Errno::WOULDBLOCK) => {
-                return Err(Refusal::InUse(owner(&layout.runtime, stem, layout.uid)));
+        let mut attempts = 0;
+        loop {
+            match flock(&file, FlockOperation::NonBlockingLockExclusive) {
+                Ok(()) => break,
+                Err(Errno::WOULDBLOCK) => {
+                    let (channel, pid) = owner(&layout.runtime, stem, layout.uid);
+                    // A child forked by this process keeps the description of a
+                    // lock just released here until its exec closes it. Only this
+                    // process can be the owner then: wait for the exec briefly.
+                    if pid == Some(std::process::id()) && attempts < 40 {
+                        attempts += 1;
+                        std::thread::sleep(std::time::Duration::from_millis(5));
+                        continue;
+                    }
+                    return Err(Refusal::InUse(channel));
+                }
+                Err(_) => return Err(failed(SafetyFailure::RuntimeDirectory)),
             }
-            Err(_) => return Err(failed(SafetyFailure::RuntimeDirectory)),
         }
         // Informative only, never a proof of ownership.
         let owner = serde_json::json!({
@@ -822,15 +893,27 @@ impl HardwareSafety {
     }
 }
 
-/// Channel of the current lock owner, for the interface message only.
-fn owner(runtime: &Path, stem: &str, uid: u32) -> Option<ReleaseChannel> {
-    let bytes = read_record(
+/// Channel and PID of the last lock owner, for the interface message and the
+/// fork window only. Never a proof of ownership.
+fn owner(runtime: &Path, stem: &str, uid: u32) -> (Option<ReleaseChannel>, Option<u32>) {
+    let value = read_record(
         &runtime.join("alloy-engine").join(format!("{stem}.owner")),
         uid,
     )
-    .ok()?;
-    let value = serde_json::from_slice::<serde_json::Value>(&bytes).ok()?;
-    serde_json::from_value(value.get("channel")?.clone()).ok()
+    .ok()
+    .and_then(|bytes| serde_json::from_slice::<serde_json::Value>(&bytes).ok());
+    let Some(value) = value else {
+        return (None, None);
+    };
+    (
+        value
+            .get("channel")
+            .and_then(|channel| serde_json::from_value(channel.clone()).ok()),
+        value
+            .get("pid")
+            .and_then(serde_json::Value::as_u64)
+            .and_then(|pid| u32::try_from(pid).ok()),
+    )
 }
 
 /// A safety instance over a temporary home, runtime and data directory.
@@ -849,7 +932,7 @@ pub(crate) fn test_safety(
             .create(directory)
             .unwrap();
     }
-    let (sources, mirror) = Layout::legacy(&base.join("data").join(identifier));
+    let (sources, mirrors) = Layout::legacy(&base.join("data").join(identifier), &home);
     HardwareSafety::with_layout(
         channel,
         Ok(Layout {
@@ -857,7 +940,7 @@ pub(crate) fn test_safety(
             runtime,
             uid: rustix::process::getuid().as_raw(),
             sources,
-            mirror,
+            mirrors,
             boot: boot_id(),
             boot_time_ms: 1_000,
         }),

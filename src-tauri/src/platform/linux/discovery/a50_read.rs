@@ -32,7 +32,7 @@ use super::{
 };
 use crate::{
     inventory::{Published, astro::HidReading},
-    platform::linux::safety::{HardwareSafety, Refusal},
+    platform::linux::safety::{DeviceGuard, HardwareSafety, Refusal},
 };
 use alloy_core::{
     astro::equalizer::save_preflight::SaveBlock,
@@ -359,6 +359,9 @@ struct ReadSession {
     memory: MemorySession,
     /// Retry epoch and owner when another Alloy Engine process held the device.
     busy: Option<(u64, Option<ReleaseChannel>)>,
+    /// The device lock of the session. It outlives a closed handle until every
+    /// block of an inconclusive exchange is durable (`release_idle`).
+    guard: Option<DeviceGuard>,
 }
 
 fn run(
@@ -381,6 +384,7 @@ fn run(
     let mut arm_failed = false;
     loop {
         blocks.sync(&mut retired_usb, &interrupted_usb);
+        release_idle(&mut sessions, &blocks, &retired_usb);
         let (activity, targets, version, edit, memory) = {
             let mut input = state.lock().unwrap();
             if input.stop {
@@ -430,9 +434,16 @@ fn run(
                         if usb_quarantined(&retired_usb, &target.usb_token) {
                             return AstroOutcome::Rejected;
                         }
-                        if !blocks.arm(&target.usb_token) {
-                            arm_failed = true;
-                            return AstroOutcome::Rejected;
+                        let link = Link {
+                            control,
+                            shared,
+                            safety,
+                        };
+                        if let Err(outcome) =
+                            begin_native_write(target, session, link, gates, &blocks)
+                        {
+                            arm_failed |= outcome == ArmFailure::NotArmed;
+                            return AstroOutcome::from(outcome);
                         }
                         let outcome = apply_edit(
                             target,
@@ -575,6 +586,7 @@ fn run(
                     },
                 );
             blocks.sync(&mut retired_usb, &interrupted_usb);
+            release_idle(&mut sessions, &blocks, &retired_usb);
             let physical = sessions
                 .iter()
                 .find(|(target, _)| target.context == job.context)
@@ -625,6 +637,7 @@ fn run(
             })
             .min();
         blocks.sync(&mut retired_usb, &interrupted_usb);
+        release_idle(&mut sessions, &blocks, &retired_usb);
         let guard = state.lock().unwrap();
         let same = |current: &mut Input| current.version == version && !current.stop;
         if let Some(next) = next {
@@ -813,6 +826,7 @@ impl ReadSession {
                     return Err(OperationError::NotAuthorized);
                 }
             };
+            self.guard.clone_from(&guard);
             if self.busy.take().is_some() {
                 shared
                     .lock()
@@ -857,6 +871,64 @@ impl ReadSession {
             &target.context,
             HidReading::from_telemetry(&target.context, &self.telemetry, status, now),
         );
+    }
+}
+
+/// Why a native write did not start. Nothing was sent.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ArmFailure {
+    /// The session could not be opened under the device lock.
+    Refused,
+    Conflict,
+    /// The durable block could not be stored.
+    NotArmed,
+}
+
+impl From<ArmFailure> for AstroOutcome {
+    fn from(failure: ArmFailure) -> Self {
+        match failure {
+            ArmFailure::Conflict => Self::Conflict,
+            ArmFailure::Refused | ArmFailure::NotArmed => Self::Rejected,
+        }
+    }
+}
+
+/// Takes the device lock, with its reread, before the durable block is armed.
+/// Arming first would read the own block back as a quarantine, and a refused
+/// acquisition would then lift a block that the owning process armed.
+fn begin_native_write(
+    target: &Target,
+    session: &mut ReadSession,
+    link: Link<'_>,
+    gates: Gates,
+    blocks: &UsbBlocks<'_>,
+) -> Result<(), ArmFailure> {
+    match session.connect(target, link, gates) {
+        Ok(()) => {}
+        Err(OperationError::Stale) => return Err(ArmFailure::Conflict),
+        Err(_) => return Err(ArmFailure::Refused),
+    }
+    if !blocks.arm(&target.usb_token) {
+        return Err(ArmFailure::NotArmed);
+    }
+    Ok(())
+}
+
+/// Releases the device lock of closed sessions only once every block is stored.
+/// After an inconclusive exchange the session closes at once, but another
+/// process must not take the device before its quarantine is durable.
+fn release_idle(
+    sessions: &mut [(Target, ReadSession)],
+    blocks: &UsbBlocks<'_>,
+    retired: &BTreeSet<String>,
+) {
+    if blocks.failure(retired) {
+        return;
+    }
+    for (_, session) in sessions {
+        if session.handle.is_none() {
+            session.guard = None;
+        }
     }
 }
 
@@ -1036,21 +1108,20 @@ impl<'a> UsbBlocks<'a> {
         }
     }
 
-    /// Legacy directory where binaries built before 06.6.2 look for quarantines.
-    fn mirror(&self) -> Option<PathBuf> {
+    /// Legacy directories where binaries built before 06.6.2 look for quarantines.
+    fn mirrors(&self) -> Vec<PathBuf> {
         match &self.source {
-            BlockSource::Shared(safety) => safety.mirror(),
-            _ => None,
+            BlockSource::Shared(safety) => safety.mirrors(),
+            _ => Vec::new(),
         }
     }
 
-    /// Stores one block in the root and in the legacy mirror. Both must succeed.
+    /// Stores one block in the root, then in every legacy mirror. All must succeed.
     fn store(&self, dir: &Path, usb_token: &str) -> std::io::Result<()> {
         a50_backup::block_usb(dir, usb_token)?;
-        match self.mirror() {
-            Some(mirror) => a50_backup::block_usb(&mirror, usb_token),
-            None => Ok(()),
-        }
+        self.mirrors()
+            .iter()
+            .try_for_each(|mirror| a50_backup::block_usb(mirror, usb_token))
     }
 
     /// Reloads unreadable blocks, then stores every retired or interrupted token.
@@ -1123,11 +1194,11 @@ impl<'a> UsbBlocks<'a> {
         if usb_quarantined(retired, usb_token) || interrupted.contains(usb_token) {
             return;
         }
-        let lifted = match self.mirror() {
-            Some(mirror) => a50_backup::unblock_mirror(&mirror, usb_token),
-            None => Ok(()),
-        }
-        .and_then(|()| a50_backup::unblock_usb(&dir, usb_token));
+        let lifted = self
+            .mirrors()
+            .iter()
+            .try_for_each(|mirror| a50_backup::unblock_mirror(mirror, usb_token))
+            .and_then(|()| a50_backup::unblock_usb(&dir, usb_token));
         if let Err(error) = lifted {
             // Stays blocked after a restart: conservative, never released.
             eprintln!("Bloqueio USB do ASTRO não removido: {error}");
@@ -1354,14 +1425,22 @@ mod shared_block_tests {
         let mut retired = BTreeSet::new();
         let blocks = UsbBlocks::shared(Some(&safety), &mut retired);
         assert!(!blocks.failure(&retired));
-        let (root, mirror) = (safety.root().unwrap(), safety.mirror().unwrap());
-        assert!(mirror.ends_with(STABLE_IDENTIFIER));
+        let root = safety.root().unwrap();
+        let mirrors = safety.mirrors();
+        // The data directory of the process and the conventional one.
+        assert_eq!(mirrors.len(), 2);
+        assert!(
+            mirrors
+                .iter()
+                .all(|mirror| mirror.ends_with(STABLE_IDENTIFIER))
+        );
+        let mirror = &mirrors[1];
         assert!(blocks.arm("1:2:3:4"));
-        for dir in [&root, &mirror] {
+        for dir in mirrors.iter().chain([&root]) {
             assert!(a50_backup::blocked_usb(dir).unwrap().contains("1:2:3:4"));
         }
         blocks.disarm("1:2:3:4", &retired, &BTreeSet::new());
-        for dir in [&root, &mirror] {
+        for dir in mirrors.iter().chain([&root]) {
             assert!(a50_backup::blocked_usb(dir).unwrap().is_empty());
         }
         // A mirror that cannot be written refuses the physical write.
@@ -1406,6 +1485,122 @@ mod shared_block_tests {
         safety.acquire("1:2:3:4").unwrap();
         let reported = blocks.report(&retired, false, PhysicalSafety::Ready, open);
         assert!(reported.writable && !reported.savable);
+    }
+
+    const TOKEN: &str = "1:2:3:4";
+
+    fn target() -> Target {
+        Target {
+            path: NodePath {
+                usb: "/invalid-usb".into(),
+                hid: "/invalid-hid".into(),
+                raw: "/nonexistent".into(),
+                hid_token: "hid".into(),
+            },
+            usb_token: TOKEN.into(),
+            hid_token: "hid".into(),
+            context: Context {
+                device: alloy_core::DeviceId::from_verified_key("bench").unwrap(),
+                usb_generation: 1,
+                hid_generation: 1,
+            },
+        }
+    }
+
+    fn pair(dir: &Path) -> (HardwareSafety, HardwareSafety) {
+        let stable = test_safety(dir, ReleaseChannel::Stable, STABLE_IDENTIFIER);
+        let dev = test_safety(
+            dir,
+            ReleaseChannel::Development,
+            "com.alloyengine.desktop.dev",
+        );
+        assert_eq!(stable.prepare(), PhysicalSafety::Ready);
+        assert_eq!(dev.prepare(), PhysicalSafety::Ready);
+        (stable, dev)
+    }
+
+    /// Review finding 1: the block was armed before `connect` took the lock.
+    /// The own block came back as a quarantine, and a refused acquisition then
+    /// lifted the block that the owning process had armed.
+    #[test]
+    fn a_native_write_takes_the_lock_before_arming_its_block() {
+        let dir = tempfile::tempdir().unwrap();
+        let (stable, dev) = pair(dir.path());
+        let shared = Mutex::new(Published::for_tests());
+        let control = ReadTargets::default();
+        let mut retired = BTreeSet::new();
+        let blocks = UsbBlocks::shared(Some(&stable), &mut retired);
+        let root = stable.root().unwrap();
+        let link = Link {
+            control: &control,
+            shared: &shared,
+            safety: Some(&stable),
+        };
+        let mut session = ReadSession::default();
+
+        // The development process owns the device and armed its block.
+        let owner = dev.acquire(TOKEN).unwrap();
+        a50_backup::block_usb(&root, TOKEN).unwrap();
+        assert_eq!(
+            begin_native_write(&target(), &mut session, link, Gates::default(), &blocks),
+            Err(ArmFailure::Refused)
+        );
+        assert_eq!(
+            session.busy.map(|(_, owner)| owner),
+            Some(Some(ReleaseChannel::Development))
+        );
+        // Refused before arming: the run loop never reaches `disarm`, so the
+        // block of the owner stays.
+        assert!(a50_backup::blocked_usb(&root).unwrap().contains(TOKEN));
+
+        // The owner ends cleanly. With the device free, the lock and its reread
+        // come first. The hidraw refuses without the read gate, nothing was armed
+        // and this process is not quarantined by itself.
+        a50_backup::unblock_usb(&root, TOKEN).unwrap();
+        drop(owner);
+        assert_eq!(
+            begin_native_write(&target(), &mut session, link, Gates::default(), &blocks),
+            Err(ArmFailure::Refused)
+        );
+        assert!(a50_backup::blocked_usb(&root).unwrap().is_empty());
+        assert!(stable.reread().blocked.is_empty());
+        assert!(stable.acquire(TOKEN).is_ok());
+    }
+
+    /// The session closes at once after an inconclusive exchange, but the lock
+    /// is kept until the resulting quarantine is durable in the shared root.
+    #[test]
+    fn the_lock_outlives_an_inconclusive_session_until_its_block_is_durable() {
+        let dir = tempfile::tempdir().unwrap();
+        let (stable, dev) = pair(dir.path());
+        let mut retired = BTreeSet::new();
+        let mut blocks = UsbBlocks::shared(Some(&stable), &mut retired);
+        let mut session = ReadSession {
+            guard: Some(stable.acquire(TOKEN).unwrap()),
+            ..ReadSession::default()
+        };
+        assert!(session.handle.is_none());
+        let mut sessions = vec![(target(), std::mem::take(&mut session))];
+        quarantine_after_exchange(&mut retired, TOKEN, OperationError::Timeout);
+        let stored = stable
+            .root()
+            .unwrap()
+            .join(crate::platform::linux::safety::BLOCKED);
+        std::fs::create_dir_all(&stored).unwrap();
+        std::fs::set_permissions(&stored, std::fs::Permissions::from_mode(0o500)).unwrap();
+        blocks.sync(&mut retired, &BTreeSet::new());
+        release_idle(&mut sessions, &blocks, &retired);
+        assert_eq!(
+            dev.acquire(TOKEN).err(),
+            Some(Refusal::InUse(Some(ReleaseChannel::Stable)))
+        );
+
+        std::fs::set_permissions(&stored, std::fs::Permissions::from_mode(0o700)).unwrap();
+        blocks.sync(&mut retired, &BTreeSet::new());
+        release_idle(&mut sessions, &blocks, &retired);
+        assert!(sessions[0].1.guard.is_none());
+        // Released only now, and the reread of the other process finds the block.
+        assert_eq!(dev.acquire(TOKEN).err(), Some(Refusal::Quarantined));
     }
 
     #[test]

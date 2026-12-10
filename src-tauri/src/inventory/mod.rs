@@ -1035,6 +1035,37 @@ impl Published {
 }
 
 #[cfg(test)]
+impl Published {
+    /// An empty system publication for worker regressions.
+    pub(crate) fn for_tests() -> Self {
+        Self {
+            snapshot: system_snapshot(DiscoveryState::Initializing),
+            listener: None,
+            audio: AudioState::default(),
+            audio_epoch: 0,
+            audio_operation: None,
+            #[cfg(target_os = "linux")]
+            audio_gates: AudioGates::default(),
+            #[cfg(target_os = "linux")]
+            native_gates: Default::default(),
+            #[cfg(target_os = "linux")]
+            balances: Vec::new(),
+            meter_allowed: false,
+            astro_revision: 1,
+            astro_operation: None,
+            astro_ports: Vec::new(),
+            hid_readings: Vec::new(),
+            demo: None,
+            astro_listener: None,
+            #[cfg(target_os = "linux")]
+            safety: None,
+            physical_busy: Vec::new(),
+            astro_usb: Vec::new(),
+        }
+    }
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
