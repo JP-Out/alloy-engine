@@ -51,9 +51,6 @@ pub struct Inventory {
     astro_control: Mutex<Option<AudioControl>>,
     #[cfg(target_os = "linux")]
     astro_activity: Mutex<AstroActivity>,
-    /// The device lock held while the meter capture exists.
-    #[cfg(target_os = "linux")]
-    meter_guard: Mutex<Option<DeviceGuard>>,
 }
 
 pub struct Published {
@@ -213,11 +210,21 @@ impl Inventory {
                 }
                 // Only a process with a physical opt-in validates the root and
                 // imports the legacy records. Nothing physical is allowed before.
+                // The window opens meanwhile and shows the preparation.
                 if let Some(safety) = &safety
                     && (worker.reads_astro() || meter || gates != AudioGates::default())
                 {
-                    safety.prepare();
-                    state.lock().unwrap().astro_changed(None);
+                    safety.begin_preparation();
+                    let (safety, state) = (safety.clone(), state.clone());
+                    let prepared = std::thread::Builder::new()
+                        .name("alloy-safety".into())
+                        .spawn(move || {
+                            safety.prepare();
+                            state.lock().unwrap().astro_changed(None);
+                        });
+                    if let Err(error) = prepared {
+                        eprintln!("Preparação da segurança física não iniciada: {error}");
+                    }
                 }
             }
             let control = worker
@@ -237,8 +244,6 @@ impl Inventory {
             astro_control,
             #[cfg(target_os = "linux")]
             astro_activity: Mutex::new(AstroActivity::Hidden),
-            #[cfg(target_os = "linux")]
-            meter_guard: Mutex::new(None),
         };
         if mode.is_none() {
             #[cfg(target_os = "linux")]
@@ -429,13 +434,13 @@ impl Inventory {
                 return false;
             }
             drop(state);
-            let mut held = self.meter_guard.lock().unwrap();
             self.worker
                 .lock()
                 .unwrap()
                 .as_ref()
                 .and_then(|worker| worker.meter())
                 .is_some_and(|meter| {
+                    // The capture owns the lock: it ends with the capture itself.
                     let started = meter.start(
                         platform::linux::audio::meter::Target {
                             id,
@@ -443,12 +448,10 @@ impl Inventory {
                             instance,
                         },
                         changes,
+                        guard,
                     );
                     if started && !meter.available() {
                         self.state.lock().unwrap().meter_allowed = false;
-                    }
-                    if started {
-                        *held = guard;
                     }
                     started
                 })
@@ -471,8 +474,6 @@ impl Inventory {
         {
             meter.stop(channel_id);
         }
-        #[cfg(target_os = "linux")]
-        drop(self.meter_guard.lock().unwrap().take());
         #[cfg(not(target_os = "linux"))]
         let _ = channel_id;
     }
@@ -486,11 +487,7 @@ impl Inventory {
             if let Some(safety) = safety {
                 safety.retry();
             }
-            {
-                let mut state = self.state.lock().unwrap();
-                state.physical_busy.clear();
-                state.astro_changed(None);
-            }
+            self.state.lock().unwrap().probe_busy();
             if let Some(worker) = self.worker.lock().unwrap().as_ref() {
                 worker.retry_astro();
             }
@@ -634,6 +631,20 @@ impl Published {
             None => self.physical_busy.len() != before,
         };
         if changed {
+            self.astro_changed(None);
+        }
+    }
+
+    /// Explicit retry of the devices held by another process: each one is tried
+    /// once now and released at once, so the interface shows the current owner
+    /// or the free device instead of controls that the next operation refuses.
+    #[cfg(target_os = "linux")]
+    pub(crate) fn probe_busy(&mut self) {
+        let busy = std::mem::take(&mut self.physical_busy);
+        for (id, generation, _) in &busy {
+            drop(self.acquire_physical(id, *generation));
+        }
+        if !busy.is_empty() {
             self.astro_changed(None);
         }
     }
@@ -1150,8 +1161,6 @@ mod tests {
             astro_control: Mutex::new(None),
             #[cfg(target_os = "linux")]
             astro_activity: Mutex::new(AstroActivity::Hidden),
-            #[cfg(target_os = "linux")]
-            meter_guard: Mutex::new(None),
         };
         assert_eq!(real.persistent_model(&id), None);
         assert_eq!(real.snapshot().devices.len(), 0);
@@ -1382,7 +1391,15 @@ mod tests {
             }
         );
         assert!(!busy.sidetone_access.can_write);
+        // An explicit retry while the other process still holds the device
+        // keeps the state; it never reopens the controls by itself.
+        state.probe_busy();
+        assert_eq!(render(&state).physical_safety, busy.physical_safety);
         drop(held);
+        // Once released, the explicit retry frees the device at once.
+        state.probe_busy();
+        assert_eq!(render(&state).physical_safety, PhysicalSafety::Ready);
+        assert!(dev.acquire("1:2:3:4").is_ok(), "the probe kept no lock");
         assert!(
             state
                 .acquire_physical(&device.id, device.generation)
@@ -1479,8 +1496,6 @@ mod tests {
             astro_control: Mutex::new(None),
             #[cfg(target_os = "linux")]
             astro_activity: Mutex::new(AstroActivity::Hidden),
-            #[cfg(target_os = "linux")]
-            meter_guard: Mutex::new(None),
         };
         assert_eq!(inventory.audio().endpoints, vec![endpoint.clone()]);
 

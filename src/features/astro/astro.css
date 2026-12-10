@@ -267,6 +267,14 @@
   cursor: default;
 }
 
+/* Disabled keeps value, geometry and contrast, without the accent of an
+   available action (Design System, Disabled). */
+.astro-slider-track:has(input:disabled) .astro-rail > span,
+.astro-slider-track:not([data-value="false"])
+  input:disabled::-webkit-slider-thumb {
+  opacity: 0.45;
+}
+
 .astro-scale {
   display: flex;
   justify-content: space-between;

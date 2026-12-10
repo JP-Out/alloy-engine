@@ -742,6 +742,73 @@ Durante a validação, execuções paralelas mostraram uma falha intermitente: u
 
 Resultado após a revisão: 59 testes no núcleo e 120 no shell (14 ignorados de bancada), `npm test` com 30, além de `cargo fmt`, `cargo clippy -D warnings`, `contracts:check`, `lint`, `typecheck` e `format:check` sem apontamentos.
 
-Pendências: o aviso de segurança da interface não foi validado no WebKitGTK real, porque os estados só aparecem em processo com opt-in físico, que exige autorização. A exclusão entre duas instâncias com o headset real continua no I6. Nenhum registro pessoal foi importado e nenhuma operação física foi executada.
+#### Segunda revisão do PR #9
 
-O ensaio de exclusão entre duas instâncias com o headset real e o gate da regra udev exigem autorização própria e seguem os [gates por capacidade física](#gates-por-capacidade-física).
+A revisão independente de `d2b0345` reprovou a etapa. Todos os achados, inclusive os opcionais, foram corrigidos com regressões que falham sem a correção.
+
+| Achado | Correção | Regressão |
+| --- | --- | --- |
+| A1 · Autoquarentena: uma escrita PipeWire ou o medidor, durante uma operação do EQ armada, liam o bloqueio do próprio processo como quarentena | Cadeado de registros do processo: `arm` grava o bloqueio e o registra como armado. A releitura ignora tokens armados aqui, e `settle` remove o token antes de levantar o bloqueio | `second_review::a1_an_armed_block_of_this_process_is_not_read_as_a_quarantine`, `a1_concurrent_clean_operations_never_quarantine_their_own_connection`, `a50_read::a_concurrent_pipewire_write_during_an_eq_write_quarantines_nothing` |
+| A1 · Bloqueio mantido continua valendo | Bloqueio mantido por troca ambígua deixa de ser armado ao terminar a operação e passa a valer para todos | `a1_a_kept_block_quarantines_once_its_operation_settles`, `a50_read::a_kept_eq_block_still_quarantines_pipewire_and_the_other_channel` |
+| A1 · Variante: importação concorrente ressuscitava um bloqueio removido pelo próprio processo | A importação lê sob o mesmo cadeado e adia tokens armados (`deferred`, `armed_here`) | `a1_a_concurrent_import_never_resurrects_a_block_lifted_by_this_process` (Barrier entre as threads) |
+| A2 · O procedimento documentado de conflito não liberava | A liberação passa a ser renomear a cópia `.conflict-*` inspecionada para `.resolved-*`. Os legados e as duas cópias ficam preservados, e a cópia resolvida com os mesmos bytes não volta a gerar conflito | `a2_a_resolved_conflict_releases_the_root_and_keeps_every_record` |
+| A3 · `stop_astro_meter` soltava a trava de outra captura, e uma captura terminada sozinha a retinha | A trava pertence à demanda do medidor e vive exatamente o tempo da captura | `meter::the_device_lock_lives_exactly_as_long_as_its_capture` |
+| TOCTOU entre validação e uso de caminhos | `RecordDir`: cada diretório é validado uma vez por descritor (`fstat`) e todas as leituras, criações, importações e publicações usam `openat`, `mkdirat`, `renameat` e `unlinkat` relativos com `O_NOFOLLOW` | `record_dir::a_directory_swapped_after_validation_is_never_used`, `links_foreign_owners_open_permissions_and_large_records_are_refused` |
+| Desempenho da aquisição | Importação reaproveita os descritores, não sincroniza cópias já confirmadas e regrava o marcador só quando algo além do horário muda | `perf_probe_acquire_latency` (ignorado, sob demanda) |
+| Marcador sem arquivos e `ok` com adiamentos | Marcador versão 2 com `summary` e `files` (`copied`, `identical`, `conflicts`, `resolved`, `deferred` com motivo) e `result` `ok`, `deferred`, `conflict` ou `failed`, gravado também em falha | `the_marker_names_files_and_outcomes_and_is_rewritten_only_on_change` |
+| Nova tentativa explícita durante o recuo de uma sessão recusada | **Tentar novamente** zera o recuo da sessão HID | `a50_read::an_explicit_retry_ends_the_backoff_of_a_refused_session` |
+
+Desempenho medido com 48 registros legados em ext4: `acquire` passou de p50 2,51 ms para 1,69 ms em debug e 0,84 ms em release (máximo 0,90 ms). Sem mudanças, nenhuma aquisição executa `fsync` e o marcador mantém o mesmo mtime. A espera de até 200 ms na janela do `fork` foi mantida, porque só ocorre quando o arquivo informativo indica o próprio PID.
+
+Achados da validação visual, também corrigidos:
+
+| Problema | Correção | Regressão |
+| --- | --- | --- |
+| **Tentar novamente** nunca chegava ao backend: `retry_astro_hardware` não estava no manifesto nem na capability, e o Tauri recusava a chamada em silêncio | Comando declarado em `build.rs` e `capabilities/main.json` | `ipc-permissions.test.mjs`, que compara comandos registrados, manifesto e capability (falha sem a correção) |
+| **Tentar novamente** em **Em uso** não reavaliava o dono, e o estado só mudava na próxima operação | `probe_busy` tenta cada dispositivo em uso uma vez e solta a trava em seguida | Trecho novo de `inventory::physical_controls_follow_the_shared_safety_state` |
+| O estado **Preparação** nunca aparecia, porque a preparação rodava antes da janela | Preparação em thread própria, depois de `begin_preparation` | Validação visual com atraso injetado |
+| Os controles bloqueados diziam "aguarda validação" | Texto **Bloqueado pela segurança física.** em cada controle bloqueado | Validação visual |
+| Slider desabilitado parecia ativo | Trilho e alça com opacidade reduzida | Validação visual |
+
+Resultado após a segunda revisão: ver [verificações finais](#verificações-finais-da-segunda-revisão).
+
+#### Validação visual no WebKitGTK real
+
+Build release com injeção temporária, nunca versionada, que desvia o diretório pessoal e o de execução para um perfil descartável e atrasa a preparação. Depois de cada build, o arquivo limpo foi restaurado e conferido sem marcas temporárias; o binário final não contém as variáveis injetadas. Perfis XDG descartáveis, `ALLOY_ASTRO_HID_READ=read-only` e `ALLOY_ASTRO_AUDIO_WRITE=enabled`, acionados por AT-SPI, com capturas `grim` nos temas claro e escuro em 1440×900, 1024×768 e 800×600. Evidências fora do Git, em `alloy-engine-private/desenvolvimento/evidencias-0662-visual/`.
+
+| Estado | Provocado por | Verificado |
+| --- | --- | --- |
+| Preparação | Atraso injetado | Aviso no topo, controles desabilitados com **Bloqueado pela segurança física.** |
+| Falha de permissões | `alloy-engine/` em `0750` | Aviso com o motivo, **Tentar novamente**, foco visível no botão |
+| Falha por link | Link simbólico em `astro-eq-recovery` | Motivo de link; o alvo do link continuou vazio |
+| Recuperação da falha | `chmod 700` e **Tentar novamente** | Aviso some, sliders e silenciar habilitados, raiz e marcador criados |
+| Em uso pelo Alloy Engine Dev / Alloy Engine | `flock` externo e arquivo informativo do canal | Texto do dono, controles desabilitados, "Medição indisponível", nenhuma abertura da trava em 15 s (inotify) |
+| Tentar novamente com a trava retida | Clique com o dono ativo | Estado mantido |
+| Recuperação após liberação | Fim do processo externo e **Tentar novamente** | Controles habilitados; nenhuma abertura da trava antes do clique; trava livre depois da sonda |
+
+Sem transbordamento, corte de texto ou sobreposição nas três resoluções. Rolagem normal em 800×600, leitura correta dos estados desabilitados pela árvore de acessibilidade e contraste adequado nos dois temas. O painel de memória do EQ não foi capturado nesses estados, porque o acesso HID sem ACL é recusado antes da segurança física.
+
+#### I6 · Exclusão entre instâncias com o A50 Gen 4
+
+Ensaio com o binário release limpo, raiz e diretório de execução reais, duas instâncias Stable com perfis XDG descartáveis e `ALLOY_ASTRO_METER=enabled` com `ALLOY_ASTRO_HID_READ=read-only`. Nenhuma escrita física, ACL ou regra udev foi alterada. Evidências em `alloy-engine-private/desenvolvimento/evidencias-0662-i6/`.
+
+| Verificação | Resultado |
+| --- | --- |
+| Identidade | `9886:002c` no barramento 1, porta 1-5, `hidraw6` sem ACL de usuário |
+| Primeira instância adquire | O medidor de A obtém a trava; arquivo informativo com canal e PID de A |
+| Segunda instância | B mostra os controles físicos bloqueados e não obtém o medidor; nenhuma abertura da trava em 15 s |
+| Transferência por encerramento normal | Com A fora de foco, a trava fica livre e B a obtém por **Ativar medição**; fechar B libera a trava |
+| Liberação após encerramento forçado | `SIGKILL` de A com o medidor ativo, fora de operação física: trava livre em seguida; B a obtém só por ação explícita |
+| PipeWire | Nenhum link do Alloy remanescente; volumes, mudo e padrões idênticos à referência |
+| Raiz real | Criada vazia, `0700`, marcador versão 2 com `result: ok` e nenhum arquivo |
+| Quarentenas | Nenhuma criada |
+
+Pendente de autorização: sessão HID e leitura da memória do EQ com o headset, que exigem ACL temporária em `/dev/hidraw6`.
+
+#### Verificações finais da segunda revisão
+
+Em 10/12/2026: `cargo fmt --check`, `cargo clippy --locked --workspace --all-targets -D warnings`, `cargo test --locked --workspace` com 59 testes no núcleo e 132 no shell (15 ignorados de bancada e sondagem), `contracts:check`, `npm test` com 31, `lint`, `typecheck`, `format:check` e `npm run tauri build -- --no-bundle` sem apontamentos. As suítes `safety`, `a50_read` e `meter` passaram 20 vezes seguidas. As regressões das Etapas 05.1 e 06 continuam na suíte sem alteração de asserções.
+
+Limitações: as capturas do painel de memória do EQ nos estados de segurança, a sessão HID e a leitura da memória do EQ no I6 dependem de ACL temporária. A medição de desempenho é local (ext4, 48 registros), sem `strace` disponível.
+
+O gate da regra udev continua sujeito aos [gates por capacidade física](#gates-por-capacidade-física).

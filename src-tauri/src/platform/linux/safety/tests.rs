@@ -1,7 +1,7 @@
 use super::*;
 use std::{
-    io::{BufRead, BufReader},
-    os::unix::fs::{PermissionsExt, symlink},
+    io::{BufRead, BufReader, Write},
+    os::unix::fs::{DirBuilderExt, MetadataExt, PermissionsExt, symlink},
     process::{Command, Stdio},
 };
 
@@ -239,7 +239,7 @@ fn storage_failures_close_physical_operations_until_an_explicit_retry() {
         Refusal::Unavailable(PhysicalSafety::Failed { .. })
     ));
     assert!(matches!(stable.status(), PhysicalSafety::Failed { .. }));
-    assert_eq!(stable.root(), None);
+    assert!(stable.root().is_none());
     set_mode(&blocked, 0o700);
     // No automatic retry: the failure stays until an explicit action.
     assert!(stable.acquire("5:6:7:8").is_err());
@@ -368,10 +368,22 @@ fn an_import_conflict_quarantines_everything_without_overwriting() {
     let marker: serde_json::Value =
         serde_json::from_slice(&fs::read(bench.root().join(MARKER)).unwrap()).unwrap();
     assert_eq!(marker["result"], "conflict");
-    // Only after inspection and removal of the copy does the root become usable.
-    fs::remove_file(bench.root().join(RECOVERY).join(&copies[0])).unwrap();
-    fs::remove_file(bench.legacy(DEV_IDENTIFIER).join(RECOVERY).join(name)).unwrap();
+    // Only after inspection, with the copy marked resolved, does the root
+    // become usable. Every original stays (D6, A2).
+    let root = bench.root().join(RECOVERY);
+    fs::rename(
+        root.join(&copies[0]),
+        root.join(copies[0].replace(CONFLICT, RESOLVED)),
+    )
+    .unwrap();
     assert_eq!(stable.retry(), PhysicalSafety::Ready);
+    assert!(
+        bench
+            .legacy(DEV_IDENTIFIER)
+            .join(RECOVERY)
+            .join(name)
+            .exists()
+    );
 }
 
 #[test]
@@ -598,28 +610,27 @@ mod review {
         assert!(stable.reread().blocked.contains("1:2:3:4"));
     }
 
-    /// Finding 4: an identical copy left by a failed directory fsync is
-    /// accepted without syncing it again.
+    /// Finding 4: an identical copy left by an earlier process, whose syncs
+    /// may have failed, counts only after this process synced it (file and
+    /// directory, through their descriptors) and recorded it as durable.
     #[test]
     fn finding_4_an_identical_copy_is_synced_before_it_counts() {
         let bench = Bench::new();
         let stable = bench.stable();
         stable.prepare();
-        put(
-            &bench.legacy(STABLE_IDENTIFIER),
-            RECOVERY,
-            "88888888-1111.json",
-            BACKUP,
-        );
-        let target = bench.root().join(RECOVERY);
-        // Without read access the directory cannot be opened for its fsync.
-        set_mode(&target, 0o300);
-        let first = stable.import(&bench.root());
-        assert!(first.is_err());
-        assert!(target.join("88888888-1111.json").exists());
-        let second = stable.import(&bench.root());
-        set_mode(&target, 0o700);
-        assert!(second.is_err(), "the identical copy was never synced");
+        let name = "88888888-1111.json";
+        put(&bench.legacy(STABLE_IDENTIFIER), RECOVERY, name, BACKUP);
+        put(&bench.root(), RECOVERY, name, BACKUP);
+        let key = format!("{RECOVERY}/{name}");
+        assert!(!stable.durable.lock().unwrap().contains(&key));
+        let layout = stable.layout.as_ref().unwrap();
+        let root = open_root(&layout.home, layout.uid).unwrap();
+        stable.import(&root).unwrap();
+        assert!(stable.durable.lock().unwrap().contains(&key));
+        let marker: serde_json::Value =
+            serde_json::from_slice(&fs::read(bench.root().join(MARKER)).unwrap()).unwrap();
+        assert_eq!(marker["summary"]["identical"], 1);
+        assert_eq!(marker["files"]["identical"][0]["name"], name);
     }
 
     /// Finding 2 with an independent process holding the device lock.
@@ -670,5 +681,311 @@ mod review {
                 .join(block_name("1:2:3:4"))
                 .exists()
         );
+    }
+}
+
+/// Latency probe (06.6.2 review): cost of `acquire` while the HID session
+/// already holds the device, as every PipeWire write and meter start pays it
+/// under the inventory mutex. Run on a real disk:
+/// `ALLOY_PERF_BASE=<dir on ext4> cargo test -p alloy-engine-desktop -- --ignored perf_probe --nocapture`
+#[test]
+#[ignore = "medição manual de latência em disco real"]
+fn perf_probe_acquire_latency() {
+    let base = std::env::var_os("ALLOY_PERF_BASE").map(PathBuf::from);
+    let dir = match &base {
+        Some(base) => tempfile::tempdir_in(base).unwrap(),
+        None => tempfile::tempdir().unwrap(),
+    };
+    let bench = Bench { dir };
+    for index in 0..24 {
+        let name = format!("{index:08}-aaaa.json");
+        put(&bench.legacy(STABLE_IDENTIFIER), RECOVERY, &name, BACKUP);
+        put(&bench.legacy(DEV_IDENTIFIER), RECOVERY, &name, BACKUP);
+    }
+    put(
+        &bench.legacy(STABLE_IDENTIFIER),
+        BLOCKED,
+        "old-boot_9-9-9-9",
+        b"",
+    );
+    let stable = bench.stable();
+    let started = std::time::Instant::now();
+    assert_eq!(stable.prepare(), PhysicalSafety::Ready);
+    let prepare = started.elapsed();
+    let _session = stable.acquire("1:2:3:4").unwrap();
+    let mut samples = Vec::new();
+    for _ in 0..50 {
+        let started = std::time::Instant::now();
+        drop(stable.acquire("1:2:3:4").unwrap());
+        samples.push(started.elapsed());
+    }
+    samples.sort();
+    println!(
+        "ALLOY_PERF prepare={prepare:?} acquire_p50={:?} acquire_p95={:?} acquire_max={:?}",
+        samples[25], samples[47], samples[49]
+    );
+}
+
+mod second_review {
+    //! Reproductions of the second independent review of PR #9 (d2b0345).
+    use super::*;
+
+    const TOKEN: &str = "1:2:3:4";
+
+    fn arm(safety: &HardwareSafety, bench: &Bench) {
+        let root = bench.root();
+        safety
+            .arm(TOKEN, || {
+                put(&root, BLOCKED, &block_name(TOKEN), b"");
+                put(
+                    &bench.legacy(STABLE_IDENTIFIER),
+                    BLOCKED,
+                    &block_name(TOKEN),
+                    b"",
+                );
+                Ok(())
+            })
+            .unwrap();
+    }
+
+    fn lift(bench: &Bench) -> io::Result<()> {
+        fs::remove_file(
+            bench
+                .legacy(STABLE_IDENTIFIER)
+                .join(BLOCKED)
+                .join(block_name(TOKEN)),
+        )?;
+        fs::remove_file(bench.root().join(BLOCKED).join(block_name(TOKEN)))
+    }
+
+    /// A1: an EQ operation of this process armed its block. A PipeWire write
+    /// or the meter of the same process reuses the lock: the own block is not
+    /// a quarantine, and after the clean end nothing stays retired.
+    #[test]
+    fn a1_an_armed_block_of_this_process_is_not_read_as_a_quarantine() {
+        let bench = Bench::new();
+        let stable = bench.stable();
+        stable.prepare();
+        let session = stable.acquire(TOKEN).unwrap();
+        arm(&stable, &bench);
+        let concurrent = stable.acquire(TOKEN);
+        assert!(concurrent.is_ok(), "{:?}", concurrent.err());
+        assert!(stable.reread().blocked.is_empty());
+        stable.settle(TOKEN, Some(&|| lift(&bench))).unwrap();
+        drop(concurrent);
+        assert!(stable.acquire(TOKEN).is_ok());
+        assert!(stable.reread().blocked.is_empty());
+        drop(session);
+        // The other channel finds no leftover either.
+        assert!(bench.dev().prepare() == PhysicalSafety::Ready);
+    }
+
+    /// A1: an operation that ends inconclusively keeps its block. From then on
+    /// every acquisition of this process reads it as a quarantine.
+    #[test]
+    fn a1_a_kept_block_quarantines_once_its_operation_settles() {
+        let bench = Bench::new();
+        let stable = bench.stable();
+        stable.prepare();
+        let _session = stable.acquire(TOKEN).unwrap();
+        arm(&stable, &bench);
+        assert!(stable.acquire(TOKEN).is_ok());
+        stable.settle(TOKEN, None).unwrap();
+        assert_eq!(stable.acquire(TOKEN).err(), Some(Refusal::Quarantined));
+        assert!(stable.reread().blocked.contains(TOKEN));
+    }
+
+    /// A1 (import variant): an import of another thread that listed the mirror
+    /// before the block was lifted never copies it back into the root.
+    #[test]
+    fn a1_a_concurrent_import_never_resurrects_a_block_lifted_by_this_process() {
+        use std::sync::{Barrier, mpsc};
+        let bench = Bench::new();
+        let stable = Arc::new(bench.stable());
+        stable.prepare();
+        let _session = stable.acquire(TOKEN).unwrap();
+        arm(&stable, &bench);
+        // While armed, the import skips the own block and names it.
+        assert!(stable.acquire(TOKEN).is_ok());
+        let marker: serde_json::Value =
+            serde_json::from_slice(&fs::read(bench.root().join(MARKER)).unwrap()).unwrap();
+        assert_eq!(marker["files"]["deferred"][0]["reason"], "armed_here");
+        assert_eq!(marker["result"], "deferred");
+        // Lifting holds the records lock: an import started meanwhile waits
+        // and then finds neither copy.
+        let barrier = Arc::new(Barrier::new(2));
+        let (done, finished) = mpsc::channel();
+        let importer = {
+            let (stable, barrier) = (stable.clone(), barrier.clone());
+            std::thread::spawn(move || {
+                barrier.wait();
+                let result = stable.acquire(TOKEN).map(drop);
+                done.send(()).unwrap();
+                result
+            })
+        };
+        stable
+            .settle(
+                TOKEN,
+                Some(&|| {
+                    barrier.wait();
+                    std::thread::sleep(std::time::Duration::from_millis(50));
+                    assert!(finished.try_recv().is_err(), "a importação não esperou");
+                    lift(&bench)
+                }),
+            )
+            .unwrap();
+        assert_eq!(importer.join().unwrap(), Ok(()));
+        assert!(!bench.root().join(BLOCKED).join(block_name(TOKEN)).exists());
+        assert!(stable.reread().blocked.is_empty());
+    }
+
+    /// A1 under load: arming, lifting and acquiring from several threads never
+    /// quarantine a connection whose every operation ended cleanly.
+    #[test]
+    fn a1_concurrent_clean_operations_never_quarantine_their_own_connection() {
+        let bench = Arc::new(Bench::new());
+        let stable = Arc::new(bench.stable());
+        stable.prepare();
+        let _session = stable.acquire(TOKEN).unwrap();
+        let writers = (0..3)
+            .map(|_| {
+                let stable = stable.clone();
+                std::thread::spawn(move || {
+                    (0..40).filter(|_| stable.acquire(TOKEN).is_err()).count()
+                })
+            })
+            .collect::<Vec<_>>();
+        for _ in 0..40 {
+            arm(&stable, &bench);
+            stable.settle(TOKEN, Some(&|| lift(&bench))).unwrap();
+        }
+        let refused: usize = writers.into_iter().map(|w| w.join().unwrap()).sum();
+        assert_eq!(refused, 0);
+        assert!(stable.acquire(TOKEN).is_ok());
+        assert!(!bench.root().join(BLOCKED).join(block_name(TOKEN)).exists());
+    }
+
+    /// A2: the documented procedure releases a conflict without removing any
+    /// original: the inspected copy is renamed `.resolved-`, and a repeated
+    /// import neither adds a copy nor reports a conflict again.
+    #[test]
+    fn a2_a_resolved_conflict_releases_the_root_and_keeps_every_record() {
+        let bench = Bench::new();
+        let stable = bench.stable();
+        stable.prepare();
+        let name = "44444444-dddd.json";
+        put(&bench.root(), RECOVERY, name, BACKUP);
+        let other = br#"{"version":1,"original":{"other":true}}"#;
+        put(&bench.legacy(DEV_IDENTIFIER), RECOVERY, name, other);
+        assert_eq!(stable.prepare(), failed(SafetyFailure::ImportConflict));
+        let directory = bench.root().join(RECOVERY);
+        let copy = fs::read_dir(&directory)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+            .find(|entry| entry.contains(CONFLICT))
+            .unwrap();
+        // Removing the copy alone is not enough: the next import recreates it.
+        fs::remove_file(directory.join(&copy)).unwrap();
+        assert_eq!(stable.retry(), failed(SafetyFailure::ImportConflict));
+        let copy = fs::read_dir(&directory)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+            .find(|entry| entry.contains(CONFLICT))
+            .unwrap();
+        let resolved = copy.replace(CONFLICT, RESOLVED);
+        fs::rename(directory.join(&copy), directory.join(&resolved)).unwrap();
+        assert_eq!(stable.retry(), PhysicalSafety::Ready);
+        assert_eq!(stable.prepare(), PhysicalSafety::Ready);
+        assert_eq!(fs::read(directory.join(name)).unwrap(), BACKUP);
+        assert_eq!(fs::read(directory.join(&resolved)).unwrap(), other);
+        assert_eq!(
+            fs::read(bench.legacy(DEV_IDENTIFIER).join(RECOVERY).join(name)).unwrap(),
+            other
+        );
+        assert_eq!(fs::read_dir(&directory).unwrap().count(), 2);
+        let marker: serde_json::Value =
+            serde_json::from_slice(&fs::read(bench.root().join(MARKER)).unwrap()).unwrap();
+        assert_eq!(marker["result"], "ok");
+        assert_eq!(marker["files"]["resolved"][0]["copy"], resolved.as_str());
+        // A resolved copy is still a record: a pending save in it still blocks.
+        put(&bench.root(), RECOVERY, "55555555-eeee.json", BACKUP);
+        put(
+            &bench.legacy(DEV_IDENTIFIER),
+            RECOVERY,
+            "55555555-eeee.json",
+            &save_record("pending", 2_000, None),
+        );
+        assert_eq!(stable.prepare(), failed(SafetyFailure::ImportConflict));
+        let copy = fs::read_dir(&directory)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+            .find(|entry| entry.contains(CONFLICT))
+            .unwrap();
+        fs::rename(
+            directory.join(&copy),
+            directory.join(copy.replace(CONFLICT, RESOLVED)),
+        )
+        .unwrap();
+        assert_eq!(stable.retry(), PhysicalSafety::Ready);
+        assert!(stable.reread().save_blocked);
+    }
+
+    /// Marker: every legacy file is named with its outcome, a failure is
+    /// recorded as `failed`, and an unchanged import rewrites nothing.
+    #[test]
+    fn the_marker_names_files_and_outcomes_and_is_rewritten_only_on_change() {
+        let bench = Bench::new();
+        put(
+            &bench.legacy(STABLE_IDENTIFIER),
+            RECOVERY,
+            "66666666-ffff.json",
+            BACKUP,
+        );
+        put(
+            &bench.legacy(DEV_IDENTIFIER),
+            RECOVERY,
+            "66666666-ffff.json",
+            BACKUP,
+        );
+        let stable = bench.stable();
+        assert_eq!(stable.prepare(), PhysicalSafety::Ready);
+        let read = || -> serde_json::Value {
+            serde_json::from_slice(&fs::read(bench.root().join(MARKER)).unwrap()).unwrap()
+        };
+        let marker = read();
+        assert_eq!(marker["version"], 2);
+        assert_eq!(marker["result"], "ok");
+        assert_eq!(marker["files"]["copied"].as_array().unwrap().len(), 1);
+        assert_eq!(marker["files"]["identical"].as_array().unwrap().len(), 1);
+        let source = marker["files"]["copied"][0]["source"].as_str().unwrap();
+        assert!(source.ends_with(STABLE_IDENTIFIER));
+        // The second import only finds identical copies; nothing else changes.
+        stable.prepare();
+        let second = read();
+        let modified = fs::metadata(bench.root().join(MARKER))
+            .unwrap()
+            .modified()
+            .unwrap();
+        stable.prepare();
+        assert_eq!(read(), second);
+        assert_eq!(
+            fs::metadata(bench.root().join(MARKER))
+                .unwrap()
+                .modified()
+                .unwrap(),
+            modified
+        );
+        // An unreadable legacy record: the import fails and the marker says so.
+        put(
+            &bench.legacy(DEV_IDENTIFIER),
+            RECOVERY,
+            "77777777-0000.json",
+            b"{",
+        );
+        assert_eq!(stable.prepare(), failed(SafetyFailure::UnreadableRecord));
+        let failure = read();
+        assert_eq!(failure["result"], "failed");
+        assert_eq!(failure["failure"], "unreadable_record");
     }
 }

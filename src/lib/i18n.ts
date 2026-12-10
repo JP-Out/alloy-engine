@@ -393,6 +393,7 @@ const english = {
     "This unit has no verified persistent identity.",
   "A operação ainda aguarda validação.":
     "This operation is awaiting validation.",
+  "Bloqueado pela segurança física.": "Blocked by physical safety.",
   "Indisponível nesta sessão.": "Unavailable in this session.",
   Equilíbrio: "Center",
   "Ganho externo acima de 100%.": "External gain above 100%.",

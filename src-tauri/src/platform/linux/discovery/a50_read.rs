@@ -2,7 +2,7 @@
 
 use std::{
     collections::BTreeSet,
-    path::{Path, PathBuf},
+    path::PathBuf,
     sync::{
         Arc, Condvar, Mutex,
         mpsc::{Receiver, SyncSender, sync_channel},
@@ -32,7 +32,7 @@ use super::{
 };
 use crate::{
     inventory::{Published, astro::HidReading},
-    platform::linux::safety::{DeviceGuard, HardwareSafety, Refusal},
+    platform::linux::safety::{DeviceGuard, HardwareSafety, RecordDir, Refusal},
 };
 use alloy_core::{
     astro::equalizer::save_preflight::SaveBlock,
@@ -362,6 +362,8 @@ struct ReadSession {
     /// The device lock of the session. It outlives a closed handle until every
     /// block of an inconclusive exchange is durable (`release_idle`).
     guard: Option<DeviceGuard>,
+    /// The last retry epoch seen: an explicit retry also ends the backoff.
+    seen_epoch: u64,
 }
 
 fn run(
@@ -708,6 +710,12 @@ impl ReadSession {
         if scope == ReadScope::Hidden {
             self.handle = None;
             return expiry(self);
+        }
+        let epoch = control.retry_epoch();
+        if self.seen_epoch != epoch {
+            self.seen_epoch = epoch;
+            self.retry = None;
+            self.backoff = None;
         }
         let next = self
             .schedule
@@ -1069,7 +1077,7 @@ struct UsbBlocks<'a> {
 
 impl<'a> UsbBlocks<'a> {
     #[cfg(test)]
-    fn load(dir: Option<&Path>, retired: &mut BTreeSet<String>) -> Self {
+    fn load(dir: Option<&std::path::Path>, retired: &mut BTreeSet<String>) -> Self {
         Self::with_source(
             dir.map_or(BlockSource::None, |dir| {
                 BlockSource::Fixed(dir.to_path_buf())
@@ -1099,11 +1107,14 @@ impl<'a> UsbBlocks<'a> {
         blocks
     }
 
-    /// The directory of blocks and recovery records, only while it can be trusted.
-    fn root(&self) -> Option<PathBuf> {
+    /// The directory of blocks and recovery records, only while it can be
+    /// trusted. Opened once: every record operation goes through its descriptor.
+    fn root(&self) -> Option<Arc<RecordDir>> {
         match &self.source {
             BlockSource::None => None,
-            BlockSource::Fixed(dir) => Some(dir.clone()),
+            BlockSource::Fixed(dir) => RecordDir::create(dir, rustix::process::geteuid().as_raw())
+                .ok()
+                .map(Arc::new),
             BlockSource::Shared(safety) => safety.root(),
         }
     }
@@ -1117,11 +1128,25 @@ impl<'a> UsbBlocks<'a> {
     }
 
     /// Stores one block in the root, then in every legacy mirror. All must succeed.
-    fn store(&self, dir: &Path, usb_token: &str) -> std::io::Result<()> {
+    fn store(&self, dir: &RecordDir, usb_token: &str) -> std::io::Result<()> {
         a50_backup::block_usb(dir, usb_token)?;
-        self.mirrors()
-            .iter()
-            .try_for_each(|mirror| a50_backup::block_usb(mirror, usb_token))
+        self.mirrors().iter().try_for_each(|mirror| {
+            let mirror = RecordDir::create(mirror, rustix::process::geteuid().as_raw())?;
+            a50_backup::block_usb(&mirror, usb_token)
+        })
+    }
+
+    /// Removes the mirrored copies first, so a concurrent import never copies
+    /// the block back into the root, then the root block.
+    fn lift(&self, dir: &RecordDir, usb_token: &str) -> std::io::Result<()> {
+        self.mirrors().iter().try_for_each(|mirror| {
+            match RecordDir::open(mirror, rustix::process::geteuid().as_raw()) {
+                Ok(mirror) => a50_backup::unblock_mirror(&mirror, usb_token),
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+                Err(error) => Err(error),
+            }
+        })?;
+        a50_backup::unblock_usb(dir, usb_token)
     }
 
     /// Reloads unreadable blocks, then stores every retired or interrupted token.
@@ -1179,26 +1204,39 @@ impl<'a> UsbBlocks<'a> {
     /// Stores the block of `usb_token` before a physical write. A crash or an exit
     /// during the write then leaves it blocked after a restart. Without a durable
     /// block the write must not start.
+    /// With the shared root, the block is armed under the records lock of the
+    /// process: until `disarm`, a PipeWire write, the meter or an import of
+    /// another thread does not read it back as a quarantine (A1).
     fn arm(&self, usb_token: &str) -> bool {
         let Some(dir) = self.root() else { return false };
-        self.store(&dir, usb_token)
+        let store = || self.store(&dir, usb_token);
+        let stored = match &self.source {
+            BlockSource::Shared(safety) => safety.arm(usb_token, store),
+            _ => store(),
+        };
+        stored
             .inspect_err(|error| eprintln!("Bloqueio USB do ASTRO não armado: {error}"))
             .is_ok()
     }
 
-    /// Lifts the armed block after a write that left the connection usable. A
-    /// quarantined or interrupted connection keeps it. The legacy mirror goes
-    /// first, so a concurrent import never copies it back into the root.
+    /// Ends the armed operation. The block is lifted only after a write that
+    /// left the connection usable; a quarantined or interrupted connection keeps
+    /// it, and from then on every scan reads it.
     fn disarm(&self, usb_token: &str, retired: &BTreeSet<String>, interrupted: &BTreeSet<String>) {
-        let Some(dir) = self.root() else { return };
-        if usb_quarantined(retired, usb_token) || interrupted.contains(usb_token) {
-            return;
-        }
-        let lifted = self
-            .mirrors()
-            .iter()
-            .try_for_each(|mirror| a50_backup::unblock_mirror(mirror, usb_token))
-            .and_then(|()| a50_backup::unblock_usb(&dir, usb_token));
+        let dir = self.root();
+        let keep = usb_quarantined(retired, usb_token) || interrupted.contains(usb_token);
+        let lift = || match &dir {
+            Some(dir) => self.lift(dir, usb_token),
+            None => Ok(()),
+        };
+        let lifted = match &self.source {
+            BlockSource::Shared(safety) => safety.settle(
+                usb_token,
+                (!keep && dir.is_some()).then_some(&lift as &dyn Fn() -> std::io::Result<()>),
+            ),
+            _ if keep || dir.is_none() => Ok(()),
+            _ => lift(),
+        };
         if let Err(error) = lifted {
             // Stays blocked after a restart: conservative, never released.
             eprintln!("Bloqueio USB do ASTRO não removido: {error}");
@@ -1286,7 +1324,7 @@ mod block_tests {
     use super::*;
     use std::os::unix::fs::PermissionsExt;
 
-    fn set_mode(path: &Path, mode: u32) {
+    fn set_mode(path: &std::path::Path, mode: u32) {
         std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode)).unwrap();
     }
 
@@ -1353,7 +1391,7 @@ mod block_tests {
     #[test]
     fn unreadable_blocks_quarantine_every_connection_until_they_are_read() {
         let dir = tempfile::tempdir().unwrap();
-        a50_backup::block_usb(dir.path(), "1:2:3:4").unwrap();
+        a50_backup::block_usb(&a50_backup::test_dir(dir.path()), "1:2:3:4").unwrap();
         let stored = dir.path().join("astro-usb-blocked");
         set_mode(&stored, 0o000);
         let mut retired = BTreeSet::new();
@@ -1436,11 +1474,14 @@ mod shared_block_tests {
         );
         let mirror = &mirrors[1];
         assert!(blocks.arm("1:2:3:4"));
-        for dir in mirrors.iter().chain([&root]) {
+        let opened = |dirs: &[PathBuf]| -> Vec<RecordDir> {
+            dirs.iter().map(|dir| a50_backup::test_dir(dir)).collect()
+        };
+        for dir in opened(&mirrors).iter().chain([&*root]) {
             assert!(a50_backup::blocked_usb(dir).unwrap().contains("1:2:3:4"));
         }
         blocks.disarm("1:2:3:4", &retired, &BTreeSet::new());
-        for dir in mirrors.iter().chain([&root]) {
+        for dir in opened(&mirrors).iter().chain([&*root]) {
             assert!(a50_backup::blocked_usb(dir).unwrap().is_empty());
         }
         // A mirror that cannot be written refuses the physical write.
@@ -1474,8 +1515,7 @@ mod shared_block_tests {
         blocks.sync(&mut retired, &BTreeSet::new());
         assert!(!usb_quarantined(&retired, "1:2:3:4") && !blocks.failure(&retired));
         let root = safety
-            .root()
-            .unwrap()
+            .root_path()
             .join(crate::platform::linux::safety::RECOVERY);
         std::fs::write(
             root.join("11111111-aaaa.json"),
@@ -1507,7 +1547,7 @@ mod shared_block_tests {
         }
     }
 
-    fn pair(dir: &Path) -> (HardwareSafety, HardwareSafety) {
+    fn pair(dir: &std::path::Path) -> (HardwareSafety, HardwareSafety) {
         let stable = test_safety(dir, ReleaseChannel::Stable, STABLE_IDENTIFIER);
         let dev = test_safety(
             dir,
@@ -1567,6 +1607,51 @@ mod shared_block_tests {
         assert!(stable.acquire(TOKEN).is_ok());
     }
 
+    /// Second review, A1: an EQ write armed its block; a PipeWire write or the
+    /// meter of the same process takes the lock meanwhile. After the clean end
+    /// the next sync retires nothing and the root is empty.
+    #[test]
+    fn a_concurrent_pipewire_write_during_an_eq_write_quarantines_nothing() {
+        let dir = tempfile::tempdir().unwrap();
+        let (stable, dev) = pair(dir.path());
+        let mut retired = BTreeSet::new();
+        let mut blocks = UsbBlocks::shared(Some(&stable), &mut retired);
+        let _session = stable.acquire(TOKEN).unwrap();
+        assert!(blocks.arm(TOKEN));
+        let pipewire = stable.acquire(TOKEN);
+        assert!(pipewire.is_ok(), "{:?}", pipewire.err());
+        blocks.disarm(TOKEN, &retired, &BTreeSet::new());
+        drop(pipewire);
+        blocks.sync(&mut retired, &BTreeSet::new());
+        assert!(!usb_quarantined(&retired, TOKEN));
+        assert!(
+            a50_backup::blocked_usb(&stable.root().unwrap())
+                .unwrap()
+                .is_empty()
+        );
+        assert!(stable.acquire(TOKEN).is_ok());
+        drop(_session);
+        assert!(dev.acquire(TOKEN).is_ok());
+    }
+
+    /// The same flow with an inconclusive end keeps the block: the PipeWire
+    /// write that follows is refused and the other channel finds it.
+    #[test]
+    fn a_kept_eq_block_still_quarantines_pipewire_and_the_other_channel() {
+        let dir = tempfile::tempdir().unwrap();
+        let (stable, dev) = pair(dir.path());
+        let mut retired = BTreeSet::new();
+        let mut blocks = UsbBlocks::shared(Some(&stable), &mut retired);
+        let session = stable.acquire(TOKEN).unwrap();
+        assert!(blocks.arm(TOKEN));
+        quarantine_after_exchange(&mut retired, TOKEN, OperationError::Timeout);
+        blocks.disarm(TOKEN, &retired, &BTreeSet::new());
+        blocks.sync(&mut retired, &BTreeSet::new());
+        assert_eq!(stable.acquire(TOKEN).err(), Some(Refusal::Quarantined));
+        drop(session);
+        assert_eq!(dev.acquire(TOKEN).err(), Some(Refusal::Quarantined));
+    }
+
     /// The session closes at once after an inconclusive exchange, but the lock
     /// is kept until the resulting quarantine is durable in the shared root.
     #[test]
@@ -1583,8 +1668,7 @@ mod shared_block_tests {
         let mut sessions = vec![(target(), std::mem::take(&mut session))];
         quarantine_after_exchange(&mut retired, TOKEN, OperationError::Timeout);
         let stored = stable
-            .root()
-            .unwrap()
+            .root_path()
             .join(crate::platform::linux::safety::BLOCKED);
         std::fs::create_dir_all(&stored).unwrap();
         std::fs::set_permissions(&stored, std::fs::Permissions::from_mode(0o500)).unwrap();
@@ -1601,6 +1685,50 @@ mod shared_block_tests {
         assert!(sessions[0].1.guard.is_none());
         // Released only now, and the reread of the other process finds the block.
         assert_eq!(dev.acquire(TOKEN).err(), Some(Refusal::Quarantined));
+    }
+
+    /// "Tentar novamente" is an explicit action: it ends the backoff of a
+    /// refused session at once instead of waiting up to 30 s.
+    #[test]
+    fn an_explicit_retry_ends_the_backoff_of_a_refused_session() {
+        let control = ReadTargets::default();
+        control.modify(|state| {
+            state.targets = vec![target()];
+            state.activity = AstroActivity::Home;
+            true
+        });
+        let shared = Mutex::new(Published::for_tests());
+        let link = Link {
+            control: &control,
+            shared: &shared,
+            safety: None,
+        };
+        let mut retired = BTreeSet::new();
+        let mut session = ReadSession {
+            retry: Some(Instant::now() + Duration::from_secs(30)),
+            backoff: Some(Duration::from_secs(30)),
+            ..ReadSession::default()
+        };
+        // Waiting: no attempt while the backoff lasts.
+        session.poll(
+            &target(),
+            ReadScope::Home,
+            link,
+            Gates::default(),
+            &mut retired,
+        );
+        assert_eq!(session.backoff, Some(Duration::from_secs(30)));
+        control.retry();
+        session.poll(
+            &target(),
+            ReadScope::Home,
+            link,
+            Gates::default(),
+            &mut retired,
+        );
+        // Attempted at once; the failed attempt starts a new, short backoff.
+        assert_eq!(session.backoff, Some(Duration::from_secs(2)));
+        assert!(session.retry.unwrap() < Instant::now() + Duration::from_secs(3));
     }
 
     #[test]

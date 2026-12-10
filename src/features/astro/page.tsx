@@ -16,12 +16,14 @@ import { Choice, Switch } from "../settings/controls";
 import { DeviceName } from "../settings/device-name";
 import { useAstro, useAstroMeter } from "./client";
 import { PhysicalSafetyNotice } from "./safety";
+import { physicalAllowed } from "./safety-state";
 import {
   AstroCard,
   BalanceControl,
   BatteryIndicator,
   LevelMeter,
   NoiseGateControl,
+  SafetyBlocked,
   SliderControl,
 } from "./controls";
 
@@ -114,11 +116,18 @@ export function AstroPage(props: AstroProps) {
       {device.connection === "connected" && (
         <PhysicalSafetyNotice state={snapshot?.physicalSafety} />
       )}
-      {settings ? (
-        <AstroSettings {...props} controller={controller} />
-      ) : (
-        <AstroControls controller={controller} visible={visible} />
-      )}
+      <SafetyBlocked.Provider
+        value={
+          device.connection === "connected" &&
+          !physicalAllowed(snapshot?.physicalSafety)
+        }
+      >
+        {settings ? (
+          <AstroSettings {...props} controller={controller} />
+        ) : (
+          <AstroControls controller={controller} visible={visible} />
+        )}
+      </SafetyBlocked.Provider>
       {snapshot?.source === "simulation" && (
         <p className="astro-demo astro-caption">{t("Dados de demonstração")}</p>
       )}

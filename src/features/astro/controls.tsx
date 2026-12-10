@@ -11,6 +11,7 @@ import {
   Trophy,
 } from "lucide-react";
 import {
+  createContext,
   useContext,
   useLayoutEffect,
   useId,
@@ -37,6 +38,10 @@ const reason: Partial<Record<Availability, Text>> = {
   communication_failure: "A leitura do dispositivo falhou.",
 };
 
+/** True while the shared physical safety keeps every physical control closed.
+ * The notice above the controls explains why; each control names the cause. */
+export const SafetyBlocked = createContext(false);
+
 export function CapabilityState({
   availability,
   pendingGate,
@@ -45,12 +50,15 @@ export function CapabilityState({
   pendingGate?: boolean;
 }) {
   const t = useText();
+  const blocked = useContext(SafetyBlocked);
   return (
     <p className="astro-capability">
       {t(
-        pendingGate
-          ? "A operação ainda aguarda validação."
-          : (reason[availability] ?? "Indisponível nesta sessão."),
+        blocked
+          ? "Bloqueado pela segurança física."
+          : pendingGate
+            ? "A operação ainda aguarda validação."
+            : (reason[availability] ?? "Indisponível nesta sessão."),
       )}
     </p>
   );

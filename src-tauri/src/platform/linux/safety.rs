@@ -10,20 +10,19 @@ use std::{
     collections::{BTreeSet, HashMap, HashSet},
     ffi::{CStr, OsStr},
     fs::{self, File},
-    io::{self, Read, Write},
-    os::{
-        fd::OwnedFd,
-        unix::{
-            ffi::OsStrExt,
-            fs::{DirBuilderExt, MetadataExt, OpenOptionsExt},
-        },
-    },
+    io,
+    os::{fd::OwnedFd, unix::ffi::OsStrExt},
     path::{Path, PathBuf},
     sync::{Arc, Mutex, OnceLock, Weak},
     time::{SystemTime, UNIX_EPOCH},
 };
 
 use alloy_core::safety::{PhysicalSafety, ReleaseChannel, SafetyFailure};
+#[path = "safety/record_dir.rs"]
+mod record_dir;
+pub(crate) use record_dir::RecordDir;
+use record_dir::Unsafe;
+
 use rustix::{
     fs::{FileType, FlockOperation, Mode, OFlags, flock, fstat, fsync, mkdirat, open, openat},
     io::Errno,
@@ -39,6 +38,9 @@ const BACKUP_IDENTIFIER: &str = "com.alloyengine.desktop.pre-v0.1.0";
 const MARKER: &str = "import-marker.json";
 /// Suffix of a legacy copy whose name already exists in the root with other bytes.
 const CONFLICT: &str = ".conflict-";
+/// Suffix the user gives a conflict copy after inspecting it (A2): the root
+/// record of the same name prevails and both versions stay for audit.
+const RESOLVED: &str = ".resolved-";
 const MAX_RECORD: u64 = 1 << 20;
 
 static CHANNEL: OnceLock<ReleaseChannel> = OnceLock::new();
@@ -93,6 +95,13 @@ fn errno_failure(error: Errno) -> SafetyFailure {
 }
 
 fn io_failure(error: io::Error) -> SafetyFailure {
+    match Unsafe::of(&error) {
+        Some(Unsafe::Type) => return SafetyFailure::SymbolicLink,
+        Some(Unsafe::Ownership) => return SafetyFailure::Ownership,
+        Some(Unsafe::Permissions) => return SafetyFailure::Permissions,
+        Some(Unsafe::TooLarge) => return SafetyFailure::UnreadableRecord,
+        None => {}
+    }
     error.raw_os_error().map_or(SafetyFailure::Storage, |code| {
         errno_failure(Errno::from_raw_os_error(code))
     })
@@ -176,9 +185,10 @@ fn open_child(parent: &OwnedFd, name: &str) -> Result<OwnedFd, SafetyFailure> {
     }
 }
 
-/// Validates `<home>/.local/state/alloy-engine/hardware` (D2). An existing
+/// Validates `<home>/.local/state/alloy-engine/hardware` (D2) and keeps its
+/// descriptor: no later operation resolves the path again. An existing
 /// permission is never corrected: a divergence is a failure.
-pub(crate) fn open_root(home: &Path, uid: u32) -> Result<PathBuf, SafetyFailure> {
+pub(crate) fn open_root(home: &Path, uid: u32) -> Result<RecordDir, SafetyFailure> {
     let home_fd = open(
         home,
         OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC,
@@ -190,7 +200,6 @@ pub(crate) fn open_root(home: &Path, uid: u32) -> Result<PathBuf, SafetyFailure>
     })?;
     check_directory(&home_fd, uid, 0o022)?;
     let mut parent = home_fd;
-    let mut path = home.to_path_buf();
     for (name, private) in [
         (".local", false),
         ("state", false),
@@ -201,15 +210,14 @@ pub(crate) fn open_root(home: &Path, uid: u32) -> Result<PathBuf, SafetyFailure>
         if private {
             check_directory(&child, uid, 0o077)?;
         }
-        path.push(name);
         parent = child;
     }
-    Ok(path)
+    RecordDir::from_fd(parent, uid, 0o077).map_err(io_failure)
 }
 
 /// Validates `<runtime>/alloy-engine`, where `<runtime>` is `/run/user/<uid>`.
 /// Never falls back to `/tmp` or another directory.
-fn open_runtime(runtime: &Path, uid: u32) -> Result<OwnedFd, SafetyFailure> {
+fn open_runtime(runtime: &Path, uid: u32) -> Result<RecordDir, SafetyFailure> {
     let failure = |_| SafetyFailure::RuntimeDirectory;
     let base = open(
         runtime,
@@ -219,59 +227,7 @@ fn open_runtime(runtime: &Path, uid: u32) -> Result<OwnedFd, SafetyFailure> {
     .map_err(|_| SafetyFailure::RuntimeDirectory)?;
     check_directory(&base, uid, 0o077).map_err(failure)?;
     let directory = open_child(&base, "alloy-engine").map_err(failure)?;
-    check_directory(&directory, uid, 0o077).map_err(failure)?;
-    Ok(directory)
-}
-
-/// A private subdirectory of the validated root, created with 0700.
-fn private_subdir(root: &Path, name: &str, uid: u32) -> Result<PathBuf, SafetyFailure> {
-    let directory = root.join(name);
-    match fs::DirBuilder::new()
-        .mode(0o700)
-        .create(&directory)
-        .map_err(|error| error.kind())
-    {
-        Ok(()) => File::open(root)
-            .and_then(|root| root.sync_all())
-            .map_err(io_failure)?,
-        Err(io::ErrorKind::AlreadyExists) => {}
-        Err(_) => return Err(SafetyFailure::Storage),
-    }
-    let metadata = directory.symlink_metadata().map_err(io_failure)?;
-    if !metadata.is_dir() {
-        return Err(SafetyFailure::SymbolicLink);
-    }
-    if metadata.uid() != uid {
-        return Err(SafetyFailure::Ownership);
-    }
-    if metadata.mode() & 0o077 != 0 {
-        return Err(SafetyFailure::Permissions);
-    }
-    Ok(directory)
-}
-
-/// Reads one regular record of `uid` without following a symbolic link.
-fn read_record(path: &Path, uid: u32) -> Result<Vec<u8>, SafetyFailure> {
-    let file = File::options()
-        .read(true)
-        .custom_flags((OFlags::NOFOLLOW | OFlags::CLOEXEC | OFlags::NONBLOCK).bits() as i32)
-        .open(path)
-        .map_err(io_failure)?;
-    let metadata = file.metadata().map_err(io_failure)?;
-    if !metadata.is_file() {
-        return Err(SafetyFailure::SymbolicLink);
-    }
-    if metadata.uid() != uid {
-        return Err(SafetyFailure::Ownership);
-    }
-    if metadata.len() > MAX_RECORD {
-        return Err(SafetyFailure::UnreadableRecord);
-    }
-    let mut bytes = Vec::new();
-    file.take(MAX_RECORD + 1)
-        .read_to_end(&mut bytes)
-        .map_err(io_failure)?;
-    Ok(bytes)
+    RecordDir::from_fd(directory, uid, 0o077).map_err(|_| SafetyFailure::RuntimeDirectory)
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -328,18 +284,32 @@ impl Kind {
     }
 }
 
-/// The record name without the conflict suffix, which the root alone uses.
-fn base_name(name: &str) -> (&str, bool) {
-    match name.find(CONFLICT) {
-        Some(index) => (&name[..index], true),
-        None => (name, false),
+/// How a root entry relates to the records written by the application.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Variant {
+    Record,
+    /// A legacy version that differs from the root record of the same name.
+    Conflict,
+    /// A conflict copy the user inspected and kept for audit (A2). It still
+    /// counts as a record: it can only block.
+    Resolved,
+}
+
+/// The record name without the suffix of a conflict copy, which the root alone uses.
+fn base_name(name: &str) -> (&str, Variant) {
+    for (suffix, copy) in [(CONFLICT, Variant::Conflict), (RESOLVED, Variant::Resolved)] {
+        if let Some(index) = name.find(suffix) {
+            return (&name[..index], copy);
+        }
     }
+    (name, Variant::Record)
 }
 
 /// What the shared root says right now.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Reread {
-    /// USB tokens blocked during this boot.
+    /// USB tokens blocked during this boot, except blocks this process armed
+    /// for an operation still in progress.
     pub blocked: BTreeSet<String>,
     /// A `pending` SAVE_VALUES of this boot without an outcome blocks every save.
     pub save_blocked: bool,
@@ -351,26 +321,29 @@ struct Scope<'a> {
     boot_time_ms: u64,
 }
 
-fn scan(root: &Path, uid: u32, scope: &Scope<'_>) -> Result<Reread, SafetyFailure> {
+/// Reads every record of the root. Runs under the records lock, so a block
+/// armed by this process is either still armed (skipped) or settled.
+fn scan(
+    root: &RecordDir,
+    scope: &Scope<'_>,
+    armed: &HashSet<String>,
+) -> Result<Reread, SafetyFailure> {
     let mut reread = Reread::default();
     let mut pending = BTreeSet::new();
     let mut resolved = BTreeSet::new();
     for kind in Kind::ALL {
-        let directory = private_subdir(root, kind.directory(), uid)?;
-        for entry in fs::read_dir(&directory).map_err(io_failure)? {
-            let entry = entry.map_err(io_failure)?;
-            let name = entry.file_name();
-            let name = name.to_str().ok_or(SafetyFailure::UnreadableRecord)?;
+        let directory = root.private_child(kind.directory()).map_err(io_failure)?;
+        for name in directory.names().map_err(io_failure)? {
             if name.starts_with('.') {
                 // A temporary file of an interrupted write. Never a record.
                 continue;
             }
-            let (base, conflict) = base_name(name);
-            reread.conflict |= conflict;
+            let (base, copy) = base_name(&name);
+            reread.conflict |= copy == Variant::Conflict;
             if !kind.valid_name(base) {
                 return Err(SafetyFailure::UnreadableRecord);
             }
-            let bytes = read_record(&entry.path(), uid)?;
+            let bytes = directory.read(&name, MAX_RECORD).map_err(io_failure)?;
             let value = kind
                 .interpret(&bytes)
                 .ok_or(SafetyFailure::UnreadableRecord)?;
@@ -380,6 +353,7 @@ fn scan(root: &Path, uid: u32, scope: &Scope<'_>) -> Result<Reread, SafetyFailur
                         .split_once('_')
                         .filter(|(boot, _)| *boot == scope.boot)
                         .map(|(_, token)| token.replace('-', ":"))
+                        .filter(|token| !armed.contains(token))
                     {
                         reread.blocked.insert(token);
                     }
@@ -407,137 +381,186 @@ fn scan(root: &Path, uid: u32, scope: &Scope<'_>) -> Result<Reread, SafetyFailur
     Ok(reread)
 }
 
-/// Copies `bytes` to a new `directory/name` with `fsync` of the file and the
-/// directory, then compares the copy byte by byte. `false` if the name appeared
-/// meanwhile: the caller compares it again.
-fn copy_verified(
-    directory: &Path,
-    name: &str,
-    bytes: &[u8],
-    uid: u32,
-) -> Result<bool, SafetyFailure> {
-    let target = directory.join(name);
-    let mut temporary = tempfile::NamedTempFile::new_in(directory).map_err(io_failure)?;
-    temporary.write_all(bytes).map_err(io_failure)?;
-    temporary.as_file().sync_all().map_err(io_failure)?;
-    match temporary.persist_noclobber(&target) {
-        Ok(_) => {}
-        Err(error) if error.error.kind() == io::ErrorKind::AlreadyExists => return Ok(false),
-        Err(error) => return Err(io_failure(error.error)),
+/// One legacy record named in the import marker.
+#[derive(Clone, Debug, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Entry {
+    source: PathBuf,
+    kind: &'static str,
+    name: String,
+    /// The root entry that holds or matches it, when it differs from `name`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    copy: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    reason: Option<&'static str>,
+}
+
+/// What one import did with each legacy record (§2.5).
+#[derive(Default, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ImportReport {
+    copied: Vec<Entry>,
+    identical: Vec<Entry>,
+    /// Differ from the root record of the same name: physical operations stay
+    /// refused until the copy is inspected and resolved (A2).
+    conflicts: Vec<Entry>,
+    /// Differ, but their copy was resolved by the user. Kept for audit.
+    resolved: Vec<Entry>,
+    /// Blocks of this boot not copied now: the device lock belongs to another
+    /// process, which keeps the root up to date, or this process armed it for
+    /// an operation in progress. A later acquisition imports them.
+    deferred: Vec<Entry>,
+}
+
+impl ImportReport {
+    fn result(&self, failure: Option<SafetyFailure>) -> &'static str {
+        if failure.is_some() {
+            "failed"
+        } else if !self.conflicts.is_empty() {
+            "conflict"
+        } else if !self.deferred.is_empty() {
+            "deferred"
+        } else {
+            "ok"
+        }
     }
-    File::open(directory)
-        .and_then(|directory| directory.sync_all())
-        .map_err(io_failure)?;
-    if read_record(&target, uid)? != bytes {
+}
+
+fn record_key(kind: Kind, name: &str) -> String {
+    format!("{}/{name}", kind.directory())
+}
+
+/// Syncs an existing root record and its directory once per process. An
+/// earlier copy may have been left after a failed `fsync`: it only counts once
+/// synced.
+fn ensure_durable(
+    directory: &RecordDir,
+    kind: Kind,
+    name: &str,
+    durable: &Mutex<HashSet<String>>,
+) -> Result<(), SafetyFailure> {
+    let key = record_key(kind, name);
+    if durable.lock().unwrap().contains(&key) {
+        return Ok(());
+    }
+    directory.sync_entry(name).map_err(io_failure)?;
+    directory.sync().map_err(io_failure)?;
+    durable.lock().unwrap().insert(key);
+    Ok(())
+}
+
+/// Publishes a new synced copy and compares it byte by byte. `false` if the
+/// name appeared meanwhile: the caller compares it again.
+fn copy_verified(directory: &RecordDir, name: &str, bytes: &[u8]) -> Result<bool, SafetyFailure> {
+    if !directory.publish(name, bytes, false).map_err(io_failure)? {
+        return Ok(false);
+    }
+    if directory.read(name, MAX_RECORD).map_err(io_failure)? != bytes {
         return Err(SafetyFailure::Storage);
     }
     Ok(true)
 }
 
-#[derive(Default, serde::Serialize)]
-#[serde(rename_all = "camelCase")]
-struct ImportSummary {
-    copied: u32,
-    identical: u32,
-    conflicts: u32,
-    /// Blocks of this boot whose device lock another process held: the owner
-    /// keeps the root up to date, and a later acquisition imports them.
-    deferred: u32,
-}
-
 /// Places one legacy record in the root without ever replacing a different one.
-/// Syncs an existing copy and its directory once per process. An earlier copy
-/// may have been left after a failed `fsync`: it only counts once synced.
-fn ensure_durable(path: &Path, durable: &Mutex<HashSet<PathBuf>>) -> Result<(), SafetyFailure> {
-    if durable.lock().unwrap().contains(path) {
-        return Ok(());
-    }
-    File::open(path)
-        .and_then(|file| file.sync_all())
-        .map_err(io_failure)?;
-    let directory = path.parent().ok_or(SafetyFailure::Storage)?;
-    File::open(directory)
-        .and_then(|directory| directory.sync_all())
-        .map_err(io_failure)?;
-    durable.lock().unwrap().insert(path.to_path_buf());
-    Ok(())
-}
-
 fn import_record(
-    directory: &Path,
-    name: &str,
+    target: &RecordDir,
+    kind: Kind,
+    mut entry: Entry,
     bytes: &[u8],
-    uid: u32,
-    durable: &Mutex<HashSet<PathBuf>>,
-    summary: &mut ImportSummary,
+    durable: &Mutex<HashSet<String>>,
+    report: &mut ImportReport,
 ) -> Result<(), SafetyFailure> {
+    let name = entry.name.clone();
     for _ in 0..4 {
-        let path = directory.join(name);
-        match path.symlink_metadata() {
-            Err(error) if error.kind() == io::ErrorKind::NotFound => {
-                if copy_verified(directory, name, bytes, uid)? {
-                    durable.lock().unwrap().insert(path);
-                    summary.copied += 1;
-                    return Ok(());
-                }
-                // Created meanwhile by another process: compare it.
-                continue;
+        if !target.contains(&name).map_err(io_failure)? {
+            if copy_verified(target, &name, bytes)? {
+                durable.lock().unwrap().insert(record_key(kind, &name));
+                report.copied.push(entry);
+                return Ok(());
             }
-            Err(error) => return Err(io_failure(error)),
-            Ok(_) => {}
+            // Created meanwhile by another process: compare it.
+            continue;
         }
-        if read_record(&path, uid)? == bytes {
-            ensure_durable(&path, durable)?;
-            summary.identical += 1;
+        if target.read(&name, MAX_RECORD).map_err(io_failure)? == bytes {
+            ensure_durable(target, kind, &name, durable)?;
+            report.identical.push(entry);
             return Ok(());
         }
-        summary.conflicts += 1;
-        let prefix = format!("{name}{CONFLICT}");
-        for entry in fs::read_dir(directory).map_err(io_failure)? {
-            let entry = entry.map_err(io_failure)?;
-            if entry
-                .file_name()
-                .to_str()
-                .is_some_and(|other| other.starts_with(&prefix))
-                && read_record(&entry.path(), uid)? == bytes
+        // An earlier import may have kept this version already.
+        let conflict = format!("{name}{CONFLICT}");
+        let settled = format!("{name}{RESOLVED}");
+        for other in target.names().map_err(io_failure)? {
+            let resolved = other.starts_with(&settled);
+            if (resolved || other.starts_with(&conflict))
+                && target.read(&other, MAX_RECORD).map_err(io_failure)? == bytes
             {
-                return ensure_durable(&entry.path(), durable);
+                ensure_durable(target, kind, &other, durable)?;
+                entry.copy = Some(other);
+                if resolved {
+                    report.resolved.push(entry);
+                } else {
+                    report.conflicts.push(entry);
+                }
+                return Ok(());
             }
         }
-        let copy = format!("{prefix}{}", uuid::Uuid::new_v4());
-        copy_verified(directory, &copy, bytes, uid)?;
-        durable.lock().unwrap().insert(directory.join(copy));
+        let copy = format!("{conflict}{}", uuid::Uuid::new_v4());
+        if !copy_verified(target, &copy, bytes)? {
+            return Err(SafetyFailure::Storage);
+        }
+        durable.lock().unwrap().insert(record_key(kind, &copy));
+        entry.copy = Some(copy);
+        report.conflicts.push(entry);
         return Ok(());
     }
     Err(SafetyFailure::Storage)
 }
 
-/// Records sources, counts and result. Replaced on every import.
+/// Records the sources, every legacy file and the result of the last import.
+/// Rewritten (with its syncs) only when anything but the time changed, so a
+/// repeated acquisition costs no `fsync`.
 fn write_marker(
-    root: &Path,
+    root: &RecordDir,
     sources: &[PathBuf],
     channel: ReleaseChannel,
-    summary: &ImportSummary,
+    report: &ImportReport,
+    failure: Option<SafetyFailure>,
 ) -> Result<(), SafetyFailure> {
-    let marker = serde_json::json!({
-        "version": 1,
+    let mut marker = serde_json::json!({
+        "version": 2,
         "channel": channel.as_str(),
         "appVersion": env!("CARGO_PKG_VERSION"),
-        "completedAtMs": now_ms(),
         "sources": sources,
-        "summary": summary,
-        "result": if summary.conflicts == 0 { "ok" } else { "conflict" },
+        "summary": {
+            "copied": report.copied.len(),
+            "identical": report.identical.len(),
+            "conflicts": report.conflicts.len(),
+            "resolved": report.resolved.len(),
+            "deferred": report.deferred.len(),
+        },
+        "files": report,
+        "result": report.result(failure),
     });
-    let mut temporary = tempfile::NamedTempFile::new_in(root).map_err(io_failure)?;
-    serde_json::to_writer(temporary.as_file_mut(), &marker).map_err(|_| SafetyFailure::Storage)?;
-    temporary.write_all(b"\n").map_err(io_failure)?;
-    temporary.as_file().sync_all().map_err(io_failure)?;
-    temporary
-        .persist(root.join(MARKER))
-        .map_err(|error| io_failure(error.error))?;
-    File::open(root)
-        .and_then(|root| root.sync_all())
-        .map_err(io_failure)
+    if let Some(failure) = failure {
+        marker["failure"] = serde_json::to_value(failure).unwrap_or_default();
+    }
+    let unchanged = root
+        .read(MARKER, MAX_RECORD)
+        .ok()
+        .and_then(|bytes| serde_json::from_slice::<serde_json::Value>(&bytes).ok())
+        .and_then(|mut previous| {
+            previous.as_object_mut()?.remove("completedAtMs");
+            Some(previous == marker)
+        })
+        .unwrap_or(false);
+    if unchanged {
+        return Ok(());
+    }
+    marker["completedAtMs"] = now_ms().into();
+    let mut bytes = serde_json::to_vec(&marker).map_err(|_| SafetyFailure::Storage)?;
+    bytes.push(b'\n');
+    root.publish(MARKER, &bytes, true).map_err(io_failure)?;
+    Ok(())
 }
 
 /// Every directory the process reads besides the root.
@@ -601,9 +624,17 @@ struct Held {
 #[derive(Clone)]
 pub(crate) struct DeviceGuard(#[allow(dead_code)] Arc<Held>);
 
+impl DeviceGuard {
+    /// Observes the lock without keeping it, for the regressions.
+    #[cfg(test)]
+    pub(crate) fn watch(&self) -> Weak<impl Sized + use<>> {
+        Arc::downgrade(&self.0)
+    }
+}
+
 struct Inner {
     status: PhysicalSafety,
-    root: Option<PathBuf>,
+    root: Option<Arc<RecordDir>>,
     reread: Reread,
 }
 
@@ -613,7 +644,12 @@ pub(crate) struct HardwareSafety {
     inner: Mutex<Inner>,
     locks: Mutex<HashMap<String, Weak<Held>>>,
     /// Root records already synced by this process.
-    durable: Mutex<HashSet<PathBuf>>,
+    durable: Mutex<HashSet<String>>,
+    /// The records lock of this process (A1). It holds the USB tokens whose
+    /// block this process armed for an operation still in progress, and it
+    /// serializes arming, lifting, importing and scanning between threads: the
+    /// `flock` only excludes other processes.
+    armed: Mutex<HashSet<String>>,
 }
 
 impl HardwareSafety {
@@ -650,11 +686,17 @@ impl HardwareSafety {
             }),
             locks: Mutex::new(HashMap::new()),
             durable: Mutex::new(HashSet::new()),
+            armed: Mutex::new(HashSet::new()),
         }
     }
 
     pub(crate) fn status(&self) -> PhysicalSafety {
         self.inner.lock().unwrap().status
+    }
+
+    /// Publishes the preparation before it runs in the background.
+    pub(crate) fn begin_preparation(&self) {
+        self.inner.lock().unwrap().status = PhysicalSafety::Preparing;
     }
 
     /// Validates the root, imports the legacy records and rereads the root. Runs
@@ -672,11 +714,11 @@ impl HardwareSafety {
         }
     }
 
-    fn apply(&self, result: Result<(PathBuf, Reread), SafetyFailure>) -> PhysicalSafety {
+    fn apply(&self, result: Result<(RecordDir, Reread), SafetyFailure>) -> PhysicalSafety {
         let mut inner = self.inner.lock().unwrap();
         match result {
             Ok((root, reread)) => {
-                inner.root = Some(root);
+                inner.root = Some(Arc::new(root));
                 inner.reread = reread;
                 inner.status = PhysicalSafety::Ready;
             }
@@ -692,17 +734,17 @@ impl HardwareSafety {
         inner.status
     }
 
-    fn refresh(&self) -> Result<(PathBuf, Reread), SafetyFailure> {
+    fn refresh(&self) -> Result<(RecordDir, Reread), SafetyFailure> {
         let layout = self.layout.as_ref().map_err(|error| *error)?;
         let root = open_root(&layout.home, layout.uid)?;
         self.import(&root)?;
         let reread = scan(
             &root,
-            layout.uid,
             &Scope {
                 boot: &layout.boot,
                 boot_time_ms: layout.boot_time_ms,
             },
+            &self.armed.lock().unwrap(),
         )?;
         if reread.conflict {
             return Err(SafetyFailure::ImportConflict);
@@ -711,12 +753,20 @@ impl HardwareSafety {
     }
 
     /// The validated root, only while every check passed.
-    pub(crate) fn root(&self) -> Option<PathBuf> {
+    pub(crate) fn root(&self) -> Option<Arc<RecordDir>> {
         let inner = self.inner.lock().unwrap();
         inner
             .status
             .permits_physical()
             .then(|| inner.root.clone())?
+    }
+
+    /// Where the root lives, for the regressions only: production code never
+    /// resolves it again after `open_root`.
+    #[cfg(test)]
+    pub(crate) fn root_path(&self) -> PathBuf {
+        let layout = self.layout.as_ref().unwrap();
+        layout.home.join(".local/state/alloy-engine/hardware")
     }
 
     pub(crate) fn mirrors(&self) -> Vec<PathBuf> {
@@ -725,68 +775,118 @@ impl HardwareSafety {
             .map_or_else(|_| Vec::new(), |layout| layout.mirrors.clone())
     }
 
+    /// Arms the durable block of `usb_token` with `store` under the records
+    /// lock. Until [`Self::settle`], a scan of this process skips it: it is the
+    /// own operation in progress, not a quarantine. A failed `store` arms
+    /// nothing and leaves whatever it wrote visible, so it can only block.
+    pub(crate) fn arm<T>(
+        &self,
+        usb_token: &str,
+        store: impl FnOnce() -> io::Result<T>,
+    ) -> io::Result<T> {
+        let mut armed = self.armed.lock().unwrap();
+        let stored = store()?;
+        armed.insert(usb_token.to_owned());
+        Ok(stored)
+    }
+
+    /// Ends the operation armed for `usb_token`. `lift` removes its block after
+    /// a clean end; without it, or if it fails, the block stays and every later
+    /// scan reads it as a quarantine.
+    pub(crate) fn settle(
+        &self,
+        usb_token: &str,
+        lift: Option<&dyn Fn() -> io::Result<()>>,
+    ) -> io::Result<()> {
+        let mut armed = self.armed.lock().unwrap();
+        armed.remove(usb_token);
+        lift.map_or(Ok(()), |lift| lift())
+    }
+
     /// Copies every legacy record still absent from the root (D6). The
     /// originals stay where they are. A block of this boot is copied only while
-    /// this process holds the lock of its device, so it never races the owner
-    /// that arms and lifts it (root before mirror, mirror before root).
-    fn import(&self, root: &Path) -> Result<ImportSummary, SafetyFailure> {
+    /// this process holds the lock of its device and under the records lock, so
+    /// it never races the thread or process that arms and lifts it (root before
+    /// mirror, mirror before root). The marker names every file and the result,
+    /// including a failure.
+    fn import(&self, root: &RecordDir) -> Result<(), SafetyFailure> {
         let layout = self.layout.as_ref().map_err(|error| *error)?;
-        let uid = layout.uid;
-        let mut summary = ImportSummary::default();
+        let mut report = ImportReport::default();
+        let result = self.import_into(layout, root, &mut report);
+        let marked = write_marker(root, &layout.sources, self.channel, &report, result.err());
+        result.and(marked)
+    }
+
+    fn import_into(
+        &self,
+        layout: &Layout,
+        root: &RecordDir,
+        report: &mut ImportReport,
+    ) -> Result<(), SafetyFailure> {
         for source in &layout.sources {
+            let base = match RecordDir::open(source, layout.uid) {
+                Ok(base) => base,
+                Err(error) if error.kind() == io::ErrorKind::NotFound => continue,
+                Err(error) => return Err(io_failure(error)),
+            };
             for kind in Kind::ALL {
-                let directory = source.join(kind.directory());
-                match directory.symlink_metadata() {
-                    Err(error) if error.kind() == io::ErrorKind::NotFound => continue,
-                    Err(error) => return Err(io_failure(error)),
-                    Ok(metadata) if !metadata.is_dir() => {
-                        return Err(SafetyFailure::SymbolicLink);
-                    }
-                    Ok(metadata) if metadata.uid() != uid => {
-                        return Err(SafetyFailure::Ownership);
-                    }
-                    Ok(_) => {}
-                }
-                let target = private_subdir(root, kind.directory(), uid)?;
-                for entry in fs::read_dir(&directory).map_err(io_failure)? {
-                    let entry = entry.map_err(io_failure)?;
-                    let name = entry.file_name();
-                    let name = name.to_str().ok_or(SafetyFailure::UnreadableRecord)?;
+                let Some(directory) = base.child(kind.directory()).map_err(io_failure)? else {
+                    continue;
+                };
+                let target = root.private_child(kind.directory()).map_err(io_failure)?;
+                for name in directory.names().map_err(io_failure)? {
                     if name.starts_with('.') {
                         continue;
                     }
-                    if !kind.valid_name(name) {
+                    if !kind.valid_name(&name) {
                         return Err(SafetyFailure::UnreadableRecord);
                     }
-                    let _hold = match (kind, name.split_once('_')) {
+                    let entry = |reason| Entry {
+                        source: source.clone(),
+                        kind: kind.directory(),
+                        name: name.clone(),
+                        copy: None,
+                        reason,
+                    };
+                    let token = match (kind, name.split_once('_')) {
                         (Kind::Blocked, Some((boot, token))) if boot == layout.boot => {
-                            match self.hold(layout, &format!("device-{boot}-{token}")) {
-                                Ok(guard) => Some(guard),
-                                Err(Refusal::InUse(_)) => {
-                                    summary.deferred += 1;
-                                    continue;
-                                }
-                                Err(Refusal::Unavailable(PhysicalSafety::Failed { reason })) => {
-                                    return Err(reason);
-                                }
-                                Err(_) => return Err(SafetyFailure::RuntimeDirectory),
-                            }
+                            Some(token.replace('-', ":"))
                         }
                         _ => None,
                     };
-                    // Listed and read under the lock of its device.
-                    let bytes = match read_record(&entry.path(), uid) {
-                        Err(SafetyFailure::Storage) if !entry.path().exists() => continue,
-                        result => result?,
+                    let _hold = match &token {
+                        Some(token) => match self.hold(layout, &device_stem(layout, token)) {
+                            Ok(guard) => Some(guard),
+                            Err(Refusal::InUse(_)) => {
+                                report.deferred.push(entry(Some("locked_elsewhere")));
+                                continue;
+                            }
+                            Err(Refusal::Unavailable(PhysicalSafety::Failed { reason })) => {
+                                return Err(reason);
+                            }
+                            Err(_) => return Err(SafetyFailure::RuntimeDirectory),
+                        },
+                        None => None,
+                    };
+                    // Listed, read and copied under the records lock.
+                    let armed = self.armed.lock().unwrap();
+                    if token.as_ref().is_some_and(|token| armed.contains(token)) {
+                        report.deferred.push(entry(Some("armed_here")));
+                        continue;
+                    }
+                    let bytes = match directory.read(&name, MAX_RECORD) {
+                        // Lifted by its owner after the listing.
+                        Err(error) if error.kind() == io::ErrorKind::NotFound => continue,
+                        result => result.map_err(io_failure)?,
                     };
                     kind.interpret(&bytes)
                         .ok_or(SafetyFailure::UnreadableRecord)?;
-                    import_record(&target, name, &bytes, uid, &self.durable, &mut summary)?;
+                    import_record(&target, kind, entry(None), &bytes, &self.durable, report)?;
+                    drop(armed);
                 }
             }
         }
-        write_marker(root, &layout.sources, self.channel, &summary)?;
-        Ok(summary)
+        Ok(())
     }
 
     /// The lock of one device for this process, shared by its threads.
@@ -807,6 +907,8 @@ impl HardwareSafety {
 
     /// Takes the device lock, then rereads the root and the legacy records before
     /// any physical operation. A failure releases the lock without operating.
+    /// Blocks this process armed for an operation in progress are not read
+    /// back as a quarantine (A1).
     pub(crate) fn acquire(&self, usb_token: &str) -> Result<DeviceGuard, Refusal> {
         let status = self.status();
         if !status.permits_physical() {
@@ -819,12 +921,13 @@ impl HardwareSafety {
         if usb_token.is_empty() || !usb_token.bytes().all(|b| b.is_ascii_digit() || b == b':') {
             return Err(Refusal::Quarantined);
         }
-        let stem = format!("device-{}-{}", layout.boot, usb_token.replace(':', "-"));
-        let guard = self.hold(layout, &stem).inspect_err(|refusal| {
-            if let Refusal::Unavailable(state) = refusal {
-                self.inner.lock().unwrap().status = *state;
-            }
-        })?;
+        let guard = self
+            .hold(layout, &device_stem(layout, usb_token))
+            .inspect_err(|refusal| {
+                if let Refusal::Unavailable(state) = refusal {
+                    self.inner.lock().unwrap().status = *state;
+                }
+            })?;
         let status = self.apply(self.refresh());
         if !status.permits_physical() {
             return Err(Refusal::Unavailable(status));
@@ -858,7 +961,7 @@ impl HardwareSafety {
             match flock(&file, FlockOperation::NonBlockingLockExclusive) {
                 Ok(()) => break,
                 Err(Errno::WOULDBLOCK) => {
-                    let (channel, pid) = owner(&layout.runtime, stem, layout.uid);
+                    let (channel, pid) = owner(&directory, stem);
                     // A child forked by this process keeps the description of a
                     // lock just released here until its exec closes it. Only this
                     // process can be the owner then: wait for the exec briefly.
@@ -878,14 +981,9 @@ impl HardwareSafety {
             "appVersion": env!("CARGO_PKG_VERSION"),
             "pid": std::process::id(),
         });
-        let directory = layout.runtime.join("alloy-engine");
-        let written = tempfile::NamedTempFile::new_in(&directory).and_then(|mut temporary| {
-            serde_json::to_writer(temporary.as_file_mut(), &owner)?;
-            temporary
-                .persist(directory.join(format!("{stem}.owner")))
-                .map_err(|error| error.error)
-                .map(drop)
-        });
+        let written = serde_json::to_vec(&owner)
+            .map_err(io::Error::from)
+            .and_then(|bytes| directory.publish(&format!("{stem}.owner"), &bytes, true));
         if let Err(error) = written {
             eprintln!("Dono da trava do dispositivo não registrado: {error}");
         }
@@ -893,15 +991,17 @@ impl HardwareSafety {
     }
 }
 
+fn device_stem(layout: &Layout, usb_token: &str) -> String {
+    format!("device-{}-{}", layout.boot, usb_token.replace(':', "-"))
+}
+
 /// Channel and PID of the last lock owner, for the interface message and the
 /// fork window only. Never a proof of ownership.
-fn owner(runtime: &Path, stem: &str, uid: u32) -> (Option<ReleaseChannel>, Option<u32>) {
-    let value = read_record(
-        &runtime.join("alloy-engine").join(format!("{stem}.owner")),
-        uid,
-    )
-    .ok()
-    .and_then(|bytes| serde_json::from_slice::<serde_json::Value>(&bytes).ok());
+fn owner(directory: &RecordDir, stem: &str) -> (Option<ReleaseChannel>, Option<u32>) {
+    let value = directory
+        .read(&format!("{stem}.owner"), MAX_RECORD)
+        .ok()
+        .and_then(|bytes| serde_json::from_slice::<serde_json::Value>(&bytes).ok());
     let Some(value) = value else {
         return (None, None);
     };
@@ -923,6 +1023,7 @@ pub(crate) fn test_safety(
     channel: ReleaseChannel,
     identifier: &str,
 ) -> HardwareSafety {
+    use std::os::unix::fs::DirBuilderExt;
     let home = base.join("home");
     let runtime = base.join("run");
     for directory in [&home, &runtime] {
