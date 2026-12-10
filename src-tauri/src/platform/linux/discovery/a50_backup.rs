@@ -263,9 +263,14 @@ pub(super) fn block_usb(data_dir: &Path, usb_token: &str) -> io::Result<()> {
 fn block_usb_in(data_dir: &Path, boot: &str, usb_token: &str) -> io::Result<()> {
     let name = blocked_name(boot, usb_token).ok_or(io::ErrorKind::InvalidInput)?;
     let directory = private_directory(data_dir, BLOCKED)?;
-    match File::create_new(directory.join(name)) {
+    let path = directory.join(name);
+    match File::create_new(&path) {
         Ok(file) => file.sync_all()?,
-        Err(error) if error.kind() == io::ErrorKind::AlreadyExists => return Ok(()),
+        // An earlier attempt may have created the file and then failed to sync it
+        // or its directory: an existing entry is only durable after both syncs.
+        Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
+            File::open(&path)?.sync_all()?
+        }
         Err(error) => return Err(error),
     }
     File::open(directory)?.sync_all()
@@ -460,5 +465,19 @@ mod tests {
         assert!(tokens.contains("1:7:22:3301") && tokens.len() == 1);
         assert!(blocked_usb_in(dir.path(), "boot-b").unwrap().is_empty());
         assert!(block_usb_in(dir.path(), "boot-a", "../x").is_err());
+    }
+
+    #[test]
+    fn an_existing_block_is_reported_durable_only_after_its_directory_syncs() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        block_usb_in(dir.path(), "boot-a", "1:7:22:3301").unwrap();
+        // Without read access the directory cannot be opened for its fsync, as
+        // after a creation whose directory sync failed. Never a silent success.
+        let blocked = dir.path().join(BLOCKED);
+        fs::set_permissions(&blocked, fs::Permissions::from_mode(0o300)).unwrap();
+        assert!(block_usb_in(dir.path(), "boot-a", "1:7:22:3301").is_err());
+        fs::set_permissions(&blocked, fs::Permissions::from_mode(0o700)).unwrap();
+        block_usb_in(dir.path(), "boot-a", "1:7:22:3301").unwrap();
     }
 }
