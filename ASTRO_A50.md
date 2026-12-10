@@ -133,6 +133,8 @@ Renomear abre um formulário com o nome atual, Cancelar e Confirmar. A confirma�
 
 O formato `.astroeq` documentado pela referência é texto INI, com `[General]` e `Name`, mais `[Eq_Bands]`, chaves `Eq_Band_n` para ganhos, `Eq_Freq_Band_n` para centros e `Eq_Bandwidth_n` somente nas três bandas centrais. Aceitar BOM e ponto decimal. Rejeitar arquivo incompleto, não finito, fora dos domínios ou de geração não confirmada. Exibir prévia e criar item local após consentimento. Exportar cinco ganhos, cinco frequências e as três larguras com ponto decimal e precisão suficiente para recuperar o inteiro Q12. Testar ida e volta com presets originais, arquivos inválidos e importação no Command Center Gen 4. Importar e exportar são ações locais. [Implementação do formato](https://github.com/manuacl/astro-a50-gui/blob/main/astroeq.py)
 
+O Command Center importou e reexportou quatro presets de fábrica e um preset local do Alloy com os mesmos valores internos. Ele escreve `1.699951171875` como `1.7`, e ambos voltam ao Q12 6963. O Alloy preserva a precisão da exportação, e a comparação após o Command Center deve usar o inteiro Q12. STUDIO não foi ensaiado individualmente. [Ensaio](TESTING.md#interoperabilidade-astroeq-com-o-command-center)
+
 ### Bandas e apresentação
 
 Uma banda guarda `index, kind, gainDb, frequencyHz, bandwidthRaw`. O adaptador mantém o inteiro bruto recebido, inclusive quando a apresentação arredonda. O modelo de edição usa 1 Low Shelf, 2 a 4 Peaking e 5 High Shelf. A referência de formato identifica as extremidades como shelves e as leituras confirmam largura zero nelas. A forma e os coeficientes do DSP continuam pendentes de medição. Tipo e quantidade de filtros são fixos no A50.
