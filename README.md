@@ -35,7 +35,7 @@ npm run tauri build -- --no-bundle
 ./target/release/alloy-engine
 ```
 
-Esse binário local é de desenvolvimento, mas, até o canal Dev (`com.alloyengine.desktop.dev`) da Etapa 06.6 existir, usa o mesmo identifier da futura Stable (`com.alloyengine.desktop`). A simulação fica restrita ao canal Dev depois da 06.6. A Stable instalada vem somente de uma release versionada. Canais, pacote e versões seguem a [política de release](RELEASE_POLICY.md).
+Esse binário local é de desenvolvimento, mas, até o canal Dev (`com.alloyengine.desktop.dev`) da Etapa 06.6 existir, usa o mesmo identifier da futura Stable (`com.alloyengine.desktop`). A simulação de dispositivos fica restrita ao canal Dev depois da 06.6. A Stable instalada vem somente de uma release versionada. Canais, pacote e versões seguem a [política de release](RELEASE_POLICY.md).
 
 No primeiro `tauri dev`, a CLI 2.13 pode baixar um auxiliar GStreamer para o cache de ferramentas, com validação de hash feita pela própria CLI. A fundação usa a WebView local e mantém o protocolo de arquivos Tauri desativado.
 
@@ -66,7 +66,7 @@ No inventário real, `ALLOY_ASTRO_AUDIO_WRITE=enabled` habilita volumes Game e C
 
 `ALLOY_ASTRO_METER=enabled` disponibiliza **Ativar medição** nos Controles do ASTRO quando o microfone verificado está disponível. O botão inicia captura local de nível e clipping. A captura termina ao desativar, sair da tela, abrir Configurações, perder visibilidade ou foco, silenciar ou perder a fonte. A aplicação não grava nem transmite amostras.
 
-Para iniciar em demonstração, use `ALLOY_SIMULATION_SCENARIO=present npm run tauri dev`. Até a Etapa 06.6, o release aceita a mesma variável. Depois dela, a simulação fica restrita ao canal Dev ([política de release](RELEASE_POLICY.md#stable-e-development-abertas-ao-mesmo-tempo)). Os cenários são `present`, `absent`, `unavailable`, `communication_failure` e `failure`. Valor inválido entra em falha simulada. Nesse modo, os workers udev e PipeWire ficam desligados. Use um perfil XDG descartável para ensaios que gravem preferências. [Validação e gates](TESTING.md#integração-linux--etapa-04)
+Para iniciar em demonstração, use `ALLOY_SIMULATION_SCENARIO=present npm run tauri dev`. Até a Etapa 06.6, o release aceita a mesma variável. Depois dela, a simulação de dispositivos fica restrita ao canal Dev ([política de release](RELEASE_POLICY.md#stable-e-development-abertas-ao-mesmo-tempo)). Os cenários são `present`, `absent`, `unavailable`, `communication_failure` e `failure`. Valor inválido entra em falha simulada. Nesse modo, os workers udev e PipeWire ficam desligados. Use um perfil XDG descartável para ensaios que gravem preferências. [Validação e gates](TESTING.md#integração-linux--etapa-04)
 
 Alterações nos DTOs do núcleo pedem `npm run contracts:generate` e revisão do TypeScript gerado. O núcleo pode ser testado sem GTK, WebKitGTK ou hardware. Consulte [PROGRESS.md](PROGRESS.md) para continuidade.
 

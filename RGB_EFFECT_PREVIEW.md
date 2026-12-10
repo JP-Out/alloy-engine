@@ -55,6 +55,8 @@ O comparativo fundamentava a estratégia anterior de fotografia e máscaras. Par
 
 ## Configuração, simulação e fase
 
+A prévia é um cálculo visual, não uma simulação de dispositivo. Por isso, pode aparecer na Stable desde que identificada como prévia e sem sugerir que o teclado já está naquele estado. A simulação de dispositivos fica restrita ao canal Dev ([política de release](RELEASE_POLICY.md#stable-e-development-abertas-ao-mesmo-tempo)).
+
 | Camada | Fonte | Limite para o VATA PRO |
 | --- | --- | --- |
 | **Configuração confirmada** | `03` identifica o slot. `05` devolve efeito e campos brutos, incluindo brilho, velocidade, direção, flag e RGB. `10` consulta a paleta personalizada. | Ler um campo comprova seu valor, enquanto o efeito decide se o usa. Em Surmount, `+0x11` é hipótese estática de seleção de paleta. No modo 20, os 378 bytes do slot 0 foram lidos e o Esc comprovado física e visualmente. Os demais índices continuam candidatos. |

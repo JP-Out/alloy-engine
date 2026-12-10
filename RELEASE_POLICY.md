@@ -19,7 +19,8 @@ Convenções usadas aqui:
 | Dependências de execução | Bibliotecas do sistema declaradas no pacote. Sem Node.js, Vite, repositório ou Codex | Toolchain completa do [README](README.md#desenvolvimento-local) |
 | Identidade visual | Nome e marca oficiais, sem distintivo | Nome **Alloy Engine Dev** e distintivo discreto de canal |
 | Dados | Perfil próprio, preservado entre atualizações | Perfil próprio e descartável |
-| Simulação | Indisponível | Disponível por `ALLOY_SIMULATION_SCENARIO` e `ALLOY_ASTRO_DEMO` |
+| Simulação de dispositivos | Indisponível | Disponível por `ALLOY_SIMULATION_SCENARIO` e `ALLOY_ASTRO_DEMO` |
+| Prévias calculadas (RGB, curva do EQ) | Permitidas, identificadas como calculadas | Permitidas |
 | Capacidades físicas | Somente as liberadas na release e consentidas pelo usuário | Gates, opt-ins de validação e bancada |
 | Atualização | Voluntária, por pacote de uma release | Contínua, a cada alteração do código |
 
@@ -27,7 +28,7 @@ Convenções usadas aqui:
 
 **Decisão.** A Stable não recebe alterações automaticamente. Merges na `main` não geram release e não atualizam a instalação.
 
-**Decisão.** Funcionalidades ausentes ou experimentais aparecem na Stable como indisponíveis, com motivo, conforme as regras de capacidade de [DEVICE_UI_SPEC.md](DEVICE_UI_SPEC.md) e [ARCHITECTURE.md](ARCHITECTURE.md). A Stable não tem modo de simulação (D3), de modo que nada nela representa funcionamento simulado.
+**Decisão.** Funcionalidades ausentes ou experimentais aparecem na Stable como indisponíveis, com motivo, conforme as regras de capacidade de [DEVICE_UI_SPEC.md](DEVICE_UI_SPEC.md) e [ARCHITECTURE.md](ARCHITECTURE.md). A Stable não tem simulação de dispositivos (D3). As prévias calculadas permitidas nela são sempre identificadas como tal e nunca representam estado do hardware.
 
 ### Identificação do canal
 
@@ -84,6 +85,8 @@ Inventário somente por nomes e datas, feito em 10/12/2026:
 5. Um marcador de importação registra fontes, arquivos e resultado. Qualquer falha bloqueia as operações físicas e aparece na interface.
 6. Os diretórios legados continuam sendo lidos (§3) até uma decisão posterior de retirada. Os originais permanecem onde estão.
 
+A importação não acontece uma única vez. Ela se repete a cada abertura e a cada aquisição da trava de dispositivo, para incluir o que binários antigos tenham gravado nos legados (§3, *Transição dos binários antigos*).
+
 ## 3. Segurança e concorrência de hardware
 
 Stable e Development podem estar abertos ao mesmo tempo. Separar dados não separa o hardware: os dois processos enxergam o mesmo headset, o mesmo hidraw e o mesmo grafo PipeWire.
@@ -118,6 +121,21 @@ O inventário passivo, a observação PipeWire somente leitura e a biblioteca lo
 
 **Leitura dos legados.** Além da raiz, cada canal lê `astro-usb-blocked/` e `astro-eq-recovery/` dos diretórios de dados dos dois identifiers e das fontes da importação (§2). Falha ao ler qualquer fonte coloca todas as conexões em quarentena, como já acontece com a pasta atual. Os registros novos ganham campos aditivos de canal e versão para auditoria.
 
+### Transição dos binários antigos
+
+Binário antigo é todo binário compilado antes da integração da 06.6.2: execuções de `npm run tauri dev` em branches antigas, `./target/release/alloy-engine` antigos e binários de bancada. Eles gravam quarentenas e registros só no diretório do identifier, não conhecem a raiz compartilhada e não obtêm a trava de dispositivo. O `flock` do hidraw continua protegendo a sessão HID contra eles. Escritas PipeWire e medidor não ficam protegidos.
+
+**Decisão.** Nenhuma operação física é autorizada por um binário novo antes da verificação e importação dos registros legados:
+
+1. Na abertura, a interface mostra as capacidades físicas como em preparação. O backend valida a raiz (D2), lê todas as fontes legadas e importa por cópia verificada (§2) os registros ainda ausentes na raiz.
+2. As capacidades só ficam disponíveis depois de a importação terminar sem falha, sem conflito pendente e com o marcador gravado e sincronizado. Qualquer falha mantém as operações físicas recusadas e aparece na interface.
+3. Um registro legado que surja depois da importação, por exemplo gravado por um binário antigo aberto em paralelo, é encontrado na releitura feita após cada aquisição da trava (*Coordenação entre processos*) e importado antes da autorização.
+4. Um registro legado que o binário novo não consiga interpretar coloca todas as conexões em quarentena.
+
+**Decisão — regra operacional.** Depois da integração da 06.6.2, binários antigos só podem rodar sem opt-ins físicos ou em simulação. Um binário antigo com opt-in físico, aberto junto com um binário novo, não respeita a trava nem as quarentenas da raiz. Isso viola a política, e nenhum mecanismo do binário novo consegue impedi-lo. As instruções de desenvolvimento e de bancada passam a citar essa regra.
+
+**Proposta — espelhamento durante a transição.** Enquanto houver binários antigos em uso, o binário novo também grava cada quarentena criada no `astro-usb-blocked/` legado do identifier `com.alloyengine.desktop`, onde os binários antigos a procuram. Falha no espelhamento recusa a operação física, como uma falha na raiz. O espelhamento reduz o risco, mas não substitui a regra operacional, porque um binário antigo só relê a pasta nos pontos em que já relia. Sua retirada é uma decisão registrada, tomada quando não houver binários antigos em uso.
+
 ### Coordenação entre processos
 
 **Decisão.** Uma trava de dispositivo cobre **todas** as operações físicas incompatíveis entre si, e não só o HID:
@@ -130,13 +148,28 @@ O inventário passivo, a observação PipeWire somente leitura e a biblioteca lo
 | Escritas PipeWire de ganho, mute e balanço | Sim, por toda a operação, até a confirmação por releitura |
 | Captura do medidor (vínculo exclusivo) | Sim, enquanto a captura existir |
 | Inventário passivo udev/sysfs e observação PipeWire somente leitura | Não |
-| Simulação no canal Dev | Não. Não toca hardware |
+| Simulação de dispositivos no canal Dev e prévias calculadas | Não. Não tocam hardware |
 
 **Proposta — mecanismo.** `flock` exclusivo e não bloqueante em `/run/user/<UID real>/alloy-engine/device-<boot_id>-<token USB>.lock`, que se soma ao `flock` do hidraw. Pela mesma razão do D2, o caminho é derivado do UID e não de `XDG_RUNTIME_DIR`. Um valor desviado dessa variável separaria as travas de PipeWire e medidor entre os canais, enquanto o hidraw continuaria protegido só pela própria trava. O diretório de execução do usuário é privativo e apagado pelo logind no fim da última sessão. Ele passa pelas mesmas validações de dono, permissões e links simbólicos. Se estiver ausente, pertencer a outro usuário ou tiver permissões abertas, as operações físicas ficam recusadas, e o processo não recorre a `/tmp` nem a outro diretório.
 
-A instância que obtém a trava é a **dona física** do dispositivo. Ela mantém a trava enquanto tiver sessão HID aberta, escrita em andamento ou captura ativa, e a libera ao fechar a sessão (por exemplo, ao ocultar a tela, como já ocorre com o HID). A outra instância não tenta tomar a trava automaticamente. O arquivo da trava guarda canal, versão e PID da dona apenas para a mensagem da interface. Esse conteúdo não é tratado como prova de posse.
+**Decisão — o arquivo da trava não é removido enquanto puder estar em uso.** Com `flock`, a posse está no inode. Se o arquivo fosse apagado ou substituído enquanto um processo mantém a trava, outro processo criaria um arquivo novo no mesmo caminho e também obteria uma trava. As duas instâncias se considerariam donas. Por isso:
 
-**Recuperação após encerramento inesperado.** O kernel libera a trava quando o processo termina. Os bloqueios persistentes e os registros `pending` continuam valendo e são lidos pelos dois canais na abertura seguinte. O estado físico é desconhecido até nova releitura. Nenhum canal reaplica configurações na conexão, inicialização ou encerramento.
+- o arquivo é aberto com `O_CREAT`, sem `O_TRUNC` nem `O_EXCL`, com `O_NOFOLLOW` e `O_CLOEXEC`, e verificado como arquivo regular do UID real;
+- o Alloy nunca apaga, renomeia nem substitui arquivos de trava, nem ao encerrar, nem em recuperação, nem em limpeza;
+- os arquivos persistem até o logind remover `/run/user/<UID>` no fim da última sessão do usuário, quando não há processo da sessão que os use;
+- canal, versão e PID da dona ficam em um arquivo informativo separado (`device-<boot_id>-<token USB>.owner`), gravado só depois de obter a trava e lido apenas para a mensagem da interface. Esse conteúdo não é prova de posse.
+
+**Decisão — sequência de autorização.** Obter a trava não basta para operar. Depois de adquiri-la, e antes de autorizar qualquer operação física, a instância:
+
+1. relê os bloqueios e os registros `pending` da raiz compartilhada e dos legados, importando os legados novos;
+2. revalida identidade, gerações USB/HID, ACL e firmware pelos critérios já existentes;
+3. só então autoriza a operação solicitada.
+
+Uma falha em qualquer passo libera a trava sem operar e mantém a conexão bloqueada pelas regras vigentes. Enquanto mantiver a trava, a instância continua aplicando antes de cada escrita física as verificações que já existem hoje, inclusive o registro do bloqueio antes do envio.
+
+A instância que obtém a trava e conclui essa sequência é a **dona física** do dispositivo. Ela mantém a trava enquanto tiver sessão HID aberta, escrita em andamento ou captura ativa, e a libera ao fechar a sessão (por exemplo, ao ocultar a tela, como já ocorre com o HID). A outra instância não tenta tomar a trava automaticamente.
+
+**Recuperação após encerramento inesperado.** O kernel libera a trava quando o processo termina. Os bloqueios persistentes e os registros `pending` continuam valendo e são lidos pelos dois canais na abertura seguinte. O arquivo da trava permanece, e a próxima aquisição repete a sequência de autorização. O estado físico é desconhecido até nova releitura. Nenhum canal reaplica configurações na conexão, inicialização ou encerramento.
 
 ### Stable e Development abertas ao mesmo tempo
 
@@ -154,7 +187,10 @@ A instância que obtém a trava é a **dona física** do dispositivo. Ela manté
 | Encerramento de um canal | Não afeta o outro, exceto pela liberação da trava |
 | Configuradores externos | Não coordenados. Continua valendo isolar outros escritores ([TESTING.md](TESTING.md#gates-por-capacidade-física)) |
 
-**Decisão (D3).** A simulação (`ALLOY_SIMULATION_SCENARIO` e `ALLOY_ASTRO_DEMO`) existe só no canal Development. A Stable ignora essas variáveis e registra o fato no diagnóstico. No Dev, a simulação não abre transporte físico, não obtém travas e não grava na raiz compartilhada. A memória simulada do EQ continua por processo.
+**Decisão (D3).** A política distingue duas coisas:
+
+- **Simulação de dispositivos:** inventário de demonstração, cenários e fixtures do ASTRO (`ALLOY_SIMULATION_SCENARIO`, `ALLOY_ASTRO_DEMO`), memória simulada do EQ e qualquer resposta que represente um dispositivo ou operação física sem hardware. Existe só no canal Development. A Stable ignora essas variáveis e registra o fato no diagnóstico. No Dev, a simulação não abre transporte físico, não obtém travas e não grava na raiz compartilhada. A memória simulada do EQ continua por processo.
+- **Prévias visuais calculadas:** a prévia RGB universal ([RGB_EFFECT_PREVIEW.md](RGB_EFFECT_PREVIEW.md)) e a curva calculada do EQ. Elas mostram o resultado esperado de uma configuração, não o estado do dispositivo. São permitidas na Stable quando identificadas como prévia ou cálculo, sem sugerir que o hardware já está assim e sem substituir a confirmação por releitura. Não abrem transporte, não obtêm travas e não dependem de opt-in físico.
 
 **Decisão.** As proteções das Etapas 05, 05.1 e 06 ficam inalteradas: opt-in por capacidade, ACL específica, verificação de identidade, firmware e gerações, confirmação por releitura, backup durável antes de escrita, registro `pending`, nenhuma retransmissão automática e quarentena em resposta ambígua. Mudanças de caminho ou de coordenação precisam de regressões que provem a equivalência ([TESTING.md](TESTING.md#aceite-da-release-stable--etapa-066)).
 
@@ -169,7 +205,7 @@ A instância que obtém a trava é a **dona física** do dispositivo. Ela manté
 1. Cada release declara no código a lista das capacidades liberadas para produto, com o gate e a evidência de cada uma ([ASTRO_A50.md](ASTRO_A50.md#etapa-051--matriz-de-evidências)). Nada fora dessa lista pode ser habilitado na Stable.
 2. Cada capacidade liberada começa desligada e é ativada pelo usuário nas Configurações do dispositivo, com texto de consentimento e motivo de indisponibilidade quando faltar ACL, firmware compatível, identidade ou a raiz de segurança. O consentimento fica nas preferências do canal.
 3. A gravação persistente do EQ mantém, além do consentimento, o aceite de riscos a cada operação e todas as condições já exigidas.
-4. Na Stable, os modos `validation*`, a leitura `ALLOY_ASTRO_EQ_READ=validation` como gate, as variáveis de bancada e as de simulação (D3) são ignorados ou ficam fora da compilação. As variáveis continuam aceitas no canal Dev.
+4. Na Stable, os modos `validation*`, a leitura `ALLOY_ASTRO_EQ_READ=validation` como gate, as variáveis de bancada e as de simulação de dispositivos (D3) são ignorados ou ficam fora da compilação. As variáveis continuam aceitas no canal Dev.
 5. Revogar o consentimento fecha a capacidade na sessão corrente, sem reaplicar nem desfazer estado físico.
 
 **Alternativa avaliada e não adotada.** Gravar as variáveis no `Exec` do `.desktop` é invisível na interface, vale para todas as capacidades ao mesmo tempo, não registra consentimento e só pode ser revogado editando arquivos.
@@ -296,7 +332,7 @@ Uma release só é considerada apta à instalação quando:
 - os temas claro e escuro foram validados no WebKitGTK real;
 - a persistência foi verificada: preferências e presets sobrevivem à atualização a partir da release anterior (a partir da `v0.1.1`), e o retorno declarado no changelog foi exercitado quando a release altera dados;
 - o isolamento entre Stable e Development foi verificado, com os dois canais abertos (§3);
-- a segurança de acesso ao hardware foi verificada: raiz compartilhada e suas falhas, trava entre processos para HID, PipeWire e medidor, capacidades limitadas ao perfil da release, simulação ausente na Stable e nenhuma reaplicação na abertura;
+- a segurança de acesso ao hardware foi verificada: raiz compartilhada e suas falhas, trava entre processos para HID, PipeWire e medidor, capacidades limitadas ao perfil da release, simulação de dispositivos ausente na Stable, prévias calculadas identificadas e nenhuma reaplicação na abertura;
 - a documentação, o changelog e as limitações estão atualizados.
 
 **Decisão.** Ensaios físicos anteriores não são repetidos quando a release não altera o transporte, os gates, as condições de firmware ou o caminho de escrita envolvidos. A nota da release cita a evidência vigente. Uma mudança nesses pontos reabre o gate correspondente ([TESTING.md](TESTING.md#gates-por-capacidade-física)).
@@ -328,7 +364,7 @@ Cada release traz, quando aplicável:
 | --- | --- | --- |
 | D1 | Manter `com.alloyengine.desktop` (Stable) e `com.alloyengine.desktop.dev` (Development) | §1 |
 | D2 | Raiz de segurança por usuário, resolvida pela base de contas e imune a variáveis XDG, com validação de dono, permissões e falhas | §3 |
-| D3 | Simulação restrita ao canal Development | §3, §4 |
+| D3 | Simulação de dispositivos restrita ao canal Development. Prévias visuais calculadas (RGB, curva do EQ) permitidas na Stable quando identificadas | §1, §3, §4 |
 | D4 | Pacote gerado do checkout da tag, sem credenciais privadas | §5 |
 | D5 | Ativação definitiva da regra udev só após o gate específico | §4 |
 | D6 | Stable com perfil limpo, dados anteriores preservados como backup e cópia verificada dos registros de segurança antes da primeira execução física. Nada movido ou excluído agora. `~/.local/share/alloy-stable/` preservado até identificar a origem | §2 |
