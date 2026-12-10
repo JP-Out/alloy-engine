@@ -205,6 +205,11 @@ impl EqSlotBanks {
         self.unverified_name_payloads.iter().all(Option::is_none) && valid_name(&self.active.name)
     }
 
+    /// Opaque name bytes are compared, never written. A save must leave them as they are.
+    pub fn opaque_names_match(&self) -> bool {
+        self.unverified_name_payloads[0] == self.unverified_name_payloads[1]
+    }
+
     pub fn active_matches_saved(&self) -> bool {
         self.active == self.saved
             && self.unverified_name_payloads[0] == self.unverified_name_payloads[1]
@@ -332,10 +337,22 @@ pub enum EqMemoryIntent {
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, TS)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum EqPhysicalIntent {
-    Activate { slot: u8 },
-    ApplyBands { slot: u8, bands: EqBands },
-    Rename { slot: u8, name: String },
+    Activate {
+        slot: u8,
+    },
+    ApplyBands {
+        slot: u8,
+        bands: EqBands,
+    },
+    Rename {
+        slot: u8,
+        name: String,
+    },
     Restore,
+    /// One SAVE_VALUES that may persist only this inactive slot.
+    Save {
+        slot: u8,
+    },
 }
 
 impl EqPhysicalIntent {
@@ -344,7 +361,7 @@ impl EqPhysicalIntent {
             Self::Activate { slot } => return Ok(EqMemoryIntent::Activate { slot: *slot }),
             Self::ApplyBands { slot, bands } => (*slot, Some(bands), None),
             Self::Rename { slot, name } => (*slot, None, Some(name)),
-            Self::Restore => return Err(OperationError::Invalid),
+            Self::Restore | Self::Save { .. } => return Err(OperationError::Invalid),
         };
         if !self::slot(slot) || slot == memory.active_slot {
             return Err(OperationError::Invalid);
@@ -446,6 +463,10 @@ pub struct EqMemorySnapshot {
     pub memory: Option<EqMemory>,
     pub revision: Option<u32>,
     pub writable: bool,
+    // SAVE_VALUES is enabled for this process and the observed firmware was validated.
+    pub savable: bool,
+    // Why the last requested save was refused before any transmission.
+    pub save_block: Option<super::save_preflight::SaveBlock>,
     pub renameable_slots: Vec<u8>,
     pub recovery: Option<EqRecovery>,
 }
@@ -457,6 +478,8 @@ pub struct EqRecovery {
     pub interrupted: bool,
     pub confirmed_writes: u32,
     pub pending_write: bool,
+    // The interrupted operation was SAVE_VALUES. Its effect on flash is unknown.
+    pub persistent: bool,
 }
 
 impl EqMemorySnapshot {
@@ -466,6 +489,8 @@ impl EqMemorySnapshot {
             memory: None,
             revision: None,
             writable: false,
+            savable: false,
+            save_block: None,
             renameable_slots: Vec::new(),
             recovery: None,
         }
@@ -495,6 +520,8 @@ impl EqSimulation {
             memory: Some(self.memory.clone()),
             revision: Some(self.revision),
             writable: false,
+            savable: true,
+            save_block: None,
             renameable_slots: Vec::new(),
             recovery: None,
         }
@@ -510,17 +537,26 @@ impl EqSimulation {
         }
         let mut next = self.memory.clone();
         match intent {
-            EqMemoryIntent::Save { slot: destination } if slot(destination) => {
-                if self.other_changes
-                    || self.memory.slots.iter().enumerate().any(|(i, banks)| {
-                        i != usize::from(destination - 1) && banks.active != banks.saved
-                    })
-                {
+            EqMemoryIntent::Save { slot: destination } => {
+                if self.other_changes {
                     return Err(OperationError::NotAuthorized);
                 }
-                Request::Equalizer(EqReport::Save).encode()?;
-                let item = &mut next.slots[usize::from(destination - 1)];
-                item.saved = item.active.clone();
+                // Same readiness rules as the physical save, with clean simulated native banks.
+                let observation = super::save_preflight::SaveObservation {
+                    eq: self.memory.clone(),
+                    native: Some(super::save_preflight::simulated_native()),
+                };
+                match super::save_preflight::check_save([&observation, &observation], destination) {
+                    Ok(expected) => {
+                        Request::Equalizer(EqReport::Save).encode()?;
+                        next = expected;
+                    }
+                    Err(block) => {
+                        let mut snapshot = self.snapshot();
+                        snapshot.save_block = Some(block);
+                        return Ok(snapshot);
+                    }
+                }
             }
             EqMemoryIntent::PowerCycle => {
                 for banks in &mut next.slots {
@@ -909,9 +945,12 @@ mod tests {
             Err(OperationError::Stale)
         );
         assert_eq!(
-            demo.operate(1, EqMemoryIntent::Save { slot: 2 }),
-            Err(OperationError::NotAuthorized)
+            demo.operate(1, EqMemoryIntent::Save { slot: 2 })
+                .unwrap()
+                .save_block,
+            Some(super::super::save_preflight::SaveBlock::InvalidTarget)
         );
+        assert_eq!(demo.revision, 1);
         demo.other_changes = true;
         assert_eq!(
             demo.operate(1, EqMemoryIntent::Save { slot: 3 }),
@@ -1082,8 +1121,28 @@ mod tests {
         let mut equal_text = banks.clone();
         equal_text.saved = equal_text.active.clone();
         assert!(!equal_text.active_matches_saved());
+        let observe = |memory: &EqMemory| super::super::save_preflight::SaveObservation {
+            eq: memory.clone(),
+            native: Some(super::super::save_preflight::simulated_native()),
+        };
+        let mut protected = sample.clone();
+        protected.slots[0] = equal_text.clone();
+        protected.active_slot = 3;
+        let read = observe(&protected);
+        assert_eq!(
+            super::super::save_preflight::check_save([&read, &read], 1),
+            Err(super::super::save_preflight::SaveBlock::ProtectedName)
+        );
         equal_text.unverified_name_payloads[1] = equal_text.unverified_name_payloads[0];
         assert!(equal_text.active_matches_saved());
+        // Same opaque bytes in both banks still forbid persisting a new name.
+        protected.slots[0] = equal_text.clone();
+        protected.slots[0].active.name = "OTHER".into();
+        let read = observe(&protected);
+        assert_eq!(
+            super::super::save_preflight::check_save([&read, &read], 1),
+            Err(super::super::save_preflight::SaveBlock::ProtectedName)
+        );
         assert!(
             EqReport::Name(2, Bank::Active)
                 .decode(&simulated_reply)

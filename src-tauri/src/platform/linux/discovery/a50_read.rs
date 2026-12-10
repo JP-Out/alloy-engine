@@ -15,7 +15,7 @@ use alloy_core::{
     Availability, ConnectionState, DeviceSnapshot, TransportAccess,
     astro::{
         AstroActivity, AstroOutcome,
-        equalizer::memory::{EqMemorySnapshot, EqReport},
+        equalizer::memory::{EqMemorySnapshot, EqPhysicalIntent, EqReport},
         protocol::Request,
         telemetry::{ReadSchedule, ReadScope, Telemetry, observe},
         transport::{Context, Gates, HidSession, NativeResult, NativeState},
@@ -211,6 +211,9 @@ impl Reader {
         let eq_write = std::env::var("ALLOY_ASTRO_EQ_WRITE").as_deref() == Ok("enabled");
         gates.eq_activate_bench = eq_write;
         gates.eq_volatile_bench = eq_write;
+        // Persistence is a separate process opt-in on top of the volatile gates.
+        gates.eq_save =
+            eq_write && std::env::var("ALLOY_ASTRO_EQ_SAVE").as_deref() == Ok("enabled");
         let thread = thread::Builder::new()
             .name("alloy-astro-read".into())
             .spawn(move || run(&worker, &shared, gates, data_dir.as_deref()))
@@ -228,6 +231,13 @@ impl Reader {
     ) -> Option<Receiver<MemoryResult>> {
         if std::env::var("ALLOY_ASTRO_EQ_READ").as_deref() != Ok("validation")
             || matches!(request, MemoryRequest::Change { .. }) && !a50_memory::writable(self.gates)
+            || matches!(
+                request,
+                MemoryRequest::Change {
+                    intent: EqPhysicalIntent::Save { .. },
+                    ..
+                }
+            ) && !a50_memory::savable(self.gates)
         {
             return None;
         }
@@ -384,43 +394,46 @@ fn run(control: &ReadTargets, shared: &Mutex<Published>, gates: Gates, data_dir:
                         if usb_quarantined(&retired_usb, &target.usb_token) {
                             return session
                                 .memory
-                                .snapshot(Availability::CommunicationFailure, false);
+                                .snapshot(Availability::CommunicationFailure, Gates::default());
                         }
                         if let Err(error) = session.connect(target, control, gates) {
                             session.memory.invalidate();
-                            return session.memory.snapshot(availability(error), false);
+                            return session
+                                .memory
+                                .snapshot(availability(error), Gates::default());
                         }
                         let handle = session.handle.as_mut().expect("handle do A50");
                         let mut transport_error = None;
-                        let result =
-                            session
-                                .memory
-                                .run(job.request, data_dir, &target.context, |command| {
-                                    {
-                                        let mut input = state.lock().unwrap();
-                                        let active = input
-                                            .active_memory
-                                            .as_mut()
-                                            .expect("operação EQ ativa");
-                                        active.report = match command {
-                                            Request::Equalizer(report) if report.modifies() => {
-                                                Some(report)
-                                            }
-                                            _ => None,
-                                        };
-                                    }
-                                    let result = handle.transact(
-                                        &target.context,
-                                        gates,
-                                        command,
-                                        Instant::now(),
-                                        Instant::now,
-                                    );
-                                    if let Err(error) = result {
-                                        transport_error = Some(error);
-                                    }
-                                    result
-                                });
+                        let result = session.memory.run(
+                            job.request,
+                            gates,
+                            data_dir,
+                            &target.context,
+                            |command| {
+                                {
+                                    let mut input = state.lock().unwrap();
+                                    let active =
+                                        input.active_memory.as_mut().expect("operação EQ ativa");
+                                    active.report = match command {
+                                        Request::Equalizer(report) if report.modifies() => {
+                                            Some(report)
+                                        }
+                                        _ => None,
+                                    };
+                                }
+                                let result = handle.transact(
+                                    &target.context,
+                                    gates,
+                                    command,
+                                    Instant::now(),
+                                    Instant::now,
+                                );
+                                if let Err(error) = result {
+                                    transport_error = Some(error);
+                                }
+                                result
+                            },
+                        );
                         if let Some(error) = transport_error {
                             session.handle = None;
                             quarantine_after_exchange(&mut retired_usb, &target.usb_token, error);
@@ -435,7 +448,7 @@ fn run(control: &ReadTargets, shared: &Mutex<Published>, gates: Gates, data_dir:
                         if result.is_err() {
                             session.memory.invalidate();
                         }
-                        session.memory.snapshot(status, a50_memory::writable(gates))
+                        session.memory.snapshot(status, gates)
                     },
                 );
             let mut guard = state.lock().unwrap();

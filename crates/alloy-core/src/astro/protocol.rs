@@ -3,6 +3,7 @@
 use super::equalizer::memory::{EqReply, EqReport};
 use super::{HeadsetState, NativeNoiseGate, NativePercent, NoiseGate};
 use crate::operations::OperationError;
+use std::time::Duration;
 
 pub const REPORT_SIZE: usize = 64;
 const REPORT_ID: u8 = 2;
@@ -24,6 +25,10 @@ pub enum Request {
     Sidetone,
     NoiseGate,
     AlertVolume(Bank),
+    /// HID sliders 0–4: Stream mic, chat, game, aux and the microphone gain.
+    Slider(u8),
+    DefaultBalance(Bank),
+    MicEq(Bank),
     Equalizer(EqReport),
     SetSidetone(u8),
     SetNoiseGate(NoiseGate),
@@ -46,11 +51,34 @@ pub enum Reply {
         bank: Bank,
         percent: u8,
     },
+    Slider {
+        index: u8,
+        value: NativePercent,
+    },
+    DefaultBalance {
+        bank: Bank,
+        value: u8,
+    },
+    MicEq {
+        bank: Bank,
+        value: u8,
+    },
     /// An echo acknowledges the request. A separate GET confirms the actual value.
     Echo,
 }
 
+/// Persisting the configuration takes about two seconds on the validated firmware.
+pub const SAVE_TIMEOUT: Duration = Duration::from_millis(3500);
+
 impl Request {
+    /// Each transmission has its own bound. Only SAVE_VALUES needs a longer one.
+    pub fn timeout(self) -> Duration {
+        match self {
+            Self::Equalizer(EqReport::Save) => SAVE_TIMEOUT,
+            _ => super::transport::READ_TIMEOUT,
+        }
+    }
+
     pub fn modifies(self) -> bool {
         if let Self::Equalizer(report) = self {
             return report.modifies();
@@ -77,6 +105,9 @@ impl Request {
             Self::Sidetone => (0x68, 1, [5, 0]),
             Self::NoiseGate => (0x6a, 0, [0, 0]),
             Self::AlertVolume(bank) => (0x7a, 1, [u8::from(bank == Bank::Saved), 0]),
+            Self::Slider(index) if index <= 4 => (0x68, 1, [index, 0]),
+            Self::DefaultBalance(bank) => (0x77, 1, [u8::from(bank == Bank::Saved), 0]),
+            Self::MicEq(bank) => (0x7b, 1, [u8::from(bank == Bank::Saved), 0]),
             Self::SetSidetone(value) if value <= 100 => (0x62, 2, [5, value]),
             Self::SetNoiseGate(value) => (0x64, 1, [value.wire(), 0]),
             Self::SetAlerts(value) if value <= 100 => (0x76, 1, [value, 0]),
@@ -134,6 +165,22 @@ impl Request {
                 bank,
                 percent: percent(byte)?,
             },
+            Self::Slider(index)
+                if let [0x68, echoed, active, saved, ..] = body
+                    && *echoed == index =>
+            {
+                Reply::Slider {
+                    index,
+                    value: NativePercent {
+                        active: percent(*active)?,
+                        saved: percent(*saved)?,
+                    },
+                }
+            }
+            Self::DefaultBalance(bank) if body.len() == 1 => {
+                Reply::DefaultBalance { bank, value: byte }
+            }
+            Self::MicEq(bank) if body.len() == 1 && byte <= 2 => Reply::MicEq { bank, value: byte },
             Self::SetSidetone(value) if value <= 100 && body.starts_with(&[0x62, 5]) => Reply::Echo,
             Self::SetNoiseGate(mode) if byte == mode.wire() => Reply::Echo,
             Self::SetAlerts(value) if value <= 100 && byte == 0x76 => Reply::Echo,
@@ -212,6 +259,53 @@ mod tests {
             Request::SetNoiseGate(NoiseGate::Home).decode(&response(&[0x64])),
             Err(OperationError::Malformed)
         );
+    }
+
+    #[test]
+    fn known_native_banks_and_save_timeout_follow_the_bench_layouts() {
+        assert_eq!(&Request::Slider(4).encode().unwrap()[..4], &[2, 0x68, 1, 4]);
+        assert_eq!(Request::Slider(5).encode(), Err(OperationError::Invalid));
+        assert_eq!(
+            &Request::DefaultBalance(Bank::Saved).encode().unwrap()[..4],
+            &[2, 0x77, 1, 1]
+        );
+        assert_eq!(
+            &Request::MicEq(Bank::Active).encode().unwrap()[..4],
+            &[2, 0x7b, 1, 0]
+        );
+        assert_eq!(
+            Request::Slider(2).decode(&response(&[0x68, 2, 64, 63])),
+            Ok(Reply::Slider {
+                index: 2,
+                value: NativePercent {
+                    active: 64,
+                    saved: 63
+                }
+            })
+        );
+        for (request, body) in [
+            (Request::Slider(2), vec![0x68, 3, 64, 64]),
+            (Request::Slider(2), vec![0x68, 2, 101, 64]),
+            (Request::MicEq(Bank::Saved), vec![3]),
+            (Request::DefaultBalance(Bank::Saved), vec![126, 0]),
+        ] {
+            assert_eq!(
+                request.decode(&response(&body)),
+                Err(OperationError::Malformed)
+            );
+        }
+        assert_eq!(
+            Request::DefaultBalance(Bank::Active).decode(&response(&[126])),
+            Ok(Reply::DefaultBalance {
+                bank: Bank::Active,
+                value: 126
+            })
+        );
+        assert_eq!(
+            Request::Equalizer(EqReport::Save).timeout(),
+            Duration::from_millis(3500)
+        );
+        assert_eq!(Request::Status.timeout(), Duration::from_millis(1200));
     }
 
     #[test]

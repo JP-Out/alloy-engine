@@ -6,7 +6,9 @@ import type {
   EqMemoryIntent,
   EqMemorySnapshot,
   EqPhysicalIntent,
+  EqSlotBanks,
   EqSlotValues,
+  SaveBlock,
 } from "../../../lib/contracts";
 import { errorText, useText, type Text } from "../../../lib/i18n";
 import { SettingsDialog } from "../../settings/controls";
@@ -23,6 +25,35 @@ type Pending = {
 };
 
 const physicalName = /^[ -~]{0,11}$/;
+
+const saveBlockText: Record<SaveBlock, Text> = {
+  unstable_read:
+    "A memória mudou entre as leituras. Nada foi gravado. Leia a memória novamente.",
+  native_pending:
+    "Há ajustes nativos com valor ativo diferente do gravado. Nada foi gravado.",
+  invalid_target: "Escolha um slot fora de uso. Nada foi gravado.",
+  pending_outside_target:
+    "Outro slot tem alterações pendentes. Nada foi gravado.",
+  protected_name:
+    "O nome deste slot tem dados adicionais protegidos. Nada foi gravado.",
+  nothing_to_save: "Este slot não tem alterações pendentes.",
+};
+
+const saveRisks: Text[] = [
+  "SAVE_VALUES grava toda a configuração ativa do headset, não apenas este slot.",
+  "Antes do envio, o Alloy confere os seis bancos do EQ e dez ajustes nativos e bloqueia outras alterações pendentes.",
+  "Brilho, desligamento automático, Dolby e outros campos sem leitura podem ser afetados, e o Alloy não consegue restaurá-los.",
+  "Validado somente no A50 Gen 4 PC/Xbox com base 40372.43 e fone 39964.43, em modo PC.",
+  "O comando é enviado uma única vez. Em caso de falha, a gravação não é repetida.",
+];
+
+function pendingChanges(banks: EqSlotBanks | undefined) {
+  return (
+    banks !== undefined &&
+    (banks.active.name !== banks.saved.name ||
+      !sameBands(banks.active.bands, banks.saved.bands))
+  );
+}
 
 export function SlotMemory({
   device,
@@ -54,6 +85,8 @@ export function SlotMemory({
   const intent = pending?.intent;
   const observing = useRef<Promise<void> | null>(null);
   const [confirmed, setConfirmed] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [acknowledged, setAcknowledged] = useState(false);
   const [error, setError] = useState<Text | null>(null);
   const memory = demo ? state?.memory : lastConfirmed?.snapshot.memory;
   const prefix = `slot:${device?.id}:${device?.generation}:${device?.hidGeneration}:`;
@@ -75,6 +108,9 @@ export function SlotMemory({
   const canEditTarget = canChange && memory?.activeSlot !== destination;
   const canRename =
     canEditTarget && state?.renameableSlots.includes(destination);
+  const canSave = demo
+    ? Boolean(memory)
+    : canEditTarget && Boolean(state?.savable) && pendingChanges(target);
 
   function accept(next: EqMemorySnapshot, manual: boolean) {
     setState(next);
@@ -113,6 +149,7 @@ export function SlotMemory({
   }, [monitor, busy, pending]);
 
   function prepare(intent: Pending["intent"]) {
+    setAcknowledged(false);
     if (state?.revision != null)
       setPending({ revision: state.revision, intent });
   }
@@ -121,6 +158,7 @@ export function SlotMemory({
     if (!device || busy || !active) return;
     setBusy(true);
     setConfirmed(false);
+    setSaved(false);
     setError(null);
     try {
       await observing.current;
@@ -138,6 +176,7 @@ export function SlotMemory({
     const { revision, intent } = pending;
     setBusy(true);
     setConfirmed(false);
+    setSaved(false);
     setError(null);
     try {
       await observing.current;
@@ -148,20 +187,18 @@ export function SlotMemory({
           intent.kind === "restore"
         )
           return;
-        accept(
-          await simulateEqMemory(
-            device.id,
-            device.generation,
-            revision,
-            intent,
-          ),
-          true,
+        const next = await simulateEqMemory(
+          device.id,
+          device.generation,
+          revision,
+          intent,
         );
+        accept(next, true);
+        setSaved(intent.kind === "save" && next.saveBlock == null);
       } else {
         if (
           device.hidGeneration == null ||
           intent.kind === "apply" ||
-          intent.kind === "save" ||
           intent.kind === "power_cycle"
         )
           return;
@@ -173,7 +210,9 @@ export function SlotMemory({
           intent,
         );
         accept(next, true);
-        setConfirmed(next.availability === "available");
+        const available = next.availability === "available";
+        if (intent.kind === "save") setSaved(available && !next.saveBlock);
+        else setConfirmed(available);
       }
     } catch (reason) {
       setError(errorText(reason));
@@ -191,7 +230,7 @@ export function SlotMemory({
       apply_bands: "Aplicar bandas temporariamente",
       rename: "Renomear slot temporariamente",
       restore: "Restaurar alterações do Alloy",
-      save: "Simular gravação",
+      save: demo ? "Simular gravação" : "Gravar no headset",
       power_cycle: "Simular ciclo de energia",
     }[intent.kind] as Text | undefined);
 
@@ -213,9 +252,13 @@ export function SlotMemory({
           </Button>
           <Button
             type="button"
-            disabled={!demo || !memory || busy}
+            disabled={busy || !canSave}
             title={
-              demo ? undefined : t("Gravação física indisponível nesta etapa.")
+              demo || state?.savable
+                ? undefined
+                : t(
+                    "Gravação desabilitada nesta execução ou firmware não validado.",
+                  )
             }
             onClick={() => prepare({ kind: "save", slot: destination })}
           >
@@ -266,11 +309,9 @@ export function SlotMemory({
                     : t("Sem nome")
                   : t("Não disponível")}
               </span>
-              {banks &&
-                (banks.active.name !== banks.saved.name ||
-                  !sameBands(banks.active.bands, banks.saved.bands)) && (
-                  <small>{t("Alterações voláteis")}</small>
-                )}
+              {pendingChanges(banks) && (
+                <small>{t("Alterações voláteis")}</small>
+              )}
               {isActive && (
                 <span
                   className="eq-active-slot"
@@ -327,12 +368,31 @@ export function SlotMemory({
       {confirmed && state?.availability === "available" && (
         <p role="status">{t("Alteração confirmada por releitura.")}</p>
       )}
+      {saved && (
+        <p role="status">
+          {t(
+            demo
+              ? "Gravação simulada. Nenhum comando foi enviado ao headset."
+              : "Gravação confirmada por releitura. Para confirmar a persistência, desligue o headset, reconecte a base e leia a memória.",
+          )}
+        </p>
+      )}
+      {state?.saveBlock && (
+        <p role="status">{t(saveBlockText[state.saveBlock])}</p>
+      )}
       {error && (
         <p role="alert" className="text-error">
           {t(error)}
         </p>
       )}
-      {state?.recovery?.interrupted && (
+      {state?.recovery?.persistent && (
+        <p role="alert" className="text-error">
+          {t(
+            "A gravação não foi confirmada e o resultado no headset é indeterminado. O Alloy não repete o envio. Reconecte a base e inspecione a memória antes de qualquer nova alteração.",
+          )}
+        </p>
+      )}
+      {state?.recovery?.interrupted && !state.recovery.persistent && (
         <p role="alert" className="text-error">
           {t("Operação interrompida. Escritas confirmadas")}{" "}
           {state.recovery.confirmedWrites}.{" "}
@@ -497,11 +557,23 @@ export function SlotMemory({
             </label>
           )}
           {intent.kind === "save" && (
-            <p>
-              {t(
-                "A gravação é bloqueada quando há outras alterações pendentes.",
-              )}
-            </p>
+            <>
+              <ul className="eq-save-risks">
+                {saveRisks.map((risk) => (
+                  <li key={risk}>{t(risk)}</li>
+                ))}
+              </ul>
+              <label className="eq-save-consent">
+                <input
+                  type="checkbox"
+                  checked={acknowledged}
+                  onChange={(event) => setAcknowledged(event.target.checked)}
+                />
+                {t(
+                  "Entendo a abrangência global e aceito os riscos residuais.",
+                )}
+              </label>
+            </>
           )}
           <div className="settings-dialog-actions">
             <Button
@@ -515,6 +587,7 @@ export function SlotMemory({
               type="button"
               disabled={
                 busy ||
+                (intent.kind === "save" && !acknowledged) ||
                 (intent.kind === "apply" &&
                   !physicalName.test(intent.values.name)) ||
                 (intent.kind === "rename" &&

@@ -1,9 +1,11 @@
-//! Offline comparison of the known fields for a future single-gain persistence trial.
+//! Known-field comparisons around SAVE_VALUES. No transport access.
 
 use super::{EqBands, memory::EqMemory};
 use crate::astro::{NativeNoiseGate, NativePercent};
+use serde::Serialize;
+use ts_rs::TS;
 
-#[derive(Debug, PartialEq, Eq, serde::Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct KnownNativeBanks {
     /// HID sliders 0–3, in mic/chat/game/aux order, followed by slider 4 (mic gain).
@@ -40,7 +42,7 @@ pub fn check_native_baseline([first, second]: [&KnownNativeBanks; 2]) -> KnownSc
     }
 }
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SaveObservation {
     pub eq: EqMemory,
     pub native: Option<KnownNativeBanks>,
@@ -140,6 +142,42 @@ mod tests {
         }
     }
 
+    fn pending_gain(observation: &mut SaveObservation, slot: usize, delta: i8) {
+        let mut bands = *observation.eq.slots[slot].active.bands.as_array();
+        bands[2].gain_db += delta;
+        observation.eq.slots[slot].active.bands = EqBands::try_from(bands).unwrap();
+    }
+
+    #[test]
+    fn save_check_allows_only_the_pending_inactive_destination() {
+        use SaveBlock::*;
+        let clean = clean();
+        assert_eq!(check_save([&clean, &clean], 1), Err(NothingToSave));
+        assert_eq!(check_save([&clean, &clean], 2), Err(InvalidTarget));
+        assert_eq!(check_save([&clean, &clean], 4), Err(InvalidTarget));
+
+        let mut candidate = clean.clone();
+        pending_gain(&mut candidate, 0, 1);
+        let expected = check_save([&candidate, &candidate], 1).unwrap();
+        assert_eq!(expected.slots[0].saved, candidate.eq.slots[0].active);
+        assert_eq!(expected.slots[1..], candidate.eq.slots[1..]);
+        assert_eq!(check_save([&clean, &candidate], 1), Err(UnstableRead));
+        assert_eq!(
+            check_save([&candidate, &candidate], 3),
+            Err(PendingOutsideTarget)
+        );
+
+        let mut native = candidate.clone();
+        native.native.as_mut().unwrap().default_balance[0] = 120;
+        assert_eq!(check_save([&native, &native], 1), Err(NativePending));
+        native.native = None;
+        assert_eq!(check_save([&native, &native], 1), Err(NativePending));
+
+        let mut renamed = candidate.clone();
+        renamed.eq.slots[0].active.name = "ALLOY".into();
+        assert!(check_save([&renamed, &renamed], 1).is_ok());
+    }
+
     #[test]
     fn only_the_approved_volatile_gain_matches_and_scope_stays_blocked() {
         use KnownScopeCheck::*;
@@ -168,4 +206,87 @@ mod tests {
         baseline.native = None;
         assert_eq!(compare(&baseline, &candidate), IncompleteNativeRead);
     }
+}
+
+/// Firmware pair exercised by the Gate 6B.2 persistence trial (A50 Gen 4 PC/Xbox).
+/// Any other combination keeps SAVE_VALUES disabled.
+pub const VALIDATED_BASE_FIRMWARE: (u32, u8) = (40372, 43);
+pub const VALIDATED_HEADSET_FIRMWARE: (u32, u8) = (39964, 43);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum SaveBlock {
+    /// The two reads before the save were not identical.
+    UnstableRead,
+    /// A known native pair is pending, out of range or unread.
+    NativePending,
+    /// The destination is missing or currently in use.
+    InvalidTarget,
+    /// Another slot holds active values that the global save would persist.
+    PendingOutsideTarget,
+    /// Opaque name bytes differ between banks, or a protected name would change.
+    ProtectedName,
+    /// The destination already matches its saved bank.
+    NothingToSave,
+}
+
+/// Clean native banks for the explicitly simulated inventory only.
+pub fn simulated_native() -> KnownNativeBanks {
+    let pair = NativePercent {
+        active: 50,
+        saved: 50,
+    };
+    KnownNativeBanks {
+        sliders: [pair; 5],
+        sidetone: pair,
+        alerts: pair,
+        noise_gate: NativeNoiseGate {
+            active: crate::astro::NoiseGate::Home,
+            saved: crate::astro::NoiseGate::Home,
+        },
+        mic_eq: [2, 2],
+        default_balance: [126, 126],
+    }
+}
+
+/// Decide whether a single SAVE_VALUES may persist only `slot`. Both complete
+/// observations must be identical. Returns the memory expected after the save:
+/// the destination's saved bank equals its active bank and nothing else changes.
+pub fn check_save([first, second]: [&SaveObservation; 2], slot: u8) -> Result<EqMemory, SaveBlock> {
+    use SaveBlock::*;
+    if first != second {
+        return Err(UnstableRead);
+    }
+    if !first
+        .native
+        .as_ref()
+        .is_some_and(KnownNativeBanks::valid_and_clean)
+    {
+        return Err(NativePending);
+    }
+    let memory = &first.eq;
+    if !(1..=3).contains(&slot) || slot == memory.active_slot {
+        return Err(InvalidTarget);
+    }
+    let index = usize::from(slot - 1);
+    if memory
+        .slots
+        .iter()
+        .enumerate()
+        .any(|(other, banks)| other != index && !banks.active_matches_saved())
+    {
+        return Err(PendingOutsideTarget);
+    }
+    let target = &memory.slots[index];
+    if !target.opaque_names_match()
+        || (target.active.name != target.saved.name && !target.can_rename())
+    {
+        return Err(ProtectedName);
+    }
+    if target.active_matches_saved() {
+        return Err(NothingToSave);
+    }
+    let mut expected = memory.clone();
+    expected.slots[index].saved = target.active.clone();
+    Ok(expected)
 }

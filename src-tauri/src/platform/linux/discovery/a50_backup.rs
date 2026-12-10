@@ -9,7 +9,7 @@ use std::{
 };
 
 use alloy_core::astro::{
-    equalizer::memory::EqMemory,
+    equalizer::{memory::EqMemory, save_preflight::KnownNativeBanks},
     protocol::Bank,
     transport::{Context, NativeState},
 };
@@ -48,6 +48,13 @@ struct Record<'a> {
     known_native: &'a [NativeState; 3],
 }
 
+fn now_ms() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis() as u64
+}
+
 pub(super) fn save(
     data_dir: &Path,
     context: &Context,
@@ -56,6 +63,144 @@ pub(super) fn save(
     before_write: &EqMemory,
     known_native: &[NativeState; 3],
 ) -> io::Result<()> {
+    write(
+        data_dir,
+        &Record {
+            version: 1,
+            created_at_ms: now_ms(),
+            device: &context.device,
+            usb_generation: context.usb_generation,
+            hid_generation: context.hid_generation,
+            revision,
+            original: original.into(),
+            before_write: before_write.into(),
+            known_native,
+        },
+    )
+    .map(drop)
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Observation<'a> {
+    eq: Snapshot<'a>,
+    native: &'a KnownNativeBanks,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase", tag = "state")]
+enum SaveState<'a> {
+    /// Written and synced before SAVE_VALUES leaves the process.
+    Pending {
+        before: Observation<'a>,
+        expected_after: Snapshot<'a>,
+    },
+    Confirmed {
+        intent: &'a str,
+        observed: Observation<'a>,
+    },
+    /// The device may or may not have persisted the configuration.
+    Indeterminate {
+        intent: &'a str,
+        cause: &'a str,
+        observed: Option<Observation<'a>>,
+    },
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct SaveRecord<'a> {
+    version: u8,
+    operation: &'static str,
+    created_at_ms: u64,
+    device: &'a alloy_core::DeviceId,
+    usb_generation: u32,
+    hid_generation: u32,
+    revision: u32,
+    slot: u8,
+    firmware: [(u32, u8); 2],
+    #[serde(flatten)]
+    state: SaveState<'a>,
+}
+
+pub(super) struct SaveIntent<'a> {
+    pub context: &'a Context,
+    pub revision: u32,
+    pub slot: u8,
+    pub firmware: [(u32, u8); 2],
+}
+
+pub(super) enum SaveOutcome<'a> {
+    Confirmed(&'a EqMemory, &'a KnownNativeBanks),
+    Indeterminate(&'a str, Option<(&'a EqMemory, &'a KnownNativeBanks)>),
+}
+
+impl SaveIntent<'_> {
+    fn record<'a>(&'a self, state: SaveState<'a>) -> SaveRecord<'a> {
+        SaveRecord {
+            version: 2,
+            operation: "save_values",
+            created_at_ms: now_ms(),
+            device: &self.context.device,
+            usb_generation: self.context.usb_generation,
+            hid_generation: self.context.hid_generation,
+            revision: self.revision,
+            slot: self.slot,
+            firmware: self.firmware,
+            state,
+        }
+    }
+
+    /// Returns the record name that later outcome records refer to.
+    pub(super) fn pending(
+        &self,
+        data_dir: &Path,
+        before: (&EqMemory, &KnownNativeBanks),
+        expected_after: &EqMemory,
+    ) -> io::Result<String> {
+        write(
+            data_dir,
+            &self.record(SaveState::Pending {
+                before: Observation {
+                    eq: before.0.into(),
+                    native: before.1,
+                },
+                expected_after: expected_after.into(),
+            }),
+        )
+    }
+
+    pub(super) fn outcome(
+        &self,
+        data_dir: &Path,
+        intent: &str,
+        outcome: SaveOutcome<'_>,
+    ) -> io::Result<String> {
+        fn observation<'a>((eq, native): (&'a EqMemory, &'a KnownNativeBanks)) -> Observation<'a> {
+            Observation {
+                eq: eq.into(),
+                native,
+            }
+        }
+        write(
+            data_dir,
+            &self.record(match outcome {
+                SaveOutcome::Confirmed(eq, native) => SaveState::Confirmed {
+                    intent,
+                    observed: observation((eq, native)),
+                },
+                SaveOutcome::Indeterminate(cause, observed) => SaveState::Indeterminate {
+                    intent,
+                    cause,
+                    observed: observed.map(observation),
+                },
+            }),
+        )
+    }
+}
+
+/// Publish one new synced record without replacing any earlier one.
+fn write(data_dir: &Path, record: &impl Serialize) -> io::Result<String> {
     fs::create_dir_all(data_dir)?;
     let directory = data_dir.join("astro-eq-recovery");
     match DirBuilder::new().mode(0o700).create(&directory) {
@@ -72,26 +217,14 @@ pub(super) fn save(
     }
     File::open(data_dir)?.sync_all()?;
 
-    let record = Record {
-        version: 1,
-        created_at_ms: SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap_or_default()
-            .as_millis() as u64,
-        device: &context.device,
-        usb_generation: context.usb_generation,
-        hid_generation: context.hid_generation,
-        revision,
-        original: original.into(),
-        before_write: before_write.into(),
-        known_native,
-    };
     let mut temporary = tempfile::NamedTempFile::new_in(&directory)?;
-    serde_json::to_writer(temporary.as_file_mut(), &record)?;
+    serde_json::to_writer(temporary.as_file_mut(), record)?;
     temporary.write_all(b"\n")?;
     temporary.as_file().sync_all()?;
-    temporary.persist_noclobber(directory.join(format!("{}.json", uuid::Uuid::new_v4())))?;
-    File::open(directory)?.sync_all()
+    let name = format!("{}.json", uuid::Uuid::new_v4());
+    temporary.persist_noclobber(directory.join(&name))?;
+    File::open(directory)?.sync_all()?;
+    Ok(name)
 }
 
 #[cfg(test)]

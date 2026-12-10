@@ -43,8 +43,36 @@ const english = {
   "Alteração confirmada por releitura.": "Change confirmed by readback.",
   Rascunho: "Draft",
   "Confirmar operação simulada": "Confirm simulated operation",
-  "A gravação é bloqueada quando há outras alterações pendentes.":
-    "Saving is blocked when other changes are pending.",
+  "A memória mudou entre as leituras. Nada foi gravado. Leia a memória novamente.":
+    "Memory changed between reads. Nothing was saved. Read memory again.",
+  "Há ajustes nativos com valor ativo diferente do gravado. Nada foi gravado.":
+    "Some native settings have an active value that differs from the saved one. Nothing was saved.",
+  "Escolha um slot fora de uso. Nada foi gravado.":
+    "Choose an inactive slot. Nothing was saved.",
+  "Outro slot tem alterações pendentes. Nada foi gravado.":
+    "Another slot has pending changes. Nothing was saved.",
+  "O nome deste slot tem dados adicionais protegidos. Nada foi gravado.":
+    "This slot name has protected extra data. Nothing was saved.",
+  "Este slot não tem alterações pendentes.":
+    "This slot has no pending changes.",
+  "SAVE_VALUES grava toda a configuração ativa do headset, não apenas este slot.":
+    "SAVE_VALUES saves the headset's entire active configuration, not just this slot.",
+  "Antes do envio, o Alloy confere os seis bancos do EQ e dez ajustes nativos e bloqueia outras alterações pendentes.":
+    "Before sending, Alloy checks the six EQ banks and ten native settings and blocks other pending changes.",
+  "Brilho, desligamento automático, Dolby e outros campos sem leitura podem ser afetados, e o Alloy não consegue restaurá-los.":
+    "Brightness, auto power-off, Dolby and other unread fields may be affected, and Alloy cannot restore them.",
+  "Validado somente no A50 Gen 4 PC/Xbox com base 40372.43 e fone 39964.43, em modo PC.":
+    "Validated only on the A50 Gen 4 PC/Xbox with base 40372.43 and headset 39964.43, in PC mode.",
+  "O comando é enviado uma única vez. Em caso de falha, a gravação não é repetida.":
+    "The command is sent only once. If it fails, the save is not repeated.",
+  "Entendo a abrangência global e aceito os riscos residuais.":
+    "I understand the global scope and accept the residual risks.",
+  "Gravação simulada. Nenhum comando foi enviado ao headset.":
+    "Simulated save. No command was sent to the headset.",
+  "Gravação confirmada por releitura. Para confirmar a persistência, desligue o headset, reconecte a base e leia a memória.":
+    "Save confirmed by readback. To confirm persistence, turn off the headset, reconnect the base and read memory.",
+  "A gravação não foi confirmada e o resultado no headset é indeterminado. O Alloy não repete o envio. Reconecte a base e inspecione a memória antes de qualquer nova alteração.":
+    "The save was not confirmed and its result on the headset is unknown. Alloy does not resend it. Reconnect the base and inspect memory before making any other change.",
   "Selecionar arquivo": "Select file",
   "Criar preset": "Create preset",
   "Preset do ASTRO (.astroeq)": "ASTRO preset (.astroeq)",
@@ -89,8 +117,8 @@ const english = {
   "Meus presets": "My presets",
   "Memória do headset": "Headset memory",
   Simulação: "Simulation",
-  "Gravação física indisponível nesta etapa.":
-    "Writing to the headset is unavailable at this stage.",
+  "Gravação desabilitada nesta execução ou firmware não validado.":
+    "Saving is disabled for this session or the firmware is not validated.",
   "Gravar no headset": "Write to headset",
   "Slot ativo simulado": "Simulated active slot",
   "Nome do preset": "Preset name",

@@ -624,6 +624,32 @@
   gap: 6px;
 }
 
+.eq-save-risks {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-inline-start: 20px;
+  list-style: disc;
+  color: var(--alloy-muted);
+  font-size: 13px;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+
+.eq-save-consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.eq-save-consent input {
+  flex: none;
+  margin-block-start: 3px;
+  accent-color: var(--alloy-accent);
+}
+
 .eq-dialog-form .eq-destructive {
   background: var(--alloy-error);
   color: var(--alloy-background);
