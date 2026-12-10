@@ -88,6 +88,12 @@
   color: var(--alloy-muted);
 }
 
+.astro-safety {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+}
+
 .astro-device {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

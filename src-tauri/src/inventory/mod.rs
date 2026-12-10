@@ -21,6 +21,9 @@ use astro::{DemoAstro, DemoScenario, HidReading, physical_snapshot};
 use std::sync::{Arc, Mutex};
 use tauri::ipc::Channel;
 
+#[cfg(target_os = "linux")]
+use platform::linux::safety::{DeviceGuard, HardwareSafety, Refusal};
+
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct AudioState {
     pub pipewire: Option<ServiceStatus>,
@@ -48,6 +51,9 @@ pub struct Inventory {
     astro_control: Mutex<Option<AudioControl>>,
     #[cfg(target_os = "linux")]
     astro_activity: Mutex<AstroActivity>,
+    /// The device lock held while the meter capture exists.
+    #[cfg(target_os = "linux")]
+    meter_guard: Mutex<Option<DeviceGuard>>,
 }
 
 pub struct Published {
@@ -69,6 +75,13 @@ pub struct Published {
     hid_readings: Vec<(Context, HidReading)>,
     demo: Option<DemoAstro>,
     astro_listener: Option<(DeviceId, u32, Channel<Option<AstroSnapshot>>)>,
+    /// Shared physical safety of a system inventory. Absent in simulation.
+    #[cfg(target_os = "linux")]
+    safety: Option<Arc<HardwareSafety>>,
+    /// Devices whose lock another Alloy Engine process holds, with its channel.
+    physical_busy: Vec<(DeviceId, u32, Option<alloy_core::safety::ReleaseChannel>)>,
+    /// USB token of each connected ASTRO, the key of its device lock.
+    astro_usb: Vec<(DeviceId, u32, String)>,
 }
 
 impl Inventory {
@@ -81,15 +94,33 @@ impl Inventory {
             .and_then(|_| std::env::var("ALLOY_ASTRO_DEMO").ok())
             .and_then(|value| DemoScenario::from_environment(&value))
             .unwrap_or_default();
-        Self::with_demo(mode, automatic, fixture, data_dir)
+        // Automated tests never resolve the real root: they inject directories.
+        #[cfg(all(target_os = "linux", not(test)))]
+        let safety = mode
+            .is_none()
+            .then(|| HardwareSafety::new(data_dir.as_deref()));
+        #[cfg(all(target_os = "linux", test))]
+        let (safety, _) = (None, data_dir);
+        #[cfg(not(target_os = "linux"))]
+        let _ = data_dir;
+        Self::with_demo(
+            mode,
+            automatic,
+            fixture,
+            #[cfg(target_os = "linux")]
+            safety,
+        )
     }
 
     fn with_demo(
         mode: Option<SimulationScenario>,
         automatic: bool,
         fixture: DemoScenario,
-        data_dir: Option<std::path::PathBuf>,
+        #[cfg(target_os = "linux")] safety: Option<Arc<HardwareSafety>>,
     ) -> Self {
+        // Simulation never reads or writes the shared safety root (D3).
+        #[cfg(target_os = "linux")]
+        let safety = safety.filter(|_| mode.is_none());
         let mut snapshot = match mode {
             Some(scenario) => simulation::snapshot(scenario),
             None => system_snapshot(DiscoveryState::Initializing),
@@ -156,22 +187,39 @@ impl Inventory {
             hid_readings: Vec::new(),
             demo,
             astro_listener: None,
+            #[cfg(target_os = "linux")]
+            safety: safety.clone(),
+            physical_busy: Vec::new(),
+            astro_usb: Vec::new(),
         }));
         #[cfg(target_os = "linux")]
         let worker = mode
             .is_none()
-            .then(|| platform::linux::discovery::Worker::start(state.clone(), automatic, data_dir))
+            .then(|| {
+                platform::linux::discovery::Worker::start(state.clone(), automatic, safety.clone())
+            })
             .flatten();
         #[cfg(not(target_os = "linux"))]
-        let _ = (automatic, data_dir);
+        let _ = automatic;
         #[cfg(target_os = "linux")]
         let astro_control = {
-            if let Some(worker) = &worker {
-                let mut published = state.lock().unwrap();
-                published.native_gates = worker.native_gates();
-                published.meter_allowed = worker.meter().is_some_and(|meter| meter.available());
-            }
             let gates = AudioGates::for_process();
+            if let Some(worker) = &worker {
+                let meter = worker.meter().is_some_and(|meter| meter.available());
+                {
+                    let mut published = state.lock().unwrap();
+                    published.native_gates = worker.native_gates();
+                    published.meter_allowed = meter;
+                }
+                // Only a process with a physical opt-in validates the root and
+                // imports the legacy records. Nothing physical is allowed before.
+                if let Some(safety) = &safety
+                    && (worker.reads_astro() || meter || gates != AudioGates::default())
+                {
+                    safety.prepare();
+                    state.lock().unwrap().astro_changed(None);
+                }
+            }
             let control = worker
                 .as_ref()
                 .and_then(|worker| worker.audio_writer())
@@ -189,6 +237,8 @@ impl Inventory {
             astro_control,
             #[cfg(target_os = "linux")]
             astro_activity: Mutex::new(AstroActivity::Hidden),
+            #[cfg(target_os = "linux")]
+            meter_guard: Mutex::new(None),
         };
         if mode.is_none() {
             #[cfg(target_os = "linux")]
@@ -357,7 +407,12 @@ impl Inventory {
             {
                 return false;
             }
-            let state = self.state.lock().unwrap();
+            let mut state = self.state.lock().unwrap();
+            // The exclusive capture needs the device lock for as long as it exists.
+            // The target is validated after the lock and the reread.
+            let Ok(guard) = state.acquire_physical(&id, generation) else {
+                return false;
+            };
             if state.snapshot.source != InventorySource::System
                 || !state
                     .astro_snapshot(&id, generation)
@@ -374,6 +429,7 @@ impl Inventory {
                 return false;
             }
             drop(state);
+            let mut held = self.meter_guard.lock().unwrap();
             self.worker
                 .lock()
                 .unwrap()
@@ -390,6 +446,9 @@ impl Inventory {
                     );
                     if started && !meter.available() {
                         self.state.lock().unwrap().meter_allowed = false;
+                    }
+                    if started {
+                        *held = guard;
                     }
                     started
                 })
@@ -412,8 +471,30 @@ impl Inventory {
         {
             meter.stop(channel_id);
         }
+        #[cfg(target_os = "linux")]
+        drop(self.meter_guard.lock().unwrap().take());
         #[cfg(not(target_os = "linux"))]
         let _ = channel_id;
+    }
+
+    /// Explicit retry: a failed preparation runs again and a device in use by
+    /// another process is tried on the next physical operation.
+    pub fn retry_physical(&self) {
+        #[cfg(target_os = "linux")]
+        {
+            let safety = self.state.lock().unwrap().safety.clone();
+            if let Some(safety) = safety {
+                safety.retry();
+            }
+            {
+                let mut state = self.state.lock().unwrap();
+                state.physical_busy.clear();
+                state.astro_changed(None);
+            }
+            if let Some(worker) = self.worker.lock().unwrap().as_ref() {
+                worker.retry_astro();
+            }
+        }
     }
 
     pub fn persistent_model(&self, id: &DeviceId) -> Option<DeviceModel> {
@@ -535,6 +616,81 @@ impl Inventory {
 }
 
 impl Published {
+    /// Marks a device as held by another process, or clears the mark.
+    pub fn set_physical_busy(
+        &mut self,
+        id: &DeviceId,
+        generation: u32,
+        owner: Option<Option<alloy_core::safety::ReleaseChannel>>,
+    ) {
+        let before = self.physical_busy.len();
+        self.physical_busy
+            .retain(|(key, usb, _)| key != id || *usb != generation);
+        let changed = match owner {
+            Some(owner) => {
+                self.physical_busy.push((id.clone(), generation, owner));
+                true
+            }
+            None => self.physical_busy.len() != before,
+        };
+        if changed {
+            self.astro_changed(None);
+        }
+    }
+
+    /// Takes the device lock for a PipeWire write or the meter. `None` without
+    /// shared safety, only in automated tests.
+    #[cfg(target_os = "linux")]
+    pub(crate) fn acquire_physical(
+        &mut self,
+        id: &DeviceId,
+        generation: u32,
+    ) -> Result<Option<DeviceGuard>, ()> {
+        let Some(safety) = self.safety.clone() else {
+            return Ok(None);
+        };
+        let token = self
+            .astro_usb
+            .iter()
+            .find(|(key, usb, _)| key == id && *usb == generation)
+            .map(|(_, _, token)| token.clone())
+            .ok_or(())?;
+        match safety.acquire(&token) {
+            Ok(guard) => {
+                self.set_physical_busy(id, generation, None);
+                Ok(Some(guard))
+            }
+            Err(Refusal::InUse(owner)) => {
+                self.set_physical_busy(id, generation, Some(owner));
+                Err(())
+            }
+            Err(_) => {
+                self.astro_changed(None);
+                Err(())
+            }
+        }
+    }
+
+    fn physical_safety(
+        &self,
+        id: &DeviceId,
+        generation: u32,
+    ) -> alloy_core::safety::PhysicalSafety {
+        use alloy_core::safety::PhysicalSafety;
+        if let Some((_, _, owner)) = self
+            .physical_busy
+            .iter()
+            .find(|(key, usb, _)| key == id && *usb == generation)
+        {
+            return PhysicalSafety::InUse { owner: *owner };
+        }
+        #[cfg(target_os = "linux")]
+        if let Some(safety) = &self.safety {
+            return safety.status();
+        }
+        PhysicalSafety::NotRequired
+    }
+
     fn searching(&mut self) {
         let devices = self.snapshot.devices.clone();
         self.replace(DiscoveryState::Searching, devices);
@@ -733,6 +889,25 @@ impl Published {
                 .find(|(key, generation, _)| *key == device.id && *generation == device.generation)
                 .map(|(_, _, port)| port.clone());
         }
+        if next.source == InventorySource::System {
+            next.physical_safety = self.physical_safety(&next.id, next.generation);
+            #[cfg(target_os = "linux")]
+            if self.safety.is_some() && !next.physical_safety.permits_physical() {
+                // No physical capability is offered before the shared root is ready.
+                for access in [
+                    &mut next.sidetone_access,
+                    &mut next.noise_gate_access,
+                    &mut next.alerts_access,
+                ] {
+                    access.can_write = false;
+                }
+                for route in &mut next.routes {
+                    route.access.can_write = false;
+                    route.mute_access.can_write = false;
+                }
+                next.meter_available = false;
+            }
+        }
         next.revision = self.astro_revision;
         next.confirmed_operation_id = self.astro_operation;
         Some(next)
@@ -770,6 +945,11 @@ impl Published {
                 }
                 Some((target.id, target.generation, port.to_owned()))
             })
+            .collect();
+        self.astro_usb = supervisor
+            .astro_sessions()
+            .into_values()
+            .map(|target| (target.id, target.generation, target.incarnation))
             .collect();
         if next != self.astro_ports {
             self.astro_ports = next;
@@ -866,6 +1046,7 @@ mod tests {
             Some(SimulationScenario::Present),
             true,
             DemoScenario::On,
+            #[cfg(target_os = "linux")]
             None,
         );
         let device = inventory.snapshot().devices.remove(0);
@@ -925,6 +1106,10 @@ mod tests {
             hid_readings: Vec::new(),
             demo: None,
             astro_listener: None,
+            #[cfg(target_os = "linux")]
+            safety: None,
+            physical_busy: Vec::new(),
+            astro_usb: Vec::new(),
         };
         let real = Inventory {
             state: Arc::new(Mutex::new(published)),
@@ -934,6 +1119,8 @@ mod tests {
             astro_control: Mutex::new(None),
             #[cfg(target_os = "linux")]
             astro_activity: Mutex::new(AstroActivity::Hidden),
+            #[cfg(target_os = "linux")]
+            meter_guard: Mutex::new(None),
         };
         assert_eq!(real.persistent_model(&id), None);
         assert_eq!(real.snapshot().devices.len(), 0);
@@ -988,6 +1175,10 @@ mod tests {
             hid_readings: Vec::new(),
             demo: None,
             astro_listener: None,
+            #[cfg(target_os = "linux")]
+            safety: None,
+            physical_busy: Vec::new(),
+            astro_usb: Vec::new(),
         };
         state.replace(DiscoveryState::Available, initial);
         let now = Instant::now();
@@ -1044,6 +1235,155 @@ mod tests {
     }
 
     #[test]
+    #[cfg(target_os = "linux")]
+    fn physical_controls_follow_the_shared_safety_state() {
+        use alloy_core::{
+            Availability, Recognition, TransportAccess,
+            astro::{HeadsetState, NativePercent, telemetry::Telemetry},
+            inventory::{Observation, Scan, Supervisor},
+            safety::{PhysicalSafety, ReleaseChannel},
+        };
+        use platform::linux::safety::test_safety;
+        use std::{collections::BTreeSet, time::Instant};
+
+        let dir = tempfile::tempdir().unwrap();
+        let stable = Arc::new(test_safety(
+            dir.path(),
+            ReleaseChannel::Stable,
+            "com.alloyengine.desktop",
+        ));
+        let dev = test_safety(
+            dir.path(),
+            ReleaseChannel::Development,
+            "com.alloyengine.desktop.dev",
+        );
+        let mut supervisor = Supervisor::new("test".into());
+        let initial = supervisor.reconcile(
+            Scan {
+                present: BTreeSet::from(["1-4".into()]),
+                observed: vec![Observation {
+                    key: "1-4".into(),
+                    incarnation: Some("1:2:3:4".into()),
+                    hid_incarnation: Some("hid".into()),
+                    model: DeviceModel::AstroA50Gen4PcXbox,
+                    recognition: Recognition::Recognized,
+                    access: TransportAccess::PermittedByMetadata,
+                }],
+            },
+            &BTreeSet::new(),
+            true,
+        );
+        let device = initial[0].clone();
+        let context = Context {
+            device: device.id.clone(),
+            usb_generation: device.generation,
+            hid_generation: device.hid_generation.unwrap(),
+        };
+        let mut state = Published {
+            snapshot: system_snapshot(DiscoveryState::Initializing),
+            listener: None,
+            audio: AudioState::default(),
+            audio_epoch: 0,
+            audio_operation: None,
+            audio_gates: AudioGates::default(),
+            native_gates: alloy_core::astro::transport::Gates {
+                sidetone: true,
+                ..Default::default()
+            },
+            balances: Vec::new(),
+            meter_allowed: false,
+            astro_revision: 1,
+            astro_operation: None,
+            astro_ports: Vec::new(),
+            hid_readings: Vec::new(),
+            demo: None,
+            astro_listener: None,
+            safety: Some(stable.clone()),
+            physical_busy: Vec::new(),
+            astro_usb: Vec::new(),
+        };
+        state.replace(DiscoveryState::Available, initial);
+        state.update_astro_ports(&supervisor);
+        let telemetry = Telemetry {
+            headset: HeadsetState::On,
+            sidetone: Some(NativePercent {
+                active: 10,
+                saved: 10,
+            }),
+            ..Telemetry::default()
+        };
+        state.publish_hid(
+            &context,
+            HidReading::from_telemetry(
+                &context,
+                &telemetry,
+                Availability::Available,
+                Instant::now(),
+            ),
+        );
+        let render =
+            |state: &Published| state.astro_snapshot(&device.id, device.generation).unwrap();
+        // Not prepared yet: no physical capability is offered.
+        assert_eq!(render(&state).physical_safety, PhysicalSafety::NotRequired);
+        assert!(!render(&state).sidetone_access.can_write);
+        assert!(
+            state
+                .acquire_physical(&device.id, device.generation)
+                .is_err()
+        );
+
+        stable.prepare();
+        assert_eq!(render(&state).physical_safety, PhysicalSafety::Ready);
+        assert!(render(&state).sidetone_access.can_write);
+
+        dev.prepare();
+        let held = dev.acquire("1:2:3:4").unwrap();
+        assert!(
+            state
+                .acquire_physical(&device.id, device.generation)
+                .is_err()
+        );
+        let busy = render(&state);
+        assert_eq!(
+            busy.physical_safety,
+            PhysicalSafety::InUse {
+                owner: Some(ReleaseChannel::Development)
+            }
+        );
+        assert!(!busy.sidetone_access.can_write);
+        drop(held);
+        assert!(
+            state
+                .acquire_physical(&device.id, device.generation)
+                .unwrap()
+                .is_some()
+        );
+        assert!(render(&state).sidetone_access.can_write);
+    }
+
+    #[test]
+    #[cfg(target_os = "linux")]
+    fn simulation_never_touches_the_shared_root() {
+        use alloy_core::safety::{PhysicalSafety, ReleaseChannel};
+        let dir = tempfile::tempdir().unwrap();
+        let safety = Arc::new(platform::linux::safety::test_safety(
+            dir.path(),
+            ReleaseChannel::Development,
+            "com.alloyengine.desktop.dev",
+        ));
+        let demo = Inventory::with_demo(
+            Some(SimulationScenario::Present),
+            true,
+            DemoScenario::On,
+            Some(safety.clone()),
+        );
+        assert!(demo.state.lock().unwrap().safety.is_none());
+        assert_eq!(safety.status(), PhysicalSafety::NotRequired);
+        assert!(!dir.path().join("home/.local").exists());
+        assert!(!dir.path().join("run/alloy-engine").exists());
+    }
+
+    #[test]
     fn publication_drops_stale_audio_during_and_after_an_unverified_transition() {
         use alloy_core::{
             AudioRole, ConnectionState, Recognition, TransportAccess,
@@ -1094,6 +1434,10 @@ mod tests {
             hid_readings: Vec::new(),
             demo: None,
             astro_listener: None,
+            #[cfg(target_os = "linux")]
+            safety: None,
+            physical_busy: Vec::new(),
+            astro_usb: Vec::new(),
         };
         published.replace(DiscoveryState::Available, devices);
         let inventory = Inventory {
@@ -1104,6 +1448,8 @@ mod tests {
             astro_control: Mutex::new(None),
             #[cfg(target_os = "linux")]
             astro_activity: Mutex::new(AstroActivity::Hidden),
+            #[cfg(target_os = "linux")]
+            meter_guard: Mutex::new(None),
         };
         assert_eq!(inventory.audio().endpoints, vec![endpoint.clone()]);
 

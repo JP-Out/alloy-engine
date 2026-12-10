@@ -1,5 +1,6 @@
 //! Only the fingerprinted A50 configuration interface can be opened here.
 
+use crate::platform::linux::safety::DeviceGuard;
 use std::{
     fs::{self, File, Metadata},
     io::{self, Read, Write},
@@ -160,6 +161,8 @@ pub(super) struct HidRaw {
     handle: Option<File>,
     authorized: Box<dyn Fn(Option<Request>) -> bool + Send>,
     gates: Gates,
+    /// The shared device lock, held for the whole session and released with it.
+    _guard: Option<DeviceGuard>,
 }
 
 impl HidRaw {
@@ -169,6 +172,7 @@ impl HidRaw {
         hid_token: &str,
         context: Context,
         gates: Gates,
+        guard: Option<DeviceGuard>,
         authorized: impl Fn(Option<Request>) -> bool + Send + 'static,
     ) -> Result<Self, OperationError> {
         if !gates.read || !authorized(None) || rustix::process::geteuid().as_raw() == 0 {
@@ -199,6 +203,7 @@ impl HidRaw {
             handle: Some(file),
             authorized: Box::new(authorized),
             gates,
+            _guard: guard,
         })
     }
 }
@@ -331,6 +336,7 @@ mod tests {
                 hid_generation: 1,
             },
             Gates::READ_ONLY,
+            None,
             |_| false,
         );
         assert_eq!(result.err(), Some(OperationError::NotAuthorized));

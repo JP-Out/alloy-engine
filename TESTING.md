@@ -693,7 +693,7 @@ Os critérios de aptidão de uma Stable estão em [RELEASE_POLICY.md](RELEASE_PO
 
 Verificações específicas dos canais, preparadas sem hardware:
 
-- **Raiz de segurança.** A raiz não muda com `XDG_STATE_HOME`, `XDG_DATA_HOME` ou `HOME` alterados. Dono diferente, bits de grupo ou outros, link simbólico em qualquer componente, diretório pessoal ausente, erro de E/S e disco cheio recusam as operações físicas e publicam `recordFailure`, sem tentativa em laço e sem alternativa para outro diretório.
+- **Raiz de segurança.** A raiz não muda com `XDG_STATE_HOME`, `XDG_DATA_HOME` ou `HOME` alterados. Dono diferente, bits de grupo ou outros, link simbólico em qualquer componente, diretório pessoal ausente, erro de E/S e disco cheio recusam as operações físicas e publicam `physicalSafety` com motivo tipado, sem tentativa em laço e sem alternativa para outro diretório.
 - **Segurança compartilhada.** Com transporte falso, a quarentena criada por um canal bloqueia escritas no outro, um `pending` sem desfecho bloqueia a gravação nos dois e uma fonte ilegível coloca tudo em quarentena. Repetir com os diretórios legados. A importação copia e compara byte a byte, não sobrescreve conflitos, deixa os originais intactos e bloqueia as operações físicas em falha.
 - **Transição.** Nenhuma capacidade física fica disponível antes da importação concluída e do marcador sincronizado. Um registro gravado no legado depois da importação, simulando um binário antigo, é importado e respeitado antes da próxima autorização. Uma quarentena criada pelo binário novo aparece no legado espelhado, e falha no espelhamento recusa a operação.
 - **Coordenação.** A segunda instância recebe dispositivo em uso para sessão HID, memória do EQ, escritas PipeWire e medidor, com o canal da dona na mensagem. Bloqueio ou `pending` criado entre a verificação inicial e a aquisição da trava é encontrado na releitura e impede a autorização. O arquivo da trava não é apagado nem substituído em nenhum caminho, e o arquivo informativo da dona não interfere na posse. Depois de encerramento forçado, a trava é liberada e os bloqueios persistentes continuam valendo. `XDG_RUNTIME_DIR` alterado não separa as travas. Diretório de execução ausente ou inseguro recusa as operações físicas.
@@ -702,5 +702,30 @@ Verificações específicas dos canais, preparadas sem hardware:
 - **Capacidades e simulação.** A Stable instalada ignora variáveis de validação, bancada e simulação de dispositivos e não habilita capacidade fora do perfil da release. A prévia RGB e a curva do EQ aparecem identificadas como calculadas e não abrem transporte. Revogar o consentimento fecha a capacidade sem alterar o estado físico.
 - **Dados entre versões.** Backup antes da migração, recusa da migração quando o backup falha, banco mais novo preservado com aviso, registro físico desconhecido tratado como quarentena e retorno declarado no changelog exercitado com perfil descartável.
 - **Pacote.** Gerado do checkout da tag, sem credenciais e com o conteúdo conferido. Instalação, atualização, reinstalação e remoção pelo pacman. Dados pessoais e raiz de segurança preservados depois da remoção. Abertura pelo Rofi, classe de janela esperada no Hyprland, bandeja no Waybar e encerramento correto.
+
+### Segurança física compartilhada · 06.6.2
+
+Regressões automatizadas, sem hardware e sem registros pessoais, com diretório pessoal, diretório de execução e diretórios legados temporários injetados em `test_safety`. Processos filhos reais exercitam o ambiente alterado e o encerramento forçado.
+
+| Critério | Regressão |
+| --- | --- |
+| Quarentena de um canal bloqueia o outro | `safety::a_quarantine_of_one_channel_blocks_the_other` |
+| `pending` de um canal bloqueia a gravação no outro | `safety::a_pending_save_of_one_channel_blocks_saving_in_the_other`, `a50_read::writes_stay_closed_before_the_root_is_ready_and_with_a_pending_save` |
+| `HOME` e `XDG_*` alterados não mudam a raiz nem o diretório das travas | `safety::home_and_xdg_variables_never_change_the_root` (processo filho com `HOME`, `XDG_STATE_HOME`, `XDG_DATA_HOME` e `XDG_RUNTIME_DIR` desviados) |
+| Dono, permissão e links simbólicos recusados | `safety::wrong_owner_permissions_and_links_are_refused` |
+| Falhas de E/S fecham as operações físicas e chegam à interface | `safety::storage_failures_close_physical_operations_until_an_explicit_retry`, `inventory::physical_controls_follow_the_shared_safety_state`, `memory.test.mjs` |
+| Segunda instância recebe dispositivo em uso | `safety::a_second_instance_gets_the_device_in_use`, `inventory::physical_controls_follow_the_shared_safety_state` |
+| Trava liberada após encerramento forçado | `safety::the_lock_is_released_after_a_forced_termination` (processo filho encerrado com `SIGKILL`) |
+| Conflito de importação coloca tudo em quarentena sem sobrescrever | `safety::an_import_conflict_quarantines_everything_without_overwriting` |
+| Nenhuma capacidade física antes da importação | `safety::no_physical_capability_is_released_before_the_import`, `inventory::physical_controls_follow_the_shared_safety_state` |
+| Registro legado gravado depois da importação encontrado após a trava | `safety::a_legacy_record_written_after_the_import_is_found_after_the_lock` |
+| A trava nunca é apagada nem substituída | `safety::the_lock_file_is_never_removed_or_replaced` |
+| Simulação não toca a raiz | `inventory::simulation_never_touches_the_shared_root` |
+| Espelhamento legado e falha no espelho | `a50_read::shared_blocks_are_mirrored_for_old_binaries_and_lifted_from_both` |
+| Regressões das Etapas 05.1 e 06 | Suíte completa sem alteração de asserções, exceto o novo parâmetro de estado em `UsbBlocks::report` |
+
+Resultado em 10/12/2026: `cargo test --locked --workspace` com 59 testes no núcleo e 113 no shell (14 ignorados de bancada), `npm test` com 30 testes, além de `cargo fmt`, `cargo clippy -D warnings`, `contracts:check`, `lint`, `typecheck` e `format:check` sem apontamentos.
+
+Pendências: o aviso de segurança da interface não foi validado no WebKitGTK real, porque os estados só aparecem em processo com opt-in físico, que exige autorização. A exclusão entre duas instâncias com o headset real continua no I6. Nenhum registro pessoal foi importado e nenhuma operação física foi executada.
 
 O ensaio de exclusão entre duas instâncias com o headset real e o gate da regra udev exigem autorização própria e seguem os [gates por capacidade física](#gates-por-capacidade-física).

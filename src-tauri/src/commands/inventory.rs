@@ -127,6 +127,12 @@ pub fn stop_astro_meter(inventory: State<'_, Inventory>, channel_id: u32) {
     inventory.stop_astro_meter(Some(channel_id));
 }
 
+/// Explicit user action after a refusal of the shared physical safety.
+#[tauri::command]
+pub fn retry_astro_hardware(inventory: State<'_, Inventory>) {
+    inventory.retry_physical();
+}
+
 #[tauri::command]
 pub async fn apply_astro(
     app: AppHandle,

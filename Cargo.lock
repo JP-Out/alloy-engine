@@ -48,6 +48,7 @@ version = "0.1.0"
 dependencies = [
  "alloy-core",
  "gtk",
+ "libc",
  "pipewire",
  "rusqlite",
  "rustix",

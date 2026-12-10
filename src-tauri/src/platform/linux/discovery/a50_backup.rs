@@ -15,6 +15,8 @@ use alloy_core::astro::{
 };
 use serde::Serialize;
 
+use crate::platform::linux::safety::{BLOCKED, RECOVERY, boot_id};
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Snapshot<'a> {
@@ -236,17 +238,6 @@ fn private_directory(data_dir: &Path, name: &str) -> io::Result<std::path::PathB
     Ok(directory)
 }
 
-const BLOCKED: &str = "astro-usb-blocked";
-
-/// The USB token only identifies a connection within one boot.
-fn boot_id() -> String {
-    fs::read_to_string("/proc/sys/kernel/random/boot_id")
-        .map(|id| id.trim().to_owned())
-        .ok()
-        .filter(|id| !id.is_empty() && id.bytes().all(|b| b.is_ascii_hexdigit() || b == b'-'))
-        .unwrap_or_else(|| "unknown-boot".to_owned())
-}
-
 fn blocked_name(boot: &str, usb_token: &str) -> Option<String> {
     usb_token
         .bytes()
@@ -289,6 +280,14 @@ fn unblock_usb_in(data_dir: &Path, boot: &str, usb_token: &str) -> io::Result<()
     File::open(directory)?.sync_all()
 }
 
+/// Lifts the mirrored copy in a legacy directory. An absent copy is not an error.
+pub(super) fn unblock_mirror(data_dir: &Path, usb_token: &str) -> io::Result<()> {
+    match unblock_usb(data_dir, usb_token) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+        result => result,
+    }
+}
+
 /// USB tokens blocked during this boot. Unreadable state blocks nothing new by
 /// itself, so the caller reports the error.
 pub(super) fn blocked_usb(data_dir: &Path) -> io::Result<std::collections::BTreeSet<String>> {
@@ -313,12 +312,22 @@ fn blocked_usb_in(data_dir: &Path, boot: &str) -> io::Result<std::collections::B
     Ok(tokens)
 }
 
-/// Publish one new synced record without replacing any earlier one.
+/// Publish one new synced record without replacing any earlier one. Additive
+/// audit fields name the channel, the version and the boot that wrote it.
 fn write(data_dir: &Path, record: &impl Serialize) -> io::Result<String> {
-    let directory = private_directory(data_dir, "astro-eq-recovery")?;
+    let directory = private_directory(data_dir, RECOVERY)?;
+    let mut value = serde_json::to_value(record)?;
+    if let Some(fields) = value.as_object_mut() {
+        fields.insert(
+            "channel".into(),
+            crate::platform::linux::safety::process_channel().into(),
+        );
+        fields.insert("appVersion".into(), env!("CARGO_PKG_VERSION").into());
+        fields.insert("boot".into(), boot_id().into());
+    }
 
     let mut temporary = tempfile::NamedTempFile::new_in(&directory)?;
-    serde_json::to_writer(temporary.as_file_mut(), record)?;
+    serde_json::to_writer(temporary.as_file_mut(), &value)?;
     temporary.write_all(b"\n")?;
     temporary.as_file().sync_all()?;
     let name = format!("{}.json", uuid::Uuid::new_v4());

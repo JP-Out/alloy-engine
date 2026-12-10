@@ -18,6 +18,8 @@ export const saveBlockText: Record<SaveBlock, Text> = {
   nothing_to_save: "Este slot não tem alterações pendentes.",
   active_slot_changed:
     "O slot em uso mudou desde o backup da operação. Restaure o slot original antes de gravar. Nada foi gravado.",
+  pending_record:
+    "Há uma gravação pendente sem desfecho registrado nesta inicialização do sistema, feita por esta ou por outra instância do Alloy Engine. Nada foi gravado.",
 };
 
 export const recordFailureText: Record<EqRecordFailure, Text> = {
@@ -64,10 +66,13 @@ export function memoryAlerts(state: EqMemorySnapshot | null): Text[] {
 export const confirmAllowed = (kind: string, acknowledged: boolean) =>
   kind !== "save" || acknowledged;
 
-/** Physical changes need the gates, no interruption, no unrecorded outcome
- * and durable USB blocks. */
+/** Physical changes need the gates, the shared safety, no interruption, no
+ * unrecorded outcome and durable USB blocks. */
 export const canChangeMemory = (state: EqMemorySnapshot | null) =>
   Boolean(state?.writable) &&
+  ["ready", "not_required"].includes(
+    state?.physicalSafety?.state ?? "not_required",
+  ) &&
   !state?.recovery?.interrupted &&
   state?.recordFailure !== "outcome" &&
   state?.recordFailure !== "usb_block";

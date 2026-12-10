@@ -30,7 +30,14 @@ use super::{
     a50_hid::{HidRaw, NodePath},
     a50_memory::{self, MemoryRequest, MemorySession},
 };
-use crate::inventory::{Published, astro::HidReading};
+use crate::{
+    inventory::{Published, astro::HidReading},
+    platform::linux::safety::{HardwareSafety, Refusal},
+};
+use alloy_core::{
+    astro::equalizer::save_preflight::SaveBlock,
+    safety::{PhysicalSafety, ReleaseChannel},
+};
 
 #[derive(Clone, PartialEq, Eq)]
 struct Target {
@@ -74,6 +81,9 @@ struct Input {
     active: Option<Active>,
     memory_job: Option<MemoryJob>,
     active_memory: Option<ActiveMemory>,
+    /// Increments on each explicit retry. A device in use by another process is
+    /// only tried again after a new user action.
+    retry_epoch: u64,
 }
 
 #[derive(Clone, Default)]
@@ -130,6 +140,18 @@ impl ReadTargets {
             state.cancel_edits();
             changed
         });
+    }
+
+    /// Explicit retry after a device was found in use by another process.
+    pub(super) fn retry(&self) {
+        self.modify(|state| {
+            state.retry_epoch = state.retry_epoch.wrapping_add(1);
+            true
+        });
+    }
+
+    fn retry_epoch(&self) -> u64 {
+        self.0.0.lock().unwrap().retry_epoch
     }
 
     pub(super) fn set_activity(&self, activity: AstroActivity) {
@@ -215,7 +237,10 @@ pub(super) struct Reader {
 }
 
 impl Reader {
-    pub(super) fn start(shared: Arc<Mutex<Published>>, data_dir: Option<PathBuf>) -> Option<Self> {
+    pub(super) fn start(
+        shared: Arc<Mutex<Published>>,
+        safety: Option<Arc<HardwareSafety>>,
+    ) -> Option<Self> {
         let targets = ReadTargets::default();
         let worker = targets.clone();
         let mut gates = a50_edit::process_gates();
@@ -227,7 +252,7 @@ impl Reader {
             eq_write && std::env::var("ALLOY_ASTRO_EQ_SAVE").as_deref() == Ok("enabled");
         let thread = thread::Builder::new()
             .name("alloy-astro-read".into())
-            .spawn(move || run(&worker, &shared, gates, data_dir.as_deref()))
+            .spawn(move || run(&worker, &shared, gates, safety))
             .ok()?;
         Some(Self {
             targets,
@@ -332,9 +357,17 @@ struct ReadSession {
     backoff: Option<Duration>,
     expired: bool,
     memory: MemorySession,
+    /// Retry epoch and owner when another Alloy Engine process held the device.
+    busy: Option<(u64, Option<ReleaseChannel>)>,
 }
 
-fn run(control: &ReadTargets, shared: &Mutex<Published>, gates: Gates, data_dir: Option<&Path>) {
+fn run(
+    control: &ReadTargets,
+    shared: &Mutex<Published>,
+    gates: Gates,
+    safety: Option<Arc<HardwareSafety>>,
+) {
+    let safety = safety.as_deref();
     let (state, wake) = &*control.0;
     let mut sessions: Vec<(Target, ReadSession)> = Vec::new();
     // A new fd or an ACL change on the same USB incarnation cannot disambiguate a
@@ -343,7 +376,7 @@ fn run(control: &ReadTargets, shared: &Mutex<Published>, gates: Gates, data_dir:
     let mut retired_usb = BTreeSet::new();
     // Connections with an interrupted EQ operation or an unrecorded save outcome.
     let mut interrupted_usb = BTreeSet::new();
-    let mut blocks = UsbBlocks::load(data_dir, &mut retired_usb);
+    let mut blocks = UsbBlocks::shared(safety, &mut retired_usb);
     // The last physical write was refused because its block could not be armed.
     let mut arm_failed = false;
     loop {
@@ -404,8 +437,11 @@ fn run(control: &ReadTargets, shared: &Mutex<Published>, gates: Gates, data_dir:
                         let outcome = apply_edit(
                             target,
                             session,
-                            control,
-                            shared,
+                            Link {
+                                control,
+                                shared,
+                                safety,
+                            },
                             gates,
                             &mut retired_usb,
                             &job,
@@ -440,11 +476,32 @@ fn run(control: &ReadTargets, shared: &Mutex<Published>, gates: Gates, data_dir:
                                 .memory
                                 .snapshot(Availability::CommunicationFailure, Gates::default());
                         }
-                        if let Err(error) = session.connect(target, control, gates) {
+                        let link = Link {
+                            control,
+                            shared,
+                            safety,
+                        };
+                        if let Err(error) = session.connect(target, link, gates) {
                             session.memory.invalidate();
                             return session
                                 .memory
                                 .snapshot(availability(error), Gates::default());
+                        }
+                        // The shared root was reread after the lock: a pending save of
+                        // another process or channel blocks this one.
+                        if matches!(
+                            job.request,
+                            MemoryRequest::Change {
+                                intent: EqPhysicalIntent::Save { .. },
+                                ..
+                            }
+                        ) && safety.is_some_and(|safety| safety.reread().save_blocked)
+                        {
+                            let mut snapshot =
+                                session.memory.snapshot(Availability::Available, gates);
+                            snapshot.savable = false;
+                            snapshot.save_block = Some(SaveBlock::PendingRecord);
+                            return snapshot;
                         }
                         let changing = matches!(job.request, MemoryRequest::Change { .. });
                         // Stored before any write, so an exit or a crash mid-operation
@@ -458,10 +515,11 @@ fn run(control: &ReadTargets, shared: &Mutex<Published>, gates: Gates, data_dir:
                         }
                         let handle = session.handle.as_mut().expect("handle do A50");
                         let mut transport_error = None;
+                        let data_dir = blocks.root();
                         let result = session.memory.run(
                             job.request,
                             gates,
-                            data_dir,
+                            data_dir.as_deref(),
                             &target.context,
                             |command| {
                                 {
@@ -517,7 +575,20 @@ fn run(control: &ReadTargets, shared: &Mutex<Published>, gates: Gates, data_dir:
                     },
                 );
             blocks.sync(&mut retired_usb, &interrupted_usb);
-            let result = blocks.report(&retired_usb, std::mem::take(&mut arm_failed), result);
+            let physical = sessions
+                .iter()
+                .find(|(target, _)| target.context == job.context)
+                .and_then(|(_, session)| session.busy)
+                .map_or_else(
+                    || safety.map_or(PhysicalSafety::NotRequired, HardwareSafety::status),
+                    |(_, owner)| PhysicalSafety::InUse { owner },
+                );
+            let result = blocks.report(
+                &retired_usb,
+                std::mem::take(&mut arm_failed),
+                physical,
+                result,
+            );
             let mut guard = state.lock().unwrap();
             let transmitted = guard
                 .active_memory
@@ -543,8 +614,11 @@ fn run(control: &ReadTargets, shared: &Mutex<Published>, gates: Gates, data_dir:
                 session.poll(
                     target,
                     scope(&activity, &target.context),
-                    control,
-                    shared,
+                    Link {
+                        control,
+                        shared,
+                        safety,
+                    },
                     gates,
                     &mut retired_usb,
                 )
@@ -582,11 +656,13 @@ impl ReadSession {
         &mut self,
         target: &Target,
         scope: ReadScope,
-        control: &ReadTargets,
-        shared: &Mutex<Published>,
+        link: Link<'_>,
         gates: Gates,
         retired_usb: &mut BTreeSet<String>,
     ) -> Option<Instant> {
+        let Link {
+            control, shared, ..
+        } = link;
         let now = Instant::now();
         if usb_quarantined(retired_usb, &target.usb_token) {
             self.handle = None;
@@ -630,7 +706,20 @@ impl ReadSession {
         if !control.authorizes(target, None) {
             return expiry(self);
         }
-        if let Err(error) = self.connect(target, control, gates) {
+        // Held by another process: only a new user action tries again.
+        if self
+            .busy
+            .is_some_and(|(epoch, _)| epoch == control.retry_epoch())
+        {
+            return expiry(self);
+        }
+        if let Err(error) = self.connect(target, link, gates) {
+            if self.busy.is_some() {
+                self.telemetry.invalidate();
+                self.schedule = ReadSchedule::default();
+                self.publish(target, shared, Availability::TemporarilyUnavailable, now);
+                return expiry(self);
+            }
             self.defer(availability(error), now);
             self.publish(target, shared, availability(error), now);
             return expiry(self).into_iter().chain(self.retry).min();
@@ -690,13 +779,46 @@ impl ReadSession {
         }
     }
 
+    /// Opens the session under the device lock. The shared root and the legacy
+    /// records are reread after the lock, before the hidraw node is opened.
     fn connect(
         &mut self,
         target: &Target,
-        control: &ReadTargets,
+        link: Link<'_>,
         gates: Gates,
     ) -> Result<(), OperationError> {
         if self.handle.is_none() {
+            let Link {
+                control,
+                shared,
+                safety,
+            } = link;
+            let device = &target.context.device;
+            let generation = target.context.usb_generation;
+            let guard = match safety
+                .map(|safety| safety.acquire(&target.usb_token))
+                .transpose()
+            {
+                Ok(guard) => guard,
+                Err(Refusal::InUse(owner)) => {
+                    self.busy = Some((control.retry_epoch(), owner));
+                    shared
+                        .lock()
+                        .unwrap()
+                        .set_physical_busy(device, generation, Some(owner));
+                    return Err(OperationError::Full);
+                }
+                // A quarantine read from the root reaches `retired` on the next sync.
+                Err(Refusal::Quarantined | Refusal::Unavailable(_)) => {
+                    return Err(OperationError::NotAuthorized);
+                }
+            };
+            if self.busy.take().is_some() {
+                shared
+                    .lock()
+                    .unwrap()
+                    .set_physical_busy(device, generation, None);
+            }
             let authority = control.clone();
             let selected = target.clone();
             let transport = HidRaw::open(
@@ -705,6 +827,7 @@ impl ReadSession {
                 &target.hid_token,
                 target.context.clone(),
                 gates,
+                guard,
                 move |request| authority.authorizes(&selected, request),
             )?;
             self.handle = Some(HidSession::new(target.context.clone(), transport));
@@ -737,15 +860,25 @@ impl ReadSession {
     }
 }
 
+/// What a session needs to authorize, publish and lock.
+#[derive(Clone, Copy)]
+struct Link<'a> {
+    control: &'a ReadTargets,
+    shared: &'a Mutex<Published>,
+    safety: Option<&'a HardwareSafety>,
+}
+
 fn apply_edit(
     target: &Target,
     session: &mut ReadSession,
-    control: &ReadTargets,
-    shared: &Mutex<Published>,
+    link: Link<'_>,
     gates: Gates,
     retired_usb: &mut BTreeSet<String>,
     job: &Job,
 ) -> AstroOutcome {
+    let Link {
+        control, shared, ..
+    } = link;
     if usb_quarantined(retired_usb, &target.usb_token) || !gates.permits_change(job.edit.change) {
         return AstroOutcome::Rejected;
     }
@@ -766,7 +899,7 @@ fn apply_edit(
     let result = if !shared.lock().unwrap().valid_native_edit(&job.edit) {
         Err(OperationError::Stale)
     } else {
-        session.connect(target, control, gates).and_then(|_| {
+        session.connect(target, link, gates).and_then(|_| {
             session.handle.as_mut().unwrap().confirm_native_change(
                 &target.context,
                 gates,
@@ -841,41 +974,105 @@ fn usb_quarantined(retired: &BTreeSet<String>, usb_token: &str) -> bool {
 /// Real tokens hold only digits and colons, so it never names one connection.
 const ALL_USB: &str = "*";
 
+/// Where the durable USB blocks live.
+enum BlockSource<'a> {
+    /// No durable block: physical writes stay refused.
+    None,
+    /// A fixed directory, used by the regressions of the earlier stages.
+    #[cfg_attr(not(test), allow(dead_code))]
+    Fixed(PathBuf),
+    /// The shared root, mirrored into the legacy identifier directory.
+    Shared(&'a HardwareSafety),
+}
+
 /// The per-boot USB blocks that survive an app restart. Both failures close:
 /// unreadable blocks quarantine every connection until a later read succeeds,
 /// and an unstored block keeps physical writes refused while it is retried.
 /// Either one reaches the interface.
 struct UsbBlocks<'a> {
-    dir: Option<&'a Path>,
+    source: BlockSource<'a>,
     persisted: BTreeSet<String>,
     unsaved: bool,
 }
 
 impl<'a> UsbBlocks<'a> {
-    fn load(dir: Option<&'a Path>, retired: &mut BTreeSet<String>) -> Self {
+    #[cfg(test)]
+    fn load(dir: Option<&Path>, retired: &mut BTreeSet<String>) -> Self {
+        Self::with_source(
+            dir.map_or(BlockSource::None, |dir| {
+                BlockSource::Fixed(dir.to_path_buf())
+            }),
+            retired,
+        )
+    }
+
+    /// Every connection stays quarantined until the shared root is ready and read.
+    fn shared(safety: Option<&'a HardwareSafety>, retired: &mut BTreeSet<String>) -> Self {
+        Self::with_source(
+            safety.map_or(BlockSource::None, BlockSource::Shared),
+            retired,
+        )
+    }
+
+    fn with_source(source: BlockSource<'a>, retired: &mut BTreeSet<String>) -> Self {
         let mut blocks = Self {
-            dir,
+            source,
             persisted: BTreeSet::new(),
             unsaved: false,
         };
-        if dir.is_some() {
+        if !matches!(blocks.source, BlockSource::None) {
             retired.insert(ALL_USB.to_owned());
         }
         blocks.sync(retired, &BTreeSet::new());
         blocks
     }
 
+    /// The directory of blocks and recovery records, only while it can be trusted.
+    fn root(&self) -> Option<PathBuf> {
+        match &self.source {
+            BlockSource::None => None,
+            BlockSource::Fixed(dir) => Some(dir.clone()),
+            BlockSource::Shared(safety) => safety.root(),
+        }
+    }
+
+    /// Legacy directory where binaries built before 06.6.2 look for quarantines.
+    fn mirror(&self) -> Option<PathBuf> {
+        match &self.source {
+            BlockSource::Shared(safety) => safety.mirror(),
+            _ => None,
+        }
+    }
+
+    /// Stores one block in the root and in the legacy mirror. Both must succeed.
+    fn store(&self, dir: &Path, usb_token: &str) -> std::io::Result<()> {
+        a50_backup::block_usb(dir, usb_token)?;
+        match self.mirror() {
+            Some(mirror) => a50_backup::block_usb(&mirror, usb_token),
+            None => Ok(()),
+        }
+    }
+
     /// Reloads unreadable blocks, then stores every retired or interrupted token.
     fn sync(&mut self, retired: &mut BTreeSet<String>, interrupted: &BTreeSet<String>) {
         let failing = self.failure(retired);
-        let Some(dir) = self.dir else {
+        if let BlockSource::Shared(safety) = &self.source {
+            // Blocks found by the reread after each lock, including legacy ones.
+            let found = safety.reread().blocked;
+            self.persisted.extend(found.iter().cloned());
+            retired.extend(found);
+        }
+        let Some(dir) = self.root() else {
             // Without a recovery directory no block survives a restart.
-            self.unsaved = retired.iter().chain(interrupted).next().is_some();
+            self.unsaved = retired
+                .iter()
+                .chain(interrupted)
+                .any(|token| token != ALL_USB);
             return;
         };
         let mut error = None;
         if retired.contains(ALL_USB) {
-            match a50_backup::blocked_usb(dir) {
+            match a50_backup::blocked_usb(&dir) {
                 Ok(tokens) => {
                     retired.remove(ALL_USB);
                     self.persisted.extend(tokens.iter().cloned());
@@ -889,7 +1086,7 @@ impl<'a> UsbBlocks<'a> {
             if token == ALL_USB || self.persisted.contains(token) {
                 continue;
             }
-            match a50_backup::block_usb(dir, token) {
+            match self.store(&dir, token) {
                 Ok(()) => {
                     self.persisted.insert(token.clone());
                 }
@@ -912,20 +1109,26 @@ impl<'a> UsbBlocks<'a> {
     /// during the write then leaves it blocked after a restart. Without a durable
     /// block the write must not start.
     fn arm(&self, usb_token: &str) -> bool {
-        let Some(dir) = self.dir else { return false };
-        a50_backup::block_usb(dir, usb_token)
+        let Some(dir) = self.root() else { return false };
+        self.store(&dir, usb_token)
             .inspect_err(|error| eprintln!("Bloqueio USB do ASTRO não armado: {error}"))
             .is_ok()
     }
 
     /// Lifts the armed block after a write that left the connection usable. A
-    /// quarantined or interrupted connection keeps it.
+    /// quarantined or interrupted connection keeps it. The legacy mirror goes
+    /// first, so a concurrent import never copies it back into the root.
     fn disarm(&self, usb_token: &str, retired: &BTreeSet<String>, interrupted: &BTreeSet<String>) {
-        let Some(dir) = self.dir else { return };
+        let Some(dir) = self.root() else { return };
         if usb_quarantined(retired, usb_token) || interrupted.contains(usb_token) {
             return;
         }
-        if let Err(error) = a50_backup::unblock_usb(dir, usb_token) {
+        let lifted = match self.mirror() {
+            Some(mirror) => a50_backup::unblock_mirror(&mirror, usb_token),
+            None => Ok(()),
+        }
+        .and_then(|()| a50_backup::unblock_usb(&dir, usb_token));
+        if let Err(error) = lifted {
             // Stays blocked after a restart: conservative, never released.
             eprintln!("Bloqueio USB do ASTRO não removido: {error}");
         }
@@ -936,6 +1139,7 @@ impl<'a> UsbBlocks<'a> {
         &self,
         retired: &BTreeSet<String>,
         arm_failed: bool,
+        state: PhysicalSafety,
         mut snapshot: EqMemorySnapshot,
     ) -> EqMemorySnapshot {
         if arm_failed || self.failure(retired) {
@@ -945,6 +1149,16 @@ impl<'a> UsbBlocks<'a> {
                 snapshot.record_failure = Some(EqRecordFailure::UsbBlock);
             }
         }
+        if let BlockSource::Shared(safety) = &self.source
+            && safety.reread().save_blocked
+        {
+            snapshot.savable = false;
+        }
+        if state != PhysicalSafety::NotRequired && !state.permits_physical() {
+            snapshot.writable = false;
+            snapshot.savable = false;
+        }
+        snapshot.physical_safety = state;
         snapshot
     }
 }
@@ -1021,6 +1235,7 @@ mod block_tests {
         let snapshot = blocks.report(
             &retired,
             true,
+            PhysicalSafety::NotRequired,
             EqMemorySnapshot::unavailable(Availability::Available),
         );
         assert_eq!(snapshot.record_failure, Some(EqRecordFailure::UsbBlock));
@@ -1079,6 +1294,7 @@ mod block_tests {
         let snapshot = blocks.report(
             &retired,
             false,
+            PhysicalSafety::NotRequired,
             EqMemorySnapshot::unavailable(Availability::CommunicationFailure),
         );
         assert_eq!(snapshot.record_failure, Some(EqRecordFailure::UsbBlock));
@@ -1108,7 +1324,9 @@ mod block_tests {
         outcome.record_failure = Some(EqRecordFailure::Outcome);
         // The unrecorded save outcome stays the reported failure.
         assert_eq!(
-            blocks.report(&retired, false, outcome).record_failure,
+            blocks
+                .report(&retired, false, PhysicalSafety::NotRequired, outcome)
+                .record_failure,
             Some(EqRecordFailure::Outcome)
         );
         set_mode(&stored, 0o700);
@@ -1119,6 +1337,83 @@ mod block_tests {
         UsbBlocks::load(Some(dir.path()), &mut restarted);
         assert!(usb_quarantined(&restarted, "1:2:3:4"));
         assert!(restarted.contains("5:6:7:8"));
+    }
+}
+
+#[cfg(test)]
+mod shared_block_tests {
+    use super::*;
+    use crate::platform::linux::safety::{STABLE_IDENTIFIER, test_safety};
+    use std::os::unix::fs::PermissionsExt;
+
+    #[test]
+    fn shared_blocks_are_mirrored_for_old_binaries_and_lifted_from_both() {
+        let dir = tempfile::tempdir().unwrap();
+        let safety = test_safety(dir.path(), ReleaseChannel::Development, "dev.identifier");
+        assert_eq!(safety.prepare(), PhysicalSafety::Ready);
+        let mut retired = BTreeSet::new();
+        let blocks = UsbBlocks::shared(Some(&safety), &mut retired);
+        assert!(!blocks.failure(&retired));
+        let (root, mirror) = (safety.root().unwrap(), safety.mirror().unwrap());
+        assert!(mirror.ends_with(STABLE_IDENTIFIER));
+        assert!(blocks.arm("1:2:3:4"));
+        for dir in [&root, &mirror] {
+            assert!(a50_backup::blocked_usb(dir).unwrap().contains("1:2:3:4"));
+        }
+        blocks.disarm("1:2:3:4", &retired, &BTreeSet::new());
+        for dir in [&root, &mirror] {
+            assert!(a50_backup::blocked_usb(dir).unwrap().is_empty());
+        }
+        // A mirror that cannot be written refuses the physical write.
+        let legacy = mirror.join(crate::platform::linux::safety::BLOCKED);
+        std::fs::set_permissions(&legacy, std::fs::Permissions::from_mode(0o500)).unwrap();
+        assert!(!blocks.arm("5:6:7:8"));
+        std::fs::set_permissions(&legacy, std::fs::Permissions::from_mode(0o700)).unwrap();
+    }
+
+    #[test]
+    fn writes_stay_closed_before_the_root_is_ready_and_with_a_pending_save() {
+        let dir = tempfile::tempdir().unwrap();
+        let safety = test_safety(dir.path(), ReleaseChannel::Stable, STABLE_IDENTIFIER);
+        let mut retired = BTreeSet::new();
+        let mut blocks = UsbBlocks::shared(Some(&safety), &mut retired);
+        // Not prepared: every connection is quarantined and nothing is stored.
+        assert!(usb_quarantined(&retired, "1:2:3:4") && blocks.failure(&retired));
+        assert!(!blocks.arm("1:2:3:4"));
+        let mut open = EqMemorySnapshot::unavailable(Availability::Available);
+        open.writable = true;
+        open.savable = true;
+        let closed = blocks.report(&retired, false, PhysicalSafety::Preparing, open.clone());
+        assert!(!closed.writable && !closed.savable);
+        assert_eq!(closed.physical_safety, PhysicalSafety::Preparing);
+        let busy = PhysicalSafety::InUse {
+            owner: Some(ReleaseChannel::Development),
+        };
+        assert!(!blocks.report(&retired, false, busy, open.clone()).writable);
+
+        safety.prepare();
+        blocks.sync(&mut retired, &BTreeSet::new());
+        assert!(!usb_quarantined(&retired, "1:2:3:4") && !blocks.failure(&retired));
+        let root = safety
+            .root()
+            .unwrap()
+            .join(crate::platform::linux::safety::RECOVERY);
+        std::fs::write(
+            root.join("11111111-aaaa.json"),
+            br#"{"version":2,"operation":"save_values","state":"pending","createdAtMs":2000}"#,
+        )
+        .unwrap();
+        safety.acquire("1:2:3:4").unwrap();
+        let reported = blocks.report(&retired, false, PhysicalSafety::Ready, open);
+        assert!(reported.writable && !reported.savable);
+    }
+
+    #[test]
+    fn a_retry_is_an_explicit_epoch() {
+        let control = ReadTargets::default();
+        let before = control.retry_epoch();
+        control.retry();
+        assert_ne!(control.retry_epoch(), before);
     }
 }
 

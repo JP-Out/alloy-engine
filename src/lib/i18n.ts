@@ -85,6 +85,36 @@ const english = {
     "The ASTRO connection blocks could not be read from or written to disk. Physical changes stay blocked and the affected connections remain quarantined. Check the astro-usb-blocked folder and reconnect the base before restarting Alloy.",
   "A gravação foi cancelada antes do envio. Nenhum comando foi enviado ao headset.":
     "The save was cancelled before sending. No command was sent to the headset.",
+  "A conta do usuário não tem um diretório pessoal válido.":
+    "The user account has no valid home directory.",
+  "O Alloy Engine não opera o hardware como administrador.":
+    "Alloy Engine does not operate hardware as an administrator.",
+  "Um diretório ou registro de segurança pertence a outro usuário.":
+    "A safety directory or record belongs to another user.",
+  "Um diretório de segurança tem permissões abertas a outros usuários.":
+    "A safety directory is open to other users.",
+  "Um diretório ou registro de segurança foi substituído por um link ou outro tipo de arquivo.":
+    "A safety directory or record was replaced by a link or another kind of file.",
+  "Não foi possível ler, gravar ou sincronizar os registros de segurança no disco.":
+    "The safety records could not be read, written or synced to disk.",
+  "Um registro antigo difere do registro compartilhado de mesmo nome. Inspecione as cópias marcadas como conflito.":
+    "An older record differs from the shared record with the same name. Inspect the copies marked as conflicts.",
+  "Há um registro de segurança que esta versão não consegue interpretar.":
+    "There is a safety record this version cannot interpret.",
+  "O diretório de execução do usuário para as travas de dispositivo está ausente ou inseguro.":
+    "The user runtime directory for device locks is missing or unsafe.",
+  "Em uso pelo Alloy Engine.": "In use by Alloy Engine.",
+  "Em uso pelo Alloy Engine Dev.": "In use by Alloy Engine Dev.",
+  "Em uso por outra instância do Alloy Engine.":
+    "In use by another Alloy Engine instance.",
+  "Verificando os registros de segurança física. Os controles do headset ficam indisponíveis até o fim da verificação.":
+    "Checking the physical safety records. Headset controls stay unavailable until the check ends.",
+  "Controles físicos bloqueados. Todas as conexões continuam em quarentena.":
+    "Physical controls blocked. Every connection stays quarantined.",
+  "Os controles físicos ficam desabilitados. Rascunhos e a biblioteca continuam editáveis.":
+    "Physical controls stay disabled. Drafts and the library remain editable.",
+  "Há uma gravação pendente sem desfecho registrado nesta inicialização do sistema, feita por esta ou por outra instância do Alloy Engine. Nada foi gravado.":
+    "A pending save without a recorded outcome exists for this system boot, made by this or another Alloy Engine instance. Nothing was saved.",
   "Selecionar arquivo": "Select file",
   "Criar preset": "Create preset",
   "Preset do ASTRO (.astroeq)": "ASTRO preset (.astroeq)",

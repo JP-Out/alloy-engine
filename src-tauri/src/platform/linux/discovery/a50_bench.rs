@@ -74,6 +74,8 @@ fn open_transport(
         &expected_hid,
         context.clone(),
         gates,
+        // Bench binaries do not take the shared lock: isolate them (TESTING.md).
+        None,
         authorized,
     )
     .expect("abertura recusada");

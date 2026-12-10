@@ -9,6 +9,11 @@ import {
   saveBlockText,
   saveOutcome,
 } from "../src/features/astro/equalizer/memory-state.ts";
+import {
+  failureText,
+  physicalAllowed,
+  physicalSafetyText,
+} from "../src/features/astro/safety-state.ts";
 
 const snapshot = (fields = {}) => ({
   availability: "available",
@@ -20,6 +25,7 @@ const snapshot = (fields = {}) => ({
   renameableSlots: [],
   recovery: null,
   recordFailure: null,
+  physicalSafety: { state: "ready" },
   ...fields,
 });
 
@@ -100,4 +106,37 @@ test("interrupted operations and unrecorded outcomes block physical changes", ()
   // Nothing was sent: a later attempt remains possible.
   assert.equal(canChangeMemory(snapshot({ recordFailure: "backup" })), true);
   assert.equal(canChangeMemory(null), false);
+});
+
+test("the shared physical safety closes memory changes and names the cause", () => {
+  assert.equal(canChangeMemory(snapshot()), true);
+  for (const physicalSafety of [
+    { state: "preparing" },
+    { state: "failed", reason: "storage" },
+    { state: "in_use", owner: "development" },
+  ]) {
+    assert.equal(canChangeMemory(snapshot({ physicalSafety })), false);
+    assert.equal(physicalAllowed(physicalSafety), false);
+    assert.ok(physicalSafetyText(physicalSafety).length > 0);
+  }
+  assert.equal(physicalAllowed({ state: "not_required" }), true);
+  assert.deepEqual(physicalSafetyText({ state: "ready" }), []);
+  assert.equal(
+    physicalSafetyText({ state: "in_use", owner: "development" })[0],
+    "Em uso pelo Alloy Engine Dev.",
+  );
+  assert.equal(
+    physicalSafetyText({ state: "in_use", owner: "stable" })[0],
+    "Em uso pelo Alloy Engine.",
+  );
+  const failed = physicalSafetyText({
+    state: "failed",
+    reason: "import_conflict",
+  });
+  assert.equal(failed[1], failureText.import_conflict);
+  // No personal path reaches the interface.
+  for (const text of Object.values(failureText)) {
+    assert.doesNotMatch(text, /\/(home|run)\//);
+  }
+  assert.ok(saveBlockText.pending_record.includes("Nada foi gravado"));
 });

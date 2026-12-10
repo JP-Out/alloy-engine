@@ -15,6 +15,7 @@ import { deviceVisuals } from "../home/device-card";
 import { Choice, Switch } from "../settings/controls";
 import { DeviceName } from "../settings/device-name";
 import { useAstro, useAstroMeter } from "./client";
+import { PhysicalSafetyNotice } from "./safety";
 import {
   AstroCard,
   BalanceControl,
@@ -109,6 +110,9 @@ export function AstroPage(props: AstroProps) {
         <p role="status" className="astro-feedback">
           {t(controller.error)}
         </p>
+      )}
+      {device.connection === "connected" && (
+        <PhysicalSafetyNotice state={snapshot?.physicalSafety} />
       )}
       {settings ? (
         <AstroSettings {...props} controller={controller} />

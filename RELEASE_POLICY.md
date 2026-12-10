@@ -93,9 +93,9 @@ Stable e Development podem estar abertos ao mesmo tempo. Separar dados não sepa
 
 ### Estado atual
 
-- **Verificado no código.** A sessão HID do ASTRO abre o hidraw e aplica `flock` exclusivo e não bloqueante, mantido enquanto a sessão estiver aberta. Um segundo processo do Alloy que tente abrir o mesmo nó recebe `WOULDBLOCK`, publicado como transporte ocupado. A trava é consultiva: o Command Center, scripts de bancada ou outro configurador não a respeitam. A exclusão entre duas instâncias **não foi ensaiada**.
-- **Verificado no código.** As escritas PipeWire (ganhos, mute e balanço) e o medidor não têm coordenação entre processos. A fila única existe dentro de cada processo.
-- **Verificado no código.** As quarentenas USB (`astro-usb-blocked/`, por `boot_id` e token USB) e os registros de recuperação do EQ (`astro-eq-recovery/`, incluindo `pending` sem desfecho) ficam no diretório de dados do identifier, com verificação de dono, permissões `0700` e `fsync`. Com identifiers diferentes, uma quarentena criada por um canal seria invisível para o outro. **Esse é o principal risco a eliminar, e por isso a 06.6.2 antecede a criação do canal Dev.**
+- **Implementado na 06.6.2.** Quarentenas USB (`astro-usb-blocked/`) e registros de recuperação do EQ (`astro-eq-recovery/`) ficam na raiz compartilhada descrita abaixo, com importação verificada dos legados, releitura após cada aquisição da trava e espelhamento das quarentenas no legado da Stable. A trava de dispositivo cobre sessão HID, memória do EQ, escritas PipeWire e medidor. As regressões usam diretórios temporários e transporte falso ([TESTING.md](TESTING.md#segurança-física-compartilhada--0662)).
+- **Verificado no código.** O `flock` do hidraw continua somado à trava de dispositivo. Ele também é consultivo: o Command Center, scripts de bancada ou outro configurador não o respeitam. A exclusão entre duas instâncias com o headset real **não foi ensaiada** (I6).
+- **Antes da 06.6.2.** Os registros ficavam no diretório de dados do identifier, e escritas PipeWire e medidor não tinham coordenação entre processos. Com identifiers diferentes, uma quarentena criada por um canal seria invisível para o outro. Por isso a 06.6.2 antecede a criação do canal Dev.
 
 ### Raiz de segurança compartilhada (D2)
 
@@ -113,7 +113,7 @@ Validações obrigatórias antes de qualquer leitura ou escrita na raiz:
 **Comportamento em falha.** UID sem entrada na base de contas, diretório pessoal ausente, dono ou permissão incorretos, link simbólico, erro de E/S, disco cheio ou falha de `fsync` resultam em:
 
 - todas as conexões em quarentena e todas as operações físicas recusadas no processo;
-- publicação de `recordFailure` com motivo tipado na interface, sem caminhos pessoais no texto;
+- publicação de `physicalSafety` com motivo tipado na interface (`AstroSnapshot` e `EqMemorySnapshot`), sem caminhos pessoais no texto;
 - nova tentativa somente por ação explícita ou na próxima abertura, nunca em laço;
 - nenhuma alternativa automática para outro diretório.
 
@@ -134,7 +134,7 @@ Binário antigo é todo binário compilado antes da integração da 06.6.2: exec
 
 **Decisão — regra operacional.** Depois da integração da 06.6.2, binários antigos só podem rodar sem opt-ins físicos ou em simulação. Um binário antigo com opt-in físico, aberto junto com um binário novo, não respeita a trava nem as quarentenas da raiz. Isso viola a política, e nenhum mecanismo do binário novo consegue impedi-lo. As instruções de desenvolvimento e de bancada passam a citar essa regra.
 
-**Proposta — espelhamento durante a transição.** Enquanto houver binários antigos em uso, o binário novo também grava cada quarentena criada no `astro-usb-blocked/` legado do identifier `com.alloyengine.desktop`, onde os binários antigos a procuram. Falha no espelhamento recusa a operação física, como uma falha na raiz. O espelhamento reduz o risco, mas não substitui a regra operacional, porque um binário antigo só relê a pasta nos pontos em que já relia. Sua retirada é uma decisão registrada, tomada quando não houver binários antigos em uso.
+**Decisão — espelhamento durante a transição (implementado na 06.6.2).** Enquanto houver binários antigos em uso, o binário novo também grava cada quarentena criada no `astro-usb-blocked/` legado do identifier `com.alloyengine.desktop`, onde os binários antigos a procuram. Falha no espelhamento recusa a operação física, como uma falha na raiz. O espelhamento reduz o risco, mas não substitui a regra operacional, porque um binário antigo só relê a pasta nos pontos em que já relia. Sua retirada é uma decisão registrada, tomada quando não houver binários antigos em uso.
 
 ### Coordenação entre processos
 
@@ -150,7 +150,7 @@ Binário antigo é todo binário compilado antes da integração da 06.6.2: exec
 | Inventário passivo udev/sysfs e observação PipeWire somente leitura | Não |
 | Simulação de dispositivos no canal Dev e prévias calculadas | Não. Não tocam hardware |
 
-**Proposta — mecanismo.** `flock` exclusivo e não bloqueante em `/run/user/<UID real>/alloy-engine/device-<boot_id>-<token USB>.lock`, que se soma ao `flock` do hidraw. Pela mesma razão do D2, o caminho é derivado do UID e não de `XDG_RUNTIME_DIR`. Um valor desviado dessa variável separaria as travas de PipeWire e medidor entre os canais, enquanto o hidraw continuaria protegido só pela própria trava. O diretório de execução do usuário é privativo e apagado pelo logind no fim da última sessão. Ele passa pelas mesmas validações de dono, permissões e links simbólicos. Se estiver ausente, pertencer a outro usuário ou tiver permissões abertas, as operações físicas ficam recusadas, e o processo não recorre a `/tmp` nem a outro diretório.
+**Decisão — mecanismo (implementado na 06.6.2).** `flock` exclusivo e não bloqueante em `/run/user/<UID real>/alloy-engine/device-<boot_id>-<token USB>.lock`, que se soma ao `flock` do hidraw. Pela mesma razão do D2, o caminho é derivado do UID e não de `XDG_RUNTIME_DIR`. Um valor desviado dessa variável separaria as travas de PipeWire e medidor entre os canais, enquanto o hidraw continuaria protegido só pela própria trava. O diretório de execução do usuário é privativo e apagado pelo logind no fim da última sessão. Ele passa pelas mesmas validações de dono, permissões e links simbólicos. Se estiver ausente, pertencer a outro usuário ou tiver permissões abertas, as operações físicas ficam recusadas, e o processo não recorre a `/tmp` nem a outro diretório.
 
 **Decisão — o arquivo da trava não é removido enquanto puder estar em uso.** Com `flock`, a posse está no inode. Se o arquivo fosse apagado ou substituído enquanto um processo mantém a trava, outro processo criaria um arquivo novo no mesmo caminho e também obteria uma trava. As duas instâncias se considerariam donas. Por isso:
 
@@ -170,6 +170,21 @@ Uma falha em qualquer passo libera a trava sem operar e mantém a conexão bloqu
 A instância que obtém a trava e conclui essa sequência é a **dona física** do dispositivo. Ela mantém a trava enquanto tiver sessão HID aberta, escrita em andamento ou captura ativa, e a libera ao fechar a sessão (por exemplo, ao ocultar a tela, como já ocorre com o HID). A outra instância não tenta tomar a trava automaticamente.
 
 **Recuperação após encerramento inesperado.** O kernel libera a trava quando o processo termina. Os bloqueios persistentes e os registros `pending` continuam valendo e são lidos pelos dois canais na abertura seguinte. O arquivo da trava permanece, e a próxima aquisição repete a sequência de autorização. O estado físico é desconhecido até nova releitura. Nenhum canal reaplica configurações na conexão, inicialização ou encerramento.
+
+### Detalhes da implementação (06.6.2)
+
+Decisões tomadas na implementação, dentro das regras acima:
+
+- **Fontes da importação.** Lista fixa no código: o diretório de dados do identifier em execução, os dos dois identifiers (`com.alloyengine.desktop` e `.dev`) e o backup `com.alloyengine.desktop.pre-v0.1.0`, todos no mesmo diretório base. Os perfis de evidência privados só entram por mudança de código depois da confirmação do I9. Nenhuma fonte é procurada.
+- **Interpretação.** Bloqueios aceitam apenas nomes `<boot>_<token>` e conteúdo vazio. Registros do EQ aceitam os esquemas 1 e 2 já gravados (`save_values` com `pending`, `confirmed`, `aborted_before_send` ou `indeterminate`). Qualquer outro nome ou conteúdo é `unreadable_record`. Os registros novos ganham `channel`, `appVersion` e `boot`.
+- **`pending` sem desfecho.** Um `pending` desta inicialização sem registro posterior que o cite em `intent` bloqueia a gravação persistente em todos os canais. A inicialização é reconhecida pelo campo `boot` ou, nos registros antigos, por `createdAtMs` posterior ao `btime` do kernel. Registros de inicializações anteriores são preservados sem efeito.
+- **Conflito.** A cópia divergente recebe o sufixo `.conflict-<uuid>` e não se repete em importações seguintes. Enquanto houver qualquer cópia de conflito na raiz, todas as conexões ficam em quarentena. A liberação exige inspeção, remoção manual da cópia e **Tentar novamente**.
+- **Quarentena importada.** A cópia na raiz só é removida pelo término limpo da operação que a armou no binário novo, que remove primeiro o espelho legado e depois a raiz. Uma quarentena criada por binário antigo e importada só sai por reconexão física.
+- **Dispositivo em uso.** A sessão HID marca o dispositivo como em uso e não tenta de novo sozinha. **Tentar novamente**, uma leitura ou alteração da memória do EQ, uma escrita PipeWire ou o medidor contam como nova ação do usuário. Uma falha da raiz também só é repetida por **Tentar novamente** ou na próxima abertura.
+- **Medidor.** A trava fica com a captura até a parada explícita, a troca de tela ou a perda de foco da janela.
+- **Processos sem opt-in físico.** A raiz só é validada e importada quando o processo tem leitura HID, escrita PipeWire ou medidor habilitados. Simulação e testes automatizados nunca resolvem a raiz real.
+- **Bancada.** Os testes de bancada ignorados (`a50_bench`, `write_bench`) não obtêm a trava e seguem a regra dos binários antigos.
+- **Componentes intermediários.** `.local` e `state` precisam ser diretórios reais, sem link, mas suas permissões não são exigidas, para não recusar perfis com `umask 002`. `alloy-engine/` e `hardware/` exigem dono e `0700`.
 
 ### Stable e Development abertas ao mesmo tempo
 

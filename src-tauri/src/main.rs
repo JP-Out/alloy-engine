@@ -16,6 +16,10 @@ fn main() {
                 .app_local_data_dir()
                 .map_err(|_| alloy_core::ErrorCode::StorageFailure.into());
             let recovery_directory = directory.as_ref().ok().cloned();
+            #[cfg(target_os = "linux")]
+            platform::linux::safety::set_process_channel(
+                alloy_core::safety::ReleaseChannel::from_identifier(&app.config().identifier),
+            );
             let preferences = commands::Preferences::new(directory);
             let initial = preferences.initial_settings();
             app.manage(preferences);
@@ -63,6 +67,7 @@ fn main() {
             commands::inventory::start_astro_meter,
             commands::inventory::stop_astro_meter,
             commands::inventory::apply_astro,
+            commands::inventory::retry_astro_hardware,
             commands::inventory::get_session_services,
             commands::get_theme_preference,
             commands::set_theme_preference,
