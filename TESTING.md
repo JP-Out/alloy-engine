@@ -756,6 +756,7 @@ A revisão independente de `d2b0345` reprovou a etapa. Todos os achados, inclusi
 | TOCTOU entre validação e uso de caminhos | `RecordDir`: cada diretório é validado uma vez por descritor (`fstat`) e todas as leituras, criações, importações e publicações usam `openat`, `mkdirat`, `renameat` e `unlinkat` relativos com `O_NOFOLLOW` | `record_dir::a_directory_swapped_after_validation_is_never_used`, `links_foreign_owners_open_permissions_and_large_records_are_refused` |
 | Desempenho da aquisição | Importação reaproveita os descritores, não sincroniza cópias já confirmadas e regrava o marcador só quando algo além do horário muda | `perf_probe_acquire_latency` (ignorado, sob demanda) |
 | Marcador sem arquivos e `ok` com adiamentos | Marcador versão 2 com `summary` e `files` (`copied`, `identical`, `conflicts`, `resolved`, `deferred` com motivo) e `result` `ok`, `deferred`, `conflict` ou `failed`, gravado também em falha | `the_marker_names_files_and_outcomes_and_is_rewritten_only_on_change` |
+| Marcador idêntico aceito sem `fsync` depois de publicação que falhou ao sincronizar | Conteúdo idêntico só dispensa a regravação depois de `fsync` do arquivo e do diretório neste processo | `review::an_identical_marker_is_synced_before_it_counts` (falha sem a correção) |
 | Nova tentativa explícita durante o recuo de uma sessão recusada | **Tentar novamente** zera o recuo da sessão HID | `a50_read::an_explicit_retry_ends_the_backoff_of_a_refused_session` |
 
 Desempenho medido com 48 registros legados em ext4: `acquire` passou de p50 2,51 ms para 1,69 ms em debug e 0,84 ms em release (máximo 0,90 ms). Sem mudanças, nenhuma aquisição executa `fsync` e o marcador mantém o mesmo mtime. A espera de até 200 ms na janela do `fork` foi mantida, porque só ocorre quando o arquivo informativo indica o próprio PID.
@@ -803,7 +804,7 @@ Ensaio com o binário release limpo, raiz e diretório de execução reais, duas
 | Raiz real | Criada vazia, `0700`, marcador versão 2 com `result: ok` e nenhum arquivo |
 | Quarentenas | Nenhuma criada |
 
-Parte HID, com autorização do responsável: ACL temporária `user:usuario:rw` em `/dev/hidraw6` (Astro Gaming Astro A50, `0003:9886:002C`), aplicada e removida com `lxsudo setfacl`, e duas instâncias com `ALLOY_ASTRO_HID_READ=read-only` e `ALLOY_ASTRO_EQ_READ=validation`, sem opt-in de escrita.
+Parte HID, com autorização do responsável: ACL temporária `user:<usuário local>:rw` em `/dev/hidraw6` (Astro Gaming Astro A50, `0003:9886:002C`), aplicada e removida com `lxsudo setfacl`, e duas instâncias com `ALLOY_ASTRO_HID_READ=read-only` e `ALLOY_ASTRO_EQ_READ=validation`, sem opt-in de escrita.
 
 | Verificação | Resultado |
 | --- | --- |
@@ -816,6 +817,11 @@ Parte HID, com autorização do responsável: ACL temporária `user:usuario:rw` 
 | Restauração | ACL removida com `setfacl -b` (`user::rw- group::--- other::---`); raiz e diretório de travas criados pelo ensaio removidos; referência final idêntica à inicial |
 
 Nenhuma escrita física, gravação de preset, `SAVE_VALUES`, alteração de firmware, regra udev ou permissão permanente.
+
+**Limitações residuais da 06.6.2.**
+
+- **Binários antigos.** Um binário compilado antes da integração, com opt-in físico, não respeita a trava, as quarentenas da raiz nem o cadeado de registros. O espelhamento no legado da Stable reduz o risco, mas não o elimina, e nada no binário novo pode impedir esse uso. A regra operacional da [RELEASE_POLICY.md](RELEASE_POLICY.md#transição-dos-binários-antigos) continua sendo a mitigação: binários antigos só rodam sem opt-ins físicos ou em simulação. Esta etapa não ensaiou um binário antigo concorrente.
+- **Escritas PipeWire concorrentes.** Não houve ensaio físico específico de duas instâncias escrevendo volume ao mesmo tempo. A cobertura é automatizada (`a50_read::a_concurrent_pipewire_write_during_an_eq_write_quarantines_nothing`, `a_kept_eq_block_still_quarantines_pipewire_and_the_other_channel`, `second_review::a1_concurrent_clean_operations_never_quarantine_their_own_connection`) e atende ao critério da etapa. No I6 o PipeWire só foi observado, sem escrita.
 
 #### Verificações finais da segunda revisão
 

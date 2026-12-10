@@ -525,6 +525,7 @@ fn write_marker(
     channel: ReleaseChannel,
     report: &ImportReport,
     failure: Option<SafetyFailure>,
+    durable: &Mutex<HashSet<String>>,
 ) -> Result<(), SafetyFailure> {
     let mut marker = serde_json::json!({
         "version": 2,
@@ -553,13 +554,24 @@ fn write_marker(
             Some(previous == marker)
         })
         .unwrap_or(false);
+    let key = format!("{MARKER}-durable");
     if unchanged {
+        // Identical content only skips the rewrite once it is durable: a
+        // previous publish may have renamed it and failed to sync.
+        if durable.lock().unwrap().contains(&key) {
+            return Ok(());
+        }
+        root.sync_entry(MARKER).map_err(io_failure)?;
+        root.sync().map_err(io_failure)?;
+        durable.lock().unwrap().insert(key);
         return Ok(());
     }
+    durable.lock().unwrap().remove(&key);
     marker["completedAtMs"] = now_ms().into();
     let mut bytes = serde_json::to_vec(&marker).map_err(|_| SafetyFailure::Storage)?;
     bytes.push(b'\n');
     root.publish(MARKER, &bytes, true).map_err(io_failure)?;
+    durable.lock().unwrap().insert(key);
     Ok(())
 }
 
@@ -813,7 +825,14 @@ impl HardwareSafety {
         let layout = self.layout.as_ref().map_err(|error| *error)?;
         let mut report = ImportReport::default();
         let result = self.import_into(layout, root, &mut report);
-        let marked = write_marker(root, &layout.sources, self.channel, &report, result.err());
+        let marked = write_marker(
+            root,
+            &layout.sources,
+            self.channel,
+            &report,
+            result.err(),
+            &self.durable,
+        );
         result.and(marked)
     }
 

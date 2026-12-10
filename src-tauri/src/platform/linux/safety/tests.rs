@@ -633,6 +633,43 @@ mod review {
         assert_eq!(marker["files"]["identical"][0]["name"], name);
     }
 
+    /// An identical marker left by a publish whose `fsync` failed is synced
+    /// before the import counts it, and an unchanged one is not rewritten.
+    #[test]
+    fn an_identical_marker_is_synced_before_it_counts() {
+        let bench = Bench::new();
+        let stable = bench.stable();
+        stable.prepare();
+        let key = format!("{MARKER}-durable");
+        let path = bench.root().join(MARKER);
+        let layout = stable.layout.as_ref().unwrap();
+        let root = open_root(&layout.home, layout.uid).unwrap();
+        // The first import published and synced it.
+        assert!(stable.durable.lock().unwrap().contains(&key));
+        let bytes = fs::read(&path).unwrap();
+        let modified = fs::metadata(&path).unwrap().modified().unwrap();
+        // As after a failed sync of a renamed marker: same bytes on disk, but
+        // nothing in this process proves them durable.
+        stable.durable.lock().unwrap().remove(&key);
+        stable.import(&root).unwrap();
+        assert!(
+            stable.durable.lock().unwrap().contains(&key),
+            "the identical marker was accepted without a sync"
+        );
+        assert_eq!(fs::read(&path).unwrap(), bytes);
+        assert_eq!(fs::metadata(&path).unwrap().modified().unwrap(), modified);
+        // A changed marker is published again and counts only afterwards.
+        put(
+            &bench.legacy(STABLE_IDENTIFIER),
+            RECOVERY,
+            "99999999-2222.json",
+            BACKUP,
+        );
+        stable.import(&root).unwrap();
+        assert!(stable.durable.lock().unwrap().contains(&key));
+        assert_ne!(fs::read(&path).unwrap(), bytes);
+    }
+
     /// Finding 2 with an independent process holding the device lock.
     #[test]
     fn finding_2_a_block_held_by_another_process_is_deferred_until_its_lock_is_free() {
