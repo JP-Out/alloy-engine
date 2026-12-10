@@ -77,6 +77,12 @@ const english = {
     "The recovery record could not be written to disk. No command was sent to the headset.",
   "O resultado da gravação não pôde ser registrado no disco. O registro pendente foi mantido. Novas alterações físicas ficam bloqueadas até reconectar a base.":
     "The save result could not be written to disk. The pending record was kept. Further physical changes stay blocked until the base is reconnected.",
+  "O slot em uso mudou desde o backup da operação. Restaure o slot original antes de gravar. Nada foi gravado.":
+    "The slot in use changed since the operation backup. Restore the original slot before saving. Nothing was saved.",
+  "A gravação foi cancelada antes do envio, mas o cancelamento não pôde ser registrado no disco. Nenhum comando foi enviado ao headset.":
+    "The save was cancelled before sending, but the cancellation could not be written to disk. No command was sent to the headset.",
+  "A gravação foi cancelada antes do envio. Nenhum comando foi enviado ao headset.":
+    "The save was cancelled before sending. No command was sent to the headset.",
   "Selecionar arquivo": "Select file",
   "Criar preset": "Create preset",
   "Preset do ASTRO (.astroeq)": "ASTRO preset (.astroeq)",

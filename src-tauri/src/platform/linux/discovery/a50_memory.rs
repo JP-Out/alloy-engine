@@ -392,7 +392,12 @@ impl MemorySession {
         if first.eq != expected {
             return Err(OperationError::Stale);
         }
-        let after = match check_save([&first, &second], slot) {
+        // An unresolved activation keeps its backup as the authorized reference.
+        let reference_slot = self
+            .backup
+            .as_ref()
+            .map_or(expected.active_slot, |backup| backup.original.active_slot);
+        let after = match check_save([&first, &second], slot, reference_slot) {
             Ok(after) => after,
             Err(block) => {
                 self.save_block = Some(block);
@@ -405,18 +410,35 @@ impl MemorySession {
             self.record_failure = Some(EqRecordFailure::Backup);
             return Err(OperationError::NotAuthorized);
         };
-        // Final pre-send reread after the record is durable.
-        if observe_save(query)? != second {
-            return Err(OperationError::Stale);
-        }
-
-        // The device state no longer depends on the disk, but the failure must
-        // reach the interface and block further writes on this instance.
+        // Every pending record gets an outcome. A failure to store it reaches the
+        // interface. After a transmission it also blocks writes on this instance.
         let record = |session: &mut Self, outcome| {
+            let aborted = matches!(outcome, SaveOutcome::Aborted(..));
             if intent.outcome(data_dir, &id, outcome).is_err() {
-                session.record_failure = Some(EqRecordFailure::Outcome);
+                session.record_failure = Some(if aborted {
+                    EqRecordFailure::Abort
+                } else {
+                    EqRecordFailure::Outcome
+                });
             }
         };
+        // Final pre-send reread after the record is durable. Nothing was sent yet.
+        let last = observe_save(query);
+        match &last {
+            Ok(observed) if *observed == second => {}
+            Ok(observed) => {
+                let current = observed.native.as_ref().unwrap_or(&native);
+                record(
+                    self,
+                    SaveOutcome::Aborted("final_reread_changed", Some((&observed.eq, current))),
+                );
+                return Err(OperationError::Stale);
+            }
+            Err(cause) => {
+                record(self, SaveOutcome::Aborted("final_reread_failed", None));
+                return Err(*cause);
+            }
+        }
         let interrupted = |session: &mut Self, cause: OperationError, pending: bool| {
             let original = session
                 .backup
@@ -437,20 +459,19 @@ impl MemorySession {
                 .ok_or(OperationError::Malformed)
         });
         if let Err(cause) = sent {
-            // The adapter returns these three only for a proven pre-send rejection.
-            let pending = !matches!(
+            // The adapter returns these three only for a proven pre-send rejection:
+            // the report never left the process, so the result is not indeterminate.
+            if matches!(
                 cause,
                 OperationError::NotAuthorized
                     | OperationError::PermissionDenied
                     | OperationError::Stale
-            );
-            let label = if pending {
-                "transmission"
-            } else {
-                "rejected_before_send"
-            };
-            record(self, SaveOutcome::Indeterminate(label, None));
-            return Err(interrupted(self, cause, pending));
+            ) {
+                record(self, SaveOutcome::Aborted("rejected_before_send", None));
+                return Err(cause);
+            }
+            record(self, SaveOutcome::Indeterminate("transmission", None));
+            return Err(interrupted(self, cause, true));
         }
         let readback = observe_save(query).and_then(|first| {
             (observe_save(query)? == first)
@@ -514,6 +535,9 @@ mod save_tests {
         modifying_reports: usize,
         /// Makes the recovery directory read-only once SAVE_VALUES arrives.
         lock_records_at_save: bool,
+        /// Once the pending record exists: change slot 02, optionally locking the directory.
+        change_after_pending: bool,
+        lock_after_pending: bool,
     }
 
     fn device() -> Device {
@@ -531,6 +555,8 @@ mod save_tests {
             headset_firmware_queries: 0,
             modifying_reports: 0,
             lock_records_at_save: false,
+            change_after_pending: false,
+            lock_after_pending: false,
         }
     }
 
@@ -546,6 +572,13 @@ mod save_tests {
 
     fn reply(device: &mut Device, dir: &Path, request: Request) -> Result<Reply, OperationError> {
         let by_bank = |values: [u8; 2], bank: Bank| values[usize::from(bank == Bank::Saved)];
+        if device.change_after_pending && records(dir) == 1 {
+            device.change_after_pending = false;
+            gain(&mut device.memory, 1, 1);
+            if device.lock_after_pending {
+                set_mode(&dir.join("astro-eq-recovery"), 0o500);
+            }
+        }
         Ok(match request {
             Request::Status => Reply::Status(device.headset),
             Request::BaseMajor => Reply::FirmwareMajor(device.firmware[0].0),
@@ -586,6 +619,10 @@ mod save_tests {
                 let banks = |slot: u8| &device.memory.slots[usize::from(slot - 1)];
                 Reply::Equalizer(match report {
                     EqReport::ActiveSlot => EqReply::Slot(device.memory.active_slot),
+                    EqReport::Activate(slot) => {
+                        device.memory.active_slot = slot;
+                        EqReply::Echo
+                    }
                     EqReport::Name(slot, bank) => {
                         let values = if bank == Bank::Active {
                             &banks(slot).active
@@ -957,5 +994,96 @@ mod save_tests {
         }
         let device = bench.device.borrow();
         assert_eq!((device.saves, device.modifying_reports), (1, 1));
+    }
+
+    #[test]
+    fn an_unresolved_activation_blocks_the_save_and_keeps_its_backup() {
+        let mut device = device();
+        gain(&mut device.memory, 0, 1);
+        let mut bench = Bench::new(device);
+        let revision = bench.run(MemoryRequest::Read).unwrap().revision.unwrap();
+        let activated = bench
+            .run(MemoryRequest::Change {
+                revision,
+                intent: EqPhysicalIntent::Activate { slot: 2 },
+            })
+            .unwrap();
+        assert_eq!(activated.memory.unwrap().active_slot, 2);
+        let snapshot = bench.save(1).unwrap();
+        assert_eq!(snapshot.save_block, Some(SaveBlock::ActiveSlotChanged));
+        assert!(snapshot.recovery.unwrap().can_restore);
+        assert_eq!(bench.device.borrow().saves, 0);
+        assert!(
+            bench
+                .read_records()
+                .iter()
+                .all(|record| record["operation"] != "save_values")
+        );
+    }
+
+    #[test]
+    fn a_change_on_the_final_reread_closes_the_pending_record_as_aborted() {
+        let mut device = device();
+        gain(&mut device.memory, 0, 1);
+        device.change_after_pending = true;
+        let mut bench = Bench::new(device);
+        assert_eq!(bench.save(1), Err(OperationError::Stale));
+        assert_eq!(bench.device.borrow().saves, 0);
+        let snapshot = bench.session.snapshot(Availability::Available, bench.gates);
+        assert_eq!(snapshot.recovery, None);
+        assert_eq!(snapshot.record_failure, None);
+        let records = bench.read_records();
+        assert_eq!(records.len(), 2);
+        assert_eq!(records[1]["state"], "aborted_before_send");
+        assert_eq!(records[1]["cause"], "final_reread_changed");
+        assert_eq!(
+            records[1]["intent"].as_str().unwrap(),
+            records_names(&bench)[0]
+        );
+    }
+
+    fn records_names(bench: &Bench) -> Vec<String> {
+        std::fs::read_dir(bench.dir.path().join("astro-eq-recovery"))
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+            .filter(|name| {
+                std::fs::read_to_string(bench.dir.path().join("astro-eq-recovery").join(name))
+                    .unwrap()
+                    .contains("\"state\":\"pending\"")
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_proven_pre_send_rejection_is_aborted_not_indeterminate() {
+        let mut device = device();
+        gain(&mut device.memory, 0, 1);
+        device.save_result = Err(OperationError::PermissionDenied);
+        let mut bench = Bench::new(device);
+        assert_eq!(bench.save(1), Err(OperationError::PermissionDenied));
+        let snapshot = bench.session.snapshot(Availability::Available, bench.gates);
+        assert_eq!(snapshot.recovery, None);
+        let records = bench.read_records();
+        assert_eq!(records[1]["state"], "aborted_before_send");
+        assert_eq!(records[1]["cause"], "rejected_before_send");
+    }
+
+    #[test]
+    fn an_unstored_abort_is_reported_without_blocking_later_saves() {
+        let mut device = device();
+        gain(&mut device.memory, 0, 1);
+        device.change_after_pending = true;
+        device.lock_after_pending = true;
+        let mut bench = Bench::new(device);
+        assert_eq!(bench.save(1), Err(OperationError::Stale));
+        let snapshot = bench.session.snapshot(Availability::Available, bench.gates);
+        assert_eq!(snapshot.record_failure, Some(EqRecordFailure::Abort));
+        assert_eq!(bench.read_records().len(), 1);
+
+        // Nothing was sent. With a usable directory and slot 02 restored, a save proceeds.
+        set_mode(&bench.dir.path().join("astro-eq-recovery"), 0o700);
+        gain(&mut bench.device.borrow_mut().memory, 1, -1);
+        assert_eq!(bench.save(1).unwrap().record_failure, None);
+        assert_eq!(bench.device.borrow().saves, 1);
     }
 }

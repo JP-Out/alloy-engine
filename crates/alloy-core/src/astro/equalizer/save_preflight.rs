@@ -152,30 +152,48 @@ mod tests {
     fn save_check_allows_only_the_pending_inactive_destination() {
         use SaveBlock::*;
         let clean = clean();
-        assert_eq!(check_save([&clean, &clean], 1), Err(NothingToSave));
-        assert_eq!(check_save([&clean, &clean], 2), Err(InvalidTarget));
-        assert_eq!(check_save([&clean, &clean], 4), Err(InvalidTarget));
+        assert_eq!(
+            check_save([&clean, &clean], 1, clean.eq.active_slot),
+            Err(NothingToSave)
+        );
+        assert_eq!(
+            check_save([&clean, &clean], 2, clean.eq.active_slot),
+            Err(InvalidTarget)
+        );
+        assert_eq!(
+            check_save([&clean, &clean], 4, clean.eq.active_slot),
+            Err(InvalidTarget)
+        );
 
         let mut candidate = clean.clone();
         pending_gain(&mut candidate, 0, 1);
-        let expected = check_save([&candidate, &candidate], 1).unwrap();
+        let expected = check_save([&candidate, &candidate], 1, candidate.eq.active_slot).unwrap();
         assert_eq!(expected.slots[0].saved, candidate.eq.slots[0].active);
         assert_eq!(expected.slots[1..], candidate.eq.slots[1..]);
-        assert_eq!(check_save([&clean, &candidate], 1), Err(UnstableRead));
         assert_eq!(
-            check_save([&candidate, &candidate], 3),
+            check_save([&clean, &candidate], 1, clean.eq.active_slot),
+            Err(UnstableRead)
+        );
+        assert_eq!(
+            check_save([&candidate, &candidate], 3, candidate.eq.active_slot),
             Err(PendingOutsideTarget)
         );
 
         let mut native = candidate.clone();
         native.native.as_mut().unwrap().default_balance[0] = 120;
-        assert_eq!(check_save([&native, &native], 1), Err(NativePending));
+        assert_eq!(
+            check_save([&native, &native], 1, native.eq.active_slot),
+            Err(NativePending)
+        );
         native.native = None;
-        assert_eq!(check_save([&native, &native], 1), Err(NativePending));
+        assert_eq!(
+            check_save([&native, &native], 1, native.eq.active_slot),
+            Err(NativePending)
+        );
 
         let mut renamed = candidate.clone();
         renamed.eq.slots[0].active.name = "ALLOY".into();
-        assert!(check_save([&renamed, &renamed], 1).is_ok());
+        assert!(check_save([&renamed, &renamed], 1, renamed.eq.active_slot).is_ok());
     }
 
     #[test]
@@ -228,6 +246,9 @@ pub enum SaveBlock {
     ProtectedName,
     /// The destination already matches its saved bank.
     NothingToSave,
+    /// The slot in use differs from the authorized reference: an activation is
+    /// unresolved. SAVE_VALUES is global and its effect on the selection is unproven.
+    ActiveSlotChanged,
 }
 
 /// Clean native banks for the explicitly simulated inventory only.
@@ -252,7 +273,13 @@ pub fn simulated_native() -> KnownNativeBanks {
 /// Decide whether a single SAVE_VALUES may persist only `slot`. Both complete
 /// observations must be identical. Returns the memory expected after the save:
 /// the destination's saved bank equals its active bank and nothing else changes.
-pub fn check_save([first, second]: [&SaveObservation; 2], slot: u8) -> Result<EqMemory, SaveBlock> {
+/// `reference_slot` is the slot in use in the authorized reference (the backup
+/// of an unresolved operation, otherwise the confirmed observation).
+pub fn check_save(
+    [first, second]: [&SaveObservation; 2],
+    slot: u8,
+    reference_slot: u8,
+) -> Result<EqMemory, SaveBlock> {
     use SaveBlock::*;
     if first != second {
         return Err(UnstableRead);
@@ -265,6 +292,9 @@ pub fn check_save([first, second]: [&SaveObservation; 2], slot: u8) -> Result<Eq
         return Err(NativePending);
     }
     let memory = &first.eq;
+    if memory.active_slot != reference_slot {
+        return Err(ActiveSlotChanged);
+    }
     if !(1..=3).contains(&slot) || slot == memory.active_slot {
         return Err(InvalidTarget);
     }

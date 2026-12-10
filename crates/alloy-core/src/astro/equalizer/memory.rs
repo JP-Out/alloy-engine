@@ -482,6 +482,9 @@ pub enum EqRecordFailure {
     /// The confirmed or indeterminate outcome after SAVE_VALUES was sent. The
     /// pending record stays on disk without its outcome.
     Outcome,
+    /// The aborted outcome of a save that was never sent. The device is
+    /// unchanged, but the pending record stays on disk without its outcome.
+    Abort,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
@@ -515,12 +518,16 @@ pub struct EqSimulation {
     pub memory: EqMemory,
     pub revision: u32,
     pub other_changes: bool,
+    /// Slot in use when the simulated session started or after a power cycle.
+    pub reference_slot: u8,
 }
 
 impl Default for EqSimulation {
     fn default() -> Self {
+        let memory = demo_memory();
         Self {
-            memory: demo_memory(),
+            reference_slot: memory.active_slot,
+            memory,
             revision: 0,
             other_changes: false,
         }
@@ -561,7 +568,11 @@ impl EqSimulation {
                     eq: self.memory.clone(),
                     native: Some(super::save_preflight::simulated_native()),
                 };
-                match super::save_preflight::check_save([&observation, &observation], destination) {
+                match super::save_preflight::check_save(
+                    [&observation, &observation],
+                    destination,
+                    self.reference_slot,
+                ) {
                     Ok(expected) => {
                         Request::Equalizer(EqReport::Save).encode()?;
                         next = expected;
@@ -577,6 +588,8 @@ impl EqSimulation {
                 for banks in &mut next.slots {
                     banks.active = banks.saved.clone();
                 }
+                // A new session: the observed selection becomes the reference.
+                self.reference_slot = next.active_slot;
                 // Slot selection is independent. This model makes no claim about its retention by firmware.
             }
             intent => {
@@ -1145,7 +1158,7 @@ mod tests {
         protected.active_slot = 3;
         let read = observe(&protected);
         assert_eq!(
-            super::super::save_preflight::check_save([&read, &read], 1),
+            super::super::save_preflight::check_save([&read, &read], 1, read.eq.active_slot),
             Err(super::super::save_preflight::SaveBlock::ProtectedName)
         );
         equal_text.unverified_name_payloads[1] = equal_text.unverified_name_payloads[0];
@@ -1155,7 +1168,7 @@ mod tests {
         protected.slots[0].active.name = "OTHER".into();
         let read = observe(&protected);
         assert_eq!(
-            super::super::save_preflight::check_save([&read, &read], 1),
+            super::super::save_preflight::check_save([&read, &read], 1, read.eq.active_slot),
             Err(super::super::save_preflight::SaveBlock::ProtectedName)
         );
         assert!(

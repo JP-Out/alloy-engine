@@ -15,7 +15,7 @@ use alloy_core::{
     Availability, ConnectionState, DeviceSnapshot, TransportAccess,
     astro::{
         AstroActivity, AstroOutcome,
-        equalizer::memory::{EqMemorySnapshot, EqPhysicalIntent, EqReport},
+        equalizer::memory::{EqMemorySnapshot, EqPhysicalIntent, EqRecordFailure, EqReport},
         protocol::Request,
         telemetry::{ReadSchedule, ReadScope, Telemetry, observe},
         transport::{Context, Gates, HidSession, NativeResult, NativeState},
@@ -25,6 +25,7 @@ use alloy_core::{
 };
 
 use super::{
+    a50_backup,
     a50_edit::{self, Active, Edit, Job},
     a50_hid::{HidRaw, NodePath},
     a50_memory::{self, MemoryRequest, MemorySession},
@@ -52,6 +53,9 @@ struct ActiveMemory {
     context: Context,
     epoch: u64,
     report: Option<EqReport>,
+    /// A modifying report was authorized. Its confirmation GETs no longer
+    /// depend on the view: leaving the Equalizer must not strand a sent command.
+    transmitted: bool,
 }
 
 fn equalizer_visible(activity: &AstroActivity, context: &Context) -> bool {
@@ -149,7 +153,8 @@ impl ReadTargets {
     }
 
     fn authorizes(&self, target: &Target, request: Option<Request>) -> bool {
-        let input = self.0.0.lock().unwrap();
+        let mut input = self.0.0.lock().unwrap();
+        let input = &mut *input;
         if input.stop || !input.targets.contains(target) {
             return false;
         }
@@ -157,18 +162,24 @@ impl ReadTargets {
             .active
             .as_ref()
             .filter(|active| active.context == target.context);
-        if let Some(memory) = input.active_memory.as_ref()
+        if let Some(memory) = input.active_memory.as_mut()
             && memory.context == target.context
         {
-            return memory.epoch == input.view_epoch
-                && equalizer_visible(&input.activity, &target.context)
-                && match request {
-                    None => true,
-                    Some(Request::Equalizer(report)) if report.modifies() => {
-                        memory.report == Some(report)
-                    }
-                    Some(request) => a50_memory::permits_query(request),
-                };
+            // Identity, generation and connection were checked above for every request.
+            let in_view = memory.epoch == input.view_epoch
+                && equalizer_visible(&input.activity, &target.context);
+            return match request {
+                None => in_view || memory.transmitted,
+                // A new write always needs the original, still visible context.
+                Some(Request::Equalizer(report)) if report.modifies() => {
+                    let allowed = in_view && memory.report == Some(report);
+                    memory.transmitted |= allowed;
+                    allowed
+                }
+                Some(request) => {
+                    a50_memory::permits_query(request) && (in_view || memory.transmitted)
+                }
+            };
         }
         match request {
             Some(Request::Equalizer(_)) => false,
@@ -328,8 +339,30 @@ fn run(control: &ReadTargets, shared: &Mutex<Published>, gates: Gates, data_dir:
     let mut sessions: Vec<(Target, ReadSession)> = Vec::new();
     // A new fd or an ACL change on the same USB incarnation cannot disambiguate a
     // late untagged response. Retain these exclusions for the life of the worker.
-    let mut retired_usb = BTreeSet::new();
+    // Persisted per boot: restarting the app is not a recovery procedure.
+    let mut retired_usb = data_dir
+        .map(|dir| {
+            a50_backup::blocked_usb(dir).unwrap_or_else(|error| {
+                eprintln!("Bloqueios USB do ASTRO ilegíveis: {error}");
+                BTreeSet::new()
+            })
+        })
+        .unwrap_or_default();
+    let mut persisted = retired_usb.clone();
+    let persist = |retired: &BTreeSet<String>, persisted: &mut BTreeSet<String>| {
+        let Some(dir) = data_dir else { return };
+        for token in retired.difference(&persisted.clone()) {
+            match a50_backup::block_usb(dir, token) {
+                Ok(()) => {
+                    persisted.insert(token.clone());
+                }
+                // Still quarantined in this process. Retried on the next pass.
+                Err(error) => eprintln!("Bloqueio USB do ASTRO não gravado: {error}"),
+            }
+        }
+    };
     loop {
+        persist(&retired_usb, &mut persisted);
         let (activity, targets, version, edit, memory) = {
             let mut input = state.lock().unwrap();
             if input.stop {
@@ -350,6 +383,7 @@ fn run(control: &ReadTargets, shared: &Mutex<Published>, gates: Gates, data_dir:
                     context: job.context.clone(),
                     epoch: job.epoch,
                     report: None,
+                    transmitted: false,
                 });
             }
             (
@@ -448,12 +482,33 @@ fn run(control: &ReadTargets, shared: &Mutex<Published>, gates: Gates, data_dir:
                         if result.is_err() {
                             session.memory.invalidate();
                         }
-                        session.memory.snapshot(status, gates)
+                        let snapshot = session.memory.snapshot(status, gates);
+                        // An interrupted operation or an unrecorded save outcome stays
+                        // blocked for this connection even after a restart.
+                        if (snapshot.recovery.as_ref().is_some_and(|r| r.interrupted)
+                            || snapshot.record_failure == Some(EqRecordFailure::Outcome))
+                            && let Some(dir) = data_dir
+                            && !persisted.contains(&target.usb_token)
+                        {
+                            match a50_backup::block_usb(dir, &target.usb_token) {
+                                Ok(()) => {
+                                    persisted.insert(target.usb_token.clone());
+                                }
+                                Err(error) => {
+                                    eprintln!("Bloqueio USB do ASTRO não gravado: {error}")
+                                }
+                            }
+                        }
+                        snapshot
                     },
                 );
             let mut guard = state.lock().unwrap();
-            guard.active_memory = None;
-            let current = guard.view_epoch == job.epoch
+            let transmitted = guard
+                .active_memory
+                .take()
+                .is_some_and(|active| active.transmitted);
+            // After a transmission the outcome is reported even if the view changed.
+            let current = (transmitted || guard.view_epoch == job.epoch)
                 && !guard.stop
                 && guard
                     .targets
@@ -479,6 +534,7 @@ fn run(control: &ReadTargets, shared: &Mutex<Published>, gates: Gates, data_dir:
                 )
             })
             .min();
+        persist(&retired_usb, &mut persisted);
         let guard = state.lock().unwrap();
         let same = |current: &mut Input| current.version == version && !current.stop;
         if let Some(next) = next {
@@ -809,5 +865,79 @@ mod quarantine_tests {
         }
         quarantine_after_exchange(&mut retired, "original", OperationError::Stale);
         assert!(!usb_quarantined(&retired, "original"));
+    }
+}
+
+#[cfg(test)]
+mod view_tests {
+    use super::*;
+    use alloy_core::DeviceId;
+
+    fn target() -> Target {
+        Target {
+            path: NodePath {
+                usb: "/sys/usb".into(),
+                hid: "/sys/hid".into(),
+                raw: "/sys/raw".into(),
+                hid_token: "hid".into(),
+            },
+            usb_token: "usb".into(),
+            hid_token: "hid".into(),
+            context: Context {
+                device: DeviceId::from_verified_key("bench").unwrap(),
+                usb_generation: 1,
+                hid_generation: 1,
+            },
+        }
+    }
+
+    fn running(report: EqReport) -> (ReadTargets, Target) {
+        let target = target();
+        let control = ReadTargets::default();
+        control.modify(|state| {
+            state.targets = vec![target.clone()];
+            state.activity = AstroActivity::Equalizer {
+                id: target.context.device.clone(),
+                generation: 1,
+            };
+            state.active_memory = Some(ActiveMemory {
+                context: target.context.clone(),
+                epoch: state.view_epoch,
+                report: Some(report),
+                transmitted: false,
+            });
+            true
+        });
+        (control, target)
+    }
+
+    const READ: Request = Request::Equalizer(EqReport::ActiveSlot);
+
+    #[test]
+    fn leaving_the_view_before_sending_refuses_the_write_and_its_reads() {
+        let (control, target) = running(EqReport::Activate(2));
+        control.set_activity(AstroActivity::Home);
+        assert!(!control.authorizes(&target, Some(Request::Equalizer(EqReport::Activate(2)))));
+        assert!(!control.authorizes(&target, Some(READ)));
+        assert!(!control.authorizes(&target, None));
+    }
+
+    #[test]
+    fn leaving_the_view_after_sending_keeps_confirmation_reads_only() {
+        let (control, target) = running(EqReport::Activate(2));
+        assert!(control.authorizes(&target, Some(Request::Equalizer(EqReport::Activate(2)))));
+        control.set_activity(AstroActivity::Home);
+        // The readback of the command already sent continues.
+        assert!(control.authorizes(&target, Some(READ)));
+        assert!(control.authorizes(&target, None));
+        // No further write is authorized outside the original context.
+        control.modify(|state| {
+            state.active_memory.as_mut().unwrap().report = Some(EqReport::Activate(3));
+            false
+        });
+        assert!(!control.authorizes(&target, Some(Request::Equalizer(EqReport::Activate(3)))));
+        // Identity and connection checks still apply to the readback.
+        control.clear();
+        assert!(!control.authorizes(&target, Some(READ)));
     }
 }

@@ -8,10 +8,17 @@ import type {
   EqPhysicalIntent,
   EqSlotBanks,
   EqSlotValues,
-  EqRecordFailure,
-  SaveBlock,
 } from "../../../lib/contracts";
 import { errorText, useText, type Text } from "../../../lib/i18n";
+import {
+  canChangeMemory,
+  confirmAllowed,
+  memoryAlerts,
+  saveBlockText,
+  saveOutcome,
+  saveOutcomeText,
+  type SaveOutcome,
+} from "./memory-state";
 import { SettingsDialog } from "../../settings/controls";
 import {
   changeEqMemory,
@@ -26,26 +33,6 @@ type Pending = {
 };
 
 const physicalName = /^[ -~]{0,11}$/;
-
-const saveBlockText: Record<SaveBlock, Text> = {
-  unstable_read:
-    "A memória mudou entre as leituras. Nada foi gravado. Leia a memória novamente.",
-  native_pending:
-    "Há ajustes nativos com valor ativo diferente do gravado. Nada foi gravado.",
-  invalid_target: "Escolha um slot fora de uso. Nada foi gravado.",
-  pending_outside_target:
-    "Outro slot tem alterações pendentes. Nada foi gravado.",
-  protected_name:
-    "O nome deste slot tem dados adicionais protegidos. Nada foi gravado.",
-  nothing_to_save: "Este slot não tem alterações pendentes.",
-};
-
-const recordFailureText: Record<EqRecordFailure, Text> = {
-  backup:
-    "Não foi possível gravar o registro de recuperação no disco. Nenhum comando foi enviado ao headset.",
-  outcome:
-    "O resultado da gravação não pôde ser registrado no disco. O registro pendente foi mantido. Novas alterações físicas ficam bloqueadas até reconectar a base.",
-};
 
 const saveRisks: Text[] = [
   "SAVE_VALUES grava toda a configuração ativa do headset, não apenas este slot.",
@@ -93,7 +80,7 @@ export function SlotMemory({
   const intent = pending?.intent;
   const observing = useRef<Promise<void> | null>(null);
   const [confirmed, setConfirmed] = useState(false);
-  const [saved, setSaved] = useState(false);
+  const [saved, setSaved] = useState<SaveOutcome | null>(null);
   const [acknowledged, setAcknowledged] = useState(false);
   const [error, setError] = useState<Text | null>(null);
   const memory = demo ? state?.memory : lastConfirmed?.snapshot.memory;
@@ -111,8 +98,7 @@ export function SlotMemory({
     (newest.name !== baseline.name || !sameBands(newest.bands, baseline.bands));
 
   const target = memory?.slots[destination - 1];
-  const canChange =
-    !demo && Boolean(state?.writable) && !state?.recovery?.interrupted;
+  const canChange = !demo && canChangeMemory(state);
   const canEditTarget = canChange && memory?.activeSlot !== destination;
   const canRename =
     canEditTarget && state?.renameableSlots.includes(destination);
@@ -166,7 +152,7 @@ export function SlotMemory({
     if (!device || busy || !active) return;
     setBusy(true);
     setConfirmed(false);
-    setSaved(false);
+    setSaved(null);
     setError(null);
     try {
       await observing.current;
@@ -184,7 +170,7 @@ export function SlotMemory({
     const { revision, intent } = pending;
     setBusy(true);
     setConfirmed(false);
-    setSaved(false);
+    setSaved(null);
     setError(null);
     try {
       await observing.current;
@@ -202,7 +188,8 @@ export function SlotMemory({
           intent,
         );
         accept(next, true);
-        setSaved(intent.kind === "save" && next.saveBlock == null);
+        if (intent.kind === "save" && next.saveBlock == null)
+          setSaved("confirmed");
       } else {
         if (
           device.hidGeneration == null ||
@@ -219,7 +206,7 @@ export function SlotMemory({
         );
         accept(next, true);
         const available = next.availability === "available";
-        if (intent.kind === "save") setSaved(available && !next.saveBlock);
+        if (intent.kind === "save") setSaved(saveOutcome(next));
         else setConfirmed(available);
       }
     } catch (reason) {
@@ -376,12 +363,12 @@ export function SlotMemory({
       {confirmed && state?.availability === "available" && (
         <p role="status">{t("Alteração confirmada por releitura.")}</p>
       )}
-      {saved && (
+      {(saved === "confirmed" || saved === "aborted") && (
         <p role="status">
           {t(
             demo
               ? "Gravação simulada. Nenhum comando foi enviado ao headset."
-              : "Gravação confirmada por releitura. Para confirmar a persistência, desligue o headset, reconecte a base e leia a memória.",
+              : saveOutcomeText[saved],
           )}
         </p>
       )}
@@ -393,18 +380,11 @@ export function SlotMemory({
           {t(error)}
         </p>
       )}
-      {state?.recordFailure && (
-        <p role="alert" className="text-error">
-          {t(recordFailureText[state.recordFailure])}
+      {memoryAlerts(state).map((alert) => (
+        <p key={alert} role="alert" className="text-error">
+          {t(alert)}
         </p>
-      )}
-      {state?.recovery?.persistent && (
-        <p role="alert" className="text-error">
-          {t(
-            "A gravação não foi confirmada e o resultado no headset é indeterminado. O Alloy não repete o envio. Reconecte a base e inspecione a memória antes de qualquer nova alteração.",
-          )}
-        </p>
-      )}
+      ))}
       {state?.recovery?.interrupted && !state.recovery.persistent && (
         <p role="alert" className="text-error">
           {t("Operação interrompida. Escritas confirmadas")}{" "}
@@ -600,7 +580,7 @@ export function SlotMemory({
               type="button"
               disabled={
                 busy ||
-                (intent.kind === "save" && !acknowledged) ||
+                !confirmAllowed(intent.kind, acknowledged) ||
                 (intent.kind === "apply" &&
                   !physicalName.test(intent.values.name)) ||
                 (intent.kind === "rename" &&
