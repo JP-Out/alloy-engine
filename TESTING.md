@@ -669,3 +669,16 @@ Três pontos restantes foram confirmados com o A50 simulado e corrigidos sem ens
 
 Passaram 151 testes Rust, com 14 opt-in ignorados, e 29 testes frontend, que agora também cobrem `usb_block`. Contratos, Clippy, formatação, ESLint e TypeScript também passaram. O alerta `usb_block` usa a mesma marcação dos alertas capturados no Gate 7 e não foi capturado de novo no WebKitGTK.
 
+#### Registro preventivo dos bloqueios USB em `f289ca2`
+
+A última revisão apontou uma brecha. Com `astro-usb-blocked/` legível mas sem permissão de escrita, um bloqueio gerado durante uma operação não era gravado. Se o processo terminasse antes de uma nova tentativa, o reinício lia a pasta sem erro, não encontrava o bloqueio e liberava a mesma conexão física sem alerta. Um teste temporário no A50 simulado reproduziu o cenário.
+
+Agora o bloqueio é gravado antes de cada escrita física. Antes de uma operação do EQ ou de um ajuste nativo, o worker grava e sincroniza o bloqueio da conexão no disco. Se essa gravação falhar, a escrita não começa, o snapshot do EQ publica `recordFailure: "usb_block"` e a edição nativa é recusada. O bloqueio só é removido quando a operação termina sem quarentena e sem interrupção. Encerramento, falha ou queda do processo durante a operação mantêm a conexão bloqueada após o reinício. Se a remoção falhar, a conexão também continua bloqueada. A proteção não depende de alertas, de novas tentativas nem de um encerramento normal. A quarentena causada só por leituras continua dependendo da gravação posterior. Com a pasta sem escrita, porém, nenhuma escrita física pode começar.
+
+| Teste | Cobertura |
+| --- | --- |
+| `a_read_only_block_directory_never_lets_a_restart_release_the_connection` | Com a pasta sem escrita, o registro preventivo falha e a escrita é recusada com `usb_block`. Um bloqueio registrado antes de a pasta perder a escrita continua valendo depois de uma falha de persistência e de um reinício. Outras conexões não são afetadas. |
+| `an_armed_block_is_lifted_only_after_a_clean_write` | O bloqueio é removido depois de uma escrita sem problemas. Ele continua valendo após uma operação interrompida ou se a remoção falhar. |
+
+Também foi validado no WebKitGTK um build release temporário, não versionado, em que a simulação publicava `recordFailure: "usb_block"`. O alerta apareceu nos dois temas em 800 × 600, em três linhas e sem transbordar, e o AT-SPI o expôs como `notification`. Depois de reverter o build temporário, o release sem bundle foi refeito e o fluxo simulado completo do EQ passou nele. Passaram 153 testes Rust, com 14 opt-in ignorados, incluindo os testes dos controles nativos e do equalizador. Também passaram 29 testes frontend, contratos, Clippy, formatação, ESLint e TypeScript. Não houve ensaio físico.
+

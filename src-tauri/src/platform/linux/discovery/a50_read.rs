@@ -344,6 +344,8 @@ fn run(control: &ReadTargets, shared: &Mutex<Published>, gates: Gates, data_dir:
     // Connections with an interrupted EQ operation or an unrecorded save outcome.
     let mut interrupted_usb = BTreeSet::new();
     let mut blocks = UsbBlocks::load(data_dir, &mut retired_usb);
+    // The last physical write was refused because its block could not be armed.
+    let mut arm_failed = false;
     loop {
         blocks.sync(&mut retired_usb, &interrupted_usb);
         let (activity, targets, version, edit, memory) = {
@@ -392,7 +394,14 @@ fn run(control: &ReadTargets, shared: &Mutex<Published>, gates: Gates, data_dir:
                     .iter_mut()
                     .find(|(target, _)| target.context == job.edit.context)
                     .map_or(AstroOutcome::Conflict, |(target, session)| {
-                        apply_edit(
+                        if usb_quarantined(&retired_usb, &target.usb_token) {
+                            return AstroOutcome::Rejected;
+                        }
+                        if !blocks.arm(&target.usb_token) {
+                            arm_failed = true;
+                            return AstroOutcome::Rejected;
+                        }
+                        let outcome = apply_edit(
                             target,
                             session,
                             control,
@@ -400,9 +409,14 @@ fn run(control: &ReadTargets, shared: &Mutex<Published>, gates: Gates, data_dir:
                             gates,
                             &mut retired_usb,
                             &job,
-                        )
+                        );
+                        blocks.disarm(&target.usb_token, &retired_usb, &interrupted_usb);
+                        outcome
                     })
             };
+            if std::mem::take(&mut arm_failed) {
+                eprintln!("Bloqueio USB do ASTRO não armado: escrita nativa recusada");
+            }
             let _ = job.response.send(outcome);
             continue;
         }
@@ -431,6 +445,16 @@ fn run(control: &ReadTargets, shared: &Mutex<Published>, gates: Gates, data_dir:
                             return session
                                 .memory
                                 .snapshot(availability(error), Gates::default());
+                        }
+                        let changing = matches!(job.request, MemoryRequest::Change { .. });
+                        // Stored before any write, so an exit or a crash mid-operation
+                        // leaves the connection blocked after a restart.
+                        if changing && !blocks.arm(&target.usb_token) {
+                            arm_failed = true;
+                            return session.memory.snapshot(
+                                availability(OperationError::NotAuthorized),
+                                Gates::default(),
+                            );
                         }
                         let handle = session.handle.as_mut().expect("handle do A50");
                         let mut transport_error = None;
@@ -486,11 +510,14 @@ fn run(control: &ReadTargets, shared: &Mutex<Published>, gates: Gates, data_dir:
                         {
                             interrupted_usb.insert(target.usb_token.clone());
                         }
+                        if changing {
+                            blocks.disarm(&target.usb_token, &retired_usb, &interrupted_usb);
+                        }
                         snapshot
                     },
                 );
             blocks.sync(&mut retired_usb, &interrupted_usb);
-            let result = blocks.report(&retired_usb, result);
+            let result = blocks.report(&retired_usb, std::mem::take(&mut arm_failed), result);
             let mut guard = state.lock().unwrap();
             let transmitted = guard
                 .active_memory
@@ -881,13 +908,37 @@ impl<'a> UsbBlocks<'a> {
         self.unsaved || retired.contains(ALL_USB)
     }
 
+    /// Stores the block of `usb_token` before a physical write. A crash or an exit
+    /// during the write then leaves it blocked after a restart. Without a durable
+    /// block the write must not start.
+    fn arm(&self, usb_token: &str) -> bool {
+        let Some(dir) = self.dir else { return false };
+        a50_backup::block_usb(dir, usb_token)
+            .inspect_err(|error| eprintln!("Bloqueio USB do ASTRO não armado: {error}"))
+            .is_ok()
+    }
+
+    /// Lifts the armed block after a write that left the connection usable. A
+    /// quarantined or interrupted connection keeps it.
+    fn disarm(&self, usb_token: &str, retired: &BTreeSet<String>, interrupted: &BTreeSet<String>) {
+        let Some(dir) = self.dir else { return };
+        if usb_quarantined(retired, usb_token) || interrupted.contains(usb_token) {
+            return;
+        }
+        if let Err(error) = a50_backup::unblock_usb(dir, usb_token) {
+            // Stays blocked after a restart: conservative, never released.
+            eprintln!("Bloqueio USB do ASTRO não removido: {error}");
+        }
+    }
+
     /// Closes physical writes in the snapshot and names the failure.
     fn report(
         &self,
         retired: &BTreeSet<String>,
+        arm_failed: bool,
         mut snapshot: EqMemorySnapshot,
     ) -> EqMemorySnapshot {
-        if self.failure(retired) {
+        if arm_failed || self.failure(retired) {
             snapshot.writable = false;
             snapshot.savable = false;
             if snapshot.record_failure != Some(EqRecordFailure::Outcome) {
@@ -954,6 +1005,65 @@ mod block_tests {
         std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode)).unwrap();
     }
 
+    /// The directory reads but refuses writes. Before the fix, a block that could
+    /// not be stored vanished with the process and the restart released the same
+    /// connection without any failure.
+    #[test]
+    fn a_read_only_block_directory_never_lets_a_restart_release_the_connection() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut retired = BTreeSet::new();
+        let blocks = UsbBlocks::load(Some(dir.path()), &mut retired);
+        let stored = dir.path().join("astro-usb-blocked");
+        std::fs::create_dir(&stored).unwrap();
+        set_mode(&stored, 0o500);
+        // No physical write starts without its durable block.
+        assert!(!blocks.arm("1:2:3:4"));
+        let snapshot = blocks.report(
+            &retired,
+            true,
+            EqMemorySnapshot::unavailable(Availability::Available),
+        );
+        assert_eq!(snapshot.record_failure, Some(EqRecordFailure::UsbBlock));
+        assert!(!snapshot.writable);
+        // Armed while writable, the block survives a directory that turns read-only,
+        // a failed persistence and an exit without any later retry.
+        set_mode(&stored, 0o700);
+        assert!(blocks.arm("1:2:3:4"));
+        set_mode(&stored, 0o500);
+        quarantine_after_exchange(&mut retired, "1:2:3:4", OperationError::Timeout);
+        drop(blocks);
+        let mut restarted = BTreeSet::new();
+        let again = UsbBlocks::load(Some(dir.path()), &mut restarted);
+        assert!(usb_quarantined(&restarted, "1:2:3:4"));
+        assert!(!usb_quarantined(&restarted, "9:9:9:9"));
+        assert!(!again.failure(&restarted));
+    }
+
+    #[test]
+    fn an_armed_block_is_lifted_only_after_a_clean_write() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut retired = BTreeSet::new();
+        let blocks = UsbBlocks::load(Some(dir.path()), &mut retired);
+        let none = BTreeSet::new();
+        assert!(blocks.arm("1:2:3:4"));
+        blocks.disarm("1:2:3:4", &retired, &none);
+        let mut restarted = BTreeSet::new();
+        UsbBlocks::load(Some(dir.path()), &mut restarted);
+        assert!(!usb_quarantined(&restarted, "1:2:3:4"));
+        // An interrupted operation keeps its armed block.
+        let interrupted = BTreeSet::from(["1:2:3:4".to_owned()]);
+        assert!(blocks.arm("1:2:3:4"));
+        blocks.disarm("1:2:3:4", &retired, &interrupted);
+        // A removal that fails also keeps it: never released by mistake.
+        assert!(blocks.arm("5:6:7:8"));
+        set_mode(&dir.path().join("astro-usb-blocked"), 0o500);
+        blocks.disarm("5:6:7:8", &retired, &none);
+        let mut restarted = BTreeSet::new();
+        UsbBlocks::load(Some(dir.path()), &mut restarted);
+        assert!(usb_quarantined(&restarted, "1:2:3:4"));
+        assert!(usb_quarantined(&restarted, "5:6:7:8"));
+    }
+
     #[test]
     fn unreadable_blocks_quarantine_every_connection_until_they_are_read() {
         let dir = tempfile::tempdir().unwrap();
@@ -968,6 +1078,7 @@ mod block_tests {
         assert!(blocks.failure(&retired));
         let snapshot = blocks.report(
             &retired,
+            false,
             EqMemorySnapshot::unavailable(Availability::CommunicationFailure),
         );
         assert_eq!(snapshot.record_failure, Some(EqRecordFailure::UsbBlock));
@@ -997,7 +1108,7 @@ mod block_tests {
         outcome.record_failure = Some(EqRecordFailure::Outcome);
         // The unrecorded save outcome stays the reported failure.
         assert_eq!(
-            blocks.report(&retired, outcome).record_failure,
+            blocks.report(&retired, false, outcome).record_failure,
             Some(EqRecordFailure::Outcome)
         );
         set_mode(&stored, 0o700);

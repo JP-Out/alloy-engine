@@ -271,6 +271,19 @@ fn block_usb_in(data_dir: &Path, boot: &str, usb_token: &str) -> io::Result<()> 
     File::open(directory)?.sync_all()
 }
 
+/// Lifts a block armed before a physical write that ended cleanly. A failure
+/// leaves the connection blocked after a restart, never released.
+pub(super) fn unblock_usb(data_dir: &Path, usb_token: &str) -> io::Result<()> {
+    unblock_usb_in(data_dir, &boot_id(), usb_token)
+}
+
+fn unblock_usb_in(data_dir: &Path, boot: &str, usb_token: &str) -> io::Result<()> {
+    let name = blocked_name(boot, usb_token).ok_or(io::ErrorKind::InvalidInput)?;
+    let directory = data_dir.join(BLOCKED);
+    fs::remove_file(directory.join(name))?;
+    File::open(directory)?.sync_all()
+}
+
 /// USB tokens blocked during this boot. Unreadable state blocks nothing new by
 /// itself, so the caller reports the error.
 pub(super) fn blocked_usb(data_dir: &Path) -> io::Result<std::collections::BTreeSet<String>> {
