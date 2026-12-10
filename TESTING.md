@@ -582,3 +582,51 @@ A primeira abertura parou na leitura da memória, sem SET ou gravação. A sess�
 Foram enviados dois relatórios `0x61`, um por autorização, sem repetição. A comparação integral com o backup usou a releitura registrada pela gravação de restauração. Depois do segundo ciclo, a interface conferiu os bancos exibidos e a ausência de pendências, sem comparar novamente os pares nativos. O registro `pending` da primeira gravação usou um binário anterior à correção do nome do campo `expectedAfter`, sem diferença de conteúdo. Ao final, a ACL do HID 06 voltou a ser idêntica à original e a abertura pelo usuário comum foi negada. As interfaces VATA não foram alteradas. Capturas, registros e somas SHA-256 ficam em evidência privada.
 
 Passaram 136 testes Rust, com 14 opt-in ignorados, e 25 testes frontend. Também passaram contratos, Clippy, formatação Rust e frontend, ESLint, TypeScript e o release Tauri sem bundle.
+
+### Gate 7 · Validação e consolidação final
+
+Em 9 de dezembro de 2026, o Gate 7 reaproveitou as evidências físicas e automatizadas dos Gates 1 a 6 e da integração da gravação. Nenhuma gravação, ciclo de energia ou ensaio aprovado foi repetido. A bancada desta rodada foi exclusivamente GET.
+
+#### Comparação final com o backup original
+
+A sonda privada reaproveitou a captura do Gate 6B.2 e o filtro de consultas de [`hid_probe.py`](diagnosticos/hid_probe.py). Ela não importa nenhum caminho de SET e restringe as consultas aos códigos de leitura do backup. A unidade estava na mesma instância USB que surgiu após o segundo ciclo de energia da integração. O descritor coincidiu com o catálogo, os três nós ASTRO estavam suspensos e sem links, e nenhum outro cliente usava o HID. A ACL temporária foi aplicada somente ao HID 06, sem regra udev.
+
+| Comparação | Resultado |
+| --- | --- |
+| Firmware e identidade | Base `40372.43` e fone `39964.43`. Continuidade da instância verificada antes e depois de cada consulta. |
+| Seis bancos do EQ | Duas leituras concordantes, com 26 relatórios brutos cada: estado do headset, slot em uso, ganhos, centros e Q12 dos três slots nos dois bancos. Todos iguais byte a byte ao `baseline.json` do Gate 6B.2. Slot 03 em uso. |
+| Bytes opacos dos nomes | Os seis corpos completos de nome, inclusive os bytes após o terminador nos slots 01 e 03, coincidiram com o backup. |
+| Dez pares nativos | Stream Mic, Chat, Game e Aux, ganho HID do microfone, Sidetone, Noise Gate, alertas, EQ do microfone e balanço padrão, ativo e gravado, iguais ao backup. |
+
+A sonda fez 87 GETs. A soma SHA-256 do backup original continuou igual à registrada no Gate 6B.2. As ACLs dos sete nós hidraw coincidiram com o registro inicial após a revogação, e a abertura do HID 06 pelo usuário comum voltou a ser negada. Leituras, comparação e somas ficam em evidência privada. Esta comparação fecha a pendência da integração, em que os pares nativos não tinham sido relidos depois do segundo ciclo.
+
+#### Falhas na persistência dos registros
+
+A revisão de `a50_memory.rs` e `a50_backup.rs` confirmou que `write` sincroniza o arquivo e o diretório e propaga qualquer erro. Falhas no backup volátil e no registro `pending` já impediam o envio, mas apareciam como falta de autorização. As quatro gravações do resultado `confirmed` ou `indeterminate` ignoravam o erro. Depois do `0x61`, uma falha de disco deixava o `pending` sem resultado e a interface podia mostrar a gravação confirmada sem aviso.
+
+| Falha | Comportamento após a correção |
+| --- | --- |
+| Backup volátil ou `pending` | Nada é transmitido. O snapshot publica `recordFailure: "backup"` e a interface informa que nenhum comando foi enviado ao headset. Uma nova tentativa com o diretório utilizável segue normalmente. |
+| Resultado após `0x61` | O estado observado continua publicado, inclusive quando a gravação foi confirmada. O snapshot publica `recordFailure: "outcome"`, o registro `pending` permanece e a sessão desabilita e recusa novas escritas voláteis, restaurações e gravações até uma nova conexão. Não há nova tentativa automática de gravar o registro. |
+
+Testes: `an_unwritable_pending_record_blocks_the_save_and_is_reported`, `an_unwritable_volatile_backup_blocks_the_write_and_is_reported` e `an_unrecorded_save_outcome_is_reported_and_blocks_further_writes`. Os nove testes do worker com o A50 simulado passaram.
+
+#### Interface em 800 × 600
+
+O release WebKitGTK rodou no Arch/Hyprland com perfis XDG descartáveis e inventário simulado. A janela flutuante tinha exatamente 800 × 600. A automação AT-SPI cobriu os dois temas.
+
+| Fluxo ou estado | Resultado |
+| --- | --- |
+| Leitura da memória | Três slots, slot 02 marcado como em uso simulado e nenhum alerta de registro. |
+| Confirmação de gravação | O diálogo coube inteiro na janela. **Confirmar** permaneceu desabilitado até o aceite dos riscos. Esc fechou o diálogo sem alterar o estado. O aceite e a confirmação funcionaram pelo teclado. |
+| Slot em uso | Recusa com "Escolha um slot fora de uso. Nada foi gravado.", sem alterar a memória. |
+| Aplicação volátil e gravação simulada | O slot 01 ficou pendente e deixou de ficar após a gravação simulada. A mensagem de rascunho preservado acompanhou a mudança do banco inspecionado, como na rodada anterior. |
+| Falha de registro | Um build temporário e não versionado forçou cada valor de `recordFailure` no snapshot simulado. Os dois alertas quebraram em até três linhas sem transbordar, nos dois temas. O AT-SPI expôs cada alerta como `notification` com o texto completo. |
+
+O anel de foco ficou visível nos botões em ambos os temas. Capturas e árvores de acessibilidade ficam em evidência privada. O Chromium não foi usado nesta rodada.
+
+#### Interoperabilidade e riscos residuais
+
+O host não tem Windows, máquina virtual configurada nem prefixo Wine com o ASTRO Command Center. O ensaio de interoperabilidade `.astroeq` continua pendente de ambiente. Permanecem as restrições do Gate 6B.2 e da integração: `SAVE_VALUES` exige opt-in e a combinação de firmware validada. Brilho, desligamento automático, Dolby e campos não enumerados seguem sem cobertura. A seleção e os bytes opacos não têm recuperação comprovada em caso de efeito colateral, e a renomeação de slots com extensão continua bloqueada.
+
+Passaram 139 testes Rust, com 14 opt-in ignorados, e 25 testes frontend. Também passaram contratos, Clippy, formatação Rust e frontend, ESLint, TypeScript e o release Tauri sem bundle.

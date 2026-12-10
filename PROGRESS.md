@@ -104,3 +104,7 @@ Comandos e resultados de validação em [README.md](README.md) e [TESTING.md](TE
 ## Etapa 06 · Integração da gravação persistente
 
 - **Gravar no headset** exige `ALLOY_ASTRO_EQ_SAVE=enabled`, a combinação de firmware do Gate 6B.2 e o aceite dos riscos na confirmação. O worker confere duas leituras dos seis bancos e dez pares nativos, recusa pendências fora do destino e nomes protegidos, sincroniza a intenção e envia um único `0x61` com timeout de 3,5 s, confirmado por duas releituras. Na interface real, a ida 0 → +1 dB e a restauração +1 → 0 dB foram confirmadas, cada uma com um ciclo de energia autorizado. ACL original verificada. [Resultados](TESTING.md#integração-da-gravação-persistente-no-alloy)
+
+## Etapa 06 · Gate 7
+
+- A comparação final, feita somente com GET, confirmou os seis bancos do EQ, os bytes opacos dos nomes e os dez pares nativos idênticos ao backup original do Gate 6B.2. A ACL original foi conferida. Falhas ao gravar os registros de recuperação agora aparecem na interface. Uma falha depois do `0x61` bloqueia novas escritas até reconectar. A interface foi validada em 800 × 600 nos dois temas. O Command Center continua pendente por falta de ambiente. [Gate 7](TESTING.md#gate-7--validação-e-consolidação-final)
