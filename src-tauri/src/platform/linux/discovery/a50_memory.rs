@@ -80,9 +80,16 @@ fn validated(firmware: [(u32, u8); 2]) -> bool {
     firmware == [VALIDATED_BASE_FIRMWARE, VALIDATED_HEADSET_FIRMWARE]
 }
 
+/// The headset only answers its firmware GETs while it is reachable. Like the
+/// telemetry, check its state first: an unanswered GET would quarantine the USB.
 fn read_firmware(
     query: &impl Fn(Request) -> Result<Reply, OperationError>,
 ) -> Result<[(u32, u8); 2], OperationError> {
+    match query(Request::Status)? {
+        Reply::Status(headset) if headset.permits_battery() => {}
+        Reply::Status(_) => return Err(OperationError::NotAuthorized),
+        _ => return Err(OperationError::Malformed),
+    }
     let version = |major, minor| match (query(major)?, query(minor)?) {
         (Reply::FirmwareMajor(major), Reply::FirmwareMinor(minor)) => Ok((major, minor)),
         _ => Err(OperationError::Malformed),
@@ -174,14 +181,20 @@ impl MemorySession {
         match action {
             MemoryRequest::Read | MemoryRequest::Observe => {
                 self.save_block = None;
-                if savable(gates) && self.firmware.is_none() {
-                    self.firmware = Some(read_firmware(&query)?);
-                }
                 let read = || read_memory(&mut |request| query(request));
                 let first = read()?;
                 let second = read()?;
                 if first != second {
                     return Err(OperationError::Stale);
+                }
+                // Only after a powered memory read, so a sleeping headset never gets a firmware GET.
+                if savable(gates) && self.firmware.is_none() {
+                    match read_firmware(&query) {
+                        Ok(firmware) => self.firmware = Some(firmware),
+                        // Headset went away after the read: stay unsavable, keep the snapshot.
+                        Err(OperationError::NotAuthorized) => {}
+                        Err(error) => return Err(error),
+                    }
                 }
                 self.publish(second)
             }
@@ -462,6 +475,8 @@ mod save_tests {
         records_at_save: Option<usize>,
         save_result: Result<(), OperationError>,
         side_effect: bool,
+        headset: HeadsetState,
+        headset_firmware_queries: usize,
     }
 
     fn device() -> Device {
@@ -475,6 +490,8 @@ mod save_tests {
             records_at_save: None,
             save_result: Ok(()),
             side_effect: false,
+            headset: HeadsetState::On,
+            headset_firmware_queries: 0,
         }
     }
 
@@ -491,9 +508,14 @@ mod save_tests {
     fn reply(device: &mut Device, dir: &Path, request: Request) -> Result<Reply, OperationError> {
         let by_bank = |values: [u8; 2], bank: Bank| values[usize::from(bank == Bank::Saved)];
         Ok(match request {
-            Request::Status => Reply::Status(HeadsetState::On),
+            Request::Status => Reply::Status(device.headset),
             Request::BaseMajor => Reply::FirmwareMajor(device.firmware[0].0),
             Request::BaseMinor => Reply::FirmwareMinor(device.firmware[0].1),
+            Request::HeadsetMajor | Request::HeadsetMinor if !device.headset.permits_battery() => {
+                // An unreachable headset leaves the GET unanswered.
+                device.headset_firmware_queries += 1;
+                return Err(OperationError::Timeout);
+            }
             Request::HeadsetMajor => Reply::FirmwareMajor(device.firmware[1].0),
             Request::HeadsetMinor => Reply::FirmwareMinor(device.firmware[1].1),
             Request::Slider(index) => Reply::Slider {
@@ -764,6 +786,21 @@ mod save_tests {
         assert_eq!(records.len(), 2);
         assert_eq!(records[1]["state"], "indeterminate");
         assert_eq!(records[1]["cause"], "transmission");
+    }
+
+    #[test]
+    fn a_powered_off_headset_never_receives_a_firmware_query() {
+        let mut device = device();
+        device.headset = HeadsetState::Off;
+        let mut bench = Bench::new(device);
+        // Same refusal as before the save gate existed: no ambiguous exchange.
+        assert_eq!(
+            bench.run(MemoryRequest::Read),
+            Err(OperationError::NotAuthorized)
+        );
+        bench.device.borrow_mut().headset = HeadsetState::On;
+        assert!(bench.run(MemoryRequest::Read).unwrap().savable);
+        assert_eq!(bench.device.borrow().headset_firmware_queries, 0);
     }
 
     #[test]
