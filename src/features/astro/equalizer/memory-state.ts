@@ -27,6 +27,8 @@ export const recordFailureText: Record<EqRecordFailure, Text> = {
     "O resultado da gravação não pôde ser registrado no disco. O registro pendente foi mantido. Novas alterações físicas ficam bloqueadas até reconectar a base.",
   abort:
     "A gravação foi cancelada antes do envio, mas o cancelamento não pôde ser registrado no disco. Nenhum comando foi enviado ao headset.",
+  usb_block:
+    "Não foi possível ler ou gravar os bloqueios de conexão do ASTRO no disco. Alterações físicas ficam bloqueadas e as conexões afetadas continuam em quarentena. Verifique a pasta astro-usb-blocked e reconecte a base antes de reiniciar o Alloy.",
 };
 
 export const indeterminateText: Text =
@@ -62,8 +64,10 @@ export function memoryAlerts(state: EqMemorySnapshot | null): Text[] {
 export const confirmAllowed = (kind: string, acknowledged: boolean) =>
   kind !== "save" || acknowledged;
 
-/** Physical changes need the gates, no interruption and no unrecorded outcome. */
+/** Physical changes need the gates, no interruption, no unrecorded outcome
+ * and durable USB blocks. */
 export const canChangeMemory = (state: EqMemorySnapshot | null) =>
   Boolean(state?.writable) &&
   !state?.recovery?.interrupted &&
-  state?.recordFailure !== "outcome";
+  state?.recordFailure !== "outcome" &&
+  state?.recordFailure !== "usb_block";

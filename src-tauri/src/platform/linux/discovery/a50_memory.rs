@@ -287,7 +287,11 @@ impl MemorySession {
             }
             let planned = intent.volatile_intent(&expected)?;
             let native = read_native_backup(&mut |request| query(request))?;
-            (expected.clone(), native, Some(planned))
+            // An unresolved volatile backup keeps its original across later changes,
+            // so the saved reference (and its active slot) is never replaced.
+            let original =
+                previous.map_or_else(|| expected.clone(), |backup| backup.original.clone());
+            (original, native, Some(planned))
         };
         let needs_backup = match &planned {
             Some(intent) => !plan_volatile(&expected, intent)?.is_empty(),
@@ -331,7 +335,8 @@ impl MemorySession {
                 if restoring {
                     self.backup = None;
                 } else if memory != expected {
-                    self.backup = Some(Backup {
+                    // Back at the original state: nothing remains to restore.
+                    self.backup = (memory != original).then(|| Backup {
                         original,
                         native,
                         last_confirmed: memory.clone(),
@@ -621,6 +626,15 @@ mod save_tests {
                     EqReport::ActiveSlot => EqReply::Slot(device.memory.active_slot),
                     EqReport::Activate(slot) => {
                         device.memory.active_slot = slot;
+                        EqReply::Echo
+                    }
+                    EqReport::SetGains(slot, gains) => {
+                        let active = &mut device.memory.slots[usize::from(slot - 1)].active;
+                        let mut bands = *active.bands.as_array();
+                        for (band, gain) in bands.iter_mut().zip(gains) {
+                            band.gain_db = gain;
+                        }
+                        active.bands = EqBands::try_from(bands).unwrap();
                         EqReply::Echo
                     }
                     EqReport::Name(slot, bank) => {
@@ -1019,6 +1033,44 @@ mod save_tests {
                 .iter()
                 .all(|record| record["operation"] != "save_values")
         );
+    }
+
+    #[test]
+    fn a_later_volatile_change_keeps_the_original_active_slot_and_still_blocks_the_save() {
+        let mut device = device();
+        gain(&mut device.memory, 0, 1);
+        let original = device.memory.clone();
+        let mut bench = Bench::new(device);
+        let revision = bench.run(MemoryRequest::Read).unwrap().revision.unwrap();
+        let activated = bench
+            .run(MemoryRequest::Change {
+                revision,
+                intent: EqPhysicalIntent::Activate { slot: 2 },
+            })
+            .unwrap();
+        let mut bands = activated.memory.unwrap().slots[0].active.bands;
+        let mut values = *bands.as_array();
+        values[4].gain_db -= 1;
+        bands = EqBands::try_from(values).unwrap();
+        let changed = bench
+            .run(MemoryRequest::Change {
+                revision: activated.revision.unwrap(),
+                intent: EqPhysicalIntent::ApplyBands { slot: 1, bands },
+            })
+            .unwrap();
+        assert_eq!(changed.memory.as_ref().unwrap().active_slot, 2);
+        let snapshot = bench.save(1).unwrap();
+        assert_eq!(snapshot.save_block, Some(SaveBlock::ActiveSlotChanged));
+        assert_eq!(bench.device.borrow().saves, 0);
+        // The single backup still restores the state before the first change.
+        let restored = bench
+            .run(MemoryRequest::Change {
+                revision: snapshot.revision.unwrap(),
+                intent: EqPhysicalIntent::Restore,
+            })
+            .unwrap();
+        assert_eq!(restored.memory.unwrap(), original);
+        assert!(restored.recovery.is_none());
     }
 
     #[test]

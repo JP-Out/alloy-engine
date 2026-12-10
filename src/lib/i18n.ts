@@ -81,6 +81,8 @@ const english = {
     "The slot in use changed since the operation backup. Restore the original slot before saving. Nothing was saved.",
   "A gravação foi cancelada antes do envio, mas o cancelamento não pôde ser registrado no disco. Nenhum comando foi enviado ao headset.":
     "The save was cancelled before sending, but the cancellation could not be written to disk. No command was sent to the headset.",
+  "Não foi possível ler ou gravar os bloqueios de conexão do ASTRO no disco. Alterações físicas ficam bloqueadas e as conexões afetadas continuam em quarentena. Verifique a pasta astro-usb-blocked e reconecte a base antes de reiniciar o Alloy.":
+    "The ASTRO connection blocks could not be read from or written to disk. Physical changes stay blocked and the affected connections remain quarantined. Check the astro-usb-blocked folder and reconnect the base before restarting Alloy.",
   "A gravação foi cancelada antes do envio. Nenhum comando foi enviado ao headset.":
     "The save was cancelled before sending. No command was sent to the headset.",
   "Selecionar arquivo": "Select file",

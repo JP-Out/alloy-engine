@@ -485,6 +485,9 @@ pub enum EqRecordFailure {
     /// The aborted outcome of a save that was never sent. The device is
     /// unchanged, but the pending record stays on disk without its outcome.
     Abort,
+    /// The per-boot USB blocks could not be read or stored. Physical writes stay
+    /// refused and unreadable blocks quarantine every connection.
+    UsbBlock,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]

@@ -657,3 +657,15 @@ No release WebKitGTK com inventário simulado e perfis descartáveis, em 800 × 
 
 Passaram 146 testes Rust, com 14 opt-in ignorados, e 29 testes frontend. Também passaram contratos, Clippy, formatação Rust e frontend, ESLint, TypeScript e o release Tauri sem bundle.
 
+#### Correções complementares em `a580dbb`
+
+Três pontos restantes foram confirmados com o A50 simulado e corrigidos sem ensaio físico.
+
+| Problema confirmado | Correção e regressão |
+| --- | --- |
+| Uma ativação seguida de outra alteração volátil substituía o backup em memória. O novo `original` já tinha o slot ativado, e `check_save` aceitava o `SAVE_VALUES`. Sem a correção, o teste chegou ao envio com `save_block` vazio. | Enquanto houver um backup volátil não resolvido, as alterações seguintes mantêm o `original` dele. Se o estado voltar ao original, o backup é descartado. A restauração continua retornando ao estado anterior à primeira alteração. Os registros em disco já eram imutáveis. O simulador passou a aceitar `SetGains`. Teste: `a_later_volatile_change_keeps_the_original_active_slot_and_still_blocks_the_save`. |
+| O IPC repetia a checagem de janela visível depois de receber o resultado. Minimizar a janela após o envio trocava o resultado por `Stale`. | `physical_memory` exige janela visível só para iniciar a operação. Depois do `recv`, confere apenas a identidade e as gerações USB/HID no inventário. O worker continua decidindo se o resultado é atual: sem transmissão, a mudança de atividade ainda o descarta. Testes: `a_result_reaches_the_interface_without_a_visible_window_on_the_same_generation` e `a_new_connection_or_a_lost_device_still_discards_the_result`. |
+| Uma falha ao ler `astro-usb-blocked/` iniciava o worker sem bloqueios. Uma falha ao gravar um bloqueio ia apenas para o stderr, e um reinício liberava a conexão. | `UsbBlocks` falha fechado. Com a lista ilegível, todas as conexões ficam em quarentena até uma nova leitura bem-sucedida. Com um bloqueio não gravado, a conexão segue bloqueada no processo, a gravação é tentada de novo a cada ciclo e escritas físicas do EQ e dos bancos nativos são recusadas. O snapshot publica `recordFailure: "usb_block"` com `writable` e `savable` falsos, e a interface pede para verificar a pasta e reconectar a base antes de reiniciar. `outcome` continua prevalecendo quando também ocorre. Testes: `unreadable_blocks_quarantine_every_connection_until_they_are_read` e `an_unstored_block_is_reported_kept_in_process_and_retried`. |
+
+Passaram 151 testes Rust, com 14 opt-in ignorados, e 29 testes frontend, que agora também cobrem `usb_block`. Contratos, Clippy, formatação, ESLint e TypeScript também passaram. O alerta `usb_block` usa a mesma marcação dos alertas capturados no Gate 7 e não foi capturado de novo no WebKitGTK.
+

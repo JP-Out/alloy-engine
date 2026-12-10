@@ -340,29 +340,12 @@ fn run(control: &ReadTargets, shared: &Mutex<Published>, gates: Gates, data_dir:
     // A new fd or an ACL change on the same USB incarnation cannot disambiguate a
     // late untagged response. Retain these exclusions for the life of the worker.
     // Persisted per boot: restarting the app is not a recovery procedure.
-    let mut retired_usb = data_dir
-        .map(|dir| {
-            a50_backup::blocked_usb(dir).unwrap_or_else(|error| {
-                eprintln!("Bloqueios USB do ASTRO ilegíveis: {error}");
-                BTreeSet::new()
-            })
-        })
-        .unwrap_or_default();
-    let mut persisted = retired_usb.clone();
-    let persist = |retired: &BTreeSet<String>, persisted: &mut BTreeSet<String>| {
-        let Some(dir) = data_dir else { return };
-        for token in retired.difference(&persisted.clone()) {
-            match a50_backup::block_usb(dir, token) {
-                Ok(()) => {
-                    persisted.insert(token.clone());
-                }
-                // Still quarantined in this process. Retried on the next pass.
-                Err(error) => eprintln!("Bloqueio USB do ASTRO não gravado: {error}"),
-            }
-        }
-    };
+    let mut retired_usb = BTreeSet::new();
+    // Connections with an interrupted EQ operation or an unrecorded save outcome.
+    let mut interrupted_usb = BTreeSet::new();
+    let mut blocks = UsbBlocks::load(data_dir, &mut retired_usb);
     loop {
-        persist(&retired_usb, &mut persisted);
+        blocks.sync(&mut retired_usb, &interrupted_usb);
         let (activity, targets, version, edit, memory) = {
             let mut input = state.lock().unwrap();
             if input.stop {
@@ -401,20 +384,25 @@ fn run(control: &ReadTargets, shared: &Mutex<Published>, gates: Gates, data_dir:
             }
         }
         if let Some(job) = edit {
-            let outcome = sessions
-                .iter_mut()
-                .find(|(target, _)| target.context == job.edit.context)
-                .map_or(AstroOutcome::Conflict, |(target, session)| {
-                    apply_edit(
-                        target,
-                        session,
-                        control,
-                        shared,
-                        gates,
-                        &mut retired_usb,
-                        &job,
-                    )
-                });
+            // A block that cannot be stored or read keeps physical writes closed.
+            let outcome = if blocks.failure(&retired_usb) {
+                AstroOutcome::Rejected
+            } else {
+                sessions
+                    .iter_mut()
+                    .find(|(target, _)| target.context == job.edit.context)
+                    .map_or(AstroOutcome::Conflict, |(target, session)| {
+                        apply_edit(
+                            target,
+                            session,
+                            control,
+                            shared,
+                            gates,
+                            &mut retired_usb,
+                            &job,
+                        )
+                    })
+            };
             let _ = job.response.send(outcome);
             continue;
         }
@@ -425,6 +413,14 @@ fn run(control: &ReadTargets, shared: &Mutex<Published>, gates: Gates, data_dir:
                 .map_or_else(
                     || EqMemorySnapshot::unavailable(Availability::Disconnected),
                     |(target, session)| {
+                        if matches!(job.request, MemoryRequest::Change { .. })
+                            && blocks.failure(&retired_usb)
+                        {
+                            return session.memory.snapshot(
+                                availability(OperationError::NotAuthorized),
+                                Gates::default(),
+                            );
+                        }
                         if usb_quarantined(&retired_usb, &target.usb_token) {
                             return session
                                 .memory
@@ -485,23 +481,16 @@ fn run(control: &ReadTargets, shared: &Mutex<Published>, gates: Gates, data_dir:
                         let snapshot = session.memory.snapshot(status, gates);
                         // An interrupted operation or an unrecorded save outcome stays
                         // blocked for this connection even after a restart.
-                        if (snapshot.recovery.as_ref().is_some_and(|r| r.interrupted)
-                            || snapshot.record_failure == Some(EqRecordFailure::Outcome))
-                            && let Some(dir) = data_dir
-                            && !persisted.contains(&target.usb_token)
+                        if snapshot.recovery.as_ref().is_some_and(|r| r.interrupted)
+                            || snapshot.record_failure == Some(EqRecordFailure::Outcome)
                         {
-                            match a50_backup::block_usb(dir, &target.usb_token) {
-                                Ok(()) => {
-                                    persisted.insert(target.usb_token.clone());
-                                }
-                                Err(error) => {
-                                    eprintln!("Bloqueio USB do ASTRO não gravado: {error}")
-                                }
-                            }
+                            interrupted_usb.insert(target.usb_token.clone());
                         }
                         snapshot
                     },
                 );
+            blocks.sync(&mut retired_usb, &interrupted_usb);
+            let result = blocks.report(&retired_usb, result);
             let mut guard = state.lock().unwrap();
             let transmitted = guard
                 .active_memory
@@ -534,7 +523,7 @@ fn run(control: &ReadTargets, shared: &Mutex<Published>, gates: Gates, data_dir:
                 )
             })
             .min();
-        persist(&retired_usb, &mut persisted);
+        blocks.sync(&mut retired_usb, &interrupted_usb);
         let guard = state.lock().unwrap();
         let same = |current: &mut Input| current.version == version && !current.stop;
         if let Some(next) = next {
@@ -818,7 +807,95 @@ fn apply_edit(
 }
 
 fn usb_quarantined(retired: &BTreeSet<String>, usb_token: &str) -> bool {
-    retired.contains(usb_token) || retired.len() >= 32
+    retired.contains(usb_token) || retired.contains(ALL_USB) || retired.len() >= 32
+}
+
+/// Quarantines every USB connection while the durable blocks cannot be read.
+/// Real tokens hold only digits and colons, so it never names one connection.
+const ALL_USB: &str = "*";
+
+/// The per-boot USB blocks that survive an app restart. Both failures close:
+/// unreadable blocks quarantine every connection until a later read succeeds,
+/// and an unstored block keeps physical writes refused while it is retried.
+/// Either one reaches the interface.
+struct UsbBlocks<'a> {
+    dir: Option<&'a Path>,
+    persisted: BTreeSet<String>,
+    unsaved: bool,
+}
+
+impl<'a> UsbBlocks<'a> {
+    fn load(dir: Option<&'a Path>, retired: &mut BTreeSet<String>) -> Self {
+        let mut blocks = Self {
+            dir,
+            persisted: BTreeSet::new(),
+            unsaved: false,
+        };
+        if dir.is_some() {
+            retired.insert(ALL_USB.to_owned());
+        }
+        blocks.sync(retired, &BTreeSet::new());
+        blocks
+    }
+
+    /// Reloads unreadable blocks, then stores every retired or interrupted token.
+    fn sync(&mut self, retired: &mut BTreeSet<String>, interrupted: &BTreeSet<String>) {
+        let failing = self.failure(retired);
+        let Some(dir) = self.dir else {
+            // Without a recovery directory no block survives a restart.
+            self.unsaved = retired.iter().chain(interrupted).next().is_some();
+            return;
+        };
+        let mut error = None;
+        if retired.contains(ALL_USB) {
+            match a50_backup::blocked_usb(dir) {
+                Ok(tokens) => {
+                    retired.remove(ALL_USB);
+                    self.persisted.extend(tokens.iter().cloned());
+                    retired.extend(tokens);
+                }
+                Err(cause) => error = Some(format!("ilegíveis: {cause}")),
+            }
+        }
+        self.unsaved = false;
+        for token in retired.iter().chain(interrupted) {
+            if token == ALL_USB || self.persisted.contains(token) {
+                continue;
+            }
+            match a50_backup::block_usb(dir, token) {
+                Ok(()) => {
+                    self.persisted.insert(token.clone());
+                }
+                Err(cause) => {
+                    self.unsaved = true;
+                    error = Some(format!("não gravados: {cause}"));
+                }
+            }
+        }
+        if let Some(error) = error.filter(|_| !failing) {
+            eprintln!("Bloqueios USB do ASTRO {error}");
+        }
+    }
+
+    fn failure(&self, retired: &BTreeSet<String>) -> bool {
+        self.unsaved || retired.contains(ALL_USB)
+    }
+
+    /// Closes physical writes in the snapshot and names the failure.
+    fn report(
+        &self,
+        retired: &BTreeSet<String>,
+        mut snapshot: EqMemorySnapshot,
+    ) -> EqMemorySnapshot {
+        if self.failure(retired) {
+            snapshot.writable = false;
+            snapshot.savable = false;
+            if snapshot.record_failure != Some(EqRecordFailure::Outcome) {
+                snapshot.record_failure = Some(EqRecordFailure::UsbBlock);
+            }
+        }
+        snapshot
+    }
 }
 
 fn quarantine_after_exchange(
@@ -865,6 +942,72 @@ mod quarantine_tests {
         }
         quarantine_after_exchange(&mut retired, "original", OperationError::Stale);
         assert!(!usb_quarantined(&retired, "original"));
+    }
+}
+
+#[cfg(test)]
+mod block_tests {
+    use super::*;
+    use std::os::unix::fs::PermissionsExt;
+
+    fn set_mode(path: &Path, mode: u32) {
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode)).unwrap();
+    }
+
+    #[test]
+    fn unreadable_blocks_quarantine_every_connection_until_they_are_read() {
+        let dir = tempfile::tempdir().unwrap();
+        a50_backup::block_usb(dir.path(), "1:2:3:4").unwrap();
+        let stored = dir.path().join("astro-usb-blocked");
+        set_mode(&stored, 0o000);
+        let mut retired = BTreeSet::new();
+        let mut blocks = UsbBlocks::load(Some(dir.path()), &mut retired);
+        // A restart cannot read the list, so no connection is assumed safe.
+        assert!(usb_quarantined(&retired, "1:2:3:4"));
+        assert!(usb_quarantined(&retired, "9:9:9:9"));
+        assert!(blocks.failure(&retired));
+        let snapshot = blocks.report(
+            &retired,
+            EqMemorySnapshot::unavailable(Availability::CommunicationFailure),
+        );
+        assert_eq!(snapshot.record_failure, Some(EqRecordFailure::UsbBlock));
+        assert!(!snapshot.writable && !snapshot.savable);
+        set_mode(&stored, 0o700);
+        blocks.sync(&mut retired, &BTreeSet::new());
+        assert!(usb_quarantined(&retired, "1:2:3:4"));
+        assert!(!usb_quarantined(&retired, "9:9:9:9"));
+        assert!(!blocks.failure(&retired));
+    }
+
+    #[test]
+    fn an_unstored_block_is_reported_kept_in_process_and_retried() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut retired = BTreeSet::new();
+        let mut blocks = UsbBlocks::load(Some(dir.path()), &mut retired);
+        assert!(!blocks.failure(&retired));
+        let stored = dir.path().join("astro-usb-blocked");
+        std::fs::create_dir(&stored).unwrap();
+        set_mode(&stored, 0o500);
+        quarantine_after_exchange(&mut retired, "1:2:3:4", OperationError::Timeout);
+        let interrupted = BTreeSet::from(["5:6:7:8".to_owned()]);
+        blocks.sync(&mut retired, &interrupted);
+        assert!(blocks.failure(&retired));
+        assert!(usb_quarantined(&retired, "1:2:3:4"));
+        let mut outcome = EqMemorySnapshot::unavailable(Availability::Available);
+        outcome.record_failure = Some(EqRecordFailure::Outcome);
+        // The unrecorded save outcome stays the reported failure.
+        assert_eq!(
+            blocks.report(&retired, outcome).record_failure,
+            Some(EqRecordFailure::Outcome)
+        );
+        set_mode(&stored, 0o700);
+        blocks.sync(&mut retired, &interrupted);
+        assert!(!blocks.failure(&retired));
+        // After a restart both connections stay blocked.
+        let mut restarted = BTreeSet::new();
+        UsbBlocks::load(Some(dir.path()), &mut restarted);
+        assert!(usb_quarantined(&restarted, "1:2:3:4"));
+        assert!(restarted.contains("5:6:7:8"));
     }
 }
 

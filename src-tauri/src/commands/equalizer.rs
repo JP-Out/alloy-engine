@@ -180,6 +180,7 @@ use crate::platform::linux::discovery::MemoryRequest;
 #[derive(Default)]
 pub struct SimulatedMemory(Mutex<EqSimulation>);
 
+/// Starting an operation needs the visible window; the identity check does not.
 fn memory_device(
     window: &WebviewWindow,
     id: &DeviceId,
@@ -188,6 +189,14 @@ fn memory_device(
     if !matches!(window.is_visible(), Ok(true)) || !matches!(window.is_minimized(), Ok(false)) {
         return None;
     }
+    connected_device(window, id, generation)
+}
+
+fn connected_device(
+    window: &WebviewWindow,
+    id: &DeviceId,
+    generation: u32,
+) -> Option<alloy_core::DeviceSnapshot> {
     window
         .state::<Inventory>()
         .snapshot()
@@ -294,14 +303,55 @@ async fn physical_memory(
         return unavailable(Availability::NotImplemented);
     };
     let result = tauri::async_runtime::spawn_blocking(move || receiver.recv()).await;
-    if memory_device(window, &device.id, device.generation).and_then(|d| d.hid_generation)
-        != Some(hid_generation)
-    {
-        return unavailable(Availability::Stale);
+    // The worker already decided whether the result is current. Minimizing or hiding
+    // the window after the start must not discard an operation already sent, so only
+    // the device identity and its USB/HID generations are checked again here.
+    let current = connected_device(window, &device.id, device.generation);
+    deliver(
+        result.ok().and_then(Result::ok),
+        current.and_then(|device| device.hid_generation),
+        hid_generation,
+    )
+}
+
+#[cfg(target_os = "linux")]
+fn deliver(
+    result: Option<EqMemorySnapshot>,
+    current_hid_generation: Option<u32>,
+    hid_generation: u32,
+) -> EqMemorySnapshot {
+    if current_hid_generation != Some(hid_generation) {
+        return EqMemorySnapshot::unavailable(Availability::Stale);
     }
-    match result {
-        Ok(Ok(snapshot)) => snapshot,
-        _ => unavailable(Availability::CommunicationFailure),
+    result.unwrap_or_else(|| EqMemorySnapshot::unavailable(Availability::CommunicationFailure))
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod delivery_tests {
+    use super::*;
+    use alloy_core::astro::equalizer::memory::demo_memory;
+
+    fn finished() -> EqMemorySnapshot {
+        let mut snapshot = EqMemorySnapshot::unavailable(Availability::Available);
+        snapshot.memory = Some(demo_memory());
+        snapshot
+    }
+
+    #[test]
+    fn a_result_reaches_the_interface_without_a_visible_window_on_the_same_generation() {
+        // No window state is an input: only identity and generations decide.
+        assert_eq!(deliver(Some(finished()), Some(7), 7), finished());
+    }
+
+    #[test]
+    fn a_new_connection_or_a_lost_device_still_discards_the_result() {
+        let stale = EqMemorySnapshot::unavailable(Availability::Stale);
+        assert_eq!(deliver(Some(finished()), Some(8), 7), stale);
+        assert_eq!(deliver(Some(finished()), None, 7), stale);
+        assert_eq!(
+            deliver(None, Some(7), 7),
+            EqMemorySnapshot::unavailable(Availability::CommunicationFailure)
+        );
     }
 }
 

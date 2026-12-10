@@ -89,6 +89,14 @@ test("interrupted operations and unrecorded outcomes block physical changes", ()
     true,
   );
   assert.equal(canChangeMemory(snapshot({ recordFailure: "outcome" })), false);
+  // Blocks that cannot be read or stored keep every physical change closed.
+  assert.equal(
+    canChangeMemory(snapshot({ recordFailure: "usb_block" })),
+    false,
+  );
+  assert.deepEqual(memoryAlerts(snapshot({ recordFailure: "usb_block" })), [
+    recordFailureText.usb_block,
+  ]);
   // Nothing was sent: a later attempt remains possible.
   assert.equal(canChangeMemory(snapshot({ recordFailure: "backup" })), true);
   assert.equal(canChangeMemory(null), false);
