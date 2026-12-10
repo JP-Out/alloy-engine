@@ -545,3 +545,40 @@ O backup contemporâneo e sincronizado registra duas leituras dos seis bancos do
 O ensaio enviou dois relatórios `0x61` ao todo, um por autorização. Em cada gravação, a matriz observada mudou somente no ganho da banda 3 do slot 01. As duas releituras posteriores a cada ciclo confirmaram a retenção pelo firmware ensaiado. O resultado não delimita o efeito em campos sem cobertura. A interface e o transporte de produção continuam bloqueando `SAVE_VALUES`. As capturas, os marcadores de envio e as somas SHA-256 ficam em evidência privada.
 
 As ACLs temporárias das duas primeiras instâncias expiraram com a reenumeração. A ACL da última instância foi restaurada explicitamente e coincidiu com a original, assim como as ACLs das duas interfaces VATA. A abertura do HID 06 voltou a ser negada ao usuário comum.
+
+### Integração da gravação persistente no Alloy
+
+**Gravar no headset** usa o worker HID existente, o preflight do Gate 6A, os registros duráveis e a combinação de firmware do Gate 6B.2. O transporte só aceita `SAVE_VALUES` com o gate `eq_save`, ativado por `ALLOY_ASTRO_EQ_SAVE=enabled` junto de `ALLOY_ASTRO_EQ_WRITE=enabled`. O relatório recebe prazo próprio de 3,5 s, e os demais continuam com 1,2 s. Não há nova investigação de firmware: campos sem leitura continuam fora da cobertura e aparecem como risco residual na confirmação.
+
+| Requisito | Implementação e verificação |
+| --- | --- |
+| Habilitação restrita | A ação só fica disponível com o opt-in e com base `40372.43` e fone `39964.43` lidos na mesma instância USB/HID. O firmware é lido após uma leitura com o headset disponível e novamente antes do envio. Testes: firmware divergente e opt-in ausente não transmitem. Com o fone desligado, nenhum GET de firmware é enviado. |
+| Opt-in e confirmação | O diálogo lista a abrangência global, a checagem prévia, os campos sem cobertura, a combinação validada e a transmissão única. **Confirmar** só é liberado após marcar o aceite dos riscos residuais. |
+| Seis bancos e dez pares nativos | Duas leituras completas e iguais do EQ e dos pares nativos: Stream Mic, Chat, Game e Aux, ganho HID do microfone, Sidetone, Noise Gate, alertas, EQ do microfone e balanço padrão. A primeira deve coincidir com a revisão exibida. Pares nativos com ativo diferente do gravado bloqueiam o envio. |
+| Pendências fora do destino | `check_save` recusa slot em uso, outro slot com ativo diferente do gravado, nome protegido por bytes opacos e destino sem alteração. O motivo aparece junto da ação, sem transmissão nem registro. A simulação de inventário usa a mesma regra. |
+| Backup e intenção | O registro `pending`, com as duas leituras, o estado esperado e o firmware, é sincronizado antes de uma última releitura integral. Falha ao gravar o registro impede o envio. O resultado `confirmed` ou `indeterminate` fica em outro arquivo, vinculado ao primeiro. |
+| Transmissão e confirmação | Um único `0x61`. O eco `61 00` é exigido, mas a conclusão depende de duas releituras iguais ao estado esperado: banco gravado do destino igual ao ativo, demais bancos, dados opacos e pares nativos intactos. |
+| Falhas | Timeout, resposta inválida, perda de acesso ou releitura divergente deixam o resultado indeterminado. A instância ambígua entra em quarentena e a sessão bloqueia nova gravação, escrita volátil e restauração volátil. Testes: timeout seguido de nova leitura não gera segundo envio. Um efeito colateral persistido em par nativo interrompe após a gravação única. |
+| Nomes com bytes opacos | Bytes opacos diferentes entre bancos, ou novo nome em slot com extensão, bloqueiam a gravação. A renomeação temporária mantém a restrição anterior. |
+
+Seis testes do worker exercitam a sessão real contra um A50 simulado: gravação confirmada com registro gravado antes do envio, cinco recusas prévias, firmware ou opt-in ausente, fone desligado, timeout e efeito colateral persistido. O núcleo cobre os novos layouts GET, o prazo do `0x61`, o gate do transporte e a checagem de prontidão. No inventário simulado, o release WebKitGTK confirmou pela automação AT-SPI a recusa do slot em uso, a marcação de alteração volátil e a gravação simulada, nos temas escuro e claro em 938 × 1008. A largura de 800 px não foi capturada, para não alterar o layout em mosaico da sessão, e a checagem em Chromium ficou fora, sem o MCP `playwright`.
+
+#### Validação física pela interface
+
+Em 9 de dezembro de 2026, o release da branch foi exercitado no Arch/Hyprland com perfil XDG descartável e automação AT-SPI. A unidade foi o A50 Gen 4 PC/Xbox em modo PC, porta 1-5, com descritor igual ao do catálogo. Cada gravação e cada ciclo de energia tiveram autorização própria. As ACLs temporárias ficaram restritas ao HID 06.
+
+A primeira abertura parou na leitura da memória, sem SET ou gravação. A sessão consultava o firmware do fone antes do estado do headset. Com o fone fora de alcance, o GET ficou sem resposta e a instância entrou em quarentena. A consulta passou a seguir a leitura com o headset disponível, com teste de regressão. A rodada recomeçou após a reconexão da base, confirmada pelo kernel como nova instância.
+
+| Etapa | Banda 3 do slot 01, ativo/gravado | Resultado na interface |
+| --- | --- | --- |
+| Leitura inicial | 0 / 0 dB | Slot 03 em uso, nenhum slot pendente e gravação desabilitada. |
+| Aplicação temporária | +1 / 0 dB | Releitura confirmou a alteração. **Gravar no headset** habilitado após validação do firmware. |
+| Gravação de ida | +1 / +1 dB | Um `0x61` após o aceite. Registros `pending` e `confirmed`. Slot 01 sem pendência e slot 03 em uso. |
+| Primeiro ciclo de energia | +1 / +1 dB | Nova instância USB. Banco gravado do slot 01 com +1 dB, 783 Hz e largura 2,00, sem pendências. |
+| Restauração temporária | 0 / +1 dB | Releitura confirmou o valor original no banco ativo. |
+| Gravação de restauração | 0 / 0 dB | Um `0x61` com autorização separada. A releitura registrada coincidiu com o backup original nos seis bancos, dados opacos, slot em uso e dez pares nativos. |
+| Segundo ciclo de energia | 0 / 0 dB | Nova instância USB. Banco gravado com 0 dB, 783 Hz e largura 2,00, nenhum slot pendente e slot 03 em uso. |
+
+Foram enviados dois relatórios `0x61`, um por autorização, sem repetição. A comparação integral com o backup usou a releitura registrada pela gravação de restauração. Depois do segundo ciclo, a interface conferiu os bancos exibidos e a ausência de pendências, sem comparar novamente os pares nativos. O registro `pending` da primeira gravação usou um binário anterior à correção do nome do campo `expectedAfter`, sem diferença de conteúdo. Ao final, a ACL do HID 06 voltou a ser idêntica à original e a abertura pelo usuário comum foi negada. As interfaces VATA não foram alteradas. Capturas, registros e somas SHA-256 ficam em evidência privada.
+
+Passaram 136 testes Rust, com 14 opt-in ignorados, e 25 testes frontend. Também passaram contratos, Clippy, formatação Rust e frontend, ESLint, TypeScript e o release Tauri sem bundle.

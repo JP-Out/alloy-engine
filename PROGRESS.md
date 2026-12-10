@@ -100,3 +100,7 @@ Comandos e resultados de validação em [README.md](README.md) e [TESTING.md](TE
 ## Etapa 06 · Gate 6B.2
 
 - Ensaio autorizado confirmou `SAVE_VALUES` e a retenção após ciclo de energia na banda 3 do slot 01. Ida **0 → +1 dB** e restauração **+1 → 0 dB**, com uma gravação e um ciclo autorizados por fase. O estado observado final coincidiu com o backup. A interface de produção mantém `0x61` bloqueado. [Resultados](TESTING.md#gate-6b2--ensaio-controlado-de-save_values)
+
+## Etapa 06 · Integração da gravação persistente
+
+- **Gravar no headset** exige `ALLOY_ASTRO_EQ_SAVE=enabled`, a combinação de firmware do Gate 6B.2 e o aceite dos riscos na confirmação. O worker confere duas leituras dos seis bancos e dez pares nativos, recusa pendências fora do destino e nomes protegidos, sincroniza a intenção e envia um único `0x61` com timeout de 3,5 s, confirmado por duas releituras. Na interface real, a ida 0 → +1 dB e a restauração +1 → 0 dB foram confirmadas, cada uma com um ciclo de energia autorizado. ACL original verificada. [Resultados](TESTING.md#integração-da-gravação-persistente-no-alloy)
