@@ -803,12 +803,24 @@ Ensaio com o binário release limpo, raiz e diretório de execução reais, duas
 | Raiz real | Criada vazia, `0700`, marcador versão 2 com `result: ok` e nenhum arquivo |
 | Quarentenas | Nenhuma criada |
 
-Pendente de autorização: sessão HID e leitura da memória do EQ com o headset, que exigem ACL temporária em `/dev/hidraw6`.
+Parte HID, com autorização do responsável: ACL temporária `user:usuario:rw` em `/dev/hidraw6` (Astro Gaming Astro A50, `0003:9886:002C`), aplicada e removida com `lxsudo setfacl`, e duas instâncias com `ALLOY_ASTRO_HID_READ=read-only` e `ALLOY_ASTRO_EQ_READ=validation`, sem opt-in de escrita.
+
+| Verificação | Resultado |
+| --- | --- |
+| Sessão HID | A abre a sessão ao mostrar o dispositivo e obtém a trava: ligado, fora da base, bateria 98%, retorno de voz 0%, Noise Gate Casa |
+| Segunda instância | B mostra **Em uso pelo Alloy Engine**, controles bloqueados, nenhuma abertura da trava em 20 s |
+| Leitura da memória do EQ | Confirmada na dona: 01 Sharp+, 02 REFERENCE+, 03 Bass++ (slot em uso); **Gravar no headset** desabilitado |
+| Encerramento normal | Fechar A libera a trava; B continua em **Em uso**, sem tentativa em 10 s, e só assume a sessão por **Tentar novamente** |
+| Encerramento forçado | `SIGKILL` de B com a sessão ociosa, sem leitura em curso: trava livre; nova instância assume e relê a mesma memória |
+| Registros e quarentenas | Nenhum bloqueio nem registro de recuperação; marcador `ok` sem arquivos |
+| Restauração | ACL removida com `setfacl -b` (`user::rw- group::--- other::---`); raiz e diretório de travas criados pelo ensaio removidos; referência final idêntica à inicial |
+
+Nenhuma escrita física, gravação de preset, `SAVE_VALUES`, alteração de firmware, regra udev ou permissão permanente.
 
 #### Verificações finais da segunda revisão
 
 Em 10/12/2026: `cargo fmt --check`, `cargo clippy --locked --workspace --all-targets -D warnings`, `cargo test --locked --workspace` com 59 testes no núcleo e 132 no shell (15 ignorados de bancada e sondagem), `contracts:check`, `npm test` com 31, `lint`, `typecheck`, `format:check` e `npm run tauri build -- --no-bundle` sem apontamentos. As suítes `safety`, `a50_read` e `meter` passaram 20 vezes seguidas. As regressões das Etapas 05.1 e 06 continuam na suíte sem alteração de asserções.
 
-Limitações: as capturas do painel de memória do EQ nos estados de segurança, a sessão HID e a leitura da memória do EQ no I6 dependem de ACL temporária. A medição de desempenho é local (ext4, 48 registros), sem `strace` disponível.
+Limitações: o painel de memória do EQ não foi capturado nos estados de segurança provocados por injeção, porque esses perfis não tinham ACL; no I6 ele foi exercitado com a trava real. A medição de desempenho é local (ext4, 48 registros), sem `strace` disponível.
 
 O gate da regra udev continua sujeito aos [gates por capacidade física](#gates-por-capacidade-física).
