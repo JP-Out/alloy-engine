@@ -1,0 +1,365 @@
+import type {
+  EqBand,
+  EqBands,
+  EqPreset,
+  EqPresetEdit,
+  EqResponsePoint,
+} from "../../../lib/contracts.ts";
+
+export const MIN_GAIN = -7;
+export const MAX_GAIN = 7;
+export const MIN_FREQUENCY = 80;
+export const MAX_FREQUENCY = 15_000;
+export const Q12 = 4096;
+
+export function clamp(value: number, min: number, max: number) {
+  return Math.max(min, Math.min(max, value));
+}
+
+export function frequencyPosition(frequency: number) {
+  return Math.log10(frequency / 20) / 3;
+}
+
+export function plotFrequency(position: number) {
+  return clamp(Math.round(20 * 1000 ** position), MIN_FREQUENCY, MAX_FREQUENCY);
+}
+
+export function curveLimit(points: EqResponsePoint[]) {
+  const largest = points.reduce(
+    (max, point) => Math.max(max, Math.abs(point.calculatedGainDb)),
+    0,
+  );
+  return Math.max(12, Math.ceil(largest / 6) * 6);
+}
+
+export function plotY(db: number, limit: number) {
+  return ((limit - db) * 50) / limit;
+}
+
+export function draggedBand(
+  start: Pick<EqBand, "gainDb" | "frequencyHz">,
+  scaleAtPress: number,
+  delta: { x: number; y: number },
+) {
+  return {
+    frequencyHz: plotFrequency(frequencyPosition(start.frequencyHz) + delta.x),
+    gainDb: clamp(
+      Math.round(start.gainDb - 2 * delta.y * scaleAtPress),
+      MIN_GAIN,
+      MAX_GAIN,
+    ),
+  };
+}
+
+export function bandValue(field: keyof BandPatch, text: string, band: EqBand) {
+  const normalized = text.trim().replace(",", ".");
+  if (!/^[+-]?\d+(?:\.\d+)?$/.test(normalized)) return null;
+  const value = Number(normalized);
+  if (field === "bandwidthRaw") {
+    if (band.kind !== "peaking" || value < 0.1 || value > 3) return null;
+    if (value === Number((band.bandwidthRaw / Q12).toFixed(2))) {
+      return band.bandwidthRaw;
+    }
+    if ((value * 100) % 10 > 1e-8 && (value * 100) % 10 < 10 - 1e-8)
+      return null;
+    return value === 0.1 ? 409 : Math.round(value * Q12);
+  }
+  if (!Number.isInteger(value)) return null;
+  const [min, max] =
+    field === "gainDb" ? [MIN_GAIN, MAX_GAIN] : [MIN_FREQUENCY, MAX_FREQUENCY];
+  return value < min || value > max ? null : value;
+}
+
+type BandPatch = Partial<
+  Pick<EqBand, "gainDb" | "frequencyHz" | "bandwidthRaw">
+>;
+type SaveError = "failed" | "conflict" | null;
+type Entry = {
+  preset: EqPreset;
+  baseline: EqBands;
+  draft: EqBands;
+  completed: EqBands;
+  history: EqBands[];
+  saving: boolean;
+  error: SaveError;
+};
+
+function entry(preset: EqPreset): Entry {
+  return {
+    preset,
+    baseline: preset.bands,
+    draft: preset.bands,
+    completed: preset.bands,
+    history: [],
+    saving: false,
+    error: null,
+  };
+}
+
+export const eqKey = ({ id, revision }: EqPreset) => ({
+  id,
+  expectedRevision: revision,
+});
+
+export function sameBands(left: EqBands, right: EqBands) {
+  return left.every((band, i) => {
+    const other = right[i];
+    return (
+      other !== undefined &&
+      band.gainDb === other.gainDb &&
+      band.frequencyHz === other.frequencyHz &&
+      band.bandwidthRaw === other.bandwidthRaw
+    );
+  });
+}
+
+export function staleEq(reason: unknown) {
+  return (
+    typeof reason === "object" &&
+    reason !== null &&
+    "code" in reason &&
+    reason.code === "stale_revision"
+  );
+}
+
+type Snapshot = {
+  entries: Entry[];
+  selected: string | null;
+  mode: "basic" | "advanced";
+  band: number;
+  loading: boolean;
+  loadError: boolean;
+};
+
+export class EqualizerLibrary {
+  private state: Snapshot = {
+    entries: [],
+    selected: null,
+    mode: "basic",
+    band: 1,
+    loading: false,
+    loadError: false,
+  };
+  private listeners = new Set<() => void>();
+
+  private api: {
+    list: () => Promise<EqPreset[]>;
+    edit: (request: EqPresetEdit) => Promise<EqPreset>;
+  };
+
+  constructor(api: EqualizerLibrary["api"]) {
+    this.api = api;
+  }
+
+  snapshot = () => this.state;
+  subscribe = (listener: () => void) => {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  };
+
+  private publish(patch: Partial<Snapshot>) {
+    this.state = { ...this.state, ...patch };
+    this.listeners.forEach((listener) => listener());
+  }
+
+  get(id: string) {
+    return this.state.entries.find(({ preset }) => preset.id === id);
+  }
+
+  private update(id: string, patch: Partial<Entry>) {
+    this.publish({
+      entries: this.state.entries.map((item) =>
+        item.preset.id === id ? { ...item, ...patch } : item,
+      ),
+    });
+  }
+
+  async load() {
+    if (this.state.entries.length || this.state.loading) return;
+    this.publish({ loading: true, loadError: false });
+    try {
+      const presets = await this.api.list();
+      this.publish({
+        entries: presets.map(entry),
+        selected: presets[0]?.id ?? null,
+      });
+    } catch {
+      this.publish({ loadError: true });
+    } finally {
+      this.publish({ loading: false });
+    }
+  }
+
+  select(id: string) {
+    if (this.get(id)) this.publish({ selected: id });
+  }
+
+  setMode(mode: Snapshot["mode"]) {
+    this.publish({ mode });
+  }
+
+  selectBand(band: number) {
+    this.publish({ band });
+  }
+
+  accept(preset: EqPreset, select = false) {
+    if (this.get(preset.id)) this.update(preset.id, { preset });
+    else this.publish({ entries: [...this.state.entries, entry(preset)] });
+    if (select) this.select(preset.id);
+  }
+
+  discard(id: string) {
+    const current = this.get(id);
+    if (current?.preset.origin === "factory")
+      this.update(id, entry(current.preset));
+  }
+
+  registerSlot(base: string, values: { name: string; bands: EqBands }) {
+    const entries = this.state.entries.filter(({ preset }) =>
+      preset.id.startsWith(base + ":"),
+    );
+    const existing = entries.find(
+      ({ preset }) =>
+        preset.name === values.name && sameBands(preset.bands, values.bands),
+    );
+    if (existing) return existing.preset.id;
+    const id = `${base}:${entries.length}`;
+    this.accept({
+      id,
+      origin: "factory",
+      schemaVersion: 1,
+      revision: 0,
+      ...values,
+    });
+    return id;
+  }
+
+  async refresh(id: string) {
+    const before = this.get(id);
+    if (!before || before.saving) return false;
+    const latest = (await this.api.list()).find((preset) => preset.id === id);
+    const current = this.get(id);
+    // An older list response cannot replace a save or a metadata update.
+    if (
+      !latest ||
+      !current ||
+      current.saving ||
+      current.preset !== before.preset ||
+      latest.revision < current.preset.revision
+    )
+      return false;
+    if (latest.revision === current.preset.revision) return true;
+    const pending =
+      !sameBands(current.completed, current.preset.bands) ||
+      !sameBands(current.draft, current.completed);
+    if (pending || current.error === "conflict") {
+      this.update(id, { preset: latest, error: "conflict" });
+    } else {
+      this.update(id, entry(latest));
+    }
+    return true;
+  }
+
+  remove(id: string) {
+    const entries = this.state.entries.filter(({ preset }) => preset.id !== id);
+    this.publish({
+      entries,
+      selected:
+        this.state.selected === id
+          ? (entries[0]?.preset.id ?? null)
+          : this.state.selected,
+    });
+  }
+
+  previewBand(id: string, index: number, change: BandPatch) {
+    const current = this.get(id);
+    if (!current) return;
+    const original = current.draft[index];
+    if (!original) return;
+    const bands: EqBands = [...current.draft];
+    bands[index] = { ...original, ...change };
+    if (!sameBands(current.draft, bands)) this.update(id, { draft: bands });
+  }
+
+  cancelGesture(id: string) {
+    const current = this.get(id);
+    if (current && current.draft !== current.completed) {
+      this.update(id, { draft: current.completed });
+    }
+  }
+
+  finish(id: string) {
+    const current = this.get(id);
+    if (current) this.finishBands(id, current.draft);
+  }
+
+  private finishBands(id: string, bands: EqBands) {
+    const current = this.get(id);
+    if (!current || sameBands(current.completed, bands)) return;
+    this.update(id, {
+      draft: bands,
+      completed: bands,
+      history: [...current.history.slice(-63), current.completed],
+    });
+    void this.flush(id);
+  }
+
+  restore(id: string) {
+    const current = this.get(id);
+    if (current) this.finishBands(id, current.baseline);
+  }
+
+  undo(id: string) {
+    const current = this.get(id);
+    const previous = current?.history.at(-1);
+    if (!current || !previous) return;
+    this.update(id, {
+      draft: previous,
+      completed: previous,
+      history: current.history.slice(0, -1),
+    });
+    void this.flush(id);
+  }
+
+  async retry(id: string, approvedRevision?: number) {
+    const current = this.get(id);
+    if (!current || current.saving || !current.error) return false;
+    if (
+      current.error === "conflict" &&
+      approvedRevision !== current.preset.revision
+    ) {
+      return false;
+    }
+    this.update(id, { error: null });
+    await this.flush(id);
+    return !this.get(id)?.error;
+  }
+
+  private async flush(id: string) {
+    const current = this.get(id);
+    if (
+      !current ||
+      current.preset.origin !== "custom" ||
+      current.saving ||
+      current.error ||
+      sameBands(current.completed, current.preset.bands)
+    )
+      return;
+    this.update(id, { saving: true });
+    try {
+      const preset = await this.api.edit({
+        preset: eqKey(current.preset),
+        bands: current.completed,
+      });
+      this.update(id, { preset, saving: false });
+      await this.flush(id);
+    } catch (reason) {
+      this.update(id, {
+        saving: false,
+        error: staleEq(reason) ? "conflict" : "failed",
+      });
+    }
+  }
+}

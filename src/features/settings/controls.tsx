@@ -107,11 +107,13 @@ export function Switch({
 
 export function SettingsDialog({
   label,
+  className,
   busy,
   onClose,
   children,
 }: {
   label: Text;
+  className?: string;
   busy?: boolean;
   onClose: () => void;
   children: ReactNode;
@@ -137,7 +139,7 @@ export function SettingsDialog({
     <dialog
       ref={dialog}
       aria-labelledby={id}
-      className="settings-dialog"
+      className={className ? `settings-dialog ${className}` : "settings-dialog"}
       onCancel={(event) => {
         event.preventDefault();
         if (!busy) onClose();

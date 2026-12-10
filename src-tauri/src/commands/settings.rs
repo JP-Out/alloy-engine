@@ -264,14 +264,21 @@ fn read_document(path: PathBuf) -> Result<Vec<u8>, CommandError> {
 }
 
 fn write_document(path: &Path, value: &Value) -> Result<(), CommandError> {
+    write_selected_file(path, |file| {
+        serde_json::to_writer_pretty(&mut *file, value).map_err(|_| ErrorCode::FileFailure)?;
+        file.write_all(b"\n").map_err(|_| ErrorCode::FileFailure)?;
+        Ok(())
+    })
+}
+
+pub(super) fn write_selected_file(
+    path: &Path,
+    write: impl FnOnce(&mut File) -> Result<(), CommandError>,
+) -> Result<(), CommandError> {
     let parent = path.parent().ok_or(ErrorCode::FileFailure)?;
     let mut temporary =
         tempfile::NamedTempFile::new_in(parent).map_err(|_| ErrorCode::FileFailure)?;
-    serde_json::to_writer_pretty(temporary.as_file_mut(), value)
-        .map_err(|_| ErrorCode::FileFailure)?;
-    temporary
-        .write_all(b"\n")
-        .map_err(|_| ErrorCode::FileFailure)?;
+    write(temporary.as_file_mut())?;
     temporary
         .as_file()
         .sync_all()

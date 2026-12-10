@@ -15,18 +15,24 @@ fn main() {
                 .path()
                 .app_local_data_dir()
                 .map_err(|_| alloy_core::ErrorCode::StorageFailure.into());
+            let recovery_directory = directory.as_ref().ok().cloned();
             let preferences = commands::Preferences::new(directory);
             let initial = preferences.initial_settings();
             app.manage(preferences);
             app.manage(platform::ClosePolicy::new(&initial));
             app.manage(commands::settings::ImportDraft::default());
+            app.manage(commands::equalizer::SimulatedMemory::default());
             let scenario = std::env::var_os("ALLOY_SIMULATION_SCENARIO").map(|raw| {
                 raw.into_string()
                     .ok()
                     .and_then(|raw| alloy_core::decode_request(serde_json::Value::String(raw)).ok())
                     .unwrap_or(alloy_core::SimulationScenario::Failure)
             });
-            app.manage(inventory::Inventory::new(scenario, initial.detect_devices));
+            app.manage(inventory::Inventory::new(
+                scenario,
+                initial.detect_devices,
+                recovery_directory,
+            ));
 
             let window = app
                 .get_webview_window("main")
@@ -76,6 +82,19 @@ fn main() {
             commands::settings::discard_settings_import,
             commands::settings::list_diagnostics,
             commands::settings::export_diagnostics,
+            commands::equalizer::list_eq_presets,
+            commands::equalizer::create_eq_preset,
+            commands::equalizer::edit_eq_preset,
+            commands::equalizer::rename_eq_preset,
+            commands::equalizer::duplicate_eq_preset,
+            commands::equalizer::delete_eq_preset,
+            commands::equalizer::preview_astroeq,
+            commands::equalizer::import_astroeq,
+            commands::equalizer::export_eq_preset,
+            commands::equalizer::calculate_eq_response,
+            commands::equalizer::read_eq_memory,
+            commands::equalizer::change_eq_memory,
+            commands::equalizer::simulate_eq_memory,
         ])
         .build(tauri::generate_context!())
         .expect("falha ao executar Alloy Engine")

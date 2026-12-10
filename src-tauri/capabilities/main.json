@@ -33,6 +33,19 @@
     "allow-apply-settings-import",
     "allow-discard-settings-import",
     "allow-list-diagnostics",
-    "allow-export-diagnostics"
+    "allow-export-diagnostics",
+    "allow-list-eq-presets",
+    "allow-create-eq-preset",
+    "allow-edit-eq-preset",
+    "allow-rename-eq-preset",
+    "allow-duplicate-eq-preset",
+    "allow-delete-eq-preset",
+    "allow-preview-astroeq",
+    "allow-import-astroeq",
+    "allow-export-eq-preset",
+    "allow-calculate-eq-response",
+    "allow-read-eq-memory",
+    "allow-change-eq-memory",
+    "allow-simulate-eq-memory"
   ]
 }

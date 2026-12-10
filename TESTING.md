@@ -328,3 +328,361 @@ O release da Etapa 05.1 mediu 330,29 MiB de PSS na primeira série de Home real,
 A diferença de memória da primeira série em relação ao histórico não se repetiu na comparação pareada. Uma repetição pareada com a correção do observador PipeWire mediu 335,00 → 335,18 MiB de PSS, 632,93 → 633,82 MiB de RSS, 0,12% → 0,25% de um núcleo e 114 → 116 descritores. O acréscimo de dois descritores está em acompanhamento junto aos canais de despertar do escritor e do medidor. A Home ociosa sem ACL não mede o custo da telemetria ativa, da captura física ou de escritas confirmadas.
 
 Em uma série de 20 ciclos Controles ↔ Configurações por modo, com acessibilidade do WebKit habilitada para dirigir a navegação e o mesmo tamanho de janela, a PSS do modo real passou de 344,28 para 373,31 MiB e recuou a 364,24 MiB após 20 s. Os descritores foram 122 → 126 → 125. No modo simulado, a PSS foi 344,09 → 377,86 → 370,28 MiB e os descritores permaneceram em 100. O WebKit da página concentrou a maior parte da variação. Ao estabilizar a CPU foi 0,12% real e 0,00% em simulação na janela amostrada. A série é única por modo e sustenta acompanhamento, sem diagnóstico de vazamento.
+
+## Etapa 06 · Gates da memória ASTRO
+
+Esta preparação usa os contratos de ASTRO_A50 e as regras de identificação e ACL da Etapa 05.1. Nos gates físicos, usar uma única unidade A50 Gen 4 PC/Xbox em modo PC, fone ligado, nenhum outro configurador ativo e o Alloy como usuário comum. Usar perfil XDG descartável, sem opt-ins de áudio ou escrita nativa. Uma resposta perdida, mudança de invólucro USB/HID, perda de ACL ou divergência inconclusiva interrompe o ensaio. Não reiniciar o Alloy para recuperar uma sessão ambígua. Uma nova execução de leitura exige uma nova conexão USB testemunhada. Capturas, dados dos slots e logs de bancada ficam privados.
+
+| Gate | Execução depois da autorização específica | Resultado esperado e restauração |
+| --- | --- | --- |
+| 1. Identidade e acesso | Reutilizar a regra específica da interface 06 e a conferência de fingerprint, testemunhas e ACL descritas na Etapa 05.1. Registrar a ACL original. Iniciar com `ALLOY_ASTRO_HID_READ=read-only ALLOY_ASTRO_EQ_READ=validation ./target/release/alloy-engine` sob perfil descartável. | O processo reconhece apenas a unidade confirmada. Em erro de identidade ou permissão, encerrar e restaurar a ACL antes de seguir. |
+| 2. Leitura dos três slots | Na visão Equalizador, acionar **Ler memória**. Comparar slot em uso, nomes ASCII sem normalização, ganhos, centros e Q12 de ambos os bancos. Repetir uma vez e inspecionar outro slot. Conferir o indicador e horário da última leitura confirmada. Usar a referência histórica do slot 02 apenas como comparação, pois seu conteúdo pode ter mudado. | Os relatórios de memória são GET, com status do headset e slot em uso consistentes nas duas rodadas. Inspecionar outro slot preserva o indicador em uso e dispensa restauração do headset. Exportar localmente o preset copiado se for preciso comparar parâmetros. |
+| 3. Ativação e 4. aplicação volátil | Ensaiar separadamente somente após o Gate 2. Preparar um destino autorizado e cópia completa dos valores e do slot em uso. Para ativação, escolher outro slot com configuração conhecida. Para aplicação, escolher mudança pequena e uma operação de cada vez. Os vetores `wire_vectors_and_permissions_cover_all_eq_operations` e o lote `verify_volatile` são a base do adaptador de bancada. | Confirmar por GET depois de cada alteração, com banco gravado intacto. Reler a memória completa antes de restaurar. Durante os gates originais, o binário normal bloqueava esses comandos. O executor abaixo existe no binário de teste ignorado e revalida o contexto e cada leitura antes de modificar o campo do gate. |
+| 5. Recuperação | Usar testes offline e evidências físicas existentes. Simular conflito externo, falha de leitura e interrupção do lote. [Aceite do Gate 5](#gate-5--recuperação-de-falhas-e-alterações-externas) | O eco exige confirmação por leitura. A restauração exige releitura integral igual ao último estado próprio confirmado, banco gravado intacto e dados opacos iguais ao backup. Distinguir falha anterior à escrita, progresso confirmado e envio pendente. Uma operação ambígua exige inspeção antes de nova ação. |
+| 6. Gravação e ciclo de energia | Somente em destino autorizado, com backup dos três slots, opções nativas e slot em uso. Comprovar proteção contra persistência de alterações adicionais antes de enviar `61`. Depois de aplicar e reler, autorizar a gravação como operação à parte. Com nova autorização para o ciclo de energia, comparar os bancos após reenumerar. | O simulador bloqueia gravação se outro slot estiver pendente ou houver mudança nativa fora do destino. O backend físico rejeita `61`. Falta evidência de que todas as configurações que o firmware persiste possam ser enumeradas e comparadas. Enquanto faltar, a gravação fica bloqueada. |
+| 7. Restauração final | Comparar cada estado com o backup e restaurar somente alterações próprias confirmadas com identidade/revisão válidas. Se o banco salvo mudou, restauração nativa exige um gate de gravação separado. Encerrar o perfil, remover regra temporária, revogar tag e conferir as ACLs conforme 05.1. | Confirmar por nova leitura o slot em uso, bancos e ACLs finais. Registrar divergências e interromper se não houver restauração segura. |
+
+Interoperabilidade Command Center Gen 4: em instalação de teste, abrir exportações Alloy dos cinco presets de fábrica e um preset local com extremos Q12 409 e 12288. Reexportar a partir do Command Center e analisar ambos no Alloy. Comparar nomes, centros, ganhos e inteiros Q12, incluindo 6963 e um valor que não coincide com duas casas decimais. Se houver quantização, documentar o número original e o retornado. Fazer a prova sem enviar configurações ao headset. Validação local GTK e leitura INI em ambas as direções pelo Alloy não substituem esse ensaio. [Resultado](#interoperabilidade-astroeq-com-o-command-center)
+
+Sonda de leitura do Gate 2, já compilável e mantida como teste ignorado. Depois de obter autorização específica e ACL, encerrar o Alloy, rodar como usuário comum e guardar o JSON apenas em diretório privado. O gate duplo verifica acesso e tipo de comando. A sonda compara duas leituras dos dois bancos dos três slots e lê Sidetone, Noise Gate e Alertas ativos e salvos como parte do backup conhecido.
+
+```sh
+ALLOY_ASTRO_EQ_BENCH=approved-eq-get-only cargo test --locked -p alloy-engine authorized_astro_eq_memory_read -- --ignored --nocapture
+```
+
+Executor de Gates 3 e 4, mantido em teste ignorado. Após o Gate 2 e a autorização do destino e do slot original, exigir sessão ociosa, reaplicar a ACL específica se necessário e encerrar outros clientes. A sonda verifica o slot original autorizado e exige concordância integral dos bancos, incluindo bytes adicionais dos nomes, antes de qualquer envio modificador. Selecionar **um** modo específico por ensaio: `approved-eq-activate`, `approved-eq-gain`, `approved-eq-frequency`, `approved-eq-q12` ou `approved-eq-name`. Para alterações de parâmetros, selecionar um slot diferente do que está em uso. A sonda rejeita divergência entre os bancos na pré-condição, registra e descarrega o backup antes da alteração. Ela confirma também Sidetone, Noise Gate e Alertas ativos e salvos antes do ensaio e após cada alteração confirmada. O ensaio de parâmetros modifica apenas a banda 3 em um incremento ou troca apenas o nome por um rótulo de ensaio. Redirecionar a saída para arquivo privado. Após o comando, mesmo em falha, aplicar o Gate 7 para as permissões. Uma falha após transmissão exige inspeção antes de tentar restaurar além da reversão já prevista no executor.
+
+```sh
+ALLOY_ASTRO_EQ_BENCH=approved-eq-activate ALLOY_ASTRO_EQ_ORIGINAL_SLOT=3 ALLOY_ASTRO_EQ_SLOT=2 \
+  cargo test --locked -p alloy-engine authorized_astro_eq_reversible_trial -- --ignored --nocapture
+```
+
+A regressão de perda de continuidade após um GET ambíguo é `ambiguous_eq_read_retires_usb_for_both_reads_and_edits`. A preservação dos nomes e o diagnóstico de lote interrompido são cobertos por `physical_names_keep_ascii_spaces_and_reject_unknown_padding` e `interruption_before_second_write_preserves_own_confirmed_snapshot`.
+
+
+### Primeira bancada dos Gates 1 e 2
+
+A interface de configuração 06 correspondeu ao descritor esperado. A regra temporária concedeu a ACL somente para o ensaio. A sonda GET em `7957c3d` encerrou na primeira leitura completa com `Malformed`. O erro agregado não identificou qual consulta ou campo foi rejeitado. A leitura no aplicativo e o backup dos três slots ficaram pendentes. O ensaio enviou somente GETs e parou sem repetir.
+
+Após a remoção da regra, a tag ativa `uaccess` desapareceu, mas o nó reteve a ACL. A restauração explícita do backup de permissões devolveu a ACL original byte a byte. O acesso voltou a ser negado e a regra ficou ausente. A sonda agora registra a última consulta GET e, quando o decodificador rejeita uma resposta, identifica o ID do relatório, o status e o comprimento declarado. O registro de falha não imprime o payload. Uma nova rodada exige nova conexão USB testemunhada e autorização própria.
+
+
+Na rodada seguinte, a nova conexão USB foi testemunhada. A sonda aceitou `GET 54` e `GET 6C`, mas rejeitou o primeiro nome ativo, `GET 6E` do slot 1. O relatório tinha ID `02`, status `02` e comprimento declarado de 52 bytes no corpo. O cabeçalho por si só não identifica a condição rejeitada dentro do corpo. A sonda parou sem repetir, o backup integral continua pendente e a ACL voltou exatamente ao estado original. A mesma rodada não usou SET.
+
+Para isolar o formato sem repetir a leitura completa, a sonda abaixo exige outra autorização e outra conexão USB testemunhada. Ela consulta apenas o estado do fone e o nome ativo do slot 1. Se o decode rejeitar a resposta de nome, grava apenas esse relatório em um arquivo novo com modo 0600, no diretório privado autorizado, sem imprimi-lo. Em caso de falha, não repetir a consulta nem tentar interpretar bytes desconhecidos como preenchimento.
+
+```sh
+ALLOY_ASTRO_EQ_BENCH=approved-eq-name-frame ALLOY_ASTRO_EQ_REJECTED_NAME_FILE=/diretorio/privado/relatorio-rejeitado.bin \
+  cargo test --locked -p alloy-engine authorized_astro_eq_slot_one_name_frame -- --ignored --nocapture
+```
+
+A captura autorizada da consulta isolada confirmou o eco correto e o nome ASCII terminado em NUL, seguido de quatro bytes não nulos no corpo declarado de 52 bytes. A regra foi removida e a ACL original conferida. A regressão `extended_name_reply_preserves_opaque_bytes_in_each_bank_without_allowing_rename` usa bytes sintéticos com a mesma estrutura. A leitura conserva o payload integral na comparação e na sonda de backup, enquanto o IPC recebe apenas o texto. A restauração exata dos bytes adicionais por SET é desconhecida. Qualquer tentativa de renomear um slot com essa extensão em algum banco é rejeitada. Validar novamente a leitura integral em nova conexão autorizada.
+
+
+A rodada integral em nova conexão confirmou 64 consultas GET, dois snapshots coincidentes dos três slots, cinco bandas por banco, valores nativos conhecidos e slot 03 em uso. Os bancos ativo e gravado coincidiam em todos os slots. Os quatro payloads de nome com bytes adicionais coincidiam entre os bancos dos slots 01 e 03 e ficaram no backup privado. No release WebKitGTK, a árvore de acessibilidade confirmou os três nomes do banco gravado e o marcador histórico do slot 03. A automação parou antes das capturas e da inspeção do outro slot. O teste de ambos os temas permanece comprovado em simulação. Nenhum SET foi enviado. A regra ficou ausente, a tag temporária inativa e a ACL final idêntica à original.
+
+### Primeira ativação do Gate 3
+
+Com as três rotas suspensas, o backup foi reconfirmado antes de transmitir a ativação 03→02. O eco foi aceito, mas o slot mudou durante a leitura integral que deveria confirmar a alteração. O lote retornou `Stale` com uma escrita pendente e zero escritas confirmadas pelo readback. A sonda parou sem reenviar SET. O visor passou a 02, segundo confirmação do usuário, e voltou a 03 pelo botão físico. A ACL final coincidiu com a original. A equivalência integral dos bancos após a restauração física ainda não foi verificada.
+
+A regressão `waits_for_slot_transition_without_retrying_or_accepting_external_changes` cobre a confirmação após o eco. A sonda limita-se a oito GETs espaçados em 100 ms e exige o destino em duas observações consecutivas antes de iniciar a comparação integral. Um terceiro slot, um retorno ao anterior após observar o destino ou uma falha de transporte interrompe o lote. Uma nova rodada física depende de autorização.
+
+### Repetição autorizada do Gate 3
+
+Em nova conexão USB, os três nós de áudio estavam suspensos e sem links. A releitura anterior ao ensaio confirmou o slot 03 e o backup dos dois bancos e dos ajustes nativos conhecidos. A sonda com espera observacional confirmou 03→02→03. Os seis bancos, incluindo os dados adicionais dos nomes, e os ajustes nativos permaneceram iguais ao backup. O usuário confirmou o slot 03 no visor. A sessão da sonda levou 3,35 s, incluindo o backup e as releituras. A regra foi removida, a tag ficou inativa, a ACL coincidiu byte a byte com a original e o acesso voltou a ser negado. A evidência é da sonda restrita. O uso da ativação no Alloy normal ainda depende de validação própria.
+
+### Gate 4 · Ganho de uma banda
+
+Em 7 de dezembro de 2026, a sonda `approved-eq-gain` do commit `e9ed5a6` executou o ensaio autorizado no slot 01 com o 03 em uso. A nova instância USB correspondeu ao ASTRO A50 Gen 4 PC/Xbox em modo PC (`9886:002c`, revisão `0000`, HID 06). Os firmwares de referência da unidade são `40372.43` na base e `39964.43` no fone, registrados em bancada anterior. Os três nós de áudio estavam suspensos e sem links.
+
+Após duas leituras iniciais concordantes, a sonda confirmou por GET a banda 3 no banco ativo em **0 → 1 → 0 dB**. O banco gravado manteve **0 dB** na banda e o slot 03 permaneceu em uso. As leituras integrais confirmaram que o ganho alvo foi a única diferença na aplicação e que os seis bancos voltaram a coincidir com o backup, incluindo os bytes adicionais dos nomes. Sidetone, Noise Gate e Alertas ativos e salvos também coincidiram. A sonda levou 1,64 s. O backup integral e o log ficaram no diretório privado de evidências.
+
+A remoção da regra e a atualização seletiva do udev desativaram a tag `uaccess`, mas o nó reteve a ACL temporária. A restauração a partir do backup devolveu a ACL original byte a byte. A abertura HID voltou a ser negada ao usuário comum e as ACLs das duas interfaces VATA coincidiram com as originais. A evidência de escrita cobre o ganho volátil na sonda restrita.
+
+### Gate 4 · Frequência de uma banda
+
+Em 7 de dezembro de 2026, a sonda restrita `approved-eq-frequency` executou o ensaio no ASTRO A50 Gen 4 PC/Xbox em modo PC (`9886:002c`, revisão `0000`, HID 06). A base foi reconectada e a nova instância USB foi verificada. O usuário confirmou o slot 03 no visor. As três rotas de áudio estavam suspensas e sem links. O ensaio usou o mesmo binário verificado por SHA-256 do ensaio de ganho, na base documental `3e2fdad`.
+
+Após duas leituras iniciais concordantes, o banco ativo da banda 3 do slot 01 confirmou por GET **783 → 784 → 783 Hz**. O ganho ficou em **0 dB** e a largura em **Q12 bruto 8192**. A comparação intermediária confirmou que a frequência alvo foi a única diferença e que o banco gravado manteve **783 Hz**. O slot 03 permaneceu em uso. A releitura final confirmou igualdade dos seis bancos com o backup, incluindo os bytes adicionais dos nomes, e preservação de Sidetone, Noise Gate e Alertas ativos e gravados. A sonda levou 1,60 s. O backup e o log ficaram em evidências privadas.
+
+A regra temporária foi removida e a atualização seletiva do udev retirou a tag ativa `uaccess`. A ACL temporária residual foi restaurada a partir do backup. A ACL original do ASTRO e as ACLs das duas interfaces VATA coincidiram byte a byte, e a abertura HID do ASTRO voltou a ser negada ao usuário comum. A evidência limita-se à frequência volátil de uma banda na sonda. O ensaio não enviou ativação, alteração de ganho ou Q12 como operação independente, nem `SAVE_VALUES`.
+
+### Gate 4C · Q12 de uma banda
+
+Em 9 de dezembro de 2026, a sonda `approved-eq-q12` foi executada como usuário comum no ASTRO A50 Gen 4 PC/Xbox em modo PC (`9886:002c`, revisão `0000`, HID 06), em instância USB diferente da bancada anterior, com descritor correspondente e as três rotas de áudio suspensas e sem links. O binário existente coincidiu por SHA-256 com o usado no ensaio de frequência. A leitura de pré-condição e o backup inicial da sonda concordaram, com o slot 03 em uso e Q12 8192 nos dois bancos da banda 3 do slot 01.
+
+A releitura confirmou **Q12 8192 → 8193 → 8192** no banco ativo, com **0 dB** e **783 Hz** preservados. Apenas Q12 diferiu no estado intermediário. O banco gravado manteve Q12 8192 e o slot 03 permaneceu em uso. Ao final, os dois bancos dos três slots, incluindo os bytes adicionais dos nomes, e Sidetone, Noise Gate e Alertas ativos e gravados coincidiram com o backup. O ensaio durou 1,69 s e não enviou `SAVE_VALUES`. Os logs e o backup integral ficaram privados.
+
+A regra temporária foi removida. O udev retirou a tag ativa `uaccess` e a ACL residual do ASTRO foi restaurada a partir do backup. As ACLs do ASTRO e das duas interfaces VATA coincidiram byte a byte com as originais. A abertura HID voltou a ser negada ao usuário comum. A evidência de escrita cobre essa mudança volátil de Q12 na sonda.
+
+### Gate 4 · Nome de um slot
+
+Em 9 de dezembro de 2026, a revisão dos backups concordantes do Gate 4C confirmou bytes não nulos após o terminador dos nomes nos bancos ativo e gravado dos slots 01 e 03. Esses slots são inelegíveis para o ensaio. O planejador rejeita `SET_NAME` se qualquer banco do destino contiver bytes adicionais sem semântica verificada. A codificação disponível transmite o texto ASCII e o terminador, sem um caminho estabelecido para restaurar a extensão.
+
+O slot 02 foi o único candidato sem essa extensão nos dois bancos dos backups consultados. A codificação do nome original é representável pela sonda, mas a restauração fiel por `SET_NAME` ainda carece de evidência física para esse slot e firmware. A ativação reversível do slot 02 comprovou a troca do slot em uso, sem alterar seu nome. Como o ensaio exige comprovação prévia da restauração fiel, nenhum destino foi aprovado. A sonda de escrita não foi executada, nenhum comando de alteração ou `SAVE_VALUES` foi enviado e nenhuma regra ou ACL foi modificada.
+
+Para reabrir o gate, exigir evidência independente de restauração fiel no slot e firmware autorizados. Antes de qualquer envio em uma futura bancada, reconfirmar em nova conexão o destino fora de uso, os dois bancos concordantes e a ausência de bytes adicionais em ambos. Na execução, confirmar por releitura que só o nome ativo mudou e que a restauração devolveu os dois bancos de todos os slots e os ajustes nativos conhecidos ao backup.
+
+### Gate 4D.1 · Reenvio do nome original do slot 02
+
+Este ensaio foi reaberto exclusivamente para reenviar o nome original do slot 02 com o 03 em uso. `SET_NAME` (`0x6D`) tem o mesmo corpo nas três implementações para nomes ASCII imprimíveis de 1 a 11 bytes: slot, comprimento do nome incluindo o NUL, bytes do nome e NUL. `eh-fifty` codifica com o padrão UTF-8 do Python e confere o eco do comando e slot. `astro-a50-linux` restringe a entrada a ASCII imprimível. O Alloy preserva espaços e aplica sua própria verificação do eco. As duas referências externas encerram a leitura do texto no primeiro NUL. A sonda do Alloy compara também os corpos declarados, incluindo o que vem após o NUL. [eh-fifty](https://github.com/tdryer/eh-fifty/blob/master/eh_fifty.py#L160-L181) · [astro-a50-linux](https://github.com/onepushmain/astro-a50-linux/blob/main/app/js/protocol.js#L120-L138)
+
+O teste ignorado `authorized_astro_eq_replay_original_name` tem fase somente GET (`approved-eq-name-replay-read`) e fase de envio (`approved-eq-name-replay-send`). O backup privado em `ALLOY_ASTRO_EQ_NAME_BASELINE` contém a memória dos seis bancos, os seis corpos de nome e os ajustes nativos conhecidos. A fase de envio exige autorização específica posterior à fase GET. Ela reconfirma o backup duas vezes, exige NUL e apenas zeros depois dele nos dois nomes do slot 02 e admite um único comando com o texto extraído do relatório, sem normalizar espaços. Confere o eco e exige duas releituras integrais iguais ao backup. O planejador de produção continua omitindo alterações sem diferença. A sonda não admite ativação, gravação persistente ou escrita nos slots 01 e 03.
+
+Em 9 de dezembro de 2026, após reconexão testemunhada e com as rotas de áudio suspensas e sem links, os GETs confirmaram o slot 03 em uso. Ambos os bancos do slot 02 tinham o mesmo nome terminado em NUL e sem bytes não nulos depois do terminador. O teste offline de preservação de espaços ASCII passou. Após autorização específica, a sonda reconfirmou o backup na mesma instância USB, transmitiu uma única vez `0x6D` com o nome original do slot 02 e recebeu o eco esperado. Duas releituras compararam os seis bancos, os seis corpos de nome completos e Sidetone, Noise Gate e Alertas ativos e gravados. Todos coincidiram com o backup, inclusive o slot 03 em uso. A fase de envio durou 0,94 s. Nenhuma mudança efetiva de nome, ativação ou `SAVE_VALUES` ocorreu.
+
+O acesso foi concedido por ACL temporária somente ao nó HID 06 verificado, sem instalar regra udev. A ACL do ASTRO e das duas interfaces VATA voltou a coincidir byte a byte com o registro original, e a abertura HID voltou a ser negada. Os dados brutos permanecem privados. O resultado comprova o reenvio idêntico nessas condições e fundamenta o ensaio reversível do Gate 4D.2 no slot 02.
+
+### Gate 4D.2 · Alteração reversível do nome do slot 02
+
+Em 9 de dezembro de 2026, após reconexão testemunhada, a interface HID 06 do ASTRO A50 Gen 4 PC/Xbox em modo PC correspondeu ao descritor do Gate 4D.1. A dupla leitura GET confirmou o slot 03 em uso, os dois bancos do slot 02 sem bytes não nulos após o terminador e o backup completo idêntico ao do Gate 4D.1. O binário foi reutilizado após conferência de SHA-256. Uma rota de áudio ativa impediu a execução antes de qualquer envio até as três rotas ficarem suspensas e sem links.
+
+Com autorização específica, a sonda `approved-eq-name` confirmou por releitura **nome original → ALLOY TEST → nome original** no banco ativo do slot 02. O nome ativo foi a única diferença intermediária. O banco gravado, os outros cinco bancos, os dados adicionais dos nomes dos slots 01 e 03 e Sidetone, Noise Gate e Alertas ativos e gravados permaneceram iguais. O slot 03 continuou em uso. A sonda encerrou em 1,56 s, após confirmar ambas as escritas, sem ativação, escrita nos slots 01 ou 03, repetição de comando ou `SAVE_VALUES`.
+
+Uma dupla releitura final somente GET comparou os seis bancos, os seis corpos completos de nome e os ajustes nativos com o backup anterior, byte a byte no registro de comparação. Todos coincidiram. A ACL temporária do ASTRO foi revogada e as ACLs das três interfaces conferidas voltaram a coincidir com as originais. A abertura HID voltou a ser negada ao usuário comum, com a regra udev ausente. Os dados brutos permaneceram privados. A evidência cobre apenas a escrita volátil e a reversão do nome no slot 02 sob essas condições. A restrição para slots com extensão desconhecida permanece.
+
+### Gate 5 · Recuperação de falhas e alterações externas
+
+Aceite concluído para a recuperação offline e o procedimento de bancada. Foram reutilizados os registros físicos dos Gates 1 a 4D. Na primeira ativação do Gate 3, o eco foi aceito, mas a releitura não confirmou a alteração. A sonda interrompeu o lote com zero escritas confirmadas e um envio pendente. A recuperação física do visor e das ACLs naquela rodada teve evidência própria. A comparação integral dos bancos veio na rodada posterior, em nova conexão. Nos ensaios reversíveis bem-sucedidos, a conferência final dos bancos e dos ajustes nativos foi feita contra o backup. A auditoria local dos artefatos privados confirmou a igualdade do backup bruto e da releitura final do Gate 4D.2, bem como as ACLs originais e finais dos Gates 4D.1 e 4D.2.
+
+| Critério de aceite | Validação |
+| --- | --- |
+| Preservar backup e impedir restauração sobre alteração externa | Os testes existentes recusam a escrita se a memória divergir antes da transmissão e só planejam restauração volátil com releitura igual ao último estado próprio confirmado. O planejador agora exige também que os dados opacos de ambos os bancos continuem iguais ao backup. `rollback_rejects_opaque_backup_differences_even_when_readback_matches` cobre a nova proteção e confirma que o plano válido continua disponível. |
+| Distinguir progresso confirmado de envio pendente | Os testes existentes cobrem timeout no primeiro envio e perda de permissão antes da segunda escrita. `external_saved_change_after_second_echo_keeps_last_own_state_and_backup` cobre conflito em outro banco gravado após o segundo eco. Mantém um envio confirmado, um pendente, o backup intacto e o primeiro estado próprio confirmado. A simulação verifica que nenhum envio adicional ocorre e que a restauração é recusada. |
+| Preservar o rascunho durante alteração externa ou falha de leitura | O teste `an external slot revision can be inspected without rewriting an earlier draft` preserva a seleção e o rascunho anteriores ao inspecionar a nova revisão. A validação sintética já registrada na revisão do PR #6 confirmou a preservação após releitura malsucedida. O horário e o marcador exibidos continuam vinculados à última observação confirmada. |
+| Manter a quarentena HID da conexão observada | `ambiguous_eq_read_retires_usb_for_both_reads_and_edits` distingue timeout, resposta parcial ou malformada de divergência coerente e confirma que uma nova instância USB tem uma identidade distinta. A verificação da mesma quarentena precede as rotas de memória, telemetria e ajustes nativos no worker. Reiniciar o aplicativo não é um procedimento de recuperação. |
+
+Os 12 testes direcionados do módulo de memória passaram. Nenhum novo ensaio físico foi executado e nenhum comando de gravação persistente foi transmitido. O aceite do Gate 5 encerrou os ensaios isolados. A [integração das ações voláteis](#integração-dos-gates-1-a-5-no-alloy) ocorreu em seguida.
+
+### Integração dos Gates 1 a 5 no Alloy
+
+Em 9 de dezembro de 2026, o release Tauri com WebKitGTK 2.54.3 foi exercitado no Arch/Hyprland, em perfil XDG descartável. A autorização cobriu as ações voláteis, a restauração e uma ACL temporária no HID 06. A impressão digital correspondeu à do catálogo e as três rotas ASTRO estavam suspensas e sem links. A automação privada via AT-SPI navegou pelos controles da aplicação e conferiu destino, estado habilitado e confirmação. Os testes de bancada ignorados ficaram fora dessa rodada.
+
+| Fluxo na interface | Resultado |
+| --- | --- |
+| Ativar o slot 02 e restaurar | O indicador acompanhou 03 → 02 → 03 após as confirmações por releitura. |
+| Aplicar as bandas no slot 01 | Um único lote na banda 3 confirmou ganho 0 → +1 → 0 dB, frequência 783 → 784 → 783 Hz e Q12 8192 → 8602 → 8192. O rascunho de 784 Hz, +1 dB e largura exibida de 2,10 continuou no editor após a restauração. |
+| Renomear o slot 02 | O banco ativo confirmou o nome temporário e voltou ao original. O nome do slot 01 ficou protegido pelos dados adicionais e suas bandas puderam ser alteradas. |
+| Botão físico | Um toque no botão do headset mudou 03 → 01 e atualizou o marcador sem acionar Ler memória. O rascunho continuou visível. A ativação explícita devolveu o slot 03 e a leitura final confirmou o retorno. |
+| Recuperar os backups | Cada restauração confirmou o estado original dos seis bancos, do slot em uso e dos ajustes nativos conhecidos. O botão de gravação permaneceu desabilitado durante a rodada. |
+
+Os 124 testes Rust e os 25 testes de frontend passaram. Os 14 testes Rust opt-in ficaram ignorados. Também passaram a geração de contratos, Clippy, formatação Rust e frontend, ESLint, TypeScript e o release Tauri sem bundle.
+
+A ACL do ASTRO e as ACLs das duas interfaces VATA coincidiram com os registros originais. A abertura do HID 06 pelo usuário comum voltou a ser negada.
+
+As capturas privadas da janela real cobrem os temas claro e escuro em 938 × 1008 e 800 × 600, o diálogo de ativação e o marcador do slot 01 após o botão físico. A etapa sintética adicional em Chromium ficou limitada pela aprovação do conector.
+
+### Gate 6A · Investigação e preparação da gravação persistente
+
+**Decisão.** Manter o transporte físico bloqueado para `SAVE_VALUES`. A evidência do Alloy cobre a base `40372.43` e o fone `39964.43` em modo PC. A biblioteca `eh-fifty` e o cliente Astro A50 Linux, derivado dela, descrevem `0x61` como gravação da configuração ativa. Ambos enviam o comando sem payload ou seletor de slot e esperam resposta com `61 00`. O cliente JavaScript observa latência superior a dois segundos e usa 3 s. O timeout atual do Alloy de 1,2 s vale para as operações existentes e não serve como limite para um ensaio de gravação. O eco, mesmo que válido, só pode ser aceito como resposta do comando. Persistência exige releitura e ciclo de energia. [eh-fifty, protocolo](https://github.com/tdryer/eh-fifty#saved-values) · [Implementação do cliente](https://github.com/onepushmain/astro-a50-linux/blob/main/app/js/device.js#L174-L176) · [Timeout de referência](https://github.com/onepushmain/astro-a50-linux/blob/main/app/js/protocol.js#L9)
+
+| Abrangência | Evidência reutilizada e limite |
+| --- | --- |
+| EQ dos três slots | Gates 2 a 5 e integração leram os dois bancos e o slot em uso, inclusive extensões opacas de nome. Os SETs ensaiados foram voláteis. Os registros não demonstram o efeito de `0x61` nos seis bancos ou na seleção. |
+| Sidetone, Noise Gate e alertas | Os backups dos Gates 2 a 5 e as restaurações integradas incluíram ativo/gravado. As mudanças voláteis confirmadas na etapa anterior mantiveram o gravado. |
+| Ganho HID do microfone, quatro sliders Stream, EQ do microfone e balanço padrão | Os GETs com bancos ativo/gravado constam da investigação inicial e da sonda histórica. Esses valores não fizeram parte do backup integrado do equalizador. Balanço corrente, ganhos e mute do PipeWire são estados separados dos pares de configuração nativa. [Matriz do dispositivo](DEVICE_CAPABILITIES.md#3-astro-a50-wireless-gen-4--pcxbox) · [Sonda histórica](diagnosticos/hid_probe.py) |
+| Brilho, desligamento automático e outras preferências | A referência cita GETs de brilho e timeout (`0x79` e `0x78`) e descreve os setters correspondentes como ineficazes. Escopo em flash, disponibilidade de ambos os bancos, configuração Dolby e demais campos do firmware seguem indeterminados. Ausência de um campo no cliente de referência não prova exclusão da gravação. [Tabela da referência](https://github.com/tdryer/eh-fifty#request-types) |
+
+A checagem offline compara duas leituras concordantes de referência e duas do candidato. Exige bancos inicialmente iguais, inclusive dados opacos, e pares nativos conhecidos completos, válidos e sem alterações pendentes. Só admite o delta de ganho de 1 dB explicitamente previsto na banda e no slot inativo autorizados. Alteração de seleção, nome, frequência, Q12, banco salvo, outro slot ou qualquer par nativo invalida a checagem. Um resultado que coincide nos campos conhecidos continua bloqueado por escopo indeterminado. A checagem não chama transporte, não cria autorização de envio e não altera a simulação existente.
+
+O worker do aplicativo grava um registro privado antes da releitura final que precede a primeira escrita volátil ou restauração. O registro preserva o estado original e o estado imediatamente anterior ao lote, incluindo os seis bancos, a seleção, os dados opacos e os três ajustes nativos monitorados pelo EQ. O arquivo versionado é sincronizado junto ao diretório e publicado sem substituir backups anteriores. Falha na gravação impede o envio. O registro sobrevive à desconexão e à saída do aplicativo e serve à inspeção manual. A identidade disponível é de sessão USB/HID, portanto o arquivo não é associado automaticamente a um dispositivo reconectado nem reaplica alterações. Esses registros já preservam o necessário para reconstruir a referência do EQ. Antes de qualquer ensaio persistente, o registro também terá de incluir o estado nativo completo do escopo comprovado, o candidato autorizado e o estado do envio.
+
+#### Condições para um ensaio reversível posterior
+
+1. Delimitar os campos observáveis para a combinação de firmware da base e do fone. Preparar a restauração da mudança planejada e conter os riscos de campos com cobertura incompleta. A persistência em si será medida no ensaio. O escopo comprovado e as medidas para efeitos colaterais são requisitos para uma eventual liberação no aplicativo. [Decisão de bancada do Gate 6B.1](#gate-6b1--backup-nativo-exclusivamente-get)
+2. Autorizar separadamente o dispositivo, a mudança única, o ciclo de energia e a restauração persistente. Confirmar a unidade na mesma instância antes de transmitir e por testemunho físico após reenumerar. A unidade sem serial não pode ser vinculada por modelo, porta ou ID efêmero. Usar perfil descartável, ACL restrita à interface 06, alimentação estável, rotas ociosas, fila exclusiva e nenhum outro cliente configurando o dispositivo.
+3. Registrar e sincronizar o backup integral antes de alterar qualquer campo. Partir de dois snapshots concordantes com ativo/gravado iguais. Aplicar a única diferença já reversível em modo volátil e verificar duas releituras concordantes do candidato após gravar o registro em disco. Imediatamente antes do envio, revalidar a mesma identidade, a autorização, a disponibilidade, a revisão e a exclusividade. Registrar duravelmente a intenção pendente antes de uma transmissão. Um mutex do Alloy não exclui clientes externos nem o botão físico.
+4. Para um ensaio que venha a ser autorizado, exigir uma transmissão única com timeout próprio. Comparar todos os estados após a resposta e novamente após o ciclo de energia autorizado. Somente o ganho escolhido pode aparecer como persistido. A restauração exigiria reaplicar o valor original, conferir a leitura integral e obter uma segunda autorização de gravação. Após novo ciclo de energia, comparar os bancos e o estado do dispositivo com o backup original.
+5. Em timeout, desconexão, conflito ou energia interrompida, preservar os registros e classificar o resultado como indeterminado. Quarentenar a instância ambígua, proibir repetição automática e obter uma nova observação autorizada antes de qualquer decisão de recuperação. Restaurar o acesso do sistema e confirmar a ACL original.
+
+Os três testes offline novos passaram. Eles cobrem a recusa de mudanças externas, leituras incompletas ou instáveis, a reabertura dos backups com os nomes opacos intactos e a rejeição de um diretório inseguro. O Gate 6A foi exclusivamente documental e offline. Nenhuma operação física foi executada. O bloqueio do Gate 6 permanece no transporte e na interface.
+
+### Gate 6B.1 · Backup nativo exclusivamente GET
+
+A sonda [`hid_probe.py astro-native-backup`](diagnosticos/hid_probe.py) completou **35 GETs** no A50 Gen 4 em modo PC. A base informou **40372.43** e o fone ligado **39964.43**. O descritor coincidiu com o catálogo e a sonda verificou a continuidade da mesma instância USB/HID 06 antes e depois de cada consulta. Os três nós de áudio estavam suspensos e sem links. O backup JSON privado contém as duas observações, os pares para o preflight e os identificadores da instância. O arquivo foi sincronizado e recebeu uma soma SHA-256.
+
+| Configuração nativa | Ativo | Gravado |
+| --- | ---: | ---: |
+| Ganho HID do microfone | 77% | 77% |
+| Stream Mic | 100% | 100% |
+| Stream Chat | 69% | 69% |
+| Stream Game | 64% | 64% |
+| Stream Aux | 11% | 11% |
+| Sidetone | 0% | 0% |
+| Noise Gate | Casa (2) | Casa (2) |
+| Alertas | 35% | 35% |
+| EQ do microfone | 2 | 2 |
+| Balanço padrão Game/Chat | 126 | 126 |
+
+Os **dez pares** coincidiram entre os bancos e entre as duas leituras. O preflight Rust do Gate 6A classificou o backup real como `ScopeUnverified`. Isso registra uma linha de base nativa limpa e estável, com a abrangência de `0x61` ainda aberta. Os seis bancos do EQ vêm da evidência anterior dos Gates 2 a 5. Não foram relidos nesta rodada nem combinados com a leitura nativa como se fossem um snapshot contemporâneo.
+
+| Categoria | Implicação para um ensaio controlado |
+| --- | --- |
+| Diferenças conhecidas | Nenhuma das dez configurações nativas observadas impede o ensaio por divergência. Uma diferença futura em qualquer par nativo, nos bancos de EQ, nos bytes opacos ou no slot em uso bloqueia o envio até que seja explicada. A única exceção é o ganho ativo aprovado, após aplicar a mudança do ensaio. |
+| Riscos ainda desconhecidos | Brilho, timeout de desligamento, Dolby e outros campos não enumerados não têm comparação ativo/gravado ou restauração estabelecida nesta bancada. Também permanece aberto se a seleção e os dados opacos dos nomes são afetados por `0x61`. Esses pontos exigem registrar o alcance da observação e decidir como conter o risco residual, incluindo o uso de uma unidade de bancada se a configuração atual não puder ser arriscada. |
+| Condições de isolamento e autorização | Antes de um envio futuro, obter um baseline contemporâneo e concordante do EQ e dos pares nativos, com backup durável. Usar uma instância identificada, outro slot fora de uso para o ganho escolhido, alimentação estável, interface exclusiva, nenhum configurador concorrente e nenhum acionamento do headset durante o lote. Vincular a autorização ao destino, à restauração e aos ciclos de energia. Definir como interromper e inspecionar um resultado ambíguo, sem repetir a gravação. |
+
+O ensaio é que deve medir o efeito de `0x61` nos bancos e a retenção após o ciclo de energia. A pré-condição é ter uma referência comparável, um caminho para reverter a mudança intencional e uma decisão explícita sobre o risco residual dos campos fora da observação. Isso permite avaliar um ensaio isolado sem presumir que o resultado já foi provado, enquanto a gravação pelo produto continua bloqueada.
+
+A bancada do Gate 6B.1 terminou sem SET, `SAVE_VALUES` ou ciclo de energia comandado. O nó original saiu após a coleta e foi reenumerado durante a limpeza. A ACL temporária tinha sido aplicada à instância original. Comparei as ACLs do novo nó e dos dois nós VATA com os registros iniciais. Todas coincidiram, e a abertura do novo HID 06 pelo usuário comum foi negada.
+
+### Gate 6B.2 · Ensaio controlado de SAVE_VALUES
+
+Ensaio restrito a uma unidade A50 Gen 4 PC/Xbox em modo PC, com base `40372.43` e fone `39964.43`. O usuário aceitou o risco residual antes da preparação volátil. Brilho, desligamento automático, Dolby e preferências não enumeradas podem sofrer efeitos fora da observação. A seleção e os bytes opacos dos nomes foram comparados, mas não têm recuperação comprovada em caso de efeito colateral. O ensaio distingue a persistência medida nessa unidade da eventual liberação do comando no aplicativo.
+
+O backup contemporâneo e sincronizado registra duas leituras dos seis bancos do EQ e dos dez pares nativos, com o slot 03 em uso. A bancada reutilizou a sonda HID restrita ao descritor validado e o decodificador, o planejador e o preflight do Alloy. O log privado registra a instância e um marcador pendente sincronizado antes de cada envio modificador. O procedimento interrompe em resposta ambígua ou diferença inesperada. A operação de gravação teve timeout de 3,5 s no roteiro privado. O caminho GET mantém o timeout de 1,2 s.
+
+| Etapa | Ganho ativo/gravado da banda 3 do slot 01 | Resultado |
+| --- | --- | --- |
+| Backup | 0 / 0 dB | Duas leituras concordantes do EQ e dos campos nativos. |
+| Preparação volátil | +1 / 0 dB | O preflight e a comparação dos relatórios confirmaram que apenas o ganho autorizado mudou. |
+| Gravação de ida | +1 / +1 dB | Um `0x61`, com autorização própria. Eco em 1,944 s e duas releituras integrais. |
+| Primeiro ciclo de energia | +1 / +1 dB | O usuário desligou o fone e desconectou a base. A nova instância reapareceu na porta 1-4, e o usuário atestou a mesma base e o mesmo fone. A releitura confirmou a retenção. |
+| Preparação da restauração | 0 / +1 dB | O preflight confirmou o retorno volátil ao ganho original e preservou os demais campos. |
+| Gravação de restauração | 0 / 0 dB | Um `0x61`, com autorização separada. Eco em 1,967 s e duas releituras integrais confirmaram o estado do backup antes do segundo ciclo. |
+| Segundo ciclo de energia | 0 / 0 dB | A nova instância na porta 1-4 confirmou a persistência da restauração. As duas leituras finais coincidiram integralmente com as do backup, inclusive os corpos brutos do EQ, os dados opacos dos nomes, o slot 03 em uso e os dez pares nativos. |
+
+O ensaio enviou dois relatórios `0x61` ao todo, um por autorização. Em cada gravação, a matriz observada mudou somente no ganho da banda 3 do slot 01. As duas releituras posteriores a cada ciclo confirmaram a retenção pelo firmware ensaiado. O resultado não delimita o efeito em campos sem cobertura. A interface e o transporte de produção continuam bloqueando `SAVE_VALUES`. As capturas, os marcadores de envio e as somas SHA-256 ficam em evidência privada.
+
+As ACLs temporárias das duas primeiras instâncias expiraram com a reenumeração. A ACL da última instância foi restaurada explicitamente e coincidiu com a original, assim como as ACLs das duas interfaces VATA. A abertura do HID 06 voltou a ser negada ao usuário comum.
+
+### Integração da gravação persistente no Alloy
+
+**Gravar no headset** usa o worker HID existente, o preflight do Gate 6A, os registros duráveis e a combinação de firmware do Gate 6B.2. O transporte só aceita `SAVE_VALUES` com o gate `eq_save`, ativado por `ALLOY_ASTRO_EQ_SAVE=enabled` junto de `ALLOY_ASTRO_EQ_WRITE=enabled`. O relatório recebe prazo próprio de 3,5 s, e os demais continuam com 1,2 s. Não há nova investigação de firmware: campos sem leitura continuam fora da cobertura e aparecem como risco residual na confirmação.
+
+| Requisito | Implementação e verificação |
+| --- | --- |
+| Habilitação restrita | A ação só fica disponível com o opt-in e com base `40372.43` e fone `39964.43` lidos na mesma instância USB/HID. O firmware é lido após uma leitura com o headset disponível e novamente antes do envio. Testes: firmware divergente e opt-in ausente não transmitem. Com o fone desligado, nenhum GET de firmware é enviado. |
+| Opt-in e confirmação | O diálogo lista a abrangência global, a checagem prévia, os campos sem cobertura, a combinação validada e a transmissão única. **Confirmar** só é liberado após marcar o aceite dos riscos residuais. |
+| Seis bancos e dez pares nativos | Duas leituras completas e iguais do EQ e dos pares nativos: Stream Mic, Chat, Game e Aux, ganho HID do microfone, Sidetone, Noise Gate, alertas, EQ do microfone e balanço padrão. A primeira deve coincidir com a revisão exibida. Pares nativos com ativo diferente do gravado bloqueiam o envio. |
+| Pendências fora do destino | `check_save` recusa slot em uso, outro slot com ativo diferente do gravado, nome protegido por bytes opacos e destino sem alteração. O motivo aparece junto da ação, sem transmissão nem registro. A simulação de inventário usa a mesma regra. |
+| Backup e intenção | O registro `pending`, com as duas leituras, o estado esperado e o firmware, é sincronizado antes de uma última releitura integral. Falha ao gravar o registro impede o envio. O resultado `confirmed` ou `indeterminate` fica em outro arquivo, vinculado ao primeiro. |
+| Transmissão e confirmação | Um único `0x61`. O eco `61 00` é exigido, mas a conclusão depende de duas releituras iguais ao estado esperado: banco gravado do destino igual ao ativo, demais bancos, dados opacos e pares nativos intactos. |
+| Falhas | Timeout, resposta inválida, perda de acesso ou releitura divergente deixam o resultado indeterminado. A instância ambígua entra em quarentena e a sessão bloqueia nova gravação, escrita volátil e restauração volátil. Testes: timeout seguido de nova leitura não gera segundo envio. Um efeito colateral persistido em par nativo interrompe após a gravação única. |
+| Nomes com bytes opacos | Bytes opacos diferentes entre bancos, ou novo nome em slot com extensão, bloqueiam a gravação. A renomeação temporária mantém a restrição anterior. |
+
+Seis testes do worker exercitam a sessão real contra um A50 simulado: gravação confirmada com registro gravado antes do envio, cinco recusas prévias, firmware ou opt-in ausente, fone desligado, timeout e efeito colateral persistido. O núcleo cobre os novos layouts GET, o prazo do `0x61`, o gate do transporte e a checagem de prontidão. No inventário simulado, o release WebKitGTK confirmou pela automação AT-SPI a recusa do slot em uso, a marcação de alteração volátil e a gravação simulada, nos temas escuro e claro em 938 × 1008. A largura de 800 px não foi capturada, para não alterar o layout em mosaico da sessão, e a checagem em Chromium ficou fora, sem o MCP `playwright`.
+
+#### Validação física pela interface
+
+Em 9 de dezembro de 2026, o release da branch foi exercitado no Arch/Hyprland com perfil XDG descartável e automação AT-SPI. A unidade foi o A50 Gen 4 PC/Xbox em modo PC, porta 1-5, com descritor igual ao do catálogo. Cada gravação e cada ciclo de energia tiveram autorização própria. As ACLs temporárias ficaram restritas ao HID 06.
+
+A primeira abertura parou na leitura da memória, sem SET ou gravação. A sessão consultava o firmware do fone antes do estado do headset. Com o fone fora de alcance, o GET ficou sem resposta e a instância entrou em quarentena. A consulta passou a seguir a leitura com o headset disponível, com teste de regressão. A rodada recomeçou após a reconexão da base, confirmada pelo kernel como nova instância.
+
+| Etapa | Banda 3 do slot 01, ativo/gravado | Resultado na interface |
+| --- | --- | --- |
+| Leitura inicial | 0 / 0 dB | Slot 03 em uso, nenhum slot pendente e gravação desabilitada. |
+| Aplicação temporária | +1 / 0 dB | Releitura confirmou a alteração. **Gravar no headset** habilitado após validação do firmware. |
+| Gravação de ida | +1 / +1 dB | Um `0x61` após o aceite. Registros `pending` e `confirmed`. Slot 01 sem pendência e slot 03 em uso. |
+| Primeiro ciclo de energia | +1 / +1 dB | Nova instância USB. Banco gravado do slot 01 com +1 dB, 783 Hz e largura 2,00, sem pendências. |
+| Restauração temporária | 0 / +1 dB | Releitura confirmou o valor original no banco ativo. |
+| Gravação de restauração | 0 / 0 dB | Um `0x61` com autorização separada. A releitura registrada coincidiu com o backup original nos seis bancos, dados opacos, slot em uso e dez pares nativos. |
+| Segundo ciclo de energia | 0 / 0 dB | Nova instância USB. Banco gravado com 0 dB, 783 Hz e largura 2,00, nenhum slot pendente e slot 03 em uso. |
+
+Foram enviados dois relatórios `0x61`, um por autorização, sem repetição. A comparação integral com o backup usou a releitura registrada pela gravação de restauração. Depois do segundo ciclo, a interface conferiu os bancos exibidos e a ausência de pendências, sem comparar novamente os pares nativos. O registro `pending` da primeira gravação usou um binário anterior à correção do nome do campo `expectedAfter`, sem diferença de conteúdo. Ao final, a ACL do HID 06 voltou a ser idêntica à original e a abertura pelo usuário comum foi negada. As interfaces VATA não foram alteradas. Capturas, registros e somas SHA-256 ficam em evidência privada.
+
+Passaram 136 testes Rust, com 14 opt-in ignorados, e 25 testes frontend. Também passaram contratos, Clippy, formatação Rust e frontend, ESLint, TypeScript e o release Tauri sem bundle.
+
+### Gate 7 · Validação e consolidação final
+
+Em 9 de dezembro de 2026, o Gate 7 reaproveitou as evidências físicas e automatizadas dos Gates 1 a 6 e da integração da gravação. Nenhuma gravação, ciclo de energia ou ensaio aprovado foi repetido. A bancada desta rodada foi exclusivamente GET.
+
+#### Comparação final com o backup original
+
+A sonda privada reaproveitou a captura do Gate 6B.2 e o filtro de consultas de [`hid_probe.py`](diagnosticos/hid_probe.py). Ela não importa nenhum caminho de SET e restringe as consultas aos códigos de leitura do backup. A unidade estava na mesma instância USB que surgiu após o segundo ciclo de energia da integração. O descritor coincidiu com o catálogo, os três nós ASTRO estavam suspensos e sem links, e nenhum outro cliente usava o HID. A ACL temporária foi aplicada somente ao HID 06, sem regra udev.
+
+| Comparação | Resultado |
+| --- | --- |
+| Firmware e identidade | Base `40372.43` e fone `39964.43`. Continuidade da instância verificada antes e depois de cada consulta. |
+| Seis bancos do EQ | Duas leituras concordantes, com 26 relatórios brutos cada: estado do headset, slot em uso, ganhos, centros e Q12 dos três slots nos dois bancos. Todos iguais byte a byte ao `baseline.json` do Gate 6B.2. Slot 03 em uso. |
+| Bytes opacos dos nomes | Os seis corpos completos de nome, inclusive os bytes após o terminador nos slots 01 e 03, coincidiram com o backup. |
+| Dez pares nativos | Stream Mic, Chat, Game e Aux, ganho HID do microfone, Sidetone, Noise Gate, alertas, EQ do microfone e balanço padrão, ativo e gravado, iguais ao backup. |
+
+A sonda fez 87 GETs. A soma SHA-256 do backup original continuou igual à registrada no Gate 6B.2. As ACLs dos sete nós hidraw coincidiram com o registro inicial após a revogação, e a abertura do HID 06 pelo usuário comum voltou a ser negada. Leituras, comparação e somas ficam em evidência privada. Esta comparação fecha a pendência da integração, em que os pares nativos não tinham sido relidos depois do segundo ciclo.
+
+#### Falhas na persistência dos registros
+
+A revisão de `a50_memory.rs` e `a50_backup.rs` confirmou que `write` sincroniza o arquivo e o diretório e propaga qualquer erro. Falhas no backup volátil e no registro `pending` já impediam o envio, mas apareciam como falta de autorização. As quatro gravações do resultado `confirmed` ou `indeterminate` ignoravam o erro. Depois do `0x61`, uma falha de disco deixava o `pending` sem resultado e a interface podia mostrar a gravação confirmada sem aviso.
+
+| Falha | Comportamento após a correção |
+| --- | --- |
+| Backup volátil ou `pending` | Nada é transmitido. O snapshot publica `recordFailure: "backup"` e a interface informa que nenhum comando foi enviado ao headset. Uma nova tentativa com o diretório utilizável segue normalmente. |
+| Resultado após `0x61` | O estado observado continua publicado, inclusive quando a gravação foi confirmada. O snapshot publica `recordFailure: "outcome"`, o registro `pending` permanece e a sessão desabilita e recusa novas escritas voláteis, restaurações e gravações até uma nova conexão. Não há nova tentativa automática de gravar o registro. |
+
+Testes: `an_unwritable_pending_record_blocks_the_save_and_is_reported`, `an_unwritable_volatile_backup_blocks_the_write_and_is_reported` e `an_unrecorded_save_outcome_is_reported_and_blocks_further_writes`. Os nove testes do worker com o A50 simulado passaram.
+
+#### Interface em 800 × 600
+
+O release WebKitGTK rodou no Arch/Hyprland com perfis XDG descartáveis e inventário simulado. A janela flutuante tinha exatamente 800 × 600. A automação AT-SPI cobriu os dois temas.
+
+| Fluxo ou estado | Resultado |
+| --- | --- |
+| Leitura da memória | Três slots, slot 02 marcado como em uso simulado e nenhum alerta de registro. |
+| Confirmação de gravação | O diálogo coube inteiro na janela. **Confirmar** permaneceu desabilitado até o aceite dos riscos. Esc fechou o diálogo sem alterar o estado. O aceite e a confirmação funcionaram pelo teclado. |
+| Slot em uso | Recusa com "Escolha um slot fora de uso. Nada foi gravado.", sem alterar a memória. |
+| Aplicação volátil e gravação simulada | O slot 01 ficou pendente e deixou de ficar após a gravação simulada. A mensagem de rascunho preservado acompanhou a mudança do banco inspecionado, como na rodada anterior. |
+| Falha de registro | Um build temporário e não versionado forçou cada valor de `recordFailure` no snapshot simulado. Os dois alertas quebraram em até três linhas sem transbordar, nos dois temas. O AT-SPI expôs cada alerta como `notification` com o texto completo. |
+
+O anel de foco ficou visível nos botões em ambos os temas. Capturas e árvores de acessibilidade ficam em evidência privada. O Chromium não foi usado nesta rodada.
+
+#### Interoperabilidade e riscos residuais
+
+Na rodada do Gate 7, o host não tinha ambiente com o ASTRO Command Center. O ensaio de interoperabilidade foi feito depois pelo usuário e está registrado na [revisão independente](#interoperabilidade-astroeq-com-o-command-center). Permanecem as restrições do Gate 6B.2 e da integração: `SAVE_VALUES` exige opt-in e a combinação de firmware validada. Brilho, desligamento automático, Dolby e campos não enumerados seguem sem cobertura. A seleção e os bytes opacos não têm recuperação comprovada em caso de efeito colateral, e a renomeação de slots com extensão continua bloqueada.
+
+Passaram 139 testes Rust, com 14 opt-in ignorados, e 25 testes frontend. Também passaram contratos, Clippy, formatação Rust e frontend, ESLint, TypeScript e o release Tauri sem bundle.
+
+### Revisão independente do PR #6
+
+A revisão analisou o PR inteiro em relação à main no commit `2c81e7f`. As correções reutilizaram o A50 simulado do worker e as evidências dos Gates 1 a 7. Não houve ensaio físico nem gravação no headset.
+
+| Achado | Correção e regressão |
+| --- | --- |
+| Navegar ou minimizar interrompia a confirmação | A mudança de atividade continua invalidando `view_epoch` e cancelando trabalhos não iniciados. Quando um relatório modificador é autorizado, a operação passa a `transmitted`: as consultas GET de confirmação seguem permitidas fora da visão, mas nenhuma nova escrita é aceita sem o contexto original. Alvo, geração USB/HID e encerramento continuam conferidos a cada consulta. O resultado chega à interface mesmo depois da troca de tela, e a sessão o preserva para a próxima leitura. Um lote interrompido após uma escrita confirmada continua registrado como parcial. Testes: `leaving_the_view_before_sending_refuses_the_write_and_its_reads` e `leaving_the_view_after_sending_keeps_confirmation_reads_only`. |
+| Gravação após trocar o slot em uso | `check_save` recebe o slot em uso da referência autorizada, que é o backup da operação não resolvida ou a observação confirmada. A divergência retorna `ActiveSlotChanged` antes de qualquer registro ou envio, e o backup da ativação permanece. A simulação usa a mesma regra e renova a referência no ciclo de energia. Teste: `an_unresolved_activation_blocks_the_save_and_keeps_its_backup`. |
+| `pending` sem desfecho | Se a última releitura após o `pending` falhar ou divergir, o registro é fechado com `aborted_before_send` e a causa `final_reread_failed` ou `final_reread_changed`. Se esse desfecho não puder ser gravado, o snapshot publica `recordFailure: "abort"`, sem bloquear novas tentativas, pois nada foi enviado. Testes: `a_change_on_the_final_reread_closes_the_pending_record_as_aborted` e `an_unstored_abort_is_reported_without_blocking_later_saves`. |
+| Recusa anterior ao envio tratada como indeterminada | Recusas do adaptador por autorização, permissão ou contexto obsoleto passam a ser registradas como `aborted_before_send` com `rejected_before_send`. A sessão não fica em recuperação persistente e a interface informa que nenhum comando foi enviado. Teste: `a_proven_pre_send_rejection_is_aborted_not_indeterminate`. |
+| Reiniciar o aplicativo contornava os bloqueios | A quarentena HID e os estados de recuperação existiam apenas no processo. O token USB não muda sem reconexão física. O worker passa a gravar em `astro-usb-blocked/` cada conexão em quarentena, com operação EQ interrompida ou com resultado de gravação não registrado, junto com o `boot_id`. Ao iniciar, carrega os bloqueios do boot atual. Uma nova conexão física gera outro token e não herda o bloqueio. Nada é reaplicado. Teste: `blocked_connections_survive_a_restart_only_for_the_same_boot`. |
+| Crescimento de `astro-eq-recovery/` | Os registros continuam imutáveis e sem exclusão automática. A estratégia está em [DATA_MODEL.md](DATA_MODEL.md#retenção-dos-registros-do-eq). |
+| Cobertura de `memory.tsx` | A lógica de aceite dos riscos, desfecho da gravação, alertas `recordFailure` e bloqueio de recuperação foi para `memory-state.ts`. `tests/memory.test.mjs` cobre o aceite obrigatório, os desfechos confirmado, bloqueado, abortado e indeterminado, os alertas e os bloqueios. A preservação do rascunho continua coberta pelos testes existentes. |
+
+#### Interoperabilidade `.astroeq` com o Command Center
+
+O usuário fez o ensaio no ASTRO Command Center depois da revisão. Foram usados cinco arquivos exportados pelo Alloy: ASTRO, PRO, MEDIA, A50 MOD KIT e o preset local "Alloy Teste Q12", com larguras 0,10, 1,70 e 3,00. Os originais do Alloy ficaram idênticos byte a byte depois do ensaio. Os cinco arquivos foram importados e reexportados pelo Command Center. Nomes, ganhos, frequências e larguras voltaram aos mesmos valores internos no Alloy.
+
+O Command Center escreveu a largura `1.699951171875` como `1.7` em A50 MOD KIT, MEDIA e Alloy Teste Q12. As duas representações voltam ao Q12 6963. O Alloy mantém a exportação com precisão suficiente para recuperar cada inteiro Q12. Duas casas decimais poderiam colapsar inteiros vizinhos. Larguras sem representação exata em duas casas podem ser quantizadas pelo Command Center e devem ser comparadas pelo Q12 após a reimportação. O preset STUDIO não foi ensaiado individualmente, e o ensaio não enviou configuração ao headset. A pendência de interoperabilidade fica encerrada nesse escopo.
+
+#### Validação
+
+No release WebKitGTK com inventário simulado e perfis descartáveis, em 800 × 600 nos dois temas, a ativação simulada 02 → 01 seguida da tentativa de gravar o slot 03 exibiu a recusa por slot alterado, sem gravar. Os textos dos demais desfechos usam a mesma marcação já capturada no Gate 7.
+
+Passaram 146 testes Rust, com 14 opt-in ignorados, e 29 testes frontend. Também passaram contratos, Clippy, formatação Rust e frontend, ESLint, TypeScript e o release Tauri sem bundle.
+
+#### Correções complementares em `a580dbb`
+
+Três pontos restantes foram confirmados com o A50 simulado e corrigidos sem ensaio físico.
+
+| Problema confirmado | Correção e regressão |
+| --- | --- |
+| Uma ativação seguida de outra alteração volátil substituía o backup em memória. O novo `original` já tinha o slot ativado, e `check_save` aceitava o `SAVE_VALUES`. Sem a correção, o teste chegou ao envio com `save_block` vazio. | Enquanto houver um backup volátil não resolvido, as alterações seguintes mantêm o `original` dele. Se o estado voltar ao original, o backup é descartado. A restauração continua retornando ao estado anterior à primeira alteração. Os registros em disco já eram imutáveis. O simulador passou a aceitar `SetGains`. Teste: `a_later_volatile_change_keeps_the_original_active_slot_and_still_blocks_the_save`. |
+| O IPC repetia a checagem de janela visível depois de receber o resultado. Minimizar a janela após o envio trocava o resultado por `Stale`. | `physical_memory` exige janela visível só para iniciar a operação. Depois do `recv`, confere apenas a identidade e as gerações USB/HID no inventário. O worker continua decidindo se o resultado é atual: sem transmissão, a mudança de atividade ainda o descarta. Testes: `a_result_reaches_the_interface_without_a_visible_window_on_the_same_generation` e `a_new_connection_or_a_lost_device_still_discards_the_result`. |
+| Uma falha ao ler `astro-usb-blocked/` iniciava o worker sem bloqueios. Uma falha ao gravar um bloqueio ia apenas para o stderr, e um reinício liberava a conexão. | `UsbBlocks` falha fechado. Com a lista ilegível, todas as conexões ficam em quarentena até uma nova leitura bem-sucedida. Com um bloqueio não gravado, a conexão segue bloqueada no processo, a gravação é tentada de novo a cada ciclo e escritas físicas do EQ e dos bancos nativos são recusadas. O snapshot publica `recordFailure: "usb_block"` com `writable` e `savable` falsos, e a interface pede para verificar a pasta e reconectar a base antes de reiniciar. `outcome` continua prevalecendo quando também ocorre. Testes: `unreadable_blocks_quarantine_every_connection_until_they_are_read` e `an_unstored_block_is_reported_kept_in_process_and_retried`. |
+
+Passaram 151 testes Rust, com 14 opt-in ignorados, e 29 testes frontend, que agora também cobrem `usb_block`. Contratos, Clippy, formatação, ESLint e TypeScript também passaram. O alerta `usb_block` usa a mesma marcação dos alertas capturados no Gate 7 e não foi capturado de novo no WebKitGTK.
+
+#### Registro preventivo dos bloqueios USB em `f289ca2`
+
+A última revisão apontou uma brecha. Com `astro-usb-blocked/` legível mas sem permissão de escrita, um bloqueio gerado durante uma operação não era gravado. Se o processo terminasse antes de uma nova tentativa, o reinício lia a pasta sem erro, não encontrava o bloqueio e liberava a mesma conexão física sem alerta. Um teste temporário no A50 simulado reproduziu o cenário.
+
+Agora o bloqueio é gravado antes de cada escrita física. Antes de uma operação do EQ ou de um ajuste nativo, o worker grava e sincroniza o bloqueio da conexão no disco. Se essa gravação falhar, a escrita não começa, o snapshot do EQ publica `recordFailure: "usb_block"` e a edição nativa é recusada. O bloqueio só é removido quando a operação termina sem quarentena e sem interrupção. Encerramento, falha ou queda do processo durante a operação mantêm a conexão bloqueada após o reinício. Se a remoção falhar, a conexão também continua bloqueada. A proteção não depende de alertas, de novas tentativas nem de um encerramento normal. A quarentena causada só por leituras continua dependendo da gravação posterior. Com a pasta sem escrita, porém, nenhuma escrita física pode começar.
+
+Na revisão final, `block_usb_in` passou a sincronizar o arquivo e o diretório também quando o bloqueio já existe. Antes, `AlreadyExists` retornava sucesso direto. Se uma chamada anterior tivesse criado o arquivo e falhado no `fsync` do diretório, uma nova tentativa do registro preventivo liberava a escrita sem garantir que a entrada fosse durável. Teste: `an_existing_block_is_reported_durable_only_after_its_directory_syncs`. Ele falha sem a correção.
+
+A quarentena causada só por leituras não bloqueia a entrega. O worker grava o bloqueio no mesmo ciclo em que ocorre a quarentena: no início de cada iteração, depois das leituras e antes de qualquer espera. A janela fica limitada a uma queda do processo dentro desse ciclo ou a uma pasta sem escrita. Na pasta sem escrita, o alerta `usb_block` orienta a reconectar a base antes de reiniciar, e nenhuma escrita física começa enquanto o registro preventivo falhar. Mesmo que o bloqueio de leitura se perca, a escrita seguinte ainda exige o registro preventivo, a leitura do firmware e a dupla leitura concordante. Passaram 154 testes Rust, com 14 opt-in ignorados, além de Clippy, formatação e do release sem bundle.
+
+| Teste | Cobertura |
+| --- | --- |
+| `a_read_only_block_directory_never_lets_a_restart_release_the_connection` | Com a pasta sem escrita, o registro preventivo falha e a escrita é recusada com `usb_block`. Um bloqueio registrado antes de a pasta perder a escrita continua valendo depois de uma falha de persistência e de um reinício. Outras conexões não são afetadas. |
+| `an_armed_block_is_lifted_only_after_a_clean_write` | O bloqueio é removido depois de uma escrita sem problemas. Ele continua valendo após uma operação interrompida ou se a remoção falhar. |
+
+Também foi validado no WebKitGTK um build release temporário, não versionado, em que a simulação publicava `recordFailure: "usb_block"`. O alerta apareceu nos dois temas em 800 × 600, em três linhas e sem transbordar, e o AT-SPI o expôs como `notification`. Depois de reverter o build temporário, o release sem bundle foi refeito e o fluxo simulado completo do EQ passou nele. Passaram 153 testes Rust, com 14 opt-in ignorados, incluindo os testes dos controles nativos e do equalizador. Também passaram 29 testes frontend, contratos, Clippy, formatação, ESLint e TypeScript. Não houve ensaio físico.
+

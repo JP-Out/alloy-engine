@@ -13,6 +13,7 @@ import type { DeviceModel } from "../../lib/contracts";
 
 const viewIcon = {
   controls: Headphones,
+  equalizer: AudioLines,
   lighting: Lightbulb,
   settings: Wrench,
 };
@@ -63,14 +64,15 @@ export function DeviceLayout({
         >
           <PrimaryIcon size={18} aria-hidden />
         </Button>
-        {model === "astro_a50_gen4_pc_xbox" && view === "controls" && (
+        {model === "astro_a50_gen4_pc_xbox" && (
           <Button
             variant="ghost"
             size="icon"
             className="size-11"
-            disabled
+            aria-current={view === "equalizer" ? "page" : undefined}
             aria-label={t("Equalizador")}
-            title={t("Equalizador indisponível nesta etapa.")}
+            title={t("Equalizador")}
+            onClick={() => onView("equalizer")}
           >
             <AudioLines size={20} aria-hidden />
           </Button>

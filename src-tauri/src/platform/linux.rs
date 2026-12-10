@@ -274,10 +274,11 @@ pub(super) fn close_requested(window: &tauri::Window, api: &tauri::CloseRequestA
     });
 }
 
-pub(super) async fn choose_json(
+pub(super) async fn choose_file(
     window: &WebviewWindow,
     filename: Option<&str>,
     english: bool,
+    kind: super::FileKind,
 ) -> Result<Option<PathBuf>, CommandError> {
     let window = window
         .gtk_window()
@@ -292,6 +293,11 @@ pub(super) async fn choose_json(
             gtk::FileChooserAction::Open,
         ),
     };
+    let title = match (kind, filename, english) {
+        (super::FileKind::AstroEq, None, false) => "Importar preset .astroeq",
+        (super::FileKind::AstroEq, None, true) => "Import .astroeq preset",
+        _ => title,
+    };
     let dialog = gtk::FileChooserNative::new(
         Some(title),
         Some(&window),
@@ -300,8 +306,12 @@ pub(super) async fn choose_json(
         Some(if english { "Cancel" } else { "Cancelar" }),
     );
     let filter = gtk::FileFilter::new();
-    filter.set_name(Some("JSON"));
-    filter.add_pattern("*.json");
+    let (name, pattern) = match kind {
+        super::FileKind::Json => ("JSON", "*.json"),
+        super::FileKind::AstroEq => ("ASTRO EQ", "*.[aA][sS][tT][rR][oO][eE][qQ]"),
+    };
+    filter.set_name(Some(name));
+    filter.add_pattern(pattern);
     dialog.add_filter(filter);
     dialog.set_local_only(true);
     dialog.set_modal(true);

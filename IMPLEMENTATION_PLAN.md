@@ -53,3 +53,25 @@ O plano histórico acima reúne a família A50 em uma fase. A Etapa 05 corrente 
 ## Etapa 05.1 · Consolidação física do ASTRO
 
 A Etapa 05, integrada pelo PR #4, estabeleceu interface, simulação e observação do PipeWire. A 05.1 liga o transporte restrito e a telemetria ao aplicativo e valida, capacidade por capacidade, o escritor do sistema, ajustes nativos, recuperação e medição. Cada gate tem autorização e evidência próprias. O Equalizador permanece na Etapa 06.
+
+### Etapa 06 · Equalizador ASTRO A50 Gen 4
+
+| Incremento | Entrega |
+| --- | --- |
+| 06.1 | Núcleo de cinco bandas, curva calculada, catálogo de fábrica, biblioteca SQLite, intercâmbio `.astroeq` e IPC local. |
+| 06.2 | Interface dos modos Básico e Avançado, edição, curva, histórico de edição e biblioteca com seleção de arquivo e confirmação. |
+| Incrementos posteriores | Leitura e comparação dos slots. Ativação, pré-escuta e gravação física em entregas separadas, conforme evidências e autorizações. |
+
+### Memória do ASTRO · incrementos 06.3 a 06.5
+
+| Incremento | Entrega preparada offline | Liberação física |
+| --- | --- | --- |
+| 06.3 | Leitura tipada de três slots, dois bancos e slot em uso pelo worker existente. Atualização sob demanda na visão Equalizador, com rascunhos locais separados da inspeção. | Somente ensaio GET autorizado em processo de validação. |
+| 06.4 | Relatórios tipados e lote volátil verificável por releitura, política de restauração e simulação de ativação, aplicação, gravação e ciclo de energia. | Escrita bloqueada no transporte. A gravação exige comprovar o escopo global de SAVE_VALUES. |
+| 06.5 | Validações offline, fluxos simulados e roteiro de bancada e interoperabilidade. | Cada operação requer autorização, evidência e decisão de liberação próprias. |
+| 06 · Integração dos Gates 1 a 5 | Ações explícitas de ativação, aplicação volátil, renomeação elegível, atualização do slot em uso e recuperação por releitura na interface real. | Opt-in separado no processo e ACL específica. A gravação física permanece bloqueada. |
+| Gate 6A | Inventário dos campos, checagem offline de diferenças, backup de recuperação durável e condições de reversibilidade. | Operação física `SAVE_VALUES` bloqueada até delimitar o escopo por firmware. |
+| Gate 6B.1 | Backup nativo completo dos campos conhecidos por GET e preflight sobre a evidência real. | Preparação isolada. O ensaio controlado depende de baseline contemporâneo, contenção do risco residual e autorização específica. |
+| Gate 6B.2 | Ensaio persistente controlado de uma banda, com restauração e dois ciclos de energia confirmados. | Evidência de bancada para o firmware observado. Gravação de produção bloqueada. |
+| 06 · Integração da gravação | **Gravar no headset** com preflight dos seis bancos e dez pares nativos, registro durável da intenção, envio único com timeout próprio e confirmação por releitura. | Opt-in `ALLOY_ASTRO_EQ_SAVE=enabled`, combinação de firmware do Gate 6B.2 e confirmação com aceite de riscos residuais. |
+| Gate 7 | Comparação final somente GET com o backup original, falhas dos registros duráveis visíveis na interface e validação em 800 × 600. | Bancada exclusivamente GET. Interoperabilidade `.astroeq` confirmada depois no Command Center, exceto STUDIO individualmente. |

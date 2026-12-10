@@ -1,0 +1,1141 @@
+use std::{
+    cell::{Cell, RefCell},
+    path::Path,
+    thread,
+    time::Duration,
+};
+
+use super::a50_backup::{self, SaveIntent, SaveOutcome};
+
+use alloy_core::{
+    Availability,
+    astro::{
+        equalizer::{
+            memory::{
+                EqMemory, EqMemorySnapshot, EqPhysicalIntent, EqRecordFailure, EqRecovery, EqReply,
+                EqReport, VolatileFailure, await_active_slot, plan_volatile, read_active_slot,
+                read_memory, verify_rollback, verify_volatile,
+            },
+            save_preflight::{
+                KnownNativeBanks, SaveBlock, SaveObservation, VALIDATED_BASE_FIRMWARE,
+                VALIDATED_HEADSET_FIRMWARE, check_save,
+            },
+        },
+        protocol::{Reply, Request},
+        transport::{Context, Gates, NativeState, read_known_native, read_native_backup},
+    },
+    operations::OperationError,
+};
+
+pub(crate) enum MemoryRequest {
+    Read,
+    Observe,
+    Change {
+        revision: u32,
+        intent: EqPhysicalIntent,
+    },
+}
+
+pub(super) fn writable(gates: Gates) -> bool {
+    gates.eq_activate_bench && gates.eq_volatile_bench
+}
+
+/// SAVE_VALUES also needs the process opt-in on top of the volatile gates.
+pub(super) fn savable(gates: Gates) -> bool {
+    writable(gates) && gates.eq_save
+}
+
+pub(super) fn permits_query(request: Request) -> bool {
+    matches!(
+        request,
+        Request::Status
+            | Request::Sidetone
+            | Request::NoiseGate
+            | Request::AlertVolume(_)
+            | Request::Slider(_)
+            | Request::DefaultBalance(_)
+            | Request::MicEq(_)
+            | Request::BaseMajor
+            | Request::BaseMinor
+            | Request::HeadsetMajor
+            | Request::HeadsetMinor
+    ) || matches!(request, Request::Equalizer(report) if !report.modifies())
+}
+
+#[derive(Default)]
+pub(super) struct MemorySession {
+    revision: u32,
+    observed: Option<EqMemory>,
+    fresh: bool,
+    backup: Option<Backup>,
+    /// Base and headset firmware read on this USB/HID instance.
+    firmware: Option<[(u32, u8); 2]>,
+    save_block: Option<SaveBlock>,
+    /// A durable record failed. `Outcome` blocks every physical write on this
+    /// USB/HID instance, since the pending record on disk has no resolution.
+    record_failure: Option<EqRecordFailure>,
+}
+
+struct Backup {
+    original: EqMemory,
+    native: [NativeState; 3],
+    last_confirmed: EqMemory,
+    interrupted: Option<(u32, bool)>,
+    persistent: bool,
+}
+
+fn validated(firmware: [(u32, u8); 2]) -> bool {
+    firmware == [VALIDATED_BASE_FIRMWARE, VALIDATED_HEADSET_FIRMWARE]
+}
+
+/// The headset only answers its firmware GETs while it is reachable. Like the
+/// telemetry, check its state first: an unanswered GET would quarantine the USB.
+fn read_firmware(
+    query: &impl Fn(Request) -> Result<Reply, OperationError>,
+) -> Result<[(u32, u8); 2], OperationError> {
+    match query(Request::Status)? {
+        Reply::Status(headset) if headset.permits_battery() => {}
+        Reply::Status(_) => return Err(OperationError::NotAuthorized),
+        _ => return Err(OperationError::Malformed),
+    }
+    let version = |major, minor| match (query(major)?, query(minor)?) {
+        (Reply::FirmwareMajor(major), Reply::FirmwareMinor(minor)) => Ok((major, minor)),
+        _ => Err(OperationError::Malformed),
+    };
+    Ok([
+        version(Request::BaseMajor, Request::BaseMinor)?,
+        version(Request::HeadsetMajor, Request::HeadsetMinor)?,
+    ])
+}
+
+fn observe_save(
+    query: &impl Fn(Request) -> Result<Reply, OperationError>,
+) -> Result<SaveObservation, OperationError> {
+    Ok(SaveObservation {
+        eq: read_memory(&mut |request| query(request))?,
+        native: Some(read_known_native(&mut |request| query(request))?),
+    })
+}
+
+fn native_backup(native: &KnownNativeBanks) -> [NativeState; 3] {
+    [
+        NativeState::Sidetone(native.sidetone),
+        NativeState::NoiseGate(native.noise_gate),
+        NativeState::Alerts(native.alerts),
+    ]
+}
+
+impl MemorySession {
+    pub(super) fn snapshot(&self, status: Availability, gates: Gates) -> EqMemorySnapshot {
+        let mut snapshot = EqMemorySnapshot::unavailable(status);
+        if status == Availability::Available
+            && let Some(memory) = self.observed.as_ref()
+        {
+            snapshot.memory = Some(memory.clone());
+            snapshot.revision = Some(self.revision);
+            snapshot.writable = writable(gates) && !self.outcome_unrecorded();
+            snapshot.savable =
+                snapshot.writable && savable(gates) && self.firmware.is_some_and(validated);
+            snapshot.save_block = self.save_block;
+            snapshot.renameable_slots = (1..=3)
+                .filter(|slot| memory.slots[usize::from(*slot - 1)].can_rename())
+                .collect();
+        }
+        if let Some(backup) = &self.backup {
+            let (confirmed_writes, pending_write) = backup.interrupted.unwrap_or_default();
+            snapshot.recovery = Some(EqRecovery {
+                can_restore: snapshot.writable
+                    && !backup.persistent
+                    && self.observed.as_ref() == Some(&backup.last_confirmed)
+                    && backup.original != backup.last_confirmed,
+                interrupted: backup.interrupted.is_some(),
+                confirmed_writes,
+                pending_write,
+                persistent: backup.persistent,
+            });
+        }
+        snapshot.record_failure = self.record_failure;
+        snapshot
+    }
+
+    fn outcome_unrecorded(&self) -> bool {
+        self.record_failure == Some(EqRecordFailure::Outcome)
+    }
+
+    fn publish(&mut self, memory: EqMemory) -> Result<(), OperationError> {
+        if self.observed.as_ref() != Some(&memory) {
+            self.revision = self.revision.checked_add(1).ok_or(OperationError::Stale)?;
+            self.observed = Some(memory);
+        }
+        self.fresh = true;
+        Ok(())
+    }
+
+    pub(super) fn run(
+        &mut self,
+        action: MemoryRequest,
+        gates: Gates,
+        data_dir: Option<&Path>,
+        context: &Context,
+        query: impl FnMut(Request) -> Result<Reply, OperationError>,
+    ) -> Result<(), OperationError> {
+        let query = RefCell::new(query);
+        let query = |request| (query.borrow_mut())(request);
+        if matches!(action, MemoryRequest::Observe)
+            && self.fresh
+            && let Some(memory) = self.observed.as_ref()
+            && read_active_slot(&mut |request| query(request))? == memory.active_slot
+        {
+            return Ok(());
+        }
+        if matches!(action, MemoryRequest::Change { .. }) {
+            if self.outcome_unrecorded() {
+                return Err(OperationError::NotAuthorized);
+            }
+            if !self.fresh {
+                return Err(OperationError::Stale);
+            }
+            self.record_failure = None;
+        }
+        self.fresh = false;
+        match action {
+            MemoryRequest::Read | MemoryRequest::Observe => {
+                self.save_block = None;
+                let read = || read_memory(&mut |request| query(request));
+                let first = read()?;
+                let second = read()?;
+                if first != second {
+                    return Err(OperationError::Stale);
+                }
+                // Only after a powered memory read, so a sleeping headset never gets a firmware GET.
+                if savable(gates) && self.firmware.is_none() {
+                    match read_firmware(&query) {
+                        Ok(firmware) => self.firmware = Some(firmware),
+                        // Headset went away after the read: stay unsavable, keep the snapshot.
+                        Err(OperationError::NotAuthorized) => {}
+                        Err(error) => return Err(error),
+                    }
+                }
+                self.publish(second)
+            }
+            MemoryRequest::Change {
+                revision,
+                intent: EqPhysicalIntent::Save { slot },
+            } => {
+                if !savable(gates) {
+                    return Err(OperationError::NotAuthorized);
+                }
+                let data_dir = data_dir.ok_or(OperationError::NotAuthorized)?;
+                let intent = |firmware| SaveIntent {
+                    context,
+                    revision,
+                    slot,
+                    firmware,
+                };
+                self.save(revision, slot, &query, intent, data_dir)
+            }
+            MemoryRequest::Change { revision, intent } => {
+                let unrecorded = Cell::new(false);
+                let result = self.change(revision, intent, query, |original, expected, native| {
+                    a50_backup::save(
+                        data_dir.ok_or(OperationError::NotAuthorized)?,
+                        context,
+                        revision,
+                        original,
+                        expected,
+                        native,
+                    )
+                    .map_err(|_| {
+                        unrecorded.set(true);
+                        OperationError::NotAuthorized
+                    })
+                });
+                if unrecorded.get() {
+                    self.record_failure = Some(EqRecordFailure::Backup);
+                }
+                result
+            }
+        }
+    }
+
+    fn change(
+        &mut self,
+        revision: u32,
+        intent: EqPhysicalIntent,
+        query: impl Fn(Request) -> Result<Reply, OperationError>,
+        save_backup: impl FnOnce(&EqMemory, &EqMemory, &[NativeState; 3]) -> Result<(), OperationError>,
+    ) -> Result<(), OperationError> {
+        let expected = self.observed.clone().ok_or(OperationError::Stale)?;
+        if revision != self.revision || self.revision == u32::MAX {
+            return Err(OperationError::Stale);
+        }
+
+        let restoring = intent == EqPhysicalIntent::Restore;
+        let previous = self.backup.as_ref();
+        let (original, native, planned) = if restoring {
+            let backup = previous.ok_or(OperationError::NotAuthorized)?;
+            if backup.persistent {
+                return Err(OperationError::NotAuthorized);
+            }
+            if expected != backup.last_confirmed || expected == backup.original {
+                return Err(OperationError::Stale);
+            }
+            (backup.original.clone(), backup.native, None)
+        } else {
+            if previous.is_some_and(|backup| backup.interrupted.is_some()) {
+                return Err(OperationError::NotAuthorized);
+            }
+            let planned = intent.volatile_intent(&expected)?;
+            let native = read_native_backup(&mut |request| query(request))?;
+            // An unresolved volatile backup keeps its original across later changes,
+            // so the saved reference (and its active slot) is never replaced.
+            let original =
+                previous.map_or_else(|| expected.clone(), |backup| backup.original.clone());
+            (original, native, Some(planned))
+        };
+        let needs_backup = match &planned {
+            Some(intent) => !plan_volatile(&expected, intent)?.is_empty(),
+            None => true,
+        };
+        let mut save_backup = needs_backup.then_some(save_backup);
+        let observe = || {
+            let memory = read_memory(&mut |request| query(request))?;
+            if read_native_backup(&mut |request| query(request))? != native {
+                return Err(OperationError::Stale);
+            }
+            // Record the verified state before the verifier's final pre-send reread.
+            if memory == expected
+                && let Some(save_backup) = save_backup.take()
+            {
+                save_backup(&original, &expected, &native)?;
+            }
+            Ok(memory)
+        };
+        let transmit = |report| {
+            if query(Request::Equalizer(report))? != Reply::Equalizer(EqReply::Echo) {
+                return Err(OperationError::Malformed);
+            }
+            if let EqReport::Activate(target) = report {
+                await_active_slot(
+                    expected.active_slot,
+                    target,
+                    || read_active_slot(&mut |request| query(request)),
+                    || thread::sleep(Duration::from_millis(100)),
+                )
+                .map_err(|_| OperationError::Partial)?;
+            }
+            Ok(())
+        };
+        let result = match planned {
+            Some(intent) => verify_volatile(&expected, &intent, observe, transmit),
+            None => verify_rollback(&original, &expected, observe, transmit),
+        };
+        match result {
+            Ok(memory) => {
+                if restoring {
+                    self.backup = None;
+                } else if memory != expected {
+                    // Back at the original state: nothing remains to restore.
+                    self.backup = (memory != original).then(|| Backup {
+                        original,
+                        native,
+                        last_confirmed: memory.clone(),
+                        interrupted: None,
+                        persistent: false,
+                    });
+                }
+                self.publish(memory)
+            }
+            Err(VolatileFailure::BeforeWrite(cause)) => Err(cause),
+            Err(VolatileFailure::Interrupted {
+                cause,
+                last_confirmed,
+                confirmed_writes,
+                pending_write,
+            }) => {
+                self.backup = Some(Backup {
+                    original,
+                    native,
+                    last_confirmed: *last_confirmed,
+                    interrupted: Some((confirmed_writes as u32, pending_write)),
+                    persistent: false,
+                });
+                Err(cause)
+            }
+        }
+    }
+
+    /// One SAVE_VALUES for one inactive slot. Every refusal happens before the
+    /// transmission. After it, any doubt leaves the session interrupted without a retry.
+    fn save<'a>(
+        &mut self,
+        revision: u32,
+        slot: u8,
+        query: &impl Fn(Request) -> Result<Reply, OperationError>,
+        intent: impl FnOnce([(u32, u8); 2]) -> SaveIntent<'a>,
+        data_dir: &Path,
+    ) -> Result<(), OperationError> {
+        let expected = self.observed.clone().ok_or(OperationError::Stale)?;
+        if revision != self.revision
+            || self.revision == u32::MAX
+            || self
+                .backup
+                .as_ref()
+                .is_some_and(|backup| backup.interrupted.is_some())
+        {
+            return Err(OperationError::Stale);
+        }
+        self.save_block = None;
+        // Contemporaneous identity of the validated firmware pair on this instance.
+        let firmware = read_firmware(query)?;
+        self.firmware = Some(firmware);
+        if !validated(firmware) {
+            return Err(OperationError::NotAuthorized);
+        }
+        let first = observe_save(query)?;
+        let second = observe_save(query)?;
+        if first.eq != expected {
+            return Err(OperationError::Stale);
+        }
+        // An unresolved activation keeps its backup as the authorized reference.
+        let reference_slot = self
+            .backup
+            .as_ref()
+            .map_or(expected.active_slot, |backup| backup.original.active_slot);
+        let after = match check_save([&first, &second], slot, reference_slot) {
+            Ok(after) => after,
+            Err(block) => {
+                self.save_block = Some(block);
+                return self.publish(second.eq);
+            }
+        };
+        let native = second.native.clone().ok_or(OperationError::Malformed)?;
+        let intent = intent(firmware);
+        let Ok(id) = intent.pending(data_dir, (&second.eq, &native), &after) else {
+            self.record_failure = Some(EqRecordFailure::Backup);
+            return Err(OperationError::NotAuthorized);
+        };
+        // Every pending record gets an outcome. A failure to store it reaches the
+        // interface. After a transmission it also blocks writes on this instance.
+        let record = |session: &mut Self, outcome| {
+            let aborted = matches!(outcome, SaveOutcome::Aborted(..));
+            if intent.outcome(data_dir, &id, outcome).is_err() {
+                session.record_failure = Some(if aborted {
+                    EqRecordFailure::Abort
+                } else {
+                    EqRecordFailure::Outcome
+                });
+            }
+        };
+        // Final pre-send reread after the record is durable. Nothing was sent yet.
+        let last = observe_save(query);
+        match &last {
+            Ok(observed) if *observed == second => {}
+            Ok(observed) => {
+                let current = observed.native.as_ref().unwrap_or(&native);
+                record(
+                    self,
+                    SaveOutcome::Aborted("final_reread_changed", Some((&observed.eq, current))),
+                );
+                return Err(OperationError::Stale);
+            }
+            Err(cause) => {
+                record(self, SaveOutcome::Aborted("final_reread_failed", None));
+                return Err(*cause);
+            }
+        }
+        let interrupted = |session: &mut Self, cause: OperationError, pending: bool| {
+            let original = session
+                .backup
+                .take()
+                .map_or_else(|| second.eq.clone(), |backup| backup.original);
+            session.backup = Some(Backup {
+                original,
+                native: native_backup(&native),
+                last_confirmed: second.eq.clone(),
+                interrupted: Some((0, pending)),
+                persistent: true,
+            });
+            cause
+        };
+        let sent = query(Request::Equalizer(EqReport::Save)).and_then(|reply| {
+            (reply == Reply::Equalizer(EqReply::Echo))
+                .then_some(())
+                .ok_or(OperationError::Malformed)
+        });
+        if let Err(cause) = sent {
+            // The adapter returns these three only for a proven pre-send rejection:
+            // the report never left the process, so the result is not indeterminate.
+            if matches!(
+                cause,
+                OperationError::NotAuthorized
+                    | OperationError::PermissionDenied
+                    | OperationError::Stale
+            ) {
+                record(self, SaveOutcome::Aborted("rejected_before_send", None));
+                return Err(cause);
+            }
+            record(self, SaveOutcome::Indeterminate("transmission", None));
+            return Err(interrupted(self, cause, true));
+        }
+        let readback = observe_save(query).and_then(|first| {
+            (observe_save(query)? == first)
+                .then_some(first)
+                .ok_or(OperationError::Stale)
+        });
+        match readback {
+            Ok(observed) if observed.eq == after && observed.native.as_ref() == Some(&native) => {
+                record(self, SaveOutcome::Confirmed(&observed.eq, &native));
+                // Active and saved banks now agree everywhere. No volatile backup remains.
+                self.backup = None;
+                self.publish(observed.eq)
+            }
+            Ok(observed) => {
+                let current = observed.native.as_ref().unwrap_or(&native);
+                record(
+                    self,
+                    SaveOutcome::Indeterminate(
+                        "unexpected_readback",
+                        Some((&observed.eq, current)),
+                    ),
+                );
+                Err(interrupted(self, OperationError::Partial, true))
+            }
+            Err(cause) => {
+                record(self, SaveOutcome::Indeterminate("readback", None));
+                Err(interrupted(self, cause, true))
+            }
+        }
+    }
+
+    pub(super) fn invalidate(&mut self) {
+        self.fresh = false;
+    }
+}
+
+/// Simulated A50 behind the real session logic. No HID access.
+#[cfg(test)]
+mod save_tests {
+    use super::*;
+    use alloy_core::{
+        DeviceId,
+        astro::{
+            HeadsetState, NativeNoiseGate, NativePercent, NoiseGate,
+            equalizer::{EqBands, memory::demo_memory, save_preflight::simulated_native},
+            protocol::Bank,
+        },
+    };
+    use std::cell::RefCell;
+
+    struct Device {
+        memory: EqMemory,
+        native: KnownNativeBanks,
+        firmware: [(u32, u8); 2],
+        saves: usize,
+        records_at_save: Option<usize>,
+        save_result: Result<(), OperationError>,
+        side_effect: bool,
+        headset: HeadsetState,
+        headset_firmware_queries: usize,
+        modifying_reports: usize,
+        /// Makes the recovery directory read-only once SAVE_VALUES arrives.
+        lock_records_at_save: bool,
+        /// Once the pending record exists: change slot 02, optionally locking the directory.
+        change_after_pending: bool,
+        lock_after_pending: bool,
+    }
+
+    fn device() -> Device {
+        let mut memory = demo_memory();
+        memory.active_slot = 3;
+        Device {
+            memory,
+            native: simulated_native(),
+            firmware: [VALIDATED_BASE_FIRMWARE, VALIDATED_HEADSET_FIRMWARE],
+            saves: 0,
+            records_at_save: None,
+            save_result: Ok(()),
+            side_effect: false,
+            headset: HeadsetState::On,
+            headset_firmware_queries: 0,
+            modifying_reports: 0,
+            lock_records_at_save: false,
+            change_after_pending: false,
+            lock_after_pending: false,
+        }
+    }
+
+    fn gain(memory: &mut EqMemory, slot: usize, delta: i8) {
+        let mut bands = *memory.slots[slot].active.bands.as_array();
+        bands[2].gain_db += delta;
+        memory.slots[slot].active.bands = EqBands::try_from(bands).unwrap();
+    }
+
+    fn records(dir: &Path) -> usize {
+        std::fs::read_dir(dir.join("astro-eq-recovery")).map_or(0, Iterator::count)
+    }
+
+    fn reply(device: &mut Device, dir: &Path, request: Request) -> Result<Reply, OperationError> {
+        let by_bank = |values: [u8; 2], bank: Bank| values[usize::from(bank == Bank::Saved)];
+        if device.change_after_pending && records(dir) == 1 {
+            device.change_after_pending = false;
+            gain(&mut device.memory, 1, 1);
+            if device.lock_after_pending {
+                set_mode(&dir.join("astro-eq-recovery"), 0o500);
+            }
+        }
+        Ok(match request {
+            Request::Status => Reply::Status(device.headset),
+            Request::BaseMajor => Reply::FirmwareMajor(device.firmware[0].0),
+            Request::BaseMinor => Reply::FirmwareMinor(device.firmware[0].1),
+            Request::HeadsetMajor | Request::HeadsetMinor if !device.headset.permits_battery() => {
+                // An unreachable headset leaves the GET unanswered.
+                device.headset_firmware_queries += 1;
+                return Err(OperationError::Timeout);
+            }
+            Request::HeadsetMajor => Reply::FirmwareMajor(device.firmware[1].0),
+            Request::HeadsetMinor => Reply::FirmwareMinor(device.firmware[1].1),
+            Request::Slider(index) => Reply::Slider {
+                index,
+                value: device.native.sliders[usize::from(index)],
+            },
+            Request::Sidetone => Reply::Sidetone(device.native.sidetone),
+            Request::NoiseGate => Reply::NoiseGate(device.native.noise_gate),
+            Request::AlertVolume(bank) => Reply::AlertVolume {
+                bank,
+                percent: if bank == Bank::Active {
+                    device.native.alerts.active
+                } else {
+                    device.native.alerts.saved
+                },
+            },
+            Request::DefaultBalance(bank) => Reply::DefaultBalance {
+                bank,
+                value: by_bank(device.native.default_balance, bank),
+            },
+            Request::MicEq(bank) => Reply::MicEq {
+                bank,
+                value: by_bank(device.native.mic_eq, bank),
+            },
+            Request::Equalizer(report) => {
+                if report.modifies() {
+                    device.modifying_reports += 1;
+                }
+                let banks = |slot: u8| &device.memory.slots[usize::from(slot - 1)];
+                Reply::Equalizer(match report {
+                    EqReport::ActiveSlot => EqReply::Slot(device.memory.active_slot),
+                    EqReport::Activate(slot) => {
+                        device.memory.active_slot = slot;
+                        EqReply::Echo
+                    }
+                    EqReport::SetGains(slot, gains) => {
+                        let active = &mut device.memory.slots[usize::from(slot - 1)].active;
+                        let mut bands = *active.bands.as_array();
+                        for (band, gain) in bands.iter_mut().zip(gains) {
+                            band.gain_db = gain;
+                        }
+                        active.bands = EqBands::try_from(bands).unwrap();
+                        EqReply::Echo
+                    }
+                    EqReport::Name(slot, bank) => {
+                        let values = if bank == Bank::Active {
+                            &banks(slot).active
+                        } else {
+                            &banks(slot).saved
+                        };
+                        let mut text = [0; 11];
+                        text[..values.name.len()].copy_from_slice(values.name.as_bytes());
+                        EqReply::Name {
+                            text,
+                            unverified_payload: None,
+                        }
+                    }
+                    EqReport::Gains(slot) => {
+                        let gains = |bands: &EqBands| bands.as_array().map(|band| band.gain_db);
+                        EqReply::Gains(
+                            gains(&banks(slot).active.bands),
+                            gains(&banks(slot).saved.bands),
+                        )
+                    }
+                    EqReport::Band(slot, index) => {
+                        let [active, saved] = [&banks(slot).active, &banks(slot).saved]
+                            .map(|values| values.bands.as_array()[usize::from(index - 1)]);
+                        EqReply::Band {
+                            widths: [active.bandwidth_raw, saved.bandwidth_raw],
+                            frequencies: [active.frequency_hz, saved.frequency_hz],
+                        }
+                    }
+                    EqReport::Save => {
+                        device.saves += 1;
+                        device.records_at_save = Some(records(dir));
+                        if device.lock_records_at_save {
+                            set_mode(&dir.join("astro-eq-recovery"), 0o500);
+                        }
+                        device.save_result?;
+                        for banks in &mut device.memory.slots {
+                            banks.saved = banks.active.clone();
+                        }
+                        if device.side_effect {
+                            device.native.sidetone.saved = device.native.sidetone.active + 1;
+                        }
+                        EqReply::Echo
+                    }
+                    _ => return Err(OperationError::Invalid),
+                })
+            }
+            _ => return Err(OperationError::Invalid),
+        })
+    }
+
+    fn set_mode(path: &Path, mode: u32) {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode)).unwrap();
+    }
+
+    struct Bench {
+        device: RefCell<Device>,
+        dir: tempfile::TempDir,
+        session: MemorySession,
+        context: Context,
+        gates: Gates,
+    }
+
+    impl Bench {
+        fn new(device: Device) -> Self {
+            Self {
+                device: RefCell::new(device),
+                dir: tempfile::tempdir().unwrap(),
+                session: MemorySession::default(),
+                context: Context {
+                    device: DeviceId::from_verified_key("bench").unwrap(),
+                    usb_generation: 1,
+                    hid_generation: 1,
+                },
+                gates: Gates {
+                    read: true,
+                    eq_activate_bench: true,
+                    eq_volatile_bench: true,
+                    eq_save: true,
+                    ..Gates::default()
+                },
+            }
+        }
+
+        fn run(&mut self, action: MemoryRequest) -> Result<EqMemorySnapshot, OperationError> {
+            let (device, dir, gates) = (&self.device, self.dir.path(), self.gates);
+            let result = self
+                .session
+                .run(action, gates, Some(dir), &self.context, |request| {
+                    // The real transport refuses every report outside the gates.
+                    if !gates.allows(request) || !(permits_query(request) || request.modifies()) {
+                        return Err(OperationError::NotAuthorized);
+                    }
+                    reply(&mut device.borrow_mut(), dir, request)
+                });
+            if result.is_err() {
+                self.session.invalidate();
+            }
+            result.map(|()| self.session.snapshot(Availability::Available, gates))
+        }
+
+        fn save(&mut self, slot: u8) -> Result<EqMemorySnapshot, OperationError> {
+            let revision = self.run(MemoryRequest::Read)?.revision.unwrap();
+            self.run(MemoryRequest::Change {
+                revision,
+                intent: EqPhysicalIntent::Save { slot },
+            })
+        }
+
+        fn read_records(&self) -> Vec<serde_json::Value> {
+            let Ok(entries) = std::fs::read_dir(self.dir.path().join("astro-eq-recovery")) else {
+                return Vec::new();
+            };
+            let mut records = entries
+                .map(|entry| {
+                    let file = std::fs::File::open(entry.unwrap().path()).unwrap();
+                    serde_json::from_reader::<_, serde_json::Value>(file).unwrap()
+                })
+                .collect::<Vec<_>>();
+            // Pending first, then the outcome that refers to it.
+            records.sort_by_key(|record| record["state"] != "pending");
+            records
+        }
+    }
+
+    #[test]
+    fn one_save_persists_only_the_pending_inactive_slot_after_a_durable_intent() {
+        let mut device = device();
+        gain(&mut device.memory, 0, 1);
+        let mut bench = Bench::new(device);
+        assert!(bench.run(MemoryRequest::Read).unwrap().savable);
+        let snapshot = bench.save(1).unwrap();
+
+        let device = bench.device.borrow();
+        assert_eq!(device.saves, 1);
+        // The pending record was on disk before the report left the session.
+        assert_eq!(device.records_at_save, Some(1));
+        drop(device);
+        let memory = snapshot.memory.unwrap();
+        assert_eq!(memory.slots[0].saved, memory.slots[0].active);
+        assert_eq!(memory.active_slot, 3);
+        assert_eq!(snapshot.save_block, None);
+        assert_eq!(snapshot.recovery, None);
+        let records = bench.read_records();
+        assert_eq!(records.len(), 2);
+        assert_eq!(records[0]["state"], "pending");
+        assert_eq!(records[0]["operation"], "save_values");
+        assert_eq!(records[0]["slot"], 1);
+        assert_eq!(
+            records[0]["expectedAfter"]["values"]["slots"][0]["saved"],
+            records[1]["observed"]["eq"]["values"]["slots"][0]["saved"]
+        );
+        assert_eq!(records[0]["before"]["native"]["default_balance"][1], 126);
+        assert_eq!(records[1]["state"], "confirmed");
+    }
+
+    #[test]
+    fn readiness_failures_publish_a_reason_without_any_transmission_or_record() {
+        type Case = (fn(&mut Device), u8, SaveBlock);
+        let cases: [Case; 5] = [
+            (|d| gain(&mut d.memory, 0, 1), 3, SaveBlock::InvalidTarget),
+            (|_| {}, 1, SaveBlock::NothingToSave),
+            (
+                |d| {
+                    gain(&mut d.memory, 0, 1);
+                    gain(&mut d.memory, 1, 1);
+                },
+                1,
+                SaveBlock::PendingOutsideTarget,
+            ),
+            (
+                |d| {
+                    gain(&mut d.memory, 0, 1);
+                    d.native.mic_eq[0] = 1;
+                },
+                1,
+                SaveBlock::NativePending,
+            ),
+            (
+                |d| {
+                    gain(&mut d.memory, 0, 1);
+                    d.native.noise_gate = NativeNoiseGate {
+                        active: NoiseGate::Night,
+                        saved: NoiseGate::Home,
+                    };
+                },
+                1,
+                SaveBlock::NativePending,
+            ),
+        ];
+        for (prepare, slot, block) in cases {
+            let mut device = device();
+            prepare(&mut device);
+            let mut bench = Bench::new(device);
+            assert_eq!(bench.save(slot).unwrap().save_block, Some(block));
+            assert_eq!(bench.device.borrow().saves, 0);
+            assert!(bench.read_records().is_empty());
+        }
+    }
+
+    #[test]
+    fn unvalidated_firmware_or_missing_opt_in_never_transmits() {
+        let mut changed = device();
+        gain(&mut changed.memory, 0, 1);
+        changed.firmware[1].1 = 44;
+        let mut other = Bench::new(changed);
+        assert!(!other.run(MemoryRequest::Read).unwrap().savable);
+        assert_eq!(other.save(1), Err(OperationError::NotAuthorized));
+
+        let mut pending = device();
+        gain(&mut pending.memory, 0, 1);
+        let mut closed = Bench::new(pending);
+        closed.gates.eq_save = false;
+        assert!(!closed.run(MemoryRequest::Read).unwrap().savable);
+        assert_eq!(closed.save(1), Err(OperationError::NotAuthorized));
+        for bench in [other, closed] {
+            assert_eq!(bench.device.borrow().saves, 0);
+            assert!(bench.read_records().is_empty());
+        }
+    }
+
+    #[test]
+    fn a_save_timeout_stays_indeterminate_and_is_never_repeated() {
+        let mut device = device();
+        gain(&mut device.memory, 0, 1);
+        device.save_result = Err(OperationError::Timeout);
+        let mut bench = Bench::new(device);
+        assert_eq!(bench.save(1), Err(OperationError::Timeout));
+        let recovery = bench
+            .session
+            .snapshot(Availability::CommunicationFailure, bench.gates)
+            .recovery
+            .unwrap();
+        assert!(recovery.interrupted && recovery.pending_write && recovery.persistent);
+        assert!(!recovery.can_restore);
+
+        // A fresh read unlocks neither another save nor a volatile restore.
+        bench.device.borrow_mut().save_result = Ok(());
+        for intent in [
+            EqPhysicalIntent::Save { slot: 1 },
+            EqPhysicalIntent::Restore,
+        ] {
+            let revision = bench.run(MemoryRequest::Read).unwrap().revision.unwrap();
+            assert!(
+                bench
+                    .run(MemoryRequest::Change { revision, intent })
+                    .is_err()
+            );
+        }
+        assert_eq!(bench.device.borrow().saves, 1);
+        let records = bench.read_records();
+        assert_eq!(records.len(), 2);
+        assert_eq!(records[1]["state"], "indeterminate");
+        assert_eq!(records[1]["cause"], "transmission");
+    }
+
+    #[test]
+    fn a_powered_off_headset_never_receives_a_firmware_query() {
+        let mut device = device();
+        device.headset = HeadsetState::Off;
+        let mut bench = Bench::new(device);
+        // Same refusal as before the save gate existed: no ambiguous exchange.
+        assert_eq!(
+            bench.run(MemoryRequest::Read),
+            Err(OperationError::NotAuthorized)
+        );
+        bench.device.borrow_mut().headset = HeadsetState::On;
+        assert!(bench.run(MemoryRequest::Read).unwrap().savable);
+        assert_eq!(bench.device.borrow().headset_firmware_queries, 0);
+    }
+
+    #[test]
+    fn an_unexpected_persisted_side_effect_interrupts_after_the_single_save() {
+        let mut device = device();
+        gain(&mut device.memory, 0, 1);
+        device.native.sidetone = NativePercent {
+            active: 10,
+            saved: 10,
+        };
+        device.side_effect = true;
+        let mut bench = Bench::new(device);
+        assert_eq!(bench.save(1), Err(OperationError::Partial));
+        assert_eq!(bench.device.borrow().saves, 1);
+        let recovery = bench
+            .session
+            .snapshot(Availability::Available, bench.gates)
+            .recovery
+            .unwrap();
+        assert!(recovery.persistent && recovery.pending_write);
+        let records = bench.read_records();
+        assert_eq!(records[1]["cause"], "unexpected_readback");
+        assert_eq!(records[1]["observed"]["native"]["sidetone"]["saved"], 11);
+    }
+
+    #[test]
+    fn an_unwritable_pending_record_blocks_the_save_and_is_reported() {
+        let mut device = device();
+        gain(&mut device.memory, 0, 1);
+        let mut bench = Bench::new(device);
+        let records = bench.dir.path().join("astro-eq-recovery");
+        std::fs::create_dir(&records).unwrap();
+        // Group-readable directories are refused before any record is written.
+        set_mode(&records, 0o750);
+        assert_eq!(bench.save(1), Err(OperationError::NotAuthorized));
+        assert_eq!(bench.device.borrow().saves, 0);
+        let snapshot = bench.session.snapshot(Availability::Available, bench.gates);
+        assert_eq!(snapshot.record_failure, Some(EqRecordFailure::Backup));
+        assert_eq!(snapshot.recovery, None);
+
+        // Nothing was sent, so a later attempt with a usable directory proceeds.
+        set_mode(&records, 0o700);
+        assert_eq!(bench.save(1).unwrap().record_failure, None);
+        assert_eq!(bench.device.borrow().saves, 1);
+    }
+
+    #[test]
+    fn an_unwritable_volatile_backup_blocks_the_write_and_is_reported() {
+        let mut bench = Bench::new(device());
+        let records = bench.dir.path().join("astro-eq-recovery");
+        std::fs::create_dir(&records).unwrap();
+        set_mode(&records, 0o750);
+        let revision = bench.run(MemoryRequest::Read).unwrap().revision.unwrap();
+        assert_eq!(
+            bench.run(MemoryRequest::Change {
+                revision,
+                intent: EqPhysicalIntent::Activate { slot: 2 },
+            }),
+            Err(OperationError::NotAuthorized)
+        );
+        assert_eq!(bench.device.borrow().modifying_reports, 0);
+        assert_eq!(
+            bench
+                .session
+                .snapshot(Availability::Available, bench.gates)
+                .record_failure,
+            Some(EqRecordFailure::Backup)
+        );
+    }
+
+    #[test]
+    fn an_unrecorded_save_outcome_is_reported_and_blocks_further_writes() {
+        let mut device = device();
+        gain(&mut device.memory, 0, 1);
+        device.lock_records_at_save = true;
+        let mut bench = Bench::new(device);
+        let snapshot = bench.save(1).unwrap();
+        // The device state is confirmed and published, with the record failure.
+        let memory = snapshot.memory.as_ref().unwrap();
+        assert_eq!(memory.slots[0].saved, memory.slots[0].active);
+        assert_eq!(snapshot.record_failure, Some(EqRecordFailure::Outcome));
+        assert!(!snapshot.writable && !snapshot.savable);
+        let records = bench.read_records();
+        assert_eq!(records.len(), 1);
+        assert_eq!(records[0]["state"], "pending");
+
+        set_mode(&bench.dir.path().join("astro-eq-recovery"), 0o700);
+        gain(&mut bench.device.borrow_mut().memory, 1, 1);
+        for intent in [
+            EqPhysicalIntent::Save { slot: 2 },
+            EqPhysicalIntent::Activate { slot: 2 },
+        ] {
+            let snapshot = bench.run(MemoryRequest::Read).unwrap();
+            assert_eq!(snapshot.record_failure, Some(EqRecordFailure::Outcome));
+            let revision = snapshot.revision.unwrap();
+            assert_eq!(
+                bench.run(MemoryRequest::Change { revision, intent }),
+                Err(OperationError::NotAuthorized)
+            );
+        }
+        let device = bench.device.borrow();
+        assert_eq!((device.saves, device.modifying_reports), (1, 1));
+    }
+
+    #[test]
+    fn an_unresolved_activation_blocks_the_save_and_keeps_its_backup() {
+        let mut device = device();
+        gain(&mut device.memory, 0, 1);
+        let mut bench = Bench::new(device);
+        let revision = bench.run(MemoryRequest::Read).unwrap().revision.unwrap();
+        let activated = bench
+            .run(MemoryRequest::Change {
+                revision,
+                intent: EqPhysicalIntent::Activate { slot: 2 },
+            })
+            .unwrap();
+        assert_eq!(activated.memory.unwrap().active_slot, 2);
+        let snapshot = bench.save(1).unwrap();
+        assert_eq!(snapshot.save_block, Some(SaveBlock::ActiveSlotChanged));
+        assert!(snapshot.recovery.unwrap().can_restore);
+        assert_eq!(bench.device.borrow().saves, 0);
+        assert!(
+            bench
+                .read_records()
+                .iter()
+                .all(|record| record["operation"] != "save_values")
+        );
+    }
+
+    #[test]
+    fn a_later_volatile_change_keeps_the_original_active_slot_and_still_blocks_the_save() {
+        let mut device = device();
+        gain(&mut device.memory, 0, 1);
+        let original = device.memory.clone();
+        let mut bench = Bench::new(device);
+        let revision = bench.run(MemoryRequest::Read).unwrap().revision.unwrap();
+        let activated = bench
+            .run(MemoryRequest::Change {
+                revision,
+                intent: EqPhysicalIntent::Activate { slot: 2 },
+            })
+            .unwrap();
+        let mut bands = activated.memory.unwrap().slots[0].active.bands;
+        let mut values = *bands.as_array();
+        values[4].gain_db -= 1;
+        bands = EqBands::try_from(values).unwrap();
+        let changed = bench
+            .run(MemoryRequest::Change {
+                revision: activated.revision.unwrap(),
+                intent: EqPhysicalIntent::ApplyBands { slot: 1, bands },
+            })
+            .unwrap();
+        assert_eq!(changed.memory.as_ref().unwrap().active_slot, 2);
+        let snapshot = bench.save(1).unwrap();
+        assert_eq!(snapshot.save_block, Some(SaveBlock::ActiveSlotChanged));
+        assert_eq!(bench.device.borrow().saves, 0);
+        // The single backup still restores the state before the first change.
+        let restored = bench
+            .run(MemoryRequest::Change {
+                revision: snapshot.revision.unwrap(),
+                intent: EqPhysicalIntent::Restore,
+            })
+            .unwrap();
+        assert_eq!(restored.memory.unwrap(), original);
+        assert!(restored.recovery.is_none());
+    }
+
+    #[test]
+    fn a_change_on_the_final_reread_closes_the_pending_record_as_aborted() {
+        let mut device = device();
+        gain(&mut device.memory, 0, 1);
+        device.change_after_pending = true;
+        let mut bench = Bench::new(device);
+        assert_eq!(bench.save(1), Err(OperationError::Stale));
+        assert_eq!(bench.device.borrow().saves, 0);
+        let snapshot = bench.session.snapshot(Availability::Available, bench.gates);
+        assert_eq!(snapshot.recovery, None);
+        assert_eq!(snapshot.record_failure, None);
+        let records = bench.read_records();
+        assert_eq!(records.len(), 2);
+        assert_eq!(records[1]["state"], "aborted_before_send");
+        assert_eq!(records[1]["cause"], "final_reread_changed");
+        assert_eq!(
+            records[1]["intent"].as_str().unwrap(),
+            records_names(&bench)[0]
+        );
+    }
+
+    fn records_names(bench: &Bench) -> Vec<String> {
+        std::fs::read_dir(bench.dir.path().join("astro-eq-recovery"))
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+            .filter(|name| {
+                std::fs::read_to_string(bench.dir.path().join("astro-eq-recovery").join(name))
+                    .unwrap()
+                    .contains("\"state\":\"pending\"")
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_proven_pre_send_rejection_is_aborted_not_indeterminate() {
+        let mut device = device();
+        gain(&mut device.memory, 0, 1);
+        device.save_result = Err(OperationError::PermissionDenied);
+        let mut bench = Bench::new(device);
+        assert_eq!(bench.save(1), Err(OperationError::PermissionDenied));
+        let snapshot = bench.session.snapshot(Availability::Available, bench.gates);
+        assert_eq!(snapshot.recovery, None);
+        let records = bench.read_records();
+        assert_eq!(records[1]["state"], "aborted_before_send");
+        assert_eq!(records[1]["cause"], "rejected_before_send");
+    }
+
+    #[test]
+    fn an_unstored_abort_is_reported_without_blocking_later_saves() {
+        let mut device = device();
+        gain(&mut device.memory, 0, 1);
+        device.change_after_pending = true;
+        device.lock_after_pending = true;
+        let mut bench = Bench::new(device);
+        assert_eq!(bench.save(1), Err(OperationError::Stale));
+        let snapshot = bench.session.snapshot(Availability::Available, bench.gates);
+        assert_eq!(snapshot.record_failure, Some(EqRecordFailure::Abort));
+        assert_eq!(bench.read_records().len(), 1);
+
+        // Nothing was sent. With a usable directory and slot 02 restored, a save proceeds.
+        set_mode(&bench.dir.path().join("astro-eq-recovery"), 0o700);
+        gain(&mut bench.device.borrow_mut().memory, 1, -1);
+        assert_eq!(bench.save(1).unwrap().record_failure, None);
+        assert_eq!(bench.device.borrow().saves, 1);
+    }
+}

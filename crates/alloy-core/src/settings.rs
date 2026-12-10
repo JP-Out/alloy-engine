@@ -40,6 +40,7 @@ options!(PreviewRate {
 });
 options!(DevicePage {
     Controls,
+    Equalizer,
     Lighting,
     Settings
 });

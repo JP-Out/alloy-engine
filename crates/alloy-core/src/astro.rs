@@ -17,6 +17,10 @@ pub enum AstroActivity {
     #[default]
     Hidden,
     Home,
+    Equalizer {
+        id: DeviceId,
+        generation: u32,
+    },
     Device {
         id: DeviceId,
         generation: u32,
@@ -377,3 +381,5 @@ mod tests {
         }
     }
 }
+
+pub mod equalizer;

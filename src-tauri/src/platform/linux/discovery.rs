@@ -1,9 +1,13 @@
 //! Passive USB/HID metadata. Only sysfs attributes and udev are read.
 
+mod a50_backup;
 mod a50_edit;
 mod a50_hid;
 pub(crate) use a50_edit::Edit as NativeEdit;
+mod a50_memory;
 mod a50_read;
+pub(crate) use a50_memory::MemoryRequest;
+use a50_read::MemoryResult;
 mod sysfs;
 
 #[cfg(test)]
@@ -57,7 +61,11 @@ pub struct Worker {
 }
 
 impl Worker {
-    pub fn start(shared: Arc<Mutex<Published>>, automatic: bool) -> Option<Self> {
+    pub fn start(
+        shared: Arc<Mutex<Published>>,
+        automatic: bool,
+        data_dir: Option<std::path::PathBuf>,
+    ) -> Option<Self> {
         let (wake, incoming) = UnixStream::pair().ok()?;
         wake.set_nonblocking(true).ok()?;
         incoming.set_nonblocking(true).ok()?;
@@ -68,7 +76,7 @@ impl Worker {
         let targets = UsbTargets::default();
         let astro = (cfg!(not(test))
             && std::env::var("ALLOY_ASTRO_HID_READ").is_ok_and(|mode| mode == "read-only"))
-        .then(|| Reader::start(shared.clone()))
+        .then(|| Reader::start(shared.clone(), data_dir))
         .flatten();
         let thread = {
             let signals = signals.clone();
@@ -122,6 +130,14 @@ impl Worker {
         edit: NativeEdit,
     ) -> Option<std::sync::mpsc::Receiver<alloy_core::astro::AstroOutcome>> {
         self.astro.as_ref()?.submit(edit)
+    }
+
+    pub(crate) fn eq_memory(
+        &self,
+        context: alloy_core::astro::transport::Context,
+        request: MemoryRequest,
+    ) -> Option<std::sync::mpsc::Receiver<MemoryResult>> {
+        self.astro.as_ref()?.eq_memory(context, request)
     }
 
     pub fn meter(&self) -> Option<Arc<audio::meter::Control>> {

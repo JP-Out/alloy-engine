@@ -9,6 +9,7 @@ use crate::{
 
 use super::{
     HeadsetState, NativeNoiseGate, NativePercent, NoiseGate,
+    equalizer::save_preflight::KnownNativeBanks,
     protocol::{Bank, REPORT_SIZE, Reply, Request},
 };
 
@@ -39,6 +40,10 @@ pub struct Gates {
     pub sidetone: bool,
     pub noise_gate: bool,
     pub alerts: bool,
+    pub eq_activate_bench: bool,
+    pub eq_volatile_bench: bool,
+    /// SAVE_VALUES persists the whole active configuration. It needs its own opt-in.
+    pub eq_save: bool,
 }
 
 impl Gates {
@@ -47,6 +52,9 @@ impl Gates {
         sidetone: false,
         noise_gate: false,
         alerts: false,
+        eq_activate_bench: false,
+        eq_volatile_bench: false,
+        eq_save: false,
     };
 
     pub fn allows(self, request: Request) -> bool {
@@ -54,6 +62,18 @@ impl Gates {
             Request::SetSidetone(_) => self.sidetone && self.read,
             Request::SetNoiseGate(_) => self.noise_gate && self.read,
             Request::SetAlerts(_) => self.alerts && self.read,
+            Request::Equalizer(report) => {
+                use super::equalizer::memory::EqReport;
+                self.read
+                    && match report {
+                        EqReport::Save => self.eq_save && self.eq_volatile_bench,
+                        EqReport::Activate(_) => self.eq_activate_bench,
+                        EqReport::SetGains(..) | EqReport::SetName(..) | EqReport::SetBand(..) => {
+                            self.eq_volatile_bench
+                        }
+                        _ => true,
+                    }
+            }
             _ => self.read,
         }
     }
@@ -101,13 +121,14 @@ impl<T: ReportIo> HidSession<T> {
         }
         request.encode()?;
         self.queue.enqueue(request)?;
-        let Some((ticket, queued)) = self.queue.start(start, READ_TIMEOUT)? else {
+        let timeout = request.timeout();
+        let Some((ticket, queued)) = self.queue.start(start, timeout)? else {
             self.close();
             return Err(OperationError::Invalid);
         };
         let result = self
             .io
-            .exchange(expected, queued, start + READ_TIMEOUT)
+            .exchange(expected, queued, start + timeout)
             .and_then(|report| {
                 self.queue
                     .complete(now(), ticket, &report, REPORT_SIZE, |bytes| {
@@ -153,7 +174,8 @@ impl NativeChange {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum NativeState {
     Sidetone(NativePercent),
     NoiseGate(NativeNoiseGate),
@@ -214,6 +236,71 @@ impl<T: ReportIo> HidSession<T> {
             Ok(NativeResult::Diverged(after))
         }
     }
+}
+
+pub fn read_native_backup(
+    query: &mut impl FnMut(Request) -> Result<Reply, OperationError>,
+) -> Result<[NativeState; 3], OperationError> {
+    Ok([
+        native_state(NativeChange::Sidetone(0), query)?,
+        native_state(NativeChange::NoiseGate(NoiseGate::Home), query)?,
+        native_state(NativeChange::Alerts(0), query)?,
+    ])
+}
+
+/// Ten active/saved pairs observed by the Gate 6B bench, in the preflight order.
+pub fn read_known_native(
+    query: &mut impl FnMut(Request) -> Result<Reply, OperationError>,
+) -> Result<KnownNativeBanks, OperationError> {
+    let mut sliders = [NativePercent {
+        active: 0,
+        saved: 0,
+    }; 5];
+    for (index, slot) in (0..).zip(&mut sliders) {
+        match query(Request::Slider(index))? {
+            Reply::Slider {
+                index: echoed,
+                value,
+            } if echoed == index => *slot = value,
+            _ => return Err(OperationError::Malformed),
+        }
+    }
+    let [
+        NativeState::Sidetone(sidetone),
+        NativeState::NoiseGate(noise_gate),
+        NativeState::Alerts(alerts),
+    ] = read_native_backup(query)?
+    else {
+        return Err(OperationError::Malformed);
+    };
+    let mut banks = |request: fn(Bank) -> Request| {
+        let mut values = [0; 2];
+        for (value, bank) in values.iter_mut().zip([Bank::Active, Bank::Saved]) {
+            // Decoding is keyed by the request, so the reply kind always matches it.
+            *value = match query(request(bank))? {
+                Reply::DefaultBalance {
+                    bank: echoed,
+                    value,
+                }
+                | Reply::MicEq {
+                    bank: echoed,
+                    value,
+                } if echoed == bank => value,
+                _ => return Err(OperationError::Malformed),
+            };
+        }
+        Ok(values)
+    };
+    let default_balance = banks(Request::DefaultBalance)?;
+    let mic_eq = banks(Request::MicEq)?;
+    Ok(KnownNativeBanks {
+        sliders,
+        sidetone,
+        alerts,
+        noise_gate,
+        mic_eq,
+        default_balance,
+    })
 }
 
 fn native_state(
@@ -460,6 +547,53 @@ mod tests {
         assert_eq!(closes.get(), 1);
         drop(session);
         assert_eq!(closes.get(), 1);
+    }
+
+    #[test]
+    fn save_needs_its_own_gate_and_gets_the_longer_deadline_once() {
+        struct Deadline<'a>(&'a Cell<Option<Instant>>, &'a Cell<usize>);
+        impl ReportIo for Deadline<'_> {
+            fn exchange(
+                &mut self,
+                _: &Context,
+                _: Request,
+                deadline: Instant,
+            ) -> Result<[u8; REPORT_SIZE], OperationError> {
+                self.0.set(Some(deadline));
+                self.1.set(self.1.get() + 1);
+                let mut reply = [0; REPORT_SIZE];
+                reply[..5].copy_from_slice(&[2, 2, 2, 0x61, 0]);
+                Ok(reply)
+            }
+            fn close(&mut self) {}
+        }
+        use super::super::equalizer::memory::{EqReply, EqReport};
+        let save = Request::Equalizer(EqReport::Save);
+        let volatile = Gates {
+            eq_activate_bench: true,
+            eq_volatile_bench: true,
+            ..Gates::READ_ONLY
+        };
+        let deadline = Cell::new(None);
+        let sends = Cell::new(0);
+        let ctx = context(1);
+        let mut session = HidSession::new(ctx.clone(), Deadline(&deadline, &sends));
+        let start = Instant::now();
+        assert_eq!(
+            session.transact(&ctx, volatile, save, start, || start),
+            Err(OperationError::NotAuthorized)
+        );
+        assert_eq!(sends.get(), 0);
+        let gates = Gates {
+            eq_save: true,
+            ..volatile
+        };
+        assert_eq!(
+            session.transact(&ctx, gates, save, start, || start),
+            Ok(Reply::Equalizer(EqReply::Echo))
+        );
+        assert_eq!(deadline.get(), Some(start + Duration::from_millis(3500)));
+        assert_eq!(sends.get(), 1);
     }
 
     #[test]
