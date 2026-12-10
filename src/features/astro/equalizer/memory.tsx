@@ -8,6 +8,7 @@ import type {
   EqPhysicalIntent,
   EqSlotBanks,
   EqSlotValues,
+  EqRecordFailure,
   SaveBlock,
 } from "../../../lib/contracts";
 import { errorText, useText, type Text } from "../../../lib/i18n";
@@ -37,6 +38,13 @@ const saveBlockText: Record<SaveBlock, Text> = {
   protected_name:
     "O nome deste slot tem dados adicionais protegidos. Nada foi gravado.",
   nothing_to_save: "Este slot não tem alterações pendentes.",
+};
+
+const recordFailureText: Record<EqRecordFailure, Text> = {
+  backup:
+    "Não foi possível gravar o registro de recuperação no disco. Nenhum comando foi enviado ao headset.",
+  outcome:
+    "O resultado da gravação não pôde ser registrado no disco. O registro pendente foi mantido. Novas alterações físicas ficam bloqueadas até reconectar a base.",
 };
 
 const saveRisks: Text[] = [
@@ -383,6 +391,11 @@ export function SlotMemory({
       {error && (
         <p role="alert" className="text-error">
           {t(error)}
+        </p>
+      )}
+      {state?.recordFailure && (
+        <p role="alert" className="text-error">
+          {t(recordFailureText[state.recordFailure])}
         </p>
       )}
       {state?.recovery?.persistent && (

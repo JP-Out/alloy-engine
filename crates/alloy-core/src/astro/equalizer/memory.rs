@@ -469,6 +469,19 @@ pub struct EqMemorySnapshot {
     pub save_block: Option<super::save_preflight::SaveBlock>,
     pub renameable_slots: Vec<u8>,
     pub recovery: Option<EqRecovery>,
+    // A private recovery record could not be written to disk.
+    pub record_failure: Option<EqRecordFailure>,
+}
+
+/// Which durable recovery record failed. Neither is retried automatically.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum EqRecordFailure {
+    /// The backup or the pending record before a write. Nothing was sent.
+    Backup,
+    /// The confirmed or indeterminate outcome after SAVE_VALUES was sent. The
+    /// pending record stays on disk without its outcome.
+    Outcome,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
@@ -493,6 +506,7 @@ impl EqMemorySnapshot {
             save_block: None,
             renameable_slots: Vec::new(),
             recovery: None,
+            record_failure: None,
         }
     }
 }
@@ -524,6 +538,7 @@ impl EqSimulation {
             save_block: None,
             renameable_slots: Vec::new(),
             recovery: None,
+            record_failure: None,
         }
     }
 

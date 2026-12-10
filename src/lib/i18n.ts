@@ -73,6 +73,10 @@ const english = {
     "Save confirmed by readback. To confirm persistence, turn off the headset, reconnect the base and read memory.",
   "A gravação não foi confirmada e o resultado no headset é indeterminado. O Alloy não repete o envio. Reconecte a base e inspecione a memória antes de qualquer nova alteração.":
     "The save was not confirmed and its result on the headset is unknown. Alloy does not resend it. Reconnect the base and inspect memory before making any other change.",
+  "Não foi possível gravar o registro de recuperação no disco. Nenhum comando foi enviado ao headset.":
+    "The recovery record could not be written to disk. No command was sent to the headset.",
+  "O resultado da gravação não pôde ser registrado no disco. O registro pendente foi mantido. Novas alterações físicas ficam bloqueadas até reconectar a base.":
+    "The save result could not be written to disk. The pending record was kept. Further physical changes stay blocked until the base is reconnected.",
   "Selecionar arquivo": "Select file",
   "Criar preset": "Create preset",
   "Preset do ASTRO (.astroeq)": "ASTRO preset (.astroeq)",
