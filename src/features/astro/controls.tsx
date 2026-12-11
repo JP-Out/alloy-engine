@@ -45,9 +45,12 @@ export const SafetyBlocked = createContext(false);
 export function CapabilityState({
   availability,
   pendingGate,
+  firmwareUnvalidated,
 }: {
   availability: Availability;
   pendingGate?: boolean;
+  /** The release grants the operation, but not on this firmware. */
+  firmwareUnvalidated?: boolean;
 }) {
   const t = useText();
   const blocked = useContext(SafetyBlocked);
@@ -56,9 +59,11 @@ export function CapabilityState({
       {t(
         blocked
           ? "Bloqueado pela segurança física."
-          : pendingGate
-            ? "A operação ainda aguarda validação."
-            : (reason[availability] ?? "Indisponível nesta sessão."),
+          : firmwareUnvalidated
+            ? "Firmware não validado para esta operação."
+            : pendingGate
+              ? "A operação ainda aguarda validação."
+              : (reason[availability] ?? "Indisponível nesta sessão."),
       )}
     </p>
   );
@@ -116,6 +121,7 @@ type SliderProps = {
   value: number | null;
   allowed: boolean;
   availability: Availability;
+  firmwareUnvalidated?: boolean;
   continuous?: boolean;
   balance?: boolean;
   interactionRevision: number;
@@ -140,6 +146,7 @@ export function SliderControl({
   value,
   allowed,
   availability,
+  firmwareUnvalidated,
   onCommit,
   onCancel,
   interactionRevision,
@@ -293,6 +300,7 @@ export function SliderControl({
       {!allowed && (
         <CapabilityState
           availability={availability}
+          firmwareUnvalidated={firmwareUnvalidated}
           pendingGate={value !== null && availability === "available"}
         />
       )}
@@ -417,6 +425,7 @@ export function NoiseGateControl({
   disabled,
   onChange,
   availability,
+  firmwareUnvalidated,
   visible,
   interactionRevision,
 }: {
@@ -424,6 +433,7 @@ export function NoiseGateControl({
   disabled: boolean;
   onChange: (preset: NoiseGate) => void;
   availability: Availability;
+  firmwareUnvalidated?: boolean;
   visible: boolean;
   interactionRevision: number;
 }) {
@@ -516,6 +526,7 @@ export function NoiseGateControl({
       {disabled && (
         <CapabilityState
           availability={availability}
+          firmwareUnvalidated={firmwareUnvalidated}
           pendingGate={value !== null && availability === "available"}
         />
       )}

@@ -50,8 +50,20 @@ impl AudioGates {
         validation: false,
     };
 
+    /// Stable profile: the gains and mute of Gates C and D. The balance of
+    /// Gate E remains Experimental and outside the release.
+    pub(super) const STABLE: Self = Self {
+        balance: false,
+        ..Self::RELEASED
+    };
+
     pub(super) fn for_process() -> Self {
-        Self::select_mode(std::env::var("ALLOY_ASTRO_AUDIO_WRITE").ok().as_deref())
+        use crate::capabilities::Grant;
+        match &crate::capabilities::process().audio {
+            Grant::Denied => Self::default(),
+            Grant::Profile => Self::STABLE,
+            Grant::Environment(mode) => Self::select_mode(Some(mode)),
+        }
     }
 
     fn select_mode(mode: Option<&str>) -> Self {
@@ -677,5 +689,22 @@ mod tests {
         assert!(!policy.allows(chat));
         assert!(!policy.allows(Control::Balance));
         assert!(!policy.allows(Control::MicMute));
+    }
+    #[test]
+    fn the_stable_profile_keeps_the_experimental_balance_out() {
+        let stable = AudioGates::STABLE;
+        for control in [
+            Control::Gain(AudioRole::GamePlayback),
+            Control::Gain(AudioRole::ChatPlayback),
+            Control::Gain(AudioRole::Microphone),
+            Control::MicMute,
+        ] {
+            assert!(stable.allows(control));
+        }
+        assert!(!stable.allows(Control::Balance) && !stable.can_balance());
+        // Trial limits belong to the Development validation mode only.
+        assert!(!stable.validation);
+        // Nothing is granted before the process resolves its release grants.
+        assert_eq!(AudioGates::for_process(), AudioGates::default());
     }
 }

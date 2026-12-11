@@ -205,6 +205,7 @@ pub(super) fn physical_snapshot(
         sidetone_access: setting(reading.is_some_and(|value| value.sidetone.is_some())),
         noise_gate_access: setting(reading.is_some_and(|value| value.noise_gate.is_some())),
         alerts_access: setting(reading.is_some_and(|value| value.alerts.is_some())),
+        firmware_unvalidated: false,
         physical_safety: Default::default(),
     }
 }

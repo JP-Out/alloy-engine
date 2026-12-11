@@ -363,7 +363,9 @@ pub async fn simulate_eq_memory(
     expected_revision: u32,
     intent: Value,
 ) -> Result<EqMemorySnapshot, CommandError> {
-    if window.state::<Inventory>().source() != InventorySource::Simulation
+    // Device simulation is refused outright outside the Development channel (D3).
+    if !crate::capabilities::process().simulation
+        || window.state::<Inventory>().source() != InventorySource::Simulation
         || memory_device(&window, &id, generation).is_none()
     {
         return Err(ErrorCode::PlatformUnavailable.into());

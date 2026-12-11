@@ -327,6 +327,169 @@ mod tests {
     use super::*;
     use crate::DeviceId;
 
+    /// Fake HID handle of a validated A50: answers every telemetry GET and
+    /// records the raw bytes of each report that reaches the wire.
+    #[derive(Clone, Default)]
+    struct Wire {
+        sent: std::rc::Rc<std::cell::RefCell<Vec<[u8; super::super::protocol::REPORT_SIZE]>>>,
+        headset_status: std::rc::Rc<std::cell::Cell<u8>>,
+        fail_next: std::rc::Rc<std::cell::Cell<bool>>,
+    }
+
+    impl ReportIo for Wire {
+        fn exchange(
+            &mut self,
+            _: &Context,
+            request: Request,
+            _: Instant,
+        ) -> Result<[u8; super::super::protocol::REPORT_SIZE], OperationError> {
+            let report = request.encode()?;
+            self.sent.borrow_mut().push(report);
+            if self.fail_next.replace(false) {
+                return Err(OperationError::Timeout);
+            }
+            let body: Vec<u8> = match report[1] {
+                0x03 => {
+                    let mut body = vec![0; 25];
+                    body[21..25].copy_from_slice(&40372u32.to_le_bytes());
+                    body
+                }
+                0x55 | 0xd6 => vec![43],
+                0xda => 39964u32.to_le_bytes().to_vec(),
+                0x54 => vec![self.headset_status.get()],
+                0x7c => vec![73],
+                0x68 if report[3] == 5 => vec![0x68, 5, 0, 0],
+                0x6a => vec![0x6a, super::super::NoiseGate::Home.wire(), 2],
+                0x7a => vec![35],
+                command => panic!("relatório inesperado no fio: {command:#04x}"),
+            };
+            let mut reply = [0; super::super::protocol::REPORT_SIZE];
+            reply[..3].copy_from_slice(&[2, 2, body.len() as u8]);
+            reply[3..3 + body.len()].copy_from_slice(&body);
+            Ok(reply)
+        }
+
+        fn close(&mut self) {}
+    }
+
+    impl Wire {
+        /// Every report sent so far, judged by its bytes: no SET command
+        /// (0x62, 0x64, 0x76) and no modifying EQ report.
+        fn assert_only_queries(&self) -> usize {
+            let sent = self.sent.borrow();
+            for report in sent.iter() {
+                assert!(
+                    !matches!(report[1], 0x62 | 0x64 | 0x76),
+                    "SET nativo transmitido: {:#04x}",
+                    report[1]
+                );
+                assert!(
+                    [0x03, 0x55, 0xda, 0xd6, 0x54, 0x7c, 0x68, 0x6a, 0x7a].contains(&report[1]),
+                    "relatório fora da leitura passiva: {:#04x}",
+                    report[1]
+                );
+            }
+            sent.len()
+        }
+    }
+
+    /// Every gate open, including the writes: only the absence of a request
+    /// keeps a modifying report off the wire, not a closed gate.
+    const ALL_GATES: Gates = Gates {
+        read: true,
+        sidetone: true,
+        noise_gate: true,
+        alerts: true,
+        eq_activate_bench: true,
+        eq_volatile_bench: true,
+        eq_save: true,
+    };
+
+    #[test]
+    fn opening_reconnecting_and_observing_send_only_queries() {
+        let context = Context {
+            device: DeviceId::from_verified_key("fixture").unwrap(),
+            usb_generation: 1,
+            hid_generation: 2,
+        };
+        let wire = Wire::default();
+        wire.headset_status.set(2);
+        let mut telemetry = Telemetry::default();
+
+        // Opening: a new session runs the complete first round.
+        let mut schedule = ReadSchedule::default();
+        let mut session = HidSession::new(context.clone(), wire.clone());
+        observe(
+            &mut session,
+            &context,
+            ALL_GATES,
+            &mut schedule,
+            &mut telemetry,
+            ReadScope::Device,
+            || 0.0,
+        )
+        .unwrap();
+        assert!(telemetry.sidetone.is_some() && telemetry.alerts.is_some());
+        let opened = wire.assert_only_queries();
+        assert!(
+            opened >= 10,
+            "a abertura leu firmware, estado, bateria e ajustes"
+        );
+
+        // Passive observation over time, including the headset going away and
+        // coming back (as another headset could on the same base).
+        let start = Instant::now();
+        for (step, status) in [2, 2, 0, 0, 2, 2].into_iter().enumerate() {
+            wire.headset_status.set(status);
+            let now = start + BATTERY_INTERVAL * (step as u32 + 1);
+            let plan = schedule.due(now, ReadScope::Device, true, telemetry.headset);
+            assert!(!plan.is_empty());
+            let observed = telemetry
+                .update(
+                    plan,
+                    &context,
+                    |request| session.transact(&context, ALL_GATES, request, now, || now),
+                    || now,
+                    || 0.0,
+                )
+                .unwrap();
+            schedule.complete(observed, now, telemetry.headset);
+        }
+        let observed = wire.assert_only_queries();
+        assert!(observed > opened);
+
+        // Loss of communication, then a new handle on the same base: the
+        // telemetry is kept, the schedule restarts, nothing is reapplied.
+        wire.fail_next.set(true);
+        let mut lost = ReadSchedule::default();
+        assert!(
+            observe(
+                &mut session,
+                &context,
+                ALL_GATES,
+                &mut lost,
+                &mut telemetry,
+                ReadScope::Device,
+                || 0.0
+            )
+            .is_err()
+        );
+        let mut reopened = HidSession::new(context.clone(), wire.clone());
+        let mut schedule = ReadSchedule::default();
+        observe(
+            &mut reopened,
+            &context,
+            ALL_GATES,
+            &mut schedule,
+            &mut telemetry,
+            ReadScope::Device,
+            || 0.0,
+        )
+        .unwrap();
+        assert!(wire.assert_only_queries() > observed);
+        assert_eq!(telemetry.headset, HeadsetState::On);
+    }
+
     #[test]
     fn cadence_is_monotonic_and_stops_when_hidden_or_invalidated() {
         let now = Instant::now();

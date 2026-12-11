@@ -1,5 +1,6 @@
 pub(crate) mod audio;
 pub(crate) mod discovery;
+pub(crate) mod instance;
 pub(crate) mod safety;
 mod sysfs;
 
@@ -46,7 +47,10 @@ fn classify(backend: &str, hints: [&str; 3]) -> SessionProfile {
     profile
 }
 
-const TRAY_ID: &str = "alloy-engine";
+/// Tray ID of this channel (`alloy-engine` or `alloy-engine-dev`).
+fn tray_id() -> &'static str {
+    crate::channel::current().tray_id
+}
 const WATCHER: &str = "org.kde.StatusNotifierWatcher";
 
 thread_local! {
@@ -117,6 +121,7 @@ pub(super) fn service_presence() -> (alloy_core::ServiceStatus, alloy_core::Serv
 }
 
 fn item_registered() -> bool {
+    let item = crate::channel::current().tray_item_name();
     let Some(items) =
         watcher("RegisteredStatusNotifierItems").and_then(|value| value.get::<Vec<String>>())
     else {
@@ -130,7 +135,7 @@ fn item_registered() -> bool {
         .filter_map(|item| item.split_once('/'))
         .any(|(service, path)| {
             // tray-icon prefixes the configured ID when constructing its AppIndicator.
-            path.rsplit('/').next() == Some("tray_icon_tray_app_alloy_engine")
+            path.rsplit('/').next() == Some(item.as_str())
                 && connection
                     .call_sync(
                         Some("org.freedesktop.DBus"),
@@ -155,7 +160,7 @@ fn enable_tray(window: &WebviewWindow, use_english: bool) -> tauri::Result<()> {
         tray::TrayIconBuilder,
     };
 
-    let existing = window.app_handle().tray_by_id(TRAY_ID);
+    let existing = window.app_handle().tray_by_id(tray_id());
     if existing.is_some() && TRAY_ENGLISH.get() == Some(use_english) {
         return Ok(());
     }
@@ -180,17 +185,11 @@ fn enable_tray(window: &WebviewWindow, use_english: bool) -> tauri::Result<()> {
         TRAY_ENGLISH.set(Some(use_english));
         return Ok(());
     }
-    let mut builder = TrayIconBuilder::with_id(TRAY_ID)
+    let mut builder = TrayIconBuilder::with_id(tray_id())
         .menu(&menu)
-        .title("Alloy Engine")
+        .title(crate::channel::current().name)
         .on_menu_event(|app, event| match event.id.as_ref() {
-            "alloy-open" => {
-                if let Some(window) = app.get_webview_window("main") {
-                    let _ = window.show();
-                    let _ = window.unminimize();
-                    let _ = window.set_focus();
-                }
-            }
+            "alloy-open" => reveal_main_window(app, ""),
             "alloy-quit" => app.exit(0),
             _ => {}
         });
@@ -200,6 +199,24 @@ fn enable_tray(window: &WebviewWindow, use_english: bool) -> tauri::Result<()> {
     builder.build(window)?;
     TRAY_ENGLISH.set(Some(use_english));
     Ok(())
+}
+
+/// Shows, restores and focuses the main window, also when it is hidden in the
+/// tray. Used by the tray menu and by a second launch of the same channel. The
+/// compositor decides whether focus is granted; a startup token from the
+/// launcher lets it honour the request (`xdg-activation`).
+pub(crate) fn reveal_main_window(app: &tauri::AppHandle, startup_token: &str) {
+    let Some(window) = app.get_webview_window("main") else {
+        return;
+    };
+    if !startup_token.is_empty()
+        && let Ok(gtk_window) = window.gtk_window()
+    {
+        gtk_window.set_startup_id(startup_token);
+    }
+    let _ = window.show();
+    let _ = window.unminimize();
+    let _ = window.set_focus();
 }
 
 pub(super) fn session_info(window: &WebviewWindow) -> (String, bool, bool) {
@@ -213,12 +230,12 @@ pub(super) fn session_info(window: &WebviewWindow) -> (String, bool, bool) {
     let effective = if action == CloseAction::Tray && host {
         enable_tray(window, super::language_is_english(language)).is_ok()
     } else {
-        if window.app_handle().tray_by_id(TRAY_ID).is_some() {
+        if window.app_handle().tray_by_id(tray_id()).is_some() {
             // Retirar o ícone somente com a janela principal recuperável.
             if matches!(window.is_visible(), Ok(false)) {
                 let _ = window.show();
             }
-            let _ = window.app_handle().remove_tray_by_id(TRAY_ID);
+            let _ = window.app_handle().remove_tray_by_id(tray_id());
         }
         false
     };
@@ -247,7 +264,7 @@ pub(super) fn report_tray(
 
 pub(super) fn close_requested(window: &tauri::Window, api: &tauri::CloseRequestApi) {
     if !window.state::<ClosePolicy>().allows_hide(|| {
-        window.app_handle().tray_by_id(TRAY_ID).is_some() && host_present() && item_registered()
+        window.app_handle().tray_by_id(tray_id()).is_some() && host_present() && item_registered()
     }) {
         return;
     }

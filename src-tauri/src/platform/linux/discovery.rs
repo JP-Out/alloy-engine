@@ -74,10 +74,9 @@ impl Worker {
             ..Signal::default()
         });
         let targets = UsbTargets::default();
-        let astro = (cfg!(not(test))
-            && std::env::var("ALLOY_ASTRO_HID_READ").is_ok_and(|mode| mode == "read-only"))
-        .then(|| Reader::start(shared.clone(), safety))
-        .flatten();
+        let astro = (cfg!(not(test)) && crate::capabilities::process().hid_read)
+            .then(|| Reader::start(shared.clone(), safety))
+            .flatten();
         let thread = {
             let signals = signals.clone();
             let shared = shared.clone();

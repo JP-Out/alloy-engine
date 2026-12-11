@@ -95,6 +95,13 @@ fn apply(window: &WebviewWindow, settings: &GlobalSettings) -> WindowDecoration 
     }
 }
 
+/// The commit embedded by `build.rs`, if the build knew it.
+pub fn source_commit() -> Option<String> {
+    Some(env!("ALLOY_SOURCE_COMMIT"))
+        .filter(|commit| !commit.is_empty())
+        .map(str::to_owned)
+}
+
 pub async fn desktop_info(
     window: WebviewWindow,
     settings: GlobalSettings,
@@ -108,6 +115,7 @@ pub async fn desktop_info(
             let send_info = move |session, tray_available, tray_effective| {
                 let _ = sender.try_send(DesktopInfo {
                     version,
+                    commit: source_commit(),
                     system: std::env::consts::OS.into(),
                     architecture: std::env::consts::ARCH.into(),
                     session,

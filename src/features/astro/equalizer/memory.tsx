@@ -13,7 +13,9 @@ import { errorText, useText, type Text } from "../../../lib/i18n";
 import {
   canChangeMemory,
   confirmAllowed,
+  firmwareText,
   memoryAlerts,
+  memoryReadable,
   saveBlockText,
   saveOutcome,
   saveOutcomeText,
@@ -106,6 +108,8 @@ export function SlotMemory({
   const canSave = demo
     ? Boolean(memory)
     : canEditTarget && Boolean(state?.savable) && pendingChanges(target);
+  const readable = memoryReadable(device, demo);
+  const accessDenied = device?.connection === "connected" && !readable && !demo;
 
   function accept(next: EqMemorySnapshot, manual: boolean) {
     setState(next);
@@ -240,7 +244,7 @@ export function SlotMemory({
         <div className="eq-memory-actions">
           <Button
             type="button"
-            disabled={!active || busy || device?.connection !== "connected"}
+            disabled={!active || busy || !readable}
             onClick={() => void read()}
           >
             <RefreshCw size={16} aria-hidden />
@@ -253,7 +257,9 @@ export function SlotMemory({
               demo || state?.savable
                 ? undefined
                 : t(
-                    "Gravação desabilitada nesta execução ou firmware não validado.",
+                    state?.firmwareUnvalidated
+                      ? firmwareText
+                      : "Gravação desabilitada nesta execução ou firmware não validado.",
                   )
             }
             onClick={() => prepare({ kind: "save", slot: destination })}
@@ -347,6 +353,8 @@ export function SlotMemory({
           )}
         </p>
       )}
+      {accessDenied && !state && <p role="status">{t("Acesso HID negado.")}</p>}
+      {state?.firmwareUnvalidated && <p role="status">{t(firmwareText)}</p>}
       {state && !state.memory && (
         <p role="status">
           {t(

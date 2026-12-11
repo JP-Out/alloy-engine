@@ -8,6 +8,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { Header } from "./components/header";
+import { useReleaseChannel } from "./lib/channel";
 import { EqualizerPage } from "./features/astro/equalizer/page";
 import { EqualizerLibrary } from "./features/astro/equalizer/model";
 import { listEqPresets, editEqPreset } from "./features/astro/equalizer-ipc";
@@ -84,6 +85,7 @@ function AppContent({
   locale: "pt-BR" | "en";
 }) {
   const t = useText();
+  const channel = useReleaseChannel();
   const [equalizer] = useState(
     () => new EqualizerLibrary({ list: listEqPresets, edit: editEqPreset }),
   );
@@ -292,6 +294,7 @@ function AppContent({
   return (
     <div className="alloy-window bg-background text-foreground">
       <Header
+        channel={channel}
         effectiveTheme={effectiveTheme}
         pending={store.pending || !store.snapshot}
         onTheme={(next) => void store.change({ theme: next })}
@@ -312,6 +315,7 @@ function AppContent({
           )}
           reducedMotion={reducedMotion}
           inventorySource={inventory.snapshot?.source}
+          channel={channel}
           onBack={toggleSettings}
         />
       )}

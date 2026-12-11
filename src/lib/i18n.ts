@@ -103,6 +103,8 @@ const english = {
     "There is a safety record this version cannot interpret.",
   "O diretório de execução do usuário para as travas de dispositivo está ausente ou inseguro.":
     "The user runtime directory for device locks is missing or unsafe.",
+  "Canal de desenvolvimento": "Development channel",
+  "Canal não identificado": "Unidentified channel",
   "Em uso pelo Alloy Engine.": "In use by Alloy Engine.",
   "Em uso pelo Alloy Engine Dev.": "In use by Alloy Engine Dev.",
   "Em uso por outra instância do Alloy Engine.":
@@ -316,6 +318,11 @@ const english = {
     "The supplied value or file is invalid.",
   "Esta versão do Alloy não é compatível com o esquema informado.":
     "This version of Alloy is incompatible with the supplied schema.",
+  "As preferências foram gravadas por uma versão mais nova do Alloy Engine e foram preservadas sem alteração. Use essa versão ou consulte “Retorno para versões anteriores” no CHANGELOG.":
+    "The preferences were written by a newer version of Alloy Engine and were kept unchanged. Use that version or see “Returning to earlier versions” in the CHANGELOG.",
+  "Não foi possível criar o backup das preferências antes de atualizá-las. Nenhuma preferência foi alterada.":
+    "Could not back up the preferences before upgrading them. No preference was changed.",
+  "Commit não identificado": "Commit not identified",
   "Não foi possível acessar o arquivo selecionado.":
     "Could not access the selected file.",
   "Integração de plataforma indisponível.": "Platform integration unavailable.",
@@ -393,6 +400,10 @@ const english = {
     "This unit has no verified persistent identity.",
   "A operação ainda aguarda validação.":
     "This operation is awaiting validation.",
+  "Firmware não validado para esta operação.":
+    "The firmware is not validated for this operation.",
+  "Firmware não validado para alterar a memória do headset.":
+    "The firmware is not validated for changing the headset memory.",
   "Bloqueado pela segurança física.": "Blocked by physical safety.",
   "Indisponível nesta sessão.": "Unavailable in this session.",
   Equilíbrio: "Center",
@@ -493,6 +504,10 @@ const errors: Record<string, Text> = {
   invalid_value: "O valor ou arquivo informado é inválido.",
   incompatible_schema:
     "Esta versão do Alloy não é compatível com o esquema informado.",
+  newer_database:
+    "As preferências foram gravadas por uma versão mais nova do Alloy Engine e foram preservadas sem alteração. Use essa versão ou consulte “Retorno para versões anteriores” no CHANGELOG.",
+  backup_failure:
+    "Não foi possível criar o backup das preferências antes de atualizá-las. Nenhuma preferência foi alterada.",
   simulation_failure: "Falha simulada ao consultar o inventário.",
   file_failure: "Não foi possível acessar o arquivo selecionado.",
   platform_unavailable: "Integração de plataforma indisponível.",

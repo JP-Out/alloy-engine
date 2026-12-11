@@ -109,7 +109,7 @@ pub fn start_astro_meter(
         && matches!(window.is_focused(), Ok(true));
     let accepted = visible && inventory.start_astro_meter(id, generation, instance, changes);
     #[cfg(target_os = "linux")]
-    if std::env::var("ALLOY_ASTRO_METER").as_deref() == Ok("validation") {
+    if crate::capabilities::process().meter_validation() {
         eprintln!(
             "astro-meter: {}",
             match (visible, accepted) {

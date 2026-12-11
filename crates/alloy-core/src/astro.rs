@@ -267,6 +267,9 @@ pub struct AstroSnapshot {
     pub sidetone_access: AstroAccess,
     pub noise_gate_access: AstroAccess,
     pub alerts_access: AstroAccess,
+    /// The release grants the native writes, but the base and current headset
+    /// firmware read on this instance are not the validated pair (Stable, D7).
+    pub firmware_unvalidated: bool,
     pub physical_safety: crate::safety::PhysicalSafety,
 }
 

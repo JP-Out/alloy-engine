@@ -271,9 +271,14 @@ function AstroControls({
           value={snapshot?.balance ?? null}
           allowed={balanceAllowed}
           availability={
-            game?.referencePercent != null &&
-            chat?.referencePercent != null &&
-            !balanceAllowed
+            (game?.referencePercent != null &&
+              chat?.referencePercent != null &&
+              !balanceAllowed) ||
+            // Writable routes without a balance: the release keeps it out.
+            (snapshot?.source === "system" &&
+              game?.access.canWrite &&
+              chat?.access.canWrite &&
+              snapshot.balance === null)
               ? "not_implemented"
               : audio
           }
@@ -365,6 +370,7 @@ function AstroControls({
           value={snapshot?.sidetone?.active ?? null}
           allowed={sidetone?.canWrite === true}
           availability={sidetone?.availability ?? "unknown"}
+          firmwareUnvalidated={snapshot?.firmwareUnvalidated}
           onCommit={(percent) =>
             apply("sidetone", (confirmed) =>
               confirmed.sidetoneAccess.canWrite &&
@@ -386,6 +392,7 @@ function AstroControls({
           value={snapshot?.noiseGate?.active ?? null}
           disabled={!noiseGate?.canWrite}
           availability={noiseGate?.availability ?? "unknown"}
+          firmwareUnvalidated={snapshot?.firmwareUnvalidated}
           onChange={(preset) => {
             void apply("noise_gate", (confirmed) =>
               confirmed.noiseGateAccess.canWrite &&
@@ -534,6 +541,7 @@ function AstroSettings({
               value={snapshot?.alerts?.active ?? null}
               allowed={alerts?.canWrite === true}
               availability={alerts?.availability ?? "unknown"}
+              firmwareUnvalidated={snapshot?.firmwareUnvalidated}
               onCommit={(percent) =>
                 apply("alerts", (confirmed) =>
                   confirmed.alertsAccess.canWrite &&

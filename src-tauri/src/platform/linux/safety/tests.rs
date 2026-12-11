@@ -552,6 +552,53 @@ fn layouts_of_both_channels_read_the_same_explicit_sources() {
     assert_eq!(mirrors, [conventional.join(STABLE_IDENTIFIER)]);
 }
 
+/// 06.6.1: the channel identities feed the safety layer, but the legacy paths
+/// that old binaries read, the shared root, the lock directory and the owner
+/// shown to the other channel must not move with them.
+#[test]
+fn channel_identities_keep_the_shared_root_legacy_paths_and_lock_owner() {
+    use crate::channel::{DEVELOPMENT, STABLE as STABLE_CHANNEL};
+    assert_eq!(STABLE_IDENTIFIER, "com.alloyengine.desktop");
+    assert_eq!(DEV_IDENTIFIER, "com.alloyengine.desktop.dev");
+    assert_eq!(BACKUP_IDENTIFIER, "com.alloyengine.desktop.pre-v0.1.0");
+    let bench = Bench::new();
+    let stable = test_safety(
+        bench.dir.path(),
+        STABLE_CHANNEL.channel,
+        STABLE_CHANNEL.identifier,
+    );
+    let dev = test_safety(
+        bench.dir.path(),
+        DEVELOPMENT.channel,
+        DEVELOPMENT.identifier,
+    );
+    assert_eq!(stable.prepare(), PhysicalSafety::Ready);
+    assert_eq!(dev.prepare(), PhysicalSafety::Ready);
+    let held = dev.acquire("1:2:3:4").unwrap();
+    assert!(bench.lock_file("1:2:3:4").exists());
+    assert_eq!(
+        stable.acquire("1:2:3:4").err(),
+        Some(Refusal::InUse(Some(ReleaseChannel::Development)))
+    );
+    drop(held);
+    // A record of the Dev profile is imported into the one root both read.
+    put(
+        &bench.legacy(DEVELOPMENT.identifier),
+        BLOCKED,
+        &block_name("5:6:7:8"),
+        b"",
+    );
+    assert_eq!(stable.acquire("5:6:7:8").err(), Some(Refusal::Quarantined));
+    assert!(
+        bench
+            .root()
+            .join(BLOCKED)
+            .join(block_name("5:6:7:8"))
+            .exists()
+    );
+    assert_eq!(dev.acquire("5:6:7:8").err(), Some(Refusal::Quarantined));
+}
+
 mod review {
     //! Reproductions of the independent review of PR #9 against 59cb30b.
     use super::*;

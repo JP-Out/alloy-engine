@@ -699,7 +699,7 @@ Verificações específicas dos canais, preparadas sem hardware:
 - **Coordenação.** A segunda instância recebe dispositivo em uso para sessão HID, memória do EQ, escritas PipeWire e medidor, com o canal da dona na mensagem. Bloqueio ou `pending` criado entre a verificação inicial e a aquisição da trava é encontrado na releitura e impede a autorização. O arquivo da trava não é apagado nem substituído em nenhum caminho, e o arquivo informativo da dona não interfere na posse. Depois de encerramento forçado, a trava é liberada e os bloqueios persistentes continuam valendo. `XDG_RUNTIME_DIR` alterado não separa as travas. Diretório de execução ausente ou inseguro recusa as operações físicas.
 - **Canais simultâneos.** O comportamento da [tabela da política](RELEASE_POLICY.md#stable-e-development-abertas-ao-mesmo-tempo) é verificado: perfis independentes, mudança feita pela dona tratada como externa na outra instância e Dev em simulação sem disputar a trava.
 - **Isolamento.** Alterar tema, ordem e presets em um canal não altera o outro. O Dev não cria nem lê arquivos no perfil da Stable.
-- **Capacidades e simulação.** A Stable instalada ignora variáveis de validação, bancada e simulação de dispositivos e não habilita capacidade fora do perfil da release. A prévia RGB e a curva do EQ aparecem identificadas como calculadas e não abrem transporte. Revogar o consentimento fecha a capacidade sem alterar o estado físico.
+- **Capacidades e simulação.** A Stable instalada ignora variáveis de validação, bancada e simulação de dispositivos e não habilita capacidade fora do perfil da release. A prévia RGB e a curva do EQ aparecem identificadas como calculadas e não abrem transporte. Capacidades elegíveis ficam disponíveis sem aviso ou consentimento inicial. Escritas comuns exigem ação explícita; a gravação persistente mantém confirmação e aceite por operação. A perda de elegibilidade impede novos envios e encerra sessões e capturas afetadas com segurança, sem reaplicar ou desfazer estado físico.
 - **Dados entre versões.** Backup antes da migração, recusa da migração quando o backup falha, banco mais novo preservado com aviso, registro físico desconhecido tratado como quarentena e retorno declarado no changelog exercitado com perfil descartável.
 - **Pacote.** Gerado do checkout da tag, sem credenciais e com o conteúdo conferido. Instalação, atualização, reinstalação e remoção pelo pacman. Dados pessoais e raiz de segurança preservados depois da remoção. Abertura pelo Rofi, classe de janela esperada no Hyprland, bandeja no Waybar e encerramento correto.
 
@@ -830,3 +830,165 @@ Em 10/12/2026: `cargo fmt --check`, `cargo clippy --locked --workspace --all-tar
 Limitações: o painel de memória do EQ não foi capturado nos estados de segurança provocados por injeção, porque esses perfis não tinham ACL; no I6 ele foi exercitado com a trava real. A medição de desempenho é local (ext4, 48 registros), sem `strace` disponível.
 
 O gate da regra udev continua sujeito aos [gates por capacidade física](#gates-por-capacidade-física).
+
+### Canais e isolamento · 06.6.1
+
+Regressões automatizadas, sem hardware. A instância única usa um `dbus-daemon` privado por teste e nunca toca a sessão do usuário.
+
+| Critério | Regressão |
+| --- | --- |
+| Configurações base e Dev resolvem as identidades aprovadas; sobreposição só muda identifier e nome | `channel::configurations_resolve_to_the_approved_identities`, `channel.test.mjs` |
+| Identifier e nome misturados ou desconhecidos impedem a abertura | `channel::mixed_or_unknown_configurations_are_refused` |
+| Identifier, bandeja, item StatusNotifier e nome de instância distintos | `channel::channels_never_share_an_identity_resource` |
+| Segunda execução do mesmo canal revela a primeira com o token de ativação | `instance::a_second_launch_of_the_same_channel_reveals_the_first` |
+| Stable e Dev simultâneos, cada um revelando só a própria janela | `instance::stable_and_development_run_side_by_side` |
+| Outro barramento de sessão não abre segunda instância do canal | `instance::another_session_bus_never_yields_a_second_instance_of_the_channel` |
+| Diretório de execução inseguro impede a abertura | `instance::an_unsafe_runtime_directory_refuses_to_start` |
+| Ativação durante a abertura é guardada até a janela ficar pronta | `instance::activations_during_startup_are_kept_until_the_window_is_ready` |
+| Trava e nome liberados quando a dona encerra (equivale ao encerramento forçado) | `instance::the_instance_returns_when_the_owner_exits` |
+| Dona sem resposta não gera segunda instância | `instance::an_unresponsive_owner_never_yields_a_second_instance` |
+| Corrida de quatro execuções elege exatamente uma | `instance::concurrent_launches_elect_exactly_one_primary` |
+| Identidades da 06.6.1 mantêm raiz, legados, diretório de travas e canal da dona | `safety::channel_identities_keep_the_shared_root_legacy_paths_and_lock_owner` |
+| `tauri dev` abre o Dev; execuções e builds Stable e Dev em diretórios de saída distintos, também com `CARGO_TARGET_DIR`; `--config` avulso recusado | `channel.test.mjs` |
+| Distintivo só no Dev; canal pendente ou indisponível aparece como não identificado, nunca como Stable; script injetado | `channel.test.mjs`, `channel::channels_never_share_an_identity_resource` |
+
+#### Validação no Hyprland e no WebKitGTK real
+
+Builds release `npm run build:stable` (`target/release/alloy-engine`) e `npm run build:dev` (`target/channel-dev/release/alloy-engine`), abertos ao mesmo tempo com perfis XDG descartáveis, `ALLOY_SIMULATION_SCENARIO=present` e nenhum opt-in físico. Driver AT-SPI por PID, `hyprctl`, `busctl` e capturas `grim`. Evidências fora do Git, em `alloy-engine-private/desenvolvimento/evidencias-0661-canais/`. Hyprland 0.57.2, WebKitGTK 2.54.3.
+
+| Verificação | Stable | Dev |
+| --- | --- | --- |
+| Classe e `initialClass` no Hyprland (`app_id`) | `com.alloyengine.desktop` | `com.alloyengine.desktop.dev` |
+| Título da janela e do documento | Alloy Engine | Alloy Engine Dev |
+| Nome D-Bus de instância | `com.alloyengine.desktop.Instance` | `com.alloyengine.desktop.dev.Instance` |
+| Item da bandeja e `Title` | `…/tray_icon_tray_app_alloy_engine`, Alloy Engine | `…/tray_icon_tray_app_alloy_engine_dev`, Alloy Engine Dev |
+| Diretório de dados, SQLite e WebKit (`WebKitCache`, `CacheStorage`, `storage`, `hsts-storage.sqlite`) | `$XDG_DATA_HOME/com.alloyengine.desktop/` | `$XDG_DATA_HOME/com.alloyengine.desktop.dev/` |
+
+- **Medição do `app_id`.** Com `app.enableGTKAppId: true`, a classe continuou `alloy-engine` nos dois canais: no GTK 3 o `app_id` do `xdg_toplevel` vem do nome do programa, e o `GtkApplication` só registrou o nome D-Bus do identifier. O nome do programa passou a ser o identifier, e `enableGTKAppId` ficou desligado, porque uma ativação do `GtkApplication` faz o Tauri repetir o `setup`.
+- **Instância única.** Segunda Stable e segundo Dev, com os dois canais abertos, saíram com código 0 em cerca de 40 ms, sem criar nada nos perfis próprios (nenhum banco, WebKit ou diretório). Três Stable disparadas juntas após `kill -9` da anterior: uma janela, duas saídas com código 0. O `kill -9` liberou o nome de imediato.
+- **Bandeja.** Com **Minimizar para a bandeja** em cada canal, os dois itens coexistiram. Fechar o Dev ocultou só o Dev; a Stable seguiu mapeada. Uma nova execução do Dev restaurou a janela e recebeu o foco, e o mesmo valeu para a Stable. Com a janela visível sem foco, a nova execução também moveu o foco (`misc:focus_on_activate = true` nesta sessão).
+- **Isolamento.** No Dev: tema claro, Home em lista, rota do ASTRO, fechamento para a bandeja e o preset **Canal Dev 0661**. A Stable manteve tema do sistema, grade, nenhuma rota e nenhum preset. Reabrir o Dev restaurou tema e rota. Em `XDG_CACHE_HOME` só apareceram caches genéricos do GTK e do Mesa. Renomeação e ordem da Home ficam nas tabelas do mesmo SQLite por canal.
+- **Encerramento.** Encerrar ou matar um canal não alterou o outro.
+- **Distintivo.** `DEV` após a marca, com borda e texto em `--alloy-accent`, nos temas claro e escuro em 1440×900, 1024×768 e 800×600, sem transbordamento nem mudança de layout. A Stable não exibe distintivo. Capturas feitas com o outro canal oculto na bandeja, para evitar sobreposição de janelas flutuantes.
+
+**Segurança física.** A identidade nova só altera o canal gravado nos registros e exibido na mensagem de dispositivo em uso. Raiz, legados, espelho, diretório e nome das travas não dependem dela, e as 142 regressões do shell continuam passando (15 de bancada e sondagem ignoradas), inclusive as da 06.6.2 sem alteração de asserções. O I6 não foi repetido: nenhum caminho de trava, leitura HID, medidor ou importação mudou.
+
+#### Revisão corretiva do PR #10
+
+Achados confirmados por regressão antes da correção, a partir de `69b99f0`:
+
+| Achado | Confirmação | Correção |
+| --- | --- | --- |
+| 1. Dois barramentos D-Bus davam duas instâncias do mesmo canal e perfil | Teste temporário com dois `dbus-daemon`: as duas Stable primárias | Trava `flock` por canal em `/run/user/<UID>/alloy-engine/instance-<identifier>.lock`, validada como as travas da 06.6.2 e nunca removida. O D-Bus só leva a ativação; dona inalcançável no barramento resulta em recusa |
+| 2. Diretório exclusivo do Dev só no `build`; `CARGO_TARGET_DIR` do ambiente ignorado | Regressão em `channel.test.mjs` falhou no script anterior | Stable usa a base (`CARGO_TARGET_DIR` ou `target/`), e o Dev usa `<base>/channel-dev`, em `dev` e `build`. Base dentro de `channel-dev` é recusada |
+| 3. Ativação antes de `APP` ou da janela era descartada | Leitura do código: `APP` só existia dentro do `setup`, e a janela só depois | `ActivationGate` guarda a última ativação e a aplica logo após o `show()` |
+| 4. Falha do IPC fazia o Dev se apresentar como Stable | O estado inicial `null` era tratado como Stable | O backend injeta o canal por script de inicialização somente leitura; o IPC fica como alternativa. Pendente ou indisponível mostra `?` neutro, **Canal não identificado**, e o título correspondente |
+
+Validação repetida só no que mudou, com os builds release dos dois canais, perfis descartáveis novos e simulação:
+
+- Segunda Stable disparada 150 ms após a primeira, durante a abertura: encaminhada (código 0), uma janela.
+- Segunda Stable com `DBUS_SESSION_BUS_ADDRESS` de um `dbus-daemon` privado: recusada em 2 s (código 1, “já está aberto em outra sessão”), sem criar nada no perfil.
+- Travas `instance-com.alloyengine.desktop.lock` e `instance-com.alloyengine.desktop.dev.lock` criadas com `0600`.
+- Distintivo `DEV` pelo script injetado, anunciado como **Canal de desenvolvimento**; a Stable sem distintivo. Estado não identificado verificado no Chromium (Playwright), com o frontend sem Tauri e o IPC falhando, nos dois temas em 800×600: `?` em `--alloy-muted` e título **Alloy Engine · canal não identificado**. Esse estado não ocorre no app real.
+- **Renomeação e ordem da Home.** No Dev, o ASTRO foi renomeado para **A50 Dev 0661**, a ordem passou a **Ordem personalizada** e o card foi movido com `Alt+Seta para baixo` (VATA antes do A50). O banco Dev registrou nome, ordem e preferência; o da Stable continuou sem nome personalizado, sem ordem e com a ordem original na Home.
+- `npm run tauri dev` abriu o Dev a partir de `target/channel-dev/debug/`.
+
+Evidências em `evidencias-0661-canais/` (`r-*`, `revisao/`).
+
+**Limitações.** O foco ao reabrir depende da política do compositor; o token `XDG_ACTIVATION_TOKEN` é repassado quando o lançador o fornece, mas não foi ensaiado com `focus_on_activate` desligado. Sem barramento de sessão ou com o diretório de execução do usuário ausente ou inseguro, o aplicativo não abre. Uma dona sem resposta por 5 s, ou aberta em outra sessão, faz a nova execução sair com erro, sem abrir uma segunda instância. Autostart continua não implementado. A geometria da janela ainda não é persistida.
+
+### Capacidades sem variáveis · 06.6.3
+
+Regressões automatizadas, sem hardware. As 154 regressões do shell e as 59 do núcleo passam (15 de bancada e sondagem ignoradas), sem alterar asserções das Etapas 05.1, 06, 06.6.1 e 06.6.2.
+
+| Critério | Regressão |
+| --- | --- |
+| Stable concede o perfil sem variável, aviso ou consentimento | `capabilities::stable_grants_released_capabilities_without_variables` |
+| Variáveis (inclusive de simulação e valores de desligamento) não ampliam nem reduzem a Stable; só os nomes são registrados | `capabilities::variables_never_change_the_stable_grants` |
+| Dev mantém os opt-ins e modos `validation*`, com as dependências explícitas | `capabilities::development_keeps_the_opt_ins_and_their_dependencies` |
+| Perfil fechado nas dependências; toda escrita exige o firmware validado | `capabilities::the_profile_is_closed_under_its_dependencies` |
+| Só o par `40372.43`/`39964.43` é validado | `capabilities::only_the_evidence_firmware_is_validated` |
+| Nada concedido antes da resolução do canal | `capabilities::nothing_is_granted_before_install` |
+| Balanço Experimental fora da Stable, ganhos e mute dentro | `audio_control::the_stable_profile_keeps_the_experimental_balance_out` |
+| SET nativo recusado no worker com firmware diferente, ausente ou leitura do fone desatualizada | `a50_read::firmware_lock_tests::stable_native_writes_need_the_validated_and_current_firmware` |
+| Escrita volátil do EQ recusada sem o par validado, sem relatório modificador nem backup; Dev inalterado e sem consulta de firmware | `a50_memory::the_stable_lock_keeps_volatile_writes_to_the_validated_firmware` |
+| Gravação persistente: confirmação, aceite, firmware relido, `pending`, quarentena e nenhuma retransmissão | Regressões existentes de `a50_memory::save_tests` e do frontend, sem alteração |
+| Solicitações obsoletas, perda de visibilidade, geração, trava, raiz e quarentena no momento do envio | Regressões existentes das Etapas 05.1, 06 e 06.6.2 (o worker reavalia antes de cada envio) |
+
+Simulação: na Stable, `ALLOY_SIMULATION_SCENARIO` e `ALLOY_ASTRO_DEMO` não são lidos para o inventário, e `simulate_eq_memory` é recusado pelo canal antes de qualquer outra verificação. No Dev, a simulação continua sem resolver a raiz compartilhada e sem obter travas.
+
+#### Validação no WebKitGTK real
+
+Builds release `npm run build:stable` e `npm run build:dev`, perfis XDG descartáveis, driver AT-SPI e `grim`. Evidências em `alloy-engine-private/desenvolvimento/evidencias-0663-capacidades/`. Hyprland, WebKitGTK 2.54.3.
+
+- **Stable, inventário passivo.** A50 e VATA conectados, hidraw `0600` de root sem ACL. Aberta com as nove variáveis do Dev definidas, inclusive opt-ins, `validation*`, demonstração e cenário: o `stderr` e o `diagnostic_log` registraram as nove como ignoradas, só pelo nome, e o inventário continuou real. Em **Controles**: volumes Game e Chat, sensibilidade e mute disponíveis sem opt-in; **Ativar medição** disponível sem iniciar captura; **Balanço Game/Chat** bloqueado com **A operação ainda aguarda validação.**; Retorno de voz e Noise Gate bloqueados com **Sem permissão para acessar o dispositivo.** No **Equalizador**, a memória aparece como não disponível, **Ler memória** fica disponível e **Gravar no headset** desabilitado. Nenhum controle físico foi acionado. Temas claro e escuro em 1440×900, 1024×768 e 800×600, sem sobreposição nem truncamento.
+- **Dev, simulação.** `ALLOY_SIMULATION_SCENARIO=present`: dados de demonstração, distintivo `DEV`, balanço habilitado na demonstração e `XDG_STATE_HOME` vazio. Mesmas resoluções e temas.
+
+#### Revalidação física · I7
+
+A 06.6.3 muda a origem das concessões, não o transporte, os relatórios, os caminhos de escrita, as condições de firmware da gravação nem a coordenação. Continuam válidos os Gates A a I, 1 a 7 e o I6 quanto ao comportamento de cada operação. Por mudar o gate efetivo da Stable, foi executado o ensaio integrado **I7 · Stable sem variáveis**, com autorização específica do responsável: leituras, Sidetone e Volume Game voláteis, sem `SAVE_VALUES`, alteração da memória do EQ, firmware, ciclo de energia ou permissão permanente. Evidências em `alloy-engine-private/desenvolvimento/evidencias-0663-i7/` (`evidence.sha256`).
+
+Build `npm run build:stable` do commit `88faa06`, perfis XDG descartáveis, raiz e diretório de execução reais, nenhuma variável `ALLOY_*` no ambiente do processo (conferido em `/proc/<pid>/environ`). Sem configuradores externos abertos.
+
+| Etapa | Resultado |
+| --- | --- |
+| Identidade | `9886:002c` no barramento 1, porta 1-5, interface 06 em `hidraw6` (`0003:9886:002C`). Base `40372.43`, fone `39964.43`, modo PC, fone ligado fora da base, bateria 88% descarregando |
+| ACL | Original `user::rw- group::--- other::---`, sem entradas de usuário. Temporária `user:<usuário local>:rw` só em `hidraw6` (`lxsudo setfacl -m`), removida com `setfacl -b` e conferida idêntica à original |
+| Disponibilidade sem variáveis | Retorno de voz, Noise Gate e alertas habilitados (firmware validado), volumes e mute do microfone habilitados, balanço bloqueado com **A operação ainda aguarda validação.** |
+| Valores originais | Retorno de voz 0% sem diferença entre ativo e salvo, Noise Gate Casa, alertas 35%, Game e Chat 100% (`channelVolumes` 1,0), sensibilidade 68,7%, slot em uso 03 |
+| Memória do EQ | **Ler memória**: dupla leitura concordante, slots 01 Sharp+, 02 REFERENCE+ e 03 Bass++ (em uso). Ativar, aplicar e renomear ficaram disponíveis e não foram acionados; **Gravar no headset** desabilitado |
+| Medidor | **Ativar medição** abriu a captura `alloy-astro-level`, mostrada como **Microfone em uso pelo medidor**; ao sair da tela, nenhuma captura restou |
+| Retorno de voz | Pré-condição 0/0 confirmada. Um passo: 1% ativo, **Valor salvo · 0%** por releitura; um passo de volta: 0/0 |
+| Volume Game | Pré-condição 100% no Alloy e `channelVolumes` [1,0, 1,0]. Um passo: 99% no Alloy e `channelVolumes` [0,99, 0,99] (`softVolumes` 1,0, Chat intacto); um passo de volta: [1,0, 1,0] |
+| Balanço | Controle desabilitado, foco e clique recusados, sem posição publicada; `channelVolumes` inalterado |
+| Reconexão | Sair para a Home fecha a sessão HID e voltar a reabre: Retorno de voz 0/0, Noise Gate Casa, alertas 35%, volumes 100%. Nada reaplicado |
+| Abertura | Nova instância Stable (perfil novo) depois das alterações: mesmos valores originais, `channelVolumes` 1,0 em Game e Chat |
+| Sem ACL | Com a ACL removida e a sessão reaberta: estado transitório **A identidade da conexão ainda não foi confirmada.** e, em seguida, **Sem permissão para acessar o dispositivo.**; memória não disponível; nenhuma reaplicação |
+| Registros de segurança | `astro-usb-blocked` e `astro-eq-recovery` vazios antes e depois: nenhuma quarentena, `pending` ou backup. Marcador reescrito a cada abertura com `result: ok` e nenhum conflito. Trava do dispositivo e arquivo informativo da dona criados em `/run/user/<UID>/alloy-engine/`, mantidos como previsto |
+
+Observação: `pactl` continuou exibindo 100% durante o 99% do Alloy, porque mostra o volume do sink e não o `channelVolumes` do nó escrito; a confirmação usou `pw-dump` e a releitura do Alloy. Sem `strace` e com `ptrace_scope=1`, a ausência de escritas automáticas foi verificada pela comparação dos estados nativo, da memória e do PipeWire, não por captura de relatórios. A raiz compartilhada real existe desde a validação visual da Stable desta etapa, que a criou pela importação normal (sem registros); antes da etapa ela não existia.
+
+**Limitações registradas no I7**, tratadas na revisão corretiva final abaixo: **Ler memória** disponível sem ACL, firmware das escritas voláteis do EQ reaproveitado da sessão de memória e firmware incompatível sem motivo próprio.
+
+#### Revisão corretiva final
+
+Partiu do commit `3ecb75a`, sem repetir a bancada: o I7 e suas evidências continuam válidos, porque a revisão não muda transporte, relatórios nem caminhos de escrita aprovados; só acrescenta GETs de firmware já validados (Gates A e B e gravação) antes da escrita volátil do EQ na Stable e fecha autorizações. As 162 regressões do shell (15 de bancada e sondagem ignoradas), as 60 do núcleo e as 40 do frontend passam, sem alterar asserções anteriores; o teste de segurança física do inventário passou a declarar o firmware validado na telemetria, porque o bloqueio agora falha fechado.
+
+| Achado | Situação | Regressão |
+| --- | --- | --- |
+| O firmware da memória sobrevivia a perda de comunicação, reabertura da sessão e troca do fone na mesma base (só era lido quando ausente) | Procedente, corrigido | `a50_memory::a_lost_link_or_reopened_session_drops_the_firmware_but_keeps_the_backup`, `another_headset_on_the_same_base_is_refused_before_any_write`, `an_unreachable_headset_at_write_time_is_refused_without_a_report`, `a50_read::memory_lifecycle_tests::an_unreachable_headset_ends_the_authority_of_the_memory_reading` |
+| Interface aceitava leitura desatualizada do fone para os controles nativos; o worker não | Procedente, corrigido (julgamento único) | `capabilities::the_interface_and_the_worker_share_one_firmware_judgment`, `inventory::physical_controls_follow_the_shared_safety_state` |
+| Bloqueio de firmware desligado numa sessão criada antes da resolução do canal | Procedente, corrigido (falha fechado) | `capabilities::only_a_resolved_development_process_lifts_the_firmware_lock`, `nothing_is_granted_before_install` |
+| Ausência de relatórios modificadores na abertura, reconexão e observação passiva provada só por igualdade de estados | Regressões acrescentadas | `telemetry::opening_reconnecting_and_observing_send_only_queries` (transporte falso no nível `ReportIo`, inspeção dos bytes de cada relatório e todos os gates de escrita abertos), `a50_memory::reading_and_passive_observation_never_send_a_modifying_report`, `a50_read::view_tests::without_an_explicit_operation_every_modifying_report_is_refused` |
+| **Ler memória** habilitado com negação de acesso já conhecida | Procedente, corrigido | `memory.test.mjs`: `Ler memória is disabled only for a denial already known` |
+| Firmware incompatível sem motivo específico | Procedente, corrigido | `memory.test.mjs`: `an unvalidated firmware has its own reason…`; `firmware_unvalidated` nas regressões acima |
+| Contornos por IPC, variáveis, solicitações obsoletas ou simulação | Revisados, nenhum outro contorno | Regressões existentes de `capabilities`, `delivery_tests`, `view_tests` e `simulate_eq_memory` ([revisão](RELEASE_POLICY.md#detalhes-da-implementação-0663)) |
+
+**Validação no WebKitGTK real.** Build `npm run build:stable` desta revisão, perfil XDG descartável, nenhuma variável `ALLOY_*`, A50 conectado com `hidraw6` na ACL original (sem acesso do usuário). No **Equalizador**, **Ler memória** e **Gravar no headset** desabilitados, slots **Não disponível** e **Acesso HID negado.** no painel, sem tentativa de leitura. Temas escuro e claro em 1440×900, 1024×768 e 800×600, com o painel rolado nas duas menores, sem sobreposição nem truncamento. `astro-usb-blocked` e `astro-eq-recovery` continuaram vazios. Evidências em `alloy-engine-private/desenvolvimento/evidencias-0663-revisao/`. Os motivos de firmware incompatível não têm cenário físico nem de demonstração (o A50 da bancada tem o par validado e a etapa não cria cenários novos): ficam cobertos pelas regressões e pendentes de inspeção visual.
+
+#### Encerramento: firmware nas escritas nativas
+
+Retorno de voz, Noise Gate e alertas autorizavam a escrita pela telemetria em memória, que podia preceder um handle reaberto ou outro fone na mesma base dentro do intervalo de leitura. Na Stable, `firmware_at_write` relê o status e o par de firmware pelo mesmo handle, depois do `connect` e antes do primeiro GET/SET da operação. Fone inalcançável ou par diferente de `40372.43`/`39964.43` recusa a escrita sem nenhum relatório modificador. O Dev mantém a regra de opt-in, sem consultas extras. Regressão: `a50_read::firmware_lock_tests::a_native_write_reads_the_firmware_again_and_sends_only_queries_first`. Sem nova bancada: só GETs dos Gates A e B foram acrescentados, e o I7 continua válido.
+
+### Dados entre versões e metadados · 06.6.4 e 06.6.5
+
+Todos os ensaios usam diretórios temporários (`tempfile`) como perfis descartáveis. Nenhuma migração nova foi criada, e os perfis pessoais não foram abertos.
+
+| Cenário | Teste (`persistence::tests`) |
+| --- | --- |
+| Banco novo, sem cópia | `a_new_database_needs_no_backup` |
+| Banco do schema anterior (3) copiado antes de migrar, nome `preferences-v3-<UTC>.sqlite3`, cópia no schema 3 e sem cópia ao reabrir | `a_previous_schema_is_copied_before_it_migrates` |
+| Commit ainda no WAL presente na cópia | `the_backup_includes_commits_still_in_the_wal` |
+| Falha da cópia recusa a migração e deixa o banco byte a byte igual | `a_failed_backup_refuses_the_migration` |
+| Banco de versão superior preservado, sem cópia | `keeps_a_newer_database_intact` |
+| Backup existente nunca sobrescrito | `an_existing_backup_is_never_replaced` |
+| Retorno: cópia restaurada devolve o estado anterior e migra de novo com outra cópia | `restoring_a_backup_returns_the_previous_state` |
+| Preferências e presets preservados ao reabrir | `preferences_and_presets_survive_reopening`, `eq_migration_upgrades_schema_three_without_touching_preferences` |
+| Isolamento Stable e Dev | `a_migration_touches_only_its_own_channel` |
+| Transação desfeita em falha de migração | `rolls_back_failed_initial_migration` |
+| Carimbo UTC | `the_backup_stamp_is_utc_and_sortable` |
+| Registro físico desconhecido recusa operações | `safety::tests` (`UnreadableRecord`), sem alteração |
+
+Versionamento (`tests/version.test.mjs`): manifestos consistentes, cada manifesto divergente, versão ausente ou fora de SemVer, tag diferente da versão, tag sem seção no changelog, origem da tag e o texto de **Sobre** na Stable, no Dev, com canal desconhecido e sem commit.
+
+**Validação no WebKitGTK real.** Build `npm run build:stable` do commit `767d894`, perfis XDG descartáveis, nenhuma variável `ALLOY_*`, sem operação física e com o A50 na ACL original. Em **Configurações › Sobre**, a linha *Versão do Alloy Engine* mostra `0.1.0 · 767d894`, sem canal na Stable, nos dois temas e em 1440 × 900, 1024 × 768 e 800 × 600, sem truncamento nem sobreposição. Com um banco `user_version` 9 no perfil, **Configurações** mostra a mensagem de banco mais novo no bloco de erro existente, com **Tentar novamente**, em 1440 × 900 e 800 × 600; o banco ficou byte a byte igual (sha256) e nenhum `backups/` foi criado. Nesse estado o tema não pode ser trocado, porque a própria preferência é ilegível, e `GTK_THEME` não mudou o tema; a mensagem no tema claro fica sem captura, embora use o mesmo componente de erro. Logs vazios, `astro-usb-blocked` e `astro-eq-recovery` vazios. O texto do Dev (`· Dev`) e a falta de commit têm cobertura em `tests/version.test.mjs`. Evidências em `alloy-engine-private/desenvolvimento/evidencias-0664-0665/`.

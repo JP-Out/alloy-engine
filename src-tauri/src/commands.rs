@@ -10,6 +10,12 @@ use tauri::State;
 
 use crate::persistence::PreferenceStore;
 
+/// Channel of this build, derived by the backend from the loaded configuration.
+#[tauri::command]
+pub fn get_release_channel() -> alloy_core::safety::ReleaseChannel {
+    crate::channel::current().channel
+}
+
 pub struct Preferences {
     directory: Result<PathBuf, CommandError>,
     store: Mutex<Option<PreferenceStore>>,
@@ -38,6 +44,20 @@ impl Preferences {
             return preferences.unwrap_or_default();
         }
         Default::default()
+    }
+}
+
+impl Preferences {
+    /// Records, by name only, the Development variables that a Stable process
+    /// ignored (D7). Never their values. Failures stay silent, like the others.
+    pub fn record_ignored_variables(&self, names: &[&'static str]) {
+        if let Ok(slot) = self.store.lock()
+            && let Some(store) = slot.as_ref()
+        {
+            for name in names {
+                let _ = store.record("warning", "stable_ignored_variable", name);
+            }
+        }
     }
 }
 
@@ -92,6 +112,8 @@ async fn with_store<T: Send + 'static>(
                 ErrorCode::StaleRevision => "stale_revision",
                 ErrorCode::StorageFailure => "storage_failure",
                 ErrorCode::IncompatibleSchema => "incompatible_schema",
+                ErrorCode::NewerDatabase => "newer_database",
+                ErrorCode::BackupFailure => "backup_failure",
                 ErrorCode::SimulationFailure => "simulation_failure",
                 ErrorCode::PlatformUnavailable => "platform_unavailable",
                 ErrorCode::FileFailure => "file_failure",

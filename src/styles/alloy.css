@@ -71,6 +71,25 @@ html {
   cursor: pointer;
 }
 
+/* Distintivo do canal Development (06.6.1). A Stable não o exibe. */
+.alloy-channel-badge {
+  border: 1px solid var(--alloy-accent);
+  border-radius: 4px;
+  color: var(--alloy-accent);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 16px;
+  padding: 0 5px;
+  text-decoration: none;
+}
+
+/* Canal ainda não confirmado pelo backend: neutro, nunca a marca da Stable. */
+.alloy-channel-badge[data-tone="unknown"] {
+  border-color: var(--alloy-muted);
+  color: var(--alloy-muted);
+}
+
 .alloy-button[aria-pressed="true"],
 .alloy-button[aria-current="page"],
 .alloy-button[data-state="open"] {

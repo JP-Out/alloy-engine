@@ -1,5 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod capabilities;
+mod channel;
 mod commands;
 mod inventory;
 mod persistence;
@@ -8,30 +10,102 @@ mod simulation;
 
 use tauri::Manager;
 
+/// Handle used by a later launch of the same channel to reveal the window.
+#[cfg(target_os = "linux")]
+static APP: std::sync::OnceLock<tauri::AppHandle> = std::sync::OnceLock::new();
+
+/// Activations received before the main window is shown wait here.
+#[cfg(target_os = "linux")]
+static ACTIVATIONS: platform::linux::instance::ActivationGate =
+    platform::linux::instance::ActivationGate::new();
+
+/// Claims the single instance of the channel before anything else starts. A
+/// second launch reveals the running window and exits without opening the
+/// database, workers or physical transport.
+#[cfg(target_os = "linux")]
+fn claim_instance(
+    identity: channel::ChannelIdentity,
+) -> Option<platform::linux::instance::Primary> {
+    use platform::linux::instance::{Outcome, acquire};
+    match acquire(identity, |token| {
+        if let Some(token) = ACTIVATIONS.request(token)
+            && let Some(app) = APP.get()
+        {
+            platform::linux::reveal_main_window(app, &token);
+        }
+    }) {
+        Ok(Outcome::Primary(primary)) => Some(primary),
+        Ok(Outcome::Forwarded) => None,
+        Err(failure) => {
+            eprintln!("{}: {failure}", identity.name);
+            std::process::exit(1);
+        }
+    }
+}
+
 fn main() {
+    let context = tauri::generate_context!();
+    let identity = match channel::ChannelIdentity::from_config(
+        &context.config().identifier,
+        context.config().product_name.as_deref(),
+    ) {
+        Ok(identity) => identity,
+        Err(error) => {
+            eprintln!("Alloy Engine: {error}");
+            std::process::exit(2);
+        }
+    };
+    channel::install(identity);
+    // Physical capabilities: release profile in Stable, opt-ins in Dev (D7).
+    capabilities::install(identity.channel);
+    // GTK 3 on Wayland takes the `xdg_toplevel` app_id (the Hyprland class)
+    // from the program name, not from `app.enableGTKAppId`. Measured in 06.6.1.
+    #[cfg(target_os = "linux")]
+    {
+        gtk::glib::set_prgname(Some(identity.identifier));
+        gtk::glib::set_application_name(identity.name);
+    }
+    #[cfg(target_os = "linux")]
+    let Some(_instance) = claim_instance(identity) else {
+        return;
+    };
+
     tauri::Builder::default()
-        .setup(|app| {
+        .plugin(
+            tauri::plugin::Builder::<tauri::Wry, ()>::new("alloy-channel")
+                .js_init_script(identity.init_script())
+                .build(),
+        )
+        .setup(move |app| {
+            #[cfg(target_os = "linux")]
+            let _ = APP.set(app.handle().clone());
             let directory = app
                 .path()
                 .app_local_data_dir()
                 .map_err(|_| alloy_core::ErrorCode::StorageFailure.into());
             let recovery_directory = directory.as_ref().ok().cloned();
             #[cfg(target_os = "linux")]
-            platform::linux::safety::set_process_channel(
-                alloy_core::safety::ReleaseChannel::from_identifier(&app.config().identifier),
-            );
+            platform::linux::safety::set_process_channel(identity.channel);
             let preferences = commands::Preferences::new(directory);
             let initial = preferences.initial_settings();
+            preferences.record_ignored_variables(&capabilities::process().ignored);
             app.manage(preferences);
             app.manage(platform::ClosePolicy::new(&initial));
             app.manage(commands::settings::ImportDraft::default());
             app.manage(commands::equalizer::SimulatedMemory::default());
-            let scenario = std::env::var_os("ALLOY_SIMULATION_SCENARIO").map(|raw| {
-                raw.into_string()
-                    .ok()
-                    .and_then(|raw| alloy_core::decode_request(serde_json::Value::String(raw)).ok())
-                    .unwrap_or(alloy_core::SimulationScenario::Failure)
-            });
+            // Device simulation exists only in the Development channel (D3).
+            let scenario = capabilities::process()
+                .simulation
+                .then(|| std::env::var_os("ALLOY_SIMULATION_SCENARIO"))
+                .flatten()
+                .map(|raw| {
+                    raw.into_string()
+                        .ok()
+                        .and_then(|raw| {
+                            alloy_core::decode_request(serde_json::Value::String(raw)).ok()
+                        })
+                        .unwrap_or(alloy_core::SimulationScenario::Failure)
+                });
             app.manage(inventory::Inventory::new(
                 scenario,
                 initial.detect_devices,
@@ -41,8 +115,13 @@ fn main() {
             let window = app
                 .get_webview_window("main")
                 .ok_or("janela principal ausente")?;
+            window.set_title(identity.name)?;
             platform::prepare_window(&window, &initial);
             window.show()?;
+            #[cfg(target_os = "linux")]
+            if let Some(token) = ACTIVATIONS.open() {
+                platform::linux::reveal_main_window(app.handle(), &token);
+            }
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -56,6 +135,7 @@ fn main() {
             }
         })
         .invoke_handler(tauri::generate_handler![
+            commands::get_release_channel,
             commands::inventory::list_inventory,
             commands::inventory::refresh_inventory,
             commands::inventory::watch_inventory,
@@ -101,7 +181,7 @@ fn main() {
             commands::equalizer::change_eq_memory,
             commands::equalizer::simulate_eq_memory,
         ])
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("falha ao executar Alloy Engine")
         .run(|app, event| {
             if matches!(event, tauri::RunEvent::Exit) {

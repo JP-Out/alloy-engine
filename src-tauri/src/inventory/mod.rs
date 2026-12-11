@@ -840,14 +840,27 @@ impl Published {
             let mut snapshot = physical_snapshot(device, &self.audio, self.hid_reading(device));
             #[cfg(target_os = "linux")]
             {
-                snapshot.sidetone_access.can_write = self.native_gates.sidetone
+                // Stable: native writes only on the firmware of their evidence (D7).
+                // The worker applies the same judgment again when the write runs.
+                let locked = crate::capabilities::process().firmware_locked();
+                let check = crate::capabilities::FirmwareCheck::native(
+                    snapshot.base_firmware.as_ref(),
+                    snapshot.headset_firmware.as_ref(),
+                );
+                let firmware = check.permits(locked);
+                let gates = self.native_gates;
+                snapshot.firmware_unvalidated = locked
+                    && check == crate::capabilities::FirmwareCheck::Unvalidated
+                    && (gates.sidetone || gates.noise_gate || gates.alerts);
+                let native = |gate: bool| gate && firmware;
+                snapshot.sidetone_access.can_write = native(self.native_gates.sidetone)
                     && snapshot.sidetone_access.availability == alloy_core::Availability::Available
                     && snapshot.sidetone.is_some();
-                snapshot.noise_gate_access.can_write = self.native_gates.noise_gate
+                snapshot.noise_gate_access.can_write = native(self.native_gates.noise_gate)
                     && snapshot.noise_gate_access.availability
                         == alloy_core::Availability::Available
                     && snapshot.noise_gate.is_some();
-                snapshot.alerts_access.can_write = self.native_gates.alerts
+                snapshot.alerts_access.can_write = native(self.native_gates.alerts)
                     && snapshot.alerts_access.availability == alloy_core::Availability::Available
                     && snapshot.alerts.is_some();
             }
@@ -861,6 +874,13 @@ impl Published {
                 });
                 route.access.can_write = writable && self.audio_gates.can_write_route(route);
                 route.mute_access.can_write = writable && self.audio_gates.can_mute(route);
+            }
+            // A balance outside the release (Experimental in Stable) has no
+            // position to show or move; the page explains the limitation.
+            #[cfg(target_os = "linux")]
+            if self.audio_gates == AudioGates::STABLE && snapshot.source == InventorySource::System
+            {
+                snapshot.balance = None;
             }
             #[cfg(target_os = "linux")]
             if let Some(balance) = self.balance_for(&snapshot.id, snapshot.generation) {
@@ -1344,8 +1364,16 @@ mod tests {
         };
         state.replace(DiscoveryState::Available, initial);
         state.update_astro_ports(&supervisor);
+        let firmware = |version: &str, freshness| {
+            Some(alloy_core::astro::FirmwareReading {
+                version: version.into(),
+                freshness,
+            })
+        };
         let telemetry = Telemetry {
             headset: HeadsetState::On,
+            base_firmware: firmware("40372.43", alloy_core::ValueFreshness::Current),
+            headset_firmware: firmware("39964.43", alloy_core::ValueFreshness::Current),
             sidetone: Some(NativePercent {
                 active: 10,
                 saved: 10,
@@ -1407,6 +1435,36 @@ mod tests {
                 .is_some()
         );
         assert!(render(&state).sidetone_access.can_write);
+        assert!(!render(&state).firmware_unvalidated);
+
+        // The firmware judgment of the worker (D7): another headset firmware is
+        // refused with its own reason; a stale headset reading is only unknown.
+        for (headset, reason) in [
+            (
+                firmware("39964.44", alloy_core::ValueFreshness::Current),
+                true,
+            ),
+            (
+                firmware("39964.43", alloy_core::ValueFreshness::Stale),
+                false,
+            ),
+        ] {
+            let other = Telemetry {
+                headset_firmware: headset,
+                ..telemetry.clone()
+            };
+            state.publish_hid(
+                &context,
+                HidReading::from_telemetry(
+                    &context,
+                    &other,
+                    Availability::Available,
+                    Instant::now(),
+                ),
+            );
+            assert!(!render(&state).sidetone_access.can_write);
+            assert_eq!(render(&state).firmware_unvalidated, reason);
+        }
     }
 
     #[test]

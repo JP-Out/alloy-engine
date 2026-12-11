@@ -5,6 +5,7 @@ on:
     branches: [main]
   push:
     branches: [main]
+    tags: ["v*"]
 
 permissions:
   contents: read
@@ -42,6 +43,8 @@ jobs:
             npm install --global "npm@$version"
           fi
           npm ci
+      - name: Check version consistency
+        run: npm run version:check
       - name: Check frontend formatting
         run: npm run format:check
       - name: Run ESLint

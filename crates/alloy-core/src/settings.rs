@@ -475,6 +475,8 @@ options!(WindowDecoration {
 #[serde(rename_all = "camelCase")]
 pub struct DesktopInfo {
     pub version: String,
+    /// Short commit the build came from, or `None` when it is unknown.
+    pub commit: Option<String>,
     pub system: String,
     pub architecture: String,
     pub session: String,

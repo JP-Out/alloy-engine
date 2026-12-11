@@ -1,4 +1,5 @@
 import type {
+  DeviceSnapshot,
   EqMemorySnapshot,
   EqRecordFailure,
   SaveBlock,
@@ -65,6 +66,20 @@ export function memoryAlerts(state: EqMemorySnapshot | null): Text[] {
 /** SAVE_VALUES needs the explicit acceptance of the residual risks. */
 export const confirmAllowed = (kind: string, acknowledged: boolean) =>
   kind !== "save" || acknowledged;
+
+/** **Ler memória** stays available while the access is unknown or permitted:
+ * a failed attempt explains itself and can be repeated. A denial already known
+ * from the device metadata disables it; the backend refuses that read the same
+ * way, and a new ACL changes the access and remounts the panel. */
+export const memoryReadable = (
+  device: Pick<DeviceSnapshot, "connection" | "access"> | undefined,
+  demo: boolean,
+) =>
+  device?.connection === "connected" &&
+  (demo || device.access !== "permission_denied");
+
+export const firmwareText: Text =
+  "Firmware não validado para alterar a memória do headset.";
 
 /** Physical changes need the gates, the shared safety, no interruption, no
  * unrecorded outcome and durable USB blocks. */

@@ -14,15 +14,8 @@ pub enum ReleaseChannel {
 }
 
 impl ReleaseChannel {
-    /// Development identifiers end in `.dev` (D1).
-    pub fn from_identifier(identifier: &str) -> Self {
-        if identifier.ends_with(".dev") {
-            Self::Development
-        } else {
-            Self::Stable
-        }
-    }
-
+    /// The shell resolves the channel from its compiled configuration
+    /// (`src-tauri/src/channel.rs`), never from a suffix or a variable.
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Stable => "stable",
@@ -90,15 +83,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn channel_follows_the_identifier_and_only_ready_permits_physical_operations() {
-        assert_eq!(
-            ReleaseChannel::from_identifier("com.alloyengine.desktop"),
-            ReleaseChannel::Stable
-        );
-        assert_eq!(
-            ReleaseChannel::from_identifier("com.alloyengine.desktop.dev"),
-            ReleaseChannel::Development
-        );
+    fn only_ready_permits_physical_operations() {
+        assert_eq!(ReleaseChannel::Stable.as_str(), "stable");
+        assert_eq!(ReleaseChannel::Development.as_str(), "development");
         for state in [
             PhysicalSafety::NotRequired,
             PhysicalSafety::Preparing,

@@ -62,18 +62,35 @@ pub(super) fn permits_query(request: Request) -> bool {
     ) || matches!(request, Request::Equalizer(report) if !report.modifies())
 }
 
+/// Whether volatile writes also need the validated firmware pair (Stable, D7).
+/// Taken from the release grants when the session is created.
+pub(super) struct FirmwareLock(pub(super) bool);
+
+impl Default for FirmwareLock {
+    fn default() -> Self {
+        Self(crate::capabilities::process().firmware_locked())
+    }
+}
+
 #[derive(Default)]
 pub(super) struct MemorySession {
     revision: u32,
     observed: Option<EqMemory>,
     fresh: bool,
     backup: Option<Backup>,
-    /// Base and headset firmware read on this USB/HID instance.
+    /// Base and headset firmware read with the current memory reading. It
+    /// authorizes nothing by itself: `invalidate` drops it, every full read
+    /// takes it again and, under the Stable lock, every volatile write and
+    /// every save rereads it just before transmitting.
     firmware: Option<[(u32, u8); 2]>,
+    /// The last firmware read refused a write that the release grants.
+    /// Like `save_block`, it explains the last refusal and survives `invalidate`.
+    firmware_unvalidated: bool,
     save_block: Option<SaveBlock>,
     /// A durable record failed. `Outcome` blocks every physical write on this
     /// USB/HID instance, since the pending record on disk has no resolution.
     record_failure: Option<EqRecordFailure>,
+    pub(super) firmware_lock: FirmwareLock,
 }
 
 struct Backup {
@@ -84,13 +101,13 @@ struct Backup {
     persistent: bool,
 }
 
-fn validated(firmware: [(u32, u8); 2]) -> bool {
+pub(super) fn validated(firmware: [(u32, u8); 2]) -> bool {
     firmware == [VALIDATED_BASE_FIRMWARE, VALIDATED_HEADSET_FIRMWARE]
 }
 
 /// The headset only answers its firmware GETs while it is reachable. Like the
 /// telemetry, check its state first: an unanswered GET would quarantine the USB.
-fn read_firmware(
+pub(super) fn read_firmware(
     query: &impl Fn(Request) -> Result<Reply, OperationError>,
 ) -> Result<[(u32, u8); 2], OperationError> {
     match query(Request::Status)? {
@@ -133,7 +150,8 @@ impl MemorySession {
         {
             snapshot.memory = Some(memory.clone());
             snapshot.revision = Some(self.revision);
-            snapshot.writable = writable(gates) && !self.outcome_unrecorded();
+            snapshot.writable =
+                writable(gates) && !self.outcome_unrecorded() && self.firmware_permits_writes();
             snapshot.savable =
                 snapshot.writable && savable(gates) && self.firmware.is_some_and(validated);
             snapshot.save_block = self.save_block;
@@ -155,7 +173,35 @@ impl MemorySession {
             });
         }
         snapshot.record_failure = self.record_failure;
+        snapshot.firmware_unvalidated = self.firmware_unvalidated;
         snapshot
+    }
+
+    /// The Stable profile keeps every volatile write to the firmware of the
+    /// evidence, read on this USB/HID instance. SAVE_VALUES rereads it anyway.
+    fn firmware_permits_writes(&self) -> bool {
+        !self.firmware_lock.0 || self.firmware.is_some_and(validated)
+    }
+
+    /// Takes the firmware again. `NotAuthorized` (headset unreachable) leaves it
+    /// unknown; a pair outside the evidence is kept as the refusal reason when
+    /// `granted` writes depend on it.
+    fn reread_firmware(
+        &mut self,
+        query: &impl Fn(Request) -> Result<Reply, OperationError>,
+        granted: bool,
+    ) -> Result<(), OperationError> {
+        self.firmware = None;
+        self.firmware_unvalidated = false;
+        match read_firmware(query) {
+            Ok(firmware) => {
+                self.firmware = Some(firmware);
+                self.firmware_unvalidated = granted && !validated(firmware);
+                Ok(())
+            }
+            Err(OperationError::NotAuthorized) => Ok(()),
+            Err(error) => Err(error),
+        }
     }
 
     fn outcome_unrecorded(&self) -> bool {
@@ -195,6 +241,23 @@ impl MemorySession {
             if !self.fresh {
                 return Err(OperationError::Stale);
             }
+            // Stable: the firmware of the memory reading may belong to a headset
+            // that has since been replaced on the same base. Read it again before
+            // any write; SAVE_VALUES does the same in `save`.
+            if self.firmware_lock.0
+                && !matches!(
+                    action,
+                    MemoryRequest::Change {
+                        intent: EqPhysicalIntent::Save { .. },
+                        ..
+                    }
+                )
+            {
+                self.reread_firmware(&query, writable(gates))?;
+                if !self.firmware_permits_writes() {
+                    return Err(OperationError::NotAuthorized);
+                }
+            }
             self.record_failure = None;
         }
         self.fresh = false;
@@ -207,14 +270,16 @@ impl MemorySession {
                 if first != second {
                     return Err(OperationError::Stale);
                 }
-                // Only after a powered memory read, so a sleeping headset never gets a firmware GET.
-                if savable(gates) && self.firmware.is_none() {
-                    match read_firmware(&query) {
-                        Ok(firmware) => self.firmware = Some(firmware),
-                        // Headset went away after the read: stay unsavable, keep the snapshot.
-                        Err(OperationError::NotAuthorized) => {}
-                        Err(error) => return Err(error),
-                    }
+                // Only after a powered memory read, so a sleeping headset never gets a
+                // firmware GET. Taken again with every reading: an earlier one may
+                // belong to another headset. If the headset went away after the
+                // read, writes stay unavailable and the snapshot is kept.
+                let firmware_needed = savable(gates) || self.firmware_lock.0 && writable(gates);
+                if firmware_needed {
+                    self.reread_firmware(&query, true)?;
+                } else {
+                    self.firmware = None;
+                    self.firmware_unvalidated = false;
                 }
                 self.publish(second)
             }
@@ -389,6 +454,7 @@ impl MemorySession {
         // Contemporaneous identity of the validated firmware pair on this instance.
         let firmware = read_firmware(query)?;
         self.firmware = Some(firmware);
+        self.firmware_unvalidated = !validated(firmware);
         if !validated(firmware) {
             return Err(OperationError::NotAuthorized);
         }
@@ -508,8 +574,26 @@ impl MemorySession {
         }
     }
 
+    /// Loss of communication, a reopened handle or an unreachable headset: the
+    /// reading and its firmware no longer authorize writes. The backup, the
+    /// recovery state, the record failures and the last reading (with its
+    /// revision) are kept, so recovery stays possible after a new reading.
     pub(super) fn invalidate(&mut self) {
         self.fresh = false;
+        self.firmware = None;
+    }
+
+    /// A fresh reading with the validated firmware, as after a confirmed read.
+    #[cfg(test)]
+    pub(super) fn assume_validated_reading(&mut self) {
+        self.fresh = true;
+        self.firmware = Some([VALIDATED_BASE_FIRMWARE, VALIDATED_HEADSET_FIRMWARE]);
+    }
+
+    /// Whether anything from an earlier reading could still authorize a write.
+    #[cfg(test)]
+    pub(super) fn holds_write_authority(&self) -> bool {
+        self.fresh || self.firmware.is_some()
     }
 }
 
@@ -539,6 +623,8 @@ mod save_tests {
         headset: HeadsetState,
         headset_firmware_queries: usize,
         modifying_reports: usize,
+        /// Every request that reached the simulated wire, in order.
+        requests: Vec<Request>,
         /// Makes the recovery directory read-only once SAVE_VALUES arrives.
         lock_records_at_save: bool,
         /// Once the pending record exists: change slot 02, optionally locking the directory.
@@ -560,6 +646,7 @@ mod save_tests {
             headset: HeadsetState::On,
             headset_firmware_queries: 0,
             modifying_reports: 0,
+            requests: Vec::new(),
             lock_records_at_save: false,
             change_after_pending: false,
             lock_after_pending: false,
@@ -577,6 +664,7 @@ mod save_tests {
     }
 
     fn reply(device: &mut Device, dir: &Path, request: Request) -> Result<Reply, OperationError> {
+        device.requests.push(request);
         let by_bank = |values: [u8; 2], bank: Bank| values[usize::from(bank == Bank::Saved)];
         if device.change_after_pending && records(dir) == 1 {
             device.change_after_pending = false;
@@ -955,6 +1043,181 @@ mod save_tests {
         set_mode(&records, 0o700);
         assert_eq!(bench.save(1).unwrap().record_failure, None);
         assert_eq!(bench.device.borrow().saves, 1);
+    }
+
+    #[test]
+    fn the_stable_lock_keeps_volatile_writes_to_the_validated_firmware() {
+        for (headset_minor, accepted) in [(43, true), (44, false)] {
+            let mut device = device();
+            device.firmware[1].1 = headset_minor;
+            let mut bench = Bench::new(device);
+            bench.session.firmware_lock = FirmwareLock(true);
+            bench.gates.eq_save = false;
+            let snapshot = bench.run(MemoryRequest::Read).unwrap();
+            assert_eq!(snapshot.writable, accepted);
+            let result = bench.run(MemoryRequest::Change {
+                revision: snapshot.revision.unwrap(),
+                intent: EqPhysicalIntent::Activate { slot: 2 },
+            });
+            assert_eq!(result.is_ok(), accepted);
+            if !accepted {
+                assert_eq!(result, Err(OperationError::NotAuthorized));
+                assert_eq!(bench.device.borrow().modifying_reports, 0);
+                assert!(bench.read_records().is_empty());
+            }
+        }
+        // Development keeps the earlier rule: firmware only gates SAVE_VALUES.
+        let mut device = device();
+        device.firmware[1].1 = 44;
+        let mut bench = Bench::new(device);
+        bench.session.firmware_lock = FirmwareLock(false);
+        bench.gates.eq_save = false;
+        assert!(bench.run(MemoryRequest::Read).unwrap().writable);
+        assert_eq!(bench.device.borrow().headset_firmware_queries, 0);
+    }
+
+    /// Stable bench with a confirmed activation: one volatile backup on disk.
+    fn stable_bench_with_backup() -> (Bench, EqMemorySnapshot, usize) {
+        let mut bench = Bench::new(device());
+        bench.session.firmware_lock = FirmwareLock(true);
+        bench.gates.eq_save = false;
+        let revision = bench.run(MemoryRequest::Read).unwrap().revision.unwrap();
+        let activated = bench
+            .run(MemoryRequest::Change {
+                revision,
+                intent: EqPhysicalIntent::Activate { slot: 2 },
+            })
+            .unwrap();
+        assert!(activated.recovery.as_ref().unwrap().can_restore);
+        let records = records(bench.dir.path());
+        assert_eq!(records, 1);
+        let sent = bench.device.borrow().modifying_reports;
+        assert_eq!(sent, 1);
+        (bench, activated, sent)
+    }
+
+    fn assert_backup_kept(bench: &Bench, records_before: usize) {
+        let snapshot = bench.session.snapshot(Availability::Available, bench.gates);
+        let recovery = snapshot.recovery.expect("backup preservado");
+        assert!(!recovery.interrupted && !recovery.persistent);
+        assert_eq!(records(bench.dir.path()), records_before);
+    }
+
+    #[test]
+    fn a_lost_link_or_reopened_session_drops_the_firmware_but_keeps_the_backup() {
+        let (mut bench, activated, sent) = stable_bench_with_backup();
+        // Loss of communication or a reopened handle (`ReadSession::connect`).
+        bench.session.invalidate();
+        assert_eq!(bench.session.firmware, None);
+        let refused = bench.run(MemoryRequest::Change {
+            revision: activated.revision.unwrap(),
+            intent: EqPhysicalIntent::Restore,
+        });
+        assert_eq!(refused, Err(OperationError::Stale));
+        assert_eq!(bench.device.borrow().modifying_reports, sent);
+        assert_backup_kept(&bench, 1);
+        // A new reading takes the firmware again and recovery is offered again.
+        let reread = bench.run(MemoryRequest::Read).unwrap();
+        assert!(reread.writable && reread.recovery.unwrap().can_restore);
+        assert_eq!(bench.session.firmware.map(validated), Some(true));
+    }
+
+    #[test]
+    fn another_headset_on_the_same_base_is_refused_before_any_write() {
+        let (mut bench, activated, sent) = stable_bench_with_backup();
+        // Another headset with the same memory replaces the first one on the
+        // same base, between two polls: the reading is still fresh.
+        bench.device.borrow_mut().firmware[1].1 = 44;
+        let refused = bench.run(MemoryRequest::Change {
+            revision: activated.revision.unwrap(),
+            intent: EqPhysicalIntent::Activate { slot: 1 },
+        });
+        assert_eq!(refused, Err(OperationError::NotAuthorized));
+        assert_eq!(bench.device.borrow().modifying_reports, sent);
+        let snapshot = bench.session.snapshot(Availability::Available, bench.gates);
+        assert!(snapshot.firmware_unvalidated && !snapshot.writable);
+        assert_backup_kept(&bench, 1);
+        // The refusal invalidated the reading: nothing goes out until a new one.
+        let stale = bench.run(MemoryRequest::Change {
+            revision: activated.revision.unwrap(),
+            intent: EqPhysicalIntent::Restore,
+        });
+        assert_eq!(stale, Err(OperationError::Stale));
+        let read = bench.run(MemoryRequest::Read).unwrap();
+        assert!(!read.writable && read.firmware_unvalidated);
+        assert!(!read.recovery.unwrap().can_restore);
+        // A request built from that reading is refused by the contemporaneous reread.
+        let refused = bench.run(MemoryRequest::Change {
+            revision: read.revision.unwrap(),
+            intent: EqPhysicalIntent::Restore,
+        });
+        assert_eq!(refused, Err(OperationError::NotAuthorized));
+        assert_eq!(bench.device.borrow().modifying_reports, sent);
+        assert_backup_kept(&bench, 1);
+        // The validated headset comes back: a new reading clears the reason.
+        bench.device.borrow_mut().firmware[1].1 = 43;
+        let read = bench.run(MemoryRequest::Read).unwrap();
+        assert!(read.writable && !read.firmware_unvalidated);
+        assert!(read.recovery.unwrap().can_restore);
+        assert_eq!(bench.device.borrow().modifying_reports, sent);
+    }
+
+    #[test]
+    fn an_unreachable_headset_at_write_time_is_refused_without_a_report() {
+        let (mut bench, activated, sent) = stable_bench_with_backup();
+        bench.device.borrow_mut().headset = HeadsetState::Off;
+        let refused = bench.run(MemoryRequest::Change {
+            revision: activated.revision.unwrap(),
+            intent: EqPhysicalIntent::Restore,
+        });
+        assert_eq!(refused, Err(OperationError::NotAuthorized));
+        assert_eq!(bench.session.firmware, None);
+        let device = bench.device.borrow();
+        assert_eq!(device.modifying_reports, sent);
+        // The headset firmware GET is never sent to an unreachable headset.
+        assert_eq!(device.headset_firmware_queries, 0);
+        drop(device);
+        assert_backup_kept(&bench, 1);
+    }
+
+    #[test]
+    fn reading_and_passive_observation_never_send_a_modifying_report() {
+        // Every write gate open: only the absence of a request keeps the wire quiet.
+        let mut bench = Bench::new(device());
+        bench.session.firmware_lock = FirmwareLock(true);
+        let read = bench.run(MemoryRequest::Read).unwrap();
+        assert!(read.writable && read.savable);
+        // Unchanged slot: the cheap observation path.
+        for _ in 0..3 {
+            bench.run(MemoryRequest::Observe).unwrap();
+        }
+        // Another application changes the slot in use: a full rereading.
+        bench.device.borrow_mut().memory.active_slot = 1;
+        assert_eq!(
+            bench
+                .run(MemoryRequest::Observe)
+                .unwrap()
+                .memory
+                .unwrap()
+                .active_slot,
+            1
+        );
+        // Reopened session (`ReadSession::connect`): a full rereading again.
+        bench.session.invalidate();
+        bench.run(MemoryRequest::Observe).unwrap();
+        // Another headset on the same base, then an unreachable headset.
+        bench.device.borrow_mut().firmware[1].1 = 44;
+        bench.session.invalidate();
+        assert!(!bench.run(MemoryRequest::Observe).unwrap().writable);
+        bench.device.borrow_mut().headset = HeadsetState::Off;
+        bench.session.invalidate();
+        let _ = bench.run(MemoryRequest::Observe);
+        let device = bench.device.borrow();
+        assert!(device.requests.len() > 40, "as leituras chegaram ao fio");
+        assert!(device.requests.iter().all(|request| !request.modifies()));
+        assert_eq!((device.modifying_reports, device.saves), (0, 0));
+        drop(device);
+        assert!(bench.read_records().is_empty());
     }
 
     #[test]
