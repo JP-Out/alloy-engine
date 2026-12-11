@@ -5,7 +5,7 @@ Política permanente de versionamento, empacotamento e distribuição. Ela separ
 Convenções usadas aqui:
 
 - **Verificado no código** descreve o estado da `main` lido no repositório em 10/12/2026, sem ensaio físico.
-- **Decisão** é uma regra adotada por esta política. As decisões D1 a D6 foram tomadas pelo responsável.
+- **Decisão** é uma regra adotada por esta política. As decisões D1 a D7 foram tomadas pelo responsável.
 - **Proposta** é uma solução técnica a confirmar na Etapa 06.6, com teste ou decisão registrada antes de virar regra.
 - **Pendente** exige investigação, autorização ou decisão do responsável.
 
@@ -21,7 +21,7 @@ Convenções usadas aqui:
 | Dados | Perfil próprio, preservado entre atualizações | Perfil próprio e descartável |
 | Simulação de dispositivos | Indisponível | Disponível por `ALLOY_SIMULATION_SCENARIO` e `ALLOY_ASTRO_DEMO` |
 | Prévias calculadas (RGB, curva do EQ) | Permitidas, identificadas como calculadas | Permitidas |
-| Capacidades físicas | Somente as liberadas na release e consentidas pelo usuário | Gates, opt-ins de validação e bancada |
+| Capacidades físicas | Somente as liberadas na release e tecnicamente disponíveis; escritas por ação explícita | Gates, opt-ins de validação e bancada |
 | Atualização | Voluntária, por pacote de uma release | Contínua, a cada alteração do código |
 
 **Decisão.** Os dois canais usam o mesmo código e a mesma `main`. A Stable não tem branch permanente própria: ela é sempre o artefato de uma tag. Correções de uma release publicada entram por PR na `main` e saem em uma nova tag. Uma branch `release/vX.Y` só será criada se uma correção precisar sair sem levar trabalho já integrado depois da tag, e esse motivo deve ser registrado.
@@ -204,7 +204,7 @@ Decisões tomadas na implementação, dentro das regras acima:
 - **Diretórios de saída.** `scripts/tauri.mjs` define `CARGO_TARGET_DIR` em `dev` e `build`: a Stable usa a base (`CARGO_TARGET_DIR` do ambiente ou `target/`) e o Dev usa `<base>/channel-dev`. Uma base dentro de `channel-dev` é recusada. A primeira compilação de cada perfil do Dev refaz as dependências.
 - **Distintivo.** `DEV` em Bai Jamjuree 11/16, negrito, com borda e texto em `--alloy-accent`, depois da marca. Divergência deliberada do Figma, que não tem esse elemento ([DESIGN_SYSTEM.md](DESIGN_SYSTEM.md)).
 - **Segurança física.** A raiz, os legados, o espelho no identifier da Stable e as travas não dependem da identidade. Só o canal gravado nos registros e exibido como dono vem dela.
-- **Dependências para a 06.6.3.** Até lá, os dois canais aceitam as mesmas variáveis. A 06.6.3 precisa condicionar a `channel::current()`: `ALLOY_SIMULATION_SCENARIO` (lido em `main.rs`), `ALLOY_ASTRO_DEMO`, o comando `simulate_eq_memory` e os modos `validation*`, ignorados na Stable com registro no diagnóstico; os opt-ins `ALLOY_ASTRO_*` substituídos na Stable pelo perfil de capacidades e consentimento, mantidos no Dev; e os testes de bancada fora da Stable. A validação visual desta etapa usou simulação no build Stable, o que deixará de valer: validações futuras da Stable usarão inventário passivo ou o Dev. A inscrição de autostart, quando implementada, deve usar o identifier da identidade e não existir no Dev por padrão.
+- **Dependências para a 06.6.3.** Até lá, os dois canais aceitam as mesmas variáveis. A 06.6.3 precisa condicionar a `channel::current()`: `ALLOY_SIMULATION_SCENARIO` (lido em `main.rs`), `ALLOY_ASTRO_DEMO`, o comando `simulate_eq_memory` e os modos `validation*`, ignorados na Stable com registro no diagnóstico; os opt-ins `ALLOY_ASTRO_*` substituídos na Stable pelo perfil de capacidades da release (D7), mantidos no Dev; e os testes de bancada fora da Stable. A validação visual desta etapa usou simulação no build Stable, o que deixará de valer: validações futuras da Stable usarão inventário passivo ou o Dev. A inscrição de autostart, quando implementada, deve usar o identifier da identidade e não existir no Dev por padrão.
 
 ### Stable e Development abertas ao mesmo tempo
 
@@ -227,7 +227,7 @@ Decisões tomadas na implementação, dentro das regras acima:
 - **Simulação de dispositivos:** inventário de demonstração, cenários e fixtures do ASTRO (`ALLOY_SIMULATION_SCENARIO`, `ALLOY_ASTRO_DEMO`), memória simulada do EQ e qualquer resposta que represente um dispositivo ou operação física sem hardware. Existe só no canal Development. A Stable ignora essas variáveis e registra o fato no diagnóstico. No Dev, a simulação não abre transporte físico, não obtém travas e não grava na raiz compartilhada. A memória simulada do EQ continua por processo.
 - **Prévias visuais calculadas:** a prévia RGB universal ([RGB_EFFECT_PREVIEW.md](RGB_EFFECT_PREVIEW.md)) e a curva calculada do EQ. Elas mostram o resultado esperado de uma configuração, não o estado do dispositivo. São permitidas na Stable quando identificadas como prévia ou cálculo, sem sugerir que o hardware já está assim e sem substituir a confirmação por releitura. Não abrem transporte, não obtêm travas e não dependem de opt-in físico.
 
-**Decisão.** As proteções das Etapas 05, 05.1 e 06 ficam inalteradas: opt-in por capacidade, ACL específica, verificação de identidade, firmware e gerações, confirmação por releitura, backup durável antes de escrita, registro `pending`, nenhuma retransmissão automática e quarentena em resposta ambígua. Mudanças de caminho ou de coordenação precisam de regressões que provem a equivalência ([TESTING.md](TESTING.md#aceite-da-release-stable--etapa-066)).
+**Decisão.** As proteções das Etapas 05, 05.1 e 06 ficam inalteradas: opt-in por capacidade no Dev e perfil restrito da release na Stable (D7), ACL específica, verificação de identidade, firmware e gerações, confirmação por releitura, backup durável antes de escrita, registro `pending`, nenhuma retransmissão automática e quarentena em resposta ambígua. Mudanças de caminho ou de coordenação precisam de regressões que provem a equivalência ([TESTING.md](TESTING.md#aceite-da-release-stable--etapa-066)).
 
 ## 4. Capacidades físicas na Stable
 
@@ -235,15 +235,15 @@ Decisões tomadas na implementação, dentro das regras acima:
 
 **Decisão.** A Stable não exige digitar variáveis de ambiente e não habilita todas as operações físicas indiscriminadamente.
 
-**Proposta — perfil de capacidades por release.**
+**Decisão (D7) — perfil de capacidades por release, sem consentimento inicial.**
 
 1. Cada release declara no código a lista das capacidades liberadas para produto, com o gate e a evidência de cada uma ([ASTRO_A50.md](ASTRO_A50.md#etapa-051--matriz-de-evidências)). Nada fora dessa lista pode ser habilitado na Stable.
-2. Cada capacidade liberada começa desligada e é ativada pelo usuário nas Configurações do dispositivo, com texto de consentimento e motivo de indisponibilidade quando faltar ACL, firmware compatível, identidade ou a raiz de segurança. O consentimento fica nas preferências do canal.
-3. A gravação persistente do EQ mantém, além do consentimento, o aceite de riscos a cada operação e todas as condições já exigidas.
+2. Na Stable, as capacidades liberadas ficam disponíveis automaticamente quando atendem aos requisitos técnicos e de segurança. Não há aviso inicial obrigatório, consentimento global ou individual, interruptores de autorização, nem persistência de consentimentos. A leitura e observação normais seguem o ciclo de vida existente; o medidor só captura quando necessário e conforme as regras existentes. Uma ação explícita nos controles autoriza somente a operação correspondente, sem liberar operações fora do perfil. Exibir motivos contextuais de indisponibilidade quando faltar ACL, firmware compatível, identidade, trava ou segurança física. Não solicitar privilégios nem modificar ACL automaticamente.
+3. A gravação persistente do EQ mantém a confirmação e o aceite de riscos residuais a cada operação, além de todas as condições já exigidas. Nenhum aceite genérico substitui essa confirmação.
 4. Na Stable, os modos `validation*`, a leitura `ALLOY_ASTRO_EQ_READ=validation` como gate, as variáveis de bancada e as de simulação de dispositivos (D3) são ignorados ou ficam fora da compilação. As variáveis continuam aceitas no canal Dev.
-5. Revogar o consentimento fecha a capacidade na sessão corrente, sem reaplicar nem desfazer estado físico.
+5. Reavaliar a elegibilidade no backend no momento de executar cada operação. Perda de elegibilidade impede novos envios, invalida solicitações obsoletas e encerra sessões e capturas afetadas com segurança, preservando a confirmação e recuperação de operações já iniciadas. Não reaplicar nem desfazer estado físico automaticamente na abertura, reconexão ou mudança de elegibilidade.
 
-**Alternativa avaliada e não adotada.** Gravar as variáveis no `Exec` do `.desktop` é invisível na interface, vale para todas as capacidades ao mesmo tempo, não registra consentimento e só pode ser revogado editando arquivos.
+**Alternativas avaliadas e não adotadas.** Não gravar variáveis de opt-in no `Exec` do `.desktop`, nem exigir consentimento inicial global ou individual: o usuário não precisa conhecer gates, HID ou PipeWire para operar os controles comuns. Preservar o design atual do Figma, usando avisos contextuais e confirmações específicas já necessárias. D7 substitui a proposta anterior de consentimento por capacidade; não altera os limites técnicos, os gates de desenvolvimento nem as exigências de segurança.
 
 ### Permissões do sistema
 
@@ -367,7 +367,7 @@ Uma release só é considerada apta à instalação quando:
 - os temas claro e escuro foram validados no WebKitGTK real;
 - a persistência foi verificada: preferências e presets sobrevivem à atualização a partir da release anterior (a partir da `v0.1.1`), e o retorno declarado no changelog foi exercitado quando a release altera dados;
 - o isolamento entre Stable e Development foi verificado, com os dois canais abertos (§3);
-- a segurança de acesso ao hardware foi verificada: raiz compartilhada e suas falhas, trava entre processos para HID, PipeWire e medidor, capacidades limitadas ao perfil da release, simulação de dispositivos ausente na Stable, prévias calculadas identificadas e nenhuma reaplicação na abertura;
+- a segurança de acesso ao hardware foi verificada: raiz compartilhada e suas falhas, trava entre processos para HID, PipeWire e medidor, capacidades limitadas ao perfil da release e disponíveis sem consentimento inicial, escritas apenas por ação explícita, confirmação de gravação persistente por operação, simulação de dispositivos ausente na Stable, prévias calculadas identificadas e nenhuma reaplicação na abertura;
 - a documentação, o changelog e as limitações estão atualizados.
 
 **Decisão.** Ensaios físicos anteriores não são repetidos quando a release não altera o transporte, os gates, as condições de firmware ou o caminho de escrita envolvidos. A nota da release cita a evidência vigente. Uma mudança nesses pontos reabre o gate correspondente ([TESTING.md](TESTING.md#gates-por-capacidade-física)).
@@ -403,6 +403,7 @@ Cada release traz, quando aplicável:
 | D4 | Pacote gerado do checkout da tag, sem credenciais privadas | §5 |
 | D5 | Ativação definitiva da regra udev só após o gate específico | §4 |
 | D6 | Stable com perfil limpo, dados anteriores preservados como backup e cópia verificada dos registros de segurança antes da primeira execução física. Nada movido ou excluído agora. `~/.local/share/alloy-stable/` preservado até identificar a origem | §2 |
+| D7 | Stable sem consentimento inicial global ou por capacidade. Perfil de release e requisitos técnicos no backend; escritas comuns por ação explícita, gravação persistente com confirmação e aceite por operação. Dev mantém opt-ins. | §1, §3, §4 |
 
 | ID | Pendência | Encaminhamento |
 | --- | --- | --- |
