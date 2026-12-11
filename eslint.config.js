@@ -13,7 +13,7 @@ export default tseslint.config(
     ...reactHooks.configs.flat.recommended,
   },
   {
-    files: ["vite.config.ts", "tests/**/*.mjs"],
+    files: ["vite.config.ts", "tests/**/*.mjs", "scripts/**/*.mjs"],
     languageOptions: { globals: globals.node },
   },
 );

@@ -830,3 +830,44 @@ Em 10/12/2026: `cargo fmt --check`, `cargo clippy --locked --workspace --all-tar
 Limitações: o painel de memória do EQ não foi capturado nos estados de segurança provocados por injeção, porque esses perfis não tinham ACL; no I6 ele foi exercitado com a trava real. A medição de desempenho é local (ext4, 48 registros), sem `strace` disponível.
 
 O gate da regra udev continua sujeito aos [gates por capacidade física](#gates-por-capacidade-física).
+
+### Canais e isolamento · 06.6.1
+
+Regressões automatizadas, sem hardware. A instância única usa um `dbus-daemon` privado por teste e nunca toca a sessão do usuário.
+
+| Critério | Regressão |
+| --- | --- |
+| Configurações base e Dev resolvem as identidades aprovadas; sobreposição só muda identifier e nome | `channel::configurations_resolve_to_the_approved_identities`, `channel.test.mjs` |
+| Identifier e nome misturados ou desconhecidos impedem a abertura | `channel::mixed_or_unknown_configurations_are_refused` |
+| Identifier, bandeja, item StatusNotifier e nome de instância distintos | `channel::channels_never_share_an_identity_resource` |
+| Segunda execução do mesmo canal revela a primeira com o token de ativação | `instance::a_second_launch_of_the_same_channel_reveals_the_first` |
+| Stable e Dev simultâneos, cada um revelando só a própria janela | `instance::stable_and_development_run_side_by_side` |
+| Nome liberado quando a dona encerra (equivale ao encerramento forçado) | `instance::the_name_returns_when_the_owner_exits` |
+| Dona sem resposta não gera segunda instância | `instance::an_unresponsive_owner_never_yields_a_second_instance` |
+| Corrida de quatro execuções elege exatamente uma | `instance::concurrent_launches_elect_exactly_one_primary` |
+| Identidades da 06.6.1 mantêm raiz, legados, diretório de travas e canal da dona | `safety::channel_identities_keep_the_shared_root_legacy_paths_and_lock_owner` |
+| `tauri dev` abre o Dev; builds Stable e Dev em diretórios de saída distintos; `--config` avulso recusado | `channel.test.mjs` |
+| Distintivo só no Dev; título do documento por canal | `channel.test.mjs` |
+
+#### Validação no Hyprland e no WebKitGTK real
+
+Builds release `npm run build:stable` (`target/release/alloy-engine`) e `npm run build:dev` (`target/channel-dev/release/alloy-engine`), abertos ao mesmo tempo com perfis XDG descartáveis, `ALLOY_SIMULATION_SCENARIO=present` e nenhum opt-in físico. Driver AT-SPI por PID, `hyprctl`, `busctl` e capturas `grim`. Evidências fora do Git, em `alloy-engine-private/desenvolvimento/evidencias-0661-canais/`. Hyprland 0.57.2, WebKitGTK 2.54.3.
+
+| Verificação | Stable | Dev |
+| --- | --- | --- |
+| Classe e `initialClass` no Hyprland (`app_id`) | `com.alloyengine.desktop` | `com.alloyengine.desktop.dev` |
+| Título da janela e do documento | Alloy Engine | Alloy Engine Dev |
+| Nome D-Bus de instância | `com.alloyengine.desktop.Instance` | `com.alloyengine.desktop.dev.Instance` |
+| Item da bandeja e `Title` | `…/tray_icon_tray_app_alloy_engine`, Alloy Engine | `…/tray_icon_tray_app_alloy_engine_dev`, Alloy Engine Dev |
+| Diretório de dados, SQLite e WebKit (`WebKitCache`, `CacheStorage`, `storage`, `hsts-storage.sqlite`) | `$XDG_DATA_HOME/com.alloyengine.desktop/` | `$XDG_DATA_HOME/com.alloyengine.desktop.dev/` |
+
+- **Medição do `app_id`.** Com `app.enableGTKAppId: true`, a classe continuou `alloy-engine` nos dois canais: no GTK 3 o `app_id` do `xdg_toplevel` vem do nome do programa, e o `GtkApplication` só registrou o nome D-Bus do identifier. O nome do programa passou a ser o identifier, e `enableGTKAppId` ficou desligado, porque uma ativação do `GtkApplication` faz o Tauri repetir o `setup`.
+- **Instância única.** Segunda Stable e segundo Dev, com os dois canais abertos, saíram com código 0 em cerca de 40 ms, sem criar nada nos perfis próprios (nenhum banco, WebKit ou diretório). Três Stable disparadas juntas após `kill -9` da anterior: uma janela, duas saídas com código 0. O `kill -9` liberou o nome de imediato.
+- **Bandeja.** Com **Minimizar para a bandeja** em cada canal, os dois itens coexistiram. Fechar o Dev ocultou só o Dev; a Stable seguiu mapeada. Uma nova execução do Dev restaurou a janela e recebeu o foco, e o mesmo valeu para a Stable. Com a janela visível sem foco, a nova execução também moveu o foco (`misc:focus_on_activate = true` nesta sessão).
+- **Isolamento.** No Dev: tema claro, Home em lista, rota do ASTRO, fechamento para a bandeja e o preset **Canal Dev 0661**. A Stable manteve tema do sistema, grade, nenhuma rota e nenhum preset. Reabrir o Dev restaurou tema e rota. Em `XDG_CACHE_HOME` só apareceram caches genéricos do GTK e do Mesa. Renomeação e ordem da Home ficam nas tabelas do mesmo SQLite por canal.
+- **Encerramento.** Encerrar ou matar um canal não alterou o outro.
+- **Distintivo.** `DEV` após a marca, com borda e texto em `--alloy-accent`, nos temas claro e escuro em 1440×900, 1024×768 e 800×600, sem transbordamento nem mudança de layout. A Stable não exibe distintivo. Capturas feitas com o outro canal oculto na bandeja, para evitar sobreposição de janelas flutuantes.
+
+**Segurança física.** A identidade nova só altera o canal gravado nos registros e exibido na mensagem de dispositivo em uso. Raiz, legados, espelho, diretório e nome das travas não dependem dela, e as 142 regressões do shell continuam passando (15 de bancada e sondagem ignoradas), inclusive as da 06.6.2 sem alteração de asserções. O I6 não foi repetido: nenhum caminho de trava, leitura HID, medidor ou importação mudou.
+
+**Limitações.** O foco ao reabrir depende da política do compositor; o token `XDG_ACTIVATION_TOKEN` é repassado quando o lançador o fornece, mas não foi ensaiado com `focus_on_activate` desligado. Sem barramento de sessão, o aplicativo não abre (o GTK e a bandeja também dependem dele). Uma dona travada por mais de 5 s faz a nova execução sair com erro, sem abrir uma segunda instância. Autostart continua não implementado. A geometria da janela ainda não é persistida.

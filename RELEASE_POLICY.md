@@ -36,13 +36,13 @@ Convenções usadas aqui:
 
 | Item | Stable | Development | Situação |
 | --- | --- | --- | --- |
-| `identifier` Tauri | `com.alloyengine.desktop` | `com.alloyengine.desktop.dev` | Decisão D1. O da Stable já é o atual (verificado no código) |
-| `productName` e título da janela | Alloy Engine | Alloy Engine Dev | Proposta |
-| Configuração | `src-tauri/tauri.conf.json` | Sobreposição `src-tauri/tauri.dev.conf.json` aplicada com `--config` pela CLI | Proposta |
-| `app_id` Wayland e classe no Hyprland | Igual ao `identifier`, com `app.enableGTKAppId` | Igual ao `identifier` Dev | Proposta. Hoje `enableGTKAppId` está desligado (verificado no código) e o `app_id` efetivo não foi medido |
-| Arquivo `.desktop` | `com.alloyengine.desktop.desktop` (nome igual ao `app_id`) | Nenhum instalado. Opcional e local | Proposta |
-| ID da bandeja | `alloy-engine` | `alloy-engine-dev` | Stable verificado no código (`TRAY_ID`). Dev é proposta |
-| Instância única | Uma por canal | Uma por canal | Pendente. [ARCHITECTURE.md](ARCHITECTURE.md#ciclo-de-vida-e-observabilidade) exige instância única, mas nenhum mecanismo está integrado |
+| `identifier` Tauri | `com.alloyengine.desktop` | `com.alloyengine.desktop.dev` | Implementado na 06.6.1 (D1) |
+| `productName` e título da janela | Alloy Engine | Alloy Engine Dev | Implementado na 06.6.1 |
+| Configuração | `src-tauri/tauri.conf.json` | Sobreposição `src-tauri/tauri.dev.conf.json` aplicada com `--config` pela CLI | Implementado na 06.6.1. A sobreposição contém só `identifier` e `productName` |
+| `app_id` Wayland e classe no Hyprland | `com.alloyengine.desktop` | `com.alloyengine.desktop.dev` | Medido na 06.6.1. Vem do nome do programa, definido como o identifier; `enableGTKAppId` não muda a classe no GTK 3 e fica desligado |
+| Arquivo `.desktop` | `com.alloyengine.desktop.desktop` (nome igual ao `app_id`) | Nenhum instalado. Opcional e local | Proposta (06.6.6) |
+| ID da bandeja | `alloy-engine` | `alloy-engine-dev` | Implementado na 06.6.1 |
+| Instância única | Uma por canal | Uma por canal | Implementado na 06.6.1: nome D-Bus `<identifier>.Instance` |
 
 O backend deriva o canal da configuração carregada (`identifier`), e não de uma variável de ambiente, para que nome, distintivo, bandeja, simulação e capacidades não possam divergir. O distintivo Dev precisa de referência no Figma ou de registro de divergência, e de validação nos dois temas no WebKitGTK real ([DESIGN_SYSTEM.md](DESIGN_SYSTEM.md)).
 
@@ -62,7 +62,7 @@ O backend deriva o canal da configuração carregada (`identifier`), e não de u
 
 **Decisão.** O Development nunca abre, migra, copia ou sobrescreve automaticamente o perfil da Stable, e vice-versa. Testes que gravam preferências continuam usando um `XDG_DATA_HOME` descartável. Isso não altera a raiz de segurança física (D2).
 
-**Decisão.** Até o canal Dev existir, todo binário gerado localmente, inclusive `./target/release/alloy-engine`, usa o identifier que será da Stable.
+**Decisão (atualizada na 06.6.1).** `npm run tauri dev` abre o canal Dev. `npm run tauri build -- --no-bundle` (ou `npm run build:stable`) gera a configuração Stable em `target/release/alloy-engine`, e `npm run build:dev` gera o Dev em `target/channel-dev/release/alloy-engine`, sem sobrescrever o outro. `cargo build` e `cargo test` usam a configuração base e não definem um canal de uso. A Stable instalada continua vindo só de uma release.
 
 ### Perfis existentes e primeira Stable (D6)
 
@@ -195,6 +195,16 @@ Decisões tomadas na implementação, dentro das regras acima:
 - **Processos sem opt-in físico.** A raiz só é validada e importada quando o processo tem leitura HID, escrita PipeWire ou medidor habilitados. Simulação e testes automatizados nunca resolvem a raiz real.
 - **Bancada.** Os testes de bancada ignorados (`a50_bench`, `write_bench`) não obtêm a trava e seguem a regra dos binários antigos.
 - **Componentes intermediários.** `.local` e `state` precisam ser diretórios reais, sem link, mas suas permissões não são exigidas, para não recusar perfis com `umask 002`. `alloy-engine/` e `hardware/` exigem dono e `0700`.
+
+### Detalhes da implementação (06.6.1)
+
+- **Identidade centralizada.** `src-tauri/src/channel.rs` guarda a tabela única de identifier, nome e ID de bandeja. O par `identifier` e `productName` da configuração compilada precisa coincidir com uma das duas entradas; qualquer outra combinação impede a abertura. Título, bandeja, instância única, registros de segurança e distintivo leem essa identidade. O frontend a recebe pelo comando somente leitura `get_release_channel`.
+- **Instância única.** Antes do `tauri::Builder`, o processo exporta `Activate(token)` em `/com/alloyengine/desktop/Instance` e pede o nome `<identifier>.Instance` sem fila. Se o nome já tiver dona, chama `Activate` com o `XDG_ACTIVATION_TOKEN` ou `DESKTOP_STARTUP_ID` recebido e sai antes de abrir banco, workers ou transporte. A dona mostra, restaura e foca a janela, também a partir da bandeja. O barramento libera o nome em qualquer término. Se a dona sair entre o pedido e a ativação, há nova tentativa; se não responder em 5 s, a nova execução sai com erro. Sem barramento de sessão, o aplicativo não abre.
+- **`enableGTKAppId`.** Não adotado. Não muda o `app_id` no GTK 3, e um `GtkApplication` secundário encaminharia `activate`, que o Tauri transforma em novo `Ready` e nova execução do `setup`.
+- **Diretório de saída do build Dev.** `CARGO_TARGET_DIR=target/channel-dev` só no build Dev. A primeira compilação refaz as dependências nesse diretório.
+- **Distintivo.** `DEV` em Bai Jamjuree 11/16, negrito, com borda e texto em `--alloy-accent`, depois da marca. Divergência deliberada do Figma, que não tem esse elemento ([DESIGN_SYSTEM.md](DESIGN_SYSTEM.md)).
+- **Segurança física.** A raiz, os legados, o espelho no identifier da Stable e as travas não dependem da identidade. Só o canal gravado nos registros e exibido como dono vem dela.
+- **Dependências para a 06.6.3.** Até lá, os dois canais aceitam as mesmas variáveis. A 06.6.3 precisa condicionar a `channel::current()`: `ALLOY_SIMULATION_SCENARIO` (lido em `main.rs`), `ALLOY_ASTRO_DEMO`, o comando `simulate_eq_memory` e os modos `validation*`, ignorados na Stable com registro no diagnóstico; os opt-ins `ALLOY_ASTRO_*` substituídos na Stable pelo perfil de capacidades e consentimento, mantidos no Dev; e os testes de bancada fora da Stable. A validação visual desta etapa usou simulação no build Stable, o que deixará de valer: validações futuras da Stable usarão inventário passivo ou o Dev. A inscrição de autostart, quando implementada, deve usar o identifier da identidade e não existir no Dev por padrão.
 
 ### Stable e Development abertas ao mesmo tempo
 
@@ -396,8 +406,8 @@ Cada release traz, quando aplicável:
 
 | ID | Pendência | Encaminhamento |
 | --- | --- | --- |
-| I1 | `app_id` Wayland efetivo com e sem `enableGTKAppId` e regras do Hyprland | Medição na 06.6.1 |
-| I2 | Mecanismo de instância única por canal | Investigação na 06.6.1 |
+| I1 | `app_id` Wayland efetivo com e sem `enableGTKAppId` e regras do Hyprland | Resolvido na 06.6.1: classe igual ao identifier pelo nome do programa ([TESTING.md](TESTING.md#canais-e-isolamento--0661)) |
+| I2 | Mecanismo de instância única por canal | Resolvido na 06.6.1: nome D-Bus por canal ([detalhes](#detalhes-da-implementação-0661)) |
 | I3 | Lista exata de dependências de execução e biblioteca AppIndicator | `namcap`/`ldd` na 06.6.6 |
 | I4 | XDG Autostart com o pacote instalado na sessão Hyprland | Validação na 06.6.8 |
 | I5 | Ícones derivados da 03B e autorização dos recursos gráficos | Decisão antes da 06.6.6 |

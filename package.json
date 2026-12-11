@@ -12,11 +12,13 @@
     "build": "vite build",
     "typecheck": "tsc --noEmit",
     "test": "node --test --test-isolation=none tests/*.test.mjs",
-    "lint": "eslint src tests vite.config.ts",
-    "format:check": "prettier --check index.html src tests vite.config.ts eslint.config.js package.json tsconfig.json src-tauri/tauri.conf.json src-tauri/capabilities",
+    "lint": "eslint src tests scripts vite.config.ts",
+    "format:check": "prettier --check index.html src tests scripts vite.config.ts eslint.config.js package.json tsconfig.json src-tauri/tauri.conf.json src-tauri/tauri.dev.conf.json src-tauri/capabilities",
     "contracts:generate": "cargo run --quiet --locked -p alloy-core --bin export_contracts -- --write",
     "contracts:check": "cargo run --quiet --locked -p alloy-core --bin export_contracts -- --check",
-    "tauri": "tauri"
+    "tauri": "node scripts/tauri.mjs",
+    "build:stable": "node scripts/tauri.mjs build --no-bundle",
+    "build:dev": "node scripts/tauri.mjs build --channel dev --no-bundle"
   },
   "dependencies": {
     "@fontsource/bai-jamjuree": "5.3.0",

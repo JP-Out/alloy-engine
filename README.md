@@ -28,14 +28,16 @@ Conjunto validado no Arch x86_64 com Hyprland 0.57.2:
 
 Nesta máquina, o navegador nativo foi instalado com o rustup e suas dependências de sistema. O pacote WebKitGTK veio do Arch Linux Archive, com a assinatura verificada e instalação pelo Pacman usando o banco local. Nenhuma atualização geral foi aplicada.
 
-Para gerar e executar o binário local de release no Linux:
+`npm run tauri dev` abre o canal **Alloy Engine Dev** (`com.alloyengine.desktop.dev`), com distintivo `DEV` e perfil próprio. Para o ciclo de desenvolvimento com a configuração Stable, use `npm run tauri dev -- --channel stable`.
 
-```sh
-npm run tauri build -- --no-bundle
-./target/release/alloy-engine
-```
+Para gerar e executar os binários locais de release no Linux:
 
-Esse binário local é de desenvolvimento, mas, até o canal Dev (`com.alloyengine.desktop.dev`) da Etapa 06.6 existir, usa o mesmo identifier da futura Stable (`com.alloyengine.desktop`). A simulação de dispositivos fica restrita ao canal Dev depois da 06.6. A Stable instalada vem somente de uma release versionada. Canais, pacote e versões seguem a [política de release](RELEASE_POLICY.md).
+| Canal | Build | Execução |
+| --- | --- | --- |
+| Stable (`com.alloyengine.desktop`) | `npm run tauri build -- --no-bundle` ou `npm run build:stable` | `./target/release/alloy-engine` |
+| Dev (`com.alloyengine.desktop.dev`) | `npm run build:dev` | `./target/channel-dev/release/alloy-engine` |
+
+Os dois podem ficar abertos ao mesmo tempo, com dados, WebKit, bandeja e classe de janela separados. Cada canal tem uma única instância: abrir de novo traz a janela existente para a frente, inclusive da bandeja. O canal vem só da configuração compilada; não há variável que o altere. A Stable instalada vem somente de uma release versionada. Canais, pacote e versões seguem a [política de release](RELEASE_POLICY.md#identificação-do-canal).
 
 No primeiro `tauri dev`, a CLI 2.13 pode baixar um auxiliar GStreamer para o cache de ferramentas, com validação de hash feita pela própria CLI. A fundação usa a WebView local e mantém o protocolo de arquivos Tauri desativado.
 
@@ -66,7 +68,7 @@ No inventário real, `ALLOY_ASTRO_AUDIO_WRITE=enabled` habilita volumes Game e C
 
 `ALLOY_ASTRO_METER=enabled` disponibiliza **Ativar medição** nos Controles do ASTRO quando o microfone verificado está disponível. O botão inicia captura local de nível e clipping. A captura termina ao desativar, sair da tela, abrir Configurações, perder visibilidade ou foco, silenciar ou perder a fonte. A aplicação não grava nem transmite amostras.
 
-Para iniciar em demonstração, use `ALLOY_SIMULATION_SCENARIO=present npm run tauri dev`. Até a Etapa 06.6, o release aceita a mesma variável. Depois dela, a simulação de dispositivos fica restrita ao canal Dev ([política de release](RELEASE_POLICY.md#stable-e-development-abertas-ao-mesmo-tempo)). Os cenários são `present`, `absent`, `unavailable`, `communication_failure` e `failure`. Valor inválido entra em falha simulada. Nesse modo, os workers udev e PipeWire ficam desligados. Use um perfil XDG descartável para ensaios que gravem preferências. [Validação e gates](TESTING.md#integração-linux--etapa-04)
+Para iniciar em demonstração, use `ALLOY_SIMULATION_SCENARIO=present npm run tauri dev`. Até a 06.6.3, o release Stable aceita a mesma variável. Depois dela, a simulação de dispositivos fica restrita ao canal Dev ([política de release](RELEASE_POLICY.md#stable-e-development-abertas-ao-mesmo-tempo)). Os cenários são `present`, `absent`, `unavailable`, `communication_failure` e `failure`. Valor inválido entra em falha simulada. Nesse modo, os workers udev e PipeWire ficam desligados. Use um perfil XDG descartável para ensaios que gravem preferências. [Validação e gates](TESTING.md#integração-linux--etapa-04)
 
 Alterações nos DTOs do núcleo pedem `npm run contracts:generate` e revisão do TypeScript gerado. O núcleo pode ser testado sem GTK, WebKitGTK ou hardware. Consulte [PROGRESS.md](PROGRESS.md) para continuidade.
 

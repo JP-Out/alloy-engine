@@ -1,11 +1,13 @@
 import { Moon, Settings, Sun } from "lucide-react";
 import type { Ref } from "react";
-import type { Theme } from "../lib/contracts";
+import { showsChannelBadge } from "../lib/channel";
+import type { ReleaseChannel, Theme } from "../lib/contracts";
 import { useText } from "../lib/i18n";
 import mark from "../assets/alloy-03b.svg";
 import { Button } from "./ui/button";
 
 interface HeaderProps {
+  channel: ReleaseChannel | null;
   effectiveTheme: "light" | "dark";
   pending: boolean;
   settingsOpen: boolean;
@@ -15,6 +17,7 @@ interface HeaderProps {
 }
 
 export function Header({
+  channel,
   effectiveTheme,
   pending,
   settingsOpen,
@@ -32,6 +35,14 @@ export function Header({
         <span>
           ALLOY <span className="text-brand-blue">ENGINE</span>
         </span>
+        {showsChannelBadge(channel) && (
+          <abbr
+            className="alloy-channel-badge"
+            title={t("Canal de desenvolvimento")}
+          >
+            DEV
+          </abbr>
+        )}
       </div>
       <div className="flex shrink-0 items-center gap-1">
         <Button

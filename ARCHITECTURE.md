@@ -110,7 +110,7 @@ O Linux usa a política existente de decoração e a bandeja do Tauri. Após con
 
 ## Ciclo de vida e observabilidade
 
-Instância única; restauração de rota somente válida. Encerrar interrompe observadores, impede novas intenções, cancela fila pendente, aguarda bounded shutdown de transação em voo e conclui transações locais; estado físico desconhecido exige releitura na próxima abertura. Bandeja mantém processo apenas se política efetiva e host funcional; recuperar janela se indisponível. Monitorar bateria conforme APP_SETTINGS, não iniciar trabalho visual oculto. Prévia RGB sem IPC por quadro; consultar estado somente por evento/sondagem limitada com backoff, intervalos por adaptador após medição. Não criar loop de polling agressivo comum a todos.
+Instância única por canal (nome D-Bus `<identifier>.Instance`, 06.6.1); restauração de rota somente válida. Encerrar interrompe observadores, impede novas intenções, cancela fila pendente, aguarda bounded shutdown de transação em voo e conclui transações locais; estado físico desconhecido exige releitura na próxima abertura. Bandeja mantém processo apenas se política efetiva e host funcional; recuperar janela se indisponível. Monitorar bateria conforme APP_SETTINGS, não iniciar trabalho visual oculto. Prévia RGB sem IPC por quadro; consultar estado somente por evento/sondagem limitada com backoff, intervalos por adaptador após medição. Não criar loop de polling agressivo comum a todos.
 
 Métricas propostas para bancada: latência de operação/readback, duração p50/p95, taxa de erros, fila máxima, CPU/GPU/memória, wakeups e FPS efetivos. Não afirmar metas numéricas antes de baseline no ambiente alvo. Registrar perfil de execução, build e condições. Ver [TESTING.md](TESTING.md).
 

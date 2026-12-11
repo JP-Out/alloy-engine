@@ -10,6 +10,12 @@ use tauri::State;
 
 use crate::persistence::PreferenceStore;
 
+/// Channel of this build, derived by the backend from the loaded configuration.
+#[tauri::command]
+pub fn get_release_channel() -> alloy_core::safety::ReleaseChannel {
+    crate::channel::current().channel
+}
+
 pub struct Preferences {
     directory: Result<PathBuf, CommandError>,
     store: Mutex<Option<PreferenceStore>>,

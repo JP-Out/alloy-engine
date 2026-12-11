@@ -31,8 +31,8 @@ use rustix::{
 pub(crate) const BLOCKED: &str = "astro-usb-blocked";
 pub(crate) const RECOVERY: &str = "astro-eq-recovery";
 /// Identifier whose legacy `astro-usb-blocked/` old binaries read (D1).
-pub(crate) const STABLE_IDENTIFIER: &str = "com.alloyengine.desktop";
-const DEV_IDENTIFIER: &str = "com.alloyengine.desktop.dev";
+pub(crate) const STABLE_IDENTIFIER: &str = crate::channel::STABLE.identifier;
+const DEV_IDENTIFIER: &str = crate::channel::DEVELOPMENT.identifier;
 /// Backup of the pre-release profile (D6). Read only if it exists.
 const BACKUP_IDENTIFIER: &str = "com.alloyengine.desktop.pre-v0.1.0";
 const MARKER: &str = "import-marker.json";
