@@ -99,6 +99,21 @@ Posicionada depois da integração da Etapa 06 (PR #6) e antes da Etapa 07. Entr
 
 **Conclusão.** A etapa termina quando a `v0.1.0` estiver publicada no GitHub Releases como Stable pessoal, instalada pelo pacman no desktop, coexistindo com o canal Dev, e com os documentos afetados atualizados. A Etapa 07 continua dependendo de autorização própria.
 
+## Etapa 07 · Redragon VATA PRO
+
+Desdobramento aprovado pelo responsável em 2026-12-11. Cada incremento fecha com testes, revisão independente e PR próprio, salvo a agregação indicada. Nenhum toca o hardware antes do gate correspondente. A Stable instalada permanece intocada e o desenvolvimento usa o canal Dev.
+
+| Incremento | Entrega | Hardware |
+| --- | --- | --- |
+| 07.1 · Núcleo e representação | Catálogo dos 19 efeitos (IDs 1 a 18 e 20), contratos Rust/TypeScript, `fieldsFor(mode)` com compatibilidade, domínio, leitura e validação de escrita independentes, tratamento de efeitos e valores desconhecidos e modelo universal ABNT2 Full Size (geometria, legendas, emissão e parâmetros separados) | Nenhum. Sem transporte HID |
+| 07.2 · Interface em demonstração | Iluminação e Configurações conforme o Figma, nos dois temas: prévia estática calculada, toggle, catálogo, brilho, velocidade, direção, seletor HSV/HEX, paleta do Surmount e Customizável com editor indisponível. Simulação restrita ao canal Dev | Nenhum. Sem relatórios HID, ACL ou udev |
+| 07.3 · Identidade e acesso seguro | Fingerprint do descritor, revisão `0105`, correlação por udev e acesso restrito à interface 01. Estudo de isolamento e proposta de regra para aprovação antes de qualquer instalação | Somente metadados, com autorização |
+| 07.4 · Leitura real | Leitura de `03` e `05`, snapshot com geração e revisão, exclusão por trava e observação esparsa. Sem escrita | Leituras autorizadas |
+| 07.5 · Escritas validadas | Efeito, brilho, velocidade e cor do Sólido, um gate por campo, com releitura, registro `pending` durável e restauração | Gates autorizados um a um |
+| 07.6 · Fechamento | Toggle global real, persistência, regra udev no pacote se aprovada, pacote `v0.2.0` e aceite | Conforme gate |
+
+A 07.1 e a 07.2 seguem juntas em um PR (`feat/vata-lighting-ui`). A 07.3 só começa com autorização própria.
+
 ## Sequência das próximas etapas
 
 A numeração corrente substitui, a partir daqui, as fases históricas 5 e 6 da tabela inicial.
