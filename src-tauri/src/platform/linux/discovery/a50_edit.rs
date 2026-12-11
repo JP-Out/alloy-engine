@@ -6,7 +6,8 @@ use alloy_core::astro::{
     transport::{Context, Gates, NativeChange, NativeState},
 };
 
-// The desktop trials and process opt-in authorize these volatile changes.
+// The desktop trials (Gates F, G and H) authorize these volatile changes. The
+// Stable profile grants them; the Development channel needs its opt-in.
 const RELEASED: Gates = Gates {
     sidetone: true,
     noise_gate: true,
@@ -15,7 +16,13 @@ const RELEASED: Gates = Gates {
 };
 
 pub(super) fn process_gates() -> Gates {
-    select_gates(std::env::var("ALLOY_ASTRO_HID_NATIVE").ok().as_deref())
+    select_gates(process_mode())
+}
+
+/// `ALLOY_ASTRO_HID_NATIVE` in Development; `enabled` from the Stable profile.
+fn process_mode() -> Option<&'static str> {
+    let grants = crate::capabilities::process();
+    crate::capabilities::Grants::mode(&grants.native, "enabled")
 }
 
 fn select_gates(mode: Option<&str>) -> Gates {
@@ -49,7 +56,7 @@ pub(crate) struct Edit {
 
 impl Edit {
     pub(crate) fn permits_process_mode(&self) -> bool {
-        self.permits_mode(std::env::var("ALLOY_ASTRO_HID_NATIVE").ok().as_deref())
+        self.permits_mode(process_mode())
     }
 
     fn permits_mode(&self, mode: Option<&str>) -> bool {

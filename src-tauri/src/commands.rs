@@ -47,6 +47,20 @@ impl Preferences {
     }
 }
 
+impl Preferences {
+    /// Records, by name only, the Development variables that a Stable process
+    /// ignored (D7). Never their values. Failures stay silent, like the others.
+    pub fn record_ignored_variables(&self, names: &[&'static str]) {
+        if let Ok(slot) = self.store.lock()
+            && let Some(store) = slot.as_ref()
+        {
+            for name in names {
+                let _ = store.record("warning", "stable_ignored_variable", name);
+            }
+        }
+    }
+}
+
 #[tauri::command]
 pub async fn get_theme_preference(app: tauri::AppHandle) -> Result<ThemePreference, CommandError> {
     with_store(app, |store| store.get_theme()).await

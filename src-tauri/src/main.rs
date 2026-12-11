@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod capabilities;
 mod channel;
 mod commands;
 mod inventory;
@@ -55,6 +56,8 @@ fn main() {
         }
     };
     channel::install(identity);
+    // Physical capabilities: release profile in Stable, opt-ins in Dev (D7).
+    capabilities::install(identity.channel);
     // GTK 3 on Wayland takes the `xdg_toplevel` app_id (the Hyprland class)
     // from the program name, not from `app.enableGTKAppId`. Measured in 06.6.1.
     #[cfg(target_os = "linux")]
@@ -85,16 +88,24 @@ fn main() {
             platform::linux::safety::set_process_channel(identity.channel);
             let preferences = commands::Preferences::new(directory);
             let initial = preferences.initial_settings();
+            preferences.record_ignored_variables(&capabilities::process().ignored);
             app.manage(preferences);
             app.manage(platform::ClosePolicy::new(&initial));
             app.manage(commands::settings::ImportDraft::default());
             app.manage(commands::equalizer::SimulatedMemory::default());
-            let scenario = std::env::var_os("ALLOY_SIMULATION_SCENARIO").map(|raw| {
-                raw.into_string()
-                    .ok()
-                    .and_then(|raw| alloy_core::decode_request(serde_json::Value::String(raw)).ok())
-                    .unwrap_or(alloy_core::SimulationScenario::Failure)
-            });
+            // Device simulation exists only in the Development channel (D3).
+            let scenario = capabilities::process()
+                .simulation
+                .then(|| std::env::var_os("ALLOY_SIMULATION_SCENARIO"))
+                .flatten()
+                .map(|raw| {
+                    raw.into_string()
+                        .ok()
+                        .and_then(|raw| {
+                            alloy_core::decode_request(serde_json::Value::String(raw)).ok()
+                        })
+                        .unwrap_or(alloy_core::SimulationScenario::Failure)
+                });
             app.manage(inventory::Inventory::new(
                 scenario,
                 initial.detect_devices,

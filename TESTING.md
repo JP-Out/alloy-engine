@@ -896,3 +896,42 @@ Validação repetida só no que mudou, com os builds release dos dois canais, pe
 Evidências em `evidencias-0661-canais/` (`r-*`, `revisao/`).
 
 **Limitações.** O foco ao reabrir depende da política do compositor; o token `XDG_ACTIVATION_TOKEN` é repassado quando o lançador o fornece, mas não foi ensaiado com `focus_on_activate` desligado. Sem barramento de sessão ou com o diretório de execução do usuário ausente ou inseguro, o aplicativo não abre. Uma dona sem resposta por 5 s, ou aberta em outra sessão, faz a nova execução sair com erro, sem abrir uma segunda instância. Autostart continua não implementado. A geometria da janela ainda não é persistida.
+
+### Capacidades sem variáveis · 06.6.3
+
+Regressões automatizadas, sem hardware. As 154 regressões do shell e as 59 do núcleo passam (15 de bancada e sondagem ignoradas), sem alterar asserções das Etapas 05.1, 06, 06.6.1 e 06.6.2.
+
+| Critério | Regressão |
+| --- | --- |
+| Stable concede o perfil sem variável, aviso ou consentimento | `capabilities::stable_grants_released_capabilities_without_variables` |
+| Variáveis (inclusive de simulação e valores de desligamento) não ampliam nem reduzem a Stable; só os nomes são registrados | `capabilities::variables_never_change_the_stable_grants` |
+| Dev mantém os opt-ins e modos `validation*`, com as dependências explícitas | `capabilities::development_keeps_the_opt_ins_and_their_dependencies` |
+| Perfil fechado nas dependências; toda escrita exige o firmware validado | `capabilities::the_profile_is_closed_under_its_dependencies` |
+| Só o par `40372.43`/`39964.43` é validado | `capabilities::only_the_evidence_firmware_is_validated` |
+| Nada concedido antes da resolução do canal | `capabilities::nothing_is_granted_before_install` |
+| Balanço Experimental fora da Stable, ganhos e mute dentro | `audio_control::the_stable_profile_keeps_the_experimental_balance_out` |
+| SET nativo recusado no worker com firmware diferente, ausente ou leitura do fone desatualizada | `a50_read::firmware_lock_tests::stable_native_writes_need_the_validated_and_current_firmware` |
+| Escrita volátil do EQ recusada sem o par validado, sem relatório modificador nem backup; Dev inalterado e sem consulta de firmware | `a50_memory::the_stable_lock_keeps_volatile_writes_to_the_validated_firmware` |
+| Gravação persistente: confirmação, aceite, firmware relido, `pending`, quarentena e nenhuma retransmissão | Regressões existentes de `a50_memory::save_tests` e do frontend, sem alteração |
+| Solicitações obsoletas, perda de visibilidade, geração, trava, raiz e quarentena no momento do envio | Regressões existentes das Etapas 05.1, 06 e 06.6.2 (o worker reavalia antes de cada envio) |
+
+Simulação: na Stable, `ALLOY_SIMULATION_SCENARIO` e `ALLOY_ASTRO_DEMO` não são lidos para o inventário, e `simulate_eq_memory` é recusado pelo canal antes de qualquer outra verificação. No Dev, a simulação continua sem resolver a raiz compartilhada e sem obter travas.
+
+#### Validação no WebKitGTK real
+
+Builds release `npm run build:stable` e `npm run build:dev`, perfis XDG descartáveis, driver AT-SPI e `grim`. Evidências em `alloy-engine-private/desenvolvimento/evidencias-0663-capacidades/`. Hyprland, WebKitGTK 2.54.3.
+
+- **Stable, inventário passivo.** A50 e VATA conectados, hidraw `0600` de root sem ACL. Aberta com as nove variáveis do Dev definidas, inclusive opt-ins, `validation*`, demonstração e cenário: o `stderr` e o `diagnostic_log` registraram as nove como ignoradas, só pelo nome, e o inventário continuou real. Em **Controles**: volumes Game e Chat, sensibilidade e mute disponíveis sem opt-in; **Ativar medição** disponível sem iniciar captura; **Balanço Game/Chat** bloqueado com **A operação ainda aguarda validação.**; Retorno de voz e Noise Gate bloqueados com **Sem permissão para acessar o dispositivo.** No **Equalizador**, a memória aparece como não disponível, **Ler memória** fica disponível e **Gravar no headset** desabilitado. Nenhum controle físico foi acionado. Temas claro e escuro em 1440×900, 1024×768 e 800×600, sem sobreposição nem truncamento.
+- **Dev, simulação.** `ALLOY_SIMULATION_SCENARIO=present`: dados de demonstração, distintivo `DEV`, balanço habilitado na demonstração e `XDG_STATE_HOME` vazio. Mesmas resoluções e temas.
+
+#### Revalidação física
+
+A 06.6.3 muda a origem das concessões, não o transporte, os relatórios, os caminhos de escrita, as condições de firmware da gravação nem a coordenação. Continuam válidos os Gates A a I, 1 a 7 e o I6 quanto ao comportamento de cada operação. Fica pendente, por mudar o gate efetivo da Stable, o ensaio integrado **I7 · Stable sem variáveis**, a executar só com autorização própria:
+
+1. **Preparação.** Fone ligado, outros configuradores fechados, base `40372.43` e fone `39964.43` confirmados na Home. Backup dos ajustes nativos e da memória pelo próprio fluxo do Alloy. ACL temporária só para o hidraw da interface 06 da base A50, como nos gates anteriores, com `getfacl` antes e depois.
+2. **Leituras.** Build Stable sem nenhuma variável `ALLOY_*`: firmware, estado e bateria na Home; **Ler memória** com dupla leitura concordante; **Ativar medição** captura e encerra ao sair da tela. Nenhum relatório modificador na abertura, na reconexão ou ao mudar de tela.
+3. **Escritas reversíveis mínimas, opcionais.** Retorno de voz 0 → 1 → 0 e Volume Game 100 → 99 → 100, cada um confirmado por releitura. Nenhuma ativação, edição ou gravação do EQ.
+4. **Recusas.** Balanço sem posição e recusado; com a ACL removida, controles nativos e memória voltam a **Sem permissão** sem reaplicação.
+5. **Restauração e aceite.** ACL removida e comparada com a original; valores originais relidos; nenhum `pending` novo e nenhuma quarentena na raiz. Risco: um ajuste volátil permanece até a restauração por releitura; não há escrita persistente.
+
+**Limitações.** **Ler memória** continua disponível sem ACL: o motivo aparece depois da tentativa, que falha ao abrir o hidraw sem transmitir. O firmware das escritas voláteis do EQ é o lido na sessão de memória da mesma instância USB/HID; a gravação o relê antes de cada `SAVE_VALUES`. Firmware incompatível reutiliza o motivo **A operação ainda aguarda validação.**, sem texto próprio.

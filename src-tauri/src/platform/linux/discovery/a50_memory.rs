@@ -62,6 +62,16 @@ pub(super) fn permits_query(request: Request) -> bool {
     ) || matches!(request, Request::Equalizer(report) if !report.modifies())
 }
 
+/// Whether volatile writes also need the validated firmware pair (Stable, D7).
+/// Taken from the release grants when the session is created.
+pub(super) struct FirmwareLock(pub(super) bool);
+
+impl Default for FirmwareLock {
+    fn default() -> Self {
+        Self(crate::capabilities::process().validated_firmware_writes)
+    }
+}
+
 #[derive(Default)]
 pub(super) struct MemorySession {
     revision: u32,
@@ -74,6 +84,7 @@ pub(super) struct MemorySession {
     /// A durable record failed. `Outcome` blocks every physical write on this
     /// USB/HID instance, since the pending record on disk has no resolution.
     record_failure: Option<EqRecordFailure>,
+    pub(super) firmware_lock: FirmwareLock,
 }
 
 struct Backup {
@@ -133,7 +144,8 @@ impl MemorySession {
         {
             snapshot.memory = Some(memory.clone());
             snapshot.revision = Some(self.revision);
-            snapshot.writable = writable(gates) && !self.outcome_unrecorded();
+            snapshot.writable =
+                writable(gates) && !self.outcome_unrecorded() && self.firmware_permits_writes();
             snapshot.savable =
                 snapshot.writable && savable(gates) && self.firmware.is_some_and(validated);
             snapshot.save_block = self.save_block;
@@ -156,6 +168,12 @@ impl MemorySession {
         }
         snapshot.record_failure = self.record_failure;
         snapshot
+    }
+
+    /// The Stable profile keeps every volatile write to the firmware of the
+    /// evidence, read on this USB/HID instance. SAVE_VALUES rereads it anyway.
+    fn firmware_permits_writes(&self) -> bool {
+        !self.firmware_lock.0 || self.firmware.is_some_and(validated)
     }
 
     fn outcome_unrecorded(&self) -> bool {
@@ -195,6 +213,9 @@ impl MemorySession {
             if !self.fresh {
                 return Err(OperationError::Stale);
             }
+            if !self.firmware_permits_writes() {
+                return Err(OperationError::NotAuthorized);
+            }
             self.record_failure = None;
         }
         self.fresh = false;
@@ -208,7 +229,8 @@ impl MemorySession {
                     return Err(OperationError::Stale);
                 }
                 // Only after a powered memory read, so a sleeping headset never gets a firmware GET.
-                if savable(gates) && self.firmware.is_none() {
+                let firmware_needed = savable(gates) || self.firmware_lock.0 && writable(gates);
+                if firmware_needed && self.firmware.is_none() {
                     match read_firmware(&query) {
                         Ok(firmware) => self.firmware = Some(firmware),
                         // Headset went away after the read: stay unsavable, keep the snapshot.
@@ -955,6 +977,37 @@ mod save_tests {
         set_mode(&records, 0o700);
         assert_eq!(bench.save(1).unwrap().record_failure, None);
         assert_eq!(bench.device.borrow().saves, 1);
+    }
+
+    #[test]
+    fn the_stable_lock_keeps_volatile_writes_to_the_validated_firmware() {
+        for (headset_minor, accepted) in [(43, true), (44, false)] {
+            let mut device = device();
+            device.firmware[1].1 = headset_minor;
+            let mut bench = Bench::new(device);
+            bench.session.firmware_lock = FirmwareLock(true);
+            bench.gates.eq_save = false;
+            let snapshot = bench.run(MemoryRequest::Read).unwrap();
+            assert_eq!(snapshot.writable, accepted);
+            let result = bench.run(MemoryRequest::Change {
+                revision: snapshot.revision.unwrap(),
+                intent: EqPhysicalIntent::Activate { slot: 2 },
+            });
+            assert_eq!(result.is_ok(), accepted);
+            if !accepted {
+                assert_eq!(result, Err(OperationError::NotAuthorized));
+                assert_eq!(bench.device.borrow().modifying_reports, 0);
+                assert!(bench.read_records().is_empty());
+            }
+        }
+        // Development keeps the earlier rule: firmware only gates SAVE_VALUES.
+        let mut device = device();
+        device.firmware[1].1 = 44;
+        let mut bench = Bench::new(device);
+        bench.session.firmware_lock = FirmwareLock(false);
+        bench.gates.eq_save = false;
+        assert!(bench.run(MemoryRequest::Read).unwrap().writable);
+        assert_eq!(bench.device.borrow().headset_firmware_queries, 0);
     }
 
     #[test]

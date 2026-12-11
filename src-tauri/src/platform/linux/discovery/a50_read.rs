@@ -243,13 +243,12 @@ impl Reader {
     ) -> Option<Self> {
         let targets = ReadTargets::default();
         let worker = targets.clone();
+        let grants = crate::capabilities::process();
         let mut gates = a50_edit::process_gates();
-        let eq_write = std::env::var("ALLOY_ASTRO_EQ_WRITE").as_deref() == Ok("enabled");
-        gates.eq_activate_bench = eq_write;
-        gates.eq_volatile_bench = eq_write;
-        // Persistence is a separate process opt-in on top of the volatile gates.
-        gates.eq_save =
-            eq_write && std::env::var("ALLOY_ASTRO_EQ_SAVE").as_deref() == Ok("enabled");
+        gates.eq_activate_bench = grants.eq_write;
+        gates.eq_volatile_bench = grants.eq_write;
+        // Persistence is a separate capability on top of the volatile gates.
+        gates.eq_save = grants.eq_write && grants.eq_save;
         let thread = thread::Builder::new()
             .name("alloy-astro-read".into())
             .spawn(move || run(&worker, &shared, gates, safety))
@@ -265,7 +264,7 @@ impl Reader {
         context: Context,
         request: MemoryRequest,
     ) -> Option<Receiver<MemoryResult>> {
-        if std::env::var("ALLOY_ASTRO_EQ_READ").as_deref() != Ok("validation")
+        if !crate::capabilities::process().eq_read
             || matches!(request, MemoryRequest::Change { .. }) && !a50_memory::writable(self.gates)
             || matches!(
                 request,
@@ -940,6 +939,26 @@ fn release_idle(
     }
 }
 
+/// The Stable profile keeps native writes to the firmware of Gates F to H: the
+/// base read on this USB/HID instance and a headset firmware read since it last
+/// became reachable.
+fn native_firmware_permits(locked: bool, telemetry: &Telemetry) -> bool {
+    !locked
+        || telemetry
+            .headset_firmware
+            .as_ref()
+            .filter(|headset| headset.freshness == alloy_core::ValueFreshness::Current)
+            .is_some_and(|headset| {
+                crate::capabilities::validated_firmware(
+                    telemetry
+                        .base_firmware
+                        .as_ref()
+                        .map(|base| base.version.as_str()),
+                    Some(headset.version.as_str()),
+                )
+            })
+}
+
 /// What a session needs to authorize, publish and lock.
 #[derive(Clone, Copy)]
 struct Link<'a> {
@@ -959,7 +978,13 @@ fn apply_edit(
     let Link {
         control, shared, ..
     } = link;
-    if usb_quarantined(retired_usb, &target.usb_token) || !gates.permits_change(job.edit.change) {
+    if usb_quarantined(retired_usb, &target.usb_token)
+        || !gates.permits_change(job.edit.change)
+        || !native_firmware_permits(
+            crate::capabilities::process().validated_firmware_writes,
+            &session.telemetry,
+        )
+    {
         return AstroOutcome::Rejected;
     }
     {
@@ -1811,5 +1836,42 @@ mod view_tests {
         // Identity and connection checks still apply to the readback.
         control.clear();
         assert!(!control.authorizes(&target, Some(READ)));
+    }
+}
+
+#[cfg(test)]
+mod firmware_lock_tests {
+    use alloy_core::{ValueFreshness, astro::FirmwareReading};
+
+    use super::{Telemetry, native_firmware_permits};
+
+    fn reading(version: &str, freshness: ValueFreshness) -> Option<FirmwareReading> {
+        Some(FirmwareReading {
+            version: version.into(),
+            freshness,
+        })
+    }
+
+    #[test]
+    fn stable_native_writes_need_the_validated_and_current_firmware() {
+        use ValueFreshness::{Current, Stale};
+        let telemetry = |base, headset| Telemetry {
+            base_firmware: base,
+            headset_firmware: headset,
+            ..Telemetry::default()
+        };
+        let validated = telemetry(reading("40372.43", Stale), reading("39964.43", Current));
+        assert!(native_firmware_permits(true, &validated));
+        for refused in [
+            telemetry(reading("40372.43", Current), reading("39964.44", Current)),
+            telemetry(reading("40372.42", Current), reading("39964.43", Current)),
+            telemetry(reading("40372.43", Current), reading("39964.43", Stale)),
+            telemetry(None, reading("39964.43", Current)),
+            telemetry(reading("40372.43", Current), None),
+        ] {
+            assert!(!native_firmware_permits(true, &refused));
+            // Development keeps the opt-in rule without a firmware condition.
+            assert!(native_firmware_permits(false, &refused));
+        }
     }
 }

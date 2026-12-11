@@ -840,14 +840,25 @@ impl Published {
             let mut snapshot = physical_snapshot(device, &self.audio, self.hid_reading(device));
             #[cfg(target_os = "linux")]
             {
-                snapshot.sidetone_access.can_write = self.native_gates.sidetone
+                // Stable: native writes only on the firmware of their evidence (D7).
+                // The worker checks it again when the write runs.
+                let firmware = !crate::capabilities::process().validated_firmware_writes
+                    || crate::capabilities::validated_firmware(
+                        snapshot.base_firmware.as_ref().map(|f| f.version.as_str()),
+                        snapshot
+                            .headset_firmware
+                            .as_ref()
+                            .map(|f| f.version.as_str()),
+                    );
+                let native = |gate: bool| gate && firmware;
+                snapshot.sidetone_access.can_write = native(self.native_gates.sidetone)
                     && snapshot.sidetone_access.availability == alloy_core::Availability::Available
                     && snapshot.sidetone.is_some();
-                snapshot.noise_gate_access.can_write = self.native_gates.noise_gate
+                snapshot.noise_gate_access.can_write = native(self.native_gates.noise_gate)
                     && snapshot.noise_gate_access.availability
                         == alloy_core::Availability::Available
                     && snapshot.noise_gate.is_some();
-                snapshot.alerts_access.can_write = self.native_gates.alerts
+                snapshot.alerts_access.can_write = native(self.native_gates.alerts)
                     && snapshot.alerts_access.availability == alloy_core::Availability::Available
                     && snapshot.alerts.is_some();
             }
@@ -861,6 +872,13 @@ impl Published {
                 });
                 route.access.can_write = writable && self.audio_gates.can_write_route(route);
                 route.mute_access.can_write = writable && self.audio_gates.can_mute(route);
+            }
+            // A balance outside the release (Experimental in Stable) has no
+            // position to show or move; the page explains the limitation.
+            #[cfg(target_os = "linux")]
+            if self.audio_gates == AudioGates::STABLE && snapshot.source == InventorySource::System
+            {
+                snapshot.balance = None;
             }
             #[cfg(target_os = "linux")]
             if let Some(balance) = self.balance_for(&snapshot.id, snapshot.generation) {

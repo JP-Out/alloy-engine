@@ -206,6 +206,27 @@ Decisões tomadas na implementação, dentro das regras acima:
 - **Segurança física.** A raiz, os legados, o espelho no identifier da Stable e as travas não dependem da identidade. Só o canal gravado nos registros e exibido como dono vem dela.
 - **Dependências para a 06.6.3.** Até lá, os dois canais aceitam as mesmas variáveis. A 06.6.3 precisa condicionar a `channel::current()`: `ALLOY_SIMULATION_SCENARIO` (lido em `main.rs`), `ALLOY_ASTRO_DEMO`, o comando `simulate_eq_memory` e os modos `validation*`, ignorados na Stable com registro no diagnóstico; os opt-ins `ALLOY_ASTRO_*` substituídos na Stable pelo perfil de capacidades da release (D7), mantidos no Dev; e os testes de bancada fora da Stable. A validação visual desta etapa usou simulação no build Stable, o que deixará de valer: validações futuras da Stable usarão inventário passivo ou o Dev. A inscrição de autostart, quando implementada, deve usar o identifier da identidade e não existir no Dev por padrão.
 
+### Detalhes da implementação (06.6.3)
+
+- **Perfil tipado.** `src-tauri/src/capabilities.rs` declara `STABLE_PROFILE`: para cada capacidade, modelo (`AstroA50Gen4PcXbox`), escopo de firmware, dependências e evidência. `Grants::resolve` deriva as concessões do processo a partir de `channel::current()` uma única vez, antes do Tauri. Sem `install` (testes), nada é concedido.
+- **Matriz liberada na Stable.**
+
+| Capacidade | Depende de | Firmware | Evidência |
+| --- | --- | --- | --- |
+| Leitura HID (firmware, estado, bateria) | — | Qualquer | Gates A e B |
+| Controles nativos (Sidetone, Noise Gate, alertas) | Leitura HID | Base `40372.43` e fone `39964.43` | Gates F, G e H |
+| Escritas PipeWire (ganhos Game, Chat e microfone, mute) | — | Não se aplica | Gates C e D |
+| Medidor do microfone | — | Não se aplica | Gate I |
+| Leitura da memória do EQ | Leitura HID | Qualquer | Gates 1 e 2 |
+| Escrita volátil do EQ (ativação, bandas, nome, restauração) | Leitura da memória | Base `40372.43` e fone `39964.43` | Gates 3 a 5 |
+| Gravação persistente (`SAVE_VALUES`) | Escrita volátil | Base `40372.43` e fone `39964.43` | Gates 6A a 6C e 7 |
+
+- **Fora da Stable.** O balanço Game/Chat (Gate E, Experimental) fica fora do perfil: o backend recusa a intenção, não publica posição e a página mostra **A operação ainda aguarda validação.** Também ficam só no Dev os modos `validation*` (`ALLOY_ASTRO_HID_NATIVE`, `ALLOY_ASTRO_AUDIO_WRITE`, `ALLOY_ASTRO_METER`), a leitura `ALLOY_ASTRO_EQ_READ=validation` como gate, `ALLOY_ASTRO_DEMO`, `ALLOY_SIMULATION_SCENARIO`, o comando `simulate_eq_memory` e a memória simulada. Os testes de bancada (`a50_bench`, `write_bench`) só existem em binários de teste.
+- **Firmware.** Na Stable, controles nativos e escritas voláteis do EQ exigem o par validado, além da gravação. O worker HID confere o firmware da telemetria da mesma instância (fone com leitura atual) imediatamente antes do SET nativo; a memória lê o firmware depois da dupla leitura e recusa qualquer mudança sem o par validado, sem registro de backup nem relatório modificador. O Dev mantém a regra anterior (firmware só na gravação).
+- **Caminhos de autorização.** As concessões substituem as leituras de variáveis nos mesmos pontos: `discovery.rs` (leitor HID), `a50_read.rs` (gates do EQ e `eq_memory`), `a50_edit.rs` (gates nativos e `permits_process_mode`), `audio_control.rs` (`AudioGates::for_process`, `STABLE` sem balanço), `meter.rs` (modo do medidor), `commands/inventory.rs` (diagnóstico do Gate I) e `main.rs` (cenário de simulação). Os `Gates` continuam impostos pelo transporte a cada relatório, e a fila revalida no worker, no momento do envio, revisão, gerações, visibilidade, quarentena, trava, raiz compartilhada e firmware. A interface só reflete `canWrite`.
+- **Diagnóstico.** Variáveis do Dev presentes na Stable são registradas por nome, nunca pelo valor, no `stderr` e no `diagnostic_log` (`stable_ignored_variable`), incluído na exportação de diagnóstico.
+- **Equivalência.** Nenhum transporte, protocolo, caminho de escrita, backup, registro `pending`, quarentena, trava ou confirmação mudou. A Stable passa a resolver a raiz compartilhada sempre que abre com inventário real, porque as leituras e escritas do perfil a exigem.
+
 ### Stable e Development abertas ao mesmo tempo
 
 | Aspecto | Comportamento |
@@ -231,7 +252,7 @@ Decisões tomadas na implementação, dentro das regras acima:
 
 ## 4. Capacidades físicas na Stable
 
-**Verificado no código.** Hoje cada capacidade depende de uma variável lida no início do processo: `ALLOY_ASTRO_HID_READ=read-only`, `ALLOY_ASTRO_HID_NATIVE=enabled`, `ALLOY_ASTRO_AUDIO_WRITE=enabled`, `ALLOY_ASTRO_METER=enabled`, `ALLOY_ASTRO_EQ_READ=validation`, `ALLOY_ASTRO_EQ_WRITE=enabled` e `ALLOY_ASTRO_EQ_SAVE=enabled`. Também existem modos `validation*` e variáveis de bancada usadas apenas em binários de teste. A combinação de firmware exigida pela gravação persistente está no código.
+**Verificado no código.** Até a 06.6.2, cada capacidade dependia de uma variável lida no início do processo: `ALLOY_ASTRO_HID_READ=read-only`, `ALLOY_ASTRO_HID_NATIVE=enabled`, `ALLOY_ASTRO_AUDIO_WRITE=enabled`, `ALLOY_ASTRO_METER=enabled`, `ALLOY_ASTRO_EQ_READ=validation`, `ALLOY_ASTRO_EQ_WRITE=enabled` e `ALLOY_ASTRO_EQ_SAVE=enabled`. Também existem modos `validation*` e variáveis de bancada usadas apenas em binários de teste. A combinação de firmware exigida pela gravação persistente está no código. Desde a 06.6.3, essas variáveis valem só no Dev; a Stable usa o perfil tipado ([detalhes](#detalhes-da-implementação-0663)).
 
 **Decisão.** A Stable não exige digitar variáveis de ambiente e não habilita todas as operações físicas indiscriminadamente.
 

@@ -104,7 +104,8 @@ impl Control {
             mode: if cfg!(test) {
                 Mode::Disabled
             } else {
-                Mode::select(std::env::var("ALLOY_ASTRO_METER").ok().as_deref())
+                let grants = crate::capabilities::process();
+                Mode::select(crate::capabilities::Grants::mode(&grants.meter, "enabled"))
             },
             state: Mutex::new(Signal::default()),
             wake,

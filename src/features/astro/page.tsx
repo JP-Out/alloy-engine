@@ -271,9 +271,14 @@ function AstroControls({
           value={snapshot?.balance ?? null}
           allowed={balanceAllowed}
           availability={
-            game?.referencePercent != null &&
-            chat?.referencePercent != null &&
-            !balanceAllowed
+            (game?.referencePercent != null &&
+              chat?.referencePercent != null &&
+              !balanceAllowed) ||
+            // Writable routes without a balance: the release keeps it out.
+            (snapshot?.source === "system" &&
+              game?.access.canWrite &&
+              chat?.access.canWrite &&
+              snapshot.balance === null)
               ? "not_implemented"
               : audio
           }
