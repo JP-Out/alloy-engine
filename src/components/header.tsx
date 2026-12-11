@@ -1,13 +1,13 @@
 import { Moon, Settings, Sun } from "lucide-react";
 import type { Ref } from "react";
-import { showsChannelBadge } from "../lib/channel";
-import type { ReleaseChannel, Theme } from "../lib/contracts";
+import { channelBadge, type ChannelState } from "../lib/channel";
+import type { Theme } from "../lib/contracts";
 import { useText } from "../lib/i18n";
 import mark from "../assets/alloy-03b.svg";
 import { Button } from "./ui/button";
 
 interface HeaderProps {
-  channel: ReleaseChannel | null;
+  channel: ChannelState;
   effectiveTheme: "light" | "dark";
   pending: boolean;
   settingsOpen: boolean;
@@ -27,6 +27,7 @@ export function Header({
 }: HeaderProps) {
   const t = useText();
   const dark = effectiveTheme === "dark";
+  const badge = channelBadge(channel);
   const toggleLabel = t(dark ? "Ativar tema claro" : "Ativar tema escuro");
   return (
     <header className="alloy-header flex h-[60px] shrink-0 items-center justify-between gap-4 border-b border-outline bg-background px-6">
@@ -35,12 +36,14 @@ export function Header({
         <span>
           ALLOY <span className="text-brand-blue">ENGINE</span>
         </span>
-        {showsChannelBadge(channel) && (
+        {badge && (
           <abbr
             className="alloy-channel-badge"
-            title={t("Canal de desenvolvimento")}
+            data-tone={badge.tone}
+            title={t(badge.title)}
+            aria-label={t(badge.title)}
           >
-            DEV
+            {badge.text}
           </abbr>
         )}
       </div>

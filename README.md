@@ -37,7 +37,9 @@ Para gerar e executar os binários locais de release no Linux:
 | Stable (`com.alloyengine.desktop`) | `npm run tauri build -- --no-bundle` ou `npm run build:stable` | `./target/release/alloy-engine` |
 | Dev (`com.alloyengine.desktop.dev`) | `npm run build:dev` | `./target/channel-dev/release/alloy-engine` |
 
-Os dois podem ficar abertos ao mesmo tempo, com dados, WebKit, bandeja e classe de janela separados. Cada canal tem uma única instância: abrir de novo traz a janela existente para a frente, inclusive da bandeja. O canal vem só da configuração compilada; não há variável que o altere. A Stable instalada vem somente de uma release versionada. Canais, pacote e versões seguem a [política de release](RELEASE_POLICY.md#identificação-do-canal).
+`npm run tauri dev` compila o Dev em `target/channel-dev/debug/`. Com `CARGO_TARGET_DIR` definido, a Stable usa esse diretório e o Dev, `<CARGO_TARGET_DIR>/channel-dev`.
+
+Os dois podem ficar abertos ao mesmo tempo, com dados, WebKit, bandeja e classe de janela separados. Cada canal tem uma única instância por usuário: abrir de novo traz a janela existente para a frente, inclusive da bandeja. O canal vem só da configuração compilada; não há variável que o altere. A Stable instalada vem somente de uma release versionada. Canais, pacote e versões seguem a [política de release](RELEASE_POLICY.md#identificação-do-canal).
 
 No primeiro `tauri dev`, a CLI 2.13 pode baixar um auxiliar GStreamer para o cache de ferramentas, com validação de hash feita pela própria CLI. A fundação usa a WebView local e mantém o protocolo de arquivos Tauri desativado.
 

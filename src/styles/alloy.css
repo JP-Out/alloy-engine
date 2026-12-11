@@ -84,6 +84,12 @@ html {
   text-decoration: none;
 }
 
+/* Canal ainda não confirmado pelo backend: neutro, nunca a marca da Stable. */
+.alloy-channel-badge[data-tone="unknown"] {
+  border-color: var(--alloy-muted);
+  color: var(--alloy-muted);
+}
+
 .alloy-button[aria-pressed="true"],
 .alloy-button[aria-current="page"],
 .alloy-button[data-state="open"] {

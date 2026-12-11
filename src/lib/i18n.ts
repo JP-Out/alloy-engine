@@ -104,6 +104,7 @@ const english = {
   "O diretório de execução do usuário para as travas de dispositivo está ausente ou inseguro.":
     "The user runtime directory for device locks is missing or unsafe.",
   "Canal de desenvolvimento": "Development channel",
+  "Canal não identificado": "Unidentified channel",
   "Em uso pelo Alloy Engine.": "In use by Alloy Engine.",
   "Em uso pelo Alloy Engine Dev.": "In use by Alloy Engine Dev.",
   "Em uso por outra instância do Alloy Engine.":

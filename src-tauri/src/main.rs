@@ -13,6 +13,11 @@ use tauri::Manager;
 #[cfg(target_os = "linux")]
 static APP: std::sync::OnceLock<tauri::AppHandle> = std::sync::OnceLock::new();
 
+/// Activations received before the main window is shown wait here.
+#[cfg(target_os = "linux")]
+static ACTIVATIONS: platform::linux::instance::ActivationGate =
+    platform::linux::instance::ActivationGate::new();
+
 /// Claims the single instance of the channel before anything else starts. A
 /// second launch reveals the running window and exits without opening the
 /// database, workers or physical transport.
@@ -22,7 +27,9 @@ fn claim_instance(
 ) -> Option<platform::linux::instance::Primary> {
     use platform::linux::instance::{Outcome, acquire};
     match acquire(identity, |token| {
-        if let Some(app) = APP.get() {
+        if let Some(token) = ACTIVATIONS.request(token)
+            && let Some(app) = APP.get()
+        {
             platform::linux::reveal_main_window(app, &token);
         }
     }) {
@@ -61,6 +68,11 @@ fn main() {
     };
 
     tauri::Builder::default()
+        .plugin(
+            tauri::plugin::Builder::<tauri::Wry, ()>::new("alloy-channel")
+                .js_init_script(identity.init_script())
+                .build(),
+        )
         .setup(move |app| {
             #[cfg(target_os = "linux")]
             let _ = APP.set(app.handle().clone());
@@ -95,6 +107,10 @@ fn main() {
             window.set_title(identity.name)?;
             platform::prepare_window(&window, &initial);
             window.show()?;
+            #[cfg(target_os = "linux")]
+            if let Some(token) = ACTIVATIONS.open() {
+                platform::linux::reveal_main_window(app.handle(), &token);
+            }
             Ok(())
         })
         .on_window_event(|window, event| {

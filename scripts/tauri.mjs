@@ -1,15 +1,27 @@
 // Seleciona o canal dos comandos da CLI do Tauri (06.6.1).
 //
 // `tauri dev` abre o canal Development por padrão; `tauri build` gera a Stable.
-// `--channel dev|stable` escolhe explicitamente. O build Dev usa outro
-// diretório de saída para nunca sobrescrever `target/release/alloy-engine`.
+// `--channel dev|stable` escolhe explicitamente. Cada canal tem seu diretório
+// de saída, em execuções e builds: a Stable usa a base (`CARGO_TARGET_DIR` ou
+// `target/`) e o Dev usa `<base>/channel-dev`. Assim nenhum binário de um canal
+// sobrescreve o do outro.
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+export const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+const root = ROOT;
 export const DEV_CONFIG = "src-tauri/tauri.dev.conf.json";
-export const DEV_TARGET = path.join(root, "target", "channel-dev");
+const DEV_SUBDIR = "channel-dev";
+export const DEV_TARGET = path.join(root, "target", DEV_SUBDIR);
+
+/** Output directory of each channel, from the environment base if any. */
+export function targetDirs(env = {}) {
+  const base = env.CARGO_TARGET_DIR
+    ? path.resolve(root, env.CARGO_TARGET_DIR)
+    : path.join(root, "target");
+  return { stable: base, dev: path.join(base, DEV_SUBDIR) };
+}
 const CHANNEL_COMMANDS = new Set(["dev", "build"]);
 
 export function plan(argv, env = {}) {
@@ -33,9 +45,14 @@ export function plan(argv, env = {}) {
     throw new Error("use --channel em vez de --config");
   }
   const nextEnv = { ...env };
-  if (channel === "dev" && CHANNEL_COMMANDS.has(command)) {
-    args.splice(1, 0, "--config", DEV_CONFIG);
-    if (command === "build") nextEnv.CARGO_TARGET_DIR = DEV_TARGET;
+  if (CHANNEL_COMMANDS.has(command)) {
+    const dirs = targetDirs(env);
+    // A base already inside a Dev directory would put Stable over Dev.
+    if (dirs.stable.split(path.sep).includes(DEV_SUBDIR)) {
+      throw new Error(`CARGO_TARGET_DIR não pode apontar para ${DEV_SUBDIR}`);
+    }
+    nextEnv.CARGO_TARGET_DIR = channel === "dev" ? dirs.dev : dirs.stable;
+    if (channel === "dev") args.splice(1, 0, "--config", DEV_CONFIG);
   }
   return { args, env: nextEnv, channel };
 }

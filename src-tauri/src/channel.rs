@@ -65,6 +65,16 @@ impl ChannelIdentity {
             .ok_or(UnknownChannel)
     }
 
+    /// Script run in the main frame before the frontend loads. It gives the
+    /// page the channel synchronously, so it never has to guess; the value is
+    /// read-only and comes from this identity, not from the page.
+    pub fn init_script(self) -> String {
+        format!(
+            "Object.defineProperty(window,\"__ALLOY_RELEASE_CHANNEL__\",{{value:\"{}\",writable:false,configurable:false}});",
+            self.channel.as_str()
+        )
+    }
+
     /// Well-known D-Bus name held by the running instance of this channel.
     pub fn instance_bus_name(self) -> String {
         format!("{}.Instance", self.identifier)
@@ -153,6 +163,11 @@ mod tests {
             DEVELOPMENT.tray_item_name(),
             "tray_icon_tray_app_alloy_engine_dev"
         );
+        assert_eq!(
+            DEVELOPMENT.init_script(),
+            "Object.defineProperty(window,\"__ALLOY_RELEASE_CHANNEL__\",{value:\"development\",writable:false,configurable:false});"
+        );
+        assert!(STABLE.init_script().contains("value:\"stable\""));
         assert_eq!(STABLE.channel, ReleaseChannel::Stable);
         assert_eq!(DEVELOPMENT.channel, ReleaseChannel::Development);
     }

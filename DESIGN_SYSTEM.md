@@ -18,7 +18,7 @@
 
 A fundação implementa o cabeçalho de 60 px com a matriz original 03B exportada do Figma (referência interna). O SVG é usado localmente em dimensões de 24 × 24 px e dá origem ao PNG do ícone nativo. Bai Jamjuree vem do pacote Fontsource e é servido com a aplicação. Os botões do cabeçalho usam as dimensões e o espaçamento do frame de referência. A fundação usa controles do compositor ou do sistema conforme a sessão e o grupo do Alloy contém Tema e Configurações.
 
-**Distintivo do canal Dev (06.6.1).** Só o canal Development mostra `DEV` depois da marca ALLOY ENGINE, em Bai Jamjuree 11/16 negrito com espaçamento de 0,08 em, borda de 1 px e texto em `--alloy-accent`, raio de 4 px. O nome acessível é **Canal de desenvolvimento**. A Stable mantém o cabeçalho sem alteração. Divergência deliberada: o Figma não tem esse elemento, e ele não altera a marca 03B, a geometria do cabeçalho nem o grupo de ações. Validado nos dois temas em 1440 × 900, 1024 × 768 e 800 × 600 no WebKitGTK real.
+**Distintivo do canal Dev (06.6.1).** Só o canal Development mostra `DEV` depois da marca ALLOY ENGINE, em Bai Jamjuree 11/16 negrito com espaçamento de 0,08 em, borda de 1 px e texto em `--alloy-accent`, raio de 4 px. O nome acessível é **Canal de desenvolvimento**. Se o canal ainda não foi confirmado ou não pôde ser lido, aparece `?` com borda e texto em `--alloy-muted` e nome **Canal não identificado**, nunca a apresentação da Stable. A Stable mantém o cabeçalho sem alteração. Divergência deliberada: o Figma não tem esse elemento, e ele não altera a marca 03B, a geometria do cabeçalho nem o grupo de ações. Validado nos dois temas em 1440 × 900, 1024 × 768 e 800 × 600 no WebKitGTK real.
 
 ## Estados interativos
 

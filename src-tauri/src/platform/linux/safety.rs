@@ -960,21 +960,7 @@ impl HardwareSafety {
     fn lock(&self, layout: &Layout, stem: &str) -> Result<Held, Refusal> {
         let failed = |reason| Refusal::Unavailable(PhysicalSafety::Failed { reason });
         let directory = open_runtime(&layout.runtime, layout.uid).map_err(failed)?;
-        // O_CREAT without O_TRUNC or O_EXCL: an existing lock file keeps its inode.
-        let fd = openat(
-            &directory,
-            format!("{stem}.lock"),
-            OFlags::RDWR | OFlags::CREATE | OFlags::NOFOLLOW | OFlags::CLOEXEC,
-            Mode::from_raw_mode(0o600),
-        )
-        .map_err(|_| failed(SafetyFailure::RuntimeDirectory))?;
-        let stat = fstat(&fd).map_err(|_| failed(SafetyFailure::RuntimeDirectory))?;
-        if FileType::from_raw_mode(stat.st_mode) != FileType::RegularFile
-            || stat.st_uid != layout.uid
-        {
-            return Err(failed(SafetyFailure::RuntimeDirectory));
-        }
-        let file = File::from(fd);
+        let file = open_lock_file(&directory, stem, layout.uid).map_err(failed)?;
         let mut attempts = 0;
         loop {
             match flock(&file, FlockOperation::NonBlockingLockExclusive) {
@@ -1007,6 +993,48 @@ impl HardwareSafety {
             eprintln!("Dono da trava do dispositivo não registrado: {error}");
         }
         Ok(Held { _file: file })
+    }
+}
+
+/// Opens `<stem>.lock` in a validated directory. O_CREAT without O_TRUNC or
+/// O_EXCL: an existing lock file keeps its inode, and it is never removed.
+fn open_lock_file(directory: &RecordDir, stem: &str, uid: u32) -> Result<File, SafetyFailure> {
+    let fd = openat(
+        directory,
+        format!("{stem}.lock"),
+        OFlags::RDWR | OFlags::CREATE | OFlags::NOFOLLOW | OFlags::CLOEXEC,
+        Mode::from_raw_mode(0o600),
+    )
+    .map_err(|_| SafetyFailure::RuntimeDirectory)?;
+    let stat = fstat(&fd).map_err(|_| SafetyFailure::RuntimeDirectory)?;
+    if FileType::from_raw_mode(stat.st_mode) != FileType::RegularFile || stat.st_uid != uid {
+        return Err(SafetyFailure::RuntimeDirectory);
+    }
+    Ok(File::from(fd))
+}
+
+/// Single instance of a release channel for this user (06.6.1):
+/// `/run/user/<uid>/alloy-engine/instance-<identifier>.lock`. Like the device
+/// locks, the path comes from the real UID, not from `XDG_RUNTIME_DIR` or the
+/// session bus, so instances on different buses or profiles still exclude each
+/// other. `Ok(None)` means another process of the channel holds it. The file
+/// is kept open for the life of the process and never removed.
+pub(crate) fn instance_lock(identifier: &str) -> Result<Option<File>, SafetyFailure> {
+    let uid = real_uid()?;
+    instance_lock_in(Path::new(&format!("/run/user/{uid}")), uid, identifier)
+}
+
+pub(crate) fn instance_lock_in(
+    runtime: &Path,
+    uid: u32,
+    identifier: &str,
+) -> Result<Option<File>, SafetyFailure> {
+    let directory = open_runtime(runtime, uid)?;
+    let file = open_lock_file(&directory, &format!("instance-{identifier}"), uid)?;
+    match flock(&file, FlockOperation::NonBlockingLockExclusive) {
+        Ok(()) => Ok(Some(file)),
+        Err(Errno::WOULDBLOCK) => Ok(None),
+        Err(_) => Err(SafetyFailure::RuntimeDirectory),
     }
 }
 

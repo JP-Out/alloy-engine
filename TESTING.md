@@ -842,12 +842,15 @@ Regressões automatizadas, sem hardware. A instância única usa um `dbus-daemon
 | Identifier, bandeja, item StatusNotifier e nome de instância distintos | `channel::channels_never_share_an_identity_resource` |
 | Segunda execução do mesmo canal revela a primeira com o token de ativação | `instance::a_second_launch_of_the_same_channel_reveals_the_first` |
 | Stable e Dev simultâneos, cada um revelando só a própria janela | `instance::stable_and_development_run_side_by_side` |
-| Nome liberado quando a dona encerra (equivale ao encerramento forçado) | `instance::the_name_returns_when_the_owner_exits` |
+| Outro barramento de sessão não abre segunda instância do canal | `instance::another_session_bus_never_yields_a_second_instance_of_the_channel` |
+| Diretório de execução inseguro impede a abertura | `instance::an_unsafe_runtime_directory_refuses_to_start` |
+| Ativação durante a abertura é guardada até a janela ficar pronta | `instance::activations_during_startup_are_kept_until_the_window_is_ready` |
+| Trava e nome liberados quando a dona encerra (equivale ao encerramento forçado) | `instance::the_instance_returns_when_the_owner_exits` |
 | Dona sem resposta não gera segunda instância | `instance::an_unresponsive_owner_never_yields_a_second_instance` |
 | Corrida de quatro execuções elege exatamente uma | `instance::concurrent_launches_elect_exactly_one_primary` |
 | Identidades da 06.6.1 mantêm raiz, legados, diretório de travas e canal da dona | `safety::channel_identities_keep_the_shared_root_legacy_paths_and_lock_owner` |
-| `tauri dev` abre o Dev; builds Stable e Dev em diretórios de saída distintos; `--config` avulso recusado | `channel.test.mjs` |
-| Distintivo só no Dev; título do documento por canal | `channel.test.mjs` |
+| `tauri dev` abre o Dev; execuções e builds Stable e Dev em diretórios de saída distintos, também com `CARGO_TARGET_DIR`; `--config` avulso recusado | `channel.test.mjs` |
+| Distintivo só no Dev; canal pendente ou indisponível aparece como não identificado, nunca como Stable; script injetado | `channel.test.mjs`, `channel::channels_never_share_an_identity_resource` |
 
 #### Validação no Hyprland e no WebKitGTK real
 
@@ -870,4 +873,26 @@ Builds release `npm run build:stable` (`target/release/alloy-engine`) e `npm run
 
 **Segurança física.** A identidade nova só altera o canal gravado nos registros e exibido na mensagem de dispositivo em uso. Raiz, legados, espelho, diretório e nome das travas não dependem dela, e as 142 regressões do shell continuam passando (15 de bancada e sondagem ignoradas), inclusive as da 06.6.2 sem alteração de asserções. O I6 não foi repetido: nenhum caminho de trava, leitura HID, medidor ou importação mudou.
 
-**Limitações.** O foco ao reabrir depende da política do compositor; o token `XDG_ACTIVATION_TOKEN` é repassado quando o lançador o fornece, mas não foi ensaiado com `focus_on_activate` desligado. Sem barramento de sessão, o aplicativo não abre (o GTK e a bandeja também dependem dele). Uma dona travada por mais de 5 s faz a nova execução sair com erro, sem abrir uma segunda instância. Autostart continua não implementado. A geometria da janela ainda não é persistida.
+#### Revisão corretiva do PR #10
+
+Achados confirmados por regressão antes da correção, a partir de `69b99f0`:
+
+| Achado | Confirmação | Correção |
+| --- | --- | --- |
+| 1. Dois barramentos D-Bus davam duas instâncias do mesmo canal e perfil | Teste temporário com dois `dbus-daemon`: as duas Stable primárias | Trava `flock` por canal em `/run/user/<UID>/alloy-engine/instance-<identifier>.lock`, validada como as travas da 06.6.2 e nunca removida. O D-Bus só leva a ativação; dona inalcançável no barramento resulta em recusa |
+| 2. Diretório exclusivo do Dev só no `build`; `CARGO_TARGET_DIR` do ambiente ignorado | Regressão em `channel.test.mjs` falhou no script anterior | Stable usa a base (`CARGO_TARGET_DIR` ou `target/`), e o Dev usa `<base>/channel-dev`, em `dev` e `build`. Base dentro de `channel-dev` é recusada |
+| 3. Ativação antes de `APP` ou da janela era descartada | Leitura do código: `APP` só existia dentro do `setup`, e a janela só depois | `ActivationGate` guarda a última ativação e a aplica logo após o `show()` |
+| 4. Falha do IPC fazia o Dev se apresentar como Stable | O estado inicial `null` era tratado como Stable | O backend injeta o canal por script de inicialização somente leitura; o IPC fica como alternativa. Pendente ou indisponível mostra `?` neutro, **Canal não identificado**, e o título correspondente |
+
+Validação repetida só no que mudou, com os builds release dos dois canais, perfis descartáveis novos e simulação:
+
+- Segunda Stable disparada 150 ms após a primeira, durante a abertura: encaminhada (código 0), uma janela.
+- Segunda Stable com `DBUS_SESSION_BUS_ADDRESS` de um `dbus-daemon` privado: recusada em 2 s (código 1, “já está aberto em outra sessão”), sem criar nada no perfil.
+- Travas `instance-com.alloyengine.desktop.lock` e `instance-com.alloyengine.desktop.dev.lock` criadas com `0600`.
+- Distintivo `DEV` pelo script injetado, anunciado como **Canal de desenvolvimento**; a Stable sem distintivo. Estado não identificado verificado no Chromium (Playwright), com o frontend sem Tauri e o IPC falhando, nos dois temas em 800×600: `?` em `--alloy-muted` e título **Alloy Engine · canal não identificado**. Esse estado não ocorre no app real.
+- **Renomeação e ordem da Home.** No Dev, o ASTRO foi renomeado para **A50 Dev 0661**, a ordem passou a **Ordem personalizada** e o card foi movido com `Alt+Seta para baixo` (VATA antes do A50). O banco Dev registrou nome, ordem e preferência; o da Stable continuou sem nome personalizado, sem ordem e com a ordem original na Home.
+- `npm run tauri dev` abriu o Dev a partir de `target/channel-dev/debug/`.
+
+Evidências em `evidencias-0661-canais/` (`r-*`, `revisao/`).
+
+**Limitações.** O foco ao reabrir depende da política do compositor; o token `XDG_ACTIVATION_TOKEN` é repassado quando o lançador o fornece, mas não foi ensaiado com `focus_on_activate` desligado. Sem barramento de sessão ou com o diretório de execução do usuário ausente ou inseguro, o aplicativo não abre. Uma dona sem resposta por 5 s, ou aberta em outra sessão, faz a nova execução sair com erro, sem abrir uma segunda instância. Autostart continua não implementado. A geometria da janela ainda não é persistida.
