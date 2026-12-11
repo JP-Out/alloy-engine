@@ -1,0 +1,26 @@
+# Alloy Engine — acesso do usuário da sessão ativa ao hidraw da base do
+# ASTRO A50 Gen 4 PC/Xbox (USB 9886:002c), somente a interface 06.
+#
+# Validada na Etapa 06.6.7 (RELEASE_POLICY, D5): a tag uaccess é aplicada só ao
+# hidraw da interface 06 dessa base; as demais interfaces do ASTRO (áudio, 00 a
+# 05) e outros dispositivos (por exemplo o Redragon VATA PRO) não recebem ACL.
+#
+# Mecanismo: o udev concede, via TAG+="uaccess" (processada por
+# 73-seat-late.rules), uma ACL ao usuário do assento ativo. Não é chmod global
+# nem acesso para grupos.
+#
+# Por que não combinar ATTRS{idVendor} com ATTRS{bInterfaceNumber}: o idVendor
+# pertence ao dispositivo USB e o bInterfaceNumber à interface (ancestrais
+# distintos). O udev exige todas as chaves ATTRS de uma regra no MESMO
+# ancestral, então essa combinação nunca corresponde. A regra usa as
+# propriedades que o builtin usb_id grava no próprio hidraw.
+#
+# Instalada em /usr/lib/udev/rules.d/ pelo pacote. A ACL passa a valer quando a
+# base é (re)conectada: o pacote só recarrega as regras (hook do pacman) e não
+# executa `udevadm trigger`. Ao remover o pacote a regra some, mas a ACL do nó
+# atual permanece até a próxima reconexão da base.
+ACTION=="remove", GOTO="alloy_engine_end"
+SUBSYSTEM!="hidraw", GOTO="alloy_engine_end"
+SUBSYSTEMS=="usb", ENV{ID_BUS}=="", IMPORT{builtin}="usb_id"
+ENV{ID_BUS}=="usb", ENV{ID_VENDOR_ID}=="9886", ENV{ID_MODEL_ID}=="002c", ENV{ID_USB_INTERFACE_NUM}=="06", TAG+="uaccess"
+LABEL="alloy_engine_end"

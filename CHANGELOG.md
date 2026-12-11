@@ -31,7 +31,7 @@ Rascunho da primeira Stable, `v0.1.0`. A versão e a tag só são preparadas no 
 ### Limitações conhecidas
 
 - O balanço de áudio (Experimental) continua fora da Stable e aparece bloqueado com motivo.
-- O acesso HID depende de uma ACL no hidraw da base; a regra udev acompanha o pacote apenas como exemplo inativo (D5).
+- O acesso HID ao ASTRO A50 vem da regra udev do pacote (`uaccess`, só a interface 06 da base). Depois de instalar, reconecte a base uma vez; a regra não é aplicada ao hardware por script (D5).
 - A curva do EQ é calculada, sem medição do DSP. A renomeação de slots com bytes opacos após o terminador continua bloqueada.
 - O Redragon VATA PRO e os demais dispositivos não fazem parte desta release.
 - Não há atualizador automático nem verificação de versões por rede.
