@@ -17,7 +17,7 @@ depends=(
   libpipewire libsoup3 pango sqlite systemd-libs webkit2gtk-4.1
 )
 makedepends=(clang git libpipewire nodejs npm pkgconf rustup)
-options=(!debug)
+options=(!debug !lto)
 source=("$pkgname-$pkgver-src.tar.gz"
         "$pkgname-$pkgver.commit")
 sha256sums=('SKIP'
