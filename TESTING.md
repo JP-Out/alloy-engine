@@ -1029,3 +1029,27 @@ Todos os ensaios usam diretórios temporários (`tempfile`) como perfis descart�
 Versionamento (`tests/version.test.mjs`): manifestos consistentes, cada manifesto divergente, versão ausente ou fora de SemVer, tag diferente da versão, tag sem seção no changelog, origem da tag e o texto de **Sobre** na Stable, no Dev, com canal desconhecido e sem commit.
 
 **Validação no WebKitGTK real.** Build `npm run build:stable` do commit `767d894`, perfis XDG descartáveis, nenhuma variável `ALLOY_*`, sem operação física e com o A50 na ACL original. Em **Configurações › Sobre**, a linha *Versão do Alloy Engine* mostra `0.1.0 · 767d894`, sem canal na Stable, nos dois temas e em 1440 × 900, 1024 × 768 e 800 × 600, sem truncamento nem sobreposição. Com um banco `user_version` 9 no perfil, **Configurações** mostra a mensagem de banco mais novo no bloco de erro existente, com **Tentar novamente**, em 1440 × 900 e 800 × 600; o banco ficou byte a byte igual (sha256) e nenhum `backups/` foi criado. Nesse estado o tema não pode ser trocado, porque a própria preferência é ilegível, e `GTK_THEME` não mudou o tema; a mensagem no tema claro fica sem captura, embora use o mesmo componente de erro. Logs vazios, `astro-usb-blocked` e `astro-eq-recovery` vazios. O texto do Dev (`· Dev`) e a falta de commit têm cobertura em `tests/version.test.mjs`. Evidências em `alloy-engine-private/desenvolvimento/evidencias-0664-0665/`.
+
+## Aceite da Release Stable · Etapa 06.6
+
+Registro da 06.6.8, atualizado a cada checkpoint. Valores só de nomes, datas, tamanhos e hashes.
+
+### Pendências resolvidas (11/12/2026)
+
+- **I8 · `~/.local/share/alloy-stable/`.** Origem identificada por inspeção somente leitura: `XDG_DATA_HOME` alternativo usado em 07/12/2026 (três execuções às 11:11, 13:27 e 13:42, conforme o histórico do shell) para abrir manualmente um binário release copiado para `~/.local/opt/alloy-engine/`, antes de existir pacote. Contém `com.alloyengine.desktop/preferences.sqlite3` (13:44), cache WebKit, `gvfs-metadata` e `recently-used.xbel` (referência a `~/temp/alloy-settings.json`). Sem `astro-eq-recovery/` nem `astro-usb-blocked/`. Preservado intacto, não migrado, não importado.
+- **I10.** Apresentação atual de versão e commit na linha existente de **Sobre** aprovada pelo responsável. Sem alteração de layout, controles ou Figma.
+- **I4.** `autostart` é `ServiceStatus::NotImplemented`, o pacote não instala entrada XDG, `~/.config/autostart` não existe e `xdg-desktop-autostart.target` está inativo na sessão Hyprland (que usa `modules/autostart.lua` próprio). Limitação registrada, nenhum mecanismo novo.
+
+### I9 · Inventário das fontes de registros de segurança
+
+| Fonte | Conteúdo |
+| --- | --- |
+| Perfil Stable `~/.local/share/com.alloyengine.desktop/` | `astro-usb-blocked/` vazio (22:48 de 10/12). Sem `astro-eq-recovery/` |
+| Perfil Dev `~/.local/share/com.alloyengine.desktop.dev/` | Não existe |
+| Backup D6 `~/.local/share/com.alloyengine.desktop.pre-v0.1.0/` | Ainda não criado |
+| Raiz compartilhada `~/.local/state/alloy-engine/hardware/` | `astro-eq-recovery/` e `astro-usb-blocked/` vazios, `import-marker.json` com resultado `ok` e zero arquivos |
+| `alloy-stable/` | Sem registros (I8) |
+| Evidências do ensaio de gravação `evidencias-06-gravacao.VZRtZI/real/data/com.alloyengine.desktop/astro-eq-recovery/` | **6 arquivos** `.json`, 9/12/2026: dois `version 1` (cópia do estado original) e quatro `version 2` `save_values` (dois `pending`, cada um com o `confirmed` correspondente), de duas sessões `live-…-1` |
+| Demais `astro-*` em `evidencias-*` | Vazios, fixtures de teste ou de simulação |
+
+Hashes SHA-256 dos seis arquivos em `alloy-engine-private/empacotamento/inventario-i9-sha256.txt` (fora do Git). A importação definitiva aguarda a confirmação da lista.
