@@ -687,6 +687,23 @@ A quarentena causada só por leituras não bloqueia a entrega. O worker grava o 
 Também foi validado no WebKitGTK um build release temporário, não versionado, em que a simulação publicava `recordFailure: "usb_block"`. O alerta apareceu nos dois temas em 800 × 600, em três linhas e sem transbordar, e o AT-SPI o expôs como `notification`. Depois de reverter o build temporário, o release sem bundle foi refeito e o fluxo simulado completo do EQ passou nele. Passaram 153 testes Rust, com 14 opt-in ignorados, incluindo os testes dos controles nativos e do equalizador. Também passaram 29 testes frontend, contratos, Clippy, formatação, ESLint e TypeScript. Não houve ensaio físico.
 
 
+## Pacote Arch · 06.6.6
+
+Origem candidata (não é release): commit `147b359031a6e806b87eadc7134b73e20f0e2d5a`, arquivo `git archive` pelo `packaging/arch/make-source.sh`. Ambiente: Arch x86_64, `devtools` (chroot limpo por `makechrootpkg -c`), Rust 1.100.1 via rustup, Node 26.15.0. Sem credenciais, sem perfil pessoal, sem hardware.
+
+| Verificação | Resultado |
+| --- | --- |
+| Duas compilações do mesmo commit em chroot limpo | Ambas concluídas. Os 49 itens listados e os arquivos instalados, incluindo `/usr/bin/alloy-engine`, são idênticos. Diferem `.PKGINFO` (`builddate`), `.BUILDINFO` e `.MTREE`, por data da compilação; os `.pkg.tar.zst` têm SHA256 distintos. Não investigado além disso |
+| Primeira origem (`85c7620`, antes do ajuste de dependências), duas compilações | Mesmo resultado: binário idêntico |
+| `namcap` no PKGBUILD | Sem avisos |
+| `namcap` no pacote | Três avisos aceitos: `ld-linux` não usado, `hicolor-icon-theme` implícito via gtk3 e `libayatana-appindicator` "talvez desnecessária" (é carregada por `dlopen`, o `namcap` não a vê). Os de `gcc-libs`, `pango`, `libgcc` e `dbus` foram corrigidos na receita |
+| `ldd` no binário | Nenhuma biblioteca ausente; resolve `libudev`, `libpipewire-0.3`, `libsqlite3`, `libwebkit2gtk-4.1`, `libgtk-3`, `libsoup-3.0` |
+| `.desktop`, ícones, SVG | `desktop-file-validate` sem avisos; 9 PNGs e SVG; SVG idêntico à matriz 03B; PNG de 192 px idêntico ao `icon.png` |
+| Conteúdo | Binário, `.desktop`, ícones hicolor, documentação, exemplo udev inativo e `NOTICE`. Sem `.git`, `diagnosticos/`, `experimentos/`, evidências, credenciais, perfis ou caminhos privados (busca por `/home/`, `alloy-engine-private` e `.cargo/registry` no binário e nos arquivos) |
+| Commit no binário | `147b359` presente |
+
+O pacote não foi instalado no perfil pessoal. A validação definitiva a partir da tag, a instalação e o aceite na sessão Hyprland pertencem a 06.6.7/06.6.8 e à preparação da release.
+
 ## Aceite da release Stable · Etapa 06.6
 
 Os critérios de aptidão de uma Stable estão em [RELEASE_POLICY.md](RELEASE_POLICY.md#9-critérios-de-aceite-de-uma-stable). Cada release registra aqui a versão, o commit da tag, o checksum do pacote, o ambiente e o resultado de cada critério. Ensaios físicos anteriores são citados quando a release não altera o caminho envolvido.

@@ -74,6 +74,18 @@ Para iniciar em demonstração, use `ALLOY_SIMULATION_SCENARIO=present npm run t
 
 Alterações nos DTOs do núcleo pedem `npm run contracts:generate` e revisão do TypeScript gerado. O núcleo pode ser testado sem GTK, WebKitGTK ou hardware. Consulte [PROGRESS.md](PROGRESS.md) para continuidade.
 
+## Pacote Arch Linux
+
+A Stable é distribuída por um pacote pacman gerado a partir de um commit ou tag, em chroot limpo (requer `devtools`):
+
+```sh
+packaging/arch/make-source.sh <tag-ou-commit> <diretório-de-build>   # origem identificada e PKGBUILD com sha256sums
+cd <diretório-de-build> && makechrootpkg -c -r <chroot>               # chroot criado com mkarchroot
+sudo pacman -U alloy-engine-0.1.0-1-x86_64.pkg.tar.zst                # instalação, por decisão do responsável
+```
+
+Detalhes, dependências e limites em [RELEASE_POLICY.md](RELEASE_POLICY.md#5-empacotamento-inicial-para-arch-linux). A regra udev acompanha o pacote só como exemplo inativo.
+
 ## Fluxo de desenvolvimento
 
 1. Após a integração e a autorização da etapa anterior, atualize sua `main` com `git pull --ff-only` e crie uma branch com nome semântico, como `feat/etapa-03-configuracoes`, `fix/descricao-do-defeito` ou `chore/github-ci`. Use commits que descrevam a alteração, por exemplo `Corrige a restauração da visualização da Home`.

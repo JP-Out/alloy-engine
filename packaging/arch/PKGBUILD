@@ -1,0 +1,83 @@
+# Maintainer: responsável pelo Alloy Engine (uso pessoal)
+#
+# Canal Stable (identifier com.alloyengine.desktop). A origem é um arquivo
+# `git archive` de um commit ou tag, gerado por `make-source.sh`, que também
+# preenche os sha256sums abaixo na cópia usada na compilação. A receita não usa
+# URL autenticada nem credenciais (RELEASE_POLICY, D4).
+
+pkgname=alloy-engine
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='Gerenciador de periféricos gamer (ASTRO A50) para Linux, canal Stable'
+arch=(x86_64)
+url='https://github.com/JP-Out/alloy-engine'
+license=(LicenseRef-AlloyEngine-personal)
+# libayatana-appindicator é carregada em execução (dlopen) pela bandeja; o
+# namcap não a detecta.
+depends=(
+  cairo dbus gdk-pixbuf2 glib2 glibc gtk3 libayatana-appindicator libgcc
+  libpipewire libsoup3 sqlite systemd-libs webkit2gtk-4.1
+)
+makedepends=(clang git nodejs npm pkgconf rustup)
+options=(!debug !lto)
+source=("$pkgname-$pkgver-src.tar.gz"
+        "$pkgname-$pkgver.commit")
+sha256sums=('SKIP'
+            'SKIP')
+
+_ambiente() {
+  # Toolchain e caches ficam em $srcdir: o build não toca no perfil do usuário.
+  export RUSTUP_HOME="$srcdir/rustup" CARGO_HOME="$srcdir/cargo"
+  export CARGO_TARGET_DIR="$srcdir/target"
+  export npm_config_cache="$srcdir/npm-cache"
+}
+
+prepare() {
+  _ambiente
+  # Confere que o arquivo corresponde ao commit declarado.
+  local declarado real
+  declarado=$(tr -d '[:space:]' < "$srcdir/$pkgname-$pkgver.commit")
+  real=$(git get-tar-commit-id < <(gzip -dc "$srcdir/$pkgname-$pkgver-src.tar.gz"))
+  [[ $declarado =~ ^[0-9a-f]{40}$ && $declarado == "$real" ]] ||
+    { echo "Commit do arquivo ($real) difere do declarado ($declarado)"; exit 1; }
+
+  cd "$pkgname-$pkgver"
+  local app
+  app=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n1)
+  [[ $app == "$pkgver" ]] || { echo "pkgver ($pkgver) difere da versão do app ($app)"; exit 1; }
+
+  rustup toolchain install --profile minimal --no-self-update
+  cargo fetch --locked
+  npm ci --no-audit --no-fund
+}
+
+build() {
+  _ambiente
+  cd "$pkgname-$pkgver"
+  export ALLOY_SOURCE_COMMIT
+  ALLOY_SOURCE_COMMIT=$(tr -d '[:space:]' < "$srcdir/$pkgname-$pkgver.commit")
+  # Caminhos de build não entram no binário.
+  export RUSTFLAGS="--remap-path-prefix=$srcdir=/build --remap-path-prefix=$RUSTUP_HOME=/rustup --remap-path-prefix=$CARGO_HOME=/cargo"
+  export CARGO_NET_OFFLINE=true
+  npm run build:stable -- -- --locked
+}
+
+package() {
+  cd "$pkgname-$pkgver"
+  install -Dm755 "$srcdir/target/release/alloy-engine" "$pkgdir/usr/bin/alloy-engine"
+  install -Dm644 packaging/arch/com.alloyengine.desktop.desktop \
+    "$pkgdir/usr/share/applications/com.alloyengine.desktop.desktop"
+
+  local dir
+  for dir in packaging/arch/icons/*/; do
+    dir=${dir%/}
+    install -Dm644 "$dir/com.alloyengine.desktop."* -t \
+      "$pkgdir/usr/share/icons/hicolor/${dir##*/}/apps/"
+  done
+
+  install -Dm644 README.md CHANGELOG.md APP_SETTINGS.md ASTRO_A50.md \
+    -t "$pkgdir/usr/share/doc/$pkgname/"
+  install -Dm644 packaging/arch/70-alloy-engine.rules.example \
+    -t "$pkgdir/usr/share/doc/$pkgname/examples/"
+  install -Dm644 packaging/arch/NOTICE -t "$pkgdir/usr/share/licenses/$pkgname/"
+}

@@ -1,0 +1,13 @@
+# Alloy Engine — regra udev de EXEMPLO, INATIVA (RELEASE_POLICY, D5).
+#
+# Este arquivo é instalado em /usr/share/doc/alloy-engine/examples/ e o udev
+# não o lê. O pacote não instala regras em /usr/lib/udev/rules.d, não executa
+# `udevadm` e não altera ACLs. A ativação definitiva depende de um gate próprio
+# (Etapa 06.6.7), que ainda não aconteceu: esta regra NÃO foi validada.
+#
+# Intenção: conceder, ao usuário do assento ativo, acesso ao hidraw da interface
+# 06 da base do ASTRO A50 Gen 4 (USB 9886:002c) e a nenhuma outra interface ou
+# dispositivo. Para ativá-la por sua conta e risco, copie-a para
+# /etc/udev/rules.d/70-alloy-engine.rules, recarregue as regras e reconecte a
+# base. Para desfazer, remova o arquivo e reconecte a base.
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="9886", ATTRS{idProduct}=="002c", ATTRS{bInterfaceNumber}=="06", TAG+="uaccess"
