@@ -924,14 +924,28 @@ Builds release `npm run build:stable` e `npm run build:dev`, perfis XDG descart�
 - **Stable, inventário passivo.** A50 e VATA conectados, hidraw `0600` de root sem ACL. Aberta com as nove variáveis do Dev definidas, inclusive opt-ins, `validation*`, demonstração e cenário: o `stderr` e o `diagnostic_log` registraram as nove como ignoradas, só pelo nome, e o inventário continuou real. Em **Controles**: volumes Game e Chat, sensibilidade e mute disponíveis sem opt-in; **Ativar medição** disponível sem iniciar captura; **Balanço Game/Chat** bloqueado com **A operação ainda aguarda validação.**; Retorno de voz e Noise Gate bloqueados com **Sem permissão para acessar o dispositivo.** No **Equalizador**, a memória aparece como não disponível, **Ler memória** fica disponível e **Gravar no headset** desabilitado. Nenhum controle físico foi acionado. Temas claro e escuro em 1440×900, 1024×768 e 800×600, sem sobreposição nem truncamento.
 - **Dev, simulação.** `ALLOY_SIMULATION_SCENARIO=present`: dados de demonstração, distintivo `DEV`, balanço habilitado na demonstração e `XDG_STATE_HOME` vazio. Mesmas resoluções e temas.
 
-#### Revalidação física
+#### Revalidação física · I7
 
-A 06.6.3 muda a origem das concessões, não o transporte, os relatórios, os caminhos de escrita, as condições de firmware da gravação nem a coordenação. Continuam válidos os Gates A a I, 1 a 7 e o I6 quanto ao comportamento de cada operação. Fica pendente, por mudar o gate efetivo da Stable, o ensaio integrado **I7 · Stable sem variáveis**, a executar só com autorização própria:
+A 06.6.3 muda a origem das concessões, não o transporte, os relatórios, os caminhos de escrita, as condições de firmware da gravação nem a coordenação. Continuam válidos os Gates A a I, 1 a 7 e o I6 quanto ao comportamento de cada operação. Por mudar o gate efetivo da Stable, foi executado o ensaio integrado **I7 · Stable sem variáveis**, com autorização específica do responsável: leituras, Sidetone e Volume Game voláteis, sem `SAVE_VALUES`, alteração da memória do EQ, firmware, ciclo de energia ou permissão permanente. Evidências em `alloy-engine-private/desenvolvimento/evidencias-0663-i7/` (`evidence.sha256`).
 
-1. **Preparação.** Fone ligado, outros configuradores fechados, base `40372.43` e fone `39964.43` confirmados na Home. Backup dos ajustes nativos e da memória pelo próprio fluxo do Alloy. ACL temporária só para o hidraw da interface 06 da base A50, como nos gates anteriores, com `getfacl` antes e depois.
-2. **Leituras.** Build Stable sem nenhuma variável `ALLOY_*`: firmware, estado e bateria na Home; **Ler memória** com dupla leitura concordante; **Ativar medição** captura e encerra ao sair da tela. Nenhum relatório modificador na abertura, na reconexão ou ao mudar de tela.
-3. **Escritas reversíveis mínimas, opcionais.** Retorno de voz 0 → 1 → 0 e Volume Game 100 → 99 → 100, cada um confirmado por releitura. Nenhuma ativação, edição ou gravação do EQ.
-4. **Recusas.** Balanço sem posição e recusado; com a ACL removida, controles nativos e memória voltam a **Sem permissão** sem reaplicação.
-5. **Restauração e aceite.** ACL removida e comparada com a original; valores originais relidos; nenhum `pending` novo e nenhuma quarentena na raiz. Risco: um ajuste volátil permanece até a restauração por releitura; não há escrita persistente.
+Build `npm run build:stable` do commit `88faa06`, perfis XDG descartáveis, raiz e diretório de execução reais, nenhuma variável `ALLOY_*` no ambiente do processo (conferido em `/proc/<pid>/environ`). Sem configuradores externos abertos.
+
+| Etapa | Resultado |
+| --- | --- |
+| Identidade | `9886:002c` no barramento 1, porta 1-5, interface 06 em `hidraw6` (`0003:9886:002C`). Base `40372.43`, fone `39964.43`, modo PC, fone ligado fora da base, bateria 88% descarregando |
+| ACL | Original `user::rw- group::--- other::---`, sem entradas de usuário. Temporária `user:<usuário local>:rw` só em `hidraw6` (`lxsudo setfacl -m`), removida com `setfacl -b` e conferida idêntica à original |
+| Disponibilidade sem variáveis | Retorno de voz, Noise Gate e alertas habilitados (firmware validado), volumes e mute do microfone habilitados, balanço bloqueado com **A operação ainda aguarda validação.** |
+| Valores originais | Retorno de voz 0% sem diferença entre ativo e salvo, Noise Gate Casa, alertas 35%, Game e Chat 100% (`channelVolumes` 1,0), sensibilidade 68,7%, slot em uso 03 |
+| Memória do EQ | **Ler memória**: dupla leitura concordante, slots 01 Sharp+, 02 REFERENCE+ e 03 Bass++ (em uso). Ativar, aplicar e renomear ficaram disponíveis e não foram acionados; **Gravar no headset** desabilitado |
+| Medidor | **Ativar medição** abriu a captura `alloy-astro-level`, mostrada como **Microfone em uso pelo medidor**; ao sair da tela, nenhuma captura restou |
+| Retorno de voz | Pré-condição 0/0 confirmada. Um passo: 1% ativo, **Valor salvo · 0%** por releitura; um passo de volta: 0/0 |
+| Volume Game | Pré-condição 100% no Alloy e `channelVolumes` [1,0, 1,0]. Um passo: 99% no Alloy e `channelVolumes` [0,99, 0,99] (`softVolumes` 1,0, Chat intacto); um passo de volta: [1,0, 1,0] |
+| Balanço | Controle desabilitado, foco e clique recusados, sem posição publicada; `channelVolumes` inalterado |
+| Reconexão | Sair para a Home fecha a sessão HID e voltar a reabre: Retorno de voz 0/0, Noise Gate Casa, alertas 35%, volumes 100%. Nada reaplicado |
+| Abertura | Nova instância Stable (perfil novo) depois das alterações: mesmos valores originais, `channelVolumes` 1,0 em Game e Chat |
+| Sem ACL | Com a ACL removida e a sessão reaberta: estado transitório **A identidade da conexão ainda não foi confirmada.** e, em seguida, **Sem permissão para acessar o dispositivo.**; memória não disponível; nenhuma reaplicação |
+| Registros de segurança | `astro-usb-blocked` e `astro-eq-recovery` vazios antes e depois: nenhuma quarentena, `pending` ou backup. Marcador reescrito a cada abertura com `result: ok` e nenhum conflito. Trava do dispositivo e arquivo informativo da dona criados em `/run/user/<UID>/alloy-engine/`, mantidos como previsto |
+
+Observação: `pactl` continuou exibindo 100% durante o 99% do Alloy, porque mostra o volume do sink e não o `channelVolumes` do nó escrito; a confirmação usou `pw-dump` e a releitura do Alloy. Sem `strace` e com `ptrace_scope=1`, a ausência de escritas automáticas foi verificada pela comparação dos estados nativo, da memória e do PipeWire, não por captura de relatórios. A raiz compartilhada real existe desde a validação visual da Stable desta etapa, que a criou pela importação normal (sem registros); antes da etapa ela não existia.
 
 **Limitações.** **Ler memória** continua disponível sem ACL: o motivo aparece depois da tentativa, que falha ao abrir o hidraw sem transmitir. O firmware das escritas voláteis do EQ é o lido na sessão de memória da mesma instância USB/HID; a gravação o relê antes de cada `SAVE_VALUES`. Firmware incompatível reutiliza o motivo **A operação ainda aguarda validação.**, sem texto próprio.

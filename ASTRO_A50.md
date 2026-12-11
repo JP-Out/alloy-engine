@@ -274,7 +274,7 @@ O modo simulado mantém a própria autoridade e não acessa as integrações fí
 
 Os modos `validation-sidetone`, `validation-noise-gate` e `validation-alerts` são restritos aos valores dos ensaios e exigem o opt-in HID e a ACL aplicável.
 
-**Stable (06.6.3).** Os opt-ins acima valem só no canal Dev. A Stable libera, sem variáveis nem consentimento, as capacidades do perfil da release: leitura HID, Sidetone, Noise Gate e alertas, ganhos e mute PipeWire, medidor, leitura da memória do EQ, escrita volátil e gravação persistente. Controles nativos e escritas do EQ exigem a base `40372.43` com o fone `39964.43`. O balanço continua Experimental e fora da Stable. Os modos `validation*` não existem na Stable. Matriz e caminhos em [RELEASE_POLICY.md](RELEASE_POLICY.md#detalhes-da-implementação-0663); revalidação integrada pendente (I7) em [TESTING.md](TESTING.md#capacidades-sem-variáveis--0663).
+**Stable (06.6.3).** Os opt-ins acima valem só no canal Dev. A Stable libera, sem variáveis nem consentimento, as capacidades do perfil da release: leitura HID, Sidetone, Noise Gate e alertas, ganhos e mute PipeWire, medidor, leitura da memória do EQ, escrita volátil e gravação persistente. Controles nativos e escritas do EQ exigem a base `40372.43` com o fone `39964.43`. O balanço continua Experimental e fora da Stable. Os modos `validation*` não existem na Stable. Matriz e caminhos em [RELEASE_POLICY.md](RELEASE_POLICY.md#detalhes-da-implementação-0663); revalidação integrada (I7) concluída em [TESTING.md](TESTING.md#capacidades-sem-variáveis--0663).
 
 ### Memória no Alloy · estado dos gates
 
