@@ -258,6 +258,59 @@ impl Grants {
     pub fn meter_validation(&self) -> bool {
         self.meter == Grant::Environment("validation".into())
     }
+
+    /// Whether native and volatile EQ writes need the validated firmware pair.
+    /// Fails closed: only a resolved Development process lifts the lock, so a
+    /// session created before `install` or without a channel never skips it.
+    pub fn firmware_locked(&self) -> bool {
+        self.validated_firmware_writes || self.channel != Some(ReleaseChannel::Development)
+    }
+}
+
+/// Firmware of a device, as the interface and the worker both judge it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FirmwareCheck {
+    /// The base and a current headset reading are the pair of the evidence.
+    Validated,
+    /// Both were read and at least one differs: a specific refusal reason.
+    Unvalidated,
+    /// The base or a current headset reading is missing (headset away, stale
+    /// reading after a loss of communication, or not read yet).
+    Unknown,
+}
+
+impl FirmwareCheck {
+    /// Native writes: the base read on this USB/HID instance and a headset
+    /// reading taken since it last became reachable (`Current`). A stale
+    /// headset reading never authorizes, because another headset may have
+    /// been paired with the same base since then.
+    pub fn native(
+        base: Option<&alloy_core::astro::FirmwareReading>,
+        headset: Option<&alloy_core::astro::FirmwareReading>,
+    ) -> Self {
+        let headset =
+            headset.filter(|headset| headset.freshness == alloy_core::ValueFreshness::Current);
+        match (base, headset) {
+            (Some(base), Some(headset)) => Self::of(validated_firmware(
+                Some(&base.version),
+                Some(&headset.version),
+            )),
+            _ => Self::Unknown,
+        }
+    }
+
+    pub fn of(validated: bool) -> Self {
+        if validated {
+            Self::Validated
+        } else {
+            Self::Unvalidated
+        }
+    }
+
+    /// Whether a write under `locked` may proceed with this firmware.
+    pub fn permits(self, locked: bool) -> bool {
+        !locked || self == Self::Validated
+    }
 }
 
 /// True for the firmware pair of the evidence, as the telemetry formats it.
@@ -425,5 +478,46 @@ mod tests {
     fn nothing_is_granted_before_install() {
         assert_eq!(process(), &Grants::default());
         assert!(!process().simulation);
+        // A session created before the channel is resolved keeps the lock.
+        assert!(process().firmware_locked());
+    }
+
+    #[test]
+    fn only_a_resolved_development_process_lifts_the_firmware_lock() {
+        assert!(Grants::resolve(ReleaseChannel::Stable, |_| None).firmware_locked());
+        assert!(Grants::resolve(ReleaseChannel::Stable, env(ALL_OPT_INS)).firmware_locked());
+        assert!(Grants::default().firmware_locked());
+        assert!(!Grants::resolve(ReleaseChannel::Development, env(ALL_OPT_INS)).firmware_locked());
+    }
+
+    #[test]
+    fn the_interface_and_the_worker_share_one_firmware_judgment() {
+        use alloy_core::{ValueFreshness::*, astro::FirmwareReading};
+        let reading = |version: &str, freshness| FirmwareReading {
+            version: version.into(),
+            freshness,
+        };
+        let (base, headset) = (reading("40372.43", Stale), reading("39964.43", Current));
+        assert_eq!(
+            FirmwareCheck::native(Some(&base), Some(&headset)),
+            FirmwareCheck::Validated
+        );
+        let other = reading("39964.44", Current);
+        assert_eq!(
+            FirmwareCheck::native(Some(&base), Some(&other)),
+            FirmwareCheck::Unvalidated
+        );
+        // A stale headset reading may belong to another headset of the base.
+        for (base, headset) in [
+            (Some(&base), Some(&reading("39964.43", Stale))),
+            (None, Some(&headset)),
+            (Some(&base), None),
+        ] {
+            assert_eq!(FirmwareCheck::native(base, headset), FirmwareCheck::Unknown);
+        }
+        for check in [FirmwareCheck::Unvalidated, FirmwareCheck::Unknown] {
+            assert!(!check.permits(true) && check.permits(false));
+        }
+        assert!(FirmwareCheck::Validated.permits(true));
     }
 }

@@ -3,8 +3,10 @@ import assert from "node:assert/strict";
 import {
   canChangeMemory,
   confirmAllowed,
+  firmwareText,
   indeterminateText,
   memoryAlerts,
+  memoryReadable,
   recordFailureText,
   saveBlockText,
   saveOutcome,
@@ -25,6 +27,7 @@ const snapshot = (fields = {}) => ({
   renameableSlots: [],
   recovery: null,
   recordFailure: null,
+  firmwareUnvalidated: false,
   physicalSafety: { state: "ready" },
   ...fields,
 });
@@ -139,4 +142,29 @@ test("the shared physical safety closes memory changes and names the cause", () 
     assert.doesNotMatch(text, /\/(home|run)\//);
   }
   assert.ok(saveBlockText.pending_record.includes("Nada foi gravado"));
+});
+
+test("Ler memória is disabled only for a denial already known", () => {
+  const device = (access, connection = "connected") => ({ access, connection });
+  // Unknown or permitted access: the attempt and its recovery stay available.
+  for (const access of ["unknown", "permitted_by_metadata", "missing"])
+    assert.equal(memoryReadable(device(access), false), true);
+  assert.equal(memoryReadable(device("permission_denied"), false), false);
+  // A new ACL changes the access: the remounted panel can read again.
+  assert.equal(memoryReadable(device("permitted_by_metadata"), false), true);
+  assert.equal(memoryReadable(device("simulated"), true), true);
+  assert.equal(
+    memoryReadable(device("permitted_by_metadata", "disconnected"), false),
+    false,
+  );
+  assert.equal(memoryReadable(undefined, false), false);
+});
+
+test("an unvalidated firmware has its own reason and closes the changes", () => {
+  assert.match(firmwareText, /^Firmware não validado/);
+  // The backend clears `writable` with the reason; the panel never reopens it.
+  assert.equal(
+    canChangeMemory(snapshot({ writable: false, firmwareUnvalidated: true })),
+    false,
+  );
 });

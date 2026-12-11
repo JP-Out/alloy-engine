@@ -395,6 +395,10 @@ const english = {
     "This unit has no verified persistent identity.",
   "A operação ainda aguarda validação.":
     "This operation is awaiting validation.",
+  "Firmware não validado para esta operação.":
+    "The firmware is not validated for this operation.",
+  "Firmware não validado para alterar a memória do headset.":
+    "The firmware is not validated for changing the headset memory.",
   "Bloqueado pela segurança física.": "Blocked by physical safety.",
   "Indisponível nesta sessão.": "Unavailable in this session.",
   Equilíbrio: "Center",

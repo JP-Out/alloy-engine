@@ -471,6 +471,9 @@ pub struct EqMemorySnapshot {
     pub recovery: Option<EqRecovery>,
     // A private recovery record could not be written to disk.
     pub record_failure: Option<EqRecordFailure>,
+    // A write the release grants was refused, or is unavailable, because the
+    // firmware read on this instance is not the validated pair.
+    pub firmware_unvalidated: bool,
     // The shared safety state of this process when it refused the operation.
     pub physical_safety: crate::safety::PhysicalSafety,
 }
@@ -515,6 +518,7 @@ impl EqMemorySnapshot {
             renameable_slots: Vec::new(),
             recovery: None,
             record_failure: None,
+            firmware_unvalidated: false,
             physical_safety: Default::default(),
         }
     }
@@ -552,6 +556,7 @@ impl EqSimulation {
             renameable_slots: Vec::new(),
             recovery: None,
             record_failure: None,
+            firmware_unvalidated: false,
             physical_safety: Default::default(),
         }
     }

@@ -34,7 +34,12 @@ export type AstroAudioRoute = { role: AudioRole, instance: number, revision: num
 export type ReleaseChannel = "stable" | "development";
 export type SafetyFailure = "account" | "privileges" | "ownership" | "permissions" | "symbolic_link" | "storage" | "import_conflict" | "unreadable_record" | "runtime_directory";
 export type PhysicalSafety = { "state": "not_required" } | { "state": "preparing" } | { "state": "ready" } | { "state": "failed", reason: SafetyFailure, } | { "state": "in_use", owner: ReleaseChannel | null, };
-export type AstroSnapshot = { contractVersion: number, source: InventorySource, id: DeviceId, generation: number, hidGeneration: number | null, revision: number, confirmedOperationId: number | null, headset: HeadsetState, usbPort: string | null, baseFirmware: FirmwareReading | null, headsetFirmware: FirmwareReading | null, battery: AstroBattery | null, hidAccess: AstroAccess, sidetone: NativePercent | null, noiseGate: NativeNoiseGate | null, alerts: NativePercent | null, routes: Array<AstroAudioRoute>, balance: number | null, balanceResetExternal: boolean, audioAvailability: Availability, meterAvailable: boolean, sidetoneAccess: AstroAccess, noiseGateAccess: AstroAccess, alertsAccess: AstroAccess, physicalSafety: PhysicalSafety, };
+export type AstroSnapshot = { contractVersion: number, source: InventorySource, id: DeviceId, generation: number, hidGeneration: number | null, revision: number, confirmedOperationId: number | null, headset: HeadsetState, usbPort: string | null, baseFirmware: FirmwareReading | null, headsetFirmware: FirmwareReading | null, battery: AstroBattery | null, hidAccess: AstroAccess, sidetone: NativePercent | null, noiseGate: NativeNoiseGate | null, alerts: NativePercent | null, routes: Array<AstroAudioRoute>, balance: number | null, balanceResetExternal: boolean, audioAvailability: Availability, meterAvailable: boolean, sidetoneAccess: AstroAccess, noiseGateAccess: AstroAccess, alertsAccess: AstroAccess, 
+/**
+ * The release grants the native writes, but the base and current headset
+ * firmware read on this instance are not the validated pair (Stable, D7).
+ */
+firmwareUnvalidated: boolean, physicalSafety: PhysicalSafety, };
 export type AstroActivity = { "kind": "hidden" } | { "kind": "home" } | { "kind": "equalizer", id: DeviceId, generation: number, } | { "kind": "device", id: DeviceId, generation: number, controls: boolean, };
 export type AstroMeterFrame = { "state": "waiting" } | { "state": "level", dbfs: number, clipped: boolean, } | { "state": "stopped" } | { "state": "unavailable" };
 export type AstroIntent = { "kind": "route_gain", role: AudioRole, instance: number, revision: number, percent: number, } | { "kind": "mic_mute", instance: number, revision: number, muted: boolean, } | { "kind": "balance", gameInstance: number, chatInstance: number, position: number, } | { "kind": "sidetone", percent: number, } | { "kind": "noise_gate", preset: NoiseGate, } | { "kind": "alerts", percent: number, };
@@ -56,7 +61,7 @@ export type EqResponsePoint = { frequencyHz: number, calculatedGainDb: number, }
 export type EqSlotValues = { name: string, bands: EqBands, };
 export type EqSlotBanks = { active: EqSlotValues, saved: EqSlotValues, };
 export type EqMemory = { activeSlot: number, slots: [EqSlotBanks, EqSlotBanks, EqSlotBanks], };
-export type EqMemorySnapshot = { availability: Availability, memory: EqMemory | null, revision: number | null, writable: boolean, savable: boolean, saveBlock: SaveBlock | null, renameableSlots: Array<number>, recovery: EqRecovery | null, recordFailure: EqRecordFailure | null, physicalSafety: PhysicalSafety, };
+export type EqMemorySnapshot = { availability: Availability, memory: EqMemory | null, revision: number | null, writable: boolean, savable: boolean, saveBlock: SaveBlock | null, renameableSlots: Array<number>, recovery: EqRecovery | null, recordFailure: EqRecordFailure | null, firmwareUnvalidated: boolean, physicalSafety: PhysicalSafety, };
 export type EqMemoryIntent = { "kind": "activate", slot: number, } | { "kind": "apply", slot: number, values: EqSlotValues, } | { "kind": "save", slot: number, } | { "kind": "power_cycle" };
 export type EqPhysicalIntent = { "kind": "activate", slot: number, } | { "kind": "apply_bands", slot: number, bands: EqBands, } | { "kind": "rename", slot: number, name: string, } | { "kind": "restore" } | { "kind": "save", slot: number, };
 export type EqRecovery = { canRestore: boolean, interrupted: boolean, confirmedWrites: number, pendingWrite: boolean, persistent: boolean, };

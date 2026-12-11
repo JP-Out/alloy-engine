@@ -757,6 +757,7 @@ impl ReadSession {
                     .map_or(0.0, |d| d.as_secs_f64() * 1000.0)
             },
         );
+        self.track_headset();
         let now = Instant::now();
         self.expired = self
             .telemetry
@@ -852,8 +853,18 @@ impl ReadSession {
                 move |request| authority.authorizes(&selected, request),
             )?;
             self.handle = Some(HidSession::new(target.context.clone(), transport));
+            // A reopened session starts without authority from an earlier reading.
+            self.memory.invalidate();
         }
         Ok(())
+    }
+
+    /// An unreachable headset may come back as another headset on the same
+    /// base: the memory reading and its firmware no longer authorize writes.
+    fn track_headset(&mut self) {
+        if !self.telemetry.headset.permits_battery() {
+            self.memory.invalidate();
+        }
     }
 
     fn defer(&mut self, status: Availability, now: Instant) {
@@ -939,24 +950,14 @@ fn release_idle(
     }
 }
 
-/// The Stable profile keeps native writes to the firmware of Gates F to H: the
-/// base read on this USB/HID instance and a headset firmware read since it last
-/// became reachable.
+/// The Stable profile keeps native writes to the firmware of Gates F to H, with
+/// the judgment the interface also uses (`FirmwareCheck::native`).
 fn native_firmware_permits(locked: bool, telemetry: &Telemetry) -> bool {
-    !locked
-        || telemetry
-            .headset_firmware
-            .as_ref()
-            .filter(|headset| headset.freshness == alloy_core::ValueFreshness::Current)
-            .is_some_and(|headset| {
-                crate::capabilities::validated_firmware(
-                    telemetry
-                        .base_firmware
-                        .as_ref()
-                        .map(|base| base.version.as_str()),
-                    Some(headset.version.as_str()),
-                )
-            })
+    crate::capabilities::FirmwareCheck::native(
+        telemetry.base_firmware.as_ref(),
+        telemetry.headset_firmware.as_ref(),
+    )
+    .permits(locked)
 }
 
 /// What a session needs to authorize, publish and lock.
@@ -981,7 +982,7 @@ fn apply_edit(
     if usb_quarantined(retired_usb, &target.usb_token)
         || !gates.permits_change(job.edit.change)
         || !native_firmware_permits(
-            crate::capabilities::process().validated_firmware_writes,
+            crate::capabilities::process().firmware_locked(),
             &session.telemetry,
         )
     {
@@ -1811,6 +1812,42 @@ mod view_tests {
     const READ: Request = Request::Equalizer(EqReport::ActiveSlot);
 
     #[test]
+    fn without_an_explicit_operation_every_modifying_report_is_refused() {
+        use alloy_core::astro::NoiseGate;
+        let target = target();
+        let control = ReadTargets::default();
+        let id = target.context.device.clone();
+        // Opening, reconnection and passive polling: a visible device and no job.
+        for activity in [
+            AstroActivity::Home,
+            AstroActivity::Device {
+                id: id.clone(),
+                generation: 1,
+                controls: true,
+            },
+            AstroActivity::Equalizer { id, generation: 1 },
+        ] {
+            let polled = scope(&activity, &target.context) != ReadScope::Hidden;
+            control.modify(|state| {
+                state.targets = vec![target.clone()];
+                state.activity = activity;
+                true
+            });
+            for request in [
+                Request::SetSidetone(1),
+                Request::SetNoiseGate(NoiseGate::Home),
+                Request::SetAlerts(35),
+                Request::Equalizer(EqReport::Activate(2)),
+                Request::Equalizer(EqReport::Save),
+            ] {
+                assert!(!control.authorizes(&target, Some(request)), "{request:?}");
+            }
+            // The passive reads of the scope stay allowed.
+            assert_eq!(control.authorizes(&target, Some(Request::Status)), polled);
+        }
+    }
+
+    #[test]
     fn leaving_the_view_before_sending_refuses_the_write_and_its_reads() {
         let (control, target) = running(EqReport::Activate(2));
         control.set_activity(AstroActivity::Home);
@@ -1836,6 +1873,30 @@ mod view_tests {
         // Identity and connection checks still apply to the readback.
         control.clear();
         assert!(!control.authorizes(&target, Some(READ)));
+    }
+}
+
+#[cfg(test)]
+mod memory_lifecycle_tests {
+    use alloy_core::astro::HeadsetState;
+
+    use super::ReadSession;
+
+    #[test]
+    fn an_unreachable_headset_ends_the_authority_of_the_memory_reading() {
+        for (headset, kept) in [
+            (HeadsetState::On, true),
+            (HeadsetState::Docked, true),
+            (HeadsetState::Off, false),
+            // `Telemetry::invalidate` after a loss of communication.
+            (HeadsetState::Unknown, false),
+        ] {
+            let mut session = ReadSession::default();
+            session.memory.assume_validated_reading();
+            session.telemetry.headset = headset;
+            session.track_headset();
+            assert_eq!(session.memory.holds_write_authority(), kept, "{headset:?}");
+        }
     }
 }
 
