@@ -40,7 +40,7 @@ Convenções usadas aqui:
 | `productName` e título da janela | Alloy Engine | Alloy Engine Dev | Implementado na 06.6.1 |
 | Configuração | `src-tauri/tauri.conf.json` | Sobreposição `src-tauri/tauri.dev.conf.json` aplicada com `--config` pela CLI | Implementado na 06.6.1. A sobreposição contém só `identifier` e `productName` |
 | `app_id` Wayland e classe no Hyprland | `com.alloyengine.desktop` | `com.alloyengine.desktop.dev` | Medido na 06.6.1. Vem do nome do programa, definido como o identifier; `enableGTKAppId` não muda a classe no GTK 3 e fica desligado |
-| Arquivo `.desktop` | `com.alloyengine.desktop.desktop` (nome igual ao `app_id`) | Nenhum instalado. Opcional e local | Proposta (06.6.6) |
+| Arquivo `.desktop` | `com.alloyengine.desktop.desktop` (nome igual ao `app_id`) | Nenhum instalado. Opcional e local | Implementado na 06.6.6 (`packaging/arch/`), instalado pelo pacote |
 | ID da bandeja | `alloy-engine` | `alloy-engine-dev` | Implementado na 06.6.1 |
 | Instância única | Uma por canal | Uma por canal | Implementado na 06.6.1: trava por canal no diretório de execução do UID, ativação pelo nome D-Bus `<identifier>.Instance` |
 
@@ -311,7 +311,14 @@ Decisões tomadas na implementação, dentro das regras acima:
 - Waybar e bandeja: o ícone aparece pelo StatusNotifier já usado. O Alloy não fornece um módulo próprio de Waybar. Um módulo futuro não poderá abrir um segundo cliente HID ([DEVICE_CAPABILITIES.md](DEVICE_CAPABILITIES.md)).
 - Início automático: a inscrição XDG pertence ao canal Stable e precisa ser validada com o pacote instalado na sessão Hyprland ([APP_SETTINGS.md](APP_SETTINGS.md)). Se a sessão não consumir XDG Autostart, registrar a alternativa sem instalá-la automaticamente.
 
-**Pendente.** Os ícones precisam de tamanhos adicionais e versão vetorial derivados da marca 03B, preservando o original. A autorização de uso dos recursos gráficos para a release pessoal deve ficar registrada.
+**Implementado na 06.6.6.** `packaging/arch/` contém o `PKGBUILD`, `make-source.sh` (gera o arquivo `git archive` de um commit ou tag, o commit completo e uma cópia do PKGBUILD com os `sha256sums`; exige árvore limpa), o `.desktop`, os ícones hicolor de 16 a 512 px mais o SVG (cópia byte a byte da matriz 03B de `src/assets/alloy-03b.svg`, gerados por `generate-icons.sh`), o aviso de uso (`NOTICE`, sem licença de redistribuição, I5) e `70-alloy-engine.rules.example`, instalado só em `/usr/share/doc/alloy-engine/examples/` (D5). O pacote não instala serviço, daemon, autostart, regra ativa nem executa `udevadm`.
+
+- O `prepare()` confere que o commit do arquivo (`git get-tar-commit-id`) é o declarado e que `pkgver` é a versão do aplicativo. A compilação usa `npm run build:stable -- -- --locked` (o CLI do Tauri liga `custom-protocol`; `cargo build` direto carregaria a `devUrl`), `ALLOY_SOURCE_COMMIT` e `--remap-path-prefix`, sem caminhos de build no binário.
+- `options=(!debug !lto)`: o `-flto` do `makepkg.conf` gera objetos que o `rust-lld` não liga no wrapper C do `libspa-sys`.
+- Rust (`rust-toolchain.toml`) vem do rustup dentro de `$srcdir`. Node e npm são os do Arch (26.15.0 e 12.2.3, enquanto `package.json` fixa 26.13.1), pois só constroem o frontend. A reprodutibilidade do `dist/` não depende deles, conforme a medição.
+- A documentação instalada é README, CHANGELOG, APP_SETTINGS e ASTRO_A50. A política de release fica fora do pacote por citar caminhos privados.
+- Dependências: `cairo dbus gdk-pixbuf2 glib2 glibc gtk3 libayatana-appindicator libgcc libpipewire libsoup3 sqlite systemd-libs webkit2gtk-4.1`.
+- Limitações: licença de redistribuição indefinida; a compilação precisa de rede para npm e crates (`npm ci`, `cargo fetch --locked`); o pacote definitivo sai da tag `v0.1.0`, ainda não criada.
 
 ## 6. Versionamento
 
@@ -458,11 +465,11 @@ Cada release traz, quando aplicável:
 | --- | --- | --- |
 | I1 | `app_id` Wayland efetivo com e sem `enableGTKAppId` e regras do Hyprland | Resolvido na 06.6.1: classe igual ao identifier pelo nome do programa ([TESTING.md](TESTING.md#canais-e-isolamento--0661)) |
 | I2 | Mecanismo de instância única por canal | Resolvido na 06.6.1: trava por canal e ativação por D-Bus ([detalhes](#detalhes-da-implementação-0661)) |
-| I3 | Lista exata de dependências de execução e biblioteca AppIndicator | `namcap`/`ldd` na 06.6.6 |
+| I3 | Lista exata de dependências de execução e biblioteca AppIndicator | Resolvido na 06.6.6: `namcap` e `ldd` ([TESTING.md](TESTING.md#pacote-arch--0666)). `libayatana-appindicator` é carregada por `dlopen` e declarada à mão |
 | I4 | XDG Autostart com o pacote instalado na sessão Hyprland | Validação na 06.6.8 |
 | I5 | Ícones derivados da 03B e autorização dos recursos gráficos | Aprovado pelo responsável: uso da marca 03B original e dos recursos gráficos existentes autorizado na release pessoal; redistribuição pública não autorizada; identidade visual preservada integralmente |
 | I6 | Exclusão entre duas instâncias com hardware real | Ensaio autorizado opcional, depois de passar com transporte falso |
-| I7 | Reprodutibilidade de duas compilações da mesma tag | Medição na 06.6.6 |
+| I7 | Reprodutibilidade de duas compilações da mesma tag | Medido na 06.6.6 com a origem candidata: binário e arquivos instalados idênticos; só `.PKGINFO` (`builddate`), `.BUILDINFO` e `.MTREE` diferem. Reconfirmar a partir da tag na release |
 | I8 | Origem de `~/.local/share/alloy-stable/` | Identificar antes da 06.6.8. Até lá, preservar intacto |
 | I9 | Lista final de fontes da importação dos registros de segurança | Confirmação do responsável antes da primeira execução física |
 | I10 | Apresentação de versão, commit e canal em **Sobre** (linha existente *Versão do Alloy Engine*, 06.6.5) sem referência aprovada no Figma | Aprovação visual do responsável; ajuste, se necessário, antes do PR de release |
