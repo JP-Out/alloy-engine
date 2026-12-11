@@ -704,6 +704,26 @@ Origem candidata (não é release): commit `147b359031a6e806b87eadc7134b73e20f0e
 
 O pacote não foi instalado no perfil pessoal. A validação definitiva a partir da tag, a instalação e o aceite na sessão Hyprland pertencem a 06.6.7/06.6.8 e à preparação da release.
 
+## Gate da regra udev · 06.6.7
+
+Gate físico autorizado em 11/12/2026, no Arch/Hyprland com a base do ASTRO A50 Gen 4 PC/Xbox (`9886:002c`) conectada, headset ligado e o VATA PRO presente. Regra testada: `packaging/arch/70-alloy-engine.rules` (a mesma que o pacote instala). Binário: o Stable do pacote candidato da 06.6.6 (commit `147b359`), **sem** variáveis `ALLOY_*`, com `XDG_DATA_HOME`/`XDG_CONFIG_HOME`/`XDG_CACHE_HOME` descartáveis e a raiz de segurança real. Evidências fora do Git, em `alloy-engine-private/empacotamento/06.6.7-udev/`.
+
+**Diagnóstico.** A regra de exemplo da 06.6.6 combinava `ATTRS{idVendor}`/`ATTRS{idProduct}` (dispositivo USB `1-5`) com `ATTRS{bInterfaceNumber}` (interface `1-5:1.6`). O udev exige todas as chaves `ATTRS` no mesmo ancestral, então ela nunca casaria. A regra validada usa as propriedades `ID_BUS`, `ID_VENDOR_ID`, `ID_MODEL_ID` e `ID_USB_INTERFACE_NUM`, gravadas no hidraw por `usb_id` (importado por `60-persistent-hidraw.rules`). `udevadm verify`: sem falhas.
+
+| Momento | hidraw da interface 06 | Demais hidraw (0 a 5: VATA, SR4, receptor) |
+| --- | --- | --- |
+| Antes | `root:root 600`, sem ACL; tags `:seat:` | `root:root 600`, sem ACL |
+| Com a regra (recarga + `trigger` só no nó) | `root:root 660`, ACL `user:<sessão>:rw-`; tags `:uaccess:seat:` | Inalterados |
+| Após reconexão física, regra ativa | Novo nó com a mesma ACL, aplicada sozinha | Inalterados |
+| Regra removida (recarga + `trigger` só no nó) | `CURRENT_TAGS=:seat:`, mas a ACL do nó atual **persiste** | Inalterados |
+| Após nova reconexão, sem regra | `root:root 600`, sem ACL, tags `:seat:` | Inalterados |
+
+As interfaces de áudio `00` a `05` (`snd-usb-audio`) não geram hidraw. A única interface HID do ASTRO é a `06`.
+
+**Leitura na Stable.** Com a regra, a Stable abriu o hidraw da interface 06 e exibiu o ASTRO A50 com bateria **85%**, antes e depois da reconexão, sem variável de ambiente e sem ACL manual. O VATA PRO continuou "Sem permissão de acesso", como antes. Sem a regra, a Stable não abre nenhum hidraw e mostra o ASTRO com "Sem permissão de acesso" e bateria indisponível, sem erro. Não houve escrita física, `SAVE_VALUES`, alteração de preset, firmware, `chmod` global, root nem remoção de trava. `astro-usb-blocked/` e `astro-eq-recovery/` permaneceram vazios; nenhum registro pending. Na raiz de segurança só mudou o `import-marker.json` (reescrito pela verificação normal da Stable: `channel: stable`, `result: ok`) e surgiram os locks em `/run/user`.
+
+**Pacote.** O pacote da `v0.1.0` instala a regra em `/usr/lib/udev/rules.d/`, sem script de instalação e sem `udevadm trigger` (hook padrão do pacman só recarrega). Comportamentos de instalação, atualização, remoção e reversão em [RELEASE_POLICY.md](RELEASE_POLICY.md#4-capacidades-físicas-na-stable). Observação: o aceite do pacote candidato da 06.6.6 acima descreve a versão anterior da receita, com a regra apenas como exemplo. O pacote definitivo é compilado a partir da tag na 06.6.8. A regra temporária não ficou ativa após a bancada: `/etc/udev/rules.d/` está vazio.
+
 ## Aceite da release Stable · Etapa 06.6
 
 Os critérios de aptidão de uma Stable estão em [RELEASE_POLICY.md](RELEASE_POLICY.md#9-critérios-de-aceite-de-uma-stable). Cada release registra aqui a versão, o commit da tag, o checksum do pacote, o ambiente e o resultado de cada critério. Ensaios físicos anteriores são citados quando a release não altera o caminho envolvido.

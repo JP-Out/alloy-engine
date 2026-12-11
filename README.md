@@ -84,7 +84,7 @@ cd <diretório-de-build> && makechrootpkg -c -r <chroot>               # chroot 
 sudo pacman -U alloy-engine-0.1.0-1-x86_64.pkg.tar.zst                # instalação, por decisão do responsável
 ```
 
-Detalhes, dependências e limites em [RELEASE_POLICY.md](RELEASE_POLICY.md#5-empacotamento-inicial-para-arch-linux). A regra udev acompanha o pacote só como exemplo inativo.
+Detalhes, dependências e limites em [RELEASE_POLICY.md](RELEASE_POLICY.md#5-empacotamento-inicial-para-arch-linux). O pacote instala a regra udev validada (`/usr/lib/udev/rules.d/70-alloy-engine.rules`), que concede acesso só ao hidraw da interface 06 do ASTRO A50 ao usuário da sessão ativa. Depois de instalar, reconecte o cabo USB da base. Para reverter, remova o pacote e reconecte a base ([detalhes](RELEASE_POLICY.md#4-capacidades-físicas-na-stable)).
 
 ## Fluxo de desenvolvimento
 

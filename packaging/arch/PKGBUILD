@@ -77,7 +77,7 @@ package() {
 
   install -Dm644 README.md CHANGELOG.md APP_SETTINGS.md ASTRO_A50.md \
     -t "$pkgdir/usr/share/doc/$pkgname/"
-  install -Dm644 packaging/arch/70-alloy-engine.rules.example \
-    -t "$pkgdir/usr/share/doc/$pkgname/examples/"
+  install -Dm644 packaging/arch/70-alloy-engine.rules \
+    -t "$pkgdir/usr/lib/udev/rules.d/"
   install -Dm644 packaging/arch/NOTICE -t "$pkgdir/usr/share/licenses/$pkgname/"
 }
