@@ -397,7 +397,7 @@ O procedimento foi exercitado com perfis descartáveis no teste `restoring_a_bac
 ### Detalhes da implementação (06.6.4)
 
 - **Momento da cópia.** Dentro da transação `IMMEDIATE` da migração, depois de ler `user_version` e antes do primeiro comando de migração. Um banco novo (`user_version` 0) não tem o que preservar: o schema e a versão sempre são gravados juntos. Um banco já atual não é copiado.
-- **Consistência.** O SQLite recusa copiar pela conexão que detém a trava de escrita, então uma segunda conexão lê as páginas confirmadas, inclusive as que ainda estão no WAL, enquanto a migração mantém essa trava sem ter escrito nada. Nenhum outro processo confirma escritas no intervalo, e a cópia é o estado exato que será migrado. Uma origem ocupada é tentada no máximo 20 vezes. A cópia é conferida com `PRAGMA integrity_check` e com o `user_version` de origem, e depois sincronizada no disco com o diretório.
+- **Consistência.** O SQLite recusa copiar pela conexão que detém a trava de escrita, então uma segunda conexão lê as páginas confirmadas, inclusive as que ainda estão no WAL, enquanto a migração mantém essa trava sem ter escrito nada. Nenhum outro processo confirma escritas no intervalo, e a cópia é o estado exato que será migrado. Uma origem ocupada é tentada no máximo 20 vezes. A cópia é conferida com `PRAGMA integrity_check` e com o `user_version` de origem, e depois sincronizada no disco com o diretório. A criação de `backups/` é persistida pela sincronização do diretório do canal antes da cópia.
 - **Sem sobrescrita.** O arquivo é criado com `create_new`. Se o nome já existir, recebe o sufixo `-2`, `-3` etc. Em qualquer falha, só o arquivo criado nessa tentativa é removido, e a abertura falha com `backup_failure`, sem alterar o banco.
 - **Mensagens.** `newer_database` e `backup_failure` substituem, para o banco de preferências, o `incompatible_schema` genérico e o `storage_failure`. Aparecem nos lugares em que os erros de preferências já aparecem, sem nova tela ou notificação. `incompatible_schema` continua para arquivos importados.
 - **Escopo.** Cada canal migra apenas o próprio diretório. Nenhuma migração nova foi criada, e os perfis pessoais existentes não foram abertos, movidos nem migrados; o perfil limpo da primeira Stable fica para a 06.6.8.
@@ -460,7 +460,7 @@ Cada release traz, quando aplicável:
 | I2 | Mecanismo de instância única por canal | Resolvido na 06.6.1: trava por canal e ativação por D-Bus ([detalhes](#detalhes-da-implementação-0661)) |
 | I3 | Lista exata de dependências de execução e biblioteca AppIndicator | `namcap`/`ldd` na 06.6.6 |
 | I4 | XDG Autostart com o pacote instalado na sessão Hyprland | Validação na 06.6.8 |
-| I5 | Ícones derivados da 03B e autorização dos recursos gráficos | Decisão antes da 06.6.6 |
+| I5 | Ícones derivados da 03B e autorização dos recursos gráficos | Aprovado pelo responsável: uso da marca 03B original e dos recursos gráficos existentes autorizado na release pessoal; redistribuição pública não autorizada; identidade visual preservada integralmente |
 | I6 | Exclusão entre duas instâncias com hardware real | Ensaio autorizado opcional, depois de passar com transporte falso |
 | I7 | Reprodutibilidade de duas compilações da mesma tag | Medição na 06.6.6 |
 | I8 | Origem de `~/.local/share/alloy-stable/` | Identificar antes da 06.6.8. Até lá, preservar intacto |

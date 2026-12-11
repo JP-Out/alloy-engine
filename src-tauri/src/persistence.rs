@@ -207,6 +207,10 @@ fn backup_before_migration(
     let failure = |_| CommandError::from(ErrorCode::BackupFailure);
     let directory = data_dir.join(BACKUP_DIRECTORY);
     fs::create_dir_all(&directory).map_err(failure)?;
+    // The entry of `backups/` must survive a crash before the migration runs.
+    File::open(data_dir)
+        .and_then(|parent| parent.sync_all())
+        .map_err(failure)?;
     let stamp = utc_stamp(now);
     let mut created = None;
     for attempt in 1..=99 {
