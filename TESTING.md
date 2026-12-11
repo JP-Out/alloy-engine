@@ -1070,7 +1070,7 @@ Executado como usuário comum, sem escritas físicas, sem `SAVE_VALUES` e sem al
 | Critério | Resultado |
 | --- | --- |
 | Reconhecimento pelo pacman | Aprovado |
-| Abertura | `gtk-launch com.alloyengine.desktop.desktop` abre o aplicativo. **A abertura pelo Rofi (`drun`) não foi exercitada** (o `rofi -dump` não retornou) e fica para o responsável |
+| Abertura | `gtk-launch com.alloyengine.desktop.desktop` abre o aplicativo. Abertura pelo Rofi (`drun`) confirmada pelo responsável: nome "Alloy Engine" e ícone corretos, com o processo e a janela `com.alloyengine.desktop` ativos como usuário comum |
 | Classe e título da janela | `com.alloyengine.desktop` e `Alloy Engine`; o Dev aparece como `com.alloyengine.desktop.dev` e `Alloy Engine Dev` |
 | Bandeja | O ícone `tray_icon_tray_app_alloy_engine` só existe com **Ao fechar › Minimizar para a bandeja** (padrão Encerrar, por projeto). Com a opção ligada, fechar a janela a ocultou com o processo vivo, o ícone ficou registrado e o launcher reabriu a mesma instância. Não foi clicado o menu da bandeja |
 | Encerramento e reabertura | Aprovados por `SIGTERM` e novo lançamento. A tela anterior foi restaurada |
@@ -1080,9 +1080,9 @@ Executado como usuário comum, sem escritas físicas, sem `SAVE_VALUES` e sem al
 | Detecção e leitura do ASTRO | A Home mostra o ASTRO sem aviso de permissão, ao contrário do VATA (`Sem permissão de acesso`, esperado). **Firmware da base `40372.43`**, conexão, porta `1-5` e ID `9886:002c` lidos por HID sem ACL manual. Fone desligado: bateria, firmware do headset, Retorno de voz, Noise Gate e volume de alertas aparecem como indisponíveis nesta sessão |
 | Capacidades aprovadas | Disponíveis na interface: Volume Game e Chat, microfone, silenciar e medidor. Nenhum controle foi acionado |
 | Capacidades experimentais | O balanço Game/Chat aparece como **Experimental**, bloqueado, com o motivo exibido |
-| Regra udev | `hidraw6` (ASTRO) com tag `uaccess` e ACL do usuário, demais `hidraw` `root:root 600`. **Falta provar que a ACL vem da regra do pacote e persiste após reconectar a base**, ação física do responsável |
+| Regra udev | `hidraw6` (ASTRO) com tag `uaccess` e ACL do usuário, demais `hidraw` `root:root 600`. Após o responsável reconectar a base (`Device 006` → `007`, `hidraw …000D` → `…000E`), o `hidraw6` da interface 06 (`1-5:1.6`) voltou com `uaccess` e ACL do usuário, os outros seis `hidraw` seguiram `root:root 600` e `/etc/udev/rules.d/` está vazio: a regra do pacote em `/usr/lib/udev/rules.d/` concedeu o acesso, sem ACL manual. Nenhuma quarentena nova |
 | Isolamento Stable e Dev | O binário Dev (`XDG_DATA_HOME` descartável) rodou junto da Stable: classes, títulos, nomes D-Bus `…Instance` e bandejas distintos, banco da Stable com o mesmo hash, nenhum perfil Dev real criado |
 | Segurança física | 6 registros importados, 0 quarentenas, 0 registros novos, `diagnostic_log` vazio. Nenhuma reaplicação na abertura |
 | Autostart (I4) | **Iniciar com o sistema** e **Iniciar minimizado** aparecem desabilitados, com a explicação "Autostart indisponível nesta sessão" |
 
-**Pendente do aceite.** Reconexão física da base do ASTRO e abertura pelo Rofi, ambas dependentes do responsável. Os ensaios físicos de escrita não foram repetidos (RELEASE_POLICY §9, decisão).
+**Aceite completo.** Reconexão da base e abertura pelo Rofi confirmadas em 11/12/2026. Os ensaios físicos de escrita não foram repetidos (RELEASE_POLICY §9, decisão).
