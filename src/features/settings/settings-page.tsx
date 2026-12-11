@@ -16,6 +16,8 @@ import type {
   GlobalSettings,
   InventorySource,
 } from "../../lib/contracts";
+import { buildVersionText } from "../../lib/build-info";
+import type { ChannelState } from "../../lib/channel";
 import { useText, type Text } from "../../lib/i18n";
 import { Choice, SettingsRow, Switch } from "./controls";
 import { DataSettings } from "./data-settings";
@@ -44,12 +46,14 @@ export function SettingsPage({
   devices,
   reducedMotion,
   inventorySource,
+  channel,
   onBack,
 }: {
   store: Store;
   devices: DeviceSnapshot[];
   reducedMotion: boolean;
   inventorySource: InventorySource | undefined;
+  channel: ChannelState;
   onBack: () => void;
 }) {
   const t = useText();
@@ -408,7 +412,10 @@ export function SettingsPage({
                   <>
                     {(
                       [
-                        ["Versão do Alloy Engine", desktop?.version ?? "—"],
+                        [
+                          "Versão do Alloy Engine",
+                          buildVersionText(desktop, channel, t),
+                        ],
                         [
                           "Ambiente de execução",
                           desktop

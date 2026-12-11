@@ -1,4 +1,58 @@
+use std::{env, path::Path, process::Command};
+
+/// Short commit of the source, embedded as `ALLOY_SOURCE_COMMIT` for **Sobre**
+/// (RELEASE_POLICY §6). A packager without Git metadata may set the same
+/// variable at build time; it never affects a running process. Absent or
+/// malformed, the commit stays unidentified instead of being guessed.
+fn source_commit() {
+    println!("cargo:rerun-if-env-changed=ALLOY_SOURCE_COMMIT");
+    let valid = |value: &str| {
+        (7..=40).contains(&value.len()) && value.bytes().all(|b| b.is_ascii_hexdigit())
+    };
+    let git = |args: &[&str]| {
+        Command::new("git")
+            .args(args)
+            .current_dir(env::var("CARGO_MANIFEST_DIR").unwrap())
+            .output()
+            .ok()
+            .filter(|output| output.status.success())
+            .and_then(|output| String::from_utf8(output.stdout).ok())
+            .map(|text| text.trim().to_owned())
+    };
+    let commit = match env::var("ALLOY_SOURCE_COMMIT") {
+        Ok(value) => Some(value.trim().to_ascii_lowercase()),
+        Err(_) => {
+            // Rebuild when HEAD moves, in a plain checkout or a worktree.
+            for path in ["HEAD", "packed-refs"] {
+                if let Some(path) =
+                    git(&["rev-parse", "--path-format=absolute", "--git-path", path])
+                {
+                    println!("cargo:rerun-if-changed={path}");
+                }
+            }
+            if let Some(reference) = git(&["symbolic-ref", "-q", "HEAD"])
+                && let Some(path) = git(&[
+                    "rev-parse",
+                    "--path-format=absolute",
+                    "--git-path",
+                    &reference,
+                ])
+                && Path::new(&path).exists()
+            {
+                println!("cargo:rerun-if-changed={path}");
+            }
+            git(&["rev-parse", "--short=7", "HEAD"])
+        }
+    };
+    let commit = commit.filter(|value| valid(value)).unwrap_or_default();
+    println!(
+        "cargo:rustc-env=ALLOY_SOURCE_COMMIT={}",
+        &commit[..commit.len().min(7)]
+    );
+}
+
 fn main() {
+    source_commit();
     let manifest = tauri_build::AppManifest::new().commands(&[
         "get_release_channel",
         "list_inventory",

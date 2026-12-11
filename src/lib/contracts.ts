@@ -68,7 +68,7 @@ export type EqRecovery = { canRestore: boolean, interrupted: boolean, confirmedW
 export type EqRecordFailure = "backup" | "outcome" | "abort" | "usb_block";
 export type SaveBlock = "unstable_read" | "native_pending" | "invalid_target" | "pending_outside_target" | "protected_name" | "nothing_to_save" | "active_slot_changed" | "pending_record";
 export type SessionServices = { contractVersion: number, pipewire: ServiceStatus, wireplumber: ServiceStatus, notifications: ServiceStatus, tray: ServiceStatus, appearance: ServiceStatus, autostart: ServiceStatus, graphicalSession: ServiceStatus, audioEndpoints: Array<AudioEndpoint>, };
-export type ErrorCode = "invalid_value" | "stale_revision" | "storage_failure" | "incompatible_schema" | "simulation_failure" | "platform_unavailable" | "file_failure";
+export type ErrorCode = "invalid_value" | "stale_revision" | "storage_failure" | "incompatible_schema" | "newer_database" | "backup_failure" | "simulation_failure" | "platform_unavailable" | "file_failure";
 export type CommandError = { code: ErrorCode, retryable: boolean, };
 export type Theme = "system" | "light" | "dark";
 export type ThemePreference = { theme: Theme, revision: number, };
@@ -95,6 +95,10 @@ export type PortableException = { reference: string, customName?: string | null,
 export type ImportPreview = { patch: Partial<GlobalSettings>, ignoredFields: Array<string>, exceptions: Array<PortableException>, };
 export type ImportAssociation = { reference: string, id: DeviceId, };
 export type WindowDecoration = "system" | "compositor" | "fallback";
-export type DesktopInfo = { version: string, system: string, architecture: string, session: string, decoration: WindowDecoration, trayAvailable: boolean, trayEffective: boolean, };
+export type DesktopInfo = { version: string, 
+/**
+ * Short commit the build came from, or `None` when it is unknown.
+ */
+commit: string | null, system: string, architecture: string, session: string, decoration: WindowDecoration, trayAvailable: boolean, trayEffective: boolean, };
 export type DiagnosticEntry = { occurredAt: number, level: string, component: string, code: string, };
 export type PendingImport = { token: number, revision: number, preview: ImportPreview, };

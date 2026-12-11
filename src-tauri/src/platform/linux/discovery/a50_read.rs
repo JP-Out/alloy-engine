@@ -960,6 +960,24 @@ fn native_firmware_permits(locked: bool, telemetry: &Telemetry) -> bool {
     .permits(locked)
 }
 
+/// Under the firmware lock, a native write reads both firmwares again right
+/// before its first report: the telemetry may predate a reopened handle or
+/// another headset on the same base. Only queries are sent, and an unreachable
+/// headset or an unvalidated pair refuses the write before any SET.
+fn firmware_at_write(
+    locked: bool,
+    query: impl Fn(Request) -> Result<alloy_core::astro::protocol::Reply, OperationError>,
+) -> Result<(), OperationError> {
+    if !locked {
+        return Ok(());
+    }
+    if a50_memory::validated(a50_memory::read_firmware(&query)?) {
+        Ok(())
+    } else {
+        Err(OperationError::NotAuthorized)
+    }
+}
+
 /// What a session needs to authorize, publish and lock.
 #[derive(Clone, Copy)]
 struct Link<'a> {
@@ -1006,7 +1024,21 @@ fn apply_edit(
         Err(OperationError::Stale)
     } else {
         session.connect(target, link, gates).and_then(|_| {
-            session.handle.as_mut().unwrap().confirm_native_change(
+            let handle = session.handle.as_mut().unwrap();
+            let handle = std::cell::RefCell::new(handle);
+            firmware_at_write(
+                crate::capabilities::process().firmware_locked(),
+                |request| {
+                    handle.borrow_mut().transact(
+                        &target.context,
+                        gates,
+                        request,
+                        Instant::now(),
+                        Instant::now,
+                    )
+                },
+            )?;
+            handle.into_inner().confirm_native_change(
                 &target.context,
                 gates,
                 job.edit.change,
@@ -1911,6 +1943,50 @@ mod firmware_lock_tests {
             version: version.into(),
             freshness,
         })
+    }
+
+    #[test]
+    fn a_native_write_reads_the_firmware_again_and_sends_only_queries_first() {
+        use super::firmware_at_write;
+        use alloy_core::astro::{
+            HeadsetState,
+            protocol::{Reply, Request},
+        };
+        use alloy_core::operations::OperationError;
+        use std::cell::RefCell;
+
+        let run = |locked, headset, firmware: [(u32, u8); 2]| {
+            let sent = RefCell::new(Vec::new());
+            let result = firmware_at_write(locked, |request| {
+                sent.borrow_mut().push(request);
+                Ok(match request {
+                    Request::Status => Reply::Status(headset),
+                    Request::BaseMajor => Reply::FirmwareMajor(firmware[0].0),
+                    Request::BaseMinor => Reply::FirmwareMinor(firmware[0].1),
+                    Request::HeadsetMajor => Reply::FirmwareMajor(firmware[1].0),
+                    Request::HeadsetMinor => Reply::FirmwareMinor(firmware[1].1),
+                    _ => unreachable!("somente consultas antes da escrita"),
+                })
+            });
+            let sent = sent.into_inner();
+            assert!(sent.iter().all(|request| !request.modifies()));
+            (result, sent.len())
+        };
+        let validated = [(40372, 43), (39964, 43)];
+        // The cached telemetry is not consulted: the pair is read at write time.
+        assert_eq!(run(true, HeadsetState::On, validated), (Ok(()), 5));
+        // Another headset on the same base.
+        assert_eq!(
+            run(true, HeadsetState::On, [(40372, 43), (39964, 44)]),
+            (Err(OperationError::NotAuthorized), 5)
+        );
+        // An unreachable headset: refused after the status alone.
+        assert_eq!(
+            run(true, HeadsetState::Off, validated),
+            (Err(OperationError::NotAuthorized), 1)
+        );
+        // Development keeps its opt-in rule and sends nothing extra.
+        assert_eq!(run(false, HeadsetState::On, [(1, 1), (1, 1)]), (Ok(()), 0));
     }
 
     #[test]

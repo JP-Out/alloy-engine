@@ -319,7 +319,9 @@ Decisões tomadas na implementação, dentro das regras acima:
 
 **Verificado no código.** A versão `0.1.0` aparece em três lugares: `[workspace.package]` no `Cargo.toml` (herdada pelos crates), `package.json` e `src-tauri/tauri.conf.json`.
 
-**Decisão.** Essas três declarações e o `pkgver` do PKGBUILD precisam coincidir. Uma verificação automática no CI (proposta: `npm run version:check`) compara os valores e, em uma tag, compara-os também com o nome da tag.
+**Decisão.** Essas três declarações e o `pkgver` do PKGBUILD precisam coincidir. Uma verificação automática no CI (`npm run version:check`) compara os valores e, em uma tag, compara-os também com o nome da tag.
+
+**Implementado na 06.6.5.** `scripts/version-check.mjs` compara a versão do `[workspace.package]`, das entradas `alloy-core` e `alloy-engine` do `Cargo.lock`, do `package.json`, das duas declarações do `package-lock.json`, do `tauri.conf.json` e, quando existir, do `pkgver` em `packaging/arch/PKGBUILD`. Exige `MAJOR.MINOR.PATCH`. Em uma tag (`--tag vX.Y.Z` ou `GITHUB_REF_TYPE=tag`), exige a tag `v<versão>` e a seção `## [X.Y.Z]` no [CHANGELOG](CHANGELOG.md). O job `frontend` do CI executa o script, e o workflow também roda em tags `v*`. O `build.rs` grava o commit curto da origem (`git rev-parse --short=7 HEAD`) na compilação; um empacotador sem metadados Git pode informá-lo pela variável de compilação `ALLOY_SOURCE_COMMIT`, que nunca é lida em execução. Sem commit conhecido, **Sobre** mostra *Commit não identificado*. A linha existente *Versão do Alloy Engine* exibe `0.1.0 · <commit>` na Stable e `0.1.0 · <commit> · Dev` no Dev, sem nova tela ou controle; a apresentação aguarda aprovação visual no Figma (§11).
 
 **Decisão.** A versão declarada na `main` é a da última release ou a da release em preparação. A mudança de versão acontece em um PR próprio, *Prepara a release vX.Y.Z*, com changelog. O canal Dev exibe em **Sobre** a versão, o commit curto e o canal. A Stable exibe a versão e o commit da tag.
 
@@ -369,8 +371,8 @@ Toda mudança incompatível de dados ou comportamento aparece na seção *Incomp
 | --- | --- |
 | Primeira instalação | Executar o passo de perfil limpo e a importação dos registros de segurança (§2, D6) antes de abrir a Stable e antes de qualquer operação física |
 | Atualizar | Encerrar a Stable e executar `pacman -U alloy-engine-X.Y.Z-N-x86_64.pkg.tar.zst`. O pacman não toca nos diretórios pessoais, então preferências, presets e registros ficam preservados |
-| Migração SQLite | Na abertura, migrar em sequência e em transação, como hoje. **Proposta:** antes de qualquer migração que altere `user_version`, copiar o banco para `backups/preferences-v<schema>-<UTC>.sqlite3` no diretório do canal e recusar a migração se a cópia falhar |
-| Banco de versão superior | **Verificado no código:** o banco com `user_version` maior é recusado com `IncompatibleSchema` e preservado intacto. **Proposta:** a interface explica a incompatibilidade e indica o procedimento de retorno |
+| Migração SQLite | Na abertura, migrar em sequência e em uma transação. Antes de qualquer migração que altere `user_version`, o banco é copiado para `backups/preferences-v<schema>-<UTC>.sqlite3` no diretório do canal, e a migração é recusada se a cópia falhar (implementado na 06.6.4, [detalhes](#detalhes-da-implementação-0664)) |
+| Banco de versão superior | O banco com `user_version` maior é recusado com `newer_database` e preservado intacto, sem cópia nem escrita ao lado. A interface explica que as preferências vieram de uma versão mais nova e indica *Retorno para versões anteriores* no changelog |
 | Retornar a uma release anterior | Encerrar a Stable, consultar *Retorno para versões anteriores* no changelog das versões envolvidas e instalar o pacote anterior pelo cache do pacman ou pelo GitHub Releases. O retorno só é considerado seguro quando o schema e a compatibilidade semântica foram avaliados (§6). Caso contrário, restaurar manualmente o backup feito antes da migração e aceitar a perda das alterações posteriores. Nunca há downgrade silencioso de banco |
 | Reinstalar | `pacman -S`/`-U` do mesmo pacote. Os dados ficam preservados |
 | Recuperar instalação com problema | Executar `alloy-engine` no terminal para ver erros, conferir a integridade com `pacman -Qkk alloy-engine` e testar com um `XDG_DATA_HOME` temporário. A raiz de segurança física continua a mesma (D2) |
@@ -378,6 +380,28 @@ Toda mudança incompatível de dados ou comportamento aparece na seção *Incomp
 | Limpeza manual | Remover os diretórios do identifier Stable só por decisão do usuário. Antes de apagar registros de recuperação, na raiz ou nos legados, seguir a [retenção dos registros do EQ](DATA_MODEL.md#retenção-dos-registros-do-eq), porque um registro pode ser o único backup do estado original do headset |
 
 **Decisão.** Não há atualizador automático. A Stable não verifica novas versões por rede.
+
+### Retorno a uma versão anterior
+
+1. Encerrar a Stable pelo menu da bandeja (**Sair**) e confirmar que nenhum processo `alloy-engine` do canal continua aberto.
+2. Consultar, no [CHANGELOG](CHANGELOG.md), *Incompatibilidades* e *Retorno para versões anteriores* de todas as versões entre a instalada e a de destino.
+3. Instalar o pacote anterior: `pacman -U /var/cache/pacman/pkg/alloy-engine-X.Y.Z-N-x86_64.pkg.tar.zst` ou o arquivo baixado do GitHub Releases, conferido pelo `SHA256SUMS`.
+4. Se o changelog declarar o retorno seguro, abrir a versão anterior normalmente. Caso contrário, ou se ela recusar as preferências por serem de uma versão mais nova, restaurar o backup feito antes da migração:
+   1. no diretório do canal (`~/.local/share/com.alloyengine.desktop/` na Stable), mover `preferences.sqlite3` e eventuais `preferences.sqlite3-wal` e `preferences.sqlite3-shm` para fora dele, sem apagá-los;
+   2. copiar o arquivo de `backups/` cujo `v<schema>` corresponde ao schema da versão de destino como `preferences.sqlite3`;
+   3. abrir a versão anterior. As alterações feitas depois da migração ficam no arquivo guardado no passo 1, não no restaurado.
+5. Nunca editar `user_version` à mão nem apagar backups: o Alloy não faz downgrade de banco. Registros de segurança física ficam na raiz comum (§3) e não fazem parte desse procedimento.
+
+O procedimento foi exercitado com perfis descartáveis no teste `restoring_a_backup_returns_the_previous_state`. Uma versão que não interpreta um registro de segurança física recusa as operações físicas (`UnreadableRecord`), em vez de ignorá-lo (§6).
+
+### Detalhes da implementação (06.6.4)
+
+- **Momento da cópia.** Dentro da transação `IMMEDIATE` da migração, depois de ler `user_version` e antes do primeiro comando de migração. Um banco novo (`user_version` 0) não tem o que preservar: o schema e a versão sempre são gravados juntos. Um banco já atual não é copiado.
+- **Consistência.** O SQLite recusa copiar pela conexão que detém a trava de escrita, então uma segunda conexão lê as páginas confirmadas, inclusive as que ainda estão no WAL, enquanto a migração mantém essa trava sem ter escrito nada. Nenhum outro processo confirma escritas no intervalo, e a cópia é o estado exato que será migrado. Uma origem ocupada é tentada no máximo 20 vezes. A cópia é conferida com `PRAGMA integrity_check` e com o `user_version` de origem, e depois sincronizada no disco com o diretório.
+- **Sem sobrescrita.** O arquivo é criado com `create_new`. Se o nome já existir, recebe o sufixo `-2`, `-3` etc. Em qualquer falha, só o arquivo criado nessa tentativa é removido, e a abertura falha com `backup_failure`, sem alterar o banco.
+- **Mensagens.** `newer_database` e `backup_failure` substituem, para o banco de preferências, o `incompatible_schema` genérico e o `storage_failure`. Aparecem nos lugares em que os erros de preferências já aparecem, sem nova tela ou notificação. `incompatible_schema` continua para arquivos importados.
+- **Escopo.** Cada canal migra apenas o próprio diretório. Nenhuma migração nova foi criada, e os perfis pessoais existentes não foram abertos, movidos nem migrados; o perfil limpo da primeira Stable fica para a 06.6.8.
+- **Registros de segurança física.** Já tratados de forma conservadora: um registro de nome ou versão desconhecida faz `scan` falhar com `UnreadableRecord`, o que recusa toda operação física, e uma importação ilegível fica marcada como `failed` (testes de `safety`).
 
 ## 9. Critérios de aceite de uma Stable
 
@@ -441,3 +465,4 @@ Cada release traz, quando aplicável:
 | I7 | Reprodutibilidade de duas compilações da mesma tag | Medição na 06.6.6 |
 | I8 | Origem de `~/.local/share/alloy-stable/` | Identificar antes da 06.6.8. Até lá, preservar intacto |
 | I9 | Lista final de fontes da importação dos registros de segurança | Confirmação do responsável antes da primeira execução física |
+| I10 | Apresentação de versão, commit e canal em **Sobre** (linha existente *Versão do Alloy Engine*, 06.6.5) sem referência aprovada no Figma | Aprovação visual do responsável; ajuste, se necessário, antes do PR de release |

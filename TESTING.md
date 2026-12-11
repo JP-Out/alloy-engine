@@ -965,3 +965,28 @@ Partiu do commit `3ecb75a`, sem repetir a bancada: o I7 e suas evidências conti
 | Contornos por IPC, variáveis, solicitações obsoletas ou simulação | Revisados, nenhum outro contorno | Regressões existentes de `capabilities`, `delivery_tests`, `view_tests` e `simulate_eq_memory` ([revisão](RELEASE_POLICY.md#detalhes-da-implementação-0663)) |
 
 **Validação no WebKitGTK real.** Build `npm run build:stable` desta revisão, perfil XDG descartável, nenhuma variável `ALLOY_*`, A50 conectado com `hidraw6` na ACL original (sem acesso do usuário). No **Equalizador**, **Ler memória** e **Gravar no headset** desabilitados, slots **Não disponível** e **Acesso HID negado.** no painel, sem tentativa de leitura. Temas escuro e claro em 1440×900, 1024×768 e 800×600, com o painel rolado nas duas menores, sem sobreposição nem truncamento. `astro-usb-blocked` e `astro-eq-recovery` continuaram vazios. Evidências em `alloy-engine-private/desenvolvimento/evidencias-0663-revisao/`. Os motivos de firmware incompatível não têm cenário físico nem de demonstração (o A50 da bancada tem o par validado e a etapa não cria cenários novos): ficam cobertos pelas regressões e pendentes de inspeção visual.
+
+#### Encerramento: firmware nas escritas nativas
+
+Retorno de voz, Noise Gate e alertas autorizavam a escrita pela telemetria em memória, que podia preceder um handle reaberto ou outro fone na mesma base dentro do intervalo de leitura. Na Stable, `firmware_at_write` relê o status e o par de firmware pelo mesmo handle, depois do `connect` e antes do primeiro GET/SET da operação. Fone inalcançável ou par diferente de `40372.43`/`39964.43` recusa a escrita sem nenhum relatório modificador. O Dev mantém a regra de opt-in, sem consultas extras. Regressão: `a50_read::firmware_lock_tests::a_native_write_reads_the_firmware_again_and_sends_only_queries_first`. Sem nova bancada: só GETs dos Gates A e B foram acrescentados, e o I7 continua válido.
+
+### Dados entre versões e metadados · 06.6.4 e 06.6.5
+
+Todos os ensaios usam diretórios temporários (`tempfile`) como perfis descartáveis. Nenhuma migração nova foi criada, e os perfis pessoais não foram abertos.
+
+| Cenário | Teste (`persistence::tests`) |
+| --- | --- |
+| Banco novo, sem cópia | `a_new_database_needs_no_backup` |
+| Banco do schema anterior (3) copiado antes de migrar, nome `preferences-v3-<UTC>.sqlite3`, cópia no schema 3 e sem cópia ao reabrir | `a_previous_schema_is_copied_before_it_migrates` |
+| Commit ainda no WAL presente na cópia | `the_backup_includes_commits_still_in_the_wal` |
+| Falha da cópia recusa a migração e deixa o banco byte a byte igual | `a_failed_backup_refuses_the_migration` |
+| Banco de versão superior preservado, sem cópia | `keeps_a_newer_database_intact` |
+| Backup existente nunca sobrescrito | `an_existing_backup_is_never_replaced` |
+| Retorno: cópia restaurada devolve o estado anterior e migra de novo com outra cópia | `restoring_a_backup_returns_the_previous_state` |
+| Preferências e presets preservados ao reabrir | `preferences_and_presets_survive_reopening`, `eq_migration_upgrades_schema_three_without_touching_preferences` |
+| Isolamento Stable e Dev | `a_migration_touches_only_its_own_channel` |
+| Transação desfeita em falha de migração | `rolls_back_failed_initial_migration` |
+| Carimbo UTC | `the_backup_stamp_is_utc_and_sortable` |
+| Registro físico desconhecido recusa operações | `safety::tests` (`UnreadableRecord`), sem alteração |
+
+Versionamento (`tests/version.test.mjs`): manifestos consistentes, cada manifesto divergente, versão ausente ou fora de SemVer, tag diferente da versão, tag sem seção no changelog, origem da tag e o texto de **Sobre** na Stable, no Dev, com canal desconhecido e sem commit.

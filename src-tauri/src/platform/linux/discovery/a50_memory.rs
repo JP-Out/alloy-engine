@@ -101,13 +101,13 @@ struct Backup {
     persistent: bool,
 }
 
-fn validated(firmware: [(u32, u8); 2]) -> bool {
+pub(super) fn validated(firmware: [(u32, u8); 2]) -> bool {
     firmware == [VALIDATED_BASE_FIRMWARE, VALIDATED_HEADSET_FIRMWARE]
 }
 
 /// The headset only answers its firmware GETs while it is reachable. Like the
 /// telemetry, check its state first: an unanswered GET would quarantine the USB.
-fn read_firmware(
+pub(super) fn read_firmware(
     query: &impl Fn(Request) -> Result<Reply, OperationError>,
 ) -> Result<[(u32, u8); 2], OperationError> {
     match query(Request::Status)? {

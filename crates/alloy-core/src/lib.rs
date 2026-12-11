@@ -245,6 +245,10 @@ pub enum ErrorCode {
     StaleRevision,
     StorageFailure,
     IncompatibleSchema,
+    /// The preferences database was written by a newer version and was kept intact.
+    NewerDatabase,
+    /// The copy required before a migration failed, so the migration was refused.
+    BackupFailure,
     SimulationFailure,
     PlatformUnavailable,
     FileFailure,

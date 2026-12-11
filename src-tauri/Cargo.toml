@@ -10,7 +10,7 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 alloy-core = { path = "../crates/alloy-core" }
-rusqlite = "0.43"
+rusqlite = { version = "0.43", features = ["backup"] }
 serde_json.workspace = true
 serde.workspace = true
 tauri = { version = "2.13", features = [] }

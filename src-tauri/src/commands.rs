@@ -112,6 +112,8 @@ async fn with_store<T: Send + 'static>(
                 ErrorCode::StaleRevision => "stale_revision",
                 ErrorCode::StorageFailure => "storage_failure",
                 ErrorCode::IncompatibleSchema => "incompatible_schema",
+                ErrorCode::NewerDatabase => "newer_database",
+                ErrorCode::BackupFailure => "backup_failure",
                 ErrorCode::SimulationFailure => "simulation_failure",
                 ErrorCode::PlatformUnavailable => "platform_unavailable",
                 ErrorCode::FileFailure => "file_failure",

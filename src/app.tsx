@@ -315,6 +315,7 @@ function AppContent({
           )}
           reducedMotion={reducedMotion}
           inventorySource={inventory.snapshot?.source}
+          channel={channel}
           onBack={toggleSettings}
         />
       )}
