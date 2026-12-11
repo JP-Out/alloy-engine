@@ -1053,3 +1053,36 @@ Registro da 06.6.8, atualizado a cada checkpoint. Valores só de nomes, datas, t
 | Demais `astro-*` em `evidencias-*` | Vazios, fixtures de teste ou de simulação |
 
 Hashes SHA-256 dos seis arquivos em `alloy-engine-private/empacotamento/inventario-i9-sha256.txt` (fora do Git). A importação definitiva aguarda a confirmação da lista.
+
+### Pacote definitivo e instalação (11/12/2026)
+
+- **Origem.** Tag anotada `v0.1.0` no commit `52e2a155b87b465bc472623ab4735dd021f2a8fa`, clone limpo (`git status` vazio), `make-source.sh v0.1.0` (SHA256 da origem `da8f37c66701979b5ead3dfb7edb50a142aae90333822945b6dcf57ed9011a5e`).
+- **Compilações.** Duas em chroot limpo (`makechrootpkg -c`), ambas com saída 0 e payload idêntico, incluindo o binário. Diferem `.PKGINFO`, `.BUILDINFO` e `.MTREE`, o que já era entendido (I7). Pacote da primeira: `alloy-engine-0.1.0-1-x86_64.pkg.tar.zst`, 4.053.023 bytes, SHA256 `6df195a06450b87c6464577fdf3bf821cbe6ec4c999faba66fc56d87728f77f2`. Artefatos candidatos anteriores preservados.
+- **Verificações.** `namcap` do PKGBUILD sem avisos e do pacote com os três avisos já aceitos. `ldd` sem bibliotecas ausentes. A regra `70-alloy-engine.rules` do pacote é idêntica à da tag. `.desktop` validado, SVG idêntico à 03B, commit `52e2a15` no binário, nenhuma ocorrência de `/home/`, nome de usuário, caminhos privados ou credenciais. Os caminhos `/cargo/registry/...` do binário são remapeados.
+- **Perfil.** Manifesto SHA-256 de 80 arquivos de `~/.local/share/com.alloyengine.desktop/` gerado antes da renomeação para `…pre-v0.1.0/` (`mv -nT`) e conferido no destino e novamente ao final. Perfil Dev, `alloy-stable/` e demais dados inalterados.
+- **Registros de segurança.** Os 6 `.json` reais de `evidencias-06-gravacao.VZRtZI/real/data/com.alloyengine.desktop/astro-eq-recovery/` foram copiados (`install`, `700`/`600`, `sync`, `cmp` e hashes conferidos) para `…pre-v0.1.0/astro-eq-recovery/`. Na primeira abertura a Stable os importou para a raiz compartilhada pelo mecanismo existente: marcador `result: ok`, 0 conflitos, 6 arquivos, hashes e permissões `600` conferem. Os pares `8f40407f → b43dffc4` e `e494447d → c5b85add` (`confirmed` → `pending`, mesmo dispositivo) foram revalidados. Nenhum bloqueio de quarentena foi criado. Originais preservados.
+- **Instalação.** `lxsudo /usr/bin/pacman -U` sem concorrência de gerenciador e sem `db.lck`. `pacman -Q` mostra `alloy-engine 0.1.0-1`, `pacman -Qkk` 51 arquivos e 0 alterados. Presentes `/usr/bin/alloy-engine`, `.desktop`, ícones 16 a 512 px e SVG e a regra udev. O hook do pacman recarregou a configuração do udev, sem `udevadm trigger`.
+
+### Aceite no Arch Linux e Hyprland
+
+Executado como usuário comum, sem escritas físicas, sem `SAVE_VALUES` e sem alteração de firmware.
+
+| Critério | Resultado |
+| --- | --- |
+| Reconhecimento pelo pacman | Aprovado |
+| Abertura | `gtk-launch com.alloyengine.desktop.desktop` abre o aplicativo. Abertura pelo Rofi (`drun`) confirmada pelo responsável: nome "Alloy Engine" e ícone corretos, com o processo e a janela `com.alloyengine.desktop` ativos como usuário comum |
+| Classe e título da janela | `com.alloyengine.desktop` e `Alloy Engine`; o Dev aparece como `com.alloyengine.desktop.dev` e `Alloy Engine Dev` |
+| Bandeja | O ícone `tray_icon_tray_app_alloy_engine` só existe com **Ao fechar › Minimizar para a bandeja** (padrão Encerrar, por projeto). Com a opção ligada, fechar a janela a ocultou com o processo vivo, o ícone ficou registrado e o launcher reabriu a mesma instância. Não foi clicado o menu da bandeja |
+| Encerramento e reabertura | Aprovados por `SIGTERM` e novo lançamento. A tela anterior foi restaurada |
+| Versão e commit | **Configurações › Sobre** mostra `0.1.0 · 52e2a15` |
+| Temas | Escuro (tema do sistema) e Claro verificados no WebKitGTK real na Home, em Configurações e nos Controles do ASTRO. O tema Claro persistiu após reabrir |
+| Preferências | Tema, `closeAction` e `restoreView` foram gravados e relidos do SQLite. Os valores de teste foram restaurados ao padrão. Presets locais do EQ não foram exercitados (biblioteca vazia) |
+| Detecção e leitura do ASTRO | A Home mostra o ASTRO sem aviso de permissão, ao contrário do VATA (`Sem permissão de acesso`, esperado). **Firmware da base `40372.43`**, conexão, porta `1-5` e ID `9886:002c` lidos por HID sem ACL manual. Fone desligado: bateria, firmware do headset, Retorno de voz, Noise Gate e volume de alertas aparecem como indisponíveis nesta sessão |
+| Capacidades aprovadas | Disponíveis na interface: Volume Game e Chat, microfone, silenciar e medidor. Nenhum controle foi acionado |
+| Capacidades experimentais | O balanço Game/Chat aparece como **Experimental**, bloqueado, com o motivo exibido |
+| Regra udev | `hidraw6` (ASTRO) com tag `uaccess` e ACL do usuário, demais `hidraw` `root:root 600`. Após o responsável reconectar a base (`Device 006` → `007`, `hidraw …000D` → `…000E`), o `hidraw6` da interface 06 (`1-5:1.6`) voltou com `uaccess` e ACL do usuário, os outros seis `hidraw` seguiram `root:root 600` e `/etc/udev/rules.d/` está vazio: a regra do pacote em `/usr/lib/udev/rules.d/` concedeu o acesso, sem ACL manual. Nenhuma quarentena nova |
+| Isolamento Stable e Dev | O binário Dev (`XDG_DATA_HOME` descartável) rodou junto da Stable: classes, títulos, nomes D-Bus `…Instance` e bandejas distintos, banco da Stable com o mesmo hash, nenhum perfil Dev real criado |
+| Segurança física | 6 registros importados, 0 quarentenas, 0 registros novos, `diagnostic_log` vazio. Nenhuma reaplicação na abertura |
+| Autostart (I4) | **Iniciar com o sistema** e **Iniciar minimizado** aparecem desabilitados, com a explicação "Autostart indisponível nesta sessão" |
+
+**Aceite completo.** Reconexão da base e abertura pelo Rofi confirmadas em 11/12/2026. Os ensaios físicos de escrita não foram repetidos (RELEASE_POLICY §9, decisão).
