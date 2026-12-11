@@ -12,11 +12,13 @@ pkgdesc='Gerenciador de periféricos gamer (ASTRO A50) para Linux, canal Stable'
 arch=(x86_64)
 url='https://github.com/JP-Out/alloy-engine'
 license=(LicenseRef-AlloyEngine-personal)
+# libayatana-appindicator é carregada em execução (dlopen) pela bandeja; o
+# namcap não a detecta.
 depends=(
-  cairo gcc-libs gdk-pixbuf2 glib2 glibc gtk3 libayatana-appindicator
-  libpipewire libsoup3 pango sqlite systemd-libs webkit2gtk-4.1
+  cairo dbus gdk-pixbuf2 glib2 glibc gtk3 libayatana-appindicator libgcc
+  libpipewire libsoup3 sqlite systemd-libs webkit2gtk-4.1
 )
-makedepends=(clang git libpipewire nodejs npm pkgconf rustup)
+makedepends=(clang git nodejs npm pkgconf rustup)
 options=(!debug !lto)
 source=("$pkgname-$pkgver-src.tar.gz"
         "$pkgname-$pkgver.commit")
