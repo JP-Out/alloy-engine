@@ -32,24 +32,44 @@ import {
   type Rgb,
 } from "./color";
 import { catalogKey } from "./catalog-keys";
-import { directionLabels, effectName, type DirectionChoice } from "./model";
+import {
+  directionLabels,
+  effectName,
+  snapLevel,
+  type DirectionChoice,
+} from "./model";
 
-/** Slider de níveis inteiros brutos (0–N). Mostra o nível, nunca uma porcentagem. */
+/**
+ * Slider de níveis inteiros brutos (0–N). Mostra o nível, nunca uma
+ * porcentagem. Com `onCommit`, o arraste é um rascunho local preso aos níveis
+ * `allowed`, e a intenção sai só ao fim do gesto (soltar, tecla ou saída).
+ */
 export function SteppedSlider({
   label,
   value,
   max,
   disabled,
   onChange,
+  allowed,
+  onCommit,
 }: {
   label: Text;
   value: number;
   max: number;
   disabled: boolean;
-  onChange: (value: number) => void;
+  onChange?: (value: number) => void;
+  allowed?: readonly number[];
+  onCommit?: (value: number) => void;
 }) {
   const t = useText();
   const id = useId();
+  const [drag, setDrag] = useState<number | null>(null);
+  const shown = drag ?? value;
+  const commit = () => {
+    if (drag === null) return;
+    setDrag(null);
+    if (drag !== value) onCommit?.(drag);
+  };
   return (
     <div className="astro-slider vata-slider">
       <div className="astro-row">
@@ -57,13 +77,13 @@ export function SteppedSlider({
           <label htmlFor={id}>{t(label)}</label>
         </span>
         <output className="astro-value" htmlFor={id}>
-          {value}
+          {shown}
         </output>
       </div>
       <div
         className="astro-slider-track"
         data-value="true"
-        style={{ "--fill-width": `${(value / max) * 100}%` } as CSSProperties}
+        style={{ "--fill-width": `${(shown / max) * 100}%` } as CSSProperties}
       >
         <span aria-hidden className="astro-rail">
           <span />
@@ -74,10 +94,17 @@ export function SteppedSlider({
           min={0}
           max={max}
           step={1}
-          value={value}
+          value={shown}
           disabled={disabled}
-          aria-valuetext={`${value} / ${max}`}
-          onChange={(event) => onChange(event.currentTarget.valueAsNumber)}
+          aria-valuetext={`${shown} / ${max}`}
+          onChange={(event) => {
+            const next = event.currentTarget.valueAsNumber;
+            if (onCommit) setDrag(snapLevel(next, shown, allowed ?? []));
+            else onChange?.(next);
+          }}
+          onPointerUp={commit}
+          onKeyUp={commit}
+          onBlur={commit}
         />
       </div>
       <div className="astro-scale" aria-hidden>

@@ -30,6 +30,9 @@ use rustix::{
 
 pub(crate) const BLOCKED: &str = "astro-usb-blocked";
 pub(crate) const RECOVERY: &str = "astro-eq-recovery";
+/// Intents and outcomes of the VATA PRO lighting writes (07.5). A directory of
+/// its own: earlier binaries never scan it, so they cannot misread it.
+pub(crate) const VATA_RECOVERY: &str = "vata-recovery";
 /// Identifier whose legacy `astro-usb-blocked/` old binaries read (D1).
 pub(crate) const STABLE_IDENTIFIER: &str = crate::channel::STABLE.identifier;
 const DEV_IDENTIFIER: &str = crate::channel::DEVELOPMENT.identifier;
@@ -234,15 +237,17 @@ fn open_runtime(runtime: &Path, uid: u32) -> Result<RecordDir, SafetyFailure> {
 enum Kind {
     Blocked,
     Recovery,
+    VataRecovery,
 }
 
 impl Kind {
-    const ALL: [Self; 2] = [Self::Blocked, Self::Recovery];
+    const ALL: [Self; 3] = [Self::Blocked, Self::Recovery, Self::VataRecovery];
 
     fn directory(self) -> &'static str {
         match self {
             Self::Blocked => BLOCKED,
             Self::Recovery => RECOVERY,
+            Self::VataRecovery => VATA_RECOVERY,
         }
     }
 
@@ -255,7 +260,7 @@ impl Kind {
                     && boot.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
                     && token.bytes().all(|b| b.is_ascii_digit() || b == b'-')
             }),
-            Self::Recovery => name.strip_suffix(".json").is_some_and(|stem| {
+            Self::Recovery | Self::VataRecovery => name.strip_suffix(".json").is_some_and(|stem| {
                 !stem.is_empty() && stem.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
             }),
         }
@@ -278,6 +283,16 @@ impl Kind {
                     }
                     _ => false,
                 };
+                known.then_some(Some(value))
+            }
+            Self::VataRecovery => {
+                let value = serde_json::from_slice::<serde_json::Value>(bytes).ok()?;
+                let known = value.get("version")?.as_u64()? == 1
+                    && value.get("operation")?.as_str()? == "vata_lighting"
+                    && matches!(
+                        value.get("state")?.as_str()?,
+                        "pending" | "confirmed" | "refused" | "unconfirmed"
+                    );
                 known.then_some(Some(value))
             }
         }
@@ -374,6 +389,9 @@ fn scan(
                     }
                 }
                 (Kind::Recovery, None) => unreachable!("registro de recuperação sem conteúdo"),
+                // Audit and recovery data only: the block of an unconfirmed
+                // write is the `Blocked` record of its connection.
+                (Kind::VataRecovery, _) => {}
             }
         }
     }

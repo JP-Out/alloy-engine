@@ -1,0 +1,16 @@
+# Alloy Engine — acesso do grupo alloy-hid ao hidraw da interface de controle
+# do Redragon VATA PRO (USB 0c45:5004, revisão 0105, interface 01).
+#
+# Etapa 07.5 (REDRAGON_VATA_PRO.md, "Acesso à interface 01 e isolamento"): o
+# nó compartilha a coleção de fabricante e a digitação. Por isso não há
+# `uaccess` nem ACL: só o grupo de sistema alloy-hid, sem membros, recebe
+# leitura e escrita, e só o auxiliar setgid alloy-hid-helper o usa.
+#
+# As propriedades vêm do builtin usb_id gravadas no próprio hidraw (o udev
+# exige todas as chaves ATTRS no mesmo ancestral; ver 70-alloy-engine.rules).
+# A regra não executa programas e não altera outras interfaces do teclado.
+ACTION=="remove", GOTO="alloy_engine_vata_end"
+SUBSYSTEM!="hidraw", GOTO="alloy_engine_vata_end"
+SUBSYSTEMS=="usb", ENV{ID_BUS}=="", IMPORT{builtin}="usb_id"
+ENV{ID_BUS}=="usb", ENV{ID_VENDOR_ID}=="0c45", ENV{ID_MODEL_ID}=="5004", ENV{ID_REVISION}=="0105", ENV{ID_USB_INTERFACE_NUM}=="01", OWNER="root", GROUP="alloy-hid", MODE="0660"
+LABEL="alloy_engine_vata_end"

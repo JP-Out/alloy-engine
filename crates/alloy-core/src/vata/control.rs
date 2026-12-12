@@ -1,0 +1,499 @@
+//! Intenções da tela de Iluminação e o que pode ser escrito sobre um snapshot
+//! confirmado (Etapa 07.5).
+//!
+//! A interface envia uma [`Intent`] por gesto concluído. [`access`] é o
+//! contrato: diz, para o snapshot atual e a referência de religar, quais
+//! efeitos, níveis e campos estão liberados e se a iluminação está apagada e
+//! bloqueada. [`resolve`] impõe o mesmo contrato antes de traduzir a intenção
+//! em uma única [`Change`] validada contra os bytes lidos ([`writing::plan`]).
+//! A interface só desenha o que [`access`] devolve; não há regra paralela.
+//!
+//! **Interruptor.** Existe onde brilho zero equivale a apagado com evidência
+//! ([`zero_turns_off`]: Spectrum e Sólido). Desligar grava brilho 0; religar
+//! grava a referência, o último brilho positivo confirmado do slot 0, guardado
+//! pelo Alloy fora do teclado. O brilho é um byte por slot no firmware (a troca
+//! de efeito o preserva), por isso a referência também é por slot.
+//!
+//! **Bloqueio.** Apagada e religável, só o interruptor altera o teclado: os
+//! demais campos ficam visíveis e desabilitados (especificação do toggle). O
+//! bloqueio só existe quando o interruptor pode religar; sem referência válida
+//! o brilho continua editável. Assim nenhum estado apagado é um beco sem
+//! saída, e qualquer estado liberado (inclusive o original, Sólido apagado)
+//! é alcançável pela própria interface: religar, ajustar, desligar.
+
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+use super::{
+    FieldKind,
+    reading::RawLighting,
+    speed_level, speed_raw,
+    writing::{
+        self, Change, Fault, Refusal, SELECTABLE_EFFECTS, WRITE_SLOT, color_writable, level_domain,
+        zero_turns_off,
+    },
+};
+
+/// Intenção de um gesto concluído na interface.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+#[ts(rename = "VataIntent")]
+pub enum Intent {
+    Effect {
+        id: u8,
+    },
+    Brightness {
+        value: u8,
+    },
+    /// Nível exibido, que cresce com a rapidez ([`super::speed_level`]); o
+    /// núcleo o converte no byte bruto antes de validar.
+    Speed {
+        value: u8,
+    },
+    Color {
+        r: u8,
+        g: u8,
+        b: u8,
+    },
+    /// Interruptor: desligar grava brilho 0, religar restaura o último
+    /// brilho positivo confirmado (só onde zero equivale a apagado).
+    Lighting {
+        on: bool,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(rename = "VataToggleAccess")]
+pub struct ToggleAccess {
+    /// Brilho lido acima de zero.
+    pub lit: bool,
+    /// Nível para religar, quando há referência válida.
+    pub restore: Option<u8>,
+}
+
+/// O que pode ser escrito sobre o snapshot confirmado atual.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(rename = "VataWriteAccess")]
+pub struct WriteAccess {
+    /// Efeitos com seleção validada (inclui o atual, que não gera escrita).
+    pub effects: Vec<u8>,
+    /// Níveis de brilho liberados no modo atual. Vazio: indisponível.
+    pub brightness: Vec<u8>,
+    /// Níveis de velocidade exibidos, crescentes com a rapidez. Vazio:
+    /// indisponível.
+    pub speed: Vec<u8>,
+    /// Cor global das teclas no Sólido.
+    pub color: bool,
+    pub toggle: Option<ToggleAccess>,
+    /// Apagada e religável: só o interruptor está liberado; os demais campos
+    /// ficam visíveis e desabilitados, com o brilho exibindo a referência.
+    pub locked: bool,
+}
+
+/// Resultado da última intenção.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+#[ts(rename = "VataWriteResult")]
+pub enum WriteResult {
+    Confirmed {
+        intent: Intent,
+    },
+    /// Nada foi enviado ao teclado.
+    Refused {
+        intent: Intent,
+        reason: Refusal,
+    },
+    /// Algo foi enviado e a confirmação falhou: a conexão fica bloqueada
+    /// para escrita até a reconexão física.
+    Unconfirmed {
+        intent: Intent,
+        fault: Fault,
+    },
+}
+
+/// Estado das escritas publicado com o estado do VATA.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(rename = "VataWriteState")]
+pub struct WriteState {
+    /// Este processo tem a capacidade de escrita.
+    pub enabled: bool,
+    /// Liberado sobre o snapshot atual; `None` sem snapshot confirmado,
+    /// com operação pendente ou com a conexão bloqueada.
+    pub access: Option<WriteAccess>,
+    pub pending: Option<Intent>,
+    pub last: Option<WriteResult>,
+}
+
+fn record(raw: &RawLighting) -> Option<&[u8]> {
+    (raw.active_slot.index() == WRITE_SLOT).then(|| raw.records[usize::from(WRITE_SLOT)].as_slice())
+}
+
+/// Último brilho positivo utilizável para religar.
+fn valid_restore(mode: u8, restore: Option<u8>) -> Option<u8> {
+    restore.filter(|value| *value > 0 && level_domain(mode, FieldKind::Brightness).contains(value))
+}
+
+/// Referência a guardar depois de uma leitura confirmada: o brilho positivo
+/// do slot 0 num modo cujo zero apaga a iluminação.
+pub fn restore_reference(raw: &RawLighting) -> Option<u8> {
+    let record = record(raw)?;
+    let (mode, brightness) = (record[0], record[1]);
+    (zero_turns_off(mode) && level_domain(mode, FieldKind::Brightness).contains(&brightness))
+        .then_some(brightness)
+        .filter(|value| *value > 0)
+}
+
+/// Interruptor do registro, só onde zero apaga.
+fn switch(record: &[u8], restore: Option<u8>) -> Option<ToggleAccess> {
+    let mode = record[0];
+    let lit = record[1] > 0;
+    zero_turns_off(mode).then(|| ToggleAccess {
+        lit,
+        restore: if lit {
+            None
+        } else {
+            valid_restore(mode, restore)
+        },
+    })
+}
+
+/// Apagada e religável: só o interruptor altera o teclado.
+fn locked(toggle: Option<ToggleAccess>) -> bool {
+    toggle.is_some_and(|toggle| !toggle.lit && toggle.restore.is_some())
+}
+
+/// Bytes de velocidade liberados, publicados como níveis exibidos.
+fn speed_levels(mode: u8) -> Vec<u8> {
+    let mut levels: Vec<u8> = level_domain(mode, FieldKind::Speed)
+        .iter()
+        .filter_map(|raw| speed_level(mode, *raw))
+        .collect();
+    levels.sort_unstable();
+    levels
+}
+
+pub fn access(raw: &RawLighting, restore: Option<u8>) -> Option<WriteAccess> {
+    let record = record(raw)?;
+    let mode = record[0];
+    if matches!(super::fields_for(mode), super::ModeFields::Unknown { .. }) {
+        return None;
+    }
+    let toggle = switch(record, restore);
+    Some(WriteAccess {
+        effects: SELECTABLE_EFFECTS.to_vec(),
+        brightness: level_domain(mode, FieldKind::Brightness).to_vec(),
+        speed: speed_levels(mode),
+        color: color_writable(mode) && record[4] == 0,
+        toggle,
+        locked: locked(toggle),
+    })
+}
+
+/// Traduz a intenção em uma mudança validada contra o estado lido e contra o
+/// contrato de [`access`].
+pub fn resolve(intent: Intent, raw: &RawLighting, restore: Option<u8>) -> Result<Change, Refusal> {
+    let record = record(raw).ok_or(Refusal::Slot)?;
+    let toggle = switch(record, restore);
+    let change = match intent {
+        Intent::Lighting { on } => {
+            let toggle = toggle.ok_or(Refusal::NotPermitted)?;
+            match (on, toggle.lit) {
+                (false, true) => Change::Brightness { value: 0 },
+                (true, false) => Change::Brightness {
+                    value: toggle.restore.ok_or(Refusal::NoRestore)?,
+                },
+                _ => return Err(Refusal::NoChange),
+            }
+        }
+        _ if locked(toggle) => return Err(Refusal::LightingOff),
+        Intent::Effect { id } => Change::Effect { id },
+        Intent::Brightness { value } => Change::Brightness { value },
+        Intent::Speed { value } => Change::Speed {
+            value: speed_raw(record[0], value).ok_or(Refusal::OutOfDomain)?,
+        },
+        Intent::Color { r, g, b } => Change::Color { r, g, b },
+    };
+    writing::plan(change, raw)?;
+    Ok(change)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::vata::{fixture::BenchDevice, reading::read_raw};
+
+    fn spectrum(brightness: u8) -> RawLighting {
+        let mut raw = read_raw(&mut BenchDevice::spectrum()).unwrap();
+        raw.records[0][1] = brightness;
+        raw
+    }
+
+    #[test]
+    fn access_lists_only_the_evidence_of_the_current_mode() {
+        let lit = access(&spectrum(5), None).unwrap();
+        assert_eq!(lit.effects, [4, 6, 12, 20]);
+        assert_eq!(lit.brightness, [0, 1, 2, 3, 4, 5]);
+        assert_eq!(lit.speed, [0, 1, 2, 3, 4, 5]);
+        assert!(!lit.color);
+        assert_eq!(
+            lit.toggle,
+            Some(ToggleAccess {
+                lit: true,
+                restore: None
+            })
+        );
+        assert!(!lit.locked);
+        let solid = access(&read_raw(&mut BenchDevice::solid()).unwrap(), None).unwrap();
+        assert_eq!(solid.brightness, [0, 1, 2, 3, 4, 5]);
+        assert!(solid.speed.is_empty());
+        assert!(solid.color);
+        assert_eq!(
+            solid.toggle,
+            Some(ToggleAccess {
+                lit: true,
+                restore: None
+            }),
+            "zero apaga também no Sólido"
+        );
+        let mut double = spectrum(5);
+        double.records[0][0] = 16;
+        assert_eq!(access(&double, None).unwrap().toggle, None);
+        let mut unknown = spectrum(5);
+        unknown.records[0][0] = 19;
+        assert_eq!(access(&unknown, None), None);
+        let mut other_slot = spectrum(5);
+        other_slot.active_slot = crate::vata::protocol::Slot::new(1).unwrap();
+        assert_eq!(access(&other_slot, None), None);
+    }
+
+    #[test]
+    fn the_spectrum_toggle_writes_zero_and_restores_the_last_positive_level() {
+        assert_eq!(restore_reference(&spectrum(4)), Some(4));
+        assert_eq!(restore_reference(&spectrum(0)), None);
+        assert_eq!(
+            resolve(Intent::Lighting { on: false }, &spectrum(4), None),
+            Ok(Change::Brightness { value: 0 })
+        );
+        assert_eq!(
+            resolve(Intent::Lighting { on: true }, &spectrum(0), Some(4)),
+            Ok(Change::Brightness { value: 4 })
+        );
+        // Sem referência, ou referência fora dos níveis liberados: não supõe 5.
+        assert_eq!(
+            resolve(Intent::Lighting { on: true }, &spectrum(0), None),
+            Err(Refusal::NoRestore)
+        );
+        assert_eq!(
+            resolve(Intent::Lighting { on: true }, &spectrum(0), Some(7)),
+            Err(Refusal::NoRestore)
+        );
+        assert_eq!(
+            access(&spectrum(0), Some(7)).unwrap().toggle,
+            Some(ToggleAccess {
+                lit: false,
+                restore: None
+            })
+        );
+        assert_eq!(
+            access(&spectrum(0), Some(5)).unwrap().toggle,
+            Some(ToggleAccess {
+                lit: false,
+                restore: Some(5)
+            })
+        );
+        assert_eq!(
+            resolve(Intent::Lighting { on: true }, &spectrum(5), Some(5)),
+            Err(Refusal::NoChange)
+        );
+        let mut double = spectrum(5);
+        double.records[0][0] = 16;
+        assert_eq!(
+            resolve(Intent::Lighting { on: false }, &double, None),
+            Err(Refusal::NotPermitted)
+        );
+    }
+
+    /// Sólido, brilho 0, velocidade 3, direção `ff`, flag 0, branco: o
+    /// estado original desta unidade.
+    fn original() -> RawLighting {
+        let mut raw = read_raw(&mut BenchDevice::solid()).unwrap();
+        raw.records[0][..8].copy_from_slice(&[0x06, 0x00, 0x03, 0xff, 0x00, 0xff, 0xff, 0xff]);
+        raw
+    }
+
+    fn with(base: &RawLighting, bytes: [u8; 8]) -> RawLighting {
+        let mut raw = base.clone();
+        raw.records[0][..8].copy_from_slice(&bytes);
+        raw
+    }
+
+    #[test]
+    fn while_dark_and_restorable_only_the_switch_writes() {
+        for raw in [
+            spectrum(0),
+            with(&original(), [6, 0, 3, 0xff, 0, 0xff, 0, 0]),
+        ] {
+            let access = access(&raw, Some(5)).unwrap();
+            assert!(access.locked);
+            for intent in [
+                Intent::Effect { id: 12 },
+                Intent::Brightness { value: 3 },
+                Intent::Speed { value: 4 },
+                Intent::Color { r: 1, g: 2, b: 3 },
+            ] {
+                assert_eq!(
+                    resolve(intent, &raw, Some(5)),
+                    Err(Refusal::LightingOff),
+                    "{intent:?}"
+                );
+            }
+            assert_eq!(
+                resolve(Intent::Lighting { on: true }, &raw, Some(5)),
+                Ok(Change::Brightness { value: 5 })
+            );
+        }
+        // Sem referência: não bloqueia, e o brilho escolhe um nível positivo.
+        let raw = original();
+        let free = access(&raw, None).unwrap();
+        assert!(!free.locked);
+        assert_eq!(free.toggle.unwrap().restore, None);
+        assert_eq!(
+            resolve(Intent::Brightness { value: 5 }, &raw, None),
+            Ok(Change::Brightness { value: 5 })
+        );
+    }
+
+    #[test]
+    fn the_lock_exists_only_when_the_switch_can_turn_the_lighting_on() {
+        let base = original();
+        for mode in [4, 6, 12, 16, 20] {
+            for brightness in 0..=6 {
+                for restore in [None, Some(0), Some(1), Some(3), Some(5), Some(7)] {
+                    let raw = with(&base, [mode, brightness, 3, 0xff, 0, 0xff, 0xff, 0xff]);
+                    let Some(access) = access(&raw, restore) else {
+                        continue;
+                    };
+                    let on = resolve(Intent::Lighting { on: true }, &raw, restore);
+                    assert_eq!(access.locked, on.is_ok(), "{mode} {brightness} {restore:?}");
+                    if access.toggle.is_some_and(|t| !t.lit) && !access.locked {
+                        // Apagado sem referência: um nível positivo continua liberado.
+                        assert!(
+                            access.brightness.iter().any(|level| *level > 0),
+                            "{mode} {brightness} {restore:?}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    /// Percorre os estados alcançáveis só pelas intenções da interface, com a
+    /// referência atualizada a cada estado confirmado, como faz o aplicativo.
+    fn reachable(start: &RawLighting, restore: Option<u8>, target: &RawLighting) -> bool {
+        use std::collections::{HashSet, VecDeque};
+        let mut intents = vec![
+            Intent::Lighting { on: true },
+            Intent::Lighting { on: false },
+            Intent::Color {
+                r: 0xff,
+                g: 0xff,
+                b: 0xff,
+            },
+        ];
+        intents.extend(SELECTABLE_EFFECTS.map(|id| Intent::Effect { id }));
+        intents.extend((0..=5).map(|value| Intent::Brightness { value }));
+        intents.extend((0..=5).map(|value| Intent::Speed { value }));
+        let mut seen = HashSet::new();
+        let mut queue = VecDeque::from([(start.clone(), restore)]);
+        while let Some((raw, restore)) = queue.pop_front() {
+            if writing::same_state(&raw, target) {
+                return true;
+            }
+            if !seen.insert((raw.records[0].clone(), restore)) {
+                continue;
+            }
+            for intent in &intents {
+                if let Ok(change) = resolve(*intent, &raw, restore) {
+                    let after = writing::plan(change, &raw).unwrap().expected(&raw);
+                    let restore = restore_reference(&after).or(restore);
+                    queue.push_back((after, restore));
+                }
+            }
+        }
+        false
+    }
+
+    #[test]
+    fn the_original_dark_state_is_reachable_from_every_released_state() {
+        let target = original();
+        let starts = [
+            // Spectrum apagado com referência (o bloqueio do achado).
+            (with(&target, [4, 0, 3, 0xff, 0, 0xff, 0xff, 0xff]), Some(5)),
+            // Spectrum apagado sem referência (perfil novo).
+            (with(&target, [4, 0, 3, 0xff, 0, 0xff, 0xff, 0xff]), None),
+            (with(&target, [4, 2, 4, 0xff, 0, 0xff, 0xff, 0xff]), Some(2)),
+            (with(&target, [6, 5, 3, 0xff, 0, 0x80, 0x80, 0x80]), Some(5)),
+            (with(&target, [6, 0, 3, 0xff, 0, 0, 0, 0xff]), Some(3)),
+            (with(&target, [12, 0, 3, 0xff, 0, 0xff, 0xff, 0xff]), None),
+            (with(&target, [20, 5, 3, 0xff, 0, 0xff, 0xff, 0xff]), None),
+            // O próprio original, com e sem referência.
+            (target.clone(), Some(5)),
+            (target.clone(), None),
+        ];
+        for (start, restore) in starts {
+            assert!(
+                reachable(&start, restore, &target),
+                "{:02x?} {restore:?}",
+                &start.records[0][..8]
+            );
+        }
+    }
+
+    #[test]
+    fn spectrum_speed_intents_are_levels_faster_upwards() {
+        // Bancada: byte 3. Nível 5 grava o byte 0 (mais rápido) e nível 0 o
+        // byte 5 (mais lento); o nível atual (2) não gera escrita.
+        let raw = spectrum(5);
+        for (level, byte) in [(0, 5), (1, 4), (3, 2), (4, 1)] {
+            assert_eq!(
+                resolve(Intent::Speed { value: level }, &raw, None),
+                Ok(Change::Speed { value: byte }),
+                "{level}"
+            );
+        }
+        let five = resolve(Intent::Speed { value: 5 }, &raw, None);
+        assert_eq!(five, Ok(Change::Speed { value: 0 }));
+        assert_eq!(
+            resolve(Intent::Speed { value: 2 }, &raw, None),
+            Err(Refusal::NoChange)
+        );
+        // Níveis sem byte no Spectrum nunca chegam ao plano.
+        for level in [6, 25, 255] {
+            assert_eq!(
+                resolve(Intent::Speed { value: level }, &raw, None),
+                Err(Refusal::OutOfDomain),
+                "{level}"
+            );
+        }
+    }
+
+    #[test]
+    fn intents_are_validated_by_the_write_plan() {
+        let raw = spectrum(5);
+        assert_eq!(
+            resolve(Intent::Brightness { value: 25 }, &raw, None),
+            Err(Refusal::OutOfDomain)
+        );
+        assert_eq!(
+            resolve(Intent::Effect { id: 6 }, &raw, None),
+            Ok(Change::Effect { id: 6 })
+        );
+        assert_eq!(
+            resolve(Intent::Color { r: 1, g: 2, b: 3 }, &raw, None),
+            Err(Refusal::NotPermitted)
+        );
+    }
+}

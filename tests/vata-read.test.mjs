@@ -211,7 +211,7 @@ test("a identificação mostra os metadados observados e omite a porta sem fonte
   assert.match(identitySummary(null), /catálogo do Alloy/);
 });
 
-test("a demonstração e o estado físico ficam separados e o IPC não tem escrita do VATA", () => {
+test("a demonstração e o estado físico ficam separados e o IPC do VATA só aceita intenções", () => {
   const page = read("src/features/vata/page.tsx");
   // A leitura física só é observada fora da demonstração.
   assert.match(
@@ -224,14 +224,24 @@ test("a demonstração e o estado físico ficam separados e o IPC não tem escri
     (match) => match[1],
   );
   assert.deepEqual([...new Set(invoked)].sort(), [
+    "apply_vata",
     "refresh_vata",
     "unwatch_vata",
     "watch_vata",
   ]);
   const manifest = read("src-tauri/build.rs");
   const vata = [...manifest.matchAll(/"(\w*vata\w*)"/g)].map((m) => m[1]);
-  assert.deepEqual(vata.sort(), ["refresh_vata", "unwatch_vata", "watch_vata"]);
+  assert.deepEqual(vata.sort(), [
+    "apply_vata",
+    "refresh_vata",
+    "unwatch_vata",
+    "watch_vata",
+  ]);
   // Nenhuma rota IPC aceita bytes HID brutos.
   const commands = read("src-tauri/src/commands/inventory.rs");
   assert.ok(!/fn \w*vata\w*\([^)]*(Vec<u8>|\[u8)/s.test(commands));
+  assert.match(
+    commands,
+    /fn apply_vata\([^)]*intent: alloy_core::vata::control::Intent,?\s*\)/s,
+  );
 });

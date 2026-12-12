@@ -1168,3 +1168,237 @@ As capturas ficam fora do Git, em `../alloy-engine-private/desenvolvimento/evide
 - No tema escuro, a amostra `#FFFFFF` aparece cinza pela opacidade de controle desativado (`.vata-grid[data-locked="true"]`); no claro, aparece branca. Ajuste de design pendente de decisão.
 - **Ler novamente** não aparece com a leitura real confirmada; a releitura nesse estado vem do foco da janela. O texto foi ajustado; exibir o botão depende do Figma.
 - Sugestão para a 07.5: em nova janela autorizada com ACL temporária, mudar o brilho pela tecla Fn do próprio teclado e reler, com efeito e cor visíveis e sem nenhuma escrita do Alloy. Nenhuma regra udev instalada, nenhum comando modificador enviado, nenhuma digitação capturada ou registrada. O teclado continuou operando (a sessão seguiu sendo usada com ele).
+
+## VATA PRO · Escritas e acesso definitivo (07.5)
+
+Partiu da `main` com o PR #19 integrado (`d05fadd`). Nenhum relatório HID foi enviado ao teclado, nenhum hidraw do VATA foi aberto, e nenhuma permissão, ACL, grupo ou regra udev foi alterada. O auxiliar não foi instalado. A arquitetura está em [REDRAGON_VATA_PRO.md](REDRAGON_VATA_PRO.md#escritas-e-auxiliar-075).
+
+**Automatizados (transporte falso).**
+
+- `alloy-core` (`vata::writing`, `vata::link`, `vata::wire`, `vata::control`, `vata::fixture`): vetores exatos de `01`, `06` e `02` documentados, inclusive a cor em dois `06` (flag `0` e tripla); planos só nos domínios com evidência; só os bytes planejados mudam e os outros 125 bytes dos três registros são preservados; estado divergente do digest ou ilegível não envia nada; timeout, status de erro, eco inválido, desconexão, comando ignorado e registro sobrescrito durante a transação terminam como não confirmados, sem nova tentativa; `02` sempre depois de um `01` aceito; pausa de 10 ms; relatórios de digitação (report diferente de `04`) zerados e descartados; só `01/02/03/05/06` permitidos; resposta JSON do auxiliar com versão, tamanhos e digest validados; interruptor do Spectrum com restauração do último brilho positivo, recusa sem referência e não generalização a outros efeitos.
+- `alloy-hid-helper`: gramática estrita (números canônicos, digest minúsculo, token restrito), sessão local ativa pelo `logind`, armazenamento com dono, grupo, modo, `nlink` e trava verificados, histórico malformado ou no futuro recusado, limites por intervalo, minuto e hora, diário limitado e só ASCII imprimível, descoberta por sysfs falso com unidade ausente, ambígua e incompatível. Invocação direta do binário real sem `setgid`: toda chamada (leitura, escrita, argumentos inválidos, sem argumentos), também com `RLIMIT_CPU` hostil e descritor 0 fechado, termina com `{"version":1,"result":"refused","reason":"environment"}`, código 1 e `stderr` vazio, antes de qualquer acesso.
+- `alloy-engine`: capacidade de escrita só no Dev, com `helper` ou `bench-fixture` e `ALLOY_VATA_WRITE=enabled` exato, nunca com `read-only`; intenção recusada com revisão, geração ou conexão obsoletas, valor fora do domínio ou outra intenção pendente; sem leituras durante a transação; recusa por estado alterado relê sem reescrever; não confirmado coloca a conexão em quarentena até a reconexão, que só lê; referência do interruptor sobrevive à reconexão da mesma unidade; transação durável com registros `pending` e desfecho em `vata-recovery/`, bloqueio removido só após confirmação ou recusa e mantido após falha, interrupção ou confirmação de outra unidade; nada executa sem segurança física, token da unidade ou com a trava da Stable; auxiliar fora do caminho fixo, sem `setgid` ou sob diretório gravável recusado; execução com ambiente vazio, prazo e saída malformada recusada; token conferido com a porta USB observada.
+- `tests/vata-write.test.mjs` e `tests/vata-read.test.mjs`: controles liberados por efeito, arraste preso aos níveis no sentido do gesto, rascunho/pendente/confirmado/recusado/não confirmado, mensagens de auxiliar ausente e quarentena, intenções só ao fim do gesto ou no **Aplicar**, direção e paleta sem escrita, IPC só com `apply_vata` semântico além das leituras, sem bytes HID.
+
+Verificações obrigatórias sem falhas: `cargo fmt`, `cargo clippy -D warnings`, `cargo test --locked --workspace` (107 + 199 + 15), `contracts:check`, `npm test` (87), `lint`, `typecheck` e `format:check`. Regra udev conferida com `udevadm verify` (a única recusa é o grupo ainda inexistente; com um grupo existente, passa).
+
+**WebKitGTK real.** Canal Dev compilado, inventário real com o VATA conectado, perfil XDG descartável, Hyprland, driver AT-SPI preso ao PID do Dev e `grim`. Capturas em `../alloy-engine-private/desenvolvimento/evidencias-075-vata/`.
+
+- `ALLOY_VATA_READ=bench-fixture ALLOY_VATA_WRITE=enabled` (simulação rotulada): brilho 5 → 4 pela seta do teclado com confirmação simulada; interruptor desligou (prévia **Apagada**, efeito, brilho e velocidade desabilitados com a referência 5) e religou em 5; catálogo só com Spectrum, Sólido, Corrida das Sombras e Customizável; troca para Sólido com brilho somente leitura e cor editável; cor `#0000FF` aplicada só no **Aplicar**. Dois temas em 1440 × 900, 1024 × 768 e 800 × 600. Nenhum descritor hidraw aberto no processo.
+- `ALLOY_VATA_READ=helper ALLOY_VATA_WRITE=enabled` sem o auxiliar instalado: falha fechada com "O auxiliar de acesso ao teclado não está instalado.", sem valores, seletor indisponível e nenhum hidraw aberto. Dois temas nas três resoluções.
+- Correção aplicada durante a validação: a nota de níveis liberados passou a ficar no mesmo campo do slider.
+- Ocorrência: antes de restringir o driver ao PID, três comandos de navegação (voltar à Home e abrir o VATA) atingiram a Stable v0.1.0 aberta pelo usuário. Só navegação, sem gravação nem operação física.
+
+### Gate 6 breve na porta nova (12/12/2026)
+
+Autorizado pelo responsável depois da troca de porta: um gate curto só com o essencial, mais o auxiliar corrigido.
+
+**Preparação.**
+- Auxiliar reinstalado com o bloqueio próprio da conexão (`lxsudo /usr/bin/bash scripts/vata-helper-dev.sh install …`). SHA-256 `df0ab0eb…`, `-rwxr-sr-x root:alloy-hid`.
+- Porta `1-4` (chipset A320), token `b1d11:1-4:243:1`. `hidraw0` `root:root 0600`, `hidraw1` `root:alloy-hid 0660`, e o usuário fora do grupo.
+- Partida diferente do gate 6: Rainbow (11), brilho 5, velocidade 3, direção `00`, cor `00FF00`, digest `77ec98a5`. A mudança veio das teclas do próprio teclado durante a troca de porta e alterou também bytes que o Alloy nunca escreve (`+3`, `+8` e `+19..21`). Leitura idêntica antes e depois da instalação.
+
+**Roteiro.** Dev no perfil `gate6`, com notificação 8 s antes de cada alteração. Cada passo foi conferido pela leitura direta do auxiliar: só os bytes planejados mudaram no registro 0, e os registros 1 e 2 e o bloco `03` ficaram iguais.
+- Sólido verde e depois branco no brilho 5.
+- Descida rápida até o brilho 1, com 20 s de branco no brilho 1 e 20 s no brilho 5.
+- No brilho 5: vermelho, verde, azul, amarelo, ciano, magenta e laranja `#FF8000`, depois o verde inicial.
+- Spectrum com velocidade 3 → 4 → 3, 25 s cada.
+- Interruptor: desligou (seletor bloqueado) e religou no brilho 5.
+
+**Resultado.** 30 intenções, todas `confirmed`, nenhuma sem desfecho. Vinte foram do roteiro. Dez foram feitas pelo responsável na interface durante o Spectrum:
+- velocidade 3/4 duas vezes;
+- interruptor duas vezes;
+- Corrida das Sombras (12) e volta ao Spectrum.
+
+O estado final (Spectrum, brilho 5, velocidade 3) difere da partida só no byte do efeito, porque a seleção do Rainbow não está liberada no Alloy. O efeito pode voltar ao Rainbow pela tecla do teclado. Evidências em `fisico/gate6r-*` e capturas em `gate6r/`.
+
+**Relato visual do responsável:**
+- Todas as cores corretas, inclusive o branco, as misturas e o laranja. Isso confirma, com escrita do Alloy, a causa identificada na troca de porta.
+- Interruptor correto.
+- **Brilho:** de 1 a 3 a mudança é visível; de 3 a 5 parece igual. Isso é coerente com a tabela do firmware 0105 (`[0, 32, 64, 128, 190, 255]`). Cada passo de 1 a 3 dobra o nível (×2), enquanto 3 → 4 multiplica por 1,48 e 4 → 5 por 1,34, diferenças menores para a percepção. Os bytes foram confirmados pela releitura, então não há defeito de escrita.
+- **Velocidade:** 3 e 4 continuam indistinguíveis. Cada mudança faz os LEDs piscarem por cerca de meio segundo, sinal de que o firmware reinicia o efeito com o registro novo, mas o ritmo não muda de forma perceptível. A confirmação visual exige comparar valores mais distantes, fora do domínio `{3, 4}`, o que depende de evidência e autorização próprias.
+
+### Velocidade 0–5 do Spectrum
+
+**Base.** Firmware 0105: o ciclo avança a cada `40 × (byte + 1)` tiques; byte maior é mais lento, e de 6 em diante o contador de 8 bits nunca atinge o limite e o ciclo congela. O núcleo libera os bytes 0–5 e a tela mostra o nível invertido (`5 − byte`), com a direita mais rápida, por decisão do responsável.
+
+**Cobertura automática.** Conversão de ida e volta, leitura dos bytes 0–5 como níveis 5–0 e dos bytes 6+ em bruto, contrato publicando 0–5, intenções convertidas antes do plano, recusa de níveis sem byte e alcançabilidade do estado original com os seis níveis.
+
+**Bancada curta · autorizada e executada em 12/12/2026.**
+- Auxiliar do Dev reinstalado com o domínio novo (`51962293…`, `-rwxr-sr-x root:alloy-hid`, `lxsudo`, código 0); regra udev e permissões dos nós inalteradas.
+- Partida (leitura direta pelo auxiliar): unidade `b1d14:1-4:243:1`, Spectrum, brilho 5, byte de velocidade 3 (nível 2 na tela), cor `00FF00`, digest `d0f1c943`.
+- Roteiro com notificação 8 s antes de cada mudança, gesto pelo slider (End, Home, →, →) e releitura direta exigindo só `+2` alterado e a tela mostrando o nível: referência no nível 2 (15 s), **nível 5 / byte 0** (20 s, `f50b4a63`), **nível 0 / byte 5** (25 s, `74d3964c`), nível 1 / byte 4 e volta ao nível 2 / byte 3.
+- Quatro intenções, cada uma `pending` → `confirmed` em `vata-recovery/`, com o nível pedido convertido no byte esperado (5 → 0, 0 → 5, 1 → 4, 2 → 3). Nenhuma escrita sem desfecho.
+- Estado final idêntico à partida byte a byte (`d0f1c943`; os três registros e o bloco `03` iguais). App fechado. Evidências em `fisico/gate7v-*` e `gate7v/`.
+
+**Relato visual do responsável (12/12/2026).** A diferença de velocidade passou a ser perceptível. Com isso, a velocidade 0–5 do Spectrum passa a ser validada, encerrando a pendência de confirmação visual.
+
+### Bloqueio da conexão no próprio auxiliar (07.5, revisão de segurança)
+
+**Achado do responsável.** A quarentena após uma escrita não confirmada existia só no aplicativo, nos registros `vata-recovery/` do usuário. O auxiliar gravava a intenção e o desfecho no diário, mas não os consultava. Executado diretamente, ele aceitaria outra escrita depois de um desfecho não confirmado ou de uma invocação interrompida no meio da transação.
+
+**Correção.**
+- O auxiliar grava a conexão USB em `/run/alloy-hid/vata.state`, sob a mesma trava, **antes** de registrar a intenção e de enviar qualquer relatório. O arquivo é `root:alloy-hid 0660`, e o usuário não o altera.
+- O bloqueio só sai num desfecho confirmado ou recusado (a recusa do núcleo acontece antes do primeiro envio).
+- Ficam bloqueados: desfecho não confirmado, invocação interrompida, falha ao gravar a liberação e qualquer outra falha.
+- Enquanto a conexão está bloqueada, `vata apply` é recusado com `quarantined` sem abrir a transação, e a recusa vai para o diário. A leitura continua permitida.
+- O bloqueio sai ao reconectar, porque o endereço USB muda, ou no boot, porque `/run` é apagado. É a mesma regra da quarentena do aplicativo, sem caminho de liberação manual.
+- O aplicativo agora entra em quarentena quando o auxiliar recusa com `quarantined`, mesmo que o bloqueio venha de outra invocação.
+- Formato: no máximo uma linha `q <conexão>`, com os mesmos caracteres do token da gramática. Duplicada ou inválida, o arquivo é tratado como corrompido e tudo é recusado. Um auxiliar antigo que leia o formato novo também recusa.
+
+**Testes de regressão (transporte falso, sem hardware):**
+- Escritas confirmadas e recusadas liberam a conexão, e o bloqueio já está no disco quando o primeiro relatório sai.
+- Um desfecho não confirmado bloqueia a invocação direta seguinte sem nenhum relatório modificador, e outro token não herda o bloqueio.
+- Uma invocação interrompida no meio mantém o bloqueio, com intenção e sem resultado no diário.
+- O formato do estado aceita só uma linha válida.
+- O aplicativo reflete a recusa do auxiliar como quarentena.
+
+O auxiliar corrigido foi instalado no Dev e usado no gate 6 breve, sem desfecho não confirmado. O caminho de bloqueio só tem cobertura nos testes, porque provocar uma falha real de escrita não foi autorizado.
+
+**Revisão antes da integração (12/12/2026).** Dois defeitos confirmados e corrigidos:
+- **Liberação sem desfecho registrado.** O registro do desfecho no diário ignorava falhas (`let _`), e a liberação vinha logo depois. Uma falha ao gravar o desfecho liberava a quarentena sem deixar prova do fim da transação. Agora o bloqueio só sai se o desfecho for registrado; sem registro, a conexão continua bloqueada, mesmo com a escrita confirmada.
+- **Reenumeração do hidraw.** O bloqueio usava o token completo, `b<bus>d<dev>:<porta>:<major>:<minor>`. Uma reenumeração do hidraw sem desconexão física (driver religado ou nova sondagem do `usbhid`) pode dar outro minor ao nó, e então o bloqueio deixava de corresponder. A chave agora é a conexão USB, `b<bus>d<dev>:<porta>`, que só muda na reconexão física. Um bloqueio no formato anterior continua valendo para a mesma conexão. O aplicativo já usava a identidade do dispositivo USB (`bus:endereço:inode do sysfs`), que não depende do hidraw.
+
+Testes de regressão novos (offline): o diário passa do limite entre o envio e o desfecho, a escrita é confirmada, a conexão continua bloqueada e a invocação seguinte é recusada sem relatório modificador; nós hidraw recriados com outros minors mantêm a mesma conexão, e um endereço novo a muda; um bloqueio no formato anterior cobre a própria conexão e nenhuma outra. O teste do desfecho falha com o código anterior. Sem novos gates físicos; o auxiliar instalado no Dev (`51962293…`) é anterior a esta correção.
+
+### Plano de bancada a autorizar (07.5)
+
+Cada passo exige autorização específica. Antes de tudo: Stable sem tela do VATA aberta, nenhum outro programa RGB, perfil XDG descartável, estado original lido e registrado. Parar em perda de identidade, recusa inesperada, desfecho não confirmado ou divergência visual.
+
+1. **Instalação.** `cargo build --release --locked -p alloy-hid-helper` como usuário; `lxsudo /usr/bin/bash scripts/vata-helper-dev.sh install target/release/alloy-hid-helper` (exceção de shell root registrada aqui; alternativa: os mesmos comandos elevados um a um); conferir com `status` binário `-rwxr-sr-x root:alloy-hid`, grupo sem membros, `/run/alloy-hid` e arquivos. Reaplicar a regra só ao nó da interface 01, por `lxsudo /usr/bin/udevadm trigger --action=change /sys/class/hidraw/hidrawN` após conferir o nó no sysfs, ou por reconexão do cabo, se autorizada. Conferir `crw-rw---- root:alloy-hid` sem ACL no hidraw da interface 01 e permissões inalteradas na interface 00 e no ASTRO.
+2. **Isolamento e leitura.** Usuário comum sem acesso direto ao nó (`open` negado). Invocar `alloy-hid-helper vata read` diretamente: leitura válida, sem descritor nem relatórios na saída; segunda invocação imediata limitada pelo intervalo. Sem sessão ativa (por exemplo via `ssh` local, se disponível) a recusa é `no_session`. Dev com `ALLOY_VATA_READ=helper`: mesmos valores do estado original.
+3. **Gate 1 · seleção de efeito.** A partir do estado original, selecionar um efeito liberado diferente e confirmar visualmente; restaurar o efeito original pela mesma interface, se liberado, e conferir os três registros iguais aos originais (exceto se o original não for selecionável: nesse caso, partir de Spectrum lido e voltar a ele).
+4. **Gate 2 · brilho.** Spectrum: 5 → 4 → 5 com releitura e confirmação visual.
+5. **Gate 3 · velocidade.** Spectrum: 3 → 4 → 3.
+6. **Gate 4 · cor do Sólido.** Sólido com flag `0`: cor original → azul → cor original.
+7. **Gate 5 · interruptor.** Spectrum: desligar (brilho 0, LEDs apagados) e religar no último brilho positivo, com os demais campos preservados.
+8. **Encerramento.** Estado original restaurado e conferido; diário do auxiliar e registros `vata-recovery` revisados; decidir manter ou remover a instalação (`lxsudo /usr/bin/bash scripts/vata-helper-dev.sh uninstall`, depois reaplicar ao nó ou reconectar para voltar a `root:root 0600`). Nenhum ciclo de energia sem autorização.
+
+**Passos 1 e 2 · autorizados e executados em 12/12/2026.** Escritas não autorizadas.
+
+- Estado original: `hidraw0` (interface 00) e `hidraw1` (interface 01, `3-4:1.1`, descritor `ea2e204f…`) `crw------- root:root` sem ACL; `hidraw8` (ASTRO, interface 06) com ACL `user:usuario:rw-`. Alterações mostradas e confirmadas antes do comando elevado.
+- `lxsudo /usr/bin/bash scripts/vata-helper-dev.sh install target/release/alloy-hid-helper` (commit `cfec068`, SHA-256 `8e1b2ef9…b6a23c`, igual ao instalado): grupo `alloy-hid` GID 958 sem membros, `/usr/local/lib/alloy-engine/alloy-hid-helper` `-rwxr-sr-x root:alloy-hid`, `/run/alloy-hid` `0770` e arquivos `0660 root:alloy-hid`, regra em `/etc/udev/rules.d/`. Código 0.
+- Identidade do `hidraw1` reconferida pelo sysfs e `lxsudo /usr/bin/udevadm trigger --action=change /sys/class/hidraw/hidraw1`. Resultado: `hidraw1` `crw-rw---- root:alloy-hid`, ACL só `group::rw-`; `hidraw0` e `hidraw8` idênticos ao original.
+- Isolamento: usuário comum fora do grupo; abertura de `hidraw0` e `hidraw1` para leitura e escrita recusada (`Permission denied`), sem leitura de dados; diário e estado do auxiliar ilegíveis para o usuário.
+- Leitura única pelo auxiliar (`env -i … vata read`, só `03` e `05`): código 0, `stderr` vazio, saída com versão, resultado, unidade `b3d7:3-4:243:1`, digest e registros brutos, sem descritor nem relatórios de digitação. Slot 0: **Sólido (6), brilho 0, velocidade 3, cor `#FFFFFF`, flag 0**, igual à leitura da 07.4. Nenhum processo do auxiliar ficou ativo. Evidências em `evidencias-075-vata/fisico/`.
+**Gate 1 · seleção de efeito · autorizado e executado em 12/12/2026.** Demais gates não autorizados.
+
+- Antes: leitura direta pelo auxiliar igual à verificação (digest `bc5b1ffc…`): slot 0, Sólido (6), brilho 0, velocidade 3, `#FFFFFF`, flag 0.
+- Caminho completo: Dev com `ALLOY_VATA_READ=helper ALLOY_VATA_WRITE=enabled`, perfil descartável, driver AT-SPI preso ao PID. A tela leu Sólido, brilho 0, `#FFFFFF`. O catálogo ofereceu só Spectrum, Sólido, Corrida das Sombras e Customizável.
+- Escrita 1: Sólido → Spectrum, uma intenção, "Alteração confirmada pela releitura do teclado.". Leitura direta: apenas o byte `+0` do registro 0 mudou (6 → 4); registros 1 e 2 e bloco `03` iguais. Com brilho 0, a prévia mostrou **Apagada** e o interruptor ficou indisponível (sem brilho positivo de referência), como especificado. Sem confirmação visual possível: o teclado permaneceu apagado.
+- Escrita 2 (restauração): Spectrum → Sólido, confirmada. Leitura direta: três registros e bloco `03` idênticos ao original, digest `bc5b1ffc…`.
+- Registros `vata-recovery/`: dois pares `pending` → `confirmed` (canal `development`, token USB `3:7:24:55096`); o bloqueio da conexão do VATA foi removido após cada confirmação. O único bloqueio existente é anterior, do ASTRO (`1-4-24-49990`, 11/12), sem relação com o ensaio.
+- Diário do auxiliar (leitura elevada só de `cat`): leituras e, para cada escrita, `phase=intent` antes do envio e `phase=result confirmed`, encadeando os digests `bc5b1ffc → d0e46048 → bc5b1ffc`; só UID, operação e digests, sem dados de teclas. Estado de frequência com 4 leituras e 2 escritas na janela.
+- Evidências em `evidencias-075-vata/fisico/gate1-*` e capturas em `gate1/`.
+
+**Gate 2 · brilho · autorizado e executado em 12/12/2026.** Demais gates não autorizados.
+
+- Antes: leitura direta igual ao original do gate 1 (digest `bc5b1ffc…`, Sólido, brilho 0). Mesmo caminho completo (Dev, auxiliar, perfil descartável, driver preso ao PID), com leitura direta pelo auxiliar após cada passo.
+- Preparação: Sólido → Spectrum confirmado (só `+0`: 6 → 4).
+- Ensaio pelo slider (teclas End, ←, →, Home; o controle só para em níveis liberados e envia uma intenção por gesto): brilho 0 → 5 → 4 → 5 → 0, cada passo com "Alteração confirmada pela releitura do teclado." e leitura direta com só `+1` alterado além do efeito; registros 1 e 2 e bloco `03` sempre iguais. Prévia **Ligada** com brilho positivo e **Apagada** em 0.
+- Restauração: com o Spectrum apagado e a referência de brilho na memória, a tela desabilitou o seletor de efeito (regra do estado desligado). O app foi reaberto (a referência é só em memória), releu Spectrum/brilho 0 com o seletor disponível e restaurou Sólido, confirmado. Leitura final idêntica ao original, digest `bc5b1ffc…`.
+- Registros `vata-recovery/`: seis pares `pending` → `confirmed` (efeito 4, brilho 5, 4, 5, 0, efeito 6); nenhum bloqueio do VATA restante.
+- Diário do auxiliar: intenção antes de cada envio e resultado `confirmed`, digests `bc5b1ffc → d0e46048 → 7b2ec83f → 8f392abe → 7b2ec83f → d0e46048 → bc5b1ffc`; sem dados de teclas.
+- Confirmação visual: o responsável confirmou que o teclado respondeu às alterações de brilho.
+- Achado para decisão: depois de apagar pelo brilho, o efeito só pode ser trocado religando (gate 5) ou reabrindo o app, porque a desabilitação depende da referência em memória.
+
+**Gate 3 · velocidade · autorizado e executado em 12/12/2026.**
+
+- Antes: leitura direta igual ao original (digest `bc5b1ffc…`). Mesmo caminho completo, com leitura direta após cada passo.
+- Preparação: Sólido → Spectrum e brilho 0 → 5 (para a velocidade ficar visível), ambos confirmados.
+- Ensaio pelo slider (→, ←): velocidade 3 → 4 → 3, cada passo confirmado pela releitura; na leitura direta só `+2` mudou além dos campos da preparação; registros 1 e 2 e bloco `03` iguais.
+- Restauração: brilho 5 → 0 confirmado; app reaberto pela mesma inconsistência do seletor do gate 2; Sólido confirmado. Leitura final idêntica ao original, digest `bc5b1ffc…`.
+- Registros `vata-recovery/`: seis pares `pending` → `confirmed` (efeito 4, brilho 5, velocidade 4 e 3, brilho 0, efeito 6); nenhum bloqueio do VATA restante.
+- Diário do auxiliar: intenção antes de cada envio e `confirmed`, digests `bc5b1ffc → d0e46048 → 7b2ec83f → 859b4f92 → 7b2ec83f → d0e46048 → bc5b1ffc`; sem dados de teclas.
+- Confirmação visual da velocidade pendente do relato do responsável.
+
+**Gate 4 · cor do Sólido · autorizado e executado em 12/12/2026.**
+
+- Antes: leitura direta igual ao original (digest `bc5b1ffc…`, Sólido, brilho 0, `#FFFFFF`, flag 0). Mesmo caminho completo, com leitura direta após cada passo.
+- Preparação para a cor ficar visível (o brilho do Sólido não é editável): Sólido → Spectrum, brilho 0 → 5 e Spectrum → Sólido, os três confirmados. A troca de efeito preserva o brilho: Sólido com brilho 5 e `#FFFFFF` (digest `697af004…`).
+- Ensaio pelo editor: HEX `#0000FF` digitado no rascunho, sem envio (leitura direta inalterada), e aplicado com Enter: uma intenção, confirmada pela releitura; só `+5` e `+6` mudaram (255 → 0), flag `+4` em 0 e `+7` em 255 (digest `c81ee50e…`). Azul mantido por cerca de 15 s. Volta: rascunho `#FFFFFF` sem envio, depois aplicado e confirmado (digest `697af004…`).
+- Restauração: Sólido → Spectrum e brilho 5 → 0 confirmados; app reaberto pela inconsistência do seletor já registrada; Sólido confirmado. Leitura final idêntica ao original, digest `bc5b1ffc…`.
+- Registros `vata-recovery/`: oito pares `pending` → `confirmed` (efeito 4, brilho 5, efeito 6, cor `0000FF`, cor `FFFFFF`, efeito 4, brilho 0, efeito 6); nenhum bloqueio do VATA restante.
+- Diário do auxiliar: intenção antes de cada envio e `confirmed`, digests `bc5b1ffc → d0e46048 → 7b2ec83f → 697af004 → c81ee50e → 697af004 → 7b2ec83f → d0e46048 → bc5b1ffc`; sem dados de teclas.
+- Driver: o foco AT-SPI no campo HEX não entrega o teclado ao WebKitGTK; o campo foi alcançado por Tab a partir do controle de matiz. Sem efeito no produto.
+- Observação visual do responsável (inconsistência aberta): com `#FFFFFF` lido, o teclado físico e a prévia do Alloy ficaram **vermelhos**; com `#0000FF`, o teclado ficou azul, porém com baixa intensidade; ao voltar a `#FFFFFF`, ambos voltaram ao vermelho. A releitura dos bytes não valida a fidelidade da cor.
+- Causa da prévia (código, `emissionTones` em `src/features/vata/color.ts`): cor acromática tem saturação 0 e matiz 0; o cálculo força saturação mínima de 0,35 e, com matiz 0, pinta o branco de vermelho. A causa no teclado físico não foi determinada. Hipóteses a verificar com autorização: a tripla `+5..+7` não é RGB direto quando a flag `+4` é 0 (índice, HSV ou outra codificação), o firmware usa outra fonte para a cor do Sólido, ou a escala de brilho no Sólido difere da do Spectrum.
+
+**Gate 5 · interruptor · autorizado e executado em 12/12/2026.**
+
+- O sistema foi reiniciado entre os gates 4 e 5 (boot às 12:39; diário em `/run` reiniciado, token USB `3:7:24:51039`). A regra continuou aplicada só à interface 01: `hidraw1` `root:alloy-hid 0660`, `hidraw0` `root:root 0600` sem ACL, ASTRO inalterado.
+- Antes: leitura direta igual ao original (digest `bc5b1ffc…`). Mesmo caminho completo, com leitura direta após cada passo.
+- Preparação: Sólido → Spectrum e brilho 0 → 5, confirmados.
+- Ensaio pelo interruptor (espaço): desligar gravou brilho 0, confirmado; prévia **Apagada**, efeito, brilho e velocidade desabilitados e brilho de referência 5. Religar, cerca de 14 s depois, gravou brilho 5, confirmado; registros idênticos aos da preparação. Só `+1` mudou nos dois passos.
+- Restauração: brilho 5 → 0 pelo slider, confirmado; app reaberto pela inconsistência do seletor; Sólido confirmado. Leitura final idêntica ao original, digest `bc5b1ffc…`.
+- Registros `vata-recovery/`: seis pares `pending` → `confirmed` (efeito 4, brilho 5, iluminação desligada, iluminação ligada, brilho 0, efeito 6); nenhum bloqueio do VATA restante.
+- Diário do auxiliar: o interruptor aparece como as escritas de brilho correspondentes; intenção antes de cada envio e `confirmed`, digests `bc5b1ffc → d0e46048 → 7b2ec83f → d0e46048 → 7b2ec83f → d0e46048 → bc5b1ffc`; sem dados de teclas.
+- Confirmação visual do interruptor pendente do relato do responsável.
+
+**Correções e ensaios de cor · autorizados e executados em 12/12/2026** (commit `71399fe`).
+
+- Código: prévia sem saturação forçada em cores neutras (`emissionTones`), referência do interruptor persistida por efeito em `vata-restore.json`, brilho do Spectrum ampliado para 0–5 e nota de níveis só com lacunas. Testes novos em Rust (`the_restore_reference_survives_a_restart…`) e Node (prévia neutra, nota de níveis). Suíte completa verde.
+- Auxiliar reinstalado com o domínio novo pelo mesmo `scripts/vata-helper-dev.sh install` (`lxsudo`): SHA-256 `a10cd735…f5a126`, `-rwxr-sr-x root:alloy-hid`; `hidraw0` `root:root 0600`, `hidraw1` `root:alloy-hid 0660`, inalterados.
+- Antes: leitura direta igual ao original (digest `bc5b1ffc…`). Dev com o auxiliar, perfil descartável novo, notificação na área de trabalho a cada passo visível.
+- Brilho 1–3: Sólido → Spectrum, brilho 0 → 5 e, pelo slider, 5 → 4 → 3 → 2 → 1 → 5, cada passo confirmado, só `+1` alterado e cerca de 8 s em cada nível (digests `c74ddb46`, `0f1109d1`, `3c317228` para 3, 2, 1). A referência gravada acompanhou o último brilho positivo (`[[4,1]]`, depois `[[4,5]]`). A nota de níveis sumiu do brilho e continua na velocidade (`3, 4`). Confirmação visual pendente.
+- Bloqueio do estado apagado: brilho 5 → 0, app reaberto no mesmo perfil. Após o reinício, a tela continuou com efeito, brilho e velocidade desabilitados, brilho de referência 5 e interruptor disponível; religar gravou 5, confirmado. O comportamento não depende mais do processo.
+- Cores no Sólido com brilho 5 (cerca de 15 s cada): `#FFFFFF`, `#FF0000`, `#00FF00`, `#0000FF`, `#808080` e `#FFFFFF`, cada uma pelo editor (rascunho sem envio, Enter), confirmada pela releitura com só a tripla `+5..+7` alterada e flag `0`. Prévia neutra conferida em branco e cinza nos dois temas e nos três tamanhos. A releitura confirma os bytes, não a cor emitida: a fidelidade física depende do relato do responsável.
+- Restauração: Sólido → Spectrum e brilho 5 → 0 confirmados; com a referência persistida, o seletor ficou bloqueado, como esperado. O Sólido foi restaurado num perfil descartável novo, sem referência (interruptor indisponível e seletor livre). Leitura final idêntica ao original, digest `bc5b1ffc…`.
+- Registros `vata-recovery/`: 18 pares `pending` → `confirmed`; nenhum bloqueio do VATA restante. Diário do auxiliar: 18 intenções e 18 `confirmed`, terminando em `bc5b1ffc`; sem dados de teclas.
+- `npm run preview` abre o canal Dev só em simulação, remove toda variável `ALLOY_*` e nunca escreve no teclado: não serve para testar a cor física.
+
+- Instalação mantida para os gates seguintes. Remoção: `scripts/vata-helper-dev.sh uninstall` e novo `udevadm trigger` no nó.
+
+**Relato visual do responsável (12/12/2026).** O Spectrum, inclusive nos níveis 1–5, funcionou corretamente. Vermelho e verde apareceram corretos e o azul com intensidade muito baixa. Branco e cinza aparecem corretos na prévia e continuam vermelhos no teclado. A velocidade e o interruptor seguem sem confirmação visual.
+
+**Revisão do bloqueio e investigação de cor · 12/12/2026, sem escrita física.**
+
+- Achado: a correção anterior persistiu a referência por efeito, mas manteve o brilho do Sólido sem escrita e o bloqueio só na interface. Do Spectrum apagado e religável não havia caminho até o estado original (Sólido apagado): era preciso trocar de perfil. A causa era a regra espalhada em três lugares (leitura, escrita e prévia) e uma referência por efeito, enquanto o firmware guarda um brilho por slot.
+- Arquitetura nova: `zero_turns_off` único no catálogo (Spectrum e Sólido), brilho 0–5 no Sólido, referência por slot em `vata-restore.json` v2 com migração da v1, `locked` no contrato `access` e recusa `lighting_off` em `resolve`. A interface só consome o contrato. [Detalhes](REDRAGON_VATA_PRO.md#escritas-e-auxiliar-075)
+- Regressão: `the_lock_exists_only_when_the_switch_can_turn_the_lighting_on` varre efeitos, brilhos e referências. `the_original_dark_state_is_reachable_from_every_released_state` percorre só intenções liberadas a partir de nove estados iniciais, incluindo o Spectrum apagado com e sem referência. `the_original_state_is_restored_in_the_same_session_even_from_the_dark_lock` usa o `VataBoard` do app com arquivo de referência real e exige o original byte a byte, com o mesmo digest, sem reinício. Também há testes de migração, de versão desconhecida e da interface (contrato `locked`, catálogo `zeroTurnsOff`).
+- WebKitGTK real em simulação de bancada (transporte falso, nenhum nó aberto): Sólido aceso com interruptor e brilho liberados. Ao desligar, a prévia mostrou **Apagada**; efeito, brilho (5) e cor ficaram desabilitados e `vata-restore.json` ficou `{"version":2,"level":5}`. Religar reabilitou tudo. Capturas nos dois temas e em 1440 × 900, 1024 × 768 e 800 × 600.
+- Cor: análise estática do configurador e do firmware 0105 extraído do atualizador oficial. A flag, os bytes e o software oficial estão descartados como causa. Hipótese por carga ainda não comprovada. Análise
+
+**Gate 6 · autorizado e executado em 12/12/2026.**
+
+**Preparação.** Auxiliar reinstalado com o brilho do Sólido (`lxsudo /usr/bin/bash scripts/vata-helper-dev.sh install …`, saída 0). SHA-256 `ab1cbba3…1b6a24`, `-rwxr-sr-x root:alloy-hid`. As permissões ficaram iguais: `hidraw0` `root:root 0600` e `hidraw1` `root:alloy-hid 0660`. O usuário não está no grupo. Leitura antes e depois da instalação idêntica ao original (`bc5b1ffc`).
+
+**Roteiro.** O Dev rodou com o auxiliar no perfil `gate6`. Antes de cada alteração havia uma notificação 8 s antes; depois, a observação durava de 6 a 30 s. Cada passo foi conferido pela tela e por uma leitura direta do auxiliar: só os bytes planejados mudaram no registro 0, e os registros 1 e 2 e o bloco `03` ficaram iguais.
+
+**Parte 1** (14:13–14:20), Sólido:
+- Branco nos brilhos 1–5 (digests `ad6a2f91`, `bbd690f4`, `466dd393`, `723388e1` e `697af004`).
+- `#FFFF00`, `#00FFFF` e `#FF00FF` no brilho 5, depois o branco de volta.
+- Descida pelos brilhos 4, 3 e 2.
+
+Às 14:19:59 o responsável levou o brilho a 1 pelo app. O passo seguinte do roteiro desceu a 0 e o Sólido apagou. O passo de cor parou porque o editor estava desabilitado pelo bloqueio. A conferência do roteiro tinha detectado a divergência, mas não interrompeu, porque o código de erro se perdia num `| tee`. O roteiro foi corrigido. Vermelho, verde e azul no brilho 1 ficaram de fora por decisão do responsável.
+
+**Parte 2** (14:24–14:30). O app foi reaberto no mesmo perfil e já começou com o Sólido apagado, bloqueado e com a referência 1 guardada. Nessa sessão, sem reiniciar:
+1. Interruptor religou no brilho 1 e o brilho foi levado a 5.
+2. Interruptor desligou o Sólido (bloqueado) e religou em 5.
+3. Spectrum com velocidade 3 → 4 → 3, 30 s cada.
+4. Interruptor desligou o Spectrum (`d0e46048`), com efeito, brilho e velocidade desabilitados.
+5. Aceitação: religar em 5, escolher Sólido e desligar pelo interruptor.
+
+A leitura final ficou idêntica ao original byte a byte (`bc5b1ffc`), sem trocar de perfil nem editar arquivos.
+
+**Registros.**
+- `vata-recovery`: 25 `pending` e 25 `confirmed`, nenhum sem desfecho. Sem bloqueio do VATA restante; o bloqueio antigo do ASTRO segue intocado.
+- Diário do auxiliar: intenções e `confirmed` coerentes, terminando em `bc5b1ffc`.
+- Evidências em `fisico/gate6-*` e capturas em `gate6/`.
+
+**Relato visual do responsável:**
+- Branco no brilho 1 com aspecto dourado, no 2 alaranjado e do 3 ao 5 totalmente vermelho. Na descida, voltou de vermelho a quase dourado.
+- No brilho 5, amarelo vermelho, ciano totalmente verde e magenta vermelho. O branco continuou vermelho.
+
+Leitura dos fatos:
+- Com dois ou três canais acesos, o azul some primeiro e depois o verde. O vermelho sempre fica.
+- Quanto maior o brilho, maior a perda, e ela é reversível.
+- Uma cor primária sozinha aparece, com o azul fraco.
+
+O padrão era coerente com um limite de alimentação dos LEDs, mas não comprovava a hipótese. Também não descarta um limite de corrente no próprio circuito de acionamento. Para separar essas causas seria preciso medir a tensão ou testar com outra porta ou com um hub alimentado, o que exige reconexão e autorização própria. Relato visual da parte 2:
+- **Interruptor:** confirmado no Spectrum e no Sólido. Desligar apaga a iluminação e religar a restaura, independentemente da cor.
+- **Velocidade:** 3 e 4 não se distinguem a olho. A diferença é pequena e o Spectrum não mostra transições contínuas: fica um tempo no vermelho, depois um tempo no verde, sem passar por tons intermediários. A velocidade segue validada só por releitura.
+
+O Spectrum observado era coerente com a perda das misturas no Sólido: os tons intermediários do ciclo (amarelo, ciano, rosa) precisam de dois canais e apareciam como a primária que sobrava.
+
+**Troca de porta (12/12/2026, feita pelo responsável).** O responsável trocou o teclado de porta: ele saiu da `3-3`, no controlador do processador (AMD Matisse, `0b:00.3`), e foi para a `1-4`, no controlador do chipset (AMD A320, `02:00.0`). Na porta nova, o Spectrum mostrou todo o espectro com todos os LEDs acesos: ciano, vermelho, magenta, amarelo e laranja. Teclado, firmware, configuração e cabo eram os mesmos, então a perda das misturas depende da porta, ou seja, da alimentação que ela entrega. Isso descarta desgaste dos LEDs e um limite de corrente do próprio circuito. O mecanismo exato da porta antiga não foi medido (tensão, limite do controlador ou ligação do painel). Na porta nova, a regra udev valeu do mesmo jeito: `hidraw1` `root:alloy-hid 0660` e `hidraw0` `root:root 0600`. Nenhuma escrita foi feita pelo Alloy na porta nova. O ensaio das cores do Sólido e da velocidade nessa porta, agora com transições contínuas, continua opcional e depende de autorização. Se 3 e 4 ainda forem indistinguíveis, será preciso comparar valores mais distantes, fora do domínio atual `{3, 4}`, o que também exige autorização.

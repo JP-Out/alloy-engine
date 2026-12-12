@@ -599,6 +599,75 @@ const english = {
     "Read-only in this version. Changing the lighting is not available yet.",
   "Prévia calculada a partir da leitura. Não reproduz a animação nem o estado instantâneo do teclado.":
     "Preview calculated from the reading. It does not reproduce the animation or the keyboard’s instantaneous state.",
+  "Uma alteração não foi confirmada. Leitura e alteração ficam bloqueadas até reconectar o teclado.":
+    "A change was not confirmed. Reading and changes are blocked until the keyboard is reconnected.",
+  "O estado atual do teclado não pôde ser lido. Nada foi enviado.":
+    "The current keyboard state could not be read. Nothing was sent.",
+  "O teclado mudou desde a última leitura. Nada foi enviado; a iluminação será lida novamente.":
+    "The keyboard changed since the last reading. Nothing was sent; the lighting will be read again.",
+  "Alteração disponível só no perfil 1 do teclado. Nada foi enviado.":
+    "Changes are only available on keyboard profile 1. Nothing was sent.",
+  "Efeito atual sem evidência de alteração. Nada foi enviado.":
+    "The current effect has no change evidence. Nothing was sent.",
+  "Alteração não liberada para este efeito. Nada foi enviado.":
+    "This change is not released for this effect. Nothing was sent.",
+  "Valor não liberado para este efeito. Nada foi enviado.":
+    "This value is not released for this effect. Nothing was sent.",
+  "O teclado já está com esse valor. Nada foi enviado.":
+    "The keyboard already has this value. Nothing was sent.",
+  "Modo de cor sem evidência de alteração. Nada foi enviado.":
+    "The color mode has no change evidence. Nothing was sent.",
+  "A unidade não corresponde à identidade validada. Nada foi enviado.":
+    "The unit does not match the validated identity. Nothing was sent.",
+  "Dispositivo indisponível. Nada foi enviado.":
+    "Device unavailable. Nothing was sent.",
+  "Mais de uma unidade compatível conectada. Nada foi enviado.":
+    "More than one compatible unit is connected. Nothing was sent.",
+  "Outra operação está usando o teclado. Nada foi enviado.":
+    "Another operation is using the keyboard. Nothing was sent.",
+  "Limite de alterações atingido. Aguarde alguns instantes. Nada foi enviado.":
+    "Change limit reached. Wait a moment. Nothing was sent.",
+  "O acesso ao teclado exige uma sessão local ativa. Nada foi enviado.":
+    "Keyboard access requires an active local session. Nothing was sent.",
+  "O auxiliar de acesso recusou o ambiente de execução. Nada foi enviado.":
+    "The access helper refused its execution environment. Nothing was sent.",
+  "Pedido inválido para o auxiliar de acesso. Nada foi enviado.":
+    "Invalid request for the access helper. Nothing was sent.",
+  "A iluminação está desligada. Religue para alterar. Nada foi enviado.":
+    "The lighting is off. Turn it back on to make changes. Nothing was sent.",
+  "Sem brilho anterior confirmado para religar. Escolha um nível de brilho.":
+    "No confirmed previous brightness to turn back on. Choose a brightness level.",
+  "Segurança física indisponível. Nada foi enviado.":
+    "Physical safety is unavailable. Nothing was sent.",
+  "O teclado está em uso por outra instância do Alloy Engine. Nada foi enviado.":
+    "The keyboard is in use by another Alloy Engine instance. Nothing was sent.",
+  "Uma alteração anterior não foi confirmada. Reconecte o teclado para continuar.":
+    "A previous change was not confirmed. Reconnect the keyboard to continue.",
+  "O registro de segurança da alteração não pôde ser gravado. Nada foi enviado.":
+    "The safety record of the change could not be written. Nothing was sent.",
+  "O auxiliar de acesso ao teclado não está instalado. Nada foi enviado.":
+    "The keyboard access helper is not installed. Nothing was sent.",
+  "Outra alteração ainda está em andamento. Nada foi enviado.":
+    "Another change is still in progress. Nothing was sent.",
+  "Falha de comunicação durante a alteração.":
+    "Communication failed during the change.",
+  "Resposta inesperada do teclado durante a alteração.":
+    "Unexpected keyboard response during the change.",
+  "O teclado recusou parte da alteração.":
+    "The keyboard rejected part of the change.",
+  "A releitura após a alteração falhou.":
+    "Reading back after the change failed.",
+  "A releitura não corresponde à alteração pedida.":
+    "The readback does not match the requested change.",
+  "A alteração foi interrompida.": "The change was interrupted.",
+  "Aplicando a alteração no teclado…": "Applying the change to the keyboard…",
+  "Alteração simulada e confirmada pelo transporte falso (Dev). O teclado não foi alterado.":
+    "Change simulated and confirmed by the fake transport (Dev). The keyboard was not changed.",
+  "Alteração confirmada pela releitura do teclado.":
+    "Change confirmed by reading the keyboard back.",
+  "As alterações são gravadas no teclado e podem continuar valendo depois de desconectá-lo.":
+    "Changes are written to the keyboard and may persist after it is disconnected.",
+  "Níveis liberados": "Released levels",
 } as const;
 
 export type Text = keyof typeof english;

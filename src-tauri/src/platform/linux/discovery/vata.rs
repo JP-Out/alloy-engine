@@ -36,7 +36,7 @@ use super::a50_hid::{NodePath, NodeSpec, VerifiedNode};
 use crate::{
     inventory::{
         Published,
-        vata::{Outcome, ReadKey, ReadMode},
+        vata::{ApplyJob, Outcome, ReadKey, ReadMode},
     },
     platform::linux::safety::{DeviceGuard, HardwareSafety, Refusal},
 };
@@ -227,11 +227,34 @@ impl ReportTransport for VataHidraw {
     }
 }
 
-/// Fila de leituras: uma por unidade, a mais recente substitui a anterior.
+/// Espera antes de executar uma intenção, para que uma confirmação mais
+/// recente a substitua (proposta inicial de integração).
+const COALESCE: Duration = Duration::from_millis(180);
+/// Intervalo mínimo entre inícios de transação, por unidade (o auxiliar
+/// aplica o mesmo limite por conta própria).
+const WRITE_INTERVAL: Duration = Duration::from_millis(500);
+
+enum Job {
+    Read(ReadKey),
+    Apply(ApplyJob, Instant),
+}
+
+impl Job {
+    fn id(&self) -> &alloy_core::DeviceId {
+        match self {
+            Self::Read(key) => &key.id,
+            Self::Apply(job, _) => &job.key.id,
+        }
+    }
+}
+
+/// Fila: uma leitura por unidade e uma intenção por unidade, a mais recente
+/// substitui a anterior ainda não iniciada. Uma transação em curso nunca é
+/// interrompida.
 #[derive(Default)]
 struct Queue {
     targets: Vec<Target>,
-    pending: VecDeque<ReadKey>,
+    pending: VecDeque<Job>,
     stop: bool,
 }
 
@@ -270,18 +293,43 @@ impl Handle {
     pub(super) fn replace(&self, targets: Vec<Target>) {
         let (lock, _) = &*self.0;
         let mut queue = lock.lock().unwrap();
-        queue
-            .pending
-            .retain(|key| targets.iter().any(|target| target.key == *key));
+        queue.pending.retain(|job| {
+            let key = match job {
+                Job::Read(key) => key,
+                Job::Apply(job, _) => &job.key,
+            };
+            targets.iter().any(|target| target.key == *key)
+        });
         queue.targets = targets;
     }
 
     pub(super) fn submit(&self, key: ReadKey) {
         let (lock, wake) = &*self.0;
         let mut queue = lock.lock().unwrap();
-        queue.pending.retain(|pending| pending.id != key.id);
-        queue.pending.push_back(key);
+        queue
+            .pending
+            .retain(|job| !(matches!(job, Job::Read(_)) && *job.id() == key.id));
+        queue.pending.push_back(Job::Read(key));
         wake.notify_one();
+    }
+
+    /// Enfileira uma intenção validada. Substitui a anterior da mesma unidade
+    /// que ainda não começou e devolve a intenção substituída.
+    pub(super) fn apply(&self, job: ApplyJob) -> Option<ApplyJob> {
+        let (lock, wake) = &*self.0;
+        let mut queue = lock.lock().unwrap();
+        let replaced = queue
+            .pending
+            .iter()
+            .position(|queued| matches!(queued, Job::Apply(..)) && *queued.id() == job.key.id)
+            .and_then(|index| queue.pending.remove(index))
+            .and_then(|queued| match queued {
+                Job::Apply(job, _) => Some(job),
+                Job::Read(_) => None,
+            });
+        queue.pending.push_back(Job::Apply(job, Instant::now()));
+        wake.notify_one();
+        replaced
     }
 }
 
@@ -305,105 +353,137 @@ fn run(
     mode: ReadMode,
 ) {
     let (lock, wake) = queue;
+    // Estado em memória do transporte falso: as escritas simuladas aparecem
+    // nas leituras seguintes deste processo.
+    let mut fixture = alloy_core::vata::fixture::BenchDevice::spectrum();
+    let mut last_write: Vec<(alloy_core::DeviceId, Instant)> = Vec::new();
     loop {
-        let (key, target) = {
+        let (job, target) = {
             let mut state = lock.lock().unwrap();
             loop {
                 if state.stop {
                     return;
                 }
-                if let Some(key) = state.pending.pop_front() {
+                let now = Instant::now();
+                // A primeira leitura pronta, ou a primeira intenção já
+                // envelhecida e fora do intervalo mínimo da unidade.
+                let ready = state.pending.iter().position(|job| match job {
+                    Job::Read(_) => true,
+                    Job::Apply(apply, queued) => {
+                        now.duration_since(*queued) >= COALESCE
+                            && last_write
+                                .iter()
+                                .find(|(id, _)| *id == apply.key.id)
+                                .is_none_or(|(_, at)| now.duration_since(*at) >= WRITE_INTERVAL)
+                    }
+                });
+                if let Some(index) = ready {
+                    let job = state.pending.remove(index).expect("índice válido");
+                    let key = match &job {
+                        Job::Read(key) => key.clone(),
+                        Job::Apply(apply, _) => apply.key.clone(),
+                    };
                     let target = state.targets.iter().find(|t| t.key == key).cloned();
-                    break (key, target);
+                    break (job, target);
                 }
-                state = wake.wait(state).unwrap();
+                state = if state.pending.is_empty() {
+                    wake.wait(state).unwrap()
+                } else {
+                    wake.wait_timeout(state, Duration::from_millis(20))
+                        .unwrap()
+                        .0
+                };
             }
         };
-        let outcome = match target {
-            None => Outcome::Read(Err(ReadFailure::Stale)),
-            Some(target) => read(&target, safety.as_deref(), mode),
-        };
-        shared.lock().unwrap().vata_complete(&key, outcome);
+        match job {
+            Job::Read(key) => {
+                let outcome = match target {
+                    None => Outcome::Read(Err(ReadFailure::Stale)),
+                    Some(target) => read(&target, safety.as_deref(), mode, &mut fixture),
+                };
+                shared.lock().unwrap().vata_complete(&key, outcome);
+            }
+            Job::Apply(job, _) => {
+                last_write.retain(|(id, _)| *id != job.key.id);
+                last_write.push((job.key.id.clone(), Instant::now()));
+                let applied = match (target, mode) {
+                    (None, _) => super::vata_write::refused(
+                        job.intent,
+                        alloy_core::vata::writing::Refusal::Stale,
+                    ),
+                    (Some(_), ReadMode::BenchFixture) => {
+                        super::vata_write::apply_fixture(&mut fixture, &job)
+                    }
+                    (Some(target), ReadMode::Helper) => super::vata_write::apply(
+                        super::vata_write::helper_path(),
+                        safety.as_deref(),
+                        &target.usb_token,
+                        &job,
+                    ),
+                    (Some(_), _) => super::vata_write::not_permitted(job.intent),
+                };
+                let reread = shared.lock().unwrap().vata_applied(&job.key, applied);
+                if let Some(key) = reread {
+                    let mut state = lock.lock().unwrap();
+                    state.pending.retain(|queued| {
+                        !(matches!(queued, Job::Read(_)) && *queued.id() == key.id)
+                    });
+                    state.pending.push_back(Job::Read(key));
+                }
+            }
+        }
     }
 }
 
-fn read(target: &Target, safety: Option<&HardwareSafety>, mode: ReadMode) -> Outcome {
+fn acquire(safety: &HardwareSafety, usb_token: &str) -> Result<DeviceGuard, Box<Outcome>> {
+    let started = Instant::now();
+    loop {
+        match safety.acquire(usb_token) {
+            Ok(guard) => return Ok(guard),
+            Err(Refusal::InUse(channel)) => return Err(Box::new(Outcome::InUse(channel))),
+            Err(Refusal::Quarantined) => return Err(Box::new(Outcome::Quarantined)),
+            Err(Refusal::Unavailable(alloy_core::safety::PhysicalSafety::Preparing))
+                if started.elapsed() < SAFETY_WAIT =>
+            {
+                thread::sleep(Duration::from_millis(100));
+            }
+            Err(_) => return Err(Box::new(Outcome::SafetyUnavailable)),
+        }
+    }
+}
+
+fn read(
+    target: &Target,
+    safety: Option<&HardwareSafety>,
+    mode: ReadMode,
+    fixture: &mut alloy_core::vata::fixture::BenchDevice,
+) -> Outcome {
     match mode {
         ReadMode::Disabled => Outcome::Read(Err(ReadFailure::Stale)),
         // Evidência de bancada por transporte falso: nenhum nó é aberto.
-        ReadMode::BenchFixture => Outcome::Read(read_raw(&mut bench::Transport::spectrum())),
+        ReadMode::BenchFixture => Outcome::Read(read_raw(fixture)),
         ReadMode::Device => {
             let Some(safety) = safety else {
                 return Outcome::SafetyUnavailable;
             };
-            let started = Instant::now();
-            let guard = loop {
-                match safety.acquire(&target.usb_token) {
-                    Ok(guard) => break guard,
-                    Err(Refusal::InUse(channel)) => return Outcome::InUse(channel),
-                    Err(Refusal::Unavailable(alloy_core::safety::PhysicalSafety::Preparing))
-                        if started.elapsed() < SAFETY_WAIT =>
-                    {
-                        thread::sleep(Duration::from_millis(100));
-                    }
-                    Err(_) => return Outcome::SafetyUnavailable,
-                }
+            let guard = match acquire(safety, &target.usb_token) {
+                Ok(guard) => guard,
+                Err(outcome) => return *outcome,
             };
             let result =
                 VataHidraw::open(target, Some(guard)).and_then(|mut hidraw| read_raw(&mut hidraw));
             Outcome::Read(result)
         }
-    }
-}
-
-/// Transporte falso com a evidência de bancada, só para o modo explícito
-/// `ALLOY_VATA_READ=bench-fixture` do canal Dev.
-pub(crate) mod bench {
-    use alloy_core::vata::{
-        protocol::{INFO_LENGTH, Query, RECORD_LENGTH, REPORT_SIZE, SLOT_BYTE, Slot},
-        reading::{ReportTransport, TransportError},
-    };
-
-    pub(crate) struct Transport {
-        slot0: [u8; 8],
-    }
-
-    impl Transport {
-        /// Spectrum, brilho 5, velocidade 3 (RESULTADOS.md, 1º de dezembro).
-        pub(crate) fn spectrum() -> Self {
-            Self {
-                slot0: [0x04, 0x05, 0x03, 0xff, 0x00, 0xff, 0x00, 0x00],
-            }
-        }
-    }
-
-    impl ReportTransport for Transport {
-        fn exchange(&mut self, request: &[u8; REPORT_SIZE]) -> Result<Vec<u8>, TransportError> {
-            let query = match (request[3], request[5]) {
-                (0x03, 0) => Query::Info,
-                (0x05, offset) if offset % RECORD_LENGTH == 0 => {
-                    Query::Lighting(Slot::new(offset / RECORD_LENGTH).ok_or(TransportError::Io)?)
-                }
-                _ => return Err(TransportError::Io),
+        // Só o auxiliar abre o nó; a trava compartilhada exclui Stable e Dev.
+        ReadMode::Helper => {
+            let Some(safety) = safety else {
+                return Outcome::SafetyUnavailable;
             };
-            if query.encode() != *request {
-                return Err(TransportError::Io);
-            }
-            let mut response = request.to_vec();
-            let payload = &mut response[8..];
-            match query {
-                Query::Info => {
-                    payload[..usize::from(INFO_LENGTH)].fill(0);
-                    payload[SLOT_BYTE] = 0;
-                }
-                Query::Lighting(slot) if slot.index() == 0 => {
-                    payload[..8].copy_from_slice(&self.slot0);
-                }
-                Query::Lighting(_) => {
-                    payload[..8].copy_from_slice(&[0x01, 0x05, 0x03, 0x00, 0xff, 0xff, 0xff, 0xff]);
-                }
-            }
-            Ok(response)
+            let _guard = match acquire(safety, &target.usb_token) {
+                Ok(guard) => guard,
+                Err(outcome) => return *outcome,
+            };
+            super::vata_write::read(super::vata_write::helper_path(), &target.path.usb)
         }
     }
 }
@@ -414,16 +494,15 @@ mod tests {
     use alloy_core::vata::reading::{EffectReading, interpret};
 
     #[test]
-    fn the_bench_fixture_answers_only_the_read_queries() {
-        let raw = read_raw(&mut bench::Transport::spectrum()).unwrap();
+    fn the_bench_fixture_starts_from_the_bench_evidence() {
+        let mut fixture = alloy_core::vata::fixture::BenchDevice::spectrum();
+        let raw = read_raw(&mut fixture).unwrap();
         let reading = interpret(&raw);
         assert_eq!(reading.effect, EffectReading::Known { id: 4 });
+        // Sem `01`, o transporte falso não aceita `06`.
         let mut modifying = alloy_core::vata::protocol::Query::Info.encode();
         modifying[3] = 0x06;
-        assert_eq!(
-            bench::Transport::spectrum().exchange(&modifying),
-            Err(TransportError::Io)
-        );
+        assert!(fixture.exchange(&modifying).unwrap()[7] != 0);
     }
 
     #[test]
@@ -448,7 +527,12 @@ mod tests {
         ));
         // Sem segurança física, o modo de dispositivo recusa sem abrir nada.
         assert_eq!(
-            read(&target, None, ReadMode::Device),
+            read(
+                &target,
+                None,
+                ReadMode::Device,
+                &mut alloy_core::vata::fixture::BenchDevice::spectrum()
+            ),
             Outcome::SafetyUnavailable
         );
     }
@@ -484,13 +568,23 @@ mod tests {
         };
         let held = stable.acquire(&target.usb_token).unwrap();
         assert_eq!(
-            read(&target, Some(&dev), ReadMode::Device),
+            read(
+                &target,
+                Some(&dev),
+                ReadMode::Device,
+                &mut alloy_core::vata::fixture::BenchDevice::spectrum()
+            ),
             Outcome::InUse(Some(ReleaseChannel::Stable))
         );
         drop(held);
         // Sem a trava alheia, a leitura passa à verificação do nó (inexistente aqui).
         assert_eq!(
-            read(&target, Some(&dev), ReadMode::Device),
+            read(
+                &target,
+                Some(&dev),
+                ReadMode::Device,
+                &mut alloy_core::vata::fixture::BenchDevice::spectrum()
+            ),
             Outcome::Read(Err(ReadFailure::Stale))
         );
     }

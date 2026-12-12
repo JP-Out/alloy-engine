@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/alloy-core", "src-tauri"]
+members = ["crates/alloy-core", "crates/alloy-hid-helper", "src-tauri"]
 resolver = "3"
 
 [workspace.package]

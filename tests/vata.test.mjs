@@ -8,6 +8,7 @@ import {
 } from "../src/lib/contracts.ts";
 import { catalogKey } from "../src/features/vata/catalog-keys.ts";
 import {
+  emissionTones,
   hslToRgb,
   parseHex,
   rgbToHex,
@@ -126,9 +127,14 @@ test("o interruptor desliga e religa sem tocar o brilho", () => {
   assert.deepEqual(toggleLighting(off), initialDraft);
 });
 
-test("o zero só apaga onde a escrita do brilho foi validada", () => {
-  assert.equal(zeroTurnsOff(4), true);
-  for (const mode of [1, 2, 3, 6, 11, 12, 16, 17, 20]) {
+test("o zero só apaga onde isso foi observado (Spectrum e Sólido)", () => {
+  for (const mode of [4, 6]) {
+    assert.equal(zeroTurnsOff(mode), true, String(mode));
+    const draft = withBrightness({ ...initialDraft, mode }, 0);
+    assert.equal(isLit(draft), false, String(mode));
+    assert.equal(emissionFor(draft).kind, "off", String(mode));
+  }
+  for (const mode of [1, 2, 3, 11, 12, 16, 17, 20]) {
     assert.equal(zeroTurnsOff(mode), false, String(mode));
     const draft = withBrightness({ ...initialDraft, mode }, 0);
     assert.equal(isLit(draft), true, String(mode));
@@ -317,4 +323,25 @@ test("os controles de demonstração só existem no inventário simulado", () =>
   assert.equal(isDemoInventory({ source: "" }), false);
   assert.equal(isDemoInventory(null), false);
   assert.equal(isDemoInventory(undefined), false);
+});
+
+test("a prévia mantém neutros o branco e o cinza e reforça só as cores", () => {
+  const neutral = (hex) => {
+    const value = parseHex(hex);
+    return value.r === value.g && value.g === value.b;
+  };
+  for (const hex of ["#FFFFFF", "#808080", "#000000"]) {
+    for (const theme of ["dark", "light"]) {
+      const tones = emissionTones(parseHex(hex), theme);
+      assert.ok(
+        neutral(tones.legend),
+        `${hex} ${theme} legenda ${tones.legend}`,
+      );
+      assert.ok(neutral(tones.glow), `${hex} ${theme} halo ${tones.glow}`);
+    }
+  }
+  const red = emissionTones(parseHex("#FF0000"), "dark");
+  assert.equal(red.glow, "#FF3D3D");
+  const blue = emissionTones(parseHex("#0000FF"), "dark");
+  assert.ok(parseHex(blue.glow).b > parseHex(blue.glow).r);
 });

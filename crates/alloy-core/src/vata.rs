@@ -12,9 +12,14 @@
 //! Identificar um campo no configurador **não** o torna uma capacidade física
 //! validada. Um modo sem ensaio nunca passa de `NotValidated`.
 
+pub mod control;
+pub mod fixture;
 pub mod identity;
+pub mod link;
 pub mod protocol;
 pub mod reading;
+pub mod wire;
+pub mod writing;
 
 use serde::Serialize;
 use ts_rs::TS;
@@ -131,6 +136,8 @@ pub struct EffectModel {
     /// O modo tem editor por tecla no configurador (Customizável). O Alloy o
     /// identifica, mas o editor continua indisponível.
     pub per_key_editor: bool,
+    /// Brilho zero apaga a iluminação deste efeito ([`zero_turns_off`]).
+    pub zero_turns_off: bool,
 }
 
 /// Resultado de `fields_for`: modo reconhecido ou código desconhecido,
@@ -274,13 +281,58 @@ fn read_of(id: u8, kind: FieldKind) -> ReadConfirmation {
     }
 }
 
+/// Brilho zero equivale a iluminação apagada, com observação visual nesta
+/// unidade. É a única fonte da regra para a leitura (aceso/apagado), para o
+/// interruptor e para a prévia.
+///
+/// - Spectrum (4): brilho 5 → 0 → 5 escrito, apagou e restaurou (gates 2 e 5).
+/// - Sólido (6): brilho 0 lido com o teclado apagado (07.4) e 0–5 escrito e
+///   visto no gate 6, inclusive pelo interruptor. O firmware 0105 aplica a
+///   mesma tabela de brilho `[0, 32, 64, 128, 190, 255]` a esse efeito
+///  .
+pub fn zero_turns_off(id: u8) -> bool {
+    matches!(id, 4 | 6)
+}
+
+/// Byte `+2` mais lento do Spectrum no firmware 0105. O ciclo só avança quando
+/// um contador de quadros de 8 bits atinge `40 × (bruto + 1)`: o período cresce
+/// com o byte e, de 6 em diante, o limite passa de 255 e o ciclo congela
+///.
+pub const SPECTRUM_SPEED_SLOWEST: u8 = 5;
+
+/// Nível de velocidade exibido para o byte `+2`: o nível cresce com a rapidez.
+/// No Spectrum é `5 − bruto` (0 mais lento, 5 mais rápido) e um byte acima de
+/// 5 não tem nível. Nos demais efeitos o sentido não foi verificado e o nível é
+/// o próprio byte, em `0–25`. É a única fonte da regra para a leitura, o
+/// contrato de escrita e a intenção; o byte gravado continua bruto.
+pub fn speed_level(id: u8, raw: u8) -> Option<u8> {
+    match id {
+        4 => SPECTRUM_SPEED_SLOWEST.checked_sub(raw),
+        _ => (raw <= LEVEL_MAX).then_some(raw),
+    }
+}
+
+/// Byte `+2` de um nível exibido, inverso de [`speed_level`].
+pub fn speed_raw(id: u8, level: u8) -> Option<u8> {
+    match id {
+        4 => SPECTRUM_SPEED_SLOWEST.checked_sub(level),
+        _ => (level <= LEVEL_MAX).then_some(level),
+    }
+}
+
 fn write_of(id: u8, kind: FieldKind) -> WriteValidation {
     match (id, kind) {
         // Brilho 5 → 0 → 5 apagou e restaurou a iluminação (modo 4).
-        (4, FieldKind::Brightness) | (4, FieldKind::Speed) => WriteValidation::Validated,
+        // Brilho 0–5 escrito e relido no Sólido, mudança vista a olho (gate 6).
+        // Velocidade 0–5 (firmware 0105): níveis 5 → 0 → 2 escritos e relidos,
+        // diferença de ritmo vista a olho na bancada de 12/12/2026.
+        (4, FieldKind::Brightness) | (4, FieldKind::Speed) | (6, FieldKind::Brightness) => {
+            WriteValidation::Validated
+        }
         // Brilho 5 → 4 → 5 por releitura, sem observação visual (modo 16).
         (16, FieldKind::Brightness) => WriteValidation::Partial,
-        // Cor fixa vermelho/azul confirmada nas teclas (Sólido).
+        // Cor fixa: bytes confirmados por releitura e cores vistas; a perda
+        // das misturas vinha da alimentação da porta USB original.
         (6, FieldKind::Color) => WriteValidation::Validated,
         // `0xff`/`0x00` confirmados por leitura; sentido físico inconclusivo.
         (12, FieldKind::Direction) => WriteValidation::Partial,
@@ -362,6 +414,7 @@ fn effect(id: u8) -> Option<EffectModel> {
         selection: selection(id),
         fields,
         per_key_editor: id == 20,
+        zero_turns_off: zero_turns_off(id),
     })
 }
 
@@ -538,5 +591,21 @@ mod tests {
             .collect();
         assert_eq!(with_preview, [4, 6, 17]);
         assert_eq!(known(20).preview, StaticPreview::Unavailable);
+    }
+
+    #[test]
+    fn speed_levels_grow_with_rapidity_and_round_trip() {
+        // Spectrum: nível 5 é o byte 0 (período 40), nível 0 o byte 5 (240).
+        assert_eq!(speed_level(4, 0), Some(5));
+        assert_eq!(speed_level(4, 5), Some(0));
+        assert_eq!(speed_level(4, 6), None);
+        assert_eq!(speed_raw(4, 6), None);
+        for level in 0..=SPECTRUM_SPEED_SLOWEST {
+            assert_eq!(speed_level(4, speed_raw(4, level).unwrap()), Some(level));
+        }
+        // Demais efeitos: sentido não verificado, nível é o byte em 0–25.
+        assert_eq!(speed_level(12, 3), Some(3));
+        assert_eq!(speed_level(12, 26), None);
+        assert_eq!(speed_raw(12, 25), Some(25));
     }
 }
