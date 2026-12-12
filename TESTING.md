@@ -1218,13 +1218,18 @@ O estado final (Spectrum, brilho 5, velocidade 3) difere da partida só no byte 
 - **Brilho:** de 1 a 3 a mudança é visível; de 3 a 5 parece igual. Isso é coerente com a tabela do firmware 0105 (`[0, 32, 64, 128, 190, 255]`). Cada passo de 1 a 3 dobra o nível (×2), enquanto 3 → 4 multiplica por 1,48 e 4 → 5 por 1,34, diferenças menores para a percepção. Os bytes foram confirmados pela releitura, então não há defeito de escrita.
 - **Velocidade:** 3 e 4 continuam indistinguíveis. Cada mudança faz os LEDs piscarem por cerca de meio segundo, sinal de que o firmware reinicia o efeito com o registro novo, mas o ritmo não muda de forma perceptível. A confirmação visual exige comparar valores mais distantes, fora do domínio `{3, 4}`, o que depende de evidência e autorização próprias.
 
-### Velocidade 0–5 do Spectrum (pendente de bancada)
+### Velocidade 0–5 do Spectrum
 
 **Base.** Firmware 0105: o ciclo avança a cada `40 × (byte + 1)` tiques; byte maior é mais lento, e de 6 em diante o contador de 8 bits nunca atinge o limite e o ciclo congela. O núcleo libera os bytes 0–5 e a tela mostra o nível invertido (`5 − byte`), com a direita mais rápida, por decisão do responsável.
 
 **Cobertura automática.** Conversão de ida e volta, leitura dos bytes 0–5 como níveis 5–0 e dos bytes 6+ em bruto, contrato publicando 0–5, intenções convertidas antes do plano, recusa de níveis sem byte e alcançabilidade do estado original com os seis níveis.
 
-**Bancada curta (requer autorização própria).** Reinstalar o auxiliar do Dev com o domínio novo. Partindo do Spectrum aceso: nível 5 (byte 0, período 40), nível 0 (byte 5, período 240) e volta ao nível de partida, com cerca de 20 s em cada um, notificação antes de cada mudança e releitura confirmando que só `+2` mudou.
+**Bancada curta · autorizada e executada em 12/12/2026.**
+- Auxiliar do Dev reinstalado com o domínio novo (`51962293…`, `-rwxr-sr-x root:alloy-hid`, `lxsudo`, código 0); regra udev e permissões dos nós inalteradas.
+- Partida (leitura direta pelo auxiliar): unidade `b1d14:1-4:243:1`, Spectrum, brilho 5, byte de velocidade 3 (nível 2 na tela), cor `00FF00`, digest `d0f1c943`.
+- Roteiro com notificação 8 s antes de cada mudança, gesto pelo slider (End, Home, →, →) e releitura direta exigindo só `+2` alterado e a tela mostrando o nível: referência no nível 2 (15 s), **nível 5 / byte 0** (20 s, `f50b4a63`), **nível 0 / byte 5** (25 s, `74d3964c`), nível 1 / byte 4 e volta ao nível 2 / byte 3.
+- Quatro intenções, cada uma `pending` → `confirmed` em `vata-recovery/`, com o nível pedido convertido no byte esperado (5 → 0, 0 → 5, 1 → 4, 2 → 3). Nenhuma escrita sem desfecho.
+- Estado final idêntico à partida byte a byte (`d0f1c943`; os três registros e o bloco `03` iguais). App fechado. Evidências em `fisico/gate7v-*` e `gate7v/`.
 
 ### Bloqueio da conexão no próprio auxiliar (07.5, revisão de segurança)
 
