@@ -1209,4 +1209,14 @@ Cada passo exige autorização específica. Antes de tudo: Stable sem tela do VA
 - Identidade do `hidraw1` reconferida pelo sysfs e `lxsudo /usr/bin/udevadm trigger --action=change /sys/class/hidraw/hidraw1`. Resultado: `hidraw1` `crw-rw---- root:alloy-hid`, ACL só `group::rw-`; `hidraw0` e `hidraw8` idênticos ao original.
 - Isolamento: usuário comum fora do grupo; abertura de `hidraw0` e `hidraw1` para leitura e escrita recusada (`Permission denied`), sem leitura de dados; diário e estado do auxiliar ilegíveis para o usuário.
 - Leitura única pelo auxiliar (`env -i … vata read`, só `03` e `05`): código 0, `stderr` vazio, saída com versão, resultado, unidade `b3d7:3-4:243:1`, digest e registros brutos, sem descritor nem relatórios de digitação. Slot 0: **Sólido (6), brilho 0, velocidade 3, cor `#FFFFFF`, flag 0**, igual à leitura da 07.4. Nenhum processo do auxiliar ficou ativo. Evidências em `evidencias-075-vata/fisico/`.
+**Gate 1 · seleção de efeito · autorizado e executado em 12/12/2026.** Demais gates não autorizados.
+
+- Antes: leitura direta pelo auxiliar igual à verificação (digest `bc5b1ffc…`): slot 0, Sólido (6), brilho 0, velocidade 3, `#FFFFFF`, flag 0.
+- Caminho completo: Dev com `ALLOY_VATA_READ=helper ALLOY_VATA_WRITE=enabled`, perfil descartável, driver AT-SPI preso ao PID. A tela leu Sólido, brilho 0, `#FFFFFF`. O catálogo ofereceu só Spectrum, Sólido, Corrida das Sombras e Customizável.
+- Escrita 1: Sólido → Spectrum, uma intenção, "Alteração confirmada pela releitura do teclado.". Leitura direta: apenas o byte `+0` do registro 0 mudou (6 → 4); registros 1 e 2 e bloco `03` iguais. Com brilho 0, a prévia mostrou **Apagada** e o interruptor ficou indisponível (sem brilho positivo de referência), como especificado. Sem confirmação visual possível: o teclado permaneceu apagado.
+- Escrita 2 (restauração): Spectrum → Sólido, confirmada. Leitura direta: três registros e bloco `03` idênticos ao original, digest `bc5b1ffc…`.
+- Registros `vata-recovery/`: dois pares `pending` → `confirmed` (canal `development`, token USB `3:7:24:55096`); o bloqueio da conexão do VATA foi removido após cada confirmação. O único bloqueio existente é anterior, do ASTRO (`1-4-24-49990`, 11/12), sem relação com o ensaio.
+- Diário do auxiliar (leitura elevada só de `cat`): leituras e, para cada escrita, `phase=intent` antes do envio e `phase=result confirmed`, encadeando os digests `bc5b1ffc → d0e46048 → bc5b1ffc`; só UID, operação e digests, sem dados de teclas. Estado de frequência com 4 leituras e 2 escritas na janela.
+- Evidências em `evidencias-075-vata/fisico/gate1-*` e capturas em `gate1/`.
+
 - Instalação mantida para os gates seguintes. Remoção: `scripts/vata-helper-dev.sh uninstall` e novo `udevadm trigger` no nó.
