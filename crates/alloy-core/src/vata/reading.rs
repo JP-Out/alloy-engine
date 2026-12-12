@@ -126,7 +126,8 @@ pub enum EffectReading {
     },
 }
 
-/// Nível bruto do configurador (`0–25`).
+/// Nível do configurador (`0–25`). A velocidade usa o nível exibido de
+/// [`super::speed_level`], que no Spectrum é invertido em relação ao byte.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 #[ts(rename = "VataLevelReading")]
@@ -134,7 +135,8 @@ pub enum LevelReading {
     Level {
         value: u8,
     },
-    /// Fora do domínio documentado: mostrado como bruto, nunca recortado.
+    /// Fora do domínio documentado do campo no efeito: mostrado como bruto,
+    /// nunca recortado.
     OutOfDomain {
         raw: u8,
     },
@@ -242,8 +244,13 @@ pub fn interpret(raw: &RawLighting) -> LightingReading {
         value: LevelReading::of(record[1]),
         read: field(FieldKind::Brightness).map_or(ReadConfirmation::Unconfirmed, |f| f.read),
     };
+    // A velocidade é exibida como nível que cresce com a rapidez
+    // (`speed_level`); um byte sem nível no efeito fica em bruto.
     let speed = field(FieldKind::Speed).map(|support| Field {
-        value: LevelReading::of(record[2]),
+        value: super::speed_level(mode, record[2])
+            .map_or(LevelReading::OutOfDomain { raw: record[2] }, |value| {
+                LevelReading::Level { value }
+            }),
         read: support.read,
     });
     let direction = field(FieldKind::Direction).map(|support| Field {
@@ -479,8 +486,9 @@ mod tests {
         assert_eq!(reading.effect, EffectReading::Known { id: 4 });
         assert_eq!(reading.brightness.value, LevelReading::Level { value: 5 });
         assert_eq!(reading.brightness.read, ReadConfirmation::Confirmed);
+        // Byte de velocidade 3: nível exibido 2 (5 − 3), maior é mais rápido.
         let speed = reading.speed.unwrap();
-        assert_eq!(speed.value, LevelReading::Level { value: 3 });
+        assert_eq!(speed.value, LevelReading::Level { value: 2 });
         assert_eq!(speed.read, ReadConfirmation::Confirmed);
         // Spectrum não oferece direção nem cor: os bytes não são exibidos.
         assert_eq!(reading.direction, None);
@@ -547,6 +555,32 @@ mod tests {
             LevelReading::OutOfDomain { raw: 0xc8 }
         );
         assert_eq!(high.lit, LitState::Unknown);
+    }
+
+    #[test]
+    fn spectrum_speed_is_shown_faster_upwards_and_frozen_bytes_stay_raw() {
+        for (byte, level) in [(0, 5), (1, 4), (2, 3), (3, 2), (4, 1), (5, 0)] {
+            let reading = read([0x04, 0x05, byte, 0xff, 0x00, 0xff, 0x00, 0x00]);
+            assert_eq!(
+                reading.speed.unwrap().value,
+                LevelReading::Level { value: level },
+                "{byte}"
+            );
+        }
+        // De 6 em diante o firmware congela o ciclo: não há nível.
+        for byte in [6, 25] {
+            let reading = read([0x04, 0x05, byte, 0xff, 0x00, 0xff, 0x00, 0x00]);
+            assert_eq!(
+                reading.speed.unwrap().value,
+                LevelReading::OutOfDomain { raw: byte }
+            );
+        }
+        // Fora do Spectrum o sentido não foi verificado: o nível é o byte.
+        let shadows = read([0x0c, 0x05, 0x03, 0xff, 0x00, 0xff, 0x00, 0x00]);
+        assert_eq!(
+            shadows.speed.unwrap().value,
+            LevelReading::Level { value: 3 }
+        );
     }
 
     #[test]

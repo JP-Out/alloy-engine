@@ -294,13 +294,40 @@ pub fn zero_turns_off(id: u8) -> bool {
     matches!(id, 4 | 6)
 }
 
+/// Byte `+2` mais lento do Spectrum no firmware 0105. O ciclo só avança quando
+/// um contador de quadros de 8 bits atinge `40 × (bruto + 1)`: o período cresce
+/// com o byte e, de 6 em diante, o limite passa de 255 e o ciclo congela
+///.
+pub const SPECTRUM_SPEED_SLOWEST: u8 = 5;
+
+/// Nível de velocidade exibido para o byte `+2`: o nível cresce com a rapidez.
+/// No Spectrum é `5 − bruto` (0 mais lento, 5 mais rápido) e um byte acima de
+/// 5 não tem nível. Nos demais efeitos o sentido não foi verificado e o nível é
+/// o próprio byte, em `0–25`. É a única fonte da regra para a leitura, o
+/// contrato de escrita e a intenção; o byte gravado continua bruto.
+pub fn speed_level(id: u8, raw: u8) -> Option<u8> {
+    match id {
+        4 => SPECTRUM_SPEED_SLOWEST.checked_sub(raw),
+        _ => (raw <= LEVEL_MAX).then_some(raw),
+    }
+}
+
+/// Byte `+2` de um nível exibido, inverso de [`speed_level`].
+pub fn speed_raw(id: u8, level: u8) -> Option<u8> {
+    match id {
+        4 => SPECTRUM_SPEED_SLOWEST.checked_sub(level),
+        _ => (level <= LEVEL_MAX).then_some(level),
+    }
+}
+
 fn write_of(id: u8, kind: FieldKind) -> WriteValidation {
     match (id, kind) {
         // Brilho 5 → 0 → 5 apagou e restaurou a iluminação (modo 4).
         // Brilho 0–5 escrito e relido no Sólido, mudança vista a olho (gate 6).
-        (4, FieldKind::Brightness) | (4, FieldKind::Speed) | (6, FieldKind::Brightness) => {
-            WriteValidation::Validated
-        }
+        (4, FieldKind::Brightness) | (6, FieldKind::Brightness) => WriteValidation::Validated,
+        // Velocidade 3 → 4 → 3 por releitura; a faixa 0–5 vem do firmware e
+        // aguarda a bancada (extremos e sentido vistos a olho).
+        (4, FieldKind::Speed) => WriteValidation::Partial,
         // Brilho 5 → 4 → 5 por releitura, sem observação visual (modo 16).
         (16, FieldKind::Brightness) => WriteValidation::Partial,
         // Cor fixa: bytes confirmados por releitura e cores vistas; a perda
@@ -527,7 +554,7 @@ mod tests {
     fn read_and_write_confirmation_are_independent_of_compatibility() {
         let spectrum = known(4);
         assert_eq!(spectrum.fields[0].write, WriteValidation::Validated);
-        assert_eq!(spectrum.fields[1].write, WriteValidation::Validated);
+        assert_eq!(spectrum.fields[1].write, WriteValidation::Partial);
         assert_eq!(spectrum.fields[1].read, ReadConfirmation::Confirmed);
         // Passagem Dupla: brilho confirmado só por releitura.
         assert_eq!(known(16).fields[0].write, WriteValidation::Partial);
@@ -563,5 +590,21 @@ mod tests {
             .collect();
         assert_eq!(with_preview, [4, 6, 17]);
         assert_eq!(known(20).preview, StaticPreview::Unavailable);
+    }
+
+    #[test]
+    fn speed_levels_grow_with_rapidity_and_round_trip() {
+        // Spectrum: nível 5 é o byte 0 (período 40), nível 0 o byte 5 (240).
+        assert_eq!(speed_level(4, 0), Some(5));
+        assert_eq!(speed_level(4, 5), Some(0));
+        assert_eq!(speed_level(4, 6), None);
+        assert_eq!(speed_raw(4, 6), None);
+        for level in 0..=SPECTRUM_SPEED_SLOWEST {
+            assert_eq!(speed_level(4, speed_raw(4, level).unwrap()), Some(level));
+        }
+        // Demais efeitos: sentido não verificado, nível é o byte em 0–25.
+        assert_eq!(speed_level(12, 3), Some(3));
+        assert_eq!(speed_level(12, 26), None);
+        assert_eq!(speed_raw(12, 25), Some(25));
     }
 }

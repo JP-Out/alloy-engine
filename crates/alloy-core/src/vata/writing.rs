@@ -61,7 +61,9 @@ pub enum Change {
 /// Níveis com escrita e releitura confirmadas, por modo e campo.
 ///
 /// - Spectrum (4): brilho 0–5 por releitura, 5 → 0 → 5 visto (apagou e
-///   restaurou); velocidade 3 → 4 → 3 por releitura.
+///   restaurou); velocidade 3 → 4 → 3 por releitura e bytes 0–5 pela análise
+///   do firmware 0105 (de 6 em diante o ciclo congela). Os bytes são brutos;
+///   a interface os vê como nível invertido ([`super::speed_level`]).
 /// - Sólido (6): brilho 0–5 escrito e relido no gate 6, com 0 apagado e a
 ///   mudança de nível vista a olho; mesma tabela de brilho no firmware.
 /// - Passagem Dupla (16): brilho 5 → 4 → 5 por releitura, sem observação.
@@ -69,7 +71,7 @@ pub fn level_domain(mode: u8, kind: FieldKind) -> &'static [u8] {
     match (mode, kind) {
         (4 | 6, FieldKind::Brightness) => &[0, 1, 2, 3, 4, 5],
         (16, FieldKind::Brightness) => &[4, 5],
-        (4, FieldKind::Speed) => &[3, 4],
+        (4, FieldKind::Speed) => &[0, 1, 2, 3, 4, 5],
         _ => &[],
     }
 }
@@ -477,12 +479,17 @@ mod tests {
                 "{value}"
             );
         }
-        // Velocidade: só 3 e 4 no Spectrum; no Sólido não existe.
-        assert_eq!(ok(Change::Speed { value: 4 }, &spectrum), Ok(()));
-        assert_eq!(
-            ok(Change::Speed { value: 25 }, &spectrum),
-            Err(Refusal::OutOfDomain)
-        );
+        // Velocidade: bytes 0–5 no Spectrum (6+ congela); no Sólido não existe.
+        for value in [0, 1, 2, 4, 5] {
+            assert_eq!(ok(Change::Speed { value }, &spectrum), Ok(()), "{value}");
+        }
+        for value in [6, 25, 255] {
+            assert_eq!(
+                ok(Change::Speed { value }, &spectrum),
+                Err(Refusal::OutOfDomain),
+                "{value}"
+            );
+        }
         assert_eq!(
             ok(Change::Speed { value: 4 }, &solid),
             Err(Refusal::NotPermitted)

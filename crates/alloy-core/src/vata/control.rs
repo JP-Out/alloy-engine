@@ -27,6 +27,7 @@ use ts_rs::TS;
 use super::{
     FieldKind,
     reading::RawLighting,
+    speed_level, speed_raw,
     writing::{
         self, Change, Fault, Refusal, SELECTABLE_EFFECTS, WRITE_SLOT, color_writable, level_domain,
         zero_turns_off,
@@ -44,6 +45,8 @@ pub enum Intent {
     Brightness {
         value: u8,
     },
+    /// Nível exibido, que cresce com a rapidez ([`super::speed_level`]); o
+    /// núcleo o converte no byte bruto antes de validar.
     Speed {
         value: u8,
     },
@@ -78,6 +81,8 @@ pub struct WriteAccess {
     pub effects: Vec<u8>,
     /// Níveis de brilho liberados no modo atual. Vazio: indisponível.
     pub brightness: Vec<u8>,
+    /// Níveis de velocidade exibidos, crescentes com a rapidez. Vazio:
+    /// indisponível.
     pub speed: Vec<u8>,
     /// Cor global das teclas no Sólido.
     pub color: bool,
@@ -160,6 +165,16 @@ fn locked(toggle: Option<ToggleAccess>) -> bool {
     toggle.is_some_and(|toggle| !toggle.lit && toggle.restore.is_some())
 }
 
+/// Bytes de velocidade liberados, publicados como níveis exibidos.
+fn speed_levels(mode: u8) -> Vec<u8> {
+    let mut levels: Vec<u8> = level_domain(mode, FieldKind::Speed)
+        .iter()
+        .filter_map(|raw| speed_level(mode, *raw))
+        .collect();
+    levels.sort_unstable();
+    levels
+}
+
 pub fn access(raw: &RawLighting, restore: Option<u8>) -> Option<WriteAccess> {
     let record = record(raw)?;
     let mode = record[0];
@@ -170,7 +185,7 @@ pub fn access(raw: &RawLighting, restore: Option<u8>) -> Option<WriteAccess> {
     Some(WriteAccess {
         effects: SELECTABLE_EFFECTS.to_vec(),
         brightness: level_domain(mode, FieldKind::Brightness).to_vec(),
-        speed: level_domain(mode, FieldKind::Speed).to_vec(),
+        speed: speed_levels(mode),
         color: color_writable(mode) && record[4] == 0,
         toggle,
         locked: locked(toggle),
@@ -196,7 +211,9 @@ pub fn resolve(intent: Intent, raw: &RawLighting, restore: Option<u8>) -> Result
         _ if locked(toggle) => return Err(Refusal::LightingOff),
         Intent::Effect { id } => Change::Effect { id },
         Intent::Brightness { value } => Change::Brightness { value },
-        Intent::Speed { value } => Change::Speed { value },
+        Intent::Speed { value } => Change::Speed {
+            value: speed_raw(record[0], value).ok_or(Refusal::OutOfDomain)?,
+        },
         Intent::Color { r, g, b } => Change::Color { r, g, b },
     };
     writing::plan(change, raw)?;
@@ -219,7 +236,7 @@ mod tests {
         let lit = access(&spectrum(5), None).unwrap();
         assert_eq!(lit.effects, [4, 6, 12, 20]);
         assert_eq!(lit.brightness, [0, 1, 2, 3, 4, 5]);
-        assert_eq!(lit.speed, [3, 4]);
+        assert_eq!(lit.speed, [0, 1, 2, 3, 4, 5]);
         assert!(!lit.color);
         assert_eq!(
             lit.toggle,
@@ -388,7 +405,7 @@ mod tests {
         ];
         intents.extend(SELECTABLE_EFFECTS.map(|id| Intent::Effect { id }));
         intents.extend((0..=5).map(|value| Intent::Brightness { value }));
-        intents.extend([3, 4].map(|value| Intent::Speed { value }));
+        intents.extend((0..=5).map(|value| Intent::Speed { value }));
         let mut seen = HashSet::new();
         let mut queue = VecDeque::from([(start.clone(), restore)]);
         while let Some((raw, restore)) = queue.pop_front() {
@@ -431,6 +448,34 @@ mod tests {
                 reachable(&start, restore, &target),
                 "{:02x?} {restore:?}",
                 &start.records[0][..8]
+            );
+        }
+    }
+
+    #[test]
+    fn spectrum_speed_intents_are_levels_faster_upwards() {
+        // Bancada: byte 3. Nível 5 grava o byte 0 (mais rápido) e nível 0 o
+        // byte 5 (mais lento); o nível atual (2) não gera escrita.
+        let raw = spectrum(5);
+        for (level, byte) in [(0, 5), (1, 4), (3, 2), (4, 1)] {
+            assert_eq!(
+                resolve(Intent::Speed { value: level }, &raw, None),
+                Ok(Change::Speed { value: byte }),
+                "{level}"
+            );
+        }
+        let five = resolve(Intent::Speed { value: 5 }, &raw, None);
+        assert_eq!(five, Ok(Change::Speed { value: 0 }));
+        assert_eq!(
+            resolve(Intent::Speed { value: 2 }, &raw, None),
+            Err(Refusal::NoChange)
+        );
+        // Níveis sem byte no Spectrum nunca chegam ao plano.
+        for level in [6, 25, 255] {
+            assert_eq!(
+                resolve(Intent::Speed { value: level }, &raw, None),
+                Err(Refusal::OutOfDomain),
+                "{level}"
             );
         }
     }

@@ -1218,6 +1218,14 @@ O estado final (Spectrum, brilho 5, velocidade 3) difere da partida só no byte 
 - **Brilho:** de 1 a 3 a mudança é visível; de 3 a 5 parece igual. Isso é coerente com a tabela do firmware 0105 (`[0, 32, 64, 128, 190, 255]`). Cada passo de 1 a 3 dobra o nível (×2), enquanto 3 → 4 multiplica por 1,48 e 4 → 5 por 1,34, diferenças menores para a percepção. Os bytes foram confirmados pela releitura, então não há defeito de escrita.
 - **Velocidade:** 3 e 4 continuam indistinguíveis. Cada mudança faz os LEDs piscarem por cerca de meio segundo, sinal de que o firmware reinicia o efeito com o registro novo, mas o ritmo não muda de forma perceptível. A confirmação visual exige comparar valores mais distantes, fora do domínio `{3, 4}`, o que depende de evidência e autorização próprias.
 
+### Velocidade 0–5 do Spectrum (pendente de bancada)
+
+**Base.** Firmware 0105: o ciclo avança a cada `40 × (byte + 1)` tiques; byte maior é mais lento, e de 6 em diante o contador de 8 bits nunca atinge o limite e o ciclo congela. O núcleo libera os bytes 0–5 e a tela mostra o nível invertido (`5 − byte`), com a direita mais rápida, por decisão do responsável.
+
+**Cobertura automática.** Conversão de ida e volta, leitura dos bytes 0–5 como níveis 5–0 e dos bytes 6+ em bruto, contrato publicando 0–5, intenções convertidas antes do plano, recusa de níveis sem byte e alcançabilidade do estado original com os seis níveis.
+
+**Bancada curta (requer autorização própria).** Reinstalar o auxiliar do Dev com o domínio novo. Partindo do Spectrum aceso: nível 5 (byte 0, período 40), nível 0 (byte 5, período 240) e volta ao nível de partida, com cerca de 20 s em cada um, notificação antes de cada mudança e releitura confirmando que só `+2` mudou.
+
 ### Bloqueio da conexão no próprio auxiliar (07.5, revisão de segurança)
 
 **Achado do responsável.** A quarentena após uma escrita não confirmada existia só no aplicativo, nos registros `vata-recovery/` do usuário. O auxiliar gravava a intenção e o desfecho no diário, mas não os consultava. Executado diretamente, ele aceitaria outra escrita depois de um desfecho não confirmado ou de uma invocação interrompida no meio da transação.
