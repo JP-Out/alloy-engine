@@ -1230,7 +1230,7 @@ Cada passo exige autorização específica. Antes de tudo: Stable sem tela do VA
 - Confirmação visual: o responsável confirmou que o teclado respondeu às alterações de brilho.
 - Achado para decisão: depois de apagar pelo brilho, o efeito só pode ser trocado religando (gate 5) ou reabrindo o app, porque a desabilitação depende da referência em memória.
 
-**Gate 3 · velocidade · autorizado e executado em 12/12/2026.** Gates 4 e 5 não autorizados.
+**Gate 3 · velocidade · autorizado e executado em 12/12/2026.**
 
 - Antes: leitura direta igual ao original (digest `bc5b1ffc…`). Mesmo caminho completo, com leitura direta após cada passo.
 - Preparação: Sólido → Spectrum e brilho 0 → 5 (para a velocidade ficar visível), ambos confirmados.
@@ -1239,5 +1239,16 @@ Cada passo exige autorização específica. Antes de tudo: Stable sem tela do VA
 - Registros `vata-recovery/`: seis pares `pending` → `confirmed` (efeito 4, brilho 5, velocidade 4 e 3, brilho 0, efeito 6); nenhum bloqueio do VATA restante.
 - Diário do auxiliar: intenção antes de cada envio e `confirmed`, digests `bc5b1ffc → d0e46048 → 7b2ec83f → 859b4f92 → 7b2ec83f → d0e46048 → bc5b1ffc`; sem dados de teclas.
 - Confirmação visual da velocidade pendente do relato do responsável.
+
+**Gate 4 · cor do Sólido · autorizado e executado em 12/12/2026.** Gate 5 não autorizado.
+
+- Antes: leitura direta igual ao original (digest `bc5b1ffc…`, Sólido, brilho 0, `#FFFFFF`, flag 0). Mesmo caminho completo, com leitura direta após cada passo.
+- Preparação para a cor ficar visível (o brilho do Sólido não é editável): Sólido → Spectrum, brilho 0 → 5 e Spectrum → Sólido, os três confirmados. A troca de efeito preserva o brilho: Sólido com brilho 5 e `#FFFFFF` (digest `697af004…`).
+- Ensaio pelo editor: HEX `#0000FF` digitado no rascunho, sem envio (leitura direta inalterada), e aplicado com Enter: uma intenção, confirmada pela releitura; só `+5` e `+6` mudaram (255 → 0), flag `+4` em 0 e `+7` em 255 (digest `c81ee50e…`). Azul mantido por cerca de 15 s. Volta: rascunho `#FFFFFF` sem envio, depois aplicado e confirmado (digest `697af004…`).
+- Restauração: Sólido → Spectrum e brilho 5 → 0 confirmados; app reaberto pela inconsistência do seletor já registrada; Sólido confirmado. Leitura final idêntica ao original, digest `bc5b1ffc…`.
+- Registros `vata-recovery/`: oito pares `pending` → `confirmed` (efeito 4, brilho 5, efeito 6, cor `0000FF`, cor `FFFFFF`, efeito 4, brilho 0, efeito 6); nenhum bloqueio do VATA restante.
+- Diário do auxiliar: intenção antes de cada envio e `confirmed`, digests `bc5b1ffc → d0e46048 → 7b2ec83f → 697af004 → c81ee50e → 697af004 → 7b2ec83f → d0e46048 → bc5b1ffc`; sem dados de teclas.
+- Driver: o foco AT-SPI no campo HEX não entrega o teclado ao WebKitGTK; o campo foi alcançado por Tab a partir do controle de matiz. Sem efeito no produto.
+- Confirmação visual da cor pendente do relato do responsável.
 
 - Instalação mantida para os gates seguintes. Remoção: `scripts/vata-helper-dev.sh uninstall` e novo `udevadm trigger` no nó.
