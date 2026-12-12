@@ -70,3 +70,10 @@ Comandos e resultados de validação em [README.md](README.md) e [TESTING.md](TE
 - **Adiadas para depois da v0.1.0.** Captura da mensagem de banco mais novo no tema claro, validação visual dos textos de firmware incompatível, autostart (I4), exclusão entre duas instâncias com hardware real (I6, opcional), assinatura dos artefatos e eventual release pública.
 - **Release publicada.** `v0.1.0` no GitHub Releases (repositório privado, Latest), na tag `v0.1.0` (`52e2a15`), com o pacote e o `SHA256SUMS`. O SHA256 registrado pelo GitHub (`6df195a0…f77f2`) confere com o do pacote instalado.
 - Sequência seguinte: Etapa 07 (Redragon VATA PRO, `v0.2.0`) e Etapa 08 (integração e qualidade geral), cada uma com autorização. A Etapa 07 começa pelo desdobramento em incrementos, sem código nem hardware antes da aprovação.
+
+## Etapa 07.1 e 07.2 · VATA PRO em demonstração · em revisão
+
+- **07.1 · Núcleo.** Catálogo dos 19 efeitos, `fields_for(mode)` e geometria ABNT2 Full Size vivem em `alloy-core` (`vata.rs`, `keyboard.rs`) e chegam ao TypeScript como contrato e constantes geradas. Compatibilidade, domínio, leitura e validação de escrita são perguntas independentes por campo. Nenhum transporte HID.
+- **07.2 · Interface.** Iluminação e Configurações do VATA PRO conforme o Figma, nos dois temas: prévia SVG calculada (Sólido, Spectrum e Surmount), toggle, catálogo, brilho, velocidade, direção, seletor HSV/HEX, paleta e Customizável com editor indisponível. Os controles só existem com `source === "simulation"` (canal Dev). Em inventário real, a tela mostra o estado indisponível, sem valores simulados. A única persistência nova é a preferência de representação do teclado, pelo mesmo caminho e revisão da renomeação (`set_device_keyboard`).
+- Validado no WebKitGTK real (canal Dev, simulação, perfil XDG descartável) nos dois temas e em 1440 × 900, 1024 × 768 e 800 × 600. [Evidências e divergências](TESTING.md#vata-pro--iluminação-e-configurações-0712)
+- Limites mantidos: nenhum relatório HID, ACL, udev, escrita física, editor por tecla, macros ou DEX. A 07.3 só começa com autorização.

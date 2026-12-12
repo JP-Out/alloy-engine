@@ -6,6 +6,7 @@ import {
   type DeviceId,
   type DiagnosticEntry,
   type ImportAssociation,
+  type KeyboardPreference,
   type LocalDevicePreference,
   type PendingImport,
   type SessionRoute,
@@ -133,5 +134,16 @@ export const saveDeviceBattery = (
   invoke<SettingsSnapshot>("set_device_battery", {
     id,
     battery,
+    expectedRevision,
+  });
+
+export const saveDeviceKeyboard = (
+  id: DeviceId,
+  keyboard: KeyboardPreference,
+  expectedRevision: number,
+) =>
+  invoke<SettingsSnapshot>("set_device_keyboard", {
+    id,
+    keyboard,
     expectedRevision,
   });

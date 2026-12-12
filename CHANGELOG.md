@@ -6,7 +6,9 @@ A seção _Não publicado_ acumula o que já está na `main`. O PR _Prepara a re
 
 ## [Não publicado]
 
-Nada novo desde a v0.1.0.
+### Adicionado
+
+- VATA PRO, só no canal Dev e em demonstração: Iluminação e Configurações com prévia calculada do teclado ABNT2 Full Size, catálogo dos 19 efeitos e preferência de representação do teclado. Nenhuma operação no teclado real.
 
 ## [0.1.0] - 2026-12-11
 

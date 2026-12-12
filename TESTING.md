@@ -1086,3 +1086,21 @@ Executado como usuário comum, sem escritas físicas, sem `SAVE_VALUES` e sem al
 | Autostart (I4) | **Iniciar com o sistema** e **Iniciar minimizado** aparecem desabilitados, com a explicação "Autostart indisponível nesta sessão" |
 
 **Aceite completo.** Reconexão da base e abertura pelo Rofi confirmadas em 11/12/2026. Os ensaios físicos de escrita não foram repetidos (RELEASE_POLICY §9, decisão).
+
+## VATA PRO · Iluminação e Configurações (07.1/07.2)
+
+Sem hardware: nenhum relatório HID, ACL, udev, captura de digitação ou escrita no teclado. Os dados vêm do núcleo Rust e a demonstração só existe com `source === "simulation"`.
+
+**Automatizados.** `cargo test -p alloy-core` (catálogo, campos por modo, geometria com 107 teclas, moldura 864 × 258, Enter em L), `cargo test -p alloy-engine` (preferência individual do teclado usa a revisão existente e sobrevive à reabertura), `tests/vata.test.mjs` (catálogo, campos condicionais, desconhecidos, seleção, emissão, brilho sem efeito na prévia, HSV/HEX, geometria, `effectiveKeyboard` e isolamento da simulação) e `tests/ipc-permissions.test.mjs` (novo comando alinhado entre `main.rs`, `build.rs` e a capability).
+
+**WebKitGTK real.** Canal Dev compilado (`npm run build:dev`) com `ALLOY_SIMULATION_SCENARIO=present` e perfil XDG descartável, Hyprland, driver AT-SPI e `grim`. Tema escuro e claro em 1440 × 900, 1024 × 768 e 800 × 600 para Iluminação (Spectrum) e Configurações. Em 1440 × 900 também: catálogo aberto (abre para cima quando falta espaço, navegação por teclado), Sólido, editor de cor (HEX digitado e aplicado com Enter), Surmount com paleta, Customizável, direção contextual, toggle desligado e **Personalizar** na representação do teclado. As capturas estão fora do Git, em `../alloy-engine-private/desenvolvimento/evidencias-07-vata/`.
+
+**Divergências e pendências.**
+
+- O catálogo aberto não tem quadro no Figma; usa o padrão de listas contextuais do Design System.
+- A ajuda contextual da prévia ("Sobre a prévia do teclado") junto à legenda "ABNT2 Full Size" foi pedida e não existe no Figma.
+- Os ícones de Espalhar e Convergir (Lucide) não constam no protótipo; a foto de Configurações é a ilustração genérica existente; o nome vem do inventário (`Redragon VATA PRO K580RGB-PRO ABNT2` na simulação) e não o curto do protótipo.
+- A prévia de efeitos sem modelo visual fica neutra e só descreve isso no rótulo acessível.
+- O título recebe anel de foco após a navegação, o mesmo padrão já usado no ASTRO.
+- Não verificado: estado indisponível com inventário real (sem VATA real nesta máquina; coberto por teste de unidade), toque e Stable.
+

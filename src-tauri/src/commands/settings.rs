@@ -162,6 +162,26 @@ pub async fn set_device_battery(
 }
 
 #[tauri::command]
+pub async fn set_device_keyboard(
+    app: tauri::AppHandle,
+    id: DeviceId,
+    keyboard: alloy_core::settings::KeyboardPreference,
+    expected_revision: u32,
+) -> Result<SettingsSnapshot, CommandError> {
+    if !app
+        .state::<Inventory>()
+        .persistent_model(&id)
+        .is_some_and(|model| model.supports_preferences(false, true))
+    {
+        return Err(ErrorCode::InvalidValue.into());
+    }
+    with_store(app, move |store| {
+        store.set_device_keyboard(&id, keyboard, expected_revision)
+    })
+    .await
+}
+
+#[tauri::command]
 pub async fn save_device_order(
     app: tauri::AppHandle,
     request: Value,

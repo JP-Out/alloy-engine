@@ -258,6 +258,30 @@ impl PreferenceStore {
         Ok(result)
     }
 
+    pub fn set_device_keyboard(
+        &mut self,
+        id: &DeviceId,
+        keyboard: alloy_core::settings::KeyboardPreference,
+        revision: u32,
+    ) -> Result<SettingsSnapshot, CommandError> {
+        let transaction = self
+            .0
+            .transaction_with_behavior(TransactionBehavior::Immediate)
+            .map_err(storage_error)?;
+        let global = check_revision(&transaction, revision)?;
+        prepare_device(&transaction, id)?;
+        transaction
+            .execute(
+                "UPDATE device_preferences SET keyboard_json = ?1 WHERE id = ?2",
+                (json!(keyboard).to_string(), id.as_str()),
+            )
+            .map_err(storage_error)?;
+        write_global(&transaction, &global, revision)?;
+        let result = snapshot(&transaction)?;
+        transaction.commit().map_err(storage_error)?;
+        Ok(result)
+    }
+
     pub fn record_route(
         &mut self,
         route: &SessionRoute,
@@ -627,6 +651,39 @@ mod tests {
             .settings()
             .unwrap();
         assert_eq!(reopened.devices[0].battery, BatteryPreference::Custom(25));
+    }
+
+    #[test]
+    fn individual_keyboard_preference_uses_the_existing_revision_and_survives_reopening() {
+        use alloy_core::settings::{KeyboardFormat, KeyboardLayout, KeyboardPreference};
+        let temp = tempfile::tempdir().unwrap();
+        let (_, vata) = fixtures();
+        let custom = KeyboardPreference::Custom {
+            layout: KeyboardLayout::Abnt2,
+            format: KeyboardFormat::FullSize,
+        };
+        {
+            let mut store = PreferenceStore::open(temp.path()).unwrap();
+            let updated = store.set_device_keyboard(&vata, custom, 0).unwrap();
+            assert_eq!(updated.devices[0].keyboard, custom);
+            assert_eq!(
+                store
+                    .set_device_keyboard(&vata, KeyboardPreference::Global, 0)
+                    .unwrap_err()
+                    .code,
+                ErrorCode::StaleRevision
+            );
+            let back = store
+                .set_device_keyboard(&vata, KeyboardPreference::Global, 1)
+                .unwrap();
+            assert_eq!(back.devices[0].keyboard, KeyboardPreference::Global);
+            store.set_device_keyboard(&vata, custom, 2).unwrap();
+        }
+        let reopened = PreferenceStore::open(temp.path())
+            .unwrap()
+            .settings()
+            .unwrap();
+        assert_eq!(reopened.devices[0].keyboard, custom);
     }
 
     #[test]
