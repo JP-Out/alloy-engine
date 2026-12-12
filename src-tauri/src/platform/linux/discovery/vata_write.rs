@@ -336,7 +336,17 @@ pub(super) fn transact(
     let recorded = write_record(&root, outcome_record(&pending, &result, after.as_ref()))
         .inspect_err(|error| eprintln!("Desfecho da escrita do VATA não gravado: {error}"))
         .is_ok();
-    let clean = recorded && !matches!(result, WriteResult::Unconfirmed { .. });
+    // O auxiliar mantém o próprio bloqueio da conexão (escrita anterior sem
+    // desfecho, inclusive de outra invocação): o aplicativo passa a refleti-lo.
+    let clean = recorded
+        && !matches!(
+            result,
+            WriteResult::Unconfirmed { .. }
+                | WriteResult::Refused {
+                    reason: Refusal::Quarantined,
+                    ..
+                }
+        );
     let lift = || super::a50_backup::unblock_usb(&root, usb_token);
     let lifted = safety
         .settle(
@@ -580,6 +590,29 @@ mod tests {
         assert!(!applied.quarantined);
         assert_eq!(states(&records(&safety)), ["pending", "refused"]);
         assert!(safety.acquire(USB).is_ok());
+    }
+
+    #[test]
+    fn a_connection_blocked_by_the_helper_is_quarantined_in_the_app_too() {
+        let dir = tempfile::tempdir().unwrap();
+        let safety = ready(dir.path());
+        let applied = transact(Some(&safety), USB, &brightness(), |_| {
+            Some(Response::new(Body::Refused {
+                reason: Refusal::Quarantined,
+            }))
+        });
+        assert_eq!(
+            applied.result,
+            WriteResult::Refused {
+                intent: Intent::Brightness { value: 4 },
+                reason: Refusal::Quarantined
+            }
+        );
+        assert!(applied.quarantined);
+        assert!(matches!(
+            safety.acquire(USB),
+            Err(crate::platform::linux::safety::Refusal::Quarantined)
+        ));
     }
 
     #[test]

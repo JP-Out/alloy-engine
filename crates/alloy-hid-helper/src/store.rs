@@ -4,8 +4,9 @@
 //! `root:alloy-hid 0770`, e em dois arquivos pré-criados `root:alloy-hid 0660`:
 //!
 //! - `vata.state`: trava (`flock`) que serializa todas as invocações, de
-//!   qualquer usuário, e o histórico de inícios de operação (relógio
-//!   `CLOCK_BOOTTIME`, em ms) para os limites de frequência.
+//!   qualquer usuário, o histórico de inícios de operação (relógio
+//!   `CLOCK_BOOTTIME`, em ms) para os limites de frequência e o bloqueio da
+//!   conexão após uma escrita sem desfecho confirmado ou recusado.
 //! - `vata.journal`: diário circular das intenções e resultados.
 //!
 //! Usuários comuns não pertencem ao grupo e não conseguem nem atravessar o
@@ -14,6 +15,7 @@
 //! o usuário invocador como dono e poderia ser alterado por esse usuário.
 //! Qualquer divergência de dono, grupo, modo, tipo ou formato falha fechada.
 
+use alloy_core::vata::wire::valid_unit;
 use std::{
     fs::File,
     io::{Read, Seek, SeekFrom, Write},
@@ -56,11 +58,16 @@ pub enum Kind {
     Write,
 }
 
-/// Inícios de operação registrados.
+/// Inícios de operação registrados e bloqueio da conexão.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct History {
     pub reads: Vec<u64>,
     pub writes: Vec<u64>,
+    /// Token da conexão bloqueada. É gravado antes de qualquer envio e só
+    /// sai num desfecho confirmado ou recusado (nada enviado). Um desfecho não
+    /// confirmado ou uma invocação interrompida o mantêm. O token muda ao
+    /// reconectar e o diretório é apagado no boot, como a quarentena do app.
+    pub blocked: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -83,6 +90,13 @@ impl History {
         }
         for line in lines {
             let (kind, value) = line.split_once(' ')?;
+            if kind == "q" {
+                if history.blocked.is_some() || !valid_unit(value) {
+                    return None;
+                }
+                history.blocked = Some(value.to_owned());
+                continue;
+            }
             if value.is_empty() || value.len() > 20 || !value.bytes().all(|b| b.is_ascii_digit()) {
                 return None;
             }
@@ -108,7 +122,15 @@ impl History {
         for at in &self.writes {
             text.push_str(&format!("w {at}\n"));
         }
+        if let Some(token) = &self.blocked {
+            text.push_str(&format!("q {token}\n"));
+        }
         text
+    }
+
+    /// A conexão `token` está bloqueada por uma escrita anterior.
+    pub fn blocks(&self, token: &str) -> bool {
+        self.blocked.as_deref() == Some(token)
     }
 
     /// Descarta o que saiu das janelas.
@@ -301,11 +323,11 @@ impl Store {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use std::{fs, os::unix::fs::PermissionsExt};
 
-    fn me() -> Expect {
+    pub(crate) fn me() -> Expect {
         // SAFETY: sem pré-condições.
         unsafe {
             Expect {
@@ -315,7 +337,7 @@ mod tests {
         }
     }
 
-    fn installed() -> tempfile::TempDir {
+    pub(crate) fn installed() -> tempfile::TempDir {
         let dir = tempfile::tempdir().unwrap();
         fs::set_permissions(dir.path(), fs::Permissions::from_mode(0o770)).unwrap();
         for name in [STATE, JOURNAL] {
@@ -362,7 +384,11 @@ mod tests {
         let mut history = History::default();
         history.record(Kind::Read, 5);
         history.record(Kind::Write, 7);
-        assert_eq!(History::parse(&history.render(), 10), Some(history));
+        assert_eq!(History::parse(&history.render(), 10), Some(history.clone()));
+        history.blocked = Some("b3d7:3-3:243:1".into());
+        assert_eq!(History::parse(&history.render(), 10), Some(history.clone()));
+        assert!(history.blocks("b3d7:3-3:243:1"));
+        assert!(!history.blocks("b3d8:3-3:243:1"));
         assert_eq!(History::parse("", 10), Some(History::default()));
         for bad in [
             "garbage\n",
@@ -370,6 +396,10 @@ mod tests {
             "alloy-hid v1\nx 1\n",
             "alloy-hid v1\nw -1\n",
             "alloy-hid v1\nw\n",
+            "alloy-hid v1\nq \n",
+            "alloy-hid v1\nq b3d7 x\n",
+            "alloy-hid v1\nq b3d7/../x\n",
+            "alloy-hid v1\nq b3d7:3-3:243:1\nq b3d8:3-3:243:1\n",
         ] {
             assert_eq!(History::parse(bad, 10), None, "{bad}");
         }

@@ -34,7 +34,7 @@ use alloy_core::vata::{
 };
 
 use args::Command;
-use store::{Admission, Expect, Kind, Store, StoreError};
+use store::{Admission, Expect, History, Kind, Store, StoreError};
 
 /// Prazo total de uma invocação.
 const DEADLINE: Duration = Duration::from_secs(10);
@@ -176,46 +176,213 @@ fn run(identity: &harden::Identity, command: Command, started: Instant) -> Respo
             state,
             change,
         } => {
+            if history.blocks(&token) {
+                let _ = store.journal(&format!(
+                    "{now} uid={} op={} result=quarantined",
+                    identity.uid,
+                    describe(change)
+                ));
+                return refuse(Refusal::Quarantined);
+            }
             if expected != token {
                 return refuse(Refusal::Stale);
             }
             if started.elapsed() + TRANSACTION_BUDGET > DEADLINE {
                 return refuse(Refusal::Busy);
             }
-            let op = describe(change);
-            // Intenção registrada antes de qualquer envio modificador.
-            if store
-                .journal(&format!(
-                    "{now} uid={} op={op} phase=intent state={}",
-                    identity.uid,
-                    short(&state)
-                ))
-                .is_err()
-            {
-                return refuse(Refusal::Environment);
+            let outcome = guarded(
+                &mut store,
+                &mut history,
+                &token,
+                identity.uid,
+                &state,
+                change,
+                || {
+                    writing::apply(&mut hidraw, &state, change, &mut |pause| {
+                        std::thread::sleep(pause)
+                    })
+                },
+            );
+            match outcome {
+                Ok(outcome) => Response::of_outcome(&token, &outcome),
+                Err(reason) => refuse(reason),
             }
-            let outcome = writing::apply(&mut hidraw, &state, change, &mut |pause| {
-                std::thread::sleep(pause)
-            });
-            let result = match &outcome {
-                Outcome::Confirmed { after, .. } => {
-                    format!("confirmed after={}", short(&writing::state_digest(after)))
-                }
-                Outcome::Refused { reason } => format!("refused reason={reason:?}"),
-                Outcome::Unconfirmed { fault, after, .. } => format!(
-                    "unconfirmed fault={fault:?} after={}",
-                    after.as_ref().map_or("none".to_owned(), |after| short(
-                        &writing::state_digest(after)
-                    )
-                    .to_owned())
-                ),
-            };
-            let _ = store.journal(&format!(
-                "{} uid={} op={op} phase=result {result}",
-                now_ms(),
-                identity.uid
-            ));
-            Response::of_outcome(&token, &outcome)
         }
+    }
+}
+
+/// Uma transação de escrita sob o bloqueio da conexão.
+///
+/// O bloqueio e a intenção são gravados antes de qualquer envio; se um dos
+/// dois falhar, nada é enviado. O bloqueio só sai com um desfecho confirmado
+/// ou recusado (a recusa de `writing::apply` acontece antes do primeiro
+/// envio). Um desfecho não confirmado, uma invocação interrompida ou uma
+/// falha ao gravar a liberação mantêm a conexão bloqueada: falha fechada,
+/// independente de o aplicativo ter gravado os próprios registros.
+fn guarded(
+    store: &mut Store,
+    history: &mut History,
+    token: &str,
+    uid: u32,
+    state: &str,
+    change: Change,
+    apply: impl FnOnce() -> Outcome,
+) -> Result<Outcome, Refusal> {
+    let op = describe(change);
+    let now = now_ms();
+    history.blocked = Some(token.to_owned());
+    if store.save(history).is_err() {
+        return Err(Refusal::Environment);
+    }
+    // Intenção registrada antes de qualquer envio modificador.
+    if store
+        .journal(&format!(
+            "{now} uid={uid} op={op} phase=intent state={}",
+            short(state)
+        ))
+        .is_err()
+    {
+        history.blocked = None;
+        let _ = store.save(history);
+        return Err(Refusal::Environment);
+    }
+    let outcome = apply();
+    let result = match &outcome {
+        Outcome::Confirmed { after, .. } => {
+            format!("confirmed after={}", short(&writing::state_digest(after)))
+        }
+        Outcome::Refused { reason } => format!("refused reason={reason:?}"),
+        Outcome::Unconfirmed { fault, after, .. } => format!(
+            "unconfirmed fault={fault:?} after={} blocked",
+            after
+                .as_ref()
+                .map_or("none".to_owned(), |after| short(&writing::state_digest(
+                    after
+                ))
+                .to_owned())
+        ),
+    };
+    let _ = store.journal(&format!(
+        "{} uid={uid} op={op} phase=result {result}",
+        now_ms()
+    ));
+    if !matches!(outcome, Outcome::Unconfirmed { .. }) {
+        history.blocked = None;
+        if store.save(history).is_err() {
+            let _ = store.journal(&format!("{} uid={uid} op={op} release=failed", now_ms()));
+        }
+    }
+    Ok(outcome)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use alloy_core::vata::fixture::{BenchDevice, Inject};
+    use store::tests::{installed, me};
+
+    const TOKEN: &str = "b3d7:3-3:243:1";
+
+    fn on_disk(dir: &Path) -> History {
+        let text = std::fs::read_to_string(dir.join(store::STATE)).unwrap();
+        History::parse(&text, u64::MAX).unwrap()
+    }
+
+    fn attempt(dir: &Path, device: &mut BenchDevice, value: u8) -> Result<Outcome, Refusal> {
+        let state = writing::state_digest(&read_raw(device).unwrap());
+        let mut store = Store::open(dir, me(), Duration::ZERO).unwrap();
+        let mut history = store.history(now_ms()).unwrap();
+        if history.blocks(TOKEN) {
+            return Err(Refusal::Quarantined);
+        }
+        guarded(
+            &mut store,
+            &mut history,
+            TOKEN,
+            1000,
+            &state,
+            Change::Brightness { value },
+            || {
+                // O bloqueio já está gravado quando o primeiro envio acontece.
+                assert!(on_disk(dir).blocks(TOKEN));
+                writing::apply(device, &state, Change::Brightness { value }, &mut |_| {})
+            },
+        )
+    }
+
+    #[test]
+    fn confirmed_and_refused_writes_release_the_connection() {
+        let dir = installed();
+        let mut device = BenchDevice::solid();
+        assert!(matches!(
+            attempt(dir.path(), &mut device, 4),
+            Ok(Outcome::Confirmed { .. })
+        ));
+        assert_eq!(on_disk(dir.path()).blocked, None);
+        // Recusa do núcleo: nada foi enviado e a conexão segue livre.
+        assert!(matches!(
+            attempt(dir.path(), &mut device, 4),
+            Ok(Outcome::Refused {
+                reason: Refusal::NoChange
+            })
+        ));
+        assert_eq!(on_disk(dir.path()).blocked, None);
+        assert!(matches!(
+            attempt(dir.path(), &mut device, 5),
+            Ok(Outcome::Confirmed { .. })
+        ));
+    }
+
+    #[test]
+    fn an_unconfirmed_write_blocks_any_later_direct_invocation() {
+        let dir = installed();
+        let mut device = BenchDevice::solid();
+        device.inject(6, 0, Inject::Ignore);
+        assert!(matches!(
+            attempt(dir.path(), &mut device, 4),
+            Ok(Outcome::Unconfirmed { .. })
+        ));
+        assert!(on_disk(dir.path()).blocks(TOKEN));
+        // Nova invocação, sem nenhum registro do aplicativo: recusada sem envio.
+        let modifying = |device: &BenchDevice| {
+            device
+                .log
+                .iter()
+                .filter(|report| matches!(report[3], 0x01 | 0x06 | 0x02))
+                .count()
+        };
+        let sent = modifying(&device);
+        assert_eq!(
+            attempt(dir.path(), &mut device, 4).unwrap_err(),
+            Refusal::Quarantined
+        );
+        assert_eq!(modifying(&device), sent, "nenhum relatório modificador");
+        // Outra conexão (reconexão muda o token) não herda o bloqueio.
+        assert!(!on_disk(dir.path()).blocks("b3d8:3-3:243:1"));
+    }
+
+    #[test]
+    fn an_interrupted_write_keeps_the_connection_blocked() {
+        let dir = installed();
+        let mut device = BenchDevice::solid();
+        let state = writing::state_digest(&read_raw(&mut device).unwrap());
+        let interrupted = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let mut store = Store::open(dir.path(), me(), Duration::ZERO).unwrap();
+            let mut history = store.history(now_ms()).unwrap();
+            let _ = guarded(
+                &mut store,
+                &mut history,
+                TOKEN,
+                1000,
+                &state,
+                Change::Brightness { value: 4 },
+                || panic!("invocação interrompida no meio da transação"),
+            );
+        }));
+        assert!(interrupted.is_err());
+        assert!(on_disk(dir.path()).blocks(TOKEN));
+        let journal = std::fs::read_to_string(dir.path().join(store::JOURNAL)).unwrap();
+        assert!(journal.contains("phase=intent"));
+        assert!(!journal.contains("phase=result"));
     }
 }

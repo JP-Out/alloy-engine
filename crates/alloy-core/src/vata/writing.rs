@@ -128,7 +128,8 @@ pub enum Refusal {
     SafetyUnavailable,
     /// Aplicativo: outra instância do Alloy Engine detém a unidade.
     InUse,
-    /// Aplicativo: a conexão está bloqueada por uma escrita não confirmada.
+    /// A conexão está bloqueada por uma escrita sem desfecho confirmado ou
+    /// recusado, no aplicativo ou no próprio auxiliar, até a reconexão.
     Quarantined,
     /// Aplicativo: o registro durável da intenção não pôde ser gravado.
     Record,

@@ -1189,6 +1189,28 @@ Verificações obrigatórias sem falhas: `cargo fmt`, `cargo clippy -D warnings`
 - Correção aplicada durante a validação: a nota de níveis liberados passou a ficar no mesmo campo do slider.
 - Ocorrência: antes de restringir o driver ao PID, três comandos de navegação (voltar à Home e abrir o VATA) atingiram a Stable v0.1.0 aberta pelo usuário. Só navegação, sem gravação nem operação física.
 
+### Bloqueio da conexão no próprio auxiliar (07.5, revisão de segurança)
+
+**Achado do responsável.** A quarentena após uma escrita não confirmada existia só no aplicativo, nos registros `vata-recovery/` do usuário. O auxiliar gravava a intenção e o desfecho no diário, mas não os consultava. Executado diretamente, ele aceitaria outra escrita depois de um desfecho não confirmado ou de uma invocação interrompida no meio da transação.
+
+**Correção.**
+- O auxiliar grava o token da conexão em `/run/alloy-hid/vata.state`, sob a mesma trava, **antes** de registrar a intenção e de enviar qualquer relatório. O arquivo é `root:alloy-hid 0660`, e o usuário não o altera.
+- O bloqueio só sai num desfecho confirmado ou recusado (a recusa do núcleo acontece antes do primeiro envio).
+- Ficam bloqueados: desfecho não confirmado, invocação interrompida, falha ao gravar a liberação e qualquer outra falha.
+- Enquanto a conexão está bloqueada, `vata apply` é recusado com `quarantined` sem abrir a transação, e a recusa vai para o diário. A leitura continua permitida.
+- O bloqueio sai ao reconectar, porque o token muda com o endereço USB, ou no boot, porque `/run` é apagado. É a mesma regra da quarentena do aplicativo, sem caminho de liberação manual.
+- O aplicativo agora entra em quarentena quando o auxiliar recusa com `quarantined`, mesmo que o bloqueio venha de outra invocação.
+- Formato: no máximo uma linha `q <token>`, com os mesmos caracteres do token da gramática. Duplicada ou inválida, o arquivo é tratado como corrompido e tudo é recusado. Um auxiliar antigo que leia o formato novo também recusa.
+
+**Testes de regressão (transporte falso, sem hardware):**
+- Escritas confirmadas e recusadas liberam a conexão, e o bloqueio já está no disco quando o primeiro relatório sai.
+- Um desfecho não confirmado bloqueia a invocação direta seguinte sem nenhum relatório modificador, e outro token não herda o bloqueio.
+- Uma invocação interrompida no meio mantém o bloqueio, com intenção e sem resultado no diário.
+- O formato do estado aceita só uma linha válida.
+- O aplicativo reflete a recusa do auxiliar como quarentena.
+
+Uma reconexão ou ensaio físico para validar a correção depende de reinstalar o auxiliar do Dev, que exige autorização própria. O auxiliar instalado hoje é a versão anterior à correção.
+
 ### Plano de bancada a autorizar (07.5)
 
 Cada passo exige autorização específica. Antes de tudo: Stable sem tela do VATA aberta, nenhum outro programa RGB, perfil XDG descartável, estado original lido e registrado. Parar em perda de identidade, recusa inesperada, desfecho não confirmado ou divergência visual.
