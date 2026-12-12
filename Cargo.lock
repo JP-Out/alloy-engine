@@ -38,6 +38,7 @@ version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
+ "sha2",
  "ts-rs",
  "unicode-segmentation",
 ]
@@ -60,6 +61,17 @@ dependencies = [
  "tempfile",
  "udev",
  "uuid",
+]
+
+[[package]]
+name = "alloy-hid-helper"
+version = "0.1.0"
+dependencies = [
+ "alloy-core",
+ "libc",
+ "serde_json",
+ "sha2",
+ "tempfile",
 ]
 
 [[package]]

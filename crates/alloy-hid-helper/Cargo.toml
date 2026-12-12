@@ -1,0 +1,20 @@
+[package]
+name = "alloy-hid-helper"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+description = "Auxiliar setgid alloy-hid do Alloy Engine: operações semânticas na interface 01 do Redragon VATA PRO"
+
+[[bin]]
+name = "alloy-hid-helper"
+path = "src/main.rs"
+
+[dependencies]
+alloy-core = { path = "../alloy-core" }
+libc = "0.2"
+serde_json.workspace = true
+sha2 = "0.11.3"
+
+[dev-dependencies]
+tempfile = "3"

@@ -7,7 +7,7 @@
 //! interpretados. Um campo só é apresentado quando o efeito o oferece, e a cor
 //! só quando a leitura foi confirmada para o efeito (`fields_for`).
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use super::{
@@ -39,7 +39,7 @@ pub trait ReportTransport {
 }
 
 /// Por que uma leitura não produziu snapshot confirmado.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 #[ts(rename = "VataReadFailure")]
 pub enum ReadFailure {
