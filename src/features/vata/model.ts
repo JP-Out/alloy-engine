@@ -22,10 +22,13 @@ import {
   type KeyboardPreference,
   type ModeFields,
   type VataIdentity,
+  type VataIntent,
   type VataLevelReading,
   type VataLightingSnapshot,
   type VataReadFailure,
   type VataState,
+  type VataWriteFault,
+  type VataWriteRefusal,
 } from "../../lib/contracts.ts";
 import type { Text } from "../../lib/i18n.ts";
 import { choices } from "../settings/options.ts";
@@ -454,6 +457,13 @@ export function readStatus(
       return { text: "Lendo a iluminação…", retry: false };
     case "failed":
       return { text: failures[read.reason], retry: true };
+    case "refused":
+      return { text: refusals[read.reason], retry: true };
+    case "quarantined":
+      return {
+        text: "Uma alteração não foi confirmada. Leitura e alteração ficam bloqueadas até reconectar o teclado.",
+        retry: false,
+      };
     case "confirmed":
       return read.snapshot.origin === "bench_fixture"
         ? {
@@ -461,6 +471,138 @@ export function readStatus(
             retry: true,
           }
         : null;
+  }
+}
+
+const refusals = {
+  unreadable: "O estado atual do teclado não pôde ser lido. Nada foi enviado.",
+  stale:
+    "O teclado mudou desde a última leitura. Nada foi enviado; a iluminação será lida novamente.",
+  slot: "Alteração disponível só no perfil 1 do teclado. Nada foi enviado.",
+  unknown_effect: "Efeito atual sem evidência de alteração. Nada foi enviado.",
+  not_permitted: "Alteração não liberada para este efeito. Nada foi enviado.",
+  out_of_domain: "Valor não liberado para este efeito. Nada foi enviado.",
+  no_change: "O teclado já está com esse valor. Nada foi enviado.",
+  color_flag: "Modo de cor sem evidência de alteração. Nada foi enviado.",
+  identity:
+    "A unidade não corresponde à identidade validada. Nada foi enviado.",
+  unavailable: "Dispositivo indisponível. Nada foi enviado.",
+  ambiguous: "Mais de uma unidade compatível conectada. Nada foi enviado.",
+  busy: "Outra operação está usando o teclado. Nada foi enviado.",
+  rate_limited:
+    "Limite de alterações atingido. Aguarde alguns instantes. Nada foi enviado.",
+  no_session:
+    "O acesso ao teclado exige uma sessão local ativa. Nada foi enviado.",
+  environment:
+    "O auxiliar de acesso recusou o ambiente de execução. Nada foi enviado.",
+  usage: "Pedido inválido para o auxiliar de acesso. Nada foi enviado.",
+  no_restore:
+    "Sem brilho anterior confirmado para religar. Escolha um nível de brilho.",
+  safety_unavailable: "Segurança física indisponível. Nada foi enviado.",
+  in_use:
+    "O teclado está em uso por outra instância do Alloy Engine. Nada foi enviado.",
+  quarantined:
+    "Uma alteração anterior não foi confirmada. Reconecte o teclado para continuar.",
+  record:
+    "O registro de segurança da alteração não pôde ser gravado. Nada foi enviado.",
+  helper_unavailable:
+    "O auxiliar de acesso ao teclado não está instalado. Nada foi enviado.",
+  pending: "Outra alteração ainda está em andamento. Nada foi enviado.",
+} as const satisfies Record<VataWriteRefusal, Text>;
+
+const faults = {
+  transport: "Falha de comunicação durante a alteração.",
+  response: "Resposta inesperada do teclado durante a alteração.",
+  device_status: "O teclado recusou parte da alteração.",
+  readback: "A releitura após a alteração falhou.",
+  mismatch: "A releitura não corresponde à alteração pedida.",
+  interrupted: "A alteração foi interrompida.",
+} as const satisfies Record<VataWriteFault, Text>;
+
+/** O que a tela pode alterar no teclado sobre a leitura confirmada atual. */
+export type WriteView = {
+  /** Este processo tem a capacidade de escrita (Dev, auxiliar ou simulação). */
+  enabled: boolean;
+  pending: VataIntent | null;
+  /** Efeitos com seleção validada; `null`: seletor indisponível. */
+  effects: readonly number[] | null;
+  brightness: readonly number[];
+  speed: readonly number[];
+  color: boolean;
+  /** Intenção do interruptor; `null` quando indisponível. */
+  toggle: VataIntent | null;
+};
+
+export function writeView(state: VataState | null): WriteView {
+  const write = state?.write;
+  const access = write?.access ?? null;
+  const toggle = access?.toggle ?? null;
+  return {
+    enabled: !!write?.enabled,
+    pending: write?.pending ?? null,
+    effects: access ? access.effects : null,
+    brightness: access?.brightness ?? [],
+    speed: access?.speed ?? [],
+    color: !!access?.color,
+    toggle: !toggle
+      ? null
+      : toggle.lit
+        ? { kind: "lighting", on: false }
+        : toggle.restore !== null
+          ? { kind: "lighting", on: true }
+          : null,
+  };
+}
+
+/**
+ * Nível liberado mais próximo no sentido do gesto: o controle nunca oferece
+ * um valor sem evidência para o efeito. Sem níveis, devolve `from`.
+ */
+export function snapLevel(
+  value: number,
+  from: number,
+  allowed: readonly number[],
+): number {
+  if (allowed.length === 0) return from;
+  const sorted = [...allowed].sort((a, b) => a - b);
+  if (value < from) {
+    const lower = sorted.filter((level) => level <= value).pop();
+    if (lower !== undefined) return lower;
+  } else if (value > from) {
+    const upper = sorted.find((level) => level >= value);
+    if (upper !== undefined) return upper;
+  }
+  return sorted.reduce((best, level) =>
+    Math.abs(level - value) < Math.abs(best - value) ? level : best,
+  );
+}
+
+/** Situação da última alteração e da pendente. */
+export function writeStatus(
+  state: VataState | null,
+): { text: Text; tone: "pending" | "confirmed" | "refused" | "failed" } | null {
+  const write = state?.write;
+  if (!write?.enabled) return null;
+  if (write.pending) {
+    return { text: "Aplicando a alteração no teclado…", tone: "pending" };
+  }
+  const last = write.last;
+  if (!last) return null;
+  const simulated =
+    state?.read.kind === "confirmed" &&
+    state.read.snapshot.origin === "bench_fixture";
+  switch (last.kind) {
+    case "confirmed":
+      return {
+        text: simulated
+          ? "Alteração simulada e confirmada pelo transporte falso (Dev). O teclado não foi alterado."
+          : "Alteração confirmada pela releitura do teclado.",
+        tone: "confirmed",
+      };
+    case "refused":
+      return { text: refusals[last.reason], tone: "refused" };
+    case "unconfirmed":
+      return { text: faults[last.fault], tone: "failed" };
   }
 }
 

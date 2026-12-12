@@ -1,12 +1,13 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { useCallback, useEffect, useState } from "react";
-import type { DeviceId, VataState } from "../../lib/contracts";
+import type { DeviceId, VataIntent, VataState } from "../../lib/contracts";
 
 /**
- * Identidade e leitura física do VATA PRO numa geração de conexão (07.3/07.4).
- * Só consulta: o IPC não oferece escrita nem acesso HID bruto. `read` pede a
- * leitura da iluminação (tela Iluminação); Configurações só observa a
- * identidade. A leitura é repetida ao voltar o foco para a janela.
+ * Identidade, leitura e alteração física do VATA PRO numa geração de conexão
+ * (07.3–07.5). `read` pede a leitura da iluminação (tela Iluminação);
+ * Configurações só observa a identidade. A leitura é repetida ao voltar o foco
+ * para a janela. `apply` envia uma intenção semântica por gesto concluído,
+ * presa à revisão do snapshot confirmado; o IPC não aceita bytes HID.
  */
 export function useVataState(
   id: DeviceId,
@@ -57,5 +58,20 @@ export function useVataState(
     void invoke("refresh_vata", { id, generation }).catch(() => {});
   }, [id, generation]);
 
-  return { state: enabled ? state : null, refresh };
+  const snapshot =
+    state?.read.kind === "confirmed" ? state.read.snapshot.revision : null;
+  const apply = useCallback(
+    (intent: VataIntent) => {
+      if (snapshot === null) return;
+      void invoke<VataState | null>("apply_vata", {
+        id,
+        generation,
+        revision: snapshot,
+        intent,
+      }).catch(() => {});
+    },
+    [id, generation, snapshot],
+  );
+
+  return { state: enabled ? state : null, refresh, apply };
 }

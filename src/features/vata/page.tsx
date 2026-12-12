@@ -33,6 +33,8 @@ import {
   selectEffect,
   toggleLighting,
   withBrightness,
+  writeStatus,
+  writeView,
 } from "./model";
 import { KeyboardPreview } from "./preview";
 
@@ -50,8 +52,10 @@ export interface VataProps {
 /**
  * Iluminação do VATA PRO. Em demonstração (Dev simulado), os controles editam
  * um rascunho local. No inventário real, mostra a leitura confirmada do
- * teclado em controles somente leitura; sem leitura válida, a estrutura fica
- * indisponível e nenhum valor é inventado. Não há escrita física.
+ * teclado; sem leitura válida, a estrutura fica indisponível e nenhum valor é
+ * inventado. Com a capacidade de escrita (07.5), só os controles liberados
+ * para o efeito lido enviam uma intenção por gesto concluído; os demais
+ * continuam somente leitura.
  */
 export function VataLighting({
   device,
@@ -79,6 +83,12 @@ export function VataLighting({
       ? readingView(read.snapshot)
       : null;
   const status = demo || !connected ? null : readStatus(physical.state);
+  // Só sobre uma leitura confirmada da unidade real (ou da simulação rotulada).
+  const write = writeView(reading ? physical.state : null);
+  const pending = write.pending;
+  const written = demo || !connected ? null : writeStatus(physical.state);
+  const pendingLevel = (kind: "brightness" | "speed") =>
+    pending?.kind === kind ? pending.value : null;
   const draft = reading?.draft ?? demoDraft;
   const demoView = lightingView(draft, { demo, connected });
   const view = reading
@@ -149,9 +159,15 @@ export function VataLighting({
               id={`${ids.title}-switch`}
               describedBy={undefined}
               labelledBy={ids.title}
-              checked={view.toggle === "on"}
-              disabled={!!reading}
-              onChange={() => (reading ? ignore() : update(toggleLighting))}
+              checked={
+                pending?.kind === "lighting" ? pending.on : view.toggle === "on"
+              }
+              disabled={!!reading && !write.toggle}
+              onChange={() =>
+                reading
+                  ? write.toggle && physical.apply(write.toggle)
+                  : update(toggleLighting)
+              }
             />
           ) : (
             <span className="vata-toggle-unavailable" role="status">
@@ -160,18 +176,36 @@ export function VataLighting({
           )}
         </div>
         <hr />
-        <div className="vata-grid" data-locked={locked}>
+        <div
+          className="vata-grid"
+          data-locked={reading ? !write.enabled : locked}
+        >
           <div className="vata-field">
             <FieldLabel id={ids.effect} text="Efeito" />
             <EffectPicker
-              effects={VATA_EFFECTS}
-              mode={available ? draft.mode : null}
+              effects={
+                reading && write.effects
+                  ? VATA_EFFECTS.filter(
+                      (effect) =>
+                        write.effects?.includes(effect.id) ||
+                        effect.id === draft.mode,
+                    )
+                  : VATA_EFFECTS
+              }
+              mode={
+                pending?.kind === "effect"
+                  ? pending.id
+                  : available
+                    ? draft.mode
+                    : null
+              }
               placeholder={t("Indisponível")}
-              disabled={locked || !!reading}
+              disabled={reading ? !write.effects : locked}
               labelId={ids.effect}
               onSelect={(mode) =>
                 reading
-                  ? ignore()
+                  ? mode !== draft.mode &&
+                    physical.apply({ kind: "effect", id: mode })
                   : update((previous) => selectEffect(previous, mode))
               }
             />
@@ -181,17 +215,33 @@ export function VataLighting({
           )}
           {shows.brightness && (
             <Unconfirmed when={!!reading?.unconfirmed.brightness}>
-              <SteppedSlider
-                label="Brilho"
-                value={draft.brightness}
-                max={VATA_LEVEL_MAX}
-                disabled={locked}
-                onChange={(value) =>
-                  reading
-                    ? ignore()
-                    : update((previous) => withBrightness(previous, value))
-                }
-              />
+              {reading ? (
+                <SteppedSlider
+                  label="Brilho"
+                  value={pendingLevel("brightness") ?? draft.brightness}
+                  max={VATA_LEVEL_MAX}
+                  disabled={write.brightness.length === 0}
+                  allowed={write.brightness}
+                  onCommit={(value) =>
+                    physical.apply({ kind: "brightness", value })
+                  }
+                />
+              ) : (
+                <SteppedSlider
+                  label="Brilho"
+                  value={draft.brightness}
+                  max={VATA_LEVEL_MAX}
+                  disabled={locked}
+                  onChange={(value) =>
+                    update((previous) => withBrightness(previous, value))
+                  }
+                />
+              )}
+              {write.brightness.length > 0 && (
+                <Note>
+                  {t("Níveis liberados")}: {write.brightness.join(", ")}
+                </Note>
+              )}
             </Unconfirmed>
           )}
           {reading?.raw.speed != null && (
@@ -199,20 +249,34 @@ export function VataLighting({
           )}
           {shows.speed && (
             <Unconfirmed when={!!reading?.unconfirmed.speed}>
-              <SteppedSlider
-                label="Velocidade"
-                value={draft.speed}
-                max={VATA_LEVEL_MAX}
-                disabled={locked}
-                onChange={(value) =>
-                  reading
-                    ? ignore()
-                    : update((previous) => ({
-                        ...previous,
-                        speed: clampLevel(value),
-                      }))
-                }
-              />
+              {reading ? (
+                <SteppedSlider
+                  label="Velocidade"
+                  value={pendingLevel("speed") ?? draft.speed}
+                  max={VATA_LEVEL_MAX}
+                  disabled={write.speed.length === 0}
+                  allowed={write.speed}
+                  onCommit={(value) => physical.apply({ kind: "speed", value })}
+                />
+              ) : (
+                <SteppedSlider
+                  label="Velocidade"
+                  value={draft.speed}
+                  max={VATA_LEVEL_MAX}
+                  disabled={locked}
+                  onChange={(value) =>
+                    update((previous) => ({
+                      ...previous,
+                      speed: clampLevel(value),
+                    }))
+                  }
+                />
+              )}
+              {write.speed.length > 0 && (
+                <Note>
+                  {t("Níveis liberados")}: {write.speed.join(", ")}
+                </Note>
+              )}
             </Unconfirmed>
           )}
           {shows.direction && direction?.domain.kind === "direction" && (
@@ -242,10 +306,10 @@ export function VataLighting({
             <div className="vata-field">
               <FieldLabel id={ids.color} text="Cor das teclas" />
               <ColorField
-                color={draft.color}
-                disabled={locked}
+                color={pending?.kind === "color" ? pending : draft.color}
+                disabled={reading ? !write.color : locked}
                 labelId={ids.color}
-                onOpen={() => (reading ? ignore() : setEditingColor(true))}
+                onOpen={() => setEditingColor(true)}
               />
             </div>
           )}
@@ -282,22 +346,33 @@ export function VataLighting({
           )}
         </div>
       </section>
+      {written && (
+        <p role="status" className="vata-note astro-feedback">
+          {t(written.text)}
+        </p>
+      )}
       {reading && (
         <p className="vata-note astro-caption">
-          {t(
-            "Somente leitura nesta versão. A alteração da iluminação ainda não está disponível.",
-          )}{" "}
+          {write.enabled
+            ? t(
+                "As alterações são gravadas no teclado e podem continuar valendo depois de desconectá-lo.",
+              )
+            : t(
+                "Somente leitura nesta versão. A alteração da iluminação ainda não está disponível.",
+              )}{" "}
           {t(
             "Prévia calculada a partir da leitura. Não reproduz a animação nem o estado instantâneo do teclado.",
           )}
         </p>
       )}
-      {editingColor && !reading && (
+      {editingColor && (!reading || write.color) && (
         <ColorEditor
           applied={draft.color}
           onClose={() => setEditingColor(false)}
           onApply={(next) =>
-            update((previous) => ({ ...previous, color: next }))
+            reading
+              ? physical.apply({ kind: "color", ...next })
+              : update((previous) => ({ ...previous, color: next }))
           }
         />
       )}
