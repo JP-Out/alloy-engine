@@ -126,18 +126,18 @@ export function VataLighting({
         </p>
       )}
       {status && (
-        <p role="status" className="astro-feedback vata-read-status">
-          {t(status.text)}
+        <div className="astro-safety astro-feedback">
+          <p role="status">{t(status.text)}</p>
           {status.retry && (
             <button
               type="button"
-              className="alloy-button vata-retry"
+              className="astro-choice alloy-button"
               onClick={physical.refresh}
             >
               {t("Ler novamente")}
             </button>
           )}
-        </p>
+        </div>
       )}
       <section className="vata-controls" aria-labelledby={ids.title}>
         <div className="vata-controls-head">
