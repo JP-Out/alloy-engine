@@ -105,11 +105,18 @@ Comandos e resultados de validação em [README.md](README.md) e [TESTING.md](TE
 - **Gate 3 (12/12/2026).** Spectrum velocidade 3 → 4 → 3 (com preparação de efeito e brilho 5), cada passo confirmado e só o byte da velocidade alterado; original restaurado byte a byte. Brilho do gate 2 confirmado visualmente pelo responsável. [Registro](TESTING.md#plano-de-bancada-a-autorizar-075)
 - **Gate 4 (12/12/2026).** Sólido `#FFFFFF` → `#0000FF` → `#FFFFFF` pelo editor (com brilho 5 preparado via Spectrum), cada cor aplicada só no **Aplicar**/Enter e confirmada, só os bytes da cor alterados; original restaurado byte a byte. Visualmente, o branco apareceu vermelho no teclado e na prévia e o azul ficou fraco (pendência abaixo). [Registro](TESTING.md#plano-de-bancada-a-autorizar-075)
 - **Gate 5 (12/12/2026).** Spectrum brilho 5: interruptor desligou (brilho 0) e religou em 5, cada passo confirmado e só o byte do brilho alterado; original restaurado byte a byte após reabrir o app. [Registro](TESTING.md#plano-de-bancada-a-autorizar-075)
+- **Gate 6 (12/12/2026).**
+  - Auxiliar reinstalado (`ab1cbba3…`).
+  - Brilho 0–5 do Sólido escrito, relido e visto.
+  - Interruptor no Sólido e no Spectrum, e velocidade 3 → 4 → 3.
+  - Aceitação: do Spectrum apagado e bloqueado, o original voltou byte a byte (`bc5b1ffc`) na mesma sessão, sem outro perfil nem edição de arquivos.
+  - 25 alterações confirmadas.
+  - Cor: o branco vai de dourado a vermelho com o brilho, e as misturas perdem azul e depois verde. Compatível com limite de alimentação ou de corrente, sem comprovação.
+  - [Registro](TESTING.md#plano-de-bancada-a-autorizar-075)
 - **Pendências antes do encerramento da Etapa 07 (decididas em 12/12/2026).**
   - Brilho 1, 2 e 3 do Spectrum: **liberados e confirmados por releitura** (12/12/2026); a nota "Níveis liberados" saiu do brilho. Confirmados visualmente pelo responsável.
-  - Bloqueio e restauração com a iluminação desligada: **rearquitetado** (12/12/2026). Uma regra de apagado no núcleo (Spectrum e Sólido), referência por slot (`vata-restore.json` v2) e `locked` no contrato, com recusa `lighting_off`. O estado original volta na mesma sessão pelo interruptor do Sólido, coberto por testes de alcançabilidade. A versão anterior exigia um perfil novo. Aceitação física no gate 6.
+  - Bloqueio e restauração com a iluminação desligada: **rearquitetado** (12/12/2026). Uma regra de apagado no núcleo (Spectrum e Sólido), referência por slot (`vata-restore.json` v2) e `locked` no contrato, com recusa `lighting_off`. O estado original volta na mesma sessão pelo interruptor do Sólido, coberto por testes de alcançabilidade. A versão anterior exigia um perfil novo. Aceito em bancada no gate 6.
   - Prévia de cores neutras: **corrigida** (o branco aparecia vermelho).
-  - Fidelidade da cor física do Sólido: **aberta**. Relato visual: vermelho e verde corretos, azul fraco, branco e cinza vermelhos no teclado. Bytes, flag e software oficial descartados por análise estática do configurador e do firmware 0105, que trata a cor linearmente. A hipótese por carga ainda não foi comprovada e será discriminada no gate 6. Análise
-  - Spectrum e níveis 1–5 confirmados visualmente. Falta confirmar a velocidade (gate 3) e o interruptor (gate 5).
-  - Gate 6, aguardando autorização: reinstalar o auxiliar, aceitar a restauração na mesma sessão, brilho do Sólido e cor discriminante.
-- **Pendente.** Gates 1 a 5 executados; integração ao PKGBUILD e `v0.2.0` na 07.6. Sem Customizável, macros, remapeamento, firmware, laterais, direção ou paleta.
+  - Fidelidade da cor física do Sólido: **aberta**. Bytes, flag, software oficial e firmware descartados. O gate 6 mostrou uma perda dependente da carga: azul primeiro, depois verde. Falta separar limite de alimentação de limite de corrente do circuito, com alimentação externa ou medição, o que exige reconexão e autorização. Análise
+  - Spectrum e níveis 1–5 confirmados visualmente. A velocidade e o interruptor foram reexecutados no gate 6 e aguardam o relato visual.
+- **Pendente.** Gates 1 a 6 executados; integração ao PKGBUILD e `v0.2.0` na 07.6. Sem Customizável, macros, remapeamento, firmware, laterais, direção ou paleta.

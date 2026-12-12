@@ -1287,16 +1287,40 @@ Cada passo exige autorização específica. Antes de tudo: Stable sem tela do VA
 - WebKitGTK real em simulação de bancada (transporte falso, nenhum nó aberto): Sólido aceso com interruptor e brilho liberados. Ao desligar, a prévia mostrou **Apagada**; efeito, brilho (5) e cor ficaram desabilitados e `vata-restore.json` ficou `{"version":2,"level":5}`. Religar reabilitou tudo. Capturas nos dois temas e em 1440 × 900, 1024 × 768 e 800 × 600.
 - Cor: análise estática do configurador e do firmware 0105 extraído do atualizador oficial. A flag, os bytes e o software oficial estão descartados como causa. Hipótese por carga ainda não comprovada. Análise
 
-**Gate 6 · aguardando autorização.** Exige reinstalar o auxiliar com o brilho do Sólido (`lxsudo /usr/bin/bash scripts/vata-helper-dev.sh install …`). Tudo acontece numa sessão do Dev, sem reabrir o app, trocar de perfil ou editar arquivos. Partida e chegada: Sólido, brilho 0, `#FFFFFF` (`bc5b1ffc`).
+**Gate 6 · autorizado e executado em 12/12/2026.**
 
-1. Aceitação da restauração. Pelo brilho do Sólido, 0 → 5. Depois Spectrum e interruptor desligado, que bloqueia. Em seguida religar, voltar ao Sólido e desligar. A leitura final deve ser idêntica ao original.
-2. Brilho do Sólido 1–5 por releitura: só `+1` alterado.
-3. Cor, cerca de 15 s por passo, com relato visual:
-   - branco nos brilhos 5, 3, 2 e 1;
-   - `#FFFF00`, `#00FFFF` e `#FF00FF` no brilho 5;
-   - vermelho, verde e azul no brilho 1.
+**Preparação.** Auxiliar reinstalado com o brilho do Sólido (`lxsudo /usr/bin/bash scripts/vata-helper-dev.sh install …`, saída 0). SHA-256 `ab1cbba3…1b6a24`, `-rwxr-sr-x root:alloy-hid`. As permissões ficaram iguais: `hidraw0` `root:root 0600` e `hidraw1` `root:alloy-hid 0660`. O usuário não está no grupo. Leitura antes e depois da instalação idêntica ao original (`bc5b1ffc`).
 
-   Previsão por carga: o branco fica mais branco nos brilhos baixos e as misturas perdem o canal de maior tensão. Se o branco continuar vermelho em todos os brilhos, a hipótese cai.
-4. Restauração final pelo interruptor (Sólido apagado), conferida pela releitura, pelo diário e por `vata-recovery/`.
+**Roteiro.** O Dev rodou com o auxiliar no perfil `gate6`. Antes de cada alteração havia uma notificação 8 s antes; depois, a observação durava de 6 a 30 s. Cada passo foi conferido pela tela e por uma leitura direta do auxiliar: só os bytes planejados mudaram no registro 0, e os registros 1 e 2 e o bloco `03` ficaram iguais.
 
-Testar outra porta USB ou um hub alimentado exige reconexão: só com autorização própria.
+**Parte 1** (14:13–14:20), Sólido:
+- Branco nos brilhos 1–5 (digests `ad6a2f91`, `bbd690f4`, `466dd393`, `723388e1` e `697af004`).
+- `#FFFF00`, `#00FFFF` e `#FF00FF` no brilho 5, depois o branco de volta.
+- Descida pelos brilhos 4, 3 e 2.
+
+Às 14:19:59 o responsável levou o brilho a 1 pelo app. O passo seguinte do roteiro desceu a 0 e o Sólido apagou. O passo de cor parou porque o editor estava desabilitado pelo bloqueio. A conferência do roteiro tinha detectado a divergência, mas não interrompeu, porque o código de erro se perdia num `| tee`. O roteiro foi corrigido. Vermelho, verde e azul no brilho 1 ficaram de fora por decisão do responsável.
+
+**Parte 2** (14:24–14:30). O app foi reaberto no mesmo perfil e já começou com o Sólido apagado, bloqueado e com a referência 1 guardada. Nessa sessão, sem reiniciar:
+1. Interruptor religou no brilho 1 e o brilho foi levado a 5.
+2. Interruptor desligou o Sólido (bloqueado) e religou em 5.
+3. Spectrum com velocidade 3 → 4 → 3, 30 s cada.
+4. Interruptor desligou o Spectrum (`d0e46048`), com efeito, brilho e velocidade desabilitados.
+5. Aceitação: religar em 5, escolher Sólido e desligar pelo interruptor.
+
+A leitura final ficou idêntica ao original byte a byte (`bc5b1ffc`), sem trocar de perfil nem editar arquivos.
+
+**Registros.**
+- `vata-recovery`: 25 `pending` e 25 `confirmed`, nenhum sem desfecho. Sem bloqueio do VATA restante; o bloqueio antigo do ASTRO segue intocado.
+- Diário do auxiliar: intenções e `confirmed` coerentes, terminando em `bc5b1ffc`.
+- Evidências em `fisico/gate6-*` e capturas em `gate6/`.
+
+**Relato visual do responsável:**
+- Branco no brilho 1 com aspecto dourado, no 2 alaranjado e do 3 ao 5 totalmente vermelho. Na descida, voltou de vermelho a quase dourado.
+- No brilho 5, amarelo vermelho, ciano totalmente verde e magenta vermelho. O branco continuou vermelho.
+
+Leitura dos fatos:
+- Com dois ou três canais acesos, o azul some primeiro e depois o verde. O vermelho sempre fica.
+- Quanto maior o brilho, maior a perda, e ela é reversível.
+- Uma cor primária sozinha aparece, com o azul fraco.
+
+O padrão é coerente com um limite de alimentação dos LEDs, mas não comprova a hipótese. Também não descarta um limite de corrente no próprio circuito de acionamento. Para separar essas causas seria preciso medir a tensão ou testar com outra porta ou com um hub alimentado, o que exige reconexão e autorização própria. A confirmação visual da parte 2 (interruptor e velocidade) depende do relato do responsável.

@@ -286,8 +286,8 @@ fn read_of(id: u8, kind: FieldKind) -> ReadConfirmation {
 /// interruptor e para a prévia.
 ///
 /// - Spectrum (4): brilho 5 → 0 → 5 escrito, apagou e restaurou (gates 2 e 5).
-/// - Sólido (6): brilho 0 lido com o teclado apagado (07.4) e brilho 5 lido
-///   com as cores visíveis (gate 4 e ensaios de cor). O firmware 0105 aplica a
+/// - Sólido (6): brilho 0 lido com o teclado apagado (07.4) e 0–5 escrito e
+///   visto no gate 6, inclusive pelo interruptor. O firmware 0105 aplica a
 ///   mesma tabela de brilho `[0, 32, 64, 128, 190, 255]` a esse efeito
 ///  .
 pub fn zero_turns_off(id: u8) -> bool {
@@ -297,13 +297,14 @@ pub fn zero_turns_off(id: u8) -> bool {
 fn write_of(id: u8, kind: FieldKind) -> WriteValidation {
     match (id, kind) {
         // Brilho 5 → 0 → 5 apagou e restaurou a iluminação (modo 4).
-        (4, FieldKind::Brightness) | (4, FieldKind::Speed) => WriteValidation::Validated,
-        // Brilho 0–5 liberado pela leitura apagada/acesa e pelo firmware; a
-        // escrita direta no Sólido aguarda releitura em bancada (gate 6).
-        (6, FieldKind::Brightness) => WriteValidation::Partial,
+        // Brilho 0–5 escrito e relido no Sólido, mudança vista a olho (gate 6).
+        (4, FieldKind::Brightness) | (4, FieldKind::Speed) | (6, FieldKind::Brightness) => {
+            WriteValidation::Validated
+        }
         // Brilho 5 → 4 → 5 por releitura, sem observação visual (modo 16).
         (16, FieldKind::Brightness) => WriteValidation::Partial,
-        // Cor fixa vermelho/azul confirmada nas teclas (Sólido).
+        // Cor fixa: bytes confirmados por releitura; primárias vistas, mas
+        // branco e misturas aparecem sem azul/verde (fidelidade em aberto).
         (6, FieldKind::Color) => WriteValidation::Validated,
         // `0xff`/`0x00` confirmados por leitura; sentido físico inconclusivo.
         (12, FieldKind::Direction) => WriteValidation::Partial,

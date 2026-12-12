@@ -62,8 +62,8 @@ pub enum Change {
 ///
 /// - Spectrum (4): brilho 0–5 por releitura, 5 → 0 → 5 visto (apagou e
 ///   restaurou); velocidade 3 → 4 → 3 por releitura.
-/// - Sólido (6): brilho 0–5, com 0 apagado e 5 aceso observados e a mesma
-///   tabela de brilho no firmware; a escrita direta aguarda o gate 6.
+/// - Sólido (6): brilho 0–5 escrito e relido no gate 6, com 0 apagado e a
+///   mudança de nível vista a olho; mesma tabela de brilho no firmware.
 /// - Passagem Dupla (16): brilho 5 → 4 → 5 por releitura, sem observação.
 pub fn level_domain(mode: u8, kind: FieldKind) -> &'static [u8] {
     match (mode, kind) {
