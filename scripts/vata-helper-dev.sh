@@ -40,10 +40,41 @@ packaged() {
   [[ -e $PKG_SYSUSERS && -e $PKG_TMPFILES && -e $PKG_RULE ]]
 }
 
-# Protocolo de um auxiliar pela recusa de uso, que sai antes de qualquer
-# acesso a sessão, estado ou dispositivo (sem argumentos e ambiente vazio).
+# Protocolo de um auxiliar pela primeira linha de recusa, sem privilégio:
+# `no_new_privs` anula o setgid e, como root, a sondagem roda como nobody sem
+# grupos suplementares. Sem privilégio, o auxiliar recusa com `environment`
+# antes de ler argumentos, sessão, estado ou dispositivo, e a linha traz a
+# versão do protocolo.
 protocol() {
-  env -i "$1" </dev/null 2>/dev/null | sed -n 's/^{"version":\([0-9]*\),.*/\1/p'
+  local -a drop=(setpriv --no-new-privs)
+  [[ $(id -u) -ne 0 ]] || drop+=(--reuid=65534 --regid=65534 --clear-groups)
+  "${drop[@]}" env -i "$1" </dev/null 2>/dev/null |
+    sed -n '1s/^{"version":\([0-9]*\),"result":"refused",.*/\1/p'
+}
+
+# Usuários do grupo alloy-hid, como membros ou como grupo primário. Ele lê a
+# digitação do VATA PRO e precisa ficar vazio.
+group_users() {
+  local gid
+  gid=$(getent group alloy-hid | cut -d: -f3) || return 0
+  { getent group alloy-hid | cut -d: -f4 | tr ',' '\n'
+    getent passwd | awk -F: -v gid="$gid" '$4 == gid { print $1 }'
+  } | sed '/^$/d' | sort -u | paste -sd, -
+}
+
+require_empty_group() {
+  local users
+  users=$(group_users)
+  [[ -z $users ]] || { echo "O grupo alloy-hid tem usuários ($users): nada alterado." >&2; exit 2; }
+}
+
+# O grupo continua associado a registros de segurança enquanto existir
+# /run/alloy-hid (bloqueios, limites e diário do auxiliar, até o boot) ou um
+# nó com esse grupo (até a reconexão). Removê-lo deixaria o GID órfão nesses
+# arquivos, e um grupo futuro com o mesmo GID herdaria o acesso.
+group_in_use() {
+  [[ -e $STATE ]] && return 0
+  [[ -n $(find /dev -maxdepth 1 -name 'hidraw*' -group alloy-hid -print -quit 2>/dev/null) ]]
 }
 
 require_root() {
@@ -77,9 +108,13 @@ status() {
     done
   fi
   getent group alloy-hid || echo "ausente grupo alloy-hid"
-  local members
-  members=$(getent group alloy-hid | cut -d: -f4 || true)
-  [[ -z $members ]] || echo "ATENÇÃO: o grupo alloy-hid tem membros: $members"
+  local users
+  users=$(group_users)
+  if [[ -n $users ]]; then
+    echo "ATENÇÃO: o grupo alloy-hid tem usuários: $users"
+  elif getent group alloy-hid >/dev/null; then
+    echo "grupo alloy-hid sem membros e sem usuários com ele como primário"
+  fi
   local node
   for node in /sys/class/hidraw/hidraw*; do
     local props
@@ -96,6 +131,7 @@ install_helper() {
   require_root
   local binary=${1:?informe o binário compilado (target/release/alloy-hid-helper)}
   [[ -f $binary && ! -L $binary ]] || { echo "Binário inválido: $binary" >&2; exit 2; }
+  require_empty_group
   if packaged; then
     # Grupo, estado e regra são do pacote: nada vai para /etc.
     systemd-sysusers alloy-hid.conf
@@ -136,6 +172,7 @@ install_helper() {
 adopt_package() {
   require_root
   packaged || { echo "Pacote alloy-engine >= 0.2.0 não instalado." >&2; exit 2; }
+  require_empty_group
   local pair etc pkg changed=0
   for pair in "$SYSUSERS:$PKG_SYSUSERS" "$TMPFILES:$PKG_TMPFILES" "$RULE:$PKG_RULE"; do
     etc=${pair%%:*} pkg=${pair#*:}
@@ -159,10 +196,16 @@ uninstall_helper() {
   udevadm control --reload
   # /run/alloy-hid fica: apagá-lo liberaria os bloqueios do auxiliar. Ele some
   # no boot. Com o pacote instalado, o grupo, o estado e a regra são dele.
-  # Sem o pacote, o grupo fica sem uso e removê-lo libera o GID; os nós já
-  # criados voltam a root:root 0600 no próximo evento udev.
-  if ! packaged && ! [[ -e $PKG_HELPER ]] && getent group alloy-hid >/dev/null; then
-    groupdel alloy-hid
+  # Sem o pacote, o grupo só sai quando nada mais o referencia (group_in_use):
+  # depois do boot e com o teclado reconectado sem a regra.
+  if getent group alloy-hid >/dev/null; then
+    if packaged || [[ -e $PKG_HELPER ]]; then
+      echo "Grupo alloy-hid mantido: pertence ao pacote."
+    elif group_in_use; then
+      echo "Grupo alloy-hid mantido: /run/alloy-hid ou um hidraw ainda o usam."
+    else
+      groupdel alloy-hid
+    fi
   fi
   status
 }
