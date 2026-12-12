@@ -1,0 +1,4 @@
+# Alloy Engine — grupo do auxiliar de acesso ao Redragon VATA PRO (07.5).
+# Grupo de sistema sem membros: só o binário setgid alloy-hid-helper o usa.
+# Nenhum usuário comum é adicionado a ele.
+g alloy-hid - - -

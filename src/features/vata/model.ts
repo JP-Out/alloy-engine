@@ -531,6 +531,14 @@ export type WriteView = {
   color: boolean;
   /** Intenção do interruptor; `null` quando indisponível. */
   toggle: VataIntent | null;
+  /**
+   * Apagado por brilho zero com equivalência validada e religável pelo
+   * interruptor: parâmetros visíveis e desabilitados. Sem referência, o
+   * brilho continua disponível para escolher um nível positivo.
+   */
+  dark: boolean;
+  /** Brilho que o interruptor restaura, exibido enquanto apagado. */
+  restore: number | null;
 };
 
 export function writeView(state: VataState | null): WriteView {
@@ -551,6 +559,8 @@ export function writeView(state: VataState | null): WriteView {
         : toggle.restore !== null
           ? { kind: "lighting", on: true }
           : null,
+    dark: !!toggle && !toggle.lit && toggle.restore !== null,
+    restore: toggle && !toggle.lit ? toggle.restore : null,
   };
 }
 

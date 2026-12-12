@@ -1,0 +1,7 @@
+# Alloy Engine — estado do auxiliar alloy-hid-helper (07.5).
+# Criados pelo root: o auxiliar nunca cria arquivos (seriam do usuário que o
+# executa). A trava, os limites de frequência e o diário ficam aqui, fora do
+# alcance do usuário comum, e somem no reinício.
+d /run/alloy-hid 0770 root alloy-hid -
+f /run/alloy-hid/vata.state 0660 root alloy-hid -
+f /run/alloy-hid/vata.journal 0660 root alloy-hid -

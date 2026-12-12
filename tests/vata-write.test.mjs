@@ -80,6 +80,19 @@ test("o interruptor religa só com um brilho positivo confirmado", () => {
     ).toggle;
   assert.deepEqual(dark(4), { kind: "lighting", on: true });
   assert.equal(dark(null), null);
+  // Apagado: parâmetros desabilitados, brilho exibe a referência de religar.
+  const off = writeView(
+    state({ access: { ...spectrum, toggle: { lit: false, restore: 4 } } }),
+  );
+  assert.equal(off.dark, true);
+  assert.equal(off.restore, 4);
+  const stuck = writeView(
+    state({ access: { ...spectrum, toggle: { lit: false, restore: null } } }),
+  );
+  assert.equal(stuck.dark, false, "sem referência, o brilho segue disponível");
+  const lit = writeView(state({ access: spectrum }));
+  assert.equal(lit.dark, false);
+  assert.equal(lit.restore, null);
   // Fora do Spectrum, o interruptor não é generalizado.
   const solid = writeView(
     state({
@@ -176,7 +189,7 @@ test("as intenções saem só ao fim do gesto e por ação explícita", () => {
   );
   assert.match(
     page,
-    /onCommit=\{\(value\) => physical\.apply\(\{ kind: "speed", value \}\)\}/,
+    /onCommit=\{\(value\) =>\s*physical\.apply\(\{ kind: "speed", value \}\)/s,
   );
   assert.match(controls, /onPointerUp=\{commit\}/);
   assert.match(controls, /onKeyUp=\{commit\}/);

@@ -178,7 +178,7 @@ export function VataLighting({
         <hr />
         <div
           className="vata-grid"
-          data-locked={reading ? !write.enabled : locked}
+          data-locked={reading ? !write.enabled || write.dark : locked}
         >
           <div className="vata-field">
             <FieldLabel id={ids.effect} text="Efeito" />
@@ -200,7 +200,7 @@ export function VataLighting({
                     : null
               }
               placeholder={t("Indisponível")}
-              disabled={reading ? !write.effects : locked}
+              disabled={reading ? !write.effects || write.dark : locked}
               labelId={ids.effect}
               onSelect={(mode) =>
                 reading
@@ -216,16 +216,22 @@ export function VataLighting({
           {shows.brightness && (
             <Unconfirmed when={!!reading?.unconfirmed.brightness}>
               {reading ? (
-                <SteppedSlider
-                  label="Brilho"
-                  value={pendingLevel("brightness") ?? draft.brightness}
-                  max={VATA_LEVEL_MAX}
-                  disabled={write.brightness.length === 0}
-                  allowed={write.brightness}
-                  onCommit={(value) =>
-                    physical.apply({ kind: "brightness", value })
-                  }
-                />
+                <Released levels={write.brightness}>
+                  <SteppedSlider
+                    label="Brilho"
+                    value={
+                      pendingLevel("brightness") ??
+                      write.restore ??
+                      draft.brightness
+                    }
+                    max={VATA_LEVEL_MAX}
+                    disabled={write.brightness.length === 0 || write.dark}
+                    allowed={write.brightness}
+                    onCommit={(value) =>
+                      physical.apply({ kind: "brightness", value })
+                    }
+                  />
+                </Released>
               ) : (
                 <SteppedSlider
                   label="Brilho"
@@ -237,11 +243,6 @@ export function VataLighting({
                   }
                 />
               )}
-              {write.brightness.length > 0 && (
-                <Note>
-                  {t("Níveis liberados")}: {write.brightness.join(", ")}
-                </Note>
-              )}
             </Unconfirmed>
           )}
           {reading?.raw.speed != null && (
@@ -250,14 +251,18 @@ export function VataLighting({
           {shows.speed && (
             <Unconfirmed when={!!reading?.unconfirmed.speed}>
               {reading ? (
-                <SteppedSlider
-                  label="Velocidade"
-                  value={pendingLevel("speed") ?? draft.speed}
-                  max={VATA_LEVEL_MAX}
-                  disabled={write.speed.length === 0}
-                  allowed={write.speed}
-                  onCommit={(value) => physical.apply({ kind: "speed", value })}
-                />
+                <Released levels={write.speed}>
+                  <SteppedSlider
+                    label="Velocidade"
+                    value={pendingLevel("speed") ?? draft.speed}
+                    max={VATA_LEVEL_MAX}
+                    disabled={write.speed.length === 0 || write.dark}
+                    allowed={write.speed}
+                    onCommit={(value) =>
+                      physical.apply({ kind: "speed", value })
+                    }
+                  />
+                </Released>
               ) : (
                 <SteppedSlider
                   label="Velocidade"
@@ -271,11 +276,6 @@ export function VataLighting({
                     }))
                   }
                 />
-              )}
-              {write.speed.length > 0 && (
-                <Note>
-                  {t("Níveis liberados")}: {write.speed.join(", ")}
-                </Note>
               )}
             </Unconfirmed>
           )}
@@ -396,6 +396,26 @@ function RawField({ label, raw }: { label: Text; raw: number }) {
       <span>
         {t("Valor bruto")} {raw}
       </span>
+    </div>
+  );
+}
+
+/** Controle físico com os níveis liberados pela evidência do efeito lido. */
+function Released({
+  levels,
+  children,
+}: {
+  levels: readonly number[];
+  children: ReactNode;
+}) {
+  const t = useText();
+  if (levels.length === 0) return children;
+  return (
+    <div className="vata-field">
+      {children}
+      <Note>
+        {t("Níveis liberados")}: {levels.join(", ")}
+      </Note>
     </div>
   );
 }
