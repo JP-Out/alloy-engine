@@ -127,6 +127,21 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         KeyRect::decl(&config),
         KeyGeometry::decl(&config),
         KeyboardGeometry::decl(&config),
+        identity::IdentityVerdict::decl(&config),
+        reading::ReadFailure::decl(&config),
+        reading::EffectReading::decl(&config),
+        reading::LevelReading::decl(&config),
+        reading::DirectionChoice::decl(&config),
+        reading::DirectionReading::decl(&config),
+        reading::ColorReading::decl(&config),
+        reading::LitState::decl(&config),
+        reading::Field::<()>::decl(&config),
+        reading::LightingReading::decl(&config),
+        reading::ReadingOrigin::decl(&config),
+        reading::LightingSnapshot::decl(&config),
+        reading::ReadState::decl(&config),
+        reading::VataIdentity::decl(&config),
+        reading::VataState::decl(&config),
     ] {
         writeln!(output, "export {declaration}")?;
     }

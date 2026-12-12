@@ -7,6 +7,7 @@ use alloy_core::astro::audio::{BalanceSession, RouteReading, peak};
 use audio_control::{AudioControl, AudioGates};
 #[cfg(target_os = "linux")]
 pub mod catalog;
+pub mod vata;
 
 use crate::{platform, simulation};
 use alloy_core::astro::{
@@ -79,6 +80,15 @@ pub struct Published {
     physical_busy: Vec<(DeviceId, u32, Option<alloy_core::safety::ReleaseChannel>)>,
     /// USB token of each connected ASTRO, the key of its device lock.
     astro_usb: Vec<(DeviceId, u32, String)>,
+    /// Identity and physical reading of the VATA PRO (07.3 and 07.4).
+    vata: vata::VataBoard,
+    /// The VATA view that is open, and whether it asked for the reading.
+    vata_listener: Option<(
+        DeviceId,
+        u32,
+        bool,
+        Channel<Option<alloy_core::vata::reading::VataState>>,
+    )>,
 }
 
 impl Inventory {
@@ -188,6 +198,12 @@ impl Inventory {
             safety: safety.clone(),
             physical_busy: Vec::new(),
             astro_usb: Vec::new(),
+            vata: vata::VataBoard::new(if mode.is_none() {
+                crate::capabilities::process().vata_read
+            } else {
+                vata::ReadMode::Disabled
+            }),
+            vata_listener: None,
         }));
         #[cfg(target_os = "linux")]
         let worker = mode
@@ -212,7 +228,10 @@ impl Inventory {
                 // imports the legacy records. Nothing physical is allowed before.
                 // The window opens meanwhile and shows the preparation.
                 if let Some(safety) = &safety
-                    && (worker.reads_astro() || meter || gates != AudioGates::default())
+                    && (worker.reads_astro()
+                        || worker.reads_vata()
+                        || meter
+                        || gates != AudioGates::default())
                 {
                     safety.begin_preparation();
                     let (safety, state) = (safety.clone(), state.clone());
@@ -476,6 +495,72 @@ impl Inventory {
         }
         #[cfg(not(target_os = "linux"))]
         let _ = channel_id;
+    }
+
+    /// Opens the VATA view of one connection generation. `read` asks for the
+    /// physical reading (Lighting); Settings only observes the identity.
+    pub fn watch_vata(
+        &self,
+        id: DeviceId,
+        generation: u32,
+        read: bool,
+        listener: Channel<Option<alloy_core::vata::reading::VataState>>,
+    ) -> Option<alloy_core::vata::reading::VataState> {
+        let mut state = self.state.lock().unwrap();
+        let current = state.vata.state(&id, generation)?;
+        state.vata_listener = Some((id.clone(), generation, read, listener));
+        let pending = read.then(|| state.vata.request(&id, generation)).flatten();
+        let snapshot = state.vata.state(&id, generation);
+        drop(state);
+        if let Some(key) = pending {
+            self.submit_vata(key);
+        }
+        snapshot.or(Some(current))
+    }
+
+    pub fn unwatch_vata(&self, channel: u32) {
+        let mut state = self.state.lock().unwrap();
+        if state
+            .vata_listener
+            .as_ref()
+            .is_some_and(|entry| entry.3.id() == channel)
+        {
+            state.vata_listener = None;
+        }
+    }
+
+    /// Explicit reading on entry, focus return or "Ler novamente".
+    pub fn refresh_vata(
+        &self,
+        id: DeviceId,
+        generation: u32,
+    ) -> Option<alloy_core::vata::reading::VataState> {
+        let mut state = self.state.lock().unwrap();
+        let pending = state.vata.request(&id, generation);
+        let snapshot = state.vata.state(&id, generation);
+        if pending.is_some() {
+            state.vata_notify();
+        }
+        drop(state);
+        if let Some(key) = pending {
+            self.submit_vata(key);
+        }
+        snapshot
+    }
+
+    fn submit_vata(&self, key: vata::ReadKey) {
+        #[cfg(target_os = "linux")]
+        if let Some(worker) = self.worker.lock().unwrap().as_ref()
+            && worker.read_vata(key.clone())
+        {
+            return;
+        }
+        // Without a reader the request cannot run: publish it as stale.
+        let mut state = self.state.lock().unwrap();
+        state.vata_complete(
+            &key,
+            vata::Outcome::Read(Err(alloy_core::vata::reading::ReadFailure::Stale)),
+        );
     }
 
     /// Explicit retry: a failed preparation runs again and a device in use by
@@ -749,6 +834,49 @@ impl Published {
             && listener.send(self.snapshot.clone()).is_err()
         {
             self.listener = None;
+        }
+    }
+
+    /// Publishes the identity of the VATA units and returns the readings that
+    /// the open Lighting view needs again after a reconnection.
+    pub fn vata_observe(&mut self, observations: Vec<vata::Observation>) -> Vec<vata::ReadKey> {
+        let watched = self
+            .vata_listener
+            .as_ref()
+            .map(|(id, generation, read, _)| (id.clone(), *generation, *read));
+        let before = watched
+            .as_ref()
+            .and_then(|(id, generation, _)| self.vata.state(id, *generation));
+        let reread = self.vata.observe(observations);
+        let mut requests = Vec::new();
+        if let Some((id, generation, true)) = &watched
+            && reread
+                .iter()
+                .any(|key| key.id == *id && key.generation == *generation)
+            && let Some(key) = self.vata.request(id, *generation)
+        {
+            requests.push(key);
+        }
+        let after = watched
+            .as_ref()
+            .and_then(|(id, generation, _)| self.vata.state(id, *generation));
+        if before != after {
+            self.vata_notify();
+        }
+        requests
+    }
+
+    pub fn vata_complete(&mut self, key: &vata::ReadKey, outcome: vata::Outcome) {
+        if self.vata.complete(key, outcome) {
+            self.vata_notify();
+        }
+    }
+
+    fn vata_notify(&mut self) {
+        if let Some((id, generation, _, listener)) = &self.vata_listener
+            && listener.send(self.vata.state(id, *generation)).is_err()
+        {
+            self.vata_listener = None;
         }
     }
 
@@ -1092,6 +1220,8 @@ impl Published {
             safety: None,
             physical_busy: Vec::new(),
             astro_usb: Vec::new(),
+            vata: Default::default(),
+            vata_listener: None,
         }
     }
 }
@@ -1172,6 +1302,8 @@ mod tests {
             safety: None,
             physical_busy: Vec::new(),
             astro_usb: Vec::new(),
+            vata: Default::default(),
+            vata_listener: None,
         };
         let real = Inventory {
             state: Arc::new(Mutex::new(published)),
@@ -1239,6 +1371,8 @@ mod tests {
             safety: None,
             physical_busy: Vec::new(),
             astro_usb: Vec::new(),
+            vata: Default::default(),
+            vata_listener: None,
         };
         state.replace(DiscoveryState::Available, initial);
         let now = Instant::now();
@@ -1361,6 +1495,8 @@ mod tests {
             safety: Some(stable.clone()),
             physical_busy: Vec::new(),
             astro_usb: Vec::new(),
+            vata: Default::default(),
+            vata_listener: None,
         };
         state.replace(DiscoveryState::Available, initial);
         state.update_astro_ports(&supervisor);
@@ -1544,6 +1680,8 @@ mod tests {
             safety: None,
             physical_busy: Vec::new(),
             astro_usb: Vec::new(),
+            vata: Default::default(),
+            vata_listener: None,
         };
         published.replace(DiscoveryState::Available, devices);
         let inventory = Inventory {

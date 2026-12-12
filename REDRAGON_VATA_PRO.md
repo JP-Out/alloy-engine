@@ -13,7 +13,48 @@ Especificação de Iluminação e Configurações para o **Redragon VATA PRO K58
 | Versão do firmware | Indisponível enquanto faltar um campo identificado no hardware. O nome do atualizador do pacote não identifica a versão instalada |
 | Número de série | Usar valor de dispositivo apenas se exposto e confiável. No protótipo, o campo fica oculto sem valor verificável |
 
-O núcleo Rust identifica a unidade, correlaciona udev e hidraw e oferece comandos semânticos à interface Tauri/React. O fingerprint exigido para escrita é o SHA-256 do descritor da interface 01 documentado em [PROTOCOL.md](diagnosticos/redragon/PROTOCOL.md#unidade-e-pacote). VID/PID isolado não autoriza escrita. A identidade precisa sobreviver à reenumeração preservando a unidade física, sem depender de número de barramento ou de `hidraw`. Com unidades indistinguíveis, suspender escrita até resolução. O report ID é `04`, com 64 bytes contando o ID. Acesso local escopado ao dispositivo de controle via regra udev e ACL. A interface HID padrão de digitação permanece operante.
+O núcleo Rust identifica a unidade, correlaciona udev e hidraw e oferece comandos semânticos à interface Tauri/React. O fingerprint exigido para escrita é o SHA-256 do descritor da interface 01 documentado em [PROTOCOL.md](diagnosticos/redragon/PROTOCOL.md#unidade-e-pacote). VID/PID isolado não autoriza escrita. A identidade precisa sobreviver à reenumeração preservando a unidade física, sem depender de número de barramento ou de `hidraw`. Com unidades indistinguíveis, suspender escrita até resolução. O report ID é `04`, com 64 bytes contando o ID. O acesso local à interface de controle segue a [análise de isolamento](#acesso-à-interface-01-e-isolamento). Uma ACL geral no hidraw não é aceita como política permanente. A interface HID padrão de digitação permanece operante.
+
+## Identidade, acesso e leitura (07.3 e 07.4)
+
+### Veredito de identidade
+
+`alloy-core::vata::identity` avalia evidências passivas de udev e sysfs: revisão USB, classe/subclasse/protocolo das interfaces 00 e 01, nó hidraw único da interface 01, SHA-256 do descritor e coleções de topo analisadas no próprio descritor. O protocolo só é permitido com veredito **compatível**. VID/PID isolado nunca basta.
+
+| Veredito | Condição | Leitura |
+| --- | --- | --- |
+| Compatível | Revisão `0105`, interfaces `03/01/01` e `03/01/02`, descritor com o SHA-256 documentado e coleção `ff1c:0092` só com o report `04`, com entrada e saída | Permitida |
+| Inconclusiva | Revisão, interface ou descritor ilegível, nó ausente ou mais de um nó na interface 01 | Bloqueada |
+| Revisão, interface ou descritor incompatível | Valor lido diferente do validado | Bloqueada |
+| Desconectado | Sem sessão conectada | Bloqueada |
+| Acesso indisponível | Compatível, mas o usuário não tem leitura e escrita no nó | Bloqueada |
+| Ambíguo | Mais de uma unidade compatível conectada, sem atributo que as distinga (a unidade não expõe série) | Bloqueada até restar uma |
+
+A identidade do inventário continua sendo o caminho USB verificado, sem barramento, número de dispositivo ou nome hidraw. Configurações mostram **ID USB**, **Revisão USB** e **Porta USB** (`ID_PATH` do udev) somente quando observados.
+
+### Acesso à interface 01 e isolamento
+
+**Modelo de ameaças.** A interface 01 do VATA reúne a coleção de fabricante (report `04`) e um teclado NKRO completo (report `01`), além de controles de sistema e de mídia. O hidraw entrega a todo descritor aberto todos os relatórios de entrada da interface. Não existe abertura exclusiva: `flock` é cooperativo e `EVIOCGRAB` só se aplica ao evdev. `HIDIOCREVOKE` revoga um descritor, mas não restringe o que ele lê. Quem abrir o nó, portanto, recebe tudo o que é digitado. Quem puder escrever nele também envia qualquer comando de fabricante, inclusive remapeamento (`08`) e macros (`0a`): isso permite injetar digitação e deixar alterações gravadas no teclado. Os ativos protegidos são a digitação e a configuração gravada do teclado. O adversário é qualquer processo da conta do usuário (navegador ou extensão comprometidos, scripts, programas sem sandbox). O Wayland isola a digitação entre clientes, mas o acesso ao hidraw contornaria essa proteção.
+
+| Alternativa | Resultado | Decisão |
+| --- | --- | --- |
+| A · `uaccess` ou ACL permanente no hidraw da interface 01 | Simples, mas qualquer processo da sessão passa a ter leitura e escrita da interface 01: lê a digitação e pode remapear teclas ou gravar macros | Rejeitada como política. Aceitável só como janela temporária de bancada, com autorização |
+| B · Auxiliar `setgid` mínimo, grupo dedicado e regra udev `GROUP`/`MODE 0660` só nesse nó, sem `uaccess` | Usuários comuns não abrem o nó, nem para ler nem para escrever. O auxiliar valida a identidade, envia somente comandos fixos, descarta relatórios diferentes de `04` sem examiná-los e termina. Processo `setgid` não pode ser depurado pelo usuário e ignora `LD_PRELOAD` | **Recomendada para o produto (07.6)**, sujeita a aprovação. Exige grupo, binário privilegiado no pacote e auditoria |
+| C · Serviço de sistema como root, ativado por socket | Isolamento equivalente ao de B, mas com daemon, IPC de sistema e política polkit | Rejeitada por complexidade |
+| D · logind `TakeDevice` ou portal | `TakeDevice` só atende ao controlador da sessão (o compositor). Não há portal para hidraw | Indisponível para o aplicativo |
+| E · HID-BPF negando a abertura | Exige carregador privilegiado e programa BPF por kernel | Rejeitada por complexidade |
+| F · Desanexar `usbhid` ou usar usbfs | Derruba a digitação da interface 01 | Proibida |
+
+**Exclusão cooperativa x isolamento efetivo.** A trava do dispositivo da raiz de segurança física compartilhada e o `flock` no hidraw impedem que Stable e Dev, ou duas leituras do mesmo canal, intercalem consultas. Isso não impede que outro programa (OpenRGB, por exemplo) abra o nó. Nesse caso, a validação de report ID, tamanho, eco do pedido e status recusa respostas trocadas, e nenhum valor é exibido. Só as alternativas B, C ou E isolariam de fato o nó.
+
+**Estado atual.** O Alloy nunca altera permissões. O nó permanece `root:root 0600`, sem ACL, e a leitura fica bloqueada com **acesso indisponível**. A leitura real é opt-in do Dev (`ALLOY_VATA_READ=read-only`). A Stable não lê. `ALLOY_VATA_READ=bench-fixture` usa um transporte falso com a evidência de bancada, nunca abre o nó e aparece rotulado como simulado.
+
+### Adaptador de leitura
+
+- `protocol.rs` só codifica `03` (0x2c bytes) e `05` (42 bytes no offset `42 × slot`) e valida, na resposta, tamanho 64, report `04`, eco dos bytes 1–6 e status 0.
+- `reading.rs` lê `03`, resolve o slot ativo (byte 10, recusado fora de 0–2) e lê os três registros. Qualquer falha descarta a leitura inteira. A interpretação usa só campos confirmados: efeito (`+0`, desconhecido preservado), brilho (`+1`), velocidade (`+2`), direção (`+3`, bruta, com `ff`/`00` associados ao par do efeito e sentido físico não confirmado) e cor (`+5..+7`, só no Sólido). Valores fora de 0–25 ficam em bruto. Aceso/apagado só é afirmado quando a escrita de brilho do efeito foi validada (Spectrum). Os registros e o bloco `03` brutos seguem no snapshot em hexadecimal.
+- O transporte Linux (`discovery/vata.rs`) recusa root, revalida o nó pelo descritor e pelo token USB, abre com `O_NOFOLLOW`, usa `flock` não bloqueante, envia somente pedidos `03`/`05` vindos do núcleo, espera cada resposta até 500 ms e descarta, sem examinar, relatórios diferentes de `04`. O nó fica aberto apenas durante as quatro trocas.
+- A leitura ocorre ao abrir Iluminação, sempre que a janela recebe foco e após reconexão do nó. **Ler novamente** só aparece junto às mensagens de estado recuperável (falha, em uso, segurança indisponível, ainda não lida) e na leitura simulada do Dev. Com a leitura real confirmada não há mensagem nem botão; a releitura vem do foco. Exibir o botão também nesse estado é um controle novo e depende do Figma e de aprovação. Cada leitura envia quatro relatórios (`03` e `05` × 3). Não há polling nem intervalo mínimo; o número total depende do uso da janela. O snapshot leva geração da conexão, geração do nó HID, revisão e origem. Resultados de uma conexão ou nó anteriores são descartados.
 
 ## Navegação e composição
 

@@ -545,6 +545,60 @@ const english = {
   Layout: "Layout",
   "Define só o desenho da prévia. Não altera o teclado, o layout do sistema nem as configurações do firmware.":
     "Only sets how the preview is drawn. It does not change the keyboard, the system layout or the firmware settings.",
+  "O teclado não respondeu à leitura.":
+    "The keyboard did not answer the reading.",
+  "O teclado foi desconectado durante a leitura.":
+    "The keyboard was disconnected during the reading.",
+  "Sem permissão de acesso à interface de iluminação.":
+    "No permission to access the lighting interface.",
+  "Resposta inesperada do teclado. Nenhum valor foi exibido.":
+    "Unexpected keyboard response. No value was shown.",
+  "Slot ativo desconhecido. Nenhum valor foi exibido.":
+    "Unknown active slot. No value was shown.",
+  "A conexão mudou durante a leitura.":
+    "The connection changed during the reading.",
+  "Outro programa está usando a interface de iluminação.":
+    "Another program is using the lighting interface.",
+  "Falha de comunicação com o teclado.":
+    "Communication with the keyboard failed.",
+  "Identificação inconclusiva. A leitura não é permitida.":
+    "Inconclusive identification. Reading is not allowed.",
+  "Revisão USB incompatível com a unidade validada. A leitura não é permitida.":
+    "USB revision differs from the validated unit. Reading is not allowed.",
+  "Interface USB incompatível com a unidade validada. A leitura não é permitida.":
+    "USB interface differs from the validated unit. Reading is not allowed.",
+  "Descritor HID incompatível com a unidade validada. A leitura não é permitida.":
+    "HID descriptor differs from the validated unit. Reading is not allowed.",
+  "Sem permissão de acesso à interface de iluminação. A leitura física aguarda aprovação.":
+    "No permission to access the lighting interface. Physical reading awaits approval.",
+  "Mais de uma unidade compatível conectada. A leitura fica suspensa até restar uma.":
+    "More than one compatible unit is connected. Reading is suspended until only one remains.",
+  "Leitura da iluminação não habilitada nesta versão.":
+    "Lighting reading is not enabled in this version.",
+  "Segurança física indisponível. A leitura foi recusada.":
+    "Physical safety is unavailable. The reading was refused.",
+  "O teclado está em uso por outra instância do Alloy Engine.":
+    "The keyboard is in use by another Alloy Engine instance.",
+  "Iluminação ainda não lida.": "Lighting not read yet.",
+  "Lendo a iluminação…": "Reading the lighting…",
+  "Leitura simulada com a evidência de bancada (Dev). Não é o estado do teclado.":
+    "Reading simulated from bench evidence (Dev). It is not the keyboard state.",
+  "Unidade verificada pela revisão USB, pela interface 01 e pelo descritor da coleção de fabricante ff1c:0092.":
+    "Unit verified by USB revision, interface 01 and the descriptor of vendor collection ff1c:0092.",
+  "Mais de uma unidade compatível conectada, sem atributo que as distinga.":
+    "More than one compatible unit is connected, with no attribute that tells them apart.",
+  "Dados da última conexão verificada.":
+    "Data from the last verified connection.",
+  "Identificação inconclusiva ou incompatível com a unidade validada.":
+    "Identification inconclusive or different from the validated unit.",
+  "Ler novamente": "Read again",
+  "Leitura em validação": "Reading under validation",
+  "Valor bruto": "Raw value",
+  "Fora do domínio documentado": "Outside the documented range",
+  "Somente leitura nesta versão. A alteração da iluminação ainda não está disponível.":
+    "Read-only in this version. Changing the lighting is not available yet.",
+  "Prévia calculada a partir da leitura. Não reproduz a animação nem o estado instantâneo do teclado.":
+    "Preview calculated from the reading. It does not reproduce the animation or the keyboard’s instantaneous state.",
 } as const;
 
 export type Text = keyof typeof english;

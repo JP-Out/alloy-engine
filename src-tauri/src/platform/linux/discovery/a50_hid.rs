@@ -55,7 +55,25 @@ impl NodeStamp {
     }
 }
 
-struct VerifiedNode {
+/// Atributos que um nó precisa manter durante toda a sessão.
+pub(super) struct NodeSpec {
+    pub vendor: &'static str,
+    pub product: &'static str,
+    pub bcd: &'static str,
+    pub interface: &'static str,
+    pub descriptor: [u8; 32],
+}
+
+const ASTRO_NODE: NodeSpec = NodeSpec {
+    vendor: "9886",
+    product: "002c",
+    bcd: "0000",
+    interface: "06",
+    descriptor: ASTRO_DESCRIPTOR,
+};
+
+pub(super) struct VerifiedNode {
+    spec: &'static NodeSpec,
     usb: PathBuf,
     usb_token: String,
     usb_directory: DirectoryWitness,
@@ -66,7 +84,12 @@ struct VerifiedNode {
 }
 
 impl VerifiedNode {
-    fn pin(paths: NodePath, usb_token: String, hid_token: &str) -> Option<Self> {
+    pub(super) fn pin(
+        paths: NodePath,
+        usb_token: String,
+        hid_token: &str,
+        spec: &'static NodeSpec,
+    ) -> Option<Self> {
         let NodePath { usb, hid, raw, .. } = paths;
         let name = raw.file_name()?.to_str()?;
         let index = name.strip_prefix("hidraw")?;
@@ -93,6 +116,7 @@ impl VerifiedNode {
             return None;
         }
         let verified = Self {
+            spec,
             usb,
             usb_token,
             usb_directory,
@@ -104,6 +128,10 @@ impl VerifiedNode {
         verified.matches().then_some(verified)
     }
 
+    pub(super) fn raw(&self) -> &Path {
+        &self.raw
+    }
+
     fn matches(&self) -> bool {
         let Ok(usb) = udev::Device::from_syspath(&self.usb) else {
             return false;
@@ -113,13 +141,13 @@ impl VerifiedNode {
                 .is_some_and(|value| value == expected)
         };
         self.usb_directory.matches(&self.usb)
-            && attr("idVendor", "9886")
-            && attr("idProduct", "002c")
-            && attr("bcdDevice", "0000")
-            && configured_interface(&self.hid, &self.usb)
+            && attr("idVendor", self.spec.vendor)
+            && attr("idProduct", self.spec.product)
+            && attr("bcdDevice", self.spec.bcd)
+            && configured_interface(&self.hid, &self.usb, self.spec.interface)
             && UsbWitness::open(&usb).is_some_and(|witness| witness.token == self.usb_token)
             && self.hid_directory.matches(&self.hid)
-            && descriptor_hash(&self.hid).as_ref() == Some(&ASTRO_DESCRIPTOR)
+            && descriptor_hash(&self.hid).as_ref() == Some(&self.spec.descriptor)
             && fs::symlink_metadata(&self.raw)
                 .ok()
                 .and_then(NodeStamp::from_metadata)
@@ -127,7 +155,7 @@ impl VerifiedNode {
                 == Some(&self.stamp)
     }
 
-    fn matches_fd(&self, file: &File) -> bool {
+    pub(super) fn matches_fd(&self, file: &File) -> bool {
         self.matches()
             && file
                 .metadata()
@@ -138,7 +166,7 @@ impl VerifiedNode {
     }
 }
 
-fn configured_interface(hid: &Path, usb: &Path) -> bool {
+fn configured_interface(hid: &Path, usb: &Path, number: &str) -> bool {
     udev::Device::from_syspath(hid)
         .ok()
         .and_then(|device| {
@@ -151,7 +179,7 @@ fn configured_interface(hid: &Path, usb: &Path) -> bool {
             interface.syspath().parent() == Some(usb)
                 && interface
                     .attribute_value("bInterfaceNumber")
-                    .is_some_and(|value| value == "06")
+                    .is_some_and(|value| value == number)
         })
 }
 
@@ -178,7 +206,8 @@ impl HidRaw {
         if !gates.read || !authorized(None) || rustix::process::geteuid().as_raw() == 0 {
             return Err(OperationError::NotAuthorized);
         }
-        let node = VerifiedNode::pin(paths, usb_token, hid_token).ok_or(OperationError::Stale)?;
+        let node = VerifiedNode::pin(paths, usb_token, hid_token, &ASTRO_NODE)
+            .ok_or(OperationError::Stale)?;
         // hidraw GETs are sent as output reports, so read-only access is insufficient.
         let fd = open(
             &node.raw,

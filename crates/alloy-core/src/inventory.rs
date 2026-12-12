@@ -225,10 +225,15 @@ impl Supervisor {
     }
 
     pub fn astro_sessions(&self) -> BTreeMap<String, AudioTarget> {
+        self.sessions_of(DeviceModel::AstroA50Gen4PcXbox)
+    }
+
+    /// Connected sessions of one model, by USB key, with the USB incarnation.
+    pub fn sessions_of(&self, model: DeviceModel) -> BTreeMap<String, AudioTarget> {
         self.sessions
             .iter()
             .filter(|(_, session)| {
-                session.snapshot.model == DeviceModel::AstroA50Gen4PcXbox
+                session.snapshot.model == model
                     && session.snapshot.connection == ConnectionState::Connected
             })
             .map(|(key, session)| {

@@ -16,8 +16,9 @@ use rustix::{
 };
 use sha2::{Digest, Sha256};
 
-use super::{super::sysfs::UsbWitness, a50_hid::NodePath};
-use crate::inventory::catalog::{Candidate, Interface, classify};
+use super::{super::sysfs::UsbWitness, a50_hid::NodePath, vata::VataUnit};
+use crate::inventory::catalog::{Candidate, Interface, classify, classify_vata};
+use alloy_core::vata::identity::{self, ConfigNode, DescriptorEvidence};
 
 struct Usb {
     candidate: Candidate,
@@ -26,6 +27,10 @@ struct Usb {
     hid_incarnation: Option<String>,
     interfaces: Vec<Interface>,
     descriptor: Option<[u8; 32]>,
+    /// Bytes do descritor da interface de configuração (coleções do VATA).
+    descriptor_bytes: Option<Vec<u8>>,
+    /// `ID_PATH` do udev para o dispositivo USB: caminho físico, sem barramento.
+    port: Option<String>,
     raw: Option<PathBuf>,
     hid_path: Option<PathBuf>,
     config_count: usize,
@@ -36,11 +41,13 @@ struct Usb {
 pub(super) struct Scanner {
     witnesses: BTreeMap<String, UsbWitness>,
     pub(super) astro_targets: Vec<NodePath>,
+    pub(super) vata_units: Vec<VataUnit>,
 }
 
 impl Scanner {
     pub(super) fn enumerate(&mut self) -> std::io::Result<Scan> {
         self.astro_targets.clear();
+        self.vata_units.clear();
         let mut scan = udev::Enumerator::new()?;
         scan.match_subsystem("usb")?;
         let mut candidates = BTreeMap::new();
@@ -68,6 +75,12 @@ impl Scanner {
                             hid_incarnation: None,
                             interfaces: Vec::new(),
                             descriptor: None,
+                            descriptor_bytes: None,
+                            port: node
+                                .property_value("ID_PATH")
+                                .and_then(|value| value.to_str())
+                                .filter(|value| !value.is_empty())
+                                .map(str::to_owned),
                             raw: None,
                             hid_path: None,
                             config_count: 0,
@@ -153,7 +166,11 @@ impl Scanner {
             if device.config_count > 1 {
                 device.ambiguous_hid = true;
             }
-            device.descriptor = descriptor_hash(node.syspath());
+            device.descriptor_bytes = descriptor_bytes(node.syspath());
+            device.descriptor = device
+                .descriptor_bytes
+                .as_deref()
+                .map(|bytes| Sha256::digest(bytes).into());
             device.hid_path = Some(node.syspath().to_owned());
             if let Ok(metadata) = node.syspath().metadata() {
                 device.hid_incarnation = Some(format!("{}:{}", metadata.dev(), metadata.ino()));
@@ -186,12 +203,39 @@ impl Scanner {
                 } else {
                     usb.descriptor.as_ref()
                 };
-                let (model, recognition) =
-                    classify(usb.candidate, usb.revision, &usb.interfaces, descriptor);
+                let vata = (usb.candidate == Candidate::Vata).then(|| identity::Evidence {
+                    revision: usb.revision,
+                    interfaces: usb.interfaces.clone(),
+                    config: match (usb.config_count, usb.ambiguous_hid, &usb.descriptor) {
+                        (0, _, _) => ConfigNode::Missing,
+                        (_, true, _) => ConfigNode::Ambiguous,
+                        (_, false, None) => ConfigNode::Found(None),
+                        (_, false, Some(sha256)) => ConfigNode::Found(Some(DescriptorEvidence {
+                            sha256: *sha256,
+                            collections: usb
+                                .descriptor_bytes
+                                .as_deref()
+                                .and_then(identity::top_level_collections),
+                        })),
+                    },
+                });
+                let (model, recognition, verdict) = match &vata {
+                    Some(evidence) => {
+                        let (model, recognition, verdict) = classify_vata(evidence);
+                        (model, recognition, Some(verdict))
+                    }
+                    None => {
+                        let (model, recognition) =
+                            classify(usb.candidate, usb.revision, &usb.interfaces, descriptor);
+                        (model, recognition, None)
+                    }
+                };
+                // O nó do VATA recebe GET como relatório de saída: leitura e
+                // escrita no nó são necessárias mesmo para consultas.
                 let access = if recognition == alloy_core::Recognition::Recognized {
                     usb.raw
                         .as_deref()
-                        .map(check_access)
+                        .map(|raw| check_access(raw, vata.is_some()))
                         .unwrap_or(TransportAccess::Missing)
                 } else {
                     TransportAccess::Unknown
@@ -207,14 +251,46 @@ impl Scanner {
                 if model == alloy_core::DeviceModel::AstroA50Gen4PcXbox
                     && recognition == alloy_core::Recognition::Recognized
                     && incarnation.is_some()
-                    && let (Some(hid), Some(raw), Some(hid_token)) =
-                        (usb.hid_path, usb.raw, usb.hid_incarnation.as_ref())
+                    && let (Some(hid), Some(raw), Some(hid_token)) = (
+                        usb.hid_path.clone(),
+                        usb.raw.clone(),
+                        usb.hid_incarnation.as_ref(),
+                    )
                 {
                     self.astro_targets.push(NodePath {
-                        usb: path,
+                        usb: path.clone(),
                         hid,
                         raw,
                         hid_token: hid_token.clone(),
+                    });
+                }
+                if let (Some(evidence), Some(verdict)) = (&vata, verdict) {
+                    let descriptor = match &evidence.config {
+                        ConfigNode::Found(Some(descriptor)) => Some(descriptor),
+                        _ => None,
+                    };
+                    self.vata_units.push(VataUnit {
+                        key: key.clone(),
+                        verdict,
+                        revision: usb.revision,
+                        interface: (usb.config_count > 0).then_some(identity::CONFIG_INTERFACE),
+                        collection: descriptor.is_some_and(DescriptorEvidence::vendor_collection),
+                        fingerprint: descriptor.is_some_and(|descriptor| {
+                            descriptor.sha256 == identity::DESCRIPTOR_SHA256
+                        }),
+                        port: usb.port.clone(),
+                        accessible: access == TransportAccess::PermittedByMetadata,
+                        path: (verdict == identity::IdentityVerdict::Compatible
+                            && incarnation.is_some())
+                        .then(|| {
+                            Some(NodePath {
+                                usb: path.clone(),
+                                hid: usb.hid_path.clone()?,
+                                raw: usb.raw.clone()?,
+                                hid_token: usb.hid_incarnation.clone()?,
+                            })
+                        })
+                        .flatten(),
                     });
                 }
                 Some(Observation {
@@ -241,19 +317,27 @@ fn byte(node: &udev::Device, field: &str) -> Option<u8> {
 }
 
 pub(super) fn descriptor_hash(hid: &Path) -> Option<[u8; 32]> {
+    descriptor_bytes(hid).map(|data| Sha256::digest(data).into())
+}
+
+/// Descritor de relatório do nó HID, lido do sysfs (nenhum nó de dispositivo).
+pub(super) fn descriptor_bytes(hid: &Path) -> Option<Vec<u8>> {
     let file = File::open(hid.join("report_descriptor")).ok()?;
     let mut data = Vec::new();
     file.take(4097).read_to_end(&mut data).ok()?;
-    (1..=4096)
-        .contains(&data.len())
-        .then(|| Sha256::digest(data).into())
+    (1..=4096).contains(&data.len()).then_some(data)
 }
 
-fn check_access(path: &Path) -> TransportAccess {
+fn check_access(path: &Path, write: bool) -> TransportAccess {
     if !fs::symlink_metadata(path).is_ok_and(|metadata| metadata.file_type().is_char_device()) {
         return TransportAccess::Missing;
     }
-    match accessat(CWD, path, Access::READ_OK, AtFlags::EACCESS) {
+    let mode = if write {
+        Access::READ_OK | Access::WRITE_OK
+    } else {
+        Access::READ_OK
+    };
+    match accessat(CWD, path, mode, AtFlags::EACCESS) {
         Ok(()) => TransportAccess::PermittedByMetadata,
         Err(Errno::ACCESS | Errno::PERM) => TransportAccess::PermissionDenied,
         Err(Errno::NOENT) => TransportAccess::Missing,

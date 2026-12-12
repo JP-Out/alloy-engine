@@ -80,6 +80,33 @@ pub fn unwatch_astro(inventory: State<'_, Inventory>, id: u32) {
     inventory.unwatch_astro(id);
 }
 
+/// Identity and lighting reading of a VATA PRO session. Read-only: there is no
+/// VATA write command and no raw HID access over IPC.
+#[tauri::command]
+pub fn watch_vata(
+    inventory: State<'_, Inventory>,
+    id: DeviceId,
+    generation: u32,
+    read: bool,
+    changes: Channel<Option<alloy_core::vata::reading::VataState>>,
+) -> Option<alloy_core::vata::reading::VataState> {
+    inventory.watch_vata(id, generation, read, changes)
+}
+
+#[tauri::command]
+pub fn unwatch_vata(inventory: State<'_, Inventory>, id: u32) {
+    inventory.unwatch_vata(id);
+}
+
+#[tauri::command]
+pub fn refresh_vata(
+    inventory: State<'_, Inventory>,
+    id: DeviceId,
+    generation: u32,
+) -> Option<alloy_core::vata::reading::VataState> {
+    inventory.refresh_vata(id, generation)
+}
+
 #[tauri::command]
 pub fn set_astro_activity(
     inventory: State<'_, Inventory>,

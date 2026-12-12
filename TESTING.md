@@ -1130,3 +1130,41 @@ Verificações obrigatórias: `cargo fmt`, `cargo clippy -D warnings`, `cargo te
 As capturas ficam fora do Git, em `../alloy-engine-private/desenvolvimento/evidencias-07-vata/evid-correcao/`.
 
 **Não verificado.** Inventário `system` com um VATA real conectado (não há VATA nesta máquina; coberto pela função pura e pelo caso desconectado), toque, e `npm run preview` completo com compilação (o binário foi gerado por `build:dev`; só a recusa de `--no-build` sem registro foi exercitada).
+
+## VATA PRO · Identidade e leitura (07.3/07.4)
+
+Partiu da `main` com o PR #17 integrado (`733262d`). Nenhum relatório HID foi enviado, nenhum hidraw do VATA foi aberto e nenhuma permissão, ACL ou regra udev foi alterada. A arquitetura está em [REDRAGON_VATA_PRO.md](REDRAGON_VATA_PRO.md#identidade-acesso-e-leitura-073-e-074).
+
+**Inspeção passiva autorizada.** Unidade em `3-4`: `0c45:5004`, `bcdDevice 0105`, `SONiX` / `USB DEVICE`, sem número de série. Interface `1.0` `03/01/01` → `hidraw0` e interface `1.1` `03/01/02` → `hidraw1`, ambas com `usbhid`. Descritor da interface 01 com 113 bytes e SHA-256 `ea2e204f…843b0762`, igual ao documentado. Coleções de topo: teclado NKRO (report 1), system control (2), consumer (3) e fabricante `ff1c:0092` (4, entrada e saída de 63 bytes). Os dois nós são `root:root 0600`, sem ACL. O udev marca `TAGS=:seat:`, sem `uaccess`. `ID_PATH` do dispositivo USB: `pci-0000:0b:00.3-usb-0:4`.
+
+**Automatizados.**
+
+- `alloy-core` (`vata::identity`, `vata::protocol`, `vata::reading`): veredito compatível com o descritor real e incompatível com revisão, interface, fingerprint ou coleção divergentes; nó ausente, nó duplicado e descritor malformado inconclusivos; desconexão, acesso indisponível e unidades indistinguíveis. Vetores exatos de `03` e `05` nos três slots, somente esses comandos codificáveis. Respostas truncadas, report errado, eco divergente e status `fe`/`ff` recusados. Slot ativo fora de 0–2, efeito desconhecido, níveis acima de 25 e direção sem par preservados em bruto. Timeout e desconexão no meio da sequência não produzem leitura parcial.
+- `alloy-engine`: identidade e leitura por unidade (`inventory::vata`), snapshots obsoletos após reconexão ou troca do nó, falhas e recusas, origem `bench_fixture` rotulada, transporte falso que só responde a leituras, abertura de caminho inválido recusada, leitura sem segurança física recusada sem abrir o nó e unidade travada pela Stable recusada no Dev como **em uso** antes da abertura. A leitura é opt-in só do Dev.
+- `tests/vata-read.test.mjs`: valores somente leitura e prévia a partir do snapshot, estado aceso só quando determinável, cor só no Sólido lida, fora do domínio e desconhecidos sem valores inventados, mensagem e **Ler novamente** por estado, linhas de identificação observadas e separação entre demonstração e estado físico. O cliente IPC usa somente `watch_vata`, `unwatch_vata` e `refresh_vata`, sem bytes HID.
+
+Verificações obrigatórias sem falhas: `cargo fmt`, `cargo clippy -D warnings`, `cargo test --locked --workspace` (89 + 184), `contracts:check`, `npm test` (81), `lint`, `typecheck` e `format:check`.
+
+**WebKitGTK real.** Canal Dev compilado, inventário real com o VATA conectado, perfil XDG descartável, Hyprland, driver AT-SPI e `grim`. Temas escuro e claro em 1440 × 900, 1024 × 768 e 800 × 600:
+
+- Leitura desativada (sem variável): Iluminação sem valores, com "Leitura da iluminação não habilitada nesta versão." e estado desconhecido. Configurações com ID USB `0c45:5004`, Revisão USB `1.05`, Porta USB `pci-0000:0b:00.3-usb-0:4` e o resumo da verificação.
+- `ALLOY_VATA_READ=bench-fixture`: Spectrum, brilho 5 e velocidade 3 somente leitura, interruptor e seletor desabilitados, aviso de leitura simulada, **Ler novamente** relendo e notas de somente leitura e de prévia calculada. Nenhum descritor hidraw aberto no processo.
+- Correção aplicada durante a validação: **Ler novamente** passou a usar o botão secundário existente do ASTRO.
+
+As capturas ficam fora do Git, em `../alloy-engine-private/desenvolvimento/evidencias-0734-vata/`.
+
+**Ensaio de leitura real · autorizado em 11/12/2026.** Canal Dev com `ALLOY_VATA_READ=read-only`, perfil descartável e inventário real. Registros em `../alloy-engine-private/desenvolvimento/evidencias-0734-vata/fisico/` e capturas em `real/`.
+
+1. Permissões originais registradas: `hidraw0` e `hidraw1` `crw------- root:root`, sem ACL.
+2. Um único comando elevado (`lxsudo /usr/bin/sh -c …`, com a conferência embutida no próprio texto do comando; o `check.sh` editável só rodou como usuário comum) conferiu pelo sysfs que `/dev/hidraw1` era a interface `3-4:1.1` do `0c45:5004` revisão `0105`, com o mesmo número de nó, e só então aplicou `setfacl -m u:usuario:rw`. A senha foi digitada antes da existência da ACL. A conferência foi repetida logo depois: entrada `user:usuario:rw-` apenas no `hidraw1`.
+3. Leitura: **Sólido (6), brilho 0, cor `#FFFFFF`**, estado de iluminação desconhecido (brilho 0 no Sólido sem equivalência validada), controles somente leitura. Difere do último estado da bancada anterior (Spectrum, brilho 5), o que indica ajuste pelo próprio teclado desde então. O responsável confirmou o teclado apagado, coerente com brilho 0. Essa confirmação cobre só o brilho: com o teclado apagado, efeito (Sólido) e cor (`#FFFFFF`) não são visíveis e vêm apenas da leitura. A observação não altera a regra da interface: aceso/apagado no Sólido continua desconhecido até a validação da escrita de brilho nesse efeito (07.5). Somente `03` e `05` × 3 por leitura, repetidos a cada foco da janela durante as capturas. Nenhum processo mantinha o nó aberto entre leituras.
+4. Interface capturada nos dois temas em 1440 × 900, 1024 × 768 e 800 × 600.
+5. Revogação por reconexão do cabo (sem `setfacl` e sem digitar senha com a ACL ativa): o nó voltou `crw------- root:root` sem ACL, permissões idênticas às originais, acesso negado ao usuário. O app descartou a leitura anterior, voltou à Home pela nova geração e, ao reabrir Iluminação, mostrou **acesso indisponível** sem valores.
+6. App encerrado.
+
+**Ressalvas da revisão.**
+
+- Exceção registrada: o `sh -c` sob `lxsudo` é uma shell root, que o AGENTS.md evita sem pedido explícito. Foi aprovado por comando para conferir o nó e aplicar a ACL na mesma operação, sem janela entre os dois passos. Nas próximas bancadas, preferir comandos elevados diretos ou registrar a exceção antes.
+- No tema escuro, a amostra `#FFFFFF` aparece cinza pela opacidade de controle desativado (`.vata-grid[data-locked="true"]`); no claro, aparece branca. Ajuste de design pendente de decisão.
+- **Ler novamente** não aparece com a leitura real confirmada; a releitura nesse estado vem do foco da janela. O texto foi ajustado; exibir o botão depende do Figma.
+- Sugestão para a 07.5: em nova janela autorizada com ACL temporária, mudar o brilho pela tecla Fn do próprio teclado e reler, com efeito e cor visíveis e sem nenhuma escrita do Alloy. Nenhuma regra udev instalada, nenhum comando modificador enviado, nenhuma digitação capturada ou registrada. O teclado continuou operando (a sessão seguiu sendo usada com ele).

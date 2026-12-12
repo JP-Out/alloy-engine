@@ -9,6 +9,7 @@ mod a50_read;
 pub(crate) use a50_memory::MemoryRequest;
 use a50_read::MemoryResult;
 mod sysfs;
+mod vata;
 
 #[cfg(test)]
 mod a50_bench;
@@ -58,6 +59,7 @@ pub struct Worker {
     thread: Option<JoinHandle<()>>,
     audio: Option<audio::Observer>,
     astro: Option<Reader>,
+    vata: Option<vata::Reader>,
 }
 
 impl Worker {
@@ -74,6 +76,15 @@ impl Worker {
             ..Signal::default()
         });
         let targets = UsbTargets::default();
+        let vata = cfg!(not(test))
+            .then(|| {
+                vata::Reader::start(
+                    shared.clone(),
+                    safety.clone(),
+                    crate::capabilities::process().vata_read,
+                )
+            })
+            .flatten();
         let astro = (cfg!(not(test)) && crate::capabilities::process().hid_read)
             .then(|| Reader::start(shared.clone(), safety))
             .flatten();
@@ -82,9 +93,10 @@ impl Worker {
             let shared = shared.clone();
             let targets = targets.clone();
             let astro = astro.as_ref().map(|reader| reader.targets.clone());
+            let vata = vata.as_ref().map(|reader| reader.handle.clone());
             thread::Builder::new()
                 .name("alloy-udev".into())
-                .spawn(move || run(incoming, signals, shared, targets, astro))
+                .spawn(move || run(incoming, signals, shared, targets, astro, vata))
                 .ok()?
         };
         let audio = audio::Observer::start(shared, targets);
@@ -94,6 +106,7 @@ impl Worker {
             thread: Some(thread),
             audio,
             astro,
+            vata,
         })
     }
 
@@ -128,6 +141,20 @@ impl Worker {
     /// The HID reader is enabled for this process.
     pub fn reads_astro(&self) -> bool {
         self.astro.is_some()
+    }
+
+    /// The VATA reader opens the device node (not the bench fixture).
+    pub fn reads_vata(&self) -> bool {
+        self.vata.is_some()
+            && crate::capabilities::process().vata_read == crate::inventory::vata::ReadMode::Device
+    }
+
+    /// Queues one VATA reading. False when this process has no reader.
+    pub fn read_vata(&self, key: crate::inventory::vata::ReadKey) -> bool {
+        self.vata
+            .as_ref()
+            .map(|reader| reader.handle.submit(key))
+            .is_some()
     }
 
     pub fn native_gates(&self) -> alloy_core::astro::transport::Gates {
@@ -228,6 +255,7 @@ fn run(
     shared: Arc<Mutex<Published>>,
     targets: UsbTargets,
     astro: Option<ReadTargets>,
+    vata: Option<vata::Handle>,
 ) {
     let mut supervisor = Supervisor::new(uuid::Uuid::new_v4().simple().to_string());
     let mut socket = monitor().ok();
@@ -269,10 +297,29 @@ fn run(
                 let devices = supervisor.reconcile(scan, &batch.invalidated, accept_new);
                 let status = discovery_state(socket.is_some(), &devices);
                 let astro_devices = astro.as_ref().map(|_| devices.clone());
-                {
+                let (observations, vata_targets) =
+                    vata_view(&scanner.vata_units, &supervisor, &devices);
+                let rereads = {
                     let mut state = shared.lock().unwrap();
                     state.update_astro_ports(&supervisor);
                     state.replace(status, devices);
+                    state.vata_observe(observations)
+                };
+                if let Some(vata) = &vata {
+                    vata.replace(vata_targets);
+                    for key in rereads {
+                        vata.submit(key);
+                    }
+                } else {
+                    let mut state = shared.lock().unwrap();
+                    for key in rereads {
+                        state.vata_complete(
+                            &key,
+                            crate::inventory::vata::Outcome::Read(Err(
+                                alloy_core::vata::reading::ReadFailure::Stale,
+                            )),
+                        );
+                    }
                 }
                 if let (Some(astro), Some(devices)) = (&astro, astro_devices) {
                     astro.replace(&scanner.astro_targets, &supervisor, &devices);
@@ -336,6 +383,60 @@ fn run(
         }
     }
     targets.clear();
+}
+
+/// Identity of each recognized VATA session and the readable targets. Units
+/// that are suspended are inconclusive; removed ones are disconnected.
+fn vata_view(
+    units: &[vata::VataUnit],
+    supervisor: &Supervisor,
+    devices: &[DeviceSnapshot],
+) -> (Vec<crate::inventory::vata::Observation>, Vec<vata::Target>) {
+    use alloy_core::{DeviceModel, vata::identity::IdentityVerdict};
+    let sessions = supervisor.sessions_of(DeviceModel::RedragonVataProAbnt2);
+    let mut targets = Vec::new();
+    let observations = devices
+        .iter()
+        .filter(|device| device.model == DeviceModel::RedragonVataProAbnt2)
+        .map(|device| {
+            let session = sessions.iter().find(|(_, target)| {
+                target.id == device.id && target.generation == device.generation
+            });
+            let unit = session.and_then(|(key, _)| units.iter().find(|unit| unit.key == *key));
+            if let (Some((_, session)), Some(unit), Some(hid_generation)) =
+                (session, unit, device.hid_generation)
+                && let Some(path) = &unit.path
+            {
+                targets.push(vata::Target {
+                    key: crate::inventory::vata::ReadKey {
+                        id: device.id.clone(),
+                        generation: device.generation,
+                        hid_generation,
+                    },
+                    path: path.clone(),
+                    usb_token: session.incarnation.clone(),
+                });
+            }
+            let connected = device.connection != ConnectionState::Disconnected;
+            crate::inventory::vata::Observation {
+                id: device.id.clone(),
+                generation: device.generation,
+                hid_generation: device.hid_generation,
+                connected,
+                unit: match unit {
+                    Some(unit) if device.connection == ConnectionState::Connected => unit.verdict,
+                    _ => IdentityVerdict::Inconclusive,
+                },
+                revision: unit.and_then(|unit| unit.revision),
+                interface: unit.and_then(|unit| unit.interface),
+                collection: unit.is_some_and(|unit| unit.collection),
+                fingerprint: unit.is_some_and(|unit| unit.fingerprint),
+                port: unit.and_then(|unit| unit.port.clone()),
+                accessible: unit.is_some_and(|unit| unit.accessible),
+            }
+        })
+        .collect();
+    (observations, targets)
 }
 
 fn discovery_state(monitor_available: bool, devices: &[DeviceSnapshot]) -> DiscoveryState {
