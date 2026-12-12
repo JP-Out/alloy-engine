@@ -12,8 +12,10 @@ import { test } from "node:test";
 import {
   PROFILE_MARKER,
   PROFILE_NAME,
+  hashFile,
   previewEnv,
   profileDir,
+  profileStatus,
   safeToRemove,
   stampMatches,
   stateId,
@@ -75,15 +77,54 @@ test("o ambiente do preview descarta ALLOY_* herdado e fixa a simulação", () =
   assert.equal(env.PATH, "/bin");
 });
 
+test("um diretório preexistente sem marcador nunca é adotado", () => {
+  const root = temp();
+  try {
+    const profile = path.join(root, PROFILE_NAME);
+    assert.equal(profileStatus(profile), "absent");
+    mkdirSync(profile);
+    assert.equal(profileStatus(profile), "foreign", "sem marcador");
+    writeFileSync(path.join(profile, PROFILE_MARKER), "");
+    assert.equal(profileStatus(profile), "owned");
+    const file = path.join(root, "x", PROFILE_NAME);
+    mkdirSync(path.dirname(file));
+    writeFileSync(file, "");
+    assert.equal(profileStatus(file), "foreign", "arquivo");
+    const dangling = path.join(root, "y", PROFILE_NAME);
+    mkdirSync(path.dirname(dangling));
+    symlinkSync(path.join(root, "nada"), dangling);
+    assert.equal(profileStatus(dangling), "foreign", "link quebrado");
+    assert.equal(profileStatus(path.join(root, "outro")), "foreign", "nome");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("--no-build só aceita o binário compilado deste mesmo estado", () => {
   const clean = stateId("abc", "");
-  assert.equal(stampMatches(clean, stateId("abc", "")), true);
-  assert.equal(stampMatches(clean, stateId("def", "")), false);
-  assert.equal(stampMatches(clean, stateId("abc", "diff")), false);
-  assert.equal(
-    stampMatches(stateId("abc", "diff"), stateId("abc", "diff")),
-    true,
-  );
-  assert.equal(stampMatches(stateId("abc", "a"), stateId("abc", "b")), false);
-  assert.equal(stampMatches(null, clean), false);
+  const stamp = (state, binary = "h1") => ({ ...state, binary });
+  assert.equal(stampMatches(stamp(clean), stateId("abc", ""), "h1"), true);
+  assert.equal(stampMatches(stamp(clean), stateId("def", ""), "h1"), false);
+  assert.equal(stampMatches(stamp(clean), stateId("abc", "diff"), "h1"), false);
+  const dirty = stateId("abc", "diff");
+  assert.equal(stampMatches(stamp(dirty), stateId("abc", "diff"), "h1"), true);
+  assert.equal(stampMatches(stamp(dirty), stateId("abc", "b"), "h1"), false);
+  assert.equal(stampMatches(null, clean, "h1"), false);
+});
+
+test("o registro está vinculado ao hash do executável", () => {
+  const clean = stateId("abc", "");
+  const root = temp();
+  try {
+    const bin = path.join(root, "alloy-engine");
+    writeFileSync(bin, "build A");
+    const recorded = { ...clean, binary: hashFile(bin) };
+    assert.equal(stampMatches(recorded, clean, hashFile(bin)), true);
+    writeFileSync(bin, "build B");
+    assert.equal(stampMatches(recorded, clean, hashFile(bin)), false);
+    assert.equal(stampMatches({ ...clean }, clean, hashFile(bin)), false);
+    assert.equal(stampMatches({ ...clean, binary: "" }, clean, ""), false);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });

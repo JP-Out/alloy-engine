@@ -3,6 +3,7 @@
 //   npm run preview               compila e abre o checkout atual
 //   npm run preview -- --fresh    apaga o perfil de preview (e só ele) antes
 //   npm run preview -- --no-build reaproveita o binário, se ele for deste estado
+//                                 e o mesmo executável registrado (hash)
 //
 // Não altera o checkout, não troca de branch e preserva arquivos locais e não
 // rastreados. Para ver outro PR, use um worktree próprio (veja a mensagem de
@@ -44,11 +45,34 @@ export function profileDir(env = process.env, home = os.homedir()) {
  * tenha sido criado por este script (marcador). Qualquer dúvida recusa.
  */
 export function safeToRemove(profile) {
-  if (path.basename(profile) !== PROFILE_NAME) return false;
-  if (!existsSync(profile)) return false;
-  if (lstatSync(profile).isSymbolicLink()) return false;
-  const marker = path.join(profile, PROFILE_MARKER);
-  return existsSync(marker) && !lstatSync(marker).isSymbolicLink();
+  return profileStatus(profile) === "owned";
+}
+
+/**
+ * Classifica o caminho do perfil: `absent` (pode ser criado), `owned` (criado
+ * por este script, com marcador) ou `foreign` (existe e não é nosso: diretório
+ * preexistente sem marcador, arquivo, link ou nome inesperado).
+ */
+export function profileStatus(profile) {
+  if (path.basename(profile) !== PROFILE_NAME) return "foreign";
+  let info;
+  try {
+    info = lstatSync(profile);
+  } catch (error) {
+    return error.code === "ENOENT" ? "absent" : "foreign";
+  }
+  if (info.isSymbolicLink() || !info.isDirectory()) return "foreign";
+  try {
+    const marker = lstatSync(path.join(profile, PROFILE_MARKER));
+    return marker.isFile() ? "owned" : "foreign";
+  } catch {
+    return "foreign";
+  }
+}
+
+/** SHA-256 do conteúdo do executável. */
+export function hashFile(file) {
+  return createHash("sha256").update(readFileSync(file)).digest("hex");
 }
 
 /** Ambiente do aplicativo: sem `ALLOY_*` herdado e com a simulação fixa. */
@@ -65,10 +89,16 @@ export function stateId(head, diff) {
   return { head, diff: digest, dirty: diff.length > 0 };
 }
 
-/** O binário só vale se foi compilado exatamente deste estado. */
-export function stampMatches(stamp, state) {
+/**
+ * O binário só vale se foi compilado exatamente deste estado e se o executável
+ * atual é o mesmo que foi registrado (hash), não outro build no mesmo caminho.
+ */
+export function stampMatches(stamp, state, binaryHash) {
   return (
     !!stamp &&
+    typeof stamp.binary === "string" &&
+    stamp.binary.length > 0 &&
+    stamp.binary === binaryHash &&
     stamp.head === state.head &&
     stamp.diff === state.diff &&
     stamp.dirty === state.dirty
@@ -135,6 +165,12 @@ function main(args) {
   const binary = path.join(dirs.dev, "release", "alloy-engine");
   const stampPath = path.join(dirs.dev, STAMP_NAME);
 
+  const missing = () => {
+    console.error(
+      `Binário Dev não encontrado: ${binary}\nRode sem --no-build.`,
+    );
+    process.exit(1);
+  };
   if (build) {
     const compiled = run(
       process.execPath,
@@ -142,11 +178,17 @@ function main(args) {
       { stdio: "inherit" },
     );
     if (compiled.status !== 0) process.exit(compiled.status ?? 1);
+    if (!existsSync(binary)) missing();
     writeFileSync(
       stampPath,
-      JSON.stringify({ ...state, builtAt: new Date().toISOString() }),
+      JSON.stringify({
+        ...state,
+        binary: hashFile(binary),
+        builtAt: new Date().toISOString(),
+      }),
     );
   } else {
+    if (!existsSync(binary)) missing();
     const stamp = (() => {
       try {
         return JSON.parse(readFileSync(stampPath, "utf8"));
@@ -154,34 +196,27 @@ function main(args) {
         return null;
       }
     })();
-    if (!stampMatches(stamp, state)) {
+    if (!stampMatches(stamp, state, hashFile(binary))) {
       console.error(
         stamp
-          ? `O binário Dev foi compilado de outro estado (${String(stamp.head).slice(0, 7)}${stamp.dirty ? " com alterações" : ""}, ${stamp.builtAt}). Rode sem --no-build.`
+          ? `O binário Dev não corresponde ao registro de compilação (${String(stamp.head).slice(0, 7)}${stamp.dirty ? " com alterações" : ""}, ${stamp.builtAt}): estado ou executável diferentes. Rode sem --no-build.`
           : "Não há registro de uma compilação deste estado. Rode sem --no-build.",
       );
       process.exit(1);
     }
     console.log(`Binário Dev compilado em ${stamp.builtAt} deste estado.`);
   }
-  if (!existsSync(binary)) {
+
+  const profile = profileDir();
+  const status = profileStatus(profile);
+  if (status === "foreign") {
     console.error(
-      `Binário Dev não encontrado: ${binary}\nRode sem --no-build.`,
+      `Recusado: ${profile} já existe e não é um perfil de preview criado por este script (sem marcador). Nada foi adotado nem apagado; mova ou remova esse caminho manualmente.`,
     );
     process.exit(1);
   }
-
-  const profile = profileDir();
-  if (fresh) {
-    if (existsSync(profile)) {
-      if (!safeToRemove(profile)) {
-        console.error(
-          `Recusado: ${profile} não é um perfil de preview criado por este script. Nada foi apagado.`,
-        );
-        process.exit(1);
-      }
-      rmSync(profile, { recursive: true, force: true });
-    }
+  if (fresh && status === "owned") {
+    rmSync(profile, { recursive: true, force: true });
   }
   mkdirSync(profile, { recursive: true });
   writeFileSync(path.join(profile, PROFILE_MARKER), "perfil descartável\n");
