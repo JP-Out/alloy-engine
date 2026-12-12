@@ -1201,3 +1201,12 @@ Cada passo exige autorização específica. Antes de tudo: Stable sem tela do VA
 6. **Gate 4 · cor do Sólido.** Sólido com flag `0`: cor original → azul → cor original.
 7. **Gate 5 · interruptor.** Spectrum: desligar (brilho 0, LEDs apagados) e religar no último brilho positivo, com os demais campos preservados.
 8. **Encerramento.** Estado original restaurado e conferido; diário do auxiliar e registros `vata-recovery` revisados; decidir manter ou remover a instalação (`lxsudo /usr/bin/bash scripts/vata-helper-dev.sh uninstall`, depois reaplicar ao nó ou reconectar para voltar a `root:root 0600`). Nenhum ciclo de energia sem autorização.
+
+**Passos 1 e 2 · autorizados e executados em 12/12/2026.** Escritas não autorizadas.
+
+- Estado original: `hidraw0` (interface 00) e `hidraw1` (interface 01, `3-4:1.1`, descritor `ea2e204f…`) `crw------- root:root` sem ACL; `hidraw8` (ASTRO, interface 06) com ACL `user:usuario:rw-`. Alterações mostradas e confirmadas antes do comando elevado.
+- `lxsudo /usr/bin/bash scripts/vata-helper-dev.sh install target/release/alloy-hid-helper` (commit `cfec068`, SHA-256 `8e1b2ef9…b6a23c`, igual ao instalado): grupo `alloy-hid` GID 958 sem membros, `/usr/local/lib/alloy-engine/alloy-hid-helper` `-rwxr-sr-x root:alloy-hid`, `/run/alloy-hid` `0770` e arquivos `0660 root:alloy-hid`, regra em `/etc/udev/rules.d/`. Código 0.
+- Identidade do `hidraw1` reconferida pelo sysfs e `lxsudo /usr/bin/udevadm trigger --action=change /sys/class/hidraw/hidraw1`. Resultado: `hidraw1` `crw-rw---- root:alloy-hid`, ACL só `group::rw-`; `hidraw0` e `hidraw8` idênticos ao original.
+- Isolamento: usuário comum fora do grupo; abertura de `hidraw0` e `hidraw1` para leitura e escrita recusada (`Permission denied`), sem leitura de dados; diário e estado do auxiliar ilegíveis para o usuário.
+- Leitura única pelo auxiliar (`env -i … vata read`, só `03` e `05`): código 0, `stderr` vazio, saída com versão, resultado, unidade `b3d7:3-4:243:1`, digest e registros brutos, sem descritor nem relatórios de digitação. Slot 0: **Sólido (6), brilho 0, velocidade 3, cor `#FFFFFF`, flag 0**, igual à leitura da 07.4. Nenhum processo do auxiliar ficou ativo. Evidências em `evidencias-075-vata/fisico/`.
+- Instalação mantida para os gates seguintes. Remoção: `scripts/vata-helper-dev.sh uninstall` e novo `udevadm trigger` no nó.
