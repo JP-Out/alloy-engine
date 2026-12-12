@@ -21,6 +21,11 @@ import {
   type KeyboardLayout,
   type KeyboardPreference,
   type ModeFields,
+  type VataIdentity,
+  type VataLevelReading,
+  type VataLightingSnapshot,
+  type VataReadFailure,
+  type VataState,
 } from "../../lib/contracts.ts";
 import type { Text } from "../../lib/i18n.ts";
 import { choices } from "../settings/options.ts";
@@ -298,22 +303,206 @@ export function lightingView(
   };
 }
 
+/** Nível lido: `null` quando fora do domínio documentado (mostrado em bruto). */
+function level(reading: VataLevelReading) {
+  return reading.kind === "level" ? reading.value : null;
+}
+
+/**
+ * Tela de Iluminação a partir de uma leitura confirmada do teclado. Tudo fica
+ * somente leitura: a escrita física não existe nesta versão. Campos ausentes
+ * na leitura não aparecem e nenhum valor é inventado para completá-los.
+ */
+export function readingView(snapshot: VataLightingSnapshot) {
+  const { reading } = snapshot;
+  const known = reading.effect.kind === "known";
+  const mode = reading.effect.id;
+  const brightness = level(reading.brightness.value);
+  const speed = reading.speed ? level(reading.speed.value) : null;
+  const direction = reading.direction?.value ?? null;
+  const color = reading.color?.value ?? null;
+  const draft: LightingDraft = {
+    on: reading.lit !== "off",
+    mode,
+    brightness: brightness ?? 0,
+    restoreBrightness: brightness && brightness > 0 ? brightness : 0,
+    speed: speed ?? 0,
+    direction: direction?.choice ?? "first",
+    color: color
+      ? { r: color.r, g: color.g, b: color.b }
+      : { r: 0, g: 0, b: 0 },
+    palette: 0,
+  };
+  const fields = fieldsFor(mode);
+  const preview = fields.kind === "known" ? fields.effect.preview : null;
+  // A prévia só usa parâmetros lidos. Brilho zero sem equivalência validada,
+  // brilho fora do domínio, cor não lida ou paleta (não lida) não são desenhados.
+  const emission: Emission =
+    reading.lit === "off"
+      ? { kind: "off" }
+      : brightness === null || (brightness === 0 && reading.lit === "unknown")
+        ? { kind: "unknown" }
+        : !known
+          ? { kind: "unavailable" }
+          : preview === "spectrum"
+            ? { kind: "spectrum" }
+            : preview === "solid" && color
+              ? { kind: "uniform", color: draft.color }
+              : { kind: "unavailable" };
+  return {
+    draft,
+    known,
+    origin: snapshot.origin,
+    toggle: reading.lit,
+    emission,
+    shows: {
+      brightness: brightness !== null,
+      speed: reading.speed !== null && speed !== null,
+      direction: direction !== null,
+      color: color !== null,
+      palette: false,
+      perKeyEditor:
+        known && fields.kind === "known" && fields.effect.perKeyEditor,
+    },
+    /** Valores fora do domínio documentado, exibidos em bruto. */
+    raw: {
+      brightness:
+        reading.brightness.value.kind === "out_of_domain"
+          ? reading.brightness.value.raw
+          : null,
+      speed:
+        reading.speed?.value.kind === "out_of_domain"
+          ? reading.speed.value.raw
+          : null,
+      direction: direction && direction.choice === null ? direction.raw : null,
+    },
+    /** Campos cuja leitura ainda não foi confirmada para este efeito. */
+    unconfirmed: {
+      brightness: reading.brightness.read === "unconfirmed",
+      speed: reading.speed?.read === "unconfirmed",
+      direction: reading.direction?.read === "unconfirmed",
+    },
+  };
+}
+
+const failures = {
+  timeout: "O teclado não respondeu à leitura.",
+  disconnected: "O teclado foi desconectado durante a leitura.",
+  permission_denied: "Sem permissão de acesso à interface de iluminação.",
+  invalid_response: "Resposta inesperada do teclado. Nenhum valor foi exibido.",
+  device_status: "Resposta inesperada do teclado. Nenhum valor foi exibido.",
+  unknown_slot: "Slot ativo desconhecido. Nenhum valor foi exibido.",
+  stale: "A conexão mudou durante a leitura.",
+  busy: "Outro programa está usando a interface de iluminação.",
+  io: "Falha de comunicação com o teclado.",
+} as const satisfies Record<VataReadFailure, Text>;
+
+const verdicts = {
+  compatible: null,
+  inconclusive: "Identificação inconclusiva. A leitura não é permitida.",
+  incompatible_revision:
+    "Revisão USB incompatível com a unidade validada. A leitura não é permitida.",
+  incompatible_interface:
+    "Interface USB incompatível com a unidade validada. A leitura não é permitida.",
+  incompatible_descriptor:
+    "Descritor HID incompatível com a unidade validada. A leitura não é permitida.",
+  disconnected: "Dispositivo indisponível.",
+  access_unavailable:
+    "Sem permissão de acesso à interface de iluminação. A leitura física aguarda aprovação.",
+  ambiguous:
+    "Mais de uma unidade compatível conectada. A leitura fica suspensa até restar uma.",
+} as const satisfies Record<VataIdentity["verdict"], Text | null>;
+
+/**
+ * Mensagem da leitura física e se cabe "Ler novamente". `null` quando há
+ * leitura confirmada da unidade real, sem nada a avisar.
+ */
+export function readStatus(
+  state: VataState | null,
+): { text: Text; retry: boolean } | null {
+  if (!state) {
+    return {
+      text: "Leitura da iluminação não habilitada nesta versão.",
+      retry: false,
+    };
+  }
+  const read = state.read;
+  switch (read.kind) {
+    case "disabled":
+      return {
+        text: "Leitura da iluminação não habilitada nesta versão.",
+        retry: false,
+      };
+    case "blocked":
+      return {
+        text: verdicts[state.identity.verdict] ?? "Dispositivo indisponível.",
+        retry: false,
+      };
+    case "safety_unavailable":
+      return {
+        text: "Segurança física indisponível. A leitura foi recusada.",
+        retry: true,
+      };
+    case "in_use":
+      return {
+        text: "O teclado está em uso por outra instância do Alloy Engine.",
+        retry: true,
+      };
+    case "idle":
+      return { text: "Iluminação ainda não lida.", retry: true };
+    case "reading":
+      return { text: "Lendo a iluminação…", retry: false };
+    case "failed":
+      return { text: failures[read.reason], retry: true };
+    case "confirmed":
+      return read.snapshot.origin === "bench_fixture"
+        ? {
+            text: "Leitura simulada com a evidência de bancada (Dev). Não é o estado do teclado.",
+            retry: true,
+          }
+        : null;
+  }
+}
+
+/** Resumo da verificação de identidade exibido em Configurações. */
+export function identitySummary(identity: VataIdentity | null): Text {
+  if (!identity) {
+    return "Fabricante, modelo e layout vêm do catálogo do Alloy. ID e revisão USB só aparecem quando lidos do dispositivo.";
+  }
+  switch (identity.verdict) {
+    case "compatible":
+    case "access_unavailable":
+      return "Unidade verificada pela revisão USB, pela interface 01 e pelo descritor da coleção de fabricante ff1c:0092.";
+    case "ambiguous":
+      return "Mais de uma unidade compatível conectada, sem atributo que as distinga.";
+    case "disconnected":
+      return "Dados da última conexão verificada.";
+    default:
+      return "Identificação inconclusiva ou incompatível com a unidade validada.";
+  }
+}
+
 export type IdentificationRow = {
   title: Text;
-  /** `null` quando o dado não é lido nesta versão. */
+  /** `null` quando o dado não foi observado. */
   value: string | null;
-  source: "catalog" | "inventory" | "unavailable";
+  source: "catalog" | "inventory" | "device" | "unavailable";
 };
 
 /**
  * Identificação em Configurações. Fabricante, modelo e layout vêm do catálogo
- * do Alloy; a conexão, do inventário. ID e revisão USB só serão exibidos quando
- * lidos do dispositivo (07.3): hoje constam como indisponíveis.
+ * do Alloy; a conexão, do inventário. ID USB, revisão e porta vêm dos
+ * metadados USB observados (07.3); sem eles, ID e revisão ficam indisponíveis
+ * e a porta é omitida.
  */
 export function identificationRows(
   device: Pick<DeviceSnapshot, "transport">,
+  identity: VataIdentity | null = null,
 ): IdentificationRow[] {
-  return [
+  const observed = (
+    value: string | null | undefined,
+  ): IdentificationRow["source"] => (value ? "device" : "unavailable");
+  const rows: IdentificationRow[] = [
     { title: "Fabricante", value: "Redragon", source: "catalog" },
     { title: "Modelo", value: "K580RGB-PRO", source: "catalog" },
     {
@@ -326,7 +515,19 @@ export function identificationRows(
       value: device.transport === "usb" ? "USB" : null,
       source: device.transport === "usb" ? "inventory" : "unavailable",
     },
-    { title: "ID USB", value: null, source: "unavailable" },
-    { title: "Revisão USB", value: null, source: "unavailable" },
+    {
+      title: "ID USB",
+      value: identity?.usbId ?? null,
+      source: observed(identity?.usbId),
+    },
+    {
+      title: "Revisão USB",
+      value: identity?.revision ?? null,
+      source: observed(identity?.revision),
+    },
   ];
+  if (identity?.port) {
+    rows.push({ title: "Porta USB", value: identity.port, source: "device" });
+  }
+  return rows;
 }

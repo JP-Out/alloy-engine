@@ -15,9 +15,11 @@ import { deviceVisuals } from "../home/device-card";
 import { Choice } from "../settings/controls";
 import { DeviceName } from "../settings/device-name";
 import { choices } from "../settings/options";
+import { useVataState } from "./client";
 import {
   detectedKeyboard,
   identificationRows,
+  identitySummary,
   keyboardView,
   supportedKeyboards,
 } from "./model";
@@ -51,7 +53,8 @@ function Row({ title, value }: { title: Text; value: string | null }) {
 
 /**
  * Configurações do VATA PRO: identificação e representação do teclado. Só mostra
- * dados com fonte confiável; porta USB, série e firmware ficam de fora.
+ * dados com fonte confiável: ID, revisão e porta USB observados no udev/sysfs
+ * (a porta só quando inequívoca); série e firmware ficam de fora.
  */
 export function VataSettings({
   device,
@@ -65,6 +68,10 @@ export function VataSettings({
   onKeyboard,
 }: VataSettingsProps) {
   const t = useText();
+  // Só a identidade: Configurações nunca pede a leitura da iluminação.
+  const identity =
+    useVataState(device.id, device.generation, true, false).state?.identity ??
+    null;
   const modeId = useId();
   const layoutId = useId();
   const formatId = useId();
@@ -142,15 +149,11 @@ export function VataSettings({
       </header>
       <AstroCard title="Identificação" className="vata-settings-card">
         <DeviceInformation>
-          {identificationRows(device).map((row) => (
+          {identificationRows(device, identity).map((row) => (
             <Row key={row.title} title={row.title} value={row.value} />
           ))}
         </DeviceInformation>
-        <p className="astro-capability">
-          {t(
-            "Fabricante, modelo e layout vêm do catálogo do Alloy. ID e revisão USB só aparecem quando lidos do dispositivo.",
-          )}
-        </p>
+        <p className="astro-capability">{t(identitySummary(identity))}</p>
       </AstroCard>
       <AstroCard title="Preferências" className="vata-settings-card">
         <div className="astro-row">

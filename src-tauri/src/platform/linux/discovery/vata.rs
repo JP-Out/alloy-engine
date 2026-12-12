@@ -452,4 +452,46 @@ mod tests {
             Outcome::SafetyUnavailable
         );
     }
+
+    /// Exclusão entre Stable e Dev: a trava do dispositivo da raiz compartilhada
+    /// recusa a leitura como "em uso", antes de abrir o nó.
+    #[test]
+    fn a_unit_held_by_another_channel_is_reported_in_use_without_opening() {
+        use crate::platform::linux::safety::{STABLE_IDENTIFIER, test_safety};
+        use alloy_core::safety::{PhysicalSafety, ReleaseChannel};
+        let dir = tempfile::tempdir().unwrap();
+        let stable = test_safety(dir.path(), ReleaseChannel::Stable, STABLE_IDENTIFIER);
+        let dev = test_safety(
+            dir.path(),
+            ReleaseChannel::Development,
+            "com.alloyengine.desktop.dev",
+        );
+        assert_eq!(stable.prepare(), PhysicalSafety::Ready);
+        assert_eq!(dev.prepare(), PhysicalSafety::Ready);
+        let target = Target {
+            key: ReadKey {
+                id: alloy_core::DeviceId::from_verified_key("fixture").unwrap(),
+                generation: 1,
+                hid_generation: 1,
+            },
+            path: NodePath {
+                usb: "/nonexistent-usb".into(),
+                hid: "/nonexistent-hid".into(),
+                raw: "/nonexistent".into(),
+                hid_token: "fixture".into(),
+            },
+            usb_token: "3:5:21:4242".into(),
+        };
+        let held = stable.acquire(&target.usb_token).unwrap();
+        assert_eq!(
+            read(&target, Some(&dev), ReadMode::Device),
+            Outcome::InUse(Some(ReleaseChannel::Stable))
+        );
+        drop(held);
+        // Sem a trava alheia, a leitura passa à verificação do nó (inexistente aqui).
+        assert_eq!(
+            read(&target, Some(&dev), ReadMode::Device),
+            Outcome::Read(Err(ReadFailure::Stale))
+        );
+    }
 }
