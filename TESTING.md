@@ -1189,6 +1189,29 @@ Verificações obrigatórias sem falhas: `cargo fmt`, `cargo clippy -D warnings`
 - Correção aplicada durante a validação: a nota de níveis liberados passou a ficar no mesmo campo do slider.
 - Ocorrência: antes de restringir o driver ao PID, três comandos de navegação (voltar à Home e abrir o VATA) atingiram a Stable v0.1.0 aberta pelo usuário. Só navegação, sem gravação nem operação física.
 
+### Gate 6 breve na porta nova (12/12/2026)
+
+Autorizado pelo responsável depois da troca de porta: um gate curto só com o essencial, mais o auxiliar corrigido.
+
+**Preparação.**
+- Auxiliar reinstalado com o bloqueio próprio da conexão (`lxsudo /usr/bin/bash scripts/vata-helper-dev.sh install …`). SHA-256 `df0ab0eb…`, `-rwxr-sr-x root:alloy-hid`.
+- Porta `1-4` (chipset A320), token `b1d11:1-4:243:1`. `hidraw0` `root:root 0600`, `hidraw1` `root:alloy-hid 0660`, e o usuário fora do grupo.
+- Partida diferente do gate 6: Rainbow (11), brilho 5, velocidade 3, direção `00`, cor `00FF00`, digest `77ec98a5`. A mudança veio das teclas do próprio teclado durante a troca de porta e alterou também bytes que o Alloy nunca escreve (`+3`, `+8` e `+19..21`). Leitura idêntica antes e depois da instalação.
+
+**Roteiro.** Dev no perfil `gate6`, com notificação 8 s antes de cada alteração. Cada passo foi conferido pela leitura direta do auxiliar: só os bytes planejados mudaram no registro 0, e os registros 1 e 2 e o bloco `03` ficaram iguais.
+- Sólido verde e depois branco no brilho 5.
+- Descida rápida até o brilho 1, com 20 s de branco no brilho 1 e 20 s no brilho 5.
+- No brilho 5: vermelho, verde, azul, amarelo, ciano, magenta e laranja `#FF8000`, depois o verde inicial.
+- Spectrum com velocidade 3 → 4 → 3, 25 s cada.
+- Interruptor: desligou (seletor bloqueado) e religou no brilho 5.
+
+**Resultado.** 30 intenções, todas `confirmed`, nenhuma sem desfecho. Vinte foram do roteiro. Dez foram feitas pelo responsável na interface durante o Spectrum:
+- velocidade 3/4 duas vezes;
+- interruptor duas vezes;
+- Corrida das Sombras (12) e volta ao Spectrum.
+
+O estado final (Spectrum, brilho 5, velocidade 3) difere da partida só no byte do efeito, porque a seleção do Rainbow não está liberada no Alloy. O efeito pode voltar ao Rainbow pela tecla do teclado. Evidências em `fisico/gate6r-*` e capturas em `gate6r/`. O relato visual está pendente.
+
 ### Bloqueio da conexão no próprio auxiliar (07.5, revisão de segurança)
 
 **Achado do responsável.** A quarentena após uma escrita não confirmada existia só no aplicativo, nos registros `vata-recovery/` do usuário. O auxiliar gravava a intenção e o desfecho no diário, mas não os consultava. Executado diretamente, ele aceitaria outra escrita depois de um desfecho não confirmado ou de uma invocação interrompida no meio da transação.
@@ -1209,7 +1232,7 @@ Verificações obrigatórias sem falhas: `cargo fmt`, `cargo clippy -D warnings`
 - O formato do estado aceita só uma linha válida.
 - O aplicativo reflete a recusa do auxiliar como quarentena.
 
-Uma reconexão ou ensaio físico para validar a correção depende de reinstalar o auxiliar do Dev, que exige autorização própria. O auxiliar instalado hoje é a versão anterior à correção.
+O auxiliar corrigido foi instalado no Dev e usado no gate 6 breve, sem desfecho não confirmado. O caminho de bloqueio só tem cobertura nos testes, porque provocar uma falha real de escrita não foi autorizado.
 
 ### Plano de bancada a autorizar (07.5)
 
