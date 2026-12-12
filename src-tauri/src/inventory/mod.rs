@@ -101,6 +101,11 @@ impl Inventory {
             .and_then(|_| std::env::var("ALLOY_ASTRO_DEMO").ok())
             .and_then(|value| DemoScenario::from_environment(&value))
             .unwrap_or_default();
+        // Último brilho positivo do VATA, guardado no Alloy (fora do Git e dos builds).
+        let restore_file = data_dir
+            .as_ref()
+            .filter(|_| mode.is_none())
+            .map(|dir| dir.join(vata::RESTORE_FILE));
         // Automated tests never resolve the real root: they inject directories.
         #[cfg(all(target_os = "linux", not(test)))]
         let safety = mode
@@ -116,6 +121,7 @@ impl Inventory {
             fixture,
             #[cfg(target_os = "linux")]
             safety,
+            restore_file,
         )
     }
 
@@ -124,6 +130,7 @@ impl Inventory {
         automatic: bool,
         fixture: DemoScenario,
         #[cfg(target_os = "linux")] safety: Option<Arc<HardwareSafety>>,
+        restore_file: Option<std::path::PathBuf>,
     ) -> Self {
         // Simulation never reads or writes the shared safety root (D3).
         #[cfg(target_os = "linux")]
@@ -200,7 +207,9 @@ impl Inventory {
             astro_usb: Vec::new(),
             vata: if mode.is_none() {
                 let grants = crate::capabilities::process();
-                vata::VataBoard::new(grants.vata_read).with_writes(grants.vata_write)
+                vata::VataBoard::new(grants.vata_read)
+                    .with_writes(grants.vata_write)
+                    .with_restore_file(restore_file)
             } else {
                 vata::VataBoard::new(vata::ReadMode::Disabled)
             },
@@ -1304,6 +1313,7 @@ mod tests {
             DemoScenario::On,
             #[cfg(target_os = "linux")]
             None,
+            None,
         );
         let device = inventory.snapshot().devices.remove(0);
         let request = AstroOperation {
@@ -1682,6 +1692,7 @@ mod tests {
             true,
             DemoScenario::On,
             Some(safety.clone()),
+            None,
         );
         assert!(demo.state.lock().unwrap().safety.is_none());
         assert_eq!(safety.status(), PhysicalSafety::NotRequired);

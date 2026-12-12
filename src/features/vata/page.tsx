@@ -25,6 +25,7 @@ import {
   clampPalette,
   detectedKeyboard,
   fieldsFor,
+  levelsNeedNote,
   keyboardView,
   lightingView,
   paletteChoices,
@@ -409,7 +410,7 @@ function Released({
   children: ReactNode;
 }) {
   const t = useText();
-  if (levels.length === 0) return children;
+  if (!levelsNeedNote(levels)) return children;
   return (
     <div className="vata-field">
       {children}

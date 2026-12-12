@@ -92,6 +92,9 @@ export function hslToRgb(h: number, s: number, l: number): Rgb {
   return hsvToRgb({ h, s: v === 0 ? 0 : (2 * (v - l)) / v, v });
 }
 
+/** Abaixo disso a cor é tratada como neutra (branco, cinza). */
+const NEUTRAL_SATURATION = 0.1;
+
 /**
  * Tons da legenda e do halo para uma cor emitida. Escurecer no tema claro e
  * clarear no escuro mantém o contraste da legenda sobre a tecla neutra, sem
@@ -99,7 +102,9 @@ export function hslToRgb(h: number, s: number, l: number): Rgb {
  */
 export function emissionTones(color: Rgb, theme: "dark" | "light") {
   const { h, s, l } = rgbToHsl(color);
-  const chroma = Math.max(s, 0.35);
+  // Branco e cinza não têm matiz (h = 0 é vermelho): reforçar a saturação
+  // deles inventaria uma cor. Só as cores cromáticas ganham o mínimo.
+  const chroma = s < NEUTRAL_SATURATION ? s : Math.max(s, 0.35);
   const legend =
     theme === "dark"
       ? hslToRgb(h, chroma, Math.max(l, 0.78))

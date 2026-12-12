@@ -191,7 +191,7 @@ mod tests {
     fn access_lists_only_the_evidence_of_the_current_mode() {
         let lit = access(&spectrum(5), None).unwrap();
         assert_eq!(lit.effects, [4, 6, 12, 20]);
-        assert_eq!(lit.brightness, [0, 4, 5]);
+        assert_eq!(lit.brightness, [0, 1, 2, 3, 4, 5]);
         assert_eq!(lit.speed, [3, 4]);
         assert!(!lit.color);
         assert_eq!(
@@ -231,11 +231,11 @@ mod tests {
             Err(Refusal::NoRestore)
         );
         assert_eq!(
-            resolve(Intent::Lighting { on: true }, &spectrum(0), Some(3)),
+            resolve(Intent::Lighting { on: true }, &spectrum(0), Some(7)),
             Err(Refusal::NoRestore)
         );
         assert_eq!(
-            access(&spectrum(0), Some(3)).unwrap().toggle,
+            access(&spectrum(0), Some(7)).unwrap().toggle,
             Some(ToggleAccess {
                 lit: false,
                 restore: None

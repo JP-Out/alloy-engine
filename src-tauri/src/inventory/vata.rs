@@ -19,6 +19,20 @@ use alloy_core::{
     },
 };
 
+use serde::{Deserialize, Serialize};
+use std::path::{Path, PathBuf};
+
+/// Efeito do slot 0, o único com escrita.
+fn mode_of(raw: &RawLighting) -> Option<u8> {
+    (raw.active_slot.index() == 0)
+        .then(|| {
+            raw.records
+                .first()
+                .and_then(|record| record.first().copied())
+        })
+        .flatten()
+}
+
 /// Capacidade de leitura deste processo (`capabilities::Grants::vata_read`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum ReadMode {
@@ -136,9 +150,56 @@ pub struct VataBoard {
     write: bool,
     units: Vec<Unit>,
     sequence: u32,
-    /// Último brilho positivo confirmado onde zero apaga, por unidade. Fica no
-    /// Alloy, separado do estado real, e sobrevive à reconexão da mesma unidade.
-    restore: Vec<(DeviceId, u8)>,
+    /// Último brilho positivo confirmado onde zero apaga, por efeito do slot 0.
+    /// Fica no Alloy, separado do estado real, e sobrevive à reconexão e ao
+    /// reinício: o bloqueio do estado apagado não depende da memória do processo.
+    /// A unidade não tem número de série, e o auxiliar só aceita uma unidade.
+    restore: Vec<(u8, u8)>,
+    restore_file: Option<PathBuf>,
+}
+
+/// Arquivo da referência de restauração, no diretório de dados do canal.
+pub const RESTORE_FILE: &str = "vata-restore.json";
+
+#[derive(Serialize, Deserialize)]
+struct RestoreFile {
+    version: u8,
+    /// `(efeito, brilho)`.
+    levels: Vec<(u8, u8)>,
+}
+
+/// Lê a referência guardada; arquivo ausente ou inválido não tem referência.
+fn load_restore(path: &Path) -> Vec<(u8, u8)> {
+    std::fs::read(path)
+        .ok()
+        .and_then(|bytes| serde_json::from_slice::<RestoreFile>(&bytes).ok())
+        .filter(|file| file.version == 1)
+        .map(|file| {
+            file.levels
+                .into_iter()
+                .filter(|(_, value)| *value > 0)
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// Grava em arquivo temporário e renomeia; falha só perde a referência.
+fn store_restore(path: &Path, levels: &[(u8, u8)]) {
+    let Ok(bytes) = serde_json::to_vec(&RestoreFile {
+        version: 1,
+        levels: levels.to_vec(),
+    }) else {
+        return;
+    };
+    let temporary = path.with_extension("json.tmp");
+    let written = path
+        .parent()
+        .is_some_and(|dir| std::fs::create_dir_all(dir).is_ok())
+        && std::fs::write(&temporary, bytes).is_ok()
+        && std::fs::rename(&temporary, path).is_ok();
+    if !written {
+        let _ = std::fs::remove_file(&temporary);
+    }
 }
 
 impl VataBoard {
@@ -155,17 +216,32 @@ impl VataBoard {
         self
     }
 
-    fn restore_of(&self, id: &DeviceId) -> Option<u8> {
+    /// Guarda a referência no arquivo indicado e carrega a anterior.
+    pub fn with_restore_file(mut self, path: Option<PathBuf>) -> Self {
+        self.restore = path.as_deref().map(load_restore).unwrap_or_default();
+        self.restore_file = path;
+        self
+    }
+
+    fn restore_of(&self, raw: &RawLighting) -> Option<u8> {
+        let mode = mode_of(raw)?;
         self.restore
             .iter()
-            .find(|(unit, _)| unit == id)
+            .find(|(effect, _)| *effect == mode)
             .map(|(_, value)| *value)
     }
 
-    fn remember(&mut self, id: &DeviceId, raw: &RawLighting) {
-        if let Some(value) = control::restore_reference(raw) {
-            self.restore.retain(|(unit, _)| unit != id);
-            self.restore.push((id.clone(), value));
+    fn remember(&mut self, raw: &RawLighting) {
+        let (Some(value), Some(mode)) = (control::restore_reference(raw), mode_of(raw)) else {
+            return;
+        };
+        if self.restore.contains(&(mode, value)) {
+            return;
+        }
+        self.restore.retain(|(effect, _)| *effect != mode);
+        self.restore.push((mode, value));
+        if let Some(path) = &self.restore_file {
+            store_restore(path, &self.restore);
         }
     }
 
@@ -291,7 +367,7 @@ impl VataBoard {
                                 && unit.pending.is_none()
                                 && matches!(unit.read, ReadState::Confirmed { .. })
                         })
-                        .and_then(|(raw, _)| control::access(raw, self.restore_of(id))),
+                        .and_then(|(raw, _)| control::access(raw, self.restore_of(raw))),
                     pending: unit.pending,
                     last: unit.last,
                 },
@@ -357,8 +433,7 @@ impl VataBoard {
             Outcome::Quarantined => (None, ReadState::Quarantined),
         };
         if let Some((raw, _)) = &fetched {
-            let id = key.id.clone();
-            self.remember(&id, raw);
+            self.remember(raw);
         }
         let unit = &mut self.units[index];
         unit.read = match fetched {
@@ -395,7 +470,6 @@ impl VataBoard {
         if !self.write {
             return Err(Refusal::NotPermitted);
         }
-        let restore = self.restore_of(id);
         let index = self
             .units
             .iter()
@@ -420,7 +494,7 @@ impl VataBoard {
             return Err(Refusal::Stale);
         }
         let (raw, token) = unit.raw.as_ref().ok_or(Refusal::Stale)?;
-        let change = control::resolve(intent, raw, restore)?;
+        let change = control::resolve(intent, raw, self.restore_of(raw))?;
         let job = ApplyJob {
             key: ReadKey {
                 id: id.clone(),
@@ -468,8 +542,7 @@ impl VataBoard {
             return (false, None);
         };
         if let Some((raw, _)) = &applied.after {
-            let id = key.id.clone();
-            self.remember(&id, raw);
+            self.remember(raw);
         }
         let revision = self.next();
         let unit = &mut self.units[index];
@@ -765,7 +838,7 @@ mod tests {
         let write = board.state(&id("vata"), 1).unwrap().write;
         assert!(write.enabled);
         let access = write.access.unwrap();
-        assert_eq!(access.brightness, [0, 4, 5]);
+        assert_eq!(access.brightness, [0, 1, 2, 3, 4, 5]);
         // O acesso direto de bancada da 07.4 nunca escreve.
         let device = VataBoard::new(ReadMode::Device).with_writes(true);
         assert!(!device.write);
@@ -791,7 +864,7 @@ mod tests {
             Err(Refusal::Stale)
         );
         assert_eq!(
-            board.prepare(&vata, 1, revision, Intent::Brightness { value: 3 }),
+            board.prepare(&vata, 1, revision, Intent::Brightness { value: 6 }),
             Err(Refusal::OutOfDomain)
         );
         let job = board
@@ -908,6 +981,66 @@ mod tests {
             .unwrap();
         assert_eq!(on.change, Change::Brightness { value: 5 });
         assert_eq!(on.unit.as_deref(), Some("b3d6:3-2:241:0"));
+    }
+
+    #[test]
+    fn the_restore_reference_survives_a_restart_so_the_dark_lock_does_not_depend_on_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join(RESTORE_FILE);
+        let read = |board: &mut VataBoard, raw: RawLighting| {
+            board.observe(vec![unit("vata", 1, 1)]);
+            let key = board.request(&id("vata"), 1).unwrap();
+            board.complete(
+                &key,
+                Outcome::Fetched {
+                    raw,
+                    unit: "b3d5:3-2:241:0".into(),
+                },
+            );
+        };
+        let toggle = |board: &VataBoard| {
+            board
+                .state(&id("vata"), 1)
+                .unwrap()
+                .write
+                .access
+                .unwrap()
+                .toggle
+                .unwrap()
+        };
+        let mut dark = raw(4);
+        dark.records[0][1] = 0;
+        // Sem referência guardada: o interruptor não religa.
+        let mut first = VataBoard::new(ReadMode::Helper)
+            .with_writes(true)
+            .with_restore_file(Some(file.clone()));
+        read(&mut first, dark.clone());
+        assert_eq!(toggle(&first).restore, None);
+        // Um brilho positivo lido no Spectrum vira a referência e é gravado.
+        let mut lit = VataBoard::new(ReadMode::Helper)
+            .with_writes(true)
+            .with_restore_file(Some(file.clone()));
+        read(&mut lit, raw(4));
+        assert!(file.exists());
+        // Outro processo lê o teclado apagado: mesma referência, mesmo bloqueio.
+        let mut restarted = VataBoard::new(ReadMode::Helper)
+            .with_writes(true)
+            .with_restore_file(Some(file.clone()));
+        read(&mut restarted, dark.clone());
+        assert!(!toggle(&restarted).lit);
+        assert_eq!(toggle(&restarted).restore, Some(5));
+        // A referência é do efeito: outro efeito não a herda.
+        let mut solid = raw(6);
+        solid.records[0][1] = 0;
+        let mut other = VataBoard::new(ReadMode::Helper)
+            .with_writes(true)
+            .with_restore_file(Some(file.clone()));
+        read(&mut other, solid);
+        assert_eq!(other.restore_of(&raw(6)), None);
+        // Arquivo corrompido: nenhuma referência, sem falhar.
+        std::fs::write(&file, b"{").unwrap();
+        let broken = VataBoard::new(ReadMode::Helper).with_restore_file(Some(file));
+        assert_eq!(broken.restore_of(&dark), None);
     }
 
     #[test]

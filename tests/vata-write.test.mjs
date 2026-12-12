@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import {
   readStatus,
+  levelsNeedNote,
   snapLevel,
   writeStatus,
   writeView,
@@ -119,6 +120,14 @@ test("o arraste só para em níveis liberados, no sentido do gesto", () => {
   assert.equal(snapLevel(3, 3, [3, 4]), 3);
   assert.equal(snapLevel(0, 3, [3, 4]), 3);
   assert.equal(snapLevel(2, 4, []), 4);
+});
+
+test("a nota de níveis só aparece quando a evidência deixa lacunas", () => {
+  assert.equal(levelsNeedNote([0, 1, 2, 3, 4, 5]), false);
+  assert.equal(levelsNeedNote([]), false);
+  assert.equal(levelsNeedNote([0, 4, 5]), true);
+  assert.equal(levelsNeedNote([3, 4]), true);
+  assert.equal(levelsNeedNote([4, 5]), true);
 });
 
 test("rascunho, pendente e confirmado são distintos", () => {

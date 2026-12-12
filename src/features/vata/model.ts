@@ -565,6 +565,14 @@ export function writeView(state: VataState | null): WriteView {
 }
 
 /**
+ * Os níveis precisam de aviso quando a evidência deixa lacunas: uma faixa
+ * contínua a partir de 0 (brilho 0–5 do Spectrum) dispensa a nota.
+ */
+export function levelsNeedNote(levels: readonly number[]) {
+  return levels.length > 0 && !levels.every((level, index) => level === index);
+}
+
+/**
  * Nível liberado mais próximo no sentido do gesto: o controle nunca oferece
  * um valor sem evidência para o efeito. Sem níveis, devolve `from`.
  */

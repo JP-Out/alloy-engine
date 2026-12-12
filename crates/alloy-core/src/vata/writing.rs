@@ -65,7 +65,7 @@ pub enum Change {
 /// - Passagem Dupla (16): brilho 5 → 4 → 5 por releitura, sem observação.
 pub fn level_domain(mode: u8, kind: FieldKind) -> &'static [u8] {
     match (mode, kind) {
-        (4, FieldKind::Brightness) => &[0, 4, 5],
+        (4, FieldKind::Brightness) => &[0, 1, 2, 3, 4, 5],
         (16, FieldKind::Brightness) => &[4, 5],
         (4, FieldKind::Speed) => &[3, 4],
         _ => &[],
@@ -468,7 +468,7 @@ mod tests {
             ok(Change::Brightness { value: 5 }, &spectrum),
             Err(Refusal::NoChange)
         );
-        for value in [1, 2, 3, 6, 25, 26, 255] {
+        for value in [6, 25, 26, 255] {
             assert_eq!(
                 ok(Change::Brightness { value }, &spectrum),
                 Err(Refusal::OutOfDomain),
