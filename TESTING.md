@@ -1227,7 +1227,17 @@ Cada passo exige autorização específica. Antes de tudo: Stable sem tela do VA
 - Restauração: com o Spectrum apagado e a referência de brilho na memória, a tela desabilitou o seletor de efeito (regra do estado desligado). O app foi reaberto (a referência é só em memória), releu Spectrum/brilho 0 com o seletor disponível e restaurou Sólido, confirmado. Leitura final idêntica ao original, digest `bc5b1ffc…`.
 - Registros `vata-recovery/`: seis pares `pending` → `confirmed` (efeito 4, brilho 5, 4, 5, 0, efeito 6); nenhum bloqueio do VATA restante.
 - Diário do auxiliar: intenção antes de cada envio e resultado `confirmed`, digests `bc5b1ffc → d0e46048 → 7b2ec83f → 8f392abe → 7b2ec83f → d0e46048 → bc5b1ffc`; sem dados de teclas.
-- Confirmação visual dos níveis pendente do relato do responsável (o teclado acendeu em Spectrum durante o ensaio).
+- Confirmação visual: o responsável confirmou que o teclado respondeu às alterações de brilho.
 - Achado para decisão: depois de apagar pelo brilho, o efeito só pode ser trocado religando (gate 5) ou reabrindo o app, porque a desabilitação depende da referência em memória.
+
+**Gate 3 · velocidade · autorizado e executado em 12/12/2026.** Gates 4 e 5 não autorizados.
+
+- Antes: leitura direta igual ao original (digest `bc5b1ffc…`). Mesmo caminho completo, com leitura direta após cada passo.
+- Preparação: Sólido → Spectrum e brilho 0 → 5 (para a velocidade ficar visível), ambos confirmados.
+- Ensaio pelo slider (→, ←): velocidade 3 → 4 → 3, cada passo confirmado pela releitura; na leitura direta só `+2` mudou além dos campos da preparação; registros 1 e 2 e bloco `03` iguais.
+- Restauração: brilho 5 → 0 confirmado; app reaberto pela mesma inconsistência do seletor do gate 2; Sólido confirmado. Leitura final idêntica ao original, digest `bc5b1ffc…`.
+- Registros `vata-recovery/`: seis pares `pending` → `confirmed` (efeito 4, brilho 5, velocidade 4 e 3, brilho 0, efeito 6); nenhum bloqueio do VATA restante.
+- Diário do auxiliar: intenção antes de cada envio e `confirmed`, digests `bc5b1ffc → d0e46048 → 7b2ec83f → 859b4f92 → 7b2ec83f → d0e46048 → bc5b1ffc`; sem dados de teclas.
+- Confirmação visual da velocidade pendente do relato do responsável.
 
 - Instalação mantida para os gates seguintes. Remoção: `scripts/vata-helper-dev.sh uninstall` e novo `udevadm trigger` no nó.
