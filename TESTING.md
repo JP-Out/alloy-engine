@@ -1263,4 +1263,16 @@ Cada passo exige autorização específica. Antes de tudo: Stable sem tela do VA
 - Diário do auxiliar: o interruptor aparece como as escritas de brilho correspondentes; intenção antes de cada envio e `confirmed`, digests `bc5b1ffc → d0e46048 → 7b2ec83f → d0e46048 → 7b2ec83f → d0e46048 → bc5b1ffc`; sem dados de teclas.
 - Confirmação visual do interruptor pendente do relato do responsável.
 
+**Correções e ensaios de cor · autorizados e executados em 12/12/2026** (commit `71399fe`).
+
+- Código: prévia sem saturação forçada em cores neutras (`emissionTones`), referência do interruptor persistida por efeito em `vata-restore.json`, brilho do Spectrum ampliado para 0–5 e nota de níveis só com lacunas. Testes novos em Rust (`the_restore_reference_survives_a_restart…`) e Node (prévia neutra, nota de níveis). Suíte completa verde.
+- Auxiliar reinstalado com o domínio novo pelo mesmo `scripts/vata-helper-dev.sh install` (`lxsudo`): SHA-256 `a10cd735…f5a126`, `-rwxr-sr-x root:alloy-hid`; `hidraw0` `root:root 0600`, `hidraw1` `root:alloy-hid 0660`, inalterados.
+- Antes: leitura direta igual ao original (digest `bc5b1ffc…`). Dev com o auxiliar, perfil descartável novo, notificação na área de trabalho a cada passo visível.
+- Brilho 1–3: Sólido → Spectrum, brilho 0 → 5 e, pelo slider, 5 → 4 → 3 → 2 → 1 → 5, cada passo confirmado, só `+1` alterado e cerca de 8 s em cada nível (digests `c74ddb46`, `0f1109d1`, `3c317228` para 3, 2, 1). A referência gravada acompanhou o último brilho positivo (`[[4,1]]`, depois `[[4,5]]`). A nota de níveis sumiu do brilho e continua na velocidade (`3, 4`). Confirmação visual pendente.
+- Bloqueio do estado apagado: brilho 5 → 0, app reaberto no mesmo perfil. Após o reinício, a tela continuou com efeito, brilho e velocidade desabilitados, brilho de referência 5 e interruptor disponível; religar gravou 5, confirmado. O comportamento não depende mais do processo.
+- Cores no Sólido com brilho 5 (cerca de 15 s cada): `#FFFFFF`, `#FF0000`, `#00FF00`, `#0000FF`, `#808080` e `#FFFFFF`, cada uma pelo editor (rascunho sem envio, Enter), confirmada pela releitura com só a tripla `+5..+7` alterada e flag `0`. Prévia neutra conferida em branco e cinza nos dois temas e nos três tamanhos. A releitura confirma os bytes, não a cor emitida: a fidelidade física depende do relato do responsável.
+- Restauração: Sólido → Spectrum e brilho 5 → 0 confirmados; com a referência persistida, o seletor ficou bloqueado, como esperado. O Sólido foi restaurado num perfil descartável novo, sem referência (interruptor indisponível e seletor livre). Leitura final idêntica ao original, digest `bc5b1ffc…`.
+- Registros `vata-recovery/`: 18 pares `pending` → `confirmed`; nenhum bloqueio do VATA restante. Diário do auxiliar: 18 intenções e 18 `confirmed`, terminando em `bc5b1ffc`; sem dados de teclas.
+- `npm run preview` abre o canal Dev só em simulação, remove toda variável `ALLOY_*` e nunca escreve no teclado: não serve para testar a cor física.
+
 - Instalação mantida para os gates seguintes. Remoção: `scripts/vata-helper-dev.sh uninstall` e novo `udevadm trigger` no nó.

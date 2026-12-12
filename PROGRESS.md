@@ -106,8 +106,9 @@ Comandos e resultados de validação em [README.md](README.md) e [TESTING.md](TE
 - **Gate 4 (12/12/2026).** Sólido `#FFFFFF` → `#0000FF` → `#FFFFFF` pelo editor (com brilho 5 preparado via Spectrum), cada cor aplicada só no **Aplicar**/Enter e confirmada, só os bytes da cor alterados; original restaurado byte a byte. Visualmente, o branco apareceu vermelho no teclado e na prévia e o azul ficou fraco (pendência abaixo). [Registro](TESTING.md#plano-de-bancada-a-autorizar-075)
 - **Gate 5 (12/12/2026).** Spectrum brilho 5: interruptor desligou (brilho 0) e religou em 5, cada passo confirmado e só o byte do brilho alterado; original restaurado byte a byte após reabrir o app. [Registro](TESTING.md#plano-de-bancada-a-autorizar-075)
 - **Pendências antes do encerramento da Etapa 07 (decididas em 12/12/2026).**
-  - Validar os níveis intermediários de brilho 1, 2 e 3 para permitir remover o texto "Níveis liberados".
-  - Investigar a fidelidade da cor do Sólido: `#FFFFFF` aparece vermelho no teclado e na prévia, e `#0000FF` aparece azul fraco. A prévia tem causa identificada (branco recebe matiz 0 com saturação mínima forçada); a causa física segue aberta. A releitura dos bytes não basta para validar a cor.
-  - Confirmar visualmente a velocidade (gate 3) e o interruptor (gate 5).
-  - Corrigir a inconsistência do seletor de efeitos com a iluminação desligada: hoje ele fica desabilitado só enquanto o app guarda na memória a referência de brilho, e volta a ficar disponível após reiniciar. O comportamento não pode depender de reiniciar o aplicativo.
+  - Brilho 1, 2 e 3 do Spectrum: **liberados e confirmados por releitura** (12/12/2026); a nota "Níveis liberados" saiu do brilho. Falta a confirmação visual.
+  - Seletor de efeitos com a iluminação desligada: **corrigido**. A referência de religar é persistida por efeito em `vata-restore.json`; o bloqueio se manteve após reabrir o app em bancada.
+  - Prévia de cores neutras: **corrigida** (o branco aparecia vermelho).
+  - Fidelidade da cor física do Sólido: **aberta**. No gate 4, `#FFFFFF` apareceu vermelho no teclado e `#0000FF` azul fraco. A rodada de 12/12/2026 (branco, vermelho, verde, azul, cinza e branco) confirmou os bytes; a causa depende do relato visual. A releitura não basta para validar a cor.
+  - Confirmar visualmente a velocidade (gate 3), o interruptor (gate 5), os níveis 1–3 e as cores.
 - **Pendente.** Gates 1 a 5 executados; integração ao PKGBUILD e `v0.2.0` na 07.6. Sem Customizável, macros, remapeamento, firmware, laterais, direção ou paleta.
