@@ -1,4 +1,7 @@
 @import "tailwindcss";
+/* Documentação não é fonte de classes: mantém o CSS independente dos Markdown (escopo do CI). */
+@source not "../../**/*.md";
+@source not "../../.github";
 @import "../features/home/home.css";
 @import "../features/settings/settings.css";
 @import "../features/astro/astro.css";

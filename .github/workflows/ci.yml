@@ -7,36 +7,61 @@ on:
     branches: [main]
     tags: ["v*"]
 
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
+
+defaults:
+  run:
+    shell: bash
 
 jobs:
   rust-core:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
+      - &scope
+        name: Classify changed files
+        id: scope
+        run: python3 -I scripts/ci-scope.py
+      # No Rust cache here: restoring and saving it cost about as much as
+      # compiling the isolated core.
       - name: Check Rust formatting
+        if: steps.scope.outputs.docs_only != 'true'
         run: cargo fmt --all -- --check
       - name: Test the isolated core
+        if: steps.scope.outputs.docs_only != 'true'
         run: cargo test --locked -p alloy-core
       - name: Check generated contracts
+        if: steps.scope.outputs.docs_only != 'true'
         run: cargo run --quiet --locked -p alloy-core --bin export_contracts -- --check
 
   frontend:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
+      - *checkout
+      - *scope
+      # Unconditional, with the runner's Node: a classifier that wrongly answers
+      # docs_only would otherwise skip its own tests.
+      - name: Test the change classifier
+        run: node --test tests/ci-scope.test.mjs
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.scope.outputs.docs_only != 'true'
         with:
           node-version-file: package.json
           cache: npm
-      - name: Install frontend dependencies
+      - &npm-install
+        name: Install frontend dependencies
+        if: steps.scope.outputs.docs_only != 'true'
         run: |
           version=$(node -p 'require("./package.json").packageManager.split("@")[1]')
           if [ "$(npm --version)" != "$version" ]; then
@@ -44,16 +69,22 @@ jobs:
           fi
           npm ci
       - name: Check version consistency
+        if: steps.scope.outputs.docs_only != 'true'
         run: npm run version:check
       - name: Check frontend formatting
+        if: steps.scope.outputs.docs_only != 'true'
         run: npm run format:check
       - name: Run ESLint
+        if: steps.scope.outputs.docs_only != 'true'
         run: npm run lint
       - name: Check TypeScript types
+        if: steps.scope.outputs.docs_only != 'true'
         run: npm run typecheck
       - name: Run frontend tests
+        if: steps.scope.outputs.docs_only != 'true'
         run: npm test
       - name: Build web assets
+        if: steps.scope.outputs.docs_only != 'true'
         run: npm run build
 
   desktop-linux:
@@ -63,30 +94,55 @@ jobs:
       CARGO_PROFILE_DEV_DEBUG: "0"
       CARGO_PROFILE_TEST_DEBUG: "0"
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
+      - *checkout
+      - *scope
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.scope.outputs.docs_only != 'true'
         with:
           node-version-file: package.json
           cache: npm
       - name: Install Linux build dependencies
+        id: native
+        if: steps.scope.outputs.docs_only != 'true'
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            build-essential pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev \
-            libssl-dev libdbus-1-dev libsqlite3-dev libxdo-dev librsvg2-dev \
+          packages=(
+            build-essential pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev
+            libssl-dev libdbus-1-dev libsqlite3-dev libxdo-dev librsvg2-dev
             libayatana-appindicator3-dev libudev-dev libpipewire-0.3-dev libclang-dev
-      - name: Install frontend dependencies
-        run: |
-          version=$(node -p 'require("./package.json").packageManager.split("@")[1]')
-          if [ "$(npm --version)" != "$version" ]; then
-            npm install --global "npm@$version"
+          )
+          missing=()
+          for package in "${packages[@]}"; do
+            status=$(dpkg-query -W -f='${db:Status-Status}' "$package" 2>/dev/null) || status=
+            if [[ $status != installed ]]; then missing+=("$package"); fi
+          done
+          if (( ${#missing[@]} )); then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends "${missing[@]}"
           fi
-          npm ci
+          # Key the cache on the compiler and on the upstream versions of the
+          # requested packages and of every development package, indirect ones
+          # included (GLib, libclang). Ubuntu revisions alone do not change it.
+          inputs=$(
+            gcc -dumpfullversion &&
+            dpkg-query -W -f='${db:Status-Status} ${Package} ${Architecture} ${source:Upstream-Version}\n' "${packages[@]}" '*-dev' |
+              awk '$1 == "installed" { print $2, $3, $4 }' | LC_ALL=C sort -u
+          )
+          echo "$inputs"
+          native=$(sha256sum <<<"$inputs")
+          echo "fingerprint=${native%% *}" >> "$GITHUB_OUTPUT"
+      - name: Cache Rust dependencies and build outputs
+        if: steps.scope.outputs.docs_only != 'true'
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          cache-bin: false
+          prefix-key: alloy-desktop-ubuntu24-v1-${{ steps.native.outputs.fingerprint }}
+      - *npm-install
       - name: Run Clippy on the workspace
+        if: steps.scope.outputs.docs_only != 'true'
         run: cargo clippy --locked --workspace --all-targets -- -D warnings
       - name: Test the Rust workspace
+        if: steps.scope.outputs.docs_only != 'true'
         run: cargo test --locked --workspace
       - name: Build the Tauri release binary
+        if: steps.scope.outputs.docs_only != 'true'
         run: npm run tauri build -- --ci --no-bundle -- --locked
