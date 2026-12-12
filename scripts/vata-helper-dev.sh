@@ -132,6 +132,7 @@ install_helper() {
   local binary=${1:?informe o binário compilado (target/release/alloy-hid-helper)}
   [[ -f $binary && ! -L $binary ]] || { echo "Binário inválido: $binary" >&2; exit 2; }
   require_empty_group
+  echo "== antes"; status; echo "== depois"
   if packaged; then
     # Grupo, estado e regra são do pacote: nada vai para /etc.
     systemd-sysusers alloy-hid.conf
@@ -173,6 +174,7 @@ adopt_package() {
   require_root
   packaged || { echo "Pacote alloy-engine >= 0.2.0 não instalado." >&2; exit 2; }
   require_empty_group
+  echo "== antes"; status; echo "== depois"
   local pair etc pkg changed=0
   for pair in "$SYSUSERS:$PKG_SYSUSERS" "$TMPFILES:$PKG_TMPFILES" "$RULE:$PKG_RULE"; do
     etc=${pair%%:*} pkg=${pair#*:}
