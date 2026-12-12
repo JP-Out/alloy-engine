@@ -33,7 +33,7 @@ pub const JOURNAL: &str = "vata.journal";
 
 const HEADER: &str = "alloy-hid v1";
 const MAX_STATE: u64 = 16 * 1024;
-const MAX_JOURNAL: u64 = 64 * 1024;
+pub(crate) const MAX_JOURNAL: u64 = 64 * 1024;
 const JOURNAL_LINES: usize = 256;
 const MAX_LINE: usize = 240;
 
@@ -63,10 +63,12 @@ pub enum Kind {
 pub struct History {
     pub reads: Vec<u64>,
     pub writes: Vec<u64>,
-    /// Token da conexão bloqueada. É gravado antes de qualquer envio e só
-    /// sai num desfecho confirmado ou recusado (nada enviado). Um desfecho não
-    /// confirmado ou uma invocação interrompida o mantêm. O token muda ao
-    /// reconectar e o diretório é apagado no boot, como a quarentena do app.
+    /// Conexão USB bloqueada (`b<bus>d<dev>:<porta>`, sem o nó hidraw). É
+    /// gravada antes de qualquer envio e só sai num desfecho confirmado ou
+    /// recusado (nada enviado) e registrado no diário. Um desfecho não
+    /// confirmado, não registrado ou uma invocação interrompida a mantêm.
+    /// Sobrevive à reenumeração do hidraw; muda ao reconectar (o endereço
+    /// muda) e o diretório é apagado no boot, como a quarentena do app.
     pub blocked: Option<String>,
 }
 
@@ -129,8 +131,16 @@ impl History {
     }
 
     /// A conexão `token` está bloqueada por uma escrita anterior.
-    pub fn blocks(&self, token: &str) -> bool {
-        self.blocked.as_deref() == Some(token)
+    /// O bloqueio vale para a conexão USB inteira, qualquer que seja o nó
+    /// hidraw dela. Um bloqueio gravado no formato anterior (token completo,
+    /// com `major:minor`) continua valendo para a mesma conexão.
+    pub fn blocks(&self, connection: &str) -> bool {
+        self.blocked.as_deref().is_some_and(|blocked| {
+            blocked == connection
+                || blocked
+                    .strip_prefix(connection)
+                    .is_some_and(|rest| rest.starts_with(':'))
+        })
     }
 
     /// Descarta o que saiu das janelas.

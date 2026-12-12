@@ -1238,13 +1238,13 @@ O estado final (Spectrum, brilho 5, velocidade 3) difere da partida só no byte 
 **Achado do responsável.** A quarentena após uma escrita não confirmada existia só no aplicativo, nos registros `vata-recovery/` do usuário. O auxiliar gravava a intenção e o desfecho no diário, mas não os consultava. Executado diretamente, ele aceitaria outra escrita depois de um desfecho não confirmado ou de uma invocação interrompida no meio da transação.
 
 **Correção.**
-- O auxiliar grava o token da conexão em `/run/alloy-hid/vata.state`, sob a mesma trava, **antes** de registrar a intenção e de enviar qualquer relatório. O arquivo é `root:alloy-hid 0660`, e o usuário não o altera.
+- O auxiliar grava a conexão USB em `/run/alloy-hid/vata.state`, sob a mesma trava, **antes** de registrar a intenção e de enviar qualquer relatório. O arquivo é `root:alloy-hid 0660`, e o usuário não o altera.
 - O bloqueio só sai num desfecho confirmado ou recusado (a recusa do núcleo acontece antes do primeiro envio).
 - Ficam bloqueados: desfecho não confirmado, invocação interrompida, falha ao gravar a liberação e qualquer outra falha.
 - Enquanto a conexão está bloqueada, `vata apply` é recusado com `quarantined` sem abrir a transação, e a recusa vai para o diário. A leitura continua permitida.
-- O bloqueio sai ao reconectar, porque o token muda com o endereço USB, ou no boot, porque `/run` é apagado. É a mesma regra da quarentena do aplicativo, sem caminho de liberação manual.
+- O bloqueio sai ao reconectar, porque o endereço USB muda, ou no boot, porque `/run` é apagado. É a mesma regra da quarentena do aplicativo, sem caminho de liberação manual.
 - O aplicativo agora entra em quarentena quando o auxiliar recusa com `quarantined`, mesmo que o bloqueio venha de outra invocação.
-- Formato: no máximo uma linha `q <token>`, com os mesmos caracteres do token da gramática. Duplicada ou inválida, o arquivo é tratado como corrompido e tudo é recusado. Um auxiliar antigo que leia o formato novo também recusa.
+- Formato: no máximo uma linha `q <conexão>`, com os mesmos caracteres do token da gramática. Duplicada ou inválida, o arquivo é tratado como corrompido e tudo é recusado. Um auxiliar antigo que leia o formato novo também recusa.
 
 **Testes de regressão (transporte falso, sem hardware):**
 - Escritas confirmadas e recusadas liberam a conexão, e o bloqueio já está no disco quando o primeiro relatório sai.
@@ -1254,6 +1254,12 @@ O estado final (Spectrum, brilho 5, velocidade 3) difere da partida só no byte 
 - O aplicativo reflete a recusa do auxiliar como quarentena.
 
 O auxiliar corrigido foi instalado no Dev e usado no gate 6 breve, sem desfecho não confirmado. O caminho de bloqueio só tem cobertura nos testes, porque provocar uma falha real de escrita não foi autorizado.
+
+**Revisão antes da integração (12/12/2026).** Dois defeitos confirmados e corrigidos:
+- **Liberação sem desfecho registrado.** O registro do desfecho no diário ignorava falhas (`let _`), e a liberação vinha logo depois. Uma falha ao gravar o desfecho liberava a quarentena sem deixar prova do fim da transação. Agora o bloqueio só sai se o desfecho for registrado; sem registro, a conexão continua bloqueada, mesmo com a escrita confirmada.
+- **Reenumeração do hidraw.** O bloqueio usava o token completo, `b<bus>d<dev>:<porta>:<major>:<minor>`. Uma reenumeração do hidraw sem desconexão física (driver religado ou nova sondagem do `usbhid`) pode dar outro minor ao nó, e então o bloqueio deixava de corresponder. A chave agora é a conexão USB, `b<bus>d<dev>:<porta>`, que só muda na reconexão física. Um bloqueio no formato anterior continua valendo para a mesma conexão. O aplicativo já usava a identidade do dispositivo USB (`bus:endereço:inode do sysfs`), que não depende do hidraw.
+
+Testes de regressão novos (offline): o diário passa do limite entre o envio e o desfecho, a escrita é confirmada, a conexão continua bloqueada e a invocação seguinte é recusada sem relatório modificador; nós hidraw recriados com outros minors mantêm a mesma conexão, e um endereço novo a muda; um bloqueio no formato anterior cobre a própria conexão e nenhuma outra. O teste do desfecho falha com o código anterior. Sem novos gates físicos; o auxiliar instalado no Dev (`51962293…`) é anterior a esta correção.
 
 ### Plano de bancada a autorizar (07.5)
 

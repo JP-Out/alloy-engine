@@ -67,17 +67,23 @@ pub struct Unit {
 }
 
 impl Unit {
-    /// Token estável só dentro de uma conexão: reconectar muda o endereço.
-    pub fn token(&self) -> String {
+    /// Conexão USB: barramento, endereço e porta. Muda na reconexão física,
+    /// quando o endereço muda, mas não numa reenumeração do hidraw (driver
+    /// religado ou nova sondagem do `usbhid`), em que o nó pode ganhar outro
+    /// minor sem desconexão. É a chave do bloqueio do auxiliar.
+    pub fn connection(&self) -> String {
         let name = self
             .usb
             .file_name()
             .and_then(|name| name.to_str())
             .unwrap_or_default();
-        format!(
-            "b{}d{}:{name}:{}:{}",
-            self.busnum, self.devnum, self.major, self.minor
-        )
+        format!("b{}d{}:{name}", self.busnum, self.devnum)
+    }
+
+    /// Token da unidade: a conexão e o nó aberto. Identifica a leitura e
+    /// confere a escrita pedida (`--unit`); não é a chave do bloqueio.
+    pub fn token(&self) -> String {
+        format!("{}:{}:{}", self.connection(), self.major, self.minor)
     }
 }
 
@@ -553,7 +559,28 @@ mod tests {
             (241, 3, 3, 5)
         );
         assert_eq!(unit.token(), "b3d5:3-4:241:3");
+        assert_eq!(unit.connection(), "b3d5:3-4");
         assert!(alloy_core::vata::wire::valid_unit(&unit.token()));
+        assert!(alloy_core::vata::wire::valid_unit(&unit.connection()));
+    }
+
+    #[test]
+    fn a_reenumerated_hidraw_keeps_the_connection_and_a_reconnection_changes_it() {
+        let before = fake();
+        before.unit("3-4", "0105", 5, (2, 3));
+        let before = discover(&before.roots()).unwrap();
+        // Mesmo dispositivo USB (porta e endereço), nós hidraw recriados com
+        // outros minors, sem desconexão física.
+        let reenumerated = fake();
+        reenumerated.unit("3-4", "0105", 5, (6, 7));
+        let reenumerated = discover(&reenumerated.roots()).unwrap();
+        assert_ne!(reenumerated.token(), before.token());
+        assert_eq!(reenumerated.connection(), before.connection());
+        // Reconexão física: o endereço muda.
+        let reconnected = fake();
+        reconnected.unit("3-4", "0105", 6, (2, 3));
+        let reconnected = discover(&reconnected.roots()).unwrap();
+        assert_ne!(reconnected.connection(), before.connection());
     }
 
     #[test]

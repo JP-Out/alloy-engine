@@ -148,6 +148,7 @@ fn run(identity: &harden::Identity, command: Command, started: Instant) -> Respo
         Err(reason) => return refuse(reason),
     };
     let token = unit.token();
+    let connection = unit.connection();
     match command {
         Command::Read => match read_raw(&mut hidraw) {
             Ok(raw) => {
@@ -176,7 +177,7 @@ fn run(identity: &harden::Identity, command: Command, started: Instant) -> Respo
             state,
             change,
         } => {
-            if history.blocks(&token) {
+            if history.blocks(&connection) {
                 let _ = store.journal(&format!(
                     "{now} uid={} op={} result=quarantined",
                     identity.uid,
@@ -193,7 +194,7 @@ fn run(identity: &harden::Identity, command: Command, started: Instant) -> Respo
             let outcome = guarded(
                 &mut store,
                 &mut history,
-                &token,
+                &connection,
                 identity.uid,
                 &state,
                 change,
@@ -213,16 +214,19 @@ fn run(identity: &harden::Identity, command: Command, started: Instant) -> Respo
 
 /// Uma transação de escrita sob o bloqueio da conexão.
 ///
-/// O bloqueio e a intenção são gravados antes de qualquer envio; se um dos
-/// dois falhar, nada é enviado. O bloqueio só sai com um desfecho confirmado
-/// ou recusado (a recusa de `writing::apply` acontece antes do primeiro
-/// envio). Um desfecho não confirmado, uma invocação interrompida ou uma
-/// falha ao gravar a liberação mantêm a conexão bloqueada: falha fechada,
-/// independente de o aplicativo ter gravado os próprios registros.
+/// O bloqueio vale para a conexão USB (`connection`), não para o nó hidraw,
+/// e sobrevive a uma reenumeração do nó sem desconexão física. O bloqueio e a
+/// intenção são gravados antes de qualquer envio; se um dos dois falhar, nada
+/// é enviado. O bloqueio só sai com um desfecho confirmado ou recusado (a
+/// recusa de `writing::apply` acontece antes do primeiro envio) **e
+/// registrado no diário**. Um desfecho não confirmado, uma invocação
+/// interrompida, uma falha ao registrar o desfecho ou ao gravar a liberação
+/// mantêm a conexão bloqueada: falha fechada, independente de o aplicativo ter
+/// gravado os próprios registros.
 fn guarded(
     store: &mut Store,
     history: &mut History,
-    token: &str,
+    connection: &str,
     uid: u32,
     state: &str,
     change: Change,
@@ -230,7 +234,7 @@ fn guarded(
 ) -> Result<Outcome, Refusal> {
     let op = describe(change);
     let now = now_ms();
-    history.blocked = Some(token.to_owned());
+    history.blocked = Some(connection.to_owned());
     if store.save(history).is_err() {
         return Err(Refusal::Environment);
     }
@@ -262,11 +266,15 @@ fn guarded(
                 .to_owned())
         ),
     };
-    let _ = store.journal(&format!(
-        "{} uid={uid} op={op} phase=result {result}",
-        now_ms()
-    ));
-    if !matches!(outcome, Outcome::Unconfirmed { .. }) {
+    // Sem o desfecho no diário, a conexão continua bloqueada: liberar sem
+    // registro apagaria a única prova de que a transação terminou.
+    let recorded = store
+        .journal(&format!(
+            "{} uid={uid} op={op} phase=result {result}",
+            now_ms()
+        ))
+        .is_ok();
+    if recorded && !matches!(outcome, Outcome::Unconfirmed { .. }) {
         history.blocked = None;
         if store.save(history).is_err() {
             let _ = store.journal(&format!("{} uid={uid} op={op} release=failed", now_ms()));
@@ -281,7 +289,7 @@ mod tests {
     use alloy_core::vata::fixture::{BenchDevice, Inject};
     use store::tests::{installed, me};
 
-    const TOKEN: &str = "b3d7:3-3:243:1";
+    const CONNECTION: &str = "b3d7:3-3";
 
     fn on_disk(dir: &Path) -> History {
         let text = std::fs::read_to_string(dir.join(store::STATE)).unwrap();
@@ -289,25 +297,47 @@ mod tests {
     }
 
     fn attempt(dir: &Path, device: &mut BenchDevice, value: u8) -> Result<Outcome, Refusal> {
+        attempt_with(dir, device, value, |_| {})
+    }
+
+    /// Como em `main`: recusa sem envio se a conexão estiver bloqueada;
+    /// `during` roda depois do envio e antes do registro do desfecho.
+    fn attempt_with(
+        dir: &Path,
+        device: &mut BenchDevice,
+        value: u8,
+        during: impl FnOnce(&Path),
+    ) -> Result<Outcome, Refusal> {
         let state = writing::state_digest(&read_raw(device).unwrap());
         let mut store = Store::open(dir, me(), Duration::ZERO).unwrap();
         let mut history = store.history(now_ms()).unwrap();
-        if history.blocks(TOKEN) {
+        if history.blocks(CONNECTION) {
             return Err(Refusal::Quarantined);
         }
         guarded(
             &mut store,
             &mut history,
-            TOKEN,
+            CONNECTION,
             1000,
             &state,
             Change::Brightness { value },
             || {
                 // O bloqueio já está gravado quando o primeiro envio acontece.
-                assert!(on_disk(dir).blocks(TOKEN));
-                writing::apply(device, &state, Change::Brightness { value }, &mut |_| {})
+                assert!(on_disk(dir).blocks(CONNECTION));
+                let outcome =
+                    writing::apply(device, &state, Change::Brightness { value }, &mut |_| {});
+                during(dir);
+                outcome
             },
         )
+    }
+
+    fn modifying(device: &BenchDevice) -> usize {
+        device
+            .log
+            .iter()
+            .filter(|report| matches!(report[3], 0x01 | 0x06 | 0x02))
+            .count()
     }
 
     #[test]
@@ -342,23 +372,54 @@ mod tests {
             attempt(dir.path(), &mut device, 4),
             Ok(Outcome::Unconfirmed { .. })
         ));
-        assert!(on_disk(dir.path()).blocks(TOKEN));
+        assert!(on_disk(dir.path()).blocks(CONNECTION));
         // Nova invocação, sem nenhum registro do aplicativo: recusada sem envio.
-        let modifying = |device: &BenchDevice| {
-            device
-                .log
-                .iter()
-                .filter(|report| matches!(report[3], 0x01 | 0x06 | 0x02))
-                .count()
-        };
         let sent = modifying(&device);
         assert_eq!(
             attempt(dir.path(), &mut device, 4).unwrap_err(),
             Refusal::Quarantined
         );
         assert_eq!(modifying(&device), sent, "nenhum relatório modificador");
-        // Outra conexão (reconexão muda o token) não herda o bloqueio.
-        assert!(!on_disk(dir.path()).blocks("b3d8:3-3:243:1"));
+        // O nó hidraw não faz parte da chave: reenumerado, segue bloqueado.
+        assert_eq!(on_disk(dir.path()).blocked.as_deref(), Some(CONNECTION));
+        // Outra conexão (a reconexão muda o endereço) não herda o bloqueio.
+        assert!(!on_disk(dir.path()).blocks("b3d8:3-3"));
+        assert!(!on_disk(dir.path()).blocks("b3d7:3-3.1"));
+    }
+
+    #[test]
+    fn a_block_from_the_previous_format_still_covers_its_connection() {
+        // Bloqueio gravado por um auxiliar anterior, com o nó no token.
+        let mut history = History {
+            blocked: Some("b3d7:3-3:243:1".to_owned()),
+            ..History::default()
+        };
+        assert!(history.blocks(CONNECTION));
+        assert!(!history.blocks("b3d7:3-3.1"));
+        assert!(!history.blocks("b3d8:3-3"));
+        history.blocked = Some(CONNECTION.to_owned());
+        assert!(history.blocks(CONNECTION));
+        assert!(!history.blocks("b3d7:3"));
+    }
+
+    #[test]
+    fn an_outcome_that_cannot_be_journaled_keeps_the_connection_blocked() {
+        let dir = installed();
+        let mut device = BenchDevice::solid();
+        // O diário passa do limite depois do envio: o desfecho não é gravado.
+        let outcome = attempt_with(dir.path(), &mut device, 4, |dir| {
+            let oversized = "x".repeat(store::MAX_JOURNAL as usize + 1);
+            std::fs::write(dir.join(store::JOURNAL), oversized).unwrap();
+        });
+        // A escrita em si foi confirmada, mas o bloqueio não é liberado.
+        assert!(matches!(outcome, Ok(Outcome::Confirmed { .. })));
+        assert!(on_disk(dir.path()).blocks(CONNECTION));
+        let sent = modifying(&device);
+        assert_eq!(
+            attempt(dir.path(), &mut device, 5).unwrap_err(),
+            Refusal::Quarantined
+        );
+        assert_eq!(modifying(&device), sent, "nenhum relatório modificador");
     }
 
     #[test]
@@ -372,7 +433,7 @@ mod tests {
             let _ = guarded(
                 &mut store,
                 &mut history,
-                TOKEN,
+                CONNECTION,
                 1000,
                 &state,
                 Change::Brightness { value: 4 },
@@ -380,7 +441,7 @@ mod tests {
             );
         }));
         assert!(interrupted.is_err());
-        assert!(on_disk(dir.path()).blocks(TOKEN));
+        assert!(on_disk(dir.path()).blocks(CONNECTION));
         let journal = std::fs::read_to_string(dir.path().join(store::JOURNAL)).unwrap();
         assert!(journal.contains("phase=intent"));
         assert!(!journal.contains("phase=result"));
