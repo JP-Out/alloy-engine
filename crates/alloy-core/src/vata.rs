@@ -303,8 +303,8 @@ fn write_of(id: u8, kind: FieldKind) -> WriteValidation {
         }
         // Brilho 5 → 4 → 5 por releitura, sem observação visual (modo 16).
         (16, FieldKind::Brightness) => WriteValidation::Partial,
-        // Cor fixa: bytes confirmados por releitura; primárias vistas, mas
-        // branco e misturas aparecem sem azul/verde (fidelidade em aberto).
+        // Cor fixa: bytes confirmados por releitura e cores vistas; a perda
+        // das misturas vinha da alimentação da porta USB original.
         (6, FieldKind::Color) => WriteValidation::Validated,
         // `0xff`/`0x00` confirmados por leitura; sentido físico inconclusivo.
         (12, FieldKind::Direction) => WriteValidation::Partial,
