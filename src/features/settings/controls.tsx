@@ -74,6 +74,7 @@ export function Choice({
 export function Switch({
   id,
   describedBy,
+  labelledBy,
   checked,
   disabled,
   busy,
@@ -81,6 +82,8 @@ export function Switch({
 }: {
   id: string;
   describedBy: string | undefined;
+  /** Elemento visível que nomeia o interruptor quando não há `<label for>`. */
+  labelledBy?: string;
   checked: boolean;
   disabled?: boolean;
   busy?: boolean;
@@ -93,6 +96,7 @@ export function Switch({
       id={id}
       className="settings-switch"
       aria-describedby={describedBy}
+      aria-labelledby={labelledBy}
       aria-checked={checked}
       aria-disabled={busy || undefined}
       disabled={disabled}

@@ -1,0 +1,653 @@
+/* Iluminação e Configurações do Redragon VATA PRO (Etapa 07.2).
+   Medidas do protótipo: painel de 1280 px, controles em grade de 344 px mínimos
+   com lacunas de 20/32 px, seletor de 48 px e prévia de 864 × 258 px. */
+.vata-page {
+  --astro-rail: color-mix(
+    in srgb,
+    var(--alloy-muted) 57%,
+    var(--alloy-surface)
+  );
+  --astro-value: var(--alloy-battery);
+  --vata-outline-high: color-mix(in srgb, var(--alloy-muted) 40%, transparent);
+  display: grid;
+  gap: 16px;
+  max-inline-size: 1280px;
+  margin-inline: auto;
+}
+
+.vata-identity {
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+}
+
+.vata-product {
+  font-size: 22px;
+  line-height: 30px;
+  font-weight: 600;
+  text-align: center;
+}
+
+/* Prévia universal */
+.vata-preview {
+  --vata-frame: color-mix(
+    in srgb,
+    var(--alloy-surface) 55%,
+    var(--alloy-background)
+  );
+  --vata-key: var(--alloy-surface);
+  --vata-key-edge: color-mix(in srgb, var(--alloy-muted) 38%, transparent);
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  inline-size: 100%;
+  margin: 0;
+  padding-block-end: 16px;
+}
+
+.vata-preview svg {
+  display: block;
+  inline-size: 100%;
+  max-inline-size: 864px;
+  block-size: auto;
+}
+
+.vata-frame {
+  fill: var(--vata-frame);
+  stroke: var(--alloy-outline);
+}
+
+.vata-key-cap {
+  fill: var(--vata-key);
+  stroke: var(--vata-key-edge);
+  stroke-width: 1;
+}
+
+.vata-key-halo {
+  fill: none;
+  stroke: transparent;
+}
+
+.vata-legend {
+  fill: var(--alloy-text);
+  font-family: inherit;
+  font-weight: 500;
+  pointer-events: none;
+  user-select: none;
+}
+
+.vata-legend-secondary {
+  fill-opacity: 0.78;
+}
+
+/* Emissão: legenda e frestas na cor calculada; o halo só amplia o contorno. */
+.vata-key[data-lit="true"] .vata-key-cap {
+  stroke: var(--glow-dark);
+  stroke-opacity: 0.5;
+}
+
+.vata-key[data-lit="true"] .vata-key-halo {
+  stroke: var(--glow-dark);
+  stroke-width: 5;
+  stroke-opacity: 0.12;
+}
+
+.vata-key[data-lit="true"] .vata-legend {
+  fill: var(--legend-dark);
+}
+
+:root[data-theme="light"] .vata-key[data-lit="true"] .vata-key-cap {
+  stroke: var(--glow-light);
+  stroke-opacity: 0.55;
+}
+
+:root[data-theme="light"] .vata-key[data-lit="true"] .vata-key-halo {
+  stroke: var(--glow-light);
+  stroke-opacity: 0.1;
+}
+
+:root[data-theme="light"] .vata-key[data-lit="true"] .vata-legend {
+  fill: var(--legend-light);
+}
+
+.vata-preview-caption {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-block-size: 16px;
+  color: var(--alloy-muted);
+  font-size: 13px;
+  line-height: 16px;
+}
+
+.vata-preview-caption .astro-help button {
+  inline-size: 20px;
+  block-size: 20px;
+  margin-block: -2px;
+}
+
+.vata-preview-caption .astro-help [role="tooltip"] {
+  inset: auto auto 100% 50%;
+  transform: translateX(-50%);
+  text-align: center;
+}
+
+/* Cartão de controles */
+.vata-controls {
+  display: grid;
+  gap: 16px;
+  padding: 24px;
+  background: var(--alloy-surface);
+  border: 1px solid var(--alloy-outline);
+  border-radius: 12px;
+  min-inline-size: 0;
+}
+
+.vata-controls hr {
+  border: 0;
+  border-block-start: 1px solid var(--alloy-outline);
+}
+
+.vata-controls-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-block-size: 44px;
+}
+
+.vata-controls-head .settings-switch {
+  margin-inline-end: 4px;
+}
+
+.vata-toggle-unavailable {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 500;
+  color: var(--alloy-muted);
+}
+
+.vata-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 344px), 1fr));
+  gap: 20px 32px;
+  align-items: start;
+}
+
+.vata-field {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  min-inline-size: 0;
+}
+
+.vata-field-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.vata-wide {
+  grid-column: 1 / -1;
+}
+
+.vata-label {
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 500;
+}
+
+.vata-note {
+  color: var(--alloy-muted);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.vata-error {
+  color: var(--alloy-error);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+/* Seletor de efeito */
+.vata-picker-wrap {
+  position: relative;
+}
+
+.vata-picker {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  inline-size: 100%;
+  block-size: 48px;
+  padding: 8px 12px;
+  text-align: start;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--alloy-text);
+  background: var(--alloy-background);
+  border: 1px solid var(--vata-outline-high);
+  border-radius: 8px;
+}
+
+.vata-chevron {
+  flex: none;
+  transition: transform 140ms ease;
+}
+
+.vata-chevron[data-open="true"] {
+  transform: rotate(180deg);
+}
+
+.vata-catalog {
+  position: absolute;
+  z-index: 20;
+  inset-inline: 0;
+  max-block-size: min(320px, 60vh);
+  margin: 0;
+  padding: 4px;
+  overflow: auto;
+  list-style: none;
+  color: var(--alloy-text);
+  background: var(--alloy-background);
+  border: 1px solid var(--vata-outline-high);
+  border-radius: 8px;
+  outline: none;
+}
+
+.vata-catalog[data-placement="below"] {
+  inset-block-start: calc(100% + 4px);
+}
+
+.vata-catalog[data-placement="above"] {
+  inset-block-end: calc(100% + 4px);
+}
+
+.vata-catalog:focus-visible {
+  outline: 2px solid var(--alloy-accent);
+  outline-offset: 2px;
+}
+
+.vata-catalog li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  font-size: 14px;
+  line-height: 20px;
+  cursor: pointer;
+}
+
+.vata-catalog li[data-active="true"] {
+  background: var(--alloy-hover);
+}
+
+.vata-catalog li[aria-selected="true"] {
+  background: var(--alloy-selected);
+  color: var(--astro-value);
+  font-weight: 600;
+}
+
+/* Slider de níveis discretos: trilho de 6 px, 6 marcas e alça circular. */
+.vata-grid .astro-slider + .astro-slider {
+  margin-block-start: 0;
+}
+
+.vata-slider .astro-row {
+  align-items: flex-start;
+}
+
+.vata-slider .astro-label {
+  min-block-size: 34px;
+  align-items: flex-start;
+}
+
+.vata-slider .astro-label label {
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 500;
+  padding-block-start: 6px;
+}
+
+.vata-slider .astro-rail {
+  block-size: 6px;
+}
+
+.vata-slider .astro-rail::after {
+  inset: 10px 0 auto;
+  block-size: 6px;
+  background: repeating-linear-gradient(
+    to right,
+    var(--astro-rail) 0 1px,
+    transparent 1px 20%
+  );
+}
+
+.vata-slider input::-webkit-slider-thumb {
+  inline-size: 14px;
+  block-size: 14px;
+  border: 0;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    var(--alloy-background) 0 3px,
+    var(--alloy-accent) 3.5px
+  );
+}
+
+/* Direção */
+.vata-segmented {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  block-size: 48px;
+  overflow: hidden;
+  border: 1px solid var(--vata-outline-high);
+  border-radius: 8px;
+  background: var(--alloy-background);
+}
+
+.vata-segmented button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 0;
+  border-radius: 0;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.vata-segmented button[aria-checked="true"] {
+  background: var(--alloy-selected);
+  color: var(--astro-value);
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1px var(--alloy-accent);
+}
+
+/* Cor e paleta */
+.vata-swatch {
+  display: block;
+  flex: none;
+  inline-size: 30px;
+  block-size: 30px;
+  border: 1px solid var(--vata-outline-high);
+  border-radius: 6px;
+}
+
+.vata-swatch-small {
+  inline-size: 18px;
+  block-size: 18px;
+}
+
+.vata-swatch-draft {
+  inline-size: 36px;
+  block-size: 36px;
+}
+
+.vata-color-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  justify-self: start;
+  padding: 8px 12px;
+  background: var(--alloy-background);
+  border: 1px solid var(--vata-outline-high);
+  border-radius: 8px;
+}
+
+.vata-hex {
+  color: var(--astro-value);
+  font-size: 17px;
+  line-height: 24px;
+  font-weight: 600;
+}
+
+.vata-palette {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.vata-palette button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  block-size: 40px;
+  padding: 8px;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+  background: var(--alloy-background);
+  border: 1px solid var(--alloy-outline);
+  border-radius: 8px;
+}
+
+.vata-palette button[aria-checked="true"] {
+  background: var(--alloy-selected);
+  border-color: var(--alloy-accent);
+  color: var(--astro-value);
+}
+
+/* Editor de cor HSV */
+.vata-color-dialog {
+  inline-size: 480px;
+}
+
+.vata-color-dialog h2 {
+  text-align: center;
+  margin-block-end: 16px;
+}
+
+.vata-editor {
+  display: grid;
+  gap: 16px;
+}
+
+.vata-plane {
+  --hue: #ff0000;
+  position: relative;
+  block-size: 200px;
+  border-radius: 8px;
+  background:
+    linear-gradient(to bottom, transparent, #000),
+    linear-gradient(to right, #fff, transparent), var(--hue);
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.vata-plane:focus-visible,
+.vata-hue:focus-visible {
+  outline: 2px solid var(--alloy-accent);
+  outline-offset: 2px;
+}
+
+.vata-plane-cursor {
+  position: absolute;
+  inset-inline-start: var(--x);
+  inset-block-start: var(--y);
+  inline-size: 14px;
+  block-size: 14px;
+  margin: -7px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 45%);
+  pointer-events: none;
+}
+
+.vata-hue {
+  appearance: none;
+  block-size: 18px;
+  border-radius: 6px;
+  background: linear-gradient(
+    90deg,
+    #f00 0%,
+    #ff0 16.667%,
+    #0f0 33.333%,
+    #0ff 50%,
+    #00f 66.667%,
+    #f0f 83.333%,
+    #f00 100%
+  );
+  cursor: pointer;
+}
+
+.vata-hue::-webkit-slider-thumb {
+  appearance: none;
+  inline-size: 14px;
+  block-size: 18px;
+  border: 2px solid #fff;
+  border-radius: 4px;
+  background: transparent;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 45%);
+}
+
+.vata-editor-value {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.vata-editor-sample {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--alloy-muted);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.vata-hex-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 16px;
+  block-size: 44px;
+  padding: 4px 12px;
+  background: var(--alloy-background);
+  border: 1px solid var(--vata-outline-high);
+  border-radius: 8px;
+}
+
+.vata-hex-field[data-invalid="true"] {
+  border-color: var(--alloy-error);
+}
+
+.vata-hex-field > span {
+  color: var(--alloy-muted);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.vata-hex-field input {
+  inline-size: 8ch;
+  background: transparent;
+  color: var(--alloy-text);
+  font-size: 17px;
+  line-height: 24px;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.vata-hex-field:focus-within {
+  outline: 2px solid var(--alloy-accent);
+  outline-offset: 2px;
+}
+
+.vata-hex-field input:focus-visible {
+  outline: none;
+}
+
+.vata-editor-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.vata-editor-actions button {
+  block-size: 40px;
+  padding: 8px 16px;
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 500;
+  background: var(--alloy-background);
+  border: 1px solid var(--vata-outline-high);
+  border-radius: 8px;
+}
+
+/* Ação principal: mesma aparência de seleção do protótipo, sem `aria-pressed`. */
+.vata-editor-actions .vata-apply {
+  color: var(--astro-value);
+  background: var(--alloy-selected);
+  border-color: var(--alloy-accent);
+}
+
+.vata-editor-actions .vata-apply:hover:not(:disabled) {
+  background: var(--alloy-selected);
+  color: var(--alloy-accent);
+}
+
+.vata-editor-actions .vata-apply:active:not(:disabled) {
+  background: var(--alloy-pressed);
+}
+
+/* Configurações */
+.vata-settings {
+  justify-items: center;
+  gap: 20px;
+}
+
+.vata-settings h1 {
+  justify-self: start;
+}
+
+.vata-device {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  color: var(--alloy-muted);
+  padding-block-end: 24px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.vata-device img {
+  object-fit: contain;
+  display: block;
+  inline-size: min(418px, 100%);
+  block-size: 166px;
+}
+
+.vata-device .device-local-name {
+  color: var(--alloy-text);
+  font-size: 22px;
+  line-height: 30px;
+  font-weight: 600;
+  max-inline-size: 100%;
+}
+
+.vata-settings-card {
+  inline-size: min(640px, 100%);
+}
+
+.vata-settings .astro-details {
+  gap: 8px;
+}
+
+@media (max-width: 899px) {
+  .vata-controls {
+    padding: 16px;
+  }
+}
+
+/* Bloqueado (toggle desligado ou sem dados): valores e seleções ficam atenuados. */
+.vata-grid[data-locked="true"]
+  :is(.astro-value, .vata-segmented, .vata-palette, .vata-color-field) {
+  opacity: 0.55;
+}

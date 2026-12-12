@@ -1,8 +1,10 @@
 pub mod astro;
 pub mod inventory;
+pub mod keyboard;
 pub mod operations;
 pub mod safety;
 pub mod settings;
+pub mod vata;
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;

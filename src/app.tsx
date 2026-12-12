@@ -31,6 +31,9 @@ import {
   type Route,
 } from "./features/navigation/routes";
 import { DeviceName } from "./features/settings/device-name";
+import { isDemoInventory } from "./features/vata/model";
+import { VataLighting } from "./features/vata/page";
+import { VataSettings } from "./features/vata/settings";
 import { SettingsPage } from "./features/settings/settings-page";
 import { useSettings } from "./features/settings/use-settings";
 import type { DeviceId, DeviceSnapshot, SessionRoute } from "./lib/contracts";
@@ -38,6 +41,7 @@ import { errorText, LocaleContext, useText, type Text } from "./lib/i18n";
 import {
   renameDevice,
   saveDeviceBattery,
+  saveDeviceKeyboard,
   saveDeviceOrder,
   saveRoute,
 } from "./lib/ipc";
@@ -379,7 +383,7 @@ function AppContent({
                 <EqualizerPage
                   library={equalizer}
                   heading={heading}
-                  demo={inventory.snapshot?.source === "simulation"}
+                  demo={isDemoInventory(inventory.snapshot)}
                   device={device}
                   active={!settingsOpen}
                 />
@@ -409,6 +413,45 @@ function AppContent({
                     )
                   }
                 />
+              ) : device?.model === "redragon_vata_pro_abnt2" ? (
+                route.view === "settings" ? (
+                  <VataSettings
+                    key={device.id}
+                    device={device}
+                    heading={heading}
+                    originalName={
+                      original.find(({ id }) => id === device.id)
+                        ?.displayName ?? device.displayName
+                    }
+                    preferences={preferences?.find(
+                      ({ id }) => id === device.id,
+                    )}
+                    global={prefs}
+                    preferencesBusy={store.pending || !store.snapshot}
+                    preferencesError={store.error}
+                    onRename={(name) =>
+                      store.write((revision) =>
+                        renameDevice(device.id, name, revision),
+                      )
+                    }
+                    onKeyboard={(keyboard) =>
+                      store.write((revision) =>
+                        saveDeviceKeyboard(device.id, keyboard, revision),
+                      )
+                    }
+                  />
+                ) : (
+                  <VataLighting
+                    key={device.id}
+                    device={device}
+                    heading={heading}
+                    demo={isDemoInventory(inventory.snapshot)}
+                    preferences={preferences?.find(
+                      ({ id }) => id === device.id,
+                    )}
+                    global={prefs}
+                  />
+                )
               ) : (
                 <div className="device-content">
                   <h1

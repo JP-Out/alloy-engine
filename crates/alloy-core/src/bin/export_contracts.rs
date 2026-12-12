@@ -1,8 +1,10 @@
 use alloy_core::astro::equalizer::memory::*;
 use alloy_core::astro::equalizer::*;
 use alloy_core::astro::*;
+use alloy_core::keyboard::*;
 use alloy_core::safety::*;
 use alloy_core::settings::*;
+use alloy_core::vata::*;
 use alloy_core::*;
 use std::{fmt::Write, fs, path::Path};
 use ts_rs::{Config, TS};
@@ -111,9 +113,40 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         DesktopInfo::decl(&config),
         DiagnosticEntry::decl(&config),
         PendingImport::decl(&config),
+        FieldKind::decl(&config),
+        Compatibility::decl(&config),
+        DirectionSet::decl(&config),
+        FieldDomain::decl(&config),
+        ReadConfirmation::decl(&config),
+        WriteValidation::decl(&config),
+        FieldSupport::decl(&config),
+        StaticPreview::decl(&config),
+        EffectModel::decl(&config),
+        ModeFields::decl(&config),
+        KeyBlock::decl(&config),
+        KeyRect::decl(&config),
+        KeyGeometry::decl(&config),
+        KeyboardGeometry::decl(&config),
     ] {
         writeln!(output, "export {declaration}")?;
     }
+
+    // Dados estáticos do VATA PRO e da geometria universal, gerados do Rust
+    // para que o TypeScript não duplique catálogo, domínios nem coordenadas.
+    writeln!(
+        output,
+        "export const VATA_LEVEL_MAX = {LEVEL_MAX} as const;"
+    )?;
+    writeln!(
+        output,
+        "export const VATA_PALETTE_POSITIONS = {PALETTE_POSITIONS} as const;"
+    )?;
+    write_list(&mut output, "VATA_EFFECTS", "EffectModel", &catalog())?;
+    writeln!(
+        output,
+        "export const ABNT2_FULL_SIZE: KeyboardGeometry = {};",
+        serde_json::to_string(&abnt2_full_size())?
+    )?;
 
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/lib/contracts.ts");
     match std::env::args().nth(1).as_deref() {
@@ -125,5 +158,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         _ => return Err("Use --write ou --check.".into()),
     }
+    Ok(())
+}
+
+fn write_list<T: serde::Serialize>(
+    output: &mut String,
+    name: &str,
+    kind: &str,
+    items: &[T],
+) -> Result<(), Box<dyn std::error::Error>> {
+    writeln!(output, "export const {name}: ReadonlyArray<{kind}> = [")?;
+    for item in items {
+        writeln!(output, "  {},", serde_json::to_string(item)?)?;
+    }
+    writeln!(output, "];")?;
     Ok(())
 }

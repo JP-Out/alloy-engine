@@ -1,0 +1,320 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import {
+  ABNT2_FULL_SIZE,
+  VATA_EFFECTS,
+  VATA_LEVEL_MAX,
+} from "../src/lib/contracts.ts";
+import { catalogKey } from "../src/features/vata/catalog-keys.ts";
+import {
+  hslToRgb,
+  parseHex,
+  rgbToHex,
+  rgbToHsv,
+  hsvToRgb,
+} from "../src/features/vata/color.ts";
+import {
+  clampLevel,
+  clampPalette,
+  detectedKeyboard,
+  effectiveKeyboard,
+  emissionFor,
+  fieldsFor,
+  geometryFor,
+  identificationRows,
+  initialDraft,
+  isDemoInventory,
+  isLit,
+  keyboardName,
+  keyboardView,
+  lightingView,
+  selectEffect,
+  spectrumColor,
+  supportedKeyboards,
+  toggleLighting,
+  withBrightness,
+  zeroTurnsOff,
+} from "../src/features/vata/model.ts";
+
+const demo = { demo: true, connected: true };
+
+const kinds = (mode) =>
+  fieldsFor(mode).effect.fields.map((field) => field.kind);
+
+test("o catálogo expõe os 19 efeitos, sem duplicatas e sem o código 19", () => {
+  const ids = VATA_EFFECTS.map(({ id }) => id);
+  assert.equal(ids.length, 19);
+  assert.equal(new Set(ids).size, 19);
+  assert.deepEqual(ids, [...Array.from({ length: 18 }, (_, i) => i + 1), 20]);
+});
+
+test("campos condicionais seguem o efeito, sem inventar controles", () => {
+  assert.deepEqual(kinds(4).sort(), ["brightness", "speed"].sort());
+  assert.ok(kinds(6).includes("color"));
+  assert.ok(!kinds(6).includes("speed"));
+  assert.ok(kinds(17).includes("palette"));
+  assert.equal(fieldsFor(20).effect.perKeyEditor, true);
+  assert.equal(fieldsFor(4).effect.perKeyEditor, false);
+});
+
+test("modos desconhecidos não têm campos nem leitura presumida", () => {
+  assert.equal(fieldsFor(19).kind, "unknown");
+  assert.equal(fieldsFor(99).kind, "unknown");
+  assert.equal(emissionFor({ ...initialDraft, mode: 99 }).kind, "unavailable");
+});
+
+test("compatibilidade, leitura e escrita são perguntas independentes", () => {
+  const brightness = fieldsFor(4).effect.fields.find(
+    (field) => field.kind === "brightness",
+  );
+  assert.ok(brightness);
+  assert.ok("compatibility" in brightness);
+  assert.ok("read" in brightness);
+  assert.ok("write" in brightness);
+});
+
+test("a seleção só aceita efeitos do catálogo", () => {
+  assert.equal(selectEffect(initialDraft, 6).mode, 6);
+  assert.equal(selectEffect(initialDraft, 19), initialDraft);
+  assert.equal(selectEffect(initialDraft, 0), initialDraft);
+});
+
+test("níveis e paleta são limitados aos domínios brutos", () => {
+  assert.equal(clampLevel(-3), 0);
+  assert.equal(clampLevel(99), VATA_LEVEL_MAX);
+  assert.equal(clampLevel(3.4), 3);
+  assert.equal(clampPalette(-1), 0);
+  assert.equal(clampPalette(40) <= 3, true);
+});
+
+test("a emissão reflete ligado, apagado e efeito com prévia estática", () => {
+  assert.equal(emissionFor({ ...initialDraft, on: false }).kind, "off");
+  assert.equal(emissionFor({ ...initialDraft, mode: 4 }).kind, "spectrum");
+  const solid = emissionFor({ ...initialDraft, mode: 6 });
+  assert.equal(solid.kind, "uniform");
+  assert.deepEqual(solid.color, initialDraft.color);
+  assert.equal(emissionFor({ ...initialDraft, mode: 1 }).kind, "unavailable");
+  assert.equal(emissionFor({ ...initialDraft, mode: 20 }).kind, "unavailable");
+});
+
+test("Spectrum com brilho zero apaga, reconcilia o interruptor e restaura o último brilho", () => {
+  let draft = withBrightness(initialDraft, 9);
+  assert.equal(draft.restoreBrightness, 9);
+  draft = withBrightness(draft, 0);
+  assert.equal(draft.brightness, 0);
+  assert.equal(draft.restoreBrightness, 9);
+  assert.equal(emissionFor(draft).kind, "off");
+  assert.equal(draft.on, true);
+  assert.equal(lightingView(draft, demo).toggle, "off");
+  assert.equal(lightingView(draft, demo).locked, false);
+  // Religar restaura a referência anterior válida.
+  const restored = toggleLighting(draft);
+  assert.equal(restored.brightness, 9);
+  assert.equal(emissionFor(restored).kind, "spectrum");
+  assert.equal(lightingView(restored, demo).toggle, "on");
+  // Subir o brilho a partir de zero também reacende.
+  assert.equal(emissionFor(withBrightness(draft, 2)).kind, "spectrum");
+});
+
+test("o interruptor desliga e religa sem tocar o brilho", () => {
+  const off = toggleLighting(initialDraft);
+  assert.equal(off.on, false);
+  assert.equal(off.brightness, initialDraft.brightness);
+  assert.equal(lightingView(off, demo).toggle, "off");
+  assert.equal(lightingView(off, demo).locked, true);
+  assert.deepEqual(toggleLighting(off), initialDraft);
+});
+
+test("o zero só apaga onde a escrita do brilho foi validada", () => {
+  assert.equal(zeroTurnsOff(4), true);
+  for (const mode of [1, 2, 3, 6, 11, 12, 16, 17, 20]) {
+    assert.equal(zeroTurnsOff(mode), false, String(mode));
+    const draft = withBrightness({ ...initialDraft, mode }, 0);
+    assert.equal(isLit(draft), true, String(mode));
+    assert.notEqual(emissionFor(draft).kind, "off", String(mode));
+  }
+  // Sem curva de intensidade: níveis positivos não mudam a prévia.
+  const solid = { ...initialDraft, mode: 6 };
+  assert.deepEqual(
+    emissionFor(withBrightness(solid, 1)),
+    emissionFor(withBrightness(solid, 25)),
+  );
+});
+
+test("inventário real sem leitura: estado desconhecido e nenhum controle físico", () => {
+  for (const state of [
+    { demo: false, connected: true },
+    { demo: false, connected: false },
+    { demo: true, connected: false },
+  ]) {
+    const view = lightingView(initialDraft, state);
+    assert.equal(view.available, false);
+    assert.equal(view.toggle, "unknown");
+    assert.equal(view.emission.kind, "unknown");
+    assert.equal(view.locked, true);
+    assert.ok(Object.values(view.shows).every((shown) => shown === false));
+  }
+  const live = lightingView(initialDraft, demo);
+  assert.equal(live.shows.brightness, true);
+  assert.equal(live.shows.speed, true);
+  assert.equal(live.shows.color, false);
+  assert.equal(
+    lightingView({ ...initialDraft, mode: 3 }, demo).shows.colorPending,
+    true,
+  );
+  assert.equal(
+    lightingView({ ...initialDraft, mode: 20 }, demo).shows.perKeyEditor,
+    true,
+  );
+});
+
+test("a identificação não apresenta constantes da bancada como dados lidos", () => {
+  const rows = identificationRows({ transport: "usb" });
+  const text = JSON.stringify(rows);
+  assert.ok(!/0c45|5004|1\.05|0105/i.test(text));
+  for (const title of ["ID USB", "Revisão USB"]) {
+    const row = rows.find((candidate) => candidate.title === title);
+    assert.equal(row.value, null);
+    assert.equal(row.source, "unavailable");
+  }
+  for (const row of rows.filter(({ source }) => source === "catalog")) {
+    assert.ok(row.value);
+  }
+  assert.equal(
+    identificationRows({ transport: "wireless" }).find(
+      ({ title }) => title === "Conexão",
+    ).value,
+    null,
+  );
+});
+
+test("a representação desenha a geometria que ela nomeia", () => {
+  for (const preference of [
+    undefined,
+    { mode: "global" },
+    { mode: "custom", layout: "abnt2", format: "full_size" },
+  ]) {
+    const view = keyboardView(preference, null, detectedKeyboard);
+    assert.equal(view.limited, false);
+    assert.equal(view.geometry, ABNT2_FULL_SIZE);
+    assert.equal(
+      view.name,
+      keyboardName(view.geometry.layout, view.geometry.format),
+    );
+  }
+  assert.equal(supportedKeyboards.length, 1);
+  assert.equal(geometryFor("abnt2", "full_size"), ABNT2_FULL_SIZE);
+});
+
+test("um par ainda não suportado é preservado e a prévia declara a limitação", () => {
+  const stored = { mode: "custom", layout: "iso", format: "tkl" };
+  const view = keyboardView(stored, null, detectedKeyboard);
+  assert.equal(view.limited, true);
+  assert.deepEqual(view.requested, { layout: "iso", format: "tkl" });
+  assert.equal(view.geometry, ABNT2_FULL_SIZE);
+  assert.equal(view.name, "ABNT2 Full Size");
+  assert.equal(geometryFor("iso", "tkl"), null);
+});
+
+test("teclas da lista de efeitos: navegação, escolha, Escape e Tab", () => {
+  assert.deepEqual(catalogKey("ArrowDown", 0, 18), { type: "move", index: 1 });
+  assert.deepEqual(catalogKey("ArrowDown", 18, 18), {
+    type: "move",
+    index: 18,
+  });
+  assert.deepEqual(catalogKey("ArrowUp", 0, 18), { type: "move", index: 0 });
+  assert.deepEqual(catalogKey("Home", 7, 18), { type: "move", index: 0 });
+  assert.deepEqual(catalogKey("End", 7, 18), { type: "move", index: 18 });
+  assert.deepEqual(catalogKey("Enter", 3, 18), { type: "choose" });
+  assert.deepEqual(catalogKey(" ", 3, 18), { type: "choose" });
+  assert.deepEqual(catalogKey("Escape", 3, 18), { type: "close" });
+  // Shift+Tab chega com a mesma `key` e segue o mesmo caminho.
+  assert.deepEqual(catalogKey("Tab", 3, 18), { type: "leave" });
+  assert.equal(catalogKey("a", 3, 18), null);
+});
+
+test("a acessibilidade dos controles segue o contrato do componente", () => {
+  const source = readFileSync(
+    new URL("../src/features/vata/controls.tsx", import.meta.url),
+    "utf8",
+  );
+  assert.ok(!source.includes("aria-pressed"));
+  assert.ok(!source.includes("aria-description"));
+  assert.ok(source.includes("aria-labelledby={`${labelId} ${valueId}`}"));
+  assert.ok(source.includes("aria-labelledby={`${labelId} ${hexId}`}"));
+  assert.ok(source.includes("aria-describedby={invalid ?"));
+  assert.ok(source.includes("onBlur"));
+});
+
+test("o Spectrum varia do magenta ao laranja ao longo da posição", () => {
+  assert.notDeepEqual(spectrumColor(0), spectrumColor(1));
+  assert.deepEqual(spectrumColor(-5), spectrumColor(0));
+  assert.deepEqual(spectrumColor(5), spectrumColor(1));
+});
+
+test("cor: HEX aceita só seis dígitos e faz ida e volta", () => {
+  assert.deepEqual(parseHex("#ff8000"), { r: 255, g: 128, b: 0 });
+  assert.deepEqual(parseHex("FF8000"), { r: 255, g: 128, b: 0 });
+  assert.equal(parseHex("#fff"), null);
+  assert.equal(parseHex("#GG0000"), null);
+  assert.equal(parseHex("#ff80001"), null);
+  assert.equal(rgbToHex({ r: 255, g: 128, b: 0 }), "#FF8000");
+  for (const rgb of [
+    { r: 0, g: 0, b: 0 },
+    { r: 12, g: 200, b: 99 },
+    { r: 255, g: 255, b: 255 },
+  ]) {
+    assert.deepEqual(hsvToRgb(rgbToHsv(rgb)), rgb);
+  }
+  assert.deepEqual(hslToRgb(0, 1, 0.5), { r: 255, g: 0, b: 0 });
+});
+
+test("o matiz anterior é preservado em cores sem matiz", () => {
+  assert.equal(rgbToHsv({ r: 0, g: 0, b: 0 }, 210).h, 210);
+  assert.equal(rgbToHsv({ r: 128, g: 128, b: 128 }, 75).h, 75);
+});
+
+test("a geometria ABNT2 Full Size tem 107 teclas, ids únicos e moldura consistente", () => {
+  assert.equal(ABNT2_FULL_SIZE.keys.length, 107);
+  assert.equal(new Set(ABNT2_FULL_SIZE.keys.map(({ id }) => id)).size, 107);
+  assert.equal(ABNT2_FULL_SIZE.width + 2 * ABNT2_FULL_SIZE.paddingX, 864);
+  assert.equal(ABNT2_FULL_SIZE.height + 2 * ABNT2_FULL_SIZE.paddingY, 258);
+  for (const key of ABNT2_FULL_SIZE.keys) {
+    for (const rect of key.rects) {
+      assert.ok(rect.x >= 0 && rect.x + rect.w <= ABNT2_FULL_SIZE.width);
+      assert.ok(rect.y >= 0 && rect.y + rect.h <= ABNT2_FULL_SIZE.height);
+    }
+  }
+});
+
+test("a representação do teclado respeita preferência, detecção e padrão global", () => {
+  const detected = detectedKeyboard;
+  const global = {
+    detectKeyboard: true,
+    keyboardLayout: "abnt2",
+    keyboardFormat: "full_size",
+  };
+  assert.deepEqual(effectiveKeyboard(undefined, null, detected), detected);
+  assert.deepEqual(
+    effectiveKeyboard({ mode: "global" }, global, detected),
+    detected,
+  );
+  assert.deepEqual(
+    effectiveKeyboard(
+      { mode: "custom", layout: "abnt2", format: "full_size" },
+      { ...global, detectKeyboard: false },
+      detected,
+    ),
+    { layout: "abnt2", format: "full_size" },
+  );
+  assert.equal(keyboardName("abnt2", "full_size"), "ABNT2 Full Size");
+});
+
+test("os controles de demonstração só existem no inventário simulado", () => {
+  assert.equal(isDemoInventory({ source: "simulation" }), true);
+  assert.equal(isDemoInventory({ source: "system" }), false);
+  assert.equal(isDemoInventory({ source: "" }), false);
+  assert.equal(isDemoInventory(null), false);
+  assert.equal(isDemoInventory(undefined), false);
+});

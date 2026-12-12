@@ -1086,3 +1086,47 @@ Executado como usuário comum, sem escritas físicas, sem `SAVE_VALUES` e sem al
 | Autostart (I4) | **Iniciar com o sistema** e **Iniciar minimizado** aparecem desabilitados, com a explicação "Autostart indisponível nesta sessão" |
 
 **Aceite completo.** Reconexão da base e abertura pelo Rofi confirmadas em 11/12/2026. Os ensaios físicos de escrita não foram repetidos (RELEASE_POLICY §9, decisão).
+
+## VATA PRO · Iluminação e Configurações (07.1/07.2)
+
+Sem hardware: nenhum relatório HID, ACL, udev, captura de digitação ou escrita no teclado. Os dados vêm do núcleo Rust e a demonstração só existe com `source === "simulation"`.
+
+**Automatizados.** `cargo test -p alloy-core` (catálogo, campos por modo, geometria com 107 teclas, moldura 864 × 258, Enter em L), `cargo test -p alloy-engine` (preferência individual do teclado usa a revisão existente e sobrevive à reabertura), `tests/vata.test.mjs` (catálogo, campos condicionais, desconhecidos, seleção, emissão, HSV/HEX, geometria, `effectiveKeyboard` e isolamento da simulação; a revisão corretiva abaixo substituiu o teste de brilho) e `tests/ipc-permissions.test.mjs` (novo comando alinhado entre `main.rs`, `build.rs` e a capability).
+
+**WebKitGTK real.** Canal Dev compilado (`npm run build:dev`) com `ALLOY_SIMULATION_SCENARIO=present` e perfil XDG descartável, Hyprland, driver AT-SPI e `grim`. Tema escuro e claro em 1440 × 900, 1024 × 768 e 800 × 600 para Iluminação (Spectrum) e Configurações. Em 1440 × 900 também: catálogo aberto (abre para cima quando falta espaço, navegação por teclado), Sólido, editor de cor (HEX digitado e aplicado com Enter), Surmount com paleta, Customizável, direção contextual, toggle desligado e **Personalizar** na representação do teclado. As capturas estão fora do Git, em `../alloy-engine-private/desenvolvimento/evidencias-07-vata/`.
+
+**Divergências e pendências.**
+
+- O catálogo aberto não tem quadro no Figma; usa o padrão de listas contextuais do Design System.
+- A ajuda contextual da prévia ("Sobre a prévia do teclado") junto à legenda "ABNT2 Full Size" foi pedida e não existe no Figma.
+- Os ícones de Espalhar e Convergir (Lucide) não constam no protótipo; a foto de Configurações é a ilustração genérica existente; o nome vem do inventário (`Redragon VATA PRO K580RGB-PRO ABNT2` na simulação) e não o curto do protótipo.
+- A prévia de efeitos sem modelo visual fica neutra e só descreve isso no rótulo acessível.
+- O título recebe anel de foco após a navegação, o mesmo padrão já usado no ASTRO.
+- Não verificado: estado indisponível com inventário real (sem VATA real nesta máquina; coberto por teste de unidade), toque e Stable.
+
+### Revisão corretiva do PR #17
+
+Partiu do HEAD `6092bab`, sem hardware e sem alterar o Figma ou a Stable.
+
+**Automatizados** (`tests/vata.test.mjs`, `tests/preview.test.mjs`; 72 testes no total). A lógica de decisão da interface vive em funções puras de `model.ts` (`lightingView`, `toggleLighting`, `withBrightness`, `keyboardView`, `identificationRows`) e em `catalog-keys.ts`, e é exercida com os dados reais gerados do Rust, sem montar React:
+
+- Spectrum com brilho 0 apaga a prévia, reconcilia o interruptor e o religar restaura o último brilho positivo; nos demais efeitos o zero não apaga (só o brilho com escrita `validated`), e não há curva de intensidade.
+- Inventário real sem leitura (e dispositivo desconectado): interruptor `unknown`, emissão `unknown`, nenhum campo físico, controles bloqueados.
+- A identificação não contém VID/PID nem revisão da bancada; ID e revisão USB constam como indisponíveis.
+- A geometria desenhada é a que a legenda nomeia; um par ainda não suportado é preservado e declarado como limitado.
+- Teclas da lista de efeitos (setas, Home, End, Enter, Espaço, Escape, Tab) e contrato de acessibilidade dos controles (nomes com valor, sem `aria-pressed` nem `aria-description`, descrição do HEX).
+- Script de preview: perfil sempre `<cache>/alloy-engine-preview`, `--fresh` recusa diretório sem marcador ou link, `ALLOY_*` herdado descartado com cenário fixo, `--no-build` só com registro do mesmo estado.
+
+Verificações obrigatórias: `cargo fmt`, `cargo clippy -D warnings`, `cargo test --locked --workspace`, `contracts:check`, `npm test`, `lint`, `typecheck` e `format:check`, sem falhas.
+
+**WebKitGTK real** (canal Dev compilado, perfil XDG descartável, Hyprland, driver AT-SPI e `grim`; tema escuro e claro em 1440 × 900, 1024 × 768 e 800 × 600):
+
+- Spectrum com brilho 0 (prévia apagada, interruptor desligado, sliders ativos), restauração pelo interruptor (brilho 5, prévia acesa) e desligamento (controles bloqueados).
+- Catálogo por teclado: setas abrem e navegam; Tab leva ao Brilho, Shift+Tab ao interruptor, Escape e Enter devolvem o foco ao seletor, cujo nome acessível inclui o efeito (`Efeito Sólido`); o campo de cor expõe `Cor das teclas #1F8EFF`.
+- HEX: valor incompleto sem alerta, alerta único ao sair do campo, correção, Enter aplica e fecha.
+- Configurações: identificação (ID e revisão USB indisponíveis), **Personalizar** e seletores do par.
+- Estado indisponível: cenário `unavailable` com **Exibir desconectados** (VATA desconectado, mesma ramificação sem leitura). Prévia "Estado desconhecido", sem interruptor e sem campos físicos.
+
+As capturas ficam fora do Git, em `../alloy-engine-private/desenvolvimento/evidencias-07-vata/evid-correcao/`.
+
+**Não verificado.** Inventário `system` com um VATA real conectado (não há VATA nesta máquina; coberto pela função pura e pelo caso desconectado), toque, e `npm run preview` completo com compilação (o binário foi gerado por `build:dev`; só a recusa de `--no-build` sem registro foi exercitada).

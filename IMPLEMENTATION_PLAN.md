@@ -112,7 +112,7 @@ Desdobramento aprovado pelo responsável em 2026-12-11. Cada incremento fecha co
 | 07.5 · Escritas validadas | Efeito, brilho, velocidade e cor do Sólido, um gate por campo, com releitura, registro `pending` durável e restauração | Gates autorizados um a um |
 | 07.6 · Fechamento | Toggle global real, persistência, regra udev no pacote se aprovada, pacote `v0.2.0` e aceite | Conforme gate |
 
-A 07.1 e a 07.2 seguem juntas em um PR (`feat/vata-lighting-ui`). A 07.3 só começa com autorização própria.
+A 07.1 e a 07.2 seguem juntas em um PR (`feat/vata-lighting-ui`), implementadas e em revisão. A 07.3 só começa com autorização própria.
 
 ## Sequência das próximas etapas
 

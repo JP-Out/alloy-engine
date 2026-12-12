@@ -19,7 +19,8 @@
     "version:check": "node scripts/version-check.mjs",
     "tauri": "node scripts/tauri.mjs",
     "build:stable": "node scripts/tauri.mjs build --no-bundle",
-    "build:dev": "node scripts/tauri.mjs build --channel dev --no-bundle"
+    "build:dev": "node scripts/tauri.mjs build --channel dev --no-bundle",
+    "preview": "node scripts/preview.mjs"
   },
   "dependencies": {
     "@fontsource/bai-jamjuree": "5.3.0",

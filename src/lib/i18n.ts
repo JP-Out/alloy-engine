@@ -486,6 +486,65 @@ const english = {
   "Limiar individual": "Device threshold",
   "O envio está suspenso pela preferência global.":
     "Delivery is suspended by the global setting.",
+  "Efeito desconhecido": "Unknown effect",
+  "Cor das teclas": "Key color",
+  "Saturação e valor": "Saturation and value",
+  Saturação: "Saturation",
+  Valor: "Value",
+  Matiz: "Hue",
+  "Cor selecionada": "Selected color",
+  "Use seis dígitos hexadecimais, como #FF0000.":
+    "Use six hexadecimal digits, such as #FF0000.",
+  "Aplicar cor": "Apply color",
+  "Para cima": "Up",
+  "Para baixo": "Down",
+  Espalhar: "Spread",
+  Convergir: "Gather",
+  "Para a esquerda": "Left",
+  "Para a direita": "Right",
+  Vermelho: "Red",
+  Amarelo: "Yellow",
+  Verde: "Green",
+  Azul: "Blue",
+  "Leitura da iluminação ainda não disponível nesta versão.":
+    "Lighting readout is not available in this version yet.",
+  "Estado da iluminação desconhecido": "Lighting state unknown",
+  "Estado desconhecido": "Unknown state",
+  "Sem leitura do teclado nesta versão. O layout permanece neutro.":
+    "The keyboard is not read in this version. The layout stays neutral.",
+  "Formato: #RRGGBB.": "Format: #RRGGBB.",
+  "A prévia ainda não desenha o par escolhido e usa ABNT2 Full Size.":
+    "The preview cannot draw the chosen pair yet and uses ABNT2 Full Size.",
+  Indisponível: "Unavailable",
+  "Fabricante, modelo e layout vêm do catálogo do Alloy. ID e revisão USB só aparecem quando lidos do dispositivo.":
+    "Manufacturer, model and layout come from the Alloy catalog. USB ID and revision only appear when read from the device.",
+  Brilho: "Brightness",
+  Velocidade: "Speed",
+  "Sentido físico em validação": "Physical direction under validation",
+  "Em validação": "Under validation",
+  "Editor indisponível": "Editor unavailable",
+  "Cor em validação para este efeito.":
+    "Color under validation for this effect.",
+  Efeito: "Effect",
+  Direção: "Direction",
+  "Paleta predefinida": "Preset palette",
+  "Iluminação por tecla": "Per-key lighting",
+  "Prévia calculada do teclado": "Calculated keyboard preview",
+  Apagada: "Off",
+  "Sem modelo visual": "No visual model",
+  Ligada: "On",
+  "Sobre a prévia do teclado": "About the keyboard preview",
+  "Sem modelo visual para este efeito. O layout permanece neutro.":
+    "No visual model for this effect. The layout stays neutral.",
+  "Prévia calculada a partir dos parâmetros. Não mostra o estado instantâneo do teclado nem confirma o comportamento físico.":
+    "Preview calculated from the parameters. It does not show the keyboard’s instantaneous state or confirm its physical behavior.",
+  Fabricante: "Manufacturer",
+  Modelo: "Model",
+  "Revisão USB": "USB revision",
+  Formato: "Format",
+  Layout: "Layout",
+  "Define só o desenho da prévia. Não altera o teclado, o layout do sistema nem as configurações do firmware.":
+    "Only sets how the preview is drawn. It does not change the keyboard, the system layout or the firmware settings.",
 } as const;
 
 export type Text = keyof typeof english;

@@ -75,6 +75,7 @@ fn main() {
         "update_settings",
         "rename_device",
         "set_device_battery",
+        "set_device_keyboard",
         "save_device_order",
         "save_session_route",
         "get_desktop_info",
