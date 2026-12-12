@@ -45,6 +45,19 @@ A identidade do inventário continua sendo o caminho USB verificado, sem barrame
 | E · HID-BPF negando a abertura | Exige carregador privilegiado e programa BPF por kernel | Rejeitada por complexidade |
 | F · Desanexar `usbhid` ou usar usbfs | Derruba a digitação da interface 01 | Proibida |
 
+### Decisão: auxiliar `setgid` (alternativa B), aprovada em 12/12/2026
+
+Aprovação **arquitetural** para a 07.6. Instalação efetiva, mudança de permissões e ensaios físicos seguem dependendo de autorização específica. Condições:
+
+- Grupo dedicado `alloy-hid`, sem usuários comuns como membros. Regra udev só na interface de controle (`0c45:5004`, interface 01), com `GROUP`/`MODE 0660`, sem `uaccess` nem ACL geral.
+- Auxiliar em Rust, `setgid alloy-hid`, nunca root. Binário e diretórios de instalação do root, sem escrita por usuários comuns.
+- Só operações semânticas permitidas, sem comandos HID arbitrários, offsets ou caminhos livres. Identidade, descritor, revisão, parâmetros e capacidades validados de forma independente, inclusive quando o auxiliar for invocado diretamente por outro programa.
+- Nenhum relatório de digitação interpretado, armazenado, registrado ou encaminhado. Nenhum descritor HID entregue ao aplicativo.
+- Proteção contra depuração, vazamento de memória e influência do ambiente. Avaliar a permissão de execução em ambientes com vários usuários.
+- Serialização, limites de frequência e concorrência, integrados à segurança física e à recuperação existentes.
+- Falha fechada, sem fallback automático para acesso direto. Sem daemon, serviço root nem pedidos recorrentes de senha, e independente da interface gráfica.
+- A 07.6 valida instalação, atualização e remoção pelo pacman, inclusive a resolução do GID do grupo no sistema de destino.
+
 **Exclusão cooperativa x isolamento efetivo.** A trava do dispositivo da raiz de segurança física compartilhada e o `flock` no hidraw impedem que Stable e Dev, ou duas leituras do mesmo canal, intercalem consultas. Isso não impede que outro programa (OpenRGB, por exemplo) abra o nó. Nesse caso, a validação de report ID, tamanho, eco do pedido e status recusa respostas trocadas, e nenhum valor é exibido. Só as alternativas B, C ou E isolariam de fato o nó.
 
 **Estado atual.** O Alloy nunca altera permissões. O nó permanece `root:root 0600`, sem ACL, e a leitura fica bloqueada com **acesso indisponível**. A leitura real é opt-in do Dev (`ALLOY_VATA_READ=read-only`). A Stable não lê. `ALLOY_VATA_READ=bench-fixture` usa um transporte falso com a evidência de bancada, nunca abre o nó e aparece rotulado como simulado.
