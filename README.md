@@ -70,7 +70,13 @@ No inventário real, `ALLOY_ASTRO_AUDIO_WRITE=enabled` habilita volumes Game e C
 
 `ALLOY_ASTRO_METER=enabled` disponibiliza **Ativar medição** nos Controles do ASTRO quando o microfone verificado está disponível. O botão inicia captura local de nível e clipping. A captura termina ao desativar, sair da tela, abrir Configurações, perder visibilidade ou foco, silenciar ou perder a fonte. A aplicação não grava nem transmite amostras.
 
-Para ver o último estado da branch, ou de um PR, em demonstração no canal Dev, use `npm run preview` (ou `npm run preview -- 17`). Ele mostra o último commit e o que a branch muda, compila o Dev e abre o app com perfil descartável em `~/.cache/alloy-engine-preview/` (`--fresh` o apaga, `--no-build` reaproveita o binário). Não toca a Stable nem o hardware.
+Para ver o checkout atual em demonstração no canal Dev, use `npm run preview`. Ele mostra o último commit e o que a branch muda, compila o Dev e abre o app com um perfil descartável em `$XDG_CACHE_HOME/alloy-engine-preview` (padrão `~/.cache/`). Funcionamento e limites:
+
+- Não troca de branch, não altera arquivos e preserva alterações locais e não rastreadas. Alterações rastreadas não commitadas entram na compilação e são avisadas. Para ver outro PR, use um worktree próprio (`npm run preview -- 17` imprime os comandos) ou faça o checkout você mesmo.
+- O ambiente do app é montado do zero: toda variável `ALLOY_*` herdada é descartada e `ALLOY_SIMULATION_SCENARIO=present` é fixo. Nenhuma habilitação física chega ao preview, e não há como escolher outro cenário por este comando.
+- `--fresh` só apaga o perfil de preview, e apenas se ele tiver o marcador criado pelo script, o nome esperado e não for um link. Em qualquer dúvida, recusa. Stable e Dev têm perfis próprios, que o preview não usa.
+- `--no-build` reaproveita o binário somente se o registro da compilação (commit e hash das alterações rastreadas) bater com o estado atual. Caso contrário, recusa e pede a compilação. Arquivos não rastreados não entram nesse registro.
+- Limite: o preview ainda é o canal Dev e divide com ele a instância única do usuário. Com o Dev aberto, o preview ativa a janela existente em vez de abrir outra. Feche o Dev antes. Não há empacotamento Dev nem workflow para isso.
 
 Para iniciar em demonstração, use `ALLOY_SIMULATION_SCENARIO=present npm run tauri dev`. Até a 06.6.3, o release Stable aceita a mesma variável. Depois dela, a simulação de dispositivos fica restrita ao canal Dev ([política de release](RELEASE_POLICY.md#stable-e-development-abertas-ao-mesmo-tempo)). Os cenários são `present`, `absent`, `unavailable`, `communication_failure` e `failure`. Valor inválido entra em falha simulada. Nesse modo, os workers udev e PipeWire ficam desligados. Use um perfil XDG descartável para ensaios que gravem preferências. [Validação e gates](TESTING.md#integração-linux--etapa-04)
 

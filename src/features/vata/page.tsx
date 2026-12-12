@@ -1,10 +1,8 @@
 import { useId, useState, type RefObject } from "react";
 import {
-  ABNT2_FULL_SIZE,
   VATA_EFFECTS,
   VATA_LEVEL_MAX,
   type DeviceSnapshot,
-  type FieldKind,
   type GlobalSettings,
   type LocalDevicePreference,
 } from "../../lib/contracts";
@@ -25,12 +23,13 @@ import {
   clampLevel,
   clampPalette,
   detectedKeyboard,
-  effectiveKeyboard,
-  emissionFor,
   fieldsFor,
-  keyboardName,
+  keyboardView,
+  lightingView,
   paletteChoices,
   selectEffect,
+  toggleLighting,
+  withBrightness,
 } from "./model";
 import { KeyboardPreview } from "./preview";
 
@@ -69,24 +68,18 @@ export function VataLighting({
   const [draft, update] = useDemoDraft(device.id);
   const [editingColor, setEditingColor] = useState(false);
   const connected = device.connection === "connected";
-  const available = demo && connected;
-  const locked = !available || !draft.on;
+  const view = lightingView(draft, { demo, connected });
+  const { available, locked, shows } = view;
   const fields = fieldsFor(draft.mode);
-  const effect = fields.kind === "known" ? fields.effect : null;
-  const field = (kind: FieldKind) =>
-    effect?.fields.find((candidate) => candidate.kind === kind) ?? null;
-  const emission = available
-    ? emissionFor(draft)
-    : { kind: "unavailable" as const };
-  const keyboard = effectiveKeyboard(
+  const direction =
+    fields.kind === "known"
+      ? fields.effect.fields.find((field) => field.kind === "direction")
+      : undefined;
+  const keyboard = keyboardView(
     preferences?.keyboard,
     global ?? null,
     detectedKeyboard,
   );
-  const layoutName = keyboardName(keyboard.layout, keyboard.format);
-  const direction = field("direction");
-  const color = field("color");
-  const palette = field("palette");
 
   return (
     <div className="vata-page">
@@ -96,9 +89,9 @@ export function VataLighting({
       <section className="vata-identity" aria-label={PRODUCT_NAME}>
         <p className="vata-product">{PRODUCT_NAME}</p>
         <KeyboardPreview
-          geometry={ABNT2_FULL_SIZE}
-          emission={emission}
-          layoutName={layoutName}
+          geometry={keyboard.geometry}
+          emission={view.emission}
+          layoutName={keyboard.name}
         />
       </section>
       {!connected && (
@@ -121,20 +114,12 @@ export function VataLighting({
               id={`${ids.title}-switch`}
               describedBy={undefined}
               labelledBy={ids.title}
-              checked={draft.on}
-              onChange={(on) => update((previous) => ({ ...previous, on }))}
+              checked={view.toggle === "on"}
+              onChange={() => update(toggleLighting)}
             />
           ) : (
-            <span className="vata-toggle-unavailable">
-              <span>{t("Desligamento em validação")}</span>
-              <Switch
-                id={`${ids.title}-switch`}
-                describedBy={undefined}
-                labelledBy={ids.title}
-                checked={false}
-                disabled
-                onChange={() => undefined}
-              />
+            <span className="vata-toggle-unavailable" role="status">
+              {t("Estado da iluminação desconhecido")}
             </span>
           )}
         </div>
@@ -153,21 +138,18 @@ export function VataLighting({
               }
             />
           </div>
-          {available && field("brightness") && (
+          {shows.brightness && (
             <SteppedSlider
               label="Brilho"
               value={draft.brightness}
               max={VATA_LEVEL_MAX}
               disabled={locked}
               onChange={(value) =>
-                update((previous) => ({
-                  ...previous,
-                  brightness: clampLevel(value),
-                }))
+                update((previous) => withBrightness(previous, value))
               }
             />
           )}
-          {available && field("speed") && (
+          {shows.speed && (
             <SteppedSlider
               label="Velocidade"
               value={draft.speed}
@@ -181,7 +163,7 @@ export function VataLighting({
               }
             />
           )}
-          {available && direction?.domain.kind === "direction" && (
+          {shows.direction && direction?.domain.kind === "direction" && (
             <div className="vata-field">
               <FieldLabel id={ids.direction} text="Direção" />
               <DirectionControl
@@ -196,7 +178,7 @@ export function VataLighting({
               <Note>{t("Sentido físico em validação")}</Note>
             </div>
           )}
-          {available && color?.compatibility === "compatible" && (
+          {shows.color && (
             <div className="vata-field">
               <FieldLabel id={ids.color} text="Cor das teclas" />
               <ColorField
@@ -207,7 +189,7 @@ export function VataLighting({
               />
             </div>
           )}
-          {available && palette && (
+          {shows.palette && (
             <div className="vata-field">
               <span className="vata-field-head">
                 <FieldLabel id={ids.palette} text="Paleta predefinida" />
@@ -227,13 +209,13 @@ export function VataLighting({
               />
             </div>
           )}
-          {available && effect?.perKeyEditor && (
+          {shows.perKeyEditor && (
             <div className="vata-field">
               <FieldLabel id={ids.custom} text="Iluminação por tecla" />
               <Note>{t("Editor indisponível")}</Note>
             </div>
           )}
-          {available && color?.compatibility === "conditional" && (
+          {shows.colorPending && (
             <p className="vata-note vata-wide">
               {t("Cor em validação para este efeito.")}
             </p>

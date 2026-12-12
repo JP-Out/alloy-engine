@@ -31,6 +31,7 @@ import {
   type Hsv,
   type Rgb,
 } from "./color";
+import { catalogKey } from "./catalog-keys";
 import { directionLabels, effectName, type DirectionChoice } from "./model";
 
 /** Slider de níveis inteiros brutos (0–N). Mostra o nível, nunca uma porcentagem. */
@@ -117,6 +118,7 @@ export function EffectPicker({
 }) {
   const t = useText();
   const listId = useId();
+  const valueId = useId();
   const trigger = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLUListElement>(null);
   const [open, setOpen] = useState(false);
@@ -171,22 +173,13 @@ export function EffectPicker({
   }, [open]);
 
   function navigate(event: KeyboardEvent<HTMLUListElement>) {
-    const last = effects.length - 1;
-    const move = (index: number) => {
-      event.preventDefault();
-      setActive(Math.min(last, Math.max(0, index)));
-    };
-    if (event.key === "ArrowDown") move(active + 1);
-    else if (event.key === "ArrowUp") move(active - 1);
-    else if (event.key === "Home") move(0);
-    else if (event.key === "End") move(last);
-    else if (event.key === "Enter" || event.key === " ") {
-      event.preventDefault();
-      choose(active);
-    } else if (event.key === "Escape") {
-      event.preventDefault();
-      close(true);
-    } else if (event.key === "Tab") setOpen(false);
+    const action = catalogKey(event.key, active, effects.length - 1);
+    if (!action) return;
+    // Tab e Shift+Tab seguem o padrão do navegador, a partir do botão.
+    if (action.type !== "leave") event.preventDefault();
+    if (action.type === "move") setActive(action.index);
+    else if (action.type === "choose") choose(active);
+    else close(true);
   }
 
   return (
@@ -198,8 +191,7 @@ export function EffectPicker({
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={open ? listId : undefined}
-        aria-labelledby={labelId}
-        aria-description={current}
+        aria-labelledby={`${labelId} ${valueId}`}
         data-state={open ? "open" : undefined}
         disabled={disabled}
         onClick={() => (open ? close(false) : show())}
@@ -210,7 +202,7 @@ export function EffectPicker({
           }
         }}
       >
-        <span>{current}</span>
+        <span id={valueId}>{current}</span>
         <ChevronDown
           aria-hidden
           size={18}
@@ -309,13 +301,13 @@ export function ColorField({
   onOpen: () => void;
 }) {
   const hex = rgbToHex(color);
+  const hexId = useId();
   return (
     <button
       type="button"
       className="vata-color-field alloy-button"
-      aria-labelledby={labelId}
+      aria-labelledby={`${labelId} ${hexId}`}
       aria-haspopup="dialog"
-      aria-description={hex}
       disabled={disabled}
       onClick={onOpen}
     >
@@ -324,7 +316,9 @@ export function ColorField({
         className="vata-swatch"
         style={{ background: hex } as CSSProperties}
       />
-      <span className="vata-hex">{hex}</span>
+      <span id={hexId} className="vata-hex">
+        {hex}
+      </span>
     </button>
   );
 }
@@ -350,6 +344,9 @@ export function ColorEditor({
 }) {
   const t = useText();
   const hexId = useId();
+  const hintId = useId();
+  const errorId = useId();
+  const field = useRef<HTMLInputElement>(null);
   const plane = useRef<HTMLDivElement>(null);
   const [hsv, setHsv] = useState<Hsv>(() => rgbToHsv(applied));
   const [text, setText] = useState(() => rgbToHex(applied));
@@ -393,8 +390,11 @@ export function ColorEditor({
   function edit(value: string) {
     setText(value);
     const parsed = parseHex(value);
-    setInvalid(!parsed);
-    if (parsed) setHsv(rgbToHsv(parsed, hsv.h));
+    // O erro só aparece ao sair do campo ou ao aplicar; digitar o corrige.
+    if (parsed) {
+      setInvalid(false);
+      setHsv(rgbToHsv(parsed, hsv.h));
+    }
   }
 
   const valid = parseHex(text) !== null;
@@ -402,6 +402,7 @@ export function ColorEditor({
   const apply = () => {
     if (!valid) {
       setInvalid(true);
+      field.current?.focus();
       return;
     }
     if (!sameColor(draft, applied)) onApply(draft);
@@ -472,16 +473,19 @@ export function ColorEditor({
           >
             <span>HEX</span>
             <input
+              ref={field}
               id={hexId}
               value={text}
               maxLength={7}
               spellCheck={false}
               autoComplete="off"
               aria-invalid={invalid}
+              aria-describedby={invalid ? `${hintId} ${errorId}` : hintId}
               onChange={(event) => edit(event.currentTarget.value)}
               onBlur={() => {
                 const parsed = parseHex(text);
                 if (parsed) setText(rgbToHex(parsed));
+                else setInvalid(true);
               }}
               onKeyDown={(event) => {
                 if (event.key === "Enter") {
@@ -492,8 +496,11 @@ export function ColorEditor({
             />
           </label>
         </div>
+        <span id={hintId} className="sr-only">
+          {t("Formato: #RRGGBB.")}
+        </span>
         {invalid && (
-          <p role="alert" className="vata-error">
+          <p id={errorId} role="alert" className="vata-error">
             {t("Use seis dígitos hexadecimais, como #FF0000.")}
           </p>
         )}
@@ -504,8 +511,6 @@ export function ColorEditor({
           <button
             type="button"
             className="alloy-button vata-apply"
-            aria-pressed="true"
-            disabled={!valid}
             onClick={apply}
           >
             {t("Aplicar cor")}

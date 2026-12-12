@@ -15,7 +15,12 @@ import { deviceVisuals } from "../home/device-card";
 import { Choice } from "../settings/controls";
 import { DeviceName } from "../settings/device-name";
 import { choices } from "../settings/options";
-import { detectedKeyboard, effectiveKeyboard } from "./model";
+import {
+  detectedKeyboard,
+  identificationRows,
+  keyboardView,
+  supportedKeyboards,
+} from "./model";
 
 const modes = {
   global: "Usar padrão global",
@@ -34,12 +39,12 @@ export interface VataSettingsProps {
   onKeyboard: (keyboard: KeyboardPreference) => Promise<boolean>;
 }
 
-function Row({ title, children }: { title: Text; children: string }) {
+function Row({ title, value }: { title: Text; value: string | null }) {
   const t = useText();
   return (
     <div className="astro-row">
       <dt>{t(title)}</dt>
-      <dd>{children}</dd>
+      <dd>{value ?? t("Indisponível")}</dd>
     </div>
   );
 }
@@ -66,11 +71,18 @@ export function VataSettings({
   const preference: KeyboardPreference = preferences?.keyboard ?? {
     mode: "global",
   };
-  const effective = effectiveKeyboard(
-    preference,
-    global ?? null,
-    detectedKeyboard,
-  );
+  const view = keyboardView(preference, global ?? null, detectedKeyboard);
+  const effective = view.requested;
+  const layouts = Object.fromEntries(
+    Object.entries(choices.keyboardLayout).filter(([layout]) =>
+      supportedKeyboards.some((pair) => pair.layout === layout),
+    ),
+  ) as Record<string, Text>;
+  const formats = Object.fromEntries(
+    Object.entries(choices.keyboardFormat).filter(([format]) =>
+      supportedKeyboards.some((pair) => pair.format === format),
+    ),
+  ) as Record<string, Text>;
   const custom = preference.mode === "custom";
   const allowed = device.persistentIdentity;
 
@@ -130,13 +142,15 @@ export function VataSettings({
       </header>
       <AstroCard title="Identificação" className="vata-settings-card">
         <DeviceInformation>
-          <Row title="Fabricante">Redragon</Row>
-          <Row title="Modelo">K580RGB-PRO</Row>
-          <Row title="Layout">{choices.keyboardLayout.abnt2}</Row>
-          <Row title="Conexão">USB</Row>
-          <Row title="ID USB">0c45:5004</Row>
-          <Row title="Revisão USB">1.05</Row>
+          {identificationRows(device).map((row) => (
+            <Row key={row.title} title={row.title} value={row.value} />
+          ))}
         </DeviceInformation>
+        <p className="astro-capability">
+          {t(
+            "Fabricante, modelo e layout vêm do catálogo do Alloy. ID e revisão USB só aparecem quando lidos do dispositivo.",
+          )}
+        </p>
       </AstroCard>
       <AstroCard title="Preferências" className="vata-settings-card">
         <div className="astro-row">
@@ -155,7 +169,7 @@ export function VataSettings({
           <Choice
             id={layoutId}
             value={effective.layout}
-            options={choices.keyboardLayout}
+            options={layouts}
             disabled={!allowed || !custom}
             busy={preferencesBusy}
             onChange={(layout) =>
@@ -169,7 +183,7 @@ export function VataSettings({
           <Choice
             id={formatId}
             value={effective.format}
-            options={choices.keyboardFormat}
+            options={formats}
             disabled={!allowed || !custom}
             busy={preferencesBusy}
             onChange={(format) =>
@@ -178,6 +192,13 @@ export function VataSettings({
             }
           />
         </div>
+        {view.limited && (
+          <p role="status" className="astro-capability">
+            {t(
+              "A prévia ainda não desenha o par escolhido e usa ABNT2 Full Size.",
+            )}
+          </p>
+        )}
         <p className="astro-capability">
           {t(
             "Define só o desenho da prévia. Não altera o teclado, o layout do sistema nem as configurações do firmware.",

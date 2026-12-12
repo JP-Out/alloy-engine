@@ -128,6 +128,7 @@ function Key({
 
 const statusLabel = {
   off: "Apagada",
+  unknown: "Estado desconhecido",
   unavailable: "Sem modelo visual",
   uniform: "Ligada",
   spectrum: "Ligada",
@@ -189,9 +190,11 @@ export function KeyboardPreview({
         <Help
           label="Sobre a prévia do teclado"
           text={
-            emission.kind === "unavailable"
-              ? "Sem modelo visual para este efeito. O layout permanece neutro."
-              : "Prévia calculada a partir dos parâmetros. Não mostra o estado instantâneo do teclado nem confirma o comportamento físico."
+            emission.kind === "unknown"
+              ? "Sem leitura do teclado nesta versão. O layout permanece neutro."
+              : emission.kind === "unavailable"
+                ? "Sem modelo visual para este efeito. O layout permanece neutro."
+                : "Prévia calculada a partir dos parâmetros. Não mostra o estado instantâneo do teclado nem confirma o comportamento físico."
           }
         />
       </figcaption>

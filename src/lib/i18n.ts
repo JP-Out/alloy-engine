@@ -508,8 +508,16 @@ const english = {
   Azul: "Blue",
   "Leitura da iluminação ainda não disponível nesta versão.":
     "Lighting readout is not available in this version yet.",
-  "Desligamento em validação": "Turning off is under validation",
+  "Estado da iluminação desconhecido": "Lighting state unknown",
+  "Estado desconhecido": "Unknown state",
+  "Sem leitura do teclado nesta versão. O layout permanece neutro.":
+    "The keyboard is not read in this version. The layout stays neutral.",
+  "Formato: #RRGGBB.": "Format: #RRGGBB.",
+  "A prévia ainda não desenha o par escolhido e usa ABNT2 Full Size.":
+    "The preview cannot draw the chosen pair yet and uses ABNT2 Full Size.",
   Indisponível: "Unavailable",
+  "Fabricante, modelo e layout vêm do catálogo do Alloy. ID e revisão USB só aparecem quando lidos do dispositivo.":
+    "Manufacturer, model and layout come from the Alloy catalog. USB ID and revision only appear when read from the device.",
   Brilho: "Brightness",
   Velocidade: "Speed",
   "Sentido físico em validação": "Physical direction under validation",

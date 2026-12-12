@@ -581,8 +581,20 @@
   border-radius: 8px;
 }
 
+/* Ação principal: mesma aparência de seleção do protótipo, sem `aria-pressed`. */
 .vata-editor-actions .vata-apply {
   color: var(--astro-value);
+  background: var(--alloy-selected);
+  border-color: var(--alloy-accent);
+}
+
+.vata-editor-actions .vata-apply:hover:not(:disabled) {
+  background: var(--alloy-selected);
+  color: var(--alloy-accent);
+}
+
+.vata-editor-actions .vata-apply:active:not(:disabled) {
+  background: var(--alloy-pressed);
 }
 
 /* Configurações */
