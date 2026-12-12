@@ -1231,6 +1231,8 @@ O estado final (Spectrum, brilho 5, velocidade 3) difere da partida só no byte 
 - Quatro intenções, cada uma `pending` → `confirmed` em `vata-recovery/`, com o nível pedido convertido no byte esperado (5 → 0, 0 → 5, 1 → 4, 2 → 3). Nenhuma escrita sem desfecho.
 - Estado final idêntico à partida byte a byte (`d0f1c943`; os três registros e o bloco `03` iguais). App fechado. Evidências em `fisico/gate7v-*` e `gate7v/`.
 
+**Relato visual do responsável (12/12/2026).** A diferença de velocidade passou a ser perceptível. Com isso, a velocidade 0–5 do Spectrum passa a ser validada, encerrando a pendência de confirmação visual.
+
 ### Bloqueio da conexão no próprio auxiliar (07.5, revisão de segurança)
 
 **Achado do responsável.** A quarentena após uma escrita não confirmada existia só no aplicativo, nos registros `vata-recovery/` do usuário. O auxiliar gravava a intenção e o desfecho no diário, mas não os consultava. Executado diretamente, ele aceitaria outra escrita depois de um desfecho não confirmado ou de uma invocação interrompida no meio da transação.

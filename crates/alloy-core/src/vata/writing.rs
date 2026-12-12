@@ -61,8 +61,8 @@ pub enum Change {
 /// Níveis com escrita e releitura confirmadas, por modo e campo.
 ///
 /// - Spectrum (4): brilho 0–5 por releitura, 5 → 0 → 5 visto (apagou e
-///   restaurou); velocidade 3 → 4 → 3 por releitura e bytes 0–5 pela análise
-///   do firmware 0105 (de 6 em diante o ciclo congela). Os bytes são brutos;
+///   restaurou); velocidade nos bytes 0–5 do firmware 0105 (de 6 em diante o
+///   ciclo congela), extremos escritos, relidos e vistos a olho. Os bytes são brutos;
 ///   a interface os vê como nível invertido ([`super::speed_level`]).
 /// - Sólido (6): brilho 0–5 escrito e relido no gate 6, com 0 apagado e a
 ///   mudança de nível vista a olho; mesma tabela de brilho no firmware.

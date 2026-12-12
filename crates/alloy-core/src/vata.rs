@@ -324,10 +324,11 @@ fn write_of(id: u8, kind: FieldKind) -> WriteValidation {
     match (id, kind) {
         // Brilho 5 → 0 → 5 apagou e restaurou a iluminação (modo 4).
         // Brilho 0–5 escrito e relido no Sólido, mudança vista a olho (gate 6).
-        (4, FieldKind::Brightness) | (6, FieldKind::Brightness) => WriteValidation::Validated,
-        // Velocidade 3 → 4 → 3 por releitura; a faixa 0–5 vem do firmware e
-        // aguarda a bancada (extremos e sentido vistos a olho).
-        (4, FieldKind::Speed) => WriteValidation::Partial,
+        // Velocidade 0–5 (firmware 0105): níveis 5 → 0 → 2 escritos e relidos,
+        // diferença de ritmo vista a olho na bancada de 12/12/2026.
+        (4, FieldKind::Brightness) | (4, FieldKind::Speed) | (6, FieldKind::Brightness) => {
+            WriteValidation::Validated
+        }
         // Brilho 5 → 4 → 5 por releitura, sem observação visual (modo 16).
         (16, FieldKind::Brightness) => WriteValidation::Partial,
         // Cor fixa: bytes confirmados por releitura e cores vistas; a perda
@@ -554,7 +555,7 @@ mod tests {
     fn read_and_write_confirmation_are_independent_of_compatibility() {
         let spectrum = known(4);
         assert_eq!(spectrum.fields[0].write, WriteValidation::Validated);
-        assert_eq!(spectrum.fields[1].write, WriteValidation::Partial);
+        assert_eq!(spectrum.fields[1].write, WriteValidation::Validated);
         assert_eq!(spectrum.fields[1].read, ReadConfirmation::Confirmed);
         // Passagem Dupla: brilho confirmado só por releitura.
         assert_eq!(known(16).fields[0].write, WriteValidation::Partial);
