@@ -1240,7 +1240,7 @@ Cada passo exige autorização específica. Antes de tudo: Stable sem tela do VA
 - Diário do auxiliar: intenção antes de cada envio e `confirmed`, digests `bc5b1ffc → d0e46048 → 7b2ec83f → 859b4f92 → 7b2ec83f → d0e46048 → bc5b1ffc`; sem dados de teclas.
 - Confirmação visual da velocidade pendente do relato do responsável.
 
-**Gate 4 · cor do Sólido · autorizado e executado em 12/12/2026.** Gate 5 não autorizado.
+**Gate 4 · cor do Sólido · autorizado e executado em 12/12/2026.**
 
 - Antes: leitura direta igual ao original (digest `bc5b1ffc…`, Sólido, brilho 0, `#FFFFFF`, flag 0). Mesmo caminho completo, com leitura direta após cada passo.
 - Preparação para a cor ficar visível (o brilho do Sólido não é editável): Sólido → Spectrum, brilho 0 → 5 e Spectrum → Sólido, os três confirmados. A troca de efeito preserva o brilho: Sólido com brilho 5 e `#FFFFFF` (digest `697af004…`).
@@ -1249,6 +1249,18 @@ Cada passo exige autorização específica. Antes de tudo: Stable sem tela do VA
 - Registros `vata-recovery/`: oito pares `pending` → `confirmed` (efeito 4, brilho 5, efeito 6, cor `0000FF`, cor `FFFFFF`, efeito 4, brilho 0, efeito 6); nenhum bloqueio do VATA restante.
 - Diário do auxiliar: intenção antes de cada envio e `confirmed`, digests `bc5b1ffc → d0e46048 → 7b2ec83f → 697af004 → c81ee50e → 697af004 → 7b2ec83f → d0e46048 → bc5b1ffc`; sem dados de teclas.
 - Driver: o foco AT-SPI no campo HEX não entrega o teclado ao WebKitGTK; o campo foi alcançado por Tab a partir do controle de matiz. Sem efeito no produto.
-- Confirmação visual da cor pendente do relato do responsável.
+- Observação visual do responsável (inconsistência aberta): com `#FFFFFF` lido, o teclado físico e a prévia do Alloy ficaram **vermelhos**; com `#0000FF`, o teclado ficou azul, porém com baixa intensidade; ao voltar a `#FFFFFF`, ambos voltaram ao vermelho. A releitura dos bytes não valida a fidelidade da cor.
+- Causa da prévia (código, `emissionTones` em `src/features/vata/color.ts`): cor acromática tem saturação 0 e matiz 0; o cálculo força saturação mínima de 0,35 e, com matiz 0, pinta o branco de vermelho. A causa no teclado físico não foi determinada. Hipóteses a verificar com autorização: a tripla `+5..+7` não é RGB direto quando a flag `+4` é 0 (índice, HSV ou outra codificação), o firmware usa outra fonte para a cor do Sólido, ou a escala de brilho no Sólido difere da do Spectrum.
+
+**Gate 5 · interruptor · autorizado e executado em 12/12/2026.**
+
+- O sistema foi reiniciado entre os gates 4 e 5 (boot às 12:39; diário em `/run` reiniciado, token USB `3:7:24:51039`). A regra continuou aplicada só à interface 01: `hidraw1` `root:alloy-hid 0660`, `hidraw0` `root:root 0600` sem ACL, ASTRO inalterado.
+- Antes: leitura direta igual ao original (digest `bc5b1ffc…`). Mesmo caminho completo, com leitura direta após cada passo.
+- Preparação: Sólido → Spectrum e brilho 0 → 5, confirmados.
+- Ensaio pelo interruptor (espaço): desligar gravou brilho 0, confirmado; prévia **Apagada**, efeito, brilho e velocidade desabilitados e brilho de referência 5. Religar, cerca de 14 s depois, gravou brilho 5, confirmado; registros idênticos aos da preparação. Só `+1` mudou nos dois passos.
+- Restauração: brilho 5 → 0 pelo slider, confirmado; app reaberto pela inconsistência do seletor; Sólido confirmado. Leitura final idêntica ao original, digest `bc5b1ffc…`.
+- Registros `vata-recovery/`: seis pares `pending` → `confirmed` (efeito 4, brilho 5, iluminação desligada, iluminação ligada, brilho 0, efeito 6); nenhum bloqueio do VATA restante.
+- Diário do auxiliar: o interruptor aparece como as escritas de brilho correspondentes; intenção antes de cada envio e `confirmed`, digests `bc5b1ffc → d0e46048 → 7b2ec83f → d0e46048 → 7b2ec83f → d0e46048 → bc5b1ffc`; sem dados de teclas.
+- Confirmação visual do interruptor pendente do relato do responsável.
 
 - Instalação mantida para os gates seguintes. Remoção: `scripts/vata-helper-dev.sh uninstall` e novo `udevadm trigger` no nó.
