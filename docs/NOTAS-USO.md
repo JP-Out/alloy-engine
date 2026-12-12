@@ -1,0 +1,353 @@
+# Alloy Engine — Notas de uso e refinamento
+
+Registro de observações durante o uso do Alloy Engine. As mudanças abaixo são propostas para a futura etapa de refinamento, não instruções de implementação imediata. Cada item deve ser revisado e validado antes de ser considerado concluído.
+
+## Organização e fluxo de trabalho
+
+O documento é único e organizado pelo tipo principal de trabalho, não pela tela afetada. Cada referência mantém seu identificador permanente, mesmo quando muda de categoria. O campo Área identifica onde a alteração se aplica; a categoria original detalha sua natureza.
+
+- **Interface e consistência visual:** corrigir ou alinhar a implementação com o design existente.
+- **Lógica e comportamento funcional:** corrigir regras, interações, estados e funcionamento dos componentes.
+- **Prototipação e Design System (Figma):** definir ou revisar o design antes de implementar.
+
+Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
+
+**Resumo:** 20 referências pendentes — 5 de interface, 10 de lógica e 5 de prototipação.
+
+## Interface e consistência visual
+
+Ajustes de aparência, layout e padronização de componentes com referência visual existente. Podem seguir para implementação após revisão da especificação vigente.
+
+### REF-001 — Remover tooltips redundantes dos cartões de dispositivos
+
+- **Data:** 11/12/2026
+- **Status:** Pendente
+- **Área:** Home
+- **Categoria:** Interface e usabilidade
+- **Comportamento atual:** Ao manter o cursor sobre o cartão de um dispositivo na Home, surge um tooltip com o nome do dispositivo, embora esse nome já esteja visível no título do cartão. O comportamento foi observado nos cartões do headset e do teclado.
+- **Comportamento desejado:** Remover o tooltip redundante com o nome do dispositivo nos cartões da Home.
+- **Justificativa:** A informação duplicada é desnecessária e gera distração durante a navegação.
+- **Critérios de aceite:** Manter o cursor sobre os cartões não deve exibir o tooltip redundante. Preservar o nome visível, os estados visuais de hover, os nomes acessíveis e os tooltips úteis de controles específicos. Caso o nome esteja truncado, avaliar separadamente a necessidade de disponibilizar o nome completo.
+- **Evidência:** Observação direta durante o uso; captura de tela não disponível.
+
+### REF-003 — Padronizar a cor dos ícones em botões selecionados
+
+- **Data:** 11/12/2026
+- **Status:** Pendente
+- **Área:** Toda a interface / botões selecionáveis
+- **Categoria:** Interface e Design System
+- **Abrangência:** Toda a interface do Alloy Engine, incluindo barras laterais globais e contextuais dos periféricos, navegação e botões de configurações que possuem estado selecionado ou ativo persistente.
+- **Comportamento atual:** Um botão selecionado apresenta fundo e borda azuis (ou tonalidades de destaque), mas seu ícone permanece branco no tema escuro quando o cursor está fora dele. O ícone só adquire a cor azul ao passar o cursor sobre o botão.
+- **Comportamento desejado:** O ícone deve manter a cor de destaque azul durante todo o período em que o botão estiver selecionado, independentemente da posição do cursor. Preservar o fundo e a borda do estado selecionado. Ao deixar de estar selecionado, o botão deve retornar ao estilo normal correspondente ao tema.
+- **Diretrizes de implementação:** Revisar os estilos e componentes compartilhados para separar os estados normal, hover, selecionado, foco e desabilitado. Aplicar a mudança globalmente aos botões que possuem seleção persistente, não apenas ao botão de Áudio mostrado nas capturas. Utilizar os tokens do Design System e garantir contraste nos temas claro e escuro. Não atribuir um estado selecionado permanente a botões de ação momentânea.
+- **Critérios de aceite:**
+  - O ícone de um botão selecionado permanece azul mesmo após afastar o cursor.
+  - Passar o cursor sobre um botão selecionado não é condição para que seu ícone fique azul.
+  - Ao selecionar outro item de navegação, a cor de destaque acompanha o novo item e o anterior retorna ao estado normal.
+  - O comportamento é consistente em todos os componentes com estado selecionado persistente, nos dois temas, preservando os indicadores de foco e os estados desabilitados.
+- **Justificativa:** Tornar o estado selecionado visualmente inequívoco, independentemente do hover, e manter a consistência de toda a interface.
+- **Evidência:** Duas capturas fornecidas durante o uso: `image(20261212-024320).png` mostra o resultado desejado (ícone de headset azul, borda azul e fundo escuro azulado); `image(20261212-024323).png` mostra o comportamento atual sem hover (ícone de headset branco, apesar da borda azul e do fundo escuro azulado). As capturas são anexos separados; a descrição acima permite compreender o problema sem elas.
+
+### REF-005 — Padronizar os menus suspensos com o Design System
+
+- **Data:** 11/12/2026
+- **Status:** Pendente
+- **Área:** Seletores e menus suspensos
+- **Categoria:** Interface, usabilidade e Design System
+- **Abrangência:** Todos os seletores e menus suspensos atuais e futuros do Alloy Engine, não apenas os de Configurações.
+- **Comportamento atual:** Os seletores de idioma (sistema, português e inglês), tema, visualização da Home (grade ou lista) e controles de janela (automático ou ocultar) apresentam aparência semelhante à de controles nativos do GTK. O seletor Noise Gate, nos ajustes de microfone do headset, já utiliza o estilo personalizado desejado, com opções Transmissão, Noturno, Casa e Torneio. A origem técnica da diferença ainda deve ser confirmada.
+- **Comportamento desejado:** Reutilizar o componente personalizado existente do Noise Gate, ou extrair dele um componente compartilhado, para padronizar todos os seletores equivalentes. Adotar esse padrão também nos novos menus suspensos, evitando regressões para o estilo nativo destoante.
+- **Diretrizes de implementação:** Conferir a referência visual existente no Figma e os tokens do Design System; preservar opções, valores, comportamento e acessibilidade. Garantir consistência de tipografia, espaçamento, cores, bordas, estados de seleção, hover, foco e desabilitado nos temas claro e escuro. Evitar cortes nas bordas da janela e manter a navegação por teclado. Documentar o componente compartilhado e a regra de reutilização no Design System para orientar futuras implementações.
+- **Critérios de aceite:**
+  - Todos os seletores citados em Configurações usam o padrão visual do seletor Noise Gate.
+  - Outros seletores equivalentes do sistema são revisados e padronizados, sem prejudicar funcionalidades existentes.
+  - Novos seletores reutilizam o componente compartilhado, em vez de introduzir estilos nativos inconsistentes.
+  - Ambos os temas, navegação por teclado e posicionamento dos menus em janelas pequenas são validados.
+- **Justificativa:** Eliminar diferenças visuais entre controles equivalentes e evitar que elas reapareçam durante o desenvolvimento de novas telas.
+- **Evidência:** Observação direta durante o uso, tendo como referência o seletor Noise Gate já existente.
+
+### REF-006 — Reposicionar a barra de rolagem das Configurações
+
+- **Data:** 11/12/2026
+- **Status:** Pendente
+- **Área:** Configurações / layout e rolagem
+- **Categoria:** Interface e usabilidade
+- **Comportamento atual:** A barra de rolagem vertical das Configurações fica sobre a extremidade direita dos painéis. Quando o cursor passa sobre ela, a barra aumenta de largura, sobrepondo a borda dos cards e causando a impressão de que parte deles está cortada.
+- **Comportamento desejado:** Posicionar a barra de rolagem imediatamente à direita da coluna centralizada de painéis, com um pequeno espaçamento visual entre a borda dos cards e a barra. Não deslocá-la até a extremidade direita da janela: em janelas largas isso deixaria a barra visualmente desconectada do conteúdo. Manter a expansão no hover e a possibilidade de arrastar a barra sem sobrepor ou cortar os cards.
+- **Diretrizes de implementação:** Separar o espaço de rolagem do espaçamento interno dos painéis. Definir o afastamento conforme os tokens de espaçamento do Design System e a largura máxima da barra expandida, sem fixar uma medida em pixels antes da validação visual. Manter a barra vinculada à coluna de conteúdo ao redimensionar a janela, ajustando as margens em resoluções pequenas. Garantir que a barra não invada o conteúdo, não provoque deslocamento horizontal dos cards ao expandir e permaneça dentro da janela. Preservar a rolagem por mouse e teclado. Revisar os temas claro e escuro e diferentes tamanhos de janela. Verificar se o mesmo problema ocorre em outras telas que reutilizam o contêiner de rolagem antes de aplicar uma correção compartilhada.
+- **Critérios de aceite:**
+  - A barra de rolagem das Configurações fica alguns pixels à direita dos painéis, com separação visível inclusive no hover, sem sobreposição e sem ficar isolada na extremidade da janela.
+  - Os cards permanecem integralmente visíveis, com suas bordas preservadas, mesmo durante o hover e o arraste da barra.
+  - A expansão da barra não altera a largura nem a posição dos painéis.
+  - A rolagem continua funcional em janelas pequenas e nos dois temas.
+- **Justificativa:** Evitar a impressão de recorte dos painéis e melhorar a organização visual da área de conteúdo.
+- **Evidência:** Captura `image(20261212-025910).webp`, na qual a barra de rolagem atravessa a região da borda direita do painel Sobre, apesar do espaço existente até o limite da janela. A captura `image(20261212-030052).webp` complementa a evidência: a tela de Configurações é centralizada, com amplas margens laterais em janela larga, justificando manter a barra próxima à coluna de painéis, e não à borda externa da janela. A origem técnica da sobreposição ainda precisa ser investigada.
+
+### REF-014 — Aumentar os ícones de Importar preset e Novo preset
+
+- **Data:** 12/12/2026
+- **Status:** Pendente
+- **Área:** ASTRO A50 / Equalizador / Painel de presets
+- **Categoria:** Interface e consistência visual
+- **Comportamento atual:** Os ícones internos do botão de importação de presets, no cabeçalho do painel, e do botão de novo preset (`+`), ao lado de Meus presets, são pequenos em relação à área dos botões e têm pouca legibilidade. O primeiro é especialmente difícil de distinguir. O usuário também se referiu a ele como Exportar durante a observação; confirmar a ação e o rótulo existentes no código, sem alterar sua funcionalidade.
+- **Comportamento desejado:** Aumentar somente os ícones internos dos dois botões, mantendo as dimensões externas dos botões e adotando o mesmo tamanho nominal de ícone em ambos, de acordo com o Design System.
+- **Diretrizes de implementação:** Preservar os ícones Lucide existentes, centralização, espessura visual coerente, espaçamentos, tooltips, acessibilidade e estados de interação. Usar o token de tamanho apropriado do Design System; não fixar um tamanho em pixels antes da comparação visual com os demais controles. Não modificar as ações dos botões nem o layout do painel.
+- **Critérios de aceite:**
+  - Os dois ícones são maiores e facilmente identificáveis nos temas claro e escuro.
+  - Ambos usam o mesmo tamanho nominal, com equilíbrio visual e alinhamento central.
+  - As dimensões externas dos botões, suas posições e funcionalidades permanecem inalteradas.
+- **Justificativa:** Melhorar a legibilidade e a consistência dos controles sem ampliar o espaço ocupado.
+- **Evidência:** Captura `image(20261212-032553).webp`, mostrando o botão com ícone de importação no cabeçalho Presets e o botão de adição ao lado de Meus presets. A dimensão exata e o rótulo funcional do primeiro botão devem ser confirmados na implementação.
+
+## Lógica e comportamento funcional
+
+Ajustes de regras, estados, navegação e interação. Inclui, futuramente, regras de funcionamento de controles, reset, volume e outros componentes; esses exemplos não são novas pendências.
+
+### REF-004 — Voltar à Home com a tecla Escape
+
+- **Data:** 11/12/2026
+- **Status:** Pendente
+- **Área:** Navegação global
+- **Categoria:** Navegação e usabilidade
+- **Comportamento atual:** Nas telas dos periféricos, pressionar Esc não retorna à Home e deixa o título da janela com aparência de foco por teclado. Nas Configurações, o retorno já funciona.
+- **Comportamento desejado:** Em todos os menus atuais de primeiro nível, Esc deve executar a mesma ação da seta de retorno à Home. Não deve transferir o foco indevidamente para o título da janela.
+- **Diretrizes:** Centralizar a regra de navegação. Preservar a navegação por Tab e os indicadores legítimos de foco. Se houver um menu suspenso, diálogo ou outro controle aberto que já trate Esc, priorizar seu fechamento; em futuros submenus, considerar o retorno ao nível anterior antes da Home.
+- **Critérios de aceite:**
+  - Esc retorna à Home a partir dos menus atuais de primeiro nível, incluindo todos os periféricos e Configurações.
+  - O retorno equivale à ação da seta existente, sem destacar indevidamente o título.
+  - A navegação por teclado continua funcional e Esc não fecha inadvertidamente a janela nem abandona um controle aberto.
+- **Evidência:** Observação direta durante o uso.
+
+### REF-007 — Antecipar a seleção da seção ativa durante a rolagem das Configurações
+
+- **Data:** 11/12/2026
+- **Status:** Pendente
+- **Área:** Configurações / navegação lateral
+- **Categoria:** Navegação e usabilidade
+- **Comportamento atual:** A navegação lateral das Configurações acompanha a rolagem entre as sete seções (Geral, Aparência, Dispositivos, Teclados, Notificações, Dados e diagnóstico e Sobre). Entretanto, ao rolar para baixo, a seção seguinte só recebe o destaque de seleção quando o painel anterior está completamente fora da área visível. Assim, a seção destacada pode não corresponder ao conteúdo predominante na tela.
+- **Comportamento desejado:** Antecipar a atualização do item ativo. Ao ultrapassar aproximadamente 40–50% da altura do painel anterior durante a rolagem e a seção seguinte estar visível, o destaque lateral já deve passar para a próxima seção, sem esperar o desaparecimento completo da anterior.
+- **Diretrizes de implementação:** Avaliar o mecanismo de detecção da seção ativa (scrollspy) existente e ajustar seu limiar. Utilizar inicialmente 50% da altura do painel anterior como referência, ajustável durante a validação visual. Considerar a rolagem nos dois sentidos, painéis de alturas diferentes, redimensionamento da janela e início/fim da área rolável. Evitar oscilações do destaque nas transições e preservar a navegação por clique nos itens laterais, sem conflitos com eventual rolagem animada. O ajuste deve alterar a indicação da seção ativa, não provocar saltos automáticos no conteúdo durante a rolagem manual.
+- **Critérios de aceite:**
+  - Ao rolar de Geral para Aparência, o item Aparência recebe o destaque antes que o painel Geral desapareça completamente, conforme o limiar validado.
+  - O comportamento é consistente entre as sete seções e nos dois sentidos de rolagem.
+  - A seleção lateral acompanha o conteúdo sem oscilações, sem deslocar a página e sem prejudicar a navegação por clique.
+  - A primeira e a última seção são corretamente selecionadas nos respectivos extremos da rolagem, inclusive em janelas pequenas.
+- **Justificativa:** Fazer o destaque lateral acompanhar de forma mais natural o conteúdo que o usuário está consultando.
+- **Evidência:** Capturas `image(20261212-030236).webp` e `image(20261212-030324).webp`. Na segunda, Geral permanece selecionado em azul, embora apenas uma pequena parte do painel Geral esteja visível e o painel Aparência ocupe a maior parte da área de conteúdo. A primeira mostra os itens da navegação lateral. A implementação atual e seu limiar exato ainda devem ser conferidos no código durante o refinamento.
+
+### REF-008 — Impedir que Escape acione o destaque visual de foco indevidamente
+
+- **Data:** 11/12/2026
+- **Status:** Pendente
+- **Área:** Toda a interface / foco e teclado
+- **Categoria:** Interface, acessibilidade e Design System
+- **Abrangência:** Toda a interface do Alloy Engine, incluindo botões globais, menus, controles de periféricos e Configurações.
+- **Comportamento atual:** Após clicar em um botão com o mouse, pressionar Esc faz o último controle acessado exibir um indicador visual de foco semelhante ao da navegação por Tab. O comportamento não se limita ao título da janela ou à navegação de retorno descrita na REF-004.
+- **Comportamento desejado:** Esc não deve, por si só, ativar o destaque visual de foco por teclado no último botão clicado. A navegação intencional por Tab e Shift+Tab deve continuar exibindo o indicador de foco normalmente.
+- **Diretrizes de implementação:** Investigar globalmente o gerenciamento de foco, os estilos de `:focus` e `:focus-visible` e a interação com os manipuladores de Escape. Distinguir o foco funcional do destaque visual e a seleção persistente do controle. Não remover indiscriminadamente os indicadores de foco, não executar `blur()` globalmente e não prejudicar a restauração legítima de foco ao fechar menus ou diálogos por teclado. Preservar o comportamento de retorno à Home definido na REF-004 e os estados de seleção da REF-003.
+- **Critérios de aceite:**
+  - Clicar em um botão com o mouse e depois pressionar Esc não faz surgir indevidamente o contorno de foco por teclado, em nenhuma tela.
+  - Tab e Shift+Tab mantêm indicadores de foco visíveis; controles continuam operáveis por teclado.
+  - Esc mantém suas ações contextuais de fechar menus ou diálogos e retornar à Home quando aplicável, sem quebrar o gerenciamento acessível de foco.
+  - O comportamento é consistente nos temas claro e escuro, nos componentes atuais e futuros.
+- **Justificativa:** Evitar destaques visuais inesperados ao pressionar Esc, mantendo a acessibilidade e a distinção entre navegação por teclado e interação por mouse.
+- **Evidência:** Observação direta durante o uso; causa técnica ainda não confirmada.
+
+### REF-010 — Navegar com os botões laterais do mouse (Voltar e Avançar)
+
+- **Data:** 12/12/2026
+- **Status:** Pendente
+- **Área:** Toda a interface / navegação
+- **Categoria:** Lógica e comportamento funcional
+- **Comportamento desejado:** Permitir que os botões laterais convencionais de navegação do mouse (Voltar e Avançar) percorram o histórico de telas do Alloy Engine, de maneira semelhante à navegação em um navegador. Voltar deve retornar à tela anterior; Avançar deve restaurar a tela da qual o usuário retrocedeu.
+- **Diretrizes de implementação:** Centralizar a navegação e o histórico, integrando-os à seta de retorno existente, à tecla Escape (REF-004) e à ação Voltar do menu de contexto (REF-009), respeitando as regras contextuais de cada controle. Considerar os eventos de navegação disponíveis no ambiente Tauri/WebKitGTK e evitar processamento duplicado ou navegação externa. Não exigir acesso HID direto, permissões adicionais ou captura global do mouse. Preservar as interações de controles, menus e diálogos.
+- **Critérios de aceite:**
+  - Da Home, acessar a tela de um periférico ou as Configurações; pressionar Voltar no mouse retorna à Home; pressionar Avançar restaura a tela anterior ao retorno.
+  - O histórico permanece coerente ao alternar entre os botões do mouse, a seta, Escape e o menu de contexto, quando disponível.
+  - Em futuras telas aninhadas, respeitar o histórico de navegação e as regras contextuais de retorno.
+  - Sem histórico na direção solicitada, a ação não provoca navegação indevida. Ao acessar um novo destino depois de voltar, descartar o histórico de avanço anterior, conforme a convenção de navegação.
+  - Não executar duas navegações para um único acionamento nem disparar ações de escrita física, recarga ou reaplicação de configurações ao navegar.
+  - Validar os eventos efetivamente recebidos no ambiente Linux/Wayland utilizado pelo aplicativo e documentar eventuais limitações.
+- **Justificativa:** Tornar a navegação mais natural e consistente com as convenções dos aplicativos que oferecem histórico de telas.
+- **Evidência:** Solicitação durante o uso; suporte atual e detalhes dos eventos ainda não verificados.
+
+### REF-011 — Recarregar a tela atual sem retornar à Home
+
+- **Data:** 12/12/2026
+- **Status:** Pendente
+- **Área:** Toda a interface / menu de contexto
+- **Categoria:** Lógica e comportamento funcional
+- **Comportamento atual:** A ação Recarregar do menu de contexto reinicializa a interface e retorna à Home, mesmo quando o usuário está consultando uma tela específica. Isso impede atualizar uma informação sem sair da tela em questão.
+- **Comportamento desejado:** Recarregar o conteúdo da tela atual e consultar novamente os dados aplicáveis, mantendo o usuário na mesma tela, no mesmo periférico e na mesma seção ou aba, quando ainda disponíveis. Na Home, recarregar a própria Home.
+- **Diretrizes de implementação:** Investigar a origem do recarregamento atual antes de escolher entre atualização localizada e recarga com restauração de rota. Preservar o histórico da REF-010, sem criar entradas artificiais. Preservar a posição de rolagem quando possível e respeitar rascunhos, operações pendentes e os mecanismos existentes de segurança física. Não reaplicar configurações nem disparar escritas no hardware automaticamente. Utilizar apenas as consultas autorizadas e informar falhas ou indisponibilidade sem inventar dados. Vincular a ação ao menu personalizado da REF-009 quando este for implementado.
+- **Critérios de aceite:**
+  - Recarregar nas Configurações mantém a tela e a seção atual, atualizando os dados pertinentes.
+  - Recarregar no menu de um periférico mantém o dispositivo e a tela interna selecionados, atualizando as informações consultáveis.
+  - Recarregar na Home mantém a Home e atualiza as informações disponíveis.
+  - A ação não reinicia indevidamente a navegação, não modifica o histórico nem executa escritas físicas automáticas.
+  - Falhas de atualização são tratadas na própria tela; se o dispositivo ou destino deixar de estar disponível, apresentar o estado correspondente ou aplicar a recuperação de navegação prevista pelo sistema.
+- **Justificativa:** Permitir atualizar informações sem interromper a navegação ou obrigar o usuário a acessar novamente a tela desejada.
+- **Evidência:** Observação direta durante o uso; mecanismo técnico atual ainda não verificado.
+
+### REF-012 — Carregar automaticamente as memórias do headset ao abrir o equalizador
+
+- **Data:** 12/12/2026
+- **Status:** Pendente
+- **Área:** ASTRO A50 / Equalizador
+- **Categoria:** Lógica e comportamento funcional
+- **Comportamento atual:** Ao acessar o equalizador, as memórias físicas do headset não são apresentadas até que o usuário pressione o botão `Ler memória`.
+- **Comportamento desejado:** Consultar automaticamente todas as memórias físicas do headset ao acessar o equalizador, sem exigir uma ação manual para o carregamento inicial. Avaliar a remoção do botão `Ler memória` caso sua função possa ser substituída com segurança pelo fluxo automático.
+- **Diretrizes de implementação:** Investigar a razão da leitura manual existente e validar se as consultas podem ser iniciadas automaticamente com a infraestrutura de acesso e segurança já aprovada. Distinguir carregamento, leitura confirmada, indisponibilidade e falha; não apresentar dados simulados ou antigos como atuais. Evitar consultas redundantes ou concorrentes e preservar presets locais e rascunhos não salvos. A abertura do equalizador deve apenas consultar o hardware, sem gravar, reaplicar ou modificar memórias. Prever recuperação de falhas e nova tentativa explícita quando necessário; considerar a ação Recarregar da REF-011 como mecanismo de atualização manual, se apropriado.
+- **Critérios de aceite:**
+  - Ao abrir o equalizador com o headset conectado e acesso autorizado, todas as memórias físicas disponíveis são consultadas e apresentadas automaticamente, sem clicar em `Ler memória`.
+  - A interface informa o carregamento e eventuais falhas ou indisponibilidade, sem confundir uma memória ainda não lida com uma memória vazia.
+  - Reabrir o equalizador apresenta dados coerentes com o estado físico, evitando consultas duplicadas durante a mesma operação.
+  - Nenhuma escrita física ou perda de presets locais ou alterações não salvas ocorre em decorrência da leitura automática.
+  - O botão `Ler memória` é removido se a validação confirmar que não é mais necessário; caso contrário, documentar a limitação e manter um mecanismo adequado de leitura ou recuperação.
+- **Justificativa:** Reduzir etapas manuais desnecessárias e disponibilizar as memórias no momento em que o usuário acessa o equalizador.
+- **Evidência:** Observação direta durante o uso; motivo técnico da leitura manual e viabilidade da automação ainda não verificados.
+
+### REF-016 — Investigar conflito de memória ao ativar slots do headset
+
+- **Data:** 12/12/2026
+- **Status:** Pendente — investigação de falha
+- **Área:** ASTRO A50 / Equalizador / Memória do headset
+- **Categoria:** Lógica e comportamento funcional
+- **Comportamento atual:** Durante o uso das memórias físicas do headset, especialmente ao acionar `Ativar slot`, o aplicativo apresenta o aviso: “A memória mudou durante a leitura. Atualize para comparar.” Ainda não foi confirmado se a ativação física é concluída, bloqueada ou se o aviso é indevido.
+- **Comportamento desejado:** A ativação de um slot deve funcionar quando o estado físico e as condições de segurança permitirem, sem avisos indevidos de conflito. Quando existir uma alteração concorrente real, informar a situação e permitir uma atualização segura do estado antes de uma nova ação explícita.
+- **Diretrizes de investigação:** Reproduzir a ocorrência, comparar os snapshots antes e depois da operação, verificar a distinção entre slot ativo, conteúdo gravado e alterações temporárias, e identificar se a própria ativação ou uma leitura concorrente dispara a validação. Essas são hipóteses, não causas confirmadas. Revisar serialização, revisão de estado e tratamento de conflitos; preservar as validações de segurança, sem suprimir o aviso indiscriminadamente, repetir escritas automaticamente ou sobrescrever memórias. Considerar as interações com REF-012 (leitura automática) e REF-013 (ações por slot). Qualquer ensaio físico deve respeitar os procedimentos e autorizações vigentes.
+- **Critérios de aceite:** Ativação de slot em condições válidas não gera aviso indevido; mudanças concorrentes reais continuam detectadas e tratadas; a interface distingue operação confirmada, conflito e estado desconhecido; nenhuma alteração não solicitada de memória ocorre. Registrar a causa comprovada e os testes de regressão.
+- **Evidência:** Relato direto do usuário durante o uso e transcrição literal do aviso. Frequência, gatilho exato e causa técnica ainda não confirmados.
+
+### REF-018 — Investigar e validar o controle de balanço Game/Chat do headset
+
+- **Data:** 12/12/2026
+- **Status:** Pendente — investigação de capacidade e funcionamento
+- **Área:** ASTRO A50 / Áudio / Balanço Game/Chat
+- **Categoria:** Lógica e comportamento funcional
+- **Comportamento atual:** Na versão utilizada, o controle Balanço Game/Chat permanece indisponível, sem valor confirmado (traço no campo numérico), com a mensagem “A operação ainda aguarda validação.” A interface também apresenta a indicação “Balanço do sistema — Experimental”. O usuário esperava que essa função estivesse operacional após o encerramento da etapa do headset.
+- **Investigação prévia:** Conferir IMPLEMENTATION_PLAN.md, PROGRESS.md, DEVICE_CAPABILITIES.md, documentação e evidências de bancada do ASTRO A50, além do código responsável pela disponibilidade do controle. Identificar se o recurso ficou intencionalmente bloqueado por um gate de validação, se existe uma limitação do hardware/protocolo ou do ambiente Linux, ou se há uma regressão. Distinguir o balanço físico Game/Chat do headset de um eventual balanço por software entre os fluxos de áudio do sistema; não tratá-los como equivalentes sem evidência. Confirmar separadamente as capacidades de leitura, ajuste e sincronização com os botões físicos, quando pertinentes.
+- **Comportamento desejado:** Tornar o controle funcional quando a capacidade e os requisitos de segurança estiverem comprovados. Exibir valores reais confirmados e indicar de forma clara qualquer limitação restante, incluindo a razão concreta da indisponibilidade, em vez de uma mensagem genérica de validação pendente. Manter a interface coerente com a especificação aprovada.
+- **Diretrizes:** Não liberar operações não validadas, inventar valores, alterar o volume ou reaplicar configurações automaticamente. Qualquer ensaio físico deve seguir os gates e autorizações vigentes. Se uma solução por software for considerada, documentar suas diferenças em relação ao balanço físico e obter aprovação antes de tratá-la como substituta.
+- **Critérios de aceite:** Identificar e documentar a causa comprovada do bloqueio; revisar o estado real da etapa do ASTRO; validar o controle nos caminhos suportados e a apresentação de estados indisponíveis; quando houver capacidade comprovada, demonstrar o funcionamento do balanço sem efeitos indevidos nos demais controles. Se permanecer indisponível, justificar tecnicamente a limitação e registrar o próximo passo necessário.
+- **Evidência:** Captura `image(20261212-033441).webp`, mostrando o slider indisponível, a mensagem de validação pendente e a indicação experimental do balanço do sistema. A causa técnica e o estado de conclusão dessa capacidade ainda não foram verificados.
+
+### REF-019 — Impedir menus de navegador sobre imagens dos periféricos
+
+- **Data:** 12/12/2026
+- **Status:** Pendente
+- **Área:** Home / imagens dos dispositivos; demais imagens da interface
+- **Categoria:** Lógica e comportamento funcional
+- **Comportamento atual:** Ao clicar com o botão direito sobre a imagem de um periférico na Home, aparecem opções típicas de navegador, como abrir imagem em nova guia, salvar imagem, copiar imagem e copiar endereço da imagem. Essas ações não fazem parte da experiência esperada do aplicativo desktop.
+- **Investigação prévia:** Verificar a origem do menu (possivelmente o menu padrão do WebView/WebKitGTK) e revisar se o mesmo comportamento ocorre em outras imagens do aplicativo. A causa técnica ainda não foi confirmada.
+- **Comportamento desejado:** Impedir a exibição dessas ações genéricas de navegador sobre imagens decorativas ou de dispositivos, sem prejudicar a interação normal com os cartões. Quando aplicável, utilizar o menu de contexto próprio do Alloy Engine definido na REF-009, conforme o contexto da tela; caso não exista ação pertinente, avaliar não exibir menu.
+- **Diretrizes:** Não bloquear indiscriminadamente todos os menus de contexto, nem impedir a cópia de texto selecionado ou ações legítimas dos menus personalizados existentes. Preservar acessibilidade, navegação por teclado e clique primário nos cartões. Não remover funções explícitas de importação/exportação ou outras ações do aplicativo.
+- **Critérios de aceite:** Clicar com o botão direito nas imagens dos periféricos não oferece abrir em nova guia, salvar, copiar imagem ou copiar endereço da imagem por meio do menu padrão do navegador; o comportamento é consistente nas demais imagens equivalentes; os menus de contexto próprios e a opção Copiar para texto selecionado continuam funcionando. Validar no WebKitGTK real.
+- **Justificativa:** Manter a experiência de aplicativo desktop e evitar ações de navegador sem finalidade no contexto do Alloy Engine.
+- **Evidência:** Observação direta relatada durante o uso; sem captura específica nesta referência.
+
+### REF-020 — Investigar e habilitar a edição do nome dos periféricos
+
+- **Data:** 12/12/2026
+- **Status:** Pendente — investigação funcional
+- **Área:** Gerenciamento de dispositivos / nome personalizado (observado no ASTRO A50)
+- **Categoria:** Lógica e comportamento funcional
+- **Comportamento atual:** Na versão compilada em uso, o ícone de lápis para editar o nome do headset está visível, mas o controle permanece desabilitado; ao passar o cursor sobre ele ou tentar acioná-lo, a edição não fica disponível.
+- **Investigação prévia:** Identificar a condição que desabilita o botão e confirmar se se trata de uma limitação prevista, implementação incompleta, requisito de identificação do dispositivo ou regressão. Verificar se o comportamento também afeta outros periféricos. A causa ainda não foi confirmada.
+- **Comportamento desejado:** Permitir editar o nome de exibição personalizado do periférico quando suportado. Manter o nome consistente na Home e nas demais telas em que aparece e preservar a preferência após reiniciar o aplicativo, conforme a política de identidade e persistência existente.
+- **Diretrizes:** Tratar a alteração como preferência local de apresentação, sem modificar a identidade física, o modelo original, o firmware ou as configurações do hardware. Preservar as regras de identificação e validação existentes. Caso haja impedimento legítimo, informar a razão concreta da indisponibilidade; não contornar proteções apenas para habilitar o controle.
+- **Critérios de aceite:** Identificar e documentar a causa do bloqueio; permitir editar, confirmar e cancelar o nome nos cenários suportados; verificar consistência entre telas e persistência da preferência; confirmar que o nome personalizado não interfere na identificação do dispositivo. Se houver cenários em que a edição não é possível, o motivo deve ser compreensível.
+- **Evidência:** Observação direta relatada durante o uso da versão compilada: o lápis de edição aparece no headset, mas o botão permanece desabilitado. Sem captura específica nesta referência.
+
+## Prototipação e Design System (Figma)
+
+Mudanças que requerem definição ou revisão visual no Figma antes da implementação. Após aprovação do protótipo, executar as alterações de código vinculadas à mesma referência.
+
+### REF-002 — Padronizar os tooltips com a identidade visual do Alloy Engine
+
+- **Data:** 11/12/2026
+- **Status:** Pendente
+- **Área:** Componentes compartilhados / barras laterais
+- **Categoria:** Interface, usabilidade e Design System
+- **Comportamento atual:** Os tooltips dos controles e menus, como os botões da barra lateral de periféricos (Áudio, Microfone, Equalização e Iluminação), são úteis, mas apresentam uma aparência pouco integrada à interface do Alloy Engine, semelhante à de um tooltip nativo do GTK. A origem técnica desse estilo ainda precisa ser confirmada.
+- **Comportamento desejado:** Prototipar no Figma um componente de tooltip personalizado e reutilizável, alinhado ao Design System do Alloy Engine. Após a aprovação visual, implementá-lo de maneira consistente nos locais em que os tooltips são úteis, especialmente nas barras laterais contextuais dos periféricos.
+- **Fluxo:** (1) Prototipar o tooltip reutilizável no Figma; (2) aprovar o design; (3) implementar o componente e suas regras de posicionamento e acessibilidade; (4) validar a interface. A implementação depende da aprovação do protótipo.
+- **Diretrizes visuais:** Respeitar a tipografia, as cores, o contraste, os espaçamentos e os arredondamentos do Design System nos temas claro e escuro. Definir posicionamento e comportamento de aparecimento e desaparecimento no protótipo.
+- **Posicionamento:** Manter o tooltip integralmente dentro da área visível da janela. Quando não houver espaço suficiente no lado preferencial, reposicioná-lo para outro lado ou ajustar sua posição. Considerar bordas, cantos, redimensionamento e janelas pequenas, evitando cortes por contêineres internos.
+- **Acessibilidade:** Preservar os nomes acessíveis dos controles e permitir que a informação útil também esteja disponível durante a navegação por teclado. O tooltip não deve bloquear cliques ou deslocar os elementos da interface.
+- **Critérios de aceite:**
+  - O componente foi prototipado no Figma e aprovado antes da implementação.
+  - Os tooltips úteis seguem uma aparência consistente nos dois temas.
+  - Os botões das barras laterais dos periféricos continuam apresentando seus rótulos ao passar o cursor.
+  - Os tooltips permanecem legíveis e não são cortados nas bordas ou nos cantos da janela, inclusive em 800 × 600.
+  - Os tooltips redundantes dos cartões da Home continuam removidos, conforme REF-001; não reintroduzi-los com o novo componente.
+- **Justificativa:** Preservar as informações contextuais úteis, melhorar a consistência visual e evitar problemas de posicionamento.
+- **Evidência:** Observação direta durante o uso; origem técnica do tooltip atual não verificada.
+
+### REF-009 — Prototipar o menu de contexto personalizado do Alloy Engine
+
+- **Data:** 11/12/2026
+- **Status:** Pendente
+- **Área:** Componentes compartilhados / toda a interface
+- **Categoria:** Prototipação e Design System
+- **Comportamento atual:** Ao clicar com o botão direito na interface, aparece um menu de contexto cuja aparência é semelhante à do GTK padrão. A origem técnica desse menu ainda precisa ser confirmada.
+- **Comportamento desejado:** Criar no Figma um componente de menu de contexto próprio, reutilizável e coerente com a identidade visual do Alloy Engine, com variantes para os temas claro e escuro. Após aprovação visual e definição das regras funcionais, utilizá-lo nos contextos apropriados da interface, em substituição ao menu padrão onde aplicável.
+- **Diretrizes visuais:** Utilizar os tokens de cor, tipografia, espaçamento, bordas e arredondamentos do Design System. Prever estados normal, hover, foco e desabilitado e separadores quando pertinentes. Todas as ações das duas variantes devem incluir ícones da biblioteca Lucide, já utilizada pelo Alloy Engine, à esquerda dos respectivos rótulos. Manter dimensões, espessura dos traços, alinhamento, espaçamento e cores coerentes com os demais ícones do Design System nos dois temas. Referências iniciais: `ArrowLeft` (Voltar), `RefreshCw` (Recarregar) e `Copy` (Copiar), reutilizando o ícone existente da seta de retorno quando aplicável. Prototipar as duas variantes de menu de contexto descritas abaixo; nenhuma delas é um submenu.
+- **Diretrizes de interação:** Prever posicionamento junto ao cursor, ajuste de posição nas bordas e cantos da janela, fechamento ao clicar fora ou pressionar Escape e navegação por teclado, preservando a acessibilidade.
+- **Variantes e ações:**
+  - **Menu de contexto geral:** apresentar `Voltar`, que reutiliza a ação da seta de retorno existente e navega para a tela anterior, e `Recarregar`, que recarrega a tela atual. A ação Voltar deve respeitar a disponibilidade real de retorno, sem inventar um destino quando não houver tela anterior.
+  - **Menu de contexto de texto selecionado:** ao clicar com o botão direito sobre um texto selecionado, apresentar exclusivamente `Copiar`, copiando a seleção para a área de transferência. Trata-se de um menu de contexto independente, não de um submenu do menu geral.
+- **Fluxo:** (1) Prototipar ambas as variantes no Figma nos dois temas; (2) obter aprovação visual; (3) implementar as ações e validar as regras de disponibilidade.
+- **Critérios de aceite da prototipação:** O componente possui variantes clara e escura, estados visuais coerentes com o restante da interface e especificação de posicionamento e interação básica. As duas variantes apresentam as ações especificadas, cada uma acompanhada de um ícone Lucide consistente com o sistema, e o design é aprovado antes de qualquer implementação. Na implementação posterior, validar o retorno equivalente à seta, o recarregamento e a cópia exclusiva do texto selecionado.
+- **Limites:** Registrar a prototipação e as ações acordadas para implementação posterior. Não definir outras ações ou contextos sem aprovação. A correção funcional do recarregamento é tratada separadamente na REF-011; o comportamento de Voltar sem histórico deve ser validado durante o refinamento. Não alterar código ou Figma no momento do registro.
+- **Justificativa:** Evitar a aparência de um componente externo ao Alloy Engine e estabelecer um padrão visual reutilizável para menus de contexto atuais e futuros.
+- **Evidência:** Observação direta durante o uso; origem técnica não verificada.
+
+### REF-013 — Reorganizar as ações dos slots de memória do headset em um menu de contexto
+
+- **Data:** 12/12/2026
+- **Status:** Pendente
+- **Área:** ASTRO A50 / Equalizador / Memória do headset
+- **Categoria:** Prototipação e Design System
+- **Comportamento atual:** Os botões `Ativar slot`, `Aplicar bandas temporariamente` e `Renomear slot temporariamente` ficam em uma barra abaixo dos três cartões de memória física, ao lado do seletor `Slot de destino`. Essa organização ocupa espaço adicional e separa as ações dos slots aos quais se referem.
+- **Comportamento desejado:** Prototipar no Figma um menu de contexto associado a cada cartão de memória do headset, com acionador de três pontos (`...`) em cada cartão, seguindo o menu de contexto dos presets de fábrica já existente na mesma tela, contendo as três ações existentes. Avaliar também o acesso por botão direito de forma consistente com os presets. Após aprovação visual, mover essas ações para o menu e remover a barra de ações redundante, sem perder funcionalidades.
+- **Diretrizes visuais:** Utilizar como referência visual e de interação prioritária o menu de contexto dos presets de fábrica já prototipado e presente no equalizador (acionador de três pontos, menu ancorado ao botão, ícones à esquerda dos rótulos, bordas e estados de foco). Reutilizar o componente existente se compatível; não depender da criação do menu geral da REF-009 nem exigir que ambos sejam idênticos. Avaliar compartilhamento de estilos apenas quando preservar o padrão existente. Manter ícones Lucide, variantes clara e escura, estados normal, hover, foco e desabilitado, posicionamento sem cortes e acesso por teclado.
+- **Diretrizes funcionais:** A ação deve operar sobre o slot associado ao menu, com identificação inequívoca do destino. Validar a relação com o seletor `Slot de destino`, a inspeção de memória e a seleção atual antes de remover ou reorganizar outros controles. Diferenciar o slot selecionado, o slot ativo e o destino de escrita. Preservar as restrições existentes, inclusive a indisponibilidade de renomeação quando não for segura, e explicar a razão da indisponibilidade. Abrir ou fechar o menu não deve alterar o hardware. Não confundir operações temporárias com gravação persistente; manter as confirmações, validações e salvaguardas vigentes. As ações `Ler memória` (REF-012) e `Gravar no headset` não fazem parte desta mudança.
+- **Fluxo:** (1) Prototipar a organização no Figma; (2) obter aprovação visual; (3) implementar a reorganização; (4) validar a correspondência entre ações, slots e estados físicos.
+- **Critérios de aceite:**
+  - Cada um dos três cartões possui um acionador de três pontos e um menu de contexto com `Ativar slot`, `Aplicar bandas temporariamente` e `Renomear slot temporariamente`, respeitando a disponibilidade real de cada ação.
+  - A barra inferior deixa de conter esses três botões, sem perda de informação ou de funcionalidades necessárias.
+  - Nenhuma ação é aplicada ao slot errado; seleção visual e slot em uso continuam distinguíveis.
+  - O menu segue o padrão visual e de interação do menu de contexto dos presets de fábrica, nos dois temas; a REF-009 não é uma dependência obrigatória.
+  - As operações mantêm suas garantias de segurança e sua natureza temporária ou persistente conforme as especificações existentes.
+- **Justificativa:** Reduzir a poluição visual e aproximar as ações do respectivo slot de memória.
+- **Evidência:** Captura `image(20261212-032201).webp`, mostrando os três cartões de memória e a barra de ações inferior. Captura complementar `image(20261212-032402).webp`: menu existente dos presets de fábrica, acionado pelos três pontos, com as ações Duplicar e Exportar; esta é a referência visual prioritária, não uma indicação de que essas ações devam ser copiadas para os slots. A necessidade de manter ou adaptar o seletor de destino deve ser avaliada no refinamento.
+
+### REF-015 — Redesenhar o controle de ativação da medição do microfone
+
+- **Data:** 12/12/2026
+- **Status:** Pendente
+- **Área:** ASTRO A50 / Microfone / Nível de entrada
+- **Categoria:** Prototipação e Design System
+- **Comportamento atual:** O botão `Ativar medição` do nível de entrada do microfone é visualmente discreto, tornando difícil perceber que a medição pode ser ativada por esse controle.
+- **Comportamento desejado:** Prototipar no Figma um controle mais evidente e intuitivo para ativar e desativar a medição do nível de entrada. Avaliar um toggle alinhado ao Design System ou outra solução que comunique claramente a ação e seu estado. A escolha visual permanece aberta até aprovação do protótipo.
+- **Diretrizes visuais e funcionais:** Distinguir claramente os estados ativo e inativo, com rótulo legível e posicionamento associado ao medidor. Manter consistência nos temas claro e escuro e prever foco, navegação por teclado e indisponibilidade. Preservar o funcionamento e as permissões atuais da medição; não confundir ativação do medidor com ativação, mute ou ajuste de ganho do microfone, nem introduzir captura automática de áudio.
+- **Fluxo:** (1) Revisar o controle existente e prototipar a alternativa no Figma; (2) obter aprovação visual; (3) implementar; (4) validar estados e comportamento nos dois temas.
+- **Critérios de aceite:** O controle é facilmente identificável sem depender de hover; é possível reconhecer se a medição está ativa ou inativa e acioná-la de modo acessível; a aparência segue o Design System e as regras existentes de medição são preservadas. O protótipo deve ser aprovado antes da implementação.
+- **Justificativa:** Melhorar a descoberta da função e a clareza do estado de medição.
+- **Evidência:** Observação direta relatada durante o uso; sem captura específica nesta referência.
+
+### REF-017 — Simplificar a inspeção de memória (Gravado e Ativo)
+
+- **Data:** 12/12/2026
+- **Status:** Pendente
+- **Área:** ASTRO A50 / Equalizador / Memória do headset
+- **Categoria:** Prototipação e Design System
+- **Comportamento atual:** A seção Memória do headset apresenta um seletor `Inspecionar` com as opções `Gravado` e `Ativo`. A diferença entre as opções e o efeito da seleção sobre os dados exibidos não são claros para o usuário.
+- **Investigação prévia:** Consultar a implementação e as especificações do adaptador ASTRO para confirmar o significado de ambos os estados, as diferenças entre os dados persistidos e os efetivamente aplicados (se essa for a distinção real), e a relação com cada slot, a ativação e as operações temporárias. Não presumir a semântica apenas pelos rótulos. Verificar se a escolha manual é realmente necessária.
+- **Comportamento desejado:** Simplificar a apresentação da memória para que o usuário compreenda o que está visualizando sem precisar conhecer detalhes internos do protocolo. Avaliar a remoção do seletor se a distinção puder ser apresentada de forma inequívoca por outro meio; caso seja indispensável, propor rótulos mais claros e/ou indicação contextual dos estados.
+- **Diretrizes visuais e funcionais:** Prototipar a solução no Figma, nos temas claro e escuro, considerando a reorganização dos slots (REF-013) e o carregamento automático das memórias (REF-012). Não ocultar diferenças relevantes entre dados confirmados, alterações temporárias e dados persistentes. Preservar a capacidade de inspeção e as salvaguardas de leitura e escrita; a mudança de apresentação não deve ativar slots, aplicar bandas ou gravar configurações automaticamente.
+- **Fluxo:** (1) Confirmar a semântica e a necessidade do seletor; (2) prototipar a simplificação; (3) obter aprovação visual e funcional; (4) implementar e testar.
+- **Critérios de aceite:** O usuário consegue identificar quais dados está visualizando e, quando relevante, distinguir o estado ativo do gravado sem ambiguidade. Se o seletor permanecer, sua finalidade é clara; se for removido, não há perda de informação ou funcionalidade necessária. A solução é consistente nos dois temas e preserva as restrições de segurança.
+- **Justificativa:** Reduzir a complexidade da interface do equalizador e evitar confusão entre os estados de memória.
+- **Evidência:** Capturas `image(20261212-033236).webp` e `image(20261212-033243).webp`, mostrando as opções Gravado e Ativo do seletor Inspecionar. O significado técnico das opções ainda não foi confirmado.
