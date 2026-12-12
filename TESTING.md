@@ -1210,7 +1210,13 @@ Autorizado pelo responsável depois da troca de porta: um gate curto só com o e
 - interruptor duas vezes;
 - Corrida das Sombras (12) e volta ao Spectrum.
 
-O estado final (Spectrum, brilho 5, velocidade 3) difere da partida só no byte do efeito, porque a seleção do Rainbow não está liberada no Alloy. O efeito pode voltar ao Rainbow pela tecla do teclado. Evidências em `fisico/gate6r-*` e capturas em `gate6r/`. O relato visual está pendente.
+O estado final (Spectrum, brilho 5, velocidade 3) difere da partida só no byte do efeito, porque a seleção do Rainbow não está liberada no Alloy. O efeito pode voltar ao Rainbow pela tecla do teclado. Evidências em `fisico/gate6r-*` e capturas em `gate6r/`.
+
+**Relato visual do responsável:**
+- Todas as cores corretas, inclusive o branco, as misturas e o laranja. Isso confirma, com escrita do Alloy, a causa identificada na troca de porta.
+- Interruptor correto.
+- **Brilho:** de 1 a 3 a mudança é visível; de 3 a 5 parece igual. Isso é coerente com a tabela do firmware 0105 (`[0, 32, 64, 128, 190, 255]`). Cada passo de 1 a 3 dobra o nível (×2), enquanto 3 → 4 multiplica por 1,48 e 4 → 5 por 1,34, diferenças menores para a percepção. Os bytes foram confirmados pela releitura, então não há defeito de escrita.
+- **Velocidade:** 3 e 4 continuam indistinguíveis. Cada mudança faz os LEDs piscarem por cerca de meio segundo, sinal de que o firmware reinicia o efeito com o registro novo, mas o ritmo não muda de forma perceptível. A confirmação visual exige comparar valores mais distantes, fora do domínio `{3, 4}`, o que depende de evidência e autorização próprias.
 
 ### Bloqueio da conexão no próprio auxiliar (07.5, revisão de segurança)
 
