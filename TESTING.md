@@ -1323,4 +1323,10 @@ Leitura dos fatos:
 - Quanto maior o brilho, maior a perda, e ela é reversível.
 - Uma cor primária sozinha aparece, com o azul fraco.
 
-O padrão é coerente com um limite de alimentação dos LEDs, mas não comprova a hipótese. Também não descarta um limite de corrente no próprio circuito de acionamento. Para separar essas causas seria preciso medir a tensão ou testar com outra porta ou com um hub alimentado, o que exige reconexão e autorização própria. A confirmação visual da parte 2 (interruptor e velocidade) depende do relato do responsável.
+O padrão é coerente com um limite de alimentação dos LEDs, mas não comprova a hipótese. Também não descarta um limite de corrente no próprio circuito de acionamento. Para separar essas causas seria preciso medir a tensão ou testar com outra porta ou com um hub alimentado, o que exige reconexão e autorização própria. Relato visual da parte 2:
+- **Interruptor:** confirmado no Spectrum e no Sólido. Desligar apaga a iluminação e religar a restaura, independentemente da cor.
+- **Velocidade:** 3 e 4 não se distinguem a olho. A diferença é pequena e o Spectrum não mostra transições contínuas: fica um tempo no vermelho, depois um tempo no verde, sem passar por tons intermediários. A velocidade segue validada só por releitura.
+
+O Spectrum observado é coerente com a perda das misturas no Sólido. Os tons intermediários do ciclo (amarelo, ciano, rosa) precisam de dois canais e aparecem como a primária que sobra. A causa fica em aberto junto com a fidelidade de cor, sem atribuir ao desgaste do teclado. Para confirmar a velocidade a olho seria preciso:
+- comparar valores mais distantes, fora do domínio atual `{3, 4}`, o que exige ampliar o domínio com autorização;
+- usar um brilho baixo, em que as misturas são mais fiéis.
