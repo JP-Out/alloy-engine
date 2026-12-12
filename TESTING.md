@@ -1276,3 +1276,27 @@ Cada passo exige autorização específica. Antes de tudo: Stable sem tela do VA
 - `npm run preview` abre o canal Dev só em simulação, remove toda variável `ALLOY_*` e nunca escreve no teclado: não serve para testar a cor física.
 
 - Instalação mantida para os gates seguintes. Remoção: `scripts/vata-helper-dev.sh uninstall` e novo `udevadm trigger` no nó.
+
+**Relato visual do responsável (12/12/2026).** O Spectrum, inclusive nos níveis 1–5, funcionou corretamente. Vermelho e verde apareceram corretos e o azul com intensidade muito baixa. Branco e cinza aparecem corretos na prévia e continuam vermelhos no teclado. A velocidade e o interruptor seguem sem confirmação visual.
+
+**Revisão do bloqueio e investigação de cor · 12/12/2026, sem escrita física.**
+
+- Achado: a correção anterior persistiu a referência por efeito, mas manteve o brilho do Sólido sem escrita e o bloqueio só na interface. Do Spectrum apagado e religável não havia caminho até o estado original (Sólido apagado): era preciso trocar de perfil. A causa era a regra espalhada em três lugares (leitura, escrita e prévia) e uma referência por efeito, enquanto o firmware guarda um brilho por slot.
+- Arquitetura nova: `zero_turns_off` único no catálogo (Spectrum e Sólido), brilho 0–5 no Sólido, referência por slot em `vata-restore.json` v2 com migração da v1, `locked` no contrato `access` e recusa `lighting_off` em `resolve`. A interface só consome o contrato. [Detalhes](REDRAGON_VATA_PRO.md#escritas-e-auxiliar-075)
+- Regressão: `the_lock_exists_only_when_the_switch_can_turn_the_lighting_on` varre efeitos, brilhos e referências. `the_original_dark_state_is_reachable_from_every_released_state` percorre só intenções liberadas a partir de nove estados iniciais, incluindo o Spectrum apagado com e sem referência. `the_original_state_is_restored_in_the_same_session_even_from_the_dark_lock` usa o `VataBoard` do app com arquivo de referência real e exige o original byte a byte, com o mesmo digest, sem reinício. Também há testes de migração, de versão desconhecida e da interface (contrato `locked`, catálogo `zeroTurnsOff`).
+- WebKitGTK real em simulação de bancada (transporte falso, nenhum nó aberto): Sólido aceso com interruptor e brilho liberados. Ao desligar, a prévia mostrou **Apagada**; efeito, brilho (5) e cor ficaram desabilitados e `vata-restore.json` ficou `{"version":2,"level":5}`. Religar reabilitou tudo. Capturas nos dois temas e em 1440 × 900, 1024 × 768 e 800 × 600.
+- Cor: análise estática do configurador e do firmware 0105 extraído do atualizador oficial. A flag, os bytes e o software oficial estão descartados como causa. Hipótese por carga ainda não comprovada. Análise
+
+**Gate 6 · aguardando autorização.** Exige reinstalar o auxiliar com o brilho do Sólido (`lxsudo /usr/bin/bash scripts/vata-helper-dev.sh install …`). Tudo acontece numa sessão do Dev, sem reabrir o app, trocar de perfil ou editar arquivos. Partida e chegada: Sólido, brilho 0, `#FFFFFF` (`bc5b1ffc`).
+
+1. Aceitação da restauração. Pelo brilho do Sólido, 0 → 5. Depois Spectrum e interruptor desligado, que bloqueia. Em seguida religar, voltar ao Sólido e desligar. A leitura final deve ser idêntica ao original.
+2. Brilho do Sólido 1–5 por releitura: só `+1` alterado.
+3. Cor, cerca de 15 s por passo, com relato visual:
+   - branco nos brilhos 5, 3, 2 e 1;
+   - `#FFFF00`, `#00FFFF` e `#FF00FF` no brilho 5;
+   - vermelho, verde e azul no brilho 1.
+
+   Previsão por carga: o branco fica mais branco nos brilhos baixos e as misturas perdem o canal de maior tensão. Se o branco continuar vermelho em todos os brilhos, a hipótese cai.
+4. Restauração final pelo interruptor (Sólido apagado), conferida pela releitura, pelo diário e por `vata-recovery/`.
+
+Testar outra porta USB ou um hub alimentado exige reconexão: só com autorização própria.
