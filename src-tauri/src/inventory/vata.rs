@@ -9,11 +9,13 @@
 use alloy_core::{
     DeviceId,
     vata::{
+        control::{self, Intent, WriteResult, WriteState},
         identity::{self, IdentityVerdict},
         reading::{
             LightingSnapshot, RawLighting, ReadFailure, ReadState, ReadingOrigin, VataIdentity,
             VataState, interpret,
         },
+        writing::{Change, Refusal, state_digest},
     },
 };
 
@@ -23,8 +25,12 @@ pub enum ReadMode {
     /// Stable, ou Dev sem `ALLOY_VATA_READ`.
     #[default]
     Disabled,
-    /// Dev com `ALLOY_VATA_READ=read-only`: consultas `03`/`05` reais.
+    /// Dev com `ALLOY_VATA_READ=read-only`: consultas `03`/`05` reais pelo
+    /// nó aberto pelo próprio aplicativo (ACL de bancada da 07.4).
     Device,
+    /// Dev com `ALLOY_VATA_READ=helper`: leitura e escrita só pelo auxiliar
+    /// `setgid alloy-hid`. Nunca recai para o acesso direto.
+    Helper,
     /// Dev com `ALLOY_VATA_READ=bench-fixture`: transporte falso explícito.
     BenchFixture,
 }
@@ -41,8 +47,41 @@ pub struct ReadKey {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Outcome {
     Read(Result<RawLighting, ReadFailure>),
+    /// Leitura pelo auxiliar, com o token da unidade que ele verificou.
+    Fetched {
+        raw: RawLighting,
+        unit: String,
+    },
+    /// O auxiliar recusou antes de abrir o nó.
+    Refused(Refusal),
     InUse(Option<alloy_core::safety::ReleaseChannel>),
     SafetyUnavailable,
+    /// A conexão está bloqueada por uma escrita não confirmada.
+    Quarantined,
+}
+
+/// Intenção validada, pronta para o escritor.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ApplyJob {
+    pub key: ReadKey,
+    pub intent: Intent,
+    pub change: Change,
+    /// Digest do snapshot em que a intenção se baseou.
+    pub state: String,
+    /// Token da unidade verificado pelo auxiliar (ausente no transporte falso).
+    pub unit: Option<String>,
+    /// Bytes do snapshot, para o registro de recuperação.
+    pub before: RawLighting,
+}
+
+/// Resultado do escritor.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Applied {
+    pub result: WriteResult,
+    /// Releitura feita na mesma operação.
+    pub after: Option<(RawLighting, Option<String>)>,
+    /// O bloqueio durável da conexão foi mantido.
+    pub quarantined: bool,
 }
 
 /// Uma unidade reconhecida no inventário, com a evidência passiva do scanner.
@@ -66,13 +105,40 @@ struct Unit {
     identity: VataIdentity,
     read: ReadState,
     revision: u32,
+    /// Bytes do snapshot confirmado e o token do auxiliar.
+    raw: Option<(RawLighting, Option<String>)>,
+    pending: Option<Intent>,
+    last: Option<WriteResult>,
+}
+
+impl Unit {
+    fn new(
+        observation: Observation,
+        identity: VataIdentity,
+        read: ReadState,
+        revision: u32,
+    ) -> Self {
+        Self {
+            observation,
+            identity,
+            read,
+            revision,
+            raw: None,
+            pending: None,
+            last: None,
+        }
+    }
 }
 
 #[derive(Default)]
 pub struct VataBoard {
     mode: ReadMode,
+    write: bool,
     units: Vec<Unit>,
     sequence: u32,
+    /// Último brilho positivo confirmado onde zero apaga, por unidade. Fica no
+    /// Alloy, separado do estado real, e sobrevive à reconexão da mesma unidade.
+    restore: Vec<(DeviceId, u8)>,
 }
 
 impl VataBoard {
@@ -80,6 +146,26 @@ impl VataBoard {
         Self {
             mode,
             ..Self::default()
+        }
+    }
+
+    /// Habilita as escritas (`capabilities::Grants::vata_write`).
+    pub fn with_writes(mut self, enabled: bool) -> Self {
+        self.write = enabled && matches!(self.mode, ReadMode::Helper | ReadMode::BenchFixture);
+        self
+    }
+
+    fn restore_of(&self, id: &DeviceId) -> Option<u8> {
+        self.restore
+            .iter()
+            .find(|(unit, _)| unit == id)
+            .map(|(_, value)| *value)
+    }
+
+    fn remember(&mut self, id: &DeviceId, raw: &RawLighting) {
+        if let Some(value) = control::restore_reference(raw) {
+            self.restore.retain(|(unit, _)| unit != id);
+            self.restore.push((id.clone(), value));
         }
     }
 
@@ -91,8 +177,10 @@ impl VataBoard {
     /// No modo `BenchFixture` nenhum nó é aberto, então a falta de ACL não
     /// impede a demonstração da leitura; a identidade continua obrigatória.
     fn permits(&self, verdict: IdentityVerdict) -> bool {
+        // O transporte falso não abre o nó, e o auxiliar tem o seu próprio
+        // acesso: o usuário não precisa (nem deve) ter acesso ao nó.
         verdict.permits_protocol()
-            || (self.mode == ReadMode::BenchFixture
+            || (matches!(self.mode, ReadMode::BenchFixture | ReadMode::Helper)
                 && verdict == IdentityVerdict::AccessUnavailable)
     }
 
@@ -152,6 +240,8 @@ impl VataBoard {
                         let was_read =
                             !matches!(unit.read, ReadState::Disabled | ReadState::Blocked);
                         unit.read = self.base_state(verdict);
+                        unit.raw = None;
+                        unit.pending = None;
                         if was_read
                             && still_permitted
                             && let Some(hid_generation) = observation.hid_generation
@@ -170,12 +260,11 @@ impl VataBoard {
                     unit.observation = observation;
                     unit
                 }
-                None => Unit {
-                    read: self.base_state(verdict),
-                    revision: self.next(),
-                    identity,
-                    observation,
-                },
+                None => {
+                    let read = self.base_state(verdict);
+                    let revision = self.next();
+                    Unit::new(observation, identity, read, revision)
+                }
             };
             self.units.push(unit);
         }
@@ -192,6 +281,20 @@ impl VataBoard {
                 revision: unit.revision,
                 identity: unit.identity.clone(),
                 read: unit.read.clone(),
+                write: WriteState {
+                    enabled: self.write,
+                    access: unit
+                        .raw
+                        .as_ref()
+                        .filter(|_| {
+                            self.write
+                                && unit.pending.is_none()
+                                && matches!(unit.read, ReadState::Confirmed { .. })
+                        })
+                        .and_then(|(raw, _)| control::access(raw, self.restore_of(id))),
+                    pending: unit.pending,
+                    last: unit.last,
+                },
             })
     }
 
@@ -209,6 +312,7 @@ impl VataBoard {
         if !self.permits(verdict)
             || !self.units[index].observation.connected
             || self.units[index].read == ReadState::Reading
+            || self.units[index].pending.is_some()
         {
             return None;
         }
@@ -228,7 +332,7 @@ impl VataBoard {
     pub fn complete(&mut self, key: &ReadKey, outcome: Outcome) -> bool {
         let origin = match self.mode {
             ReadMode::Disabled => return false,
-            ReadMode::Device => ReadingOrigin::Device,
+            ReadMode::Device | ReadMode::Helper => ReadingOrigin::Device,
             ReadMode::BenchFixture => ReadingOrigin::BenchFixture,
         };
         let Some(index) = self.units.iter().position(|unit| {
@@ -243,22 +347,163 @@ impl VataBoard {
             return false;
         }
         let revision = self.next();
+        let (fetched, failure) = match outcome {
+            Outcome::Read(Ok(raw)) => (Some((raw, None)), ReadState::Idle),
+            Outcome::Fetched { raw, unit } => (Some((raw, Some(unit))), ReadState::Idle),
+            Outcome::Read(Err(reason)) => (None, ReadState::Failed { reason }),
+            Outcome::Refused(reason) => (None, ReadState::Refused { reason }),
+            Outcome::InUse(channel) => (None, ReadState::InUse { channel }),
+            Outcome::SafetyUnavailable => (None, ReadState::SafetyUnavailable),
+            Outcome::Quarantined => (None, ReadState::Quarantined),
+        };
+        if let Some((raw, _)) = &fetched {
+            let id = key.id.clone();
+            self.remember(&id, raw);
+        }
         let unit = &mut self.units[index];
-        unit.read = match outcome {
-            Outcome::Read(Ok(raw)) => ReadState::Confirmed {
+        unit.read = match fetched {
+            Some((raw, token)) => {
+                let state = ReadState::Confirmed {
+                    snapshot: LightingSnapshot {
+                        hid_generation: key.hid_generation,
+                        revision,
+                        origin,
+                        reading: interpret(&raw),
+                    },
+                };
+                unit.raw = Some((raw, token));
+                state
+            }
+            None => {
+                unit.raw = None;
+                failure
+            }
+        };
+        unit.revision = revision;
+        true
+    }
+
+    /// Valida uma intenção da interface contra o snapshot em que se baseou.
+    /// Nada é enviado aqui: o escritor repete a validação no estado lido.
+    pub fn prepare(
+        &mut self,
+        id: &DeviceId,
+        generation: u32,
+        revision: u32,
+        intent: Intent,
+    ) -> Result<ApplyJob, Refusal> {
+        if !self.write {
+            return Err(Refusal::NotPermitted);
+        }
+        let restore = self.restore_of(id);
+        let index = self
+            .units
+            .iter()
+            .position(|unit| {
+                unit.observation.id == *id
+                    && unit.observation.generation == generation
+                    && unit.observation.connected
+            })
+            .ok_or(Refusal::Stale)?;
+        let unit = &self.units[index];
+        if unit.pending.is_some() {
+            return Err(Refusal::Pending);
+        }
+        if unit.read == ReadState::Quarantined {
+            return Err(Refusal::Quarantined);
+        }
+        let ReadState::Confirmed { snapshot } = &unit.read else {
+            return Err(Refusal::Stale);
+        };
+        let hid_generation = unit.observation.hid_generation.ok_or(Refusal::Stale)?;
+        if snapshot.revision != revision || snapshot.hid_generation != hid_generation {
+            return Err(Refusal::Stale);
+        }
+        let (raw, token) = unit.raw.as_ref().ok_or(Refusal::Stale)?;
+        let change = control::resolve(intent, raw, restore)?;
+        let job = ApplyJob {
+            key: ReadKey {
+                id: id.clone(),
+                generation,
+                hid_generation,
+            },
+            intent,
+            change,
+            state: state_digest(raw),
+            unit: token.clone(),
+            before: raw.clone(),
+        };
+        let next = self.next();
+        let unit = &mut self.units[index];
+        unit.pending = Some(intent);
+        unit.revision = next;
+        Ok(job)
+    }
+
+    /// Registra a recusa de uma intenção que não chegou ao escritor.
+    pub fn refuse(&mut self, id: &DeviceId, generation: u32, intent: Intent, reason: Refusal) {
+        let next = self.next();
+        if let Some(unit) = self
+            .units
+            .iter_mut()
+            .find(|unit| unit.observation.id == *id && unit.observation.generation == generation)
+        {
+            unit.last = Some(WriteResult::Refused { intent, reason });
+            unit.revision = next;
+        }
+    }
+
+    /// Publica o resultado do escritor. Devolve se algo mudou e, quando o
+    /// snapshot ficou obsoleto sem releitura, a leitura a pedir.
+    pub fn applied(&mut self, key: &ReadKey, applied: Applied) -> (bool, Option<ReadKey>) {
+        let origin = match self.mode {
+            ReadMode::BenchFixture => ReadingOrigin::BenchFixture,
+            _ => ReadingOrigin::Device,
+        };
+        let Some(index) = self.units.iter().position(|unit| {
+            unit.observation.id == key.id
+                && unit.observation.generation == key.generation
+                && unit.observation.hid_generation == Some(key.hid_generation)
+        }) else {
+            return (false, None);
+        };
+        if let Some((raw, _)) = &applied.after {
+            let id = key.id.clone();
+            self.remember(&id, raw);
+        }
+        let revision = self.next();
+        let unit = &mut self.units[index];
+        unit.pending = None;
+        unit.last = Some(applied.result);
+        unit.revision = revision;
+        let mut reread = None;
+        if applied.quarantined {
+            unit.read = ReadState::Quarantined;
+            unit.raw = None;
+        } else if let Some((raw, token)) = applied.after {
+            unit.read = ReadState::Confirmed {
                 snapshot: LightingSnapshot {
                     hid_generation: key.hid_generation,
                     revision,
                     origin,
                     reading: interpret(&raw),
                 },
-            },
-            Outcome::Read(Err(reason)) => ReadState::Failed { reason },
-            Outcome::InUse(channel) => ReadState::InUse { channel },
-            Outcome::SafetyUnavailable => ReadState::SafetyUnavailable,
-        };
-        unit.revision = revision;
-        true
+            };
+            unit.raw = Some((raw, token));
+        } else if matches!(
+            applied.result,
+            WriteResult::Refused {
+                reason: Refusal::Stale | Refusal::Unreadable,
+                ..
+            }
+        ) && unit.observation.connected
+        {
+            // O teclado mudou fora do Alloy: só a releitura, nunca a escrita.
+            unit.read = ReadState::Reading;
+            unit.raw = None;
+            reread = Some(key.clone());
+        }
+        (true, reread)
     }
 }
 
@@ -489,5 +734,198 @@ mod tests {
             board.state(&id("other"), 2).unwrap().read,
             ReadState::Blocked
         );
+    }
+
+    fn writable(mode: u8) -> (VataBoard, u32) {
+        let mut board = VataBoard::new(ReadMode::Helper).with_writes(true);
+        board.observe(vec![unit("vata", 1, 1)]);
+        let key = board.request(&id("vata"), 1).unwrap();
+        board.complete(
+            &key,
+            Outcome::Fetched {
+                raw: raw(mode),
+                unit: "b3d5:3-2:241:0".into(),
+            },
+        );
+        let revision = confirmed(&board, "vata", 1).unwrap().revision;
+        (board, revision)
+    }
+
+    fn applied(job: &ApplyJob, result: WriteResult, after: Option<RawLighting>) -> Applied {
+        Applied {
+            result,
+            after: after.map(|raw| (raw, job.unit.clone())),
+            quarantined: matches!(result, WriteResult::Unconfirmed { .. }),
+        }
+    }
+
+    #[test]
+    fn writes_exist_only_with_the_helper_or_the_fixture_and_the_opt_in() {
+        let (board, _) = writable(4);
+        let write = board.state(&id("vata"), 1).unwrap().write;
+        assert!(write.enabled);
+        let access = write.access.unwrap();
+        assert_eq!(access.brightness, [0, 4, 5]);
+        // O acesso direto de bancada da 07.4 nunca escreve.
+        let device = VataBoard::new(ReadMode::Device).with_writes(true);
+        assert!(!device.write);
+        let mut read_only = VataBoard::new(ReadMode::Helper);
+        read_only.observe(vec![unit("vata", 1, 1)]);
+        assert_eq!(
+            read_only.prepare(&id("vata"), 1, 0, Intent::Brightness { value: 4 }),
+            Err(Refusal::NotPermitted)
+        );
+        assert_eq!(read_only.state(&id("vata"), 1).unwrap().write.access, None);
+    }
+
+    #[test]
+    fn an_intent_needs_the_current_confirmed_snapshot_and_one_at_a_time() {
+        let (mut board, revision) = writable(4);
+        let vata = id("vata");
+        assert_eq!(
+            board.prepare(&vata, 1, revision + 1, Intent::Brightness { value: 4 }),
+            Err(Refusal::Stale)
+        );
+        assert_eq!(
+            board.prepare(&vata, 2, revision, Intent::Brightness { value: 4 }),
+            Err(Refusal::Stale)
+        );
+        assert_eq!(
+            board.prepare(&vata, 1, revision, Intent::Brightness { value: 3 }),
+            Err(Refusal::OutOfDomain)
+        );
+        let job = board
+            .prepare(&vata, 1, revision, Intent::Brightness { value: 4 })
+            .unwrap();
+        assert_eq!(job.unit.as_deref(), Some("b3d5:3-2:241:0"));
+        assert_eq!(job.state, state_digest(&raw(4)));
+        let state = board.state(&vata, 1).unwrap();
+        assert_eq!(state.write.pending, Some(Intent::Brightness { value: 4 }));
+        assert_eq!(
+            state.write.access, None,
+            "sem controles durante a transação"
+        );
+        // Nem outra intenção nem uma leitura começam com uma pendente.
+        assert_eq!(
+            board.prepare(&vata, 1, revision, Intent::Speed { value: 4 }),
+            Err(Refusal::Pending)
+        );
+        assert_eq!(board.request(&vata, 1), None);
+        let mut after = raw(4);
+        after.records[0][1] = 4;
+        let result = WriteResult::Confirmed { intent: job.intent };
+        assert_eq!(
+            board.applied(&job.key, applied(&job, result, Some(after))),
+            (true, None)
+        );
+        let snapshot = confirmed(&board, "vata", 1).unwrap();
+        assert_eq!(
+            snapshot.reading.brightness.value,
+            LevelReading::Level { value: 4 }
+        );
+        let state = board.state(&vata, 1).unwrap();
+        assert_eq!(state.write.last, Some(result));
+        assert_eq!(state.write.pending, None);
+    }
+
+    #[test]
+    fn a_refusal_for_a_changed_keyboard_rereads_and_never_rewrites() {
+        let (mut board, revision) = writable(4);
+        let job = board
+            .prepare(&id("vata"), 1, revision, Intent::Speed { value: 4 })
+            .unwrap();
+        let result = WriteResult::Refused {
+            intent: job.intent,
+            reason: Refusal::Stale,
+        };
+        let (_, reread) = board.applied(&job.key, applied(&job, result, None));
+        assert_eq!(reread, Some(job.key.clone()));
+        let state = board.state(&id("vata"), 1).unwrap();
+        assert_eq!(state.read, ReadState::Reading);
+        assert_eq!(state.write.last, Some(result));
+    }
+
+    #[test]
+    fn an_unconfirmed_write_quarantines_until_a_new_connection() {
+        let (mut board, revision) = writable(4);
+        let vata = id("vata");
+        let job = board
+            .prepare(&vata, 1, revision, Intent::Brightness { value: 0 })
+            .unwrap();
+        let result = WriteResult::Unconfirmed {
+            intent: job.intent,
+            fault: alloy_core::vata::writing::Fault::Readback,
+        };
+        board.applied(&job.key, applied(&job, result, None));
+        assert_eq!(board.state(&vata, 1).unwrap().read, ReadState::Quarantined);
+        assert_eq!(
+            board.prepare(&vata, 1, revision, Intent::Brightness { value: 5 }),
+            Err(Refusal::Quarantined)
+        );
+        // A reconexão volta a ler, nunca reaplica a intenção.
+        let reread = board.observe(vec![unit("vata", 2, 2)]);
+        assert!(reread.is_empty() || reread.iter().all(|key| key.generation == 2));
+        let state = board.state(&vata, 2).unwrap();
+        assert_eq!(state.write.pending, None);
+        assert_eq!(state.read, ReadState::Idle);
+    }
+
+    #[test]
+    fn the_toggle_restores_the_last_positive_level_of_the_unit() {
+        let (mut board, revision) = writable(4);
+        let vata = id("vata");
+        let off = board
+            .prepare(&vata, 1, revision, Intent::Lighting { on: false })
+            .unwrap();
+        assert_eq!(off.change, Change::Brightness { value: 0 });
+        let mut dark = raw(4);
+        dark.records[0][1] = 0;
+        let result = WriteResult::Confirmed { intent: off.intent };
+        board.applied(&off.key, applied(&off, result, Some(dark.clone())));
+        let toggle = board
+            .state(&vata, 1)
+            .unwrap()
+            .write
+            .access
+            .unwrap()
+            .toggle
+            .unwrap();
+        assert!(!toggle.lit);
+        assert_eq!(toggle.restore, Some(5));
+        // Reconexão: a referência fica no Alloy, separada do estado lido.
+        board.observe(vec![unit("vata", 2, 2)]);
+        let key = board.request(&vata, 2).unwrap();
+        board.complete(
+            &key,
+            Outcome::Fetched {
+                raw: dark,
+                unit: "b3d6:3-2:241:0".into(),
+            },
+        );
+        let revision = confirmed(&board, "vata", 2).unwrap().revision;
+        let on = board
+            .prepare(&vata, 2, revision, Intent::Lighting { on: true })
+            .unwrap();
+        assert_eq!(on.change, Change::Brightness { value: 5 });
+        assert_eq!(on.unit.as_deref(), Some("b3d6:3-2:241:0"));
+    }
+
+    #[test]
+    fn a_helper_refusal_and_a_quarantine_are_published_without_a_snapshot() {
+        let mut board = VataBoard::new(ReadMode::Helper).with_writes(true);
+        board.observe(vec![unit("vata", 1, 1)]);
+        let key = board.request(&id("vata"), 1).unwrap();
+        board.complete(&key, Outcome::Refused(Refusal::HelperUnavailable));
+        assert_eq!(
+            board.state(&id("vata"), 1).unwrap().read,
+            ReadState::Refused {
+                reason: Refusal::HelperUnavailable
+            }
+        );
+        let key = board.request(&id("vata"), 1).unwrap();
+        board.complete(&key, Outcome::Quarantined);
+        let state = board.state(&id("vata"), 1).unwrap();
+        assert_eq!(state.read, ReadState::Quarantined);
+        assert_eq!(state.write.access, None);
     }
 }

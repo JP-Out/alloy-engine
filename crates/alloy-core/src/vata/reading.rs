@@ -343,6 +343,12 @@ pub enum ReadState {
     Failed {
         reason: ReadFailure,
     },
+    /// O auxiliar recusou a leitura antes de abrir o nó.
+    Refused {
+        reason: super::writing::Refusal,
+    },
+    /// Uma escrita não confirmada bloqueou a conexão até a reconexão física.
+    Quarantined,
 }
 
 /// Metadados de identidade efetivamente observados.
@@ -373,6 +379,7 @@ pub struct VataState {
     pub revision: u32,
     pub identity: VataIdentity,
     pub read: ReadState,
+    pub write: super::control::WriteState,
 }
 
 #[cfg(test)]

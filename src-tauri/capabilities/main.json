@@ -15,6 +15,7 @@
     "allow-watch-vata",
     "allow-unwatch-vata",
     "allow-refresh-vata",
+    "allow-apply-vata",
     "allow-set-astro-activity",
     "allow-start-astro-meter",
     "allow-stop-astro-meter",

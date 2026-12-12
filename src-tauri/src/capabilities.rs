@@ -154,6 +154,9 @@ pub struct Grants {
     /// Reading of the VATA PRO lighting (07.4). Never released in Stable: the
     /// access mechanism of interface 01 still awaits approval.
     pub vata_read: crate::inventory::vata::ReadMode,
+    /// Lighting writes of the VATA PRO (07.5), only through the setgid helper
+    /// or the labelled bench fixture. Never released in Stable.
+    pub vata_write: bool,
     /// Development variables that this Stable process ignored, by name only.
     pub ignored: Vec<&'static str>,
 }
@@ -171,6 +174,7 @@ pub const DEVELOPMENT_VARIABLES: &[&str] = &[
     "ALLOY_ASTRO_DEMO",
     "ALLOY_SIMULATION_SCENARIO",
     "ALLOY_VATA_READ",
+    "ALLOY_VATA_WRITE",
 ];
 
 /// Released in Stable for the catalog model of the ASTRO A50 Gen 4, the only
@@ -182,6 +186,16 @@ fn released(capability: Capability) -> bool {
         return false;
     };
     entry.requires.iter().all(|&required| released(required))
+}
+
+fn vata_read(env: &impl Fn(&str) -> Option<String>) -> crate::inventory::vata::ReadMode {
+    use crate::inventory::vata::ReadMode;
+    match env("ALLOY_VATA_READ").as_deref() {
+        Some("read-only") => ReadMode::Device,
+        Some("helper") => ReadMode::Helper,
+        Some("bench-fixture") => ReadMode::BenchFixture,
+        _ => ReadMode::Disabled,
+    }
 }
 
 impl Grants {
@@ -216,6 +230,7 @@ impl Grants {
                 .any(|entry| entry.firmware == FirmwareScope::Validated),
             simulation: false,
             vata_read: crate::inventory::vata::ReadMode::Disabled,
+            vata_write: false,
             ignored: DEVELOPMENT_VARIABLES
                 .iter()
                 .copied()
@@ -246,11 +261,14 @@ impl Grants {
             eq_save: eq_write && is("ALLOY_ASTRO_EQ_SAVE", "enabled"),
             validated_firmware_writes: false,
             simulation: true,
-            vata_read: match env("ALLOY_VATA_READ").as_deref() {
-                Some("read-only") => crate::inventory::vata::ReadMode::Device,
-                Some("bench-fixture") => crate::inventory::vata::ReadMode::BenchFixture,
-                _ => crate::inventory::vata::ReadMode::Disabled,
-            },
+            vata_read: vata_read(env),
+            // Writes never use the direct node access of `read-only`: only the
+            // helper, which validates on its own, or the bench fixture.
+            vata_write: matches!(
+                vata_read(env),
+                crate::inventory::vata::ReadMode::Helper
+                    | crate::inventory::vata::ReadMode::BenchFixture
+            ) && is("ALLOY_VATA_WRITE", "enabled"),
             ignored: Vec::new(),
         }
     }
@@ -379,6 +397,7 @@ mod tests {
         ("ALLOY_ASTRO_DEMO", "diverged"),
         ("ALLOY_SIMULATION_SCENARIO", "\"populated\""),
         ("ALLOY_VATA_READ", "read-only"),
+        ("ALLOY_VATA_WRITE", "enabled"),
     ];
 
     #[test]
@@ -421,6 +440,7 @@ mod tests {
         );
         assert_eq!(stable.vata_read, ReadMode::Disabled);
         assert_eq!(stable.ignored, ["ALLOY_VATA_READ"]);
+        assert!(!stable.vata_write);
         let dev = |value: &'static str| {
             Grants::resolve(ReleaseChannel::Development, move |name| {
                 (name == "ALLOY_VATA_READ").then(|| value.to_owned())
@@ -428,6 +448,7 @@ mod tests {
             .vata_read
         };
         assert_eq!(dev("read-only"), ReadMode::Device);
+        assert_eq!(dev("helper"), ReadMode::Helper);
         assert_eq!(dev("bench-fixture"), ReadMode::BenchFixture);
         for other in ["", "enabled", "write", "READ-ONLY"] {
             assert_eq!(dev(other), ReadMode::Disabled, "{other}");
@@ -556,5 +577,30 @@ mod tests {
             assert!(!check.permits(true) && check.permits(false));
         }
         assert!(FirmwareCheck::Validated.permits(true));
+    }
+
+    #[test]
+    fn vata_writes_need_the_helper_or_the_fixture_and_an_explicit_opt_in() {
+        let grants = |read: &'static str, write: &'static str| {
+            Grants::resolve(ReleaseChannel::Development, move |name| match name {
+                "ALLOY_VATA_READ" => Some(read.to_owned()),
+                "ALLOY_VATA_WRITE" => Some(write.to_owned()),
+                _ => None,
+            })
+            .vata_write
+        };
+        assert!(grants("helper", "enabled"));
+        assert!(grants("bench-fixture", "enabled"));
+        // Nunca pelo acesso direto ao nó, nem sem o opt-in exato.
+        assert!(!grants("read-only", "enabled"));
+        assert!(!grants("helper", "1"));
+        assert!(!grants("", "enabled"));
+        let stable = Grants::resolve(ReleaseChannel::Stable, |name| match name {
+            "ALLOY_VATA_READ" => Some("helper".into()),
+            "ALLOY_VATA_WRITE" => Some("enabled".into()),
+            _ => None,
+        });
+        assert!(!stable.vata_write);
+        assert_eq!(stable.vata_read, crate::inventory::vata::ReadMode::Disabled);
     }
 }

@@ -10,6 +10,7 @@ pub(crate) use a50_memory::MemoryRequest;
 use a50_read::MemoryResult;
 mod sysfs;
 mod vata;
+mod vata_write;
 
 #[cfg(test)]
 mod a50_bench;
@@ -146,7 +147,23 @@ impl Worker {
     /// The VATA reader opens the device node (not the bench fixture).
     pub fn reads_vata(&self) -> bool {
         self.vata.is_some()
-            && crate::capabilities::process().vata_read == crate::inventory::vata::ReadMode::Device
+            && matches!(
+                crate::capabilities::process().vata_read,
+                crate::inventory::vata::ReadMode::Device | crate::inventory::vata::ReadMode::Helper
+            )
+    }
+
+    /// Queues one validated VATA intent. `Err` gives it back when this
+    /// process has no writer; `Ok` carries an intent it replaced.
+    pub fn apply_vata(
+        &self,
+        job: crate::inventory::vata::ApplyJob,
+    ) -> Result<Option<crate::inventory::vata::ApplyJob>, Box<crate::inventory::vata::ApplyJob>>
+    {
+        match &self.vata {
+            Some(reader) => Ok(reader.handle.apply(job)),
+            None => Err(Box::new(job)),
+        }
     }
 
     /// Queues one VATA reading. False when this process has no reader.

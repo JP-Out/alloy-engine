@@ -146,6 +146,7 @@ fn main() {
             commands::inventory::watch_vata,
             commands::inventory::unwatch_vata,
             commands::inventory::refresh_vata,
+            commands::inventory::apply_vata,
             commands::inventory::set_astro_activity,
             commands::inventory::start_astro_meter,
             commands::inventory::stop_astro_meter,

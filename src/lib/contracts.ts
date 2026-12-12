@@ -173,7 +173,44 @@ color: VataField<VataColorReading> | null, lit: VataLitState,
 rawInfo: string, rawRecords: Array<string>, };
 export type VataReadingOrigin = "device" | "bench_fixture";
 export type VataLightingSnapshot = { hidGeneration: number, revision: number, origin: VataReadingOrigin, reading: VataLightingReading, };
-export type VataReadState = { "kind": "disabled" } | { "kind": "blocked" } | { "kind": "safety_unavailable" } | { "kind": "idle" } | { "kind": "in_use", channel: ReleaseChannel | null, } | { "kind": "reading" } | { "kind": "confirmed", snapshot: VataLightingSnapshot, } | { "kind": "failed", reason: VataReadFailure, };
+export type VataReadState = { "kind": "disabled" } | { "kind": "blocked" } | { "kind": "safety_unavailable" } | { "kind": "idle" } | { "kind": "in_use", channel: ReleaseChannel | null, } | { "kind": "reading" } | { "kind": "confirmed", snapshot: VataLightingSnapshot, } | { "kind": "failed", reason: VataReadFailure, } | { "kind": "refused", reason: VataWriteRefusal, } | { "kind": "quarantined" };
+export type VataChange = { "kind": "effect", id: number, } | { "kind": "brightness", value: number, } | { "kind": "speed", value: number, } | { "kind": "color", r: number, g: number, b: number, };
+export type VataWriteRefusal = "unreadable" | "stale" | "slot" | "unknown_effect" | "not_permitted" | "out_of_domain" | "no_change" | "color_flag" | "identity" | "unavailable" | "ambiguous" | "busy" | "rate_limited" | "no_session" | "environment" | "usage" | "no_restore" | "safety_unavailable" | "in_use" | "quarantined" | "record" | "helper_unavailable" | "pending";
+export type VataWriteFault = "transport" | "response" | "device_status" | "readback" | "mismatch" | "interrupted";
+export type VataIntent = { "kind": "effect", id: number, } | { "kind": "brightness", value: number, } | { "kind": "speed", value: number, } | { "kind": "color", r: number, g: number, b: number, } | { "kind": "lighting", on: boolean, };
+export type VataToggleAccess = { 
+/**
+ * Brilho lido acima de zero.
+ */
+lit: boolean, 
+/**
+ * Nível para religar, quando há referência válida.
+ */
+restore: number | null, };
+export type VataWriteAccess = { 
+/**
+ * Efeitos com seleção validada (inclui o atual, que não gera escrita).
+ */
+effects: Array<number>, 
+/**
+ * Níveis de brilho liberados no modo atual. Vazio: indisponível.
+ */
+brightness: Array<number>, speed: Array<number>, 
+/**
+ * Cor global das teclas no Sólido.
+ */
+color: boolean, toggle: VataToggleAccess | null, };
+export type VataWriteResult = { "kind": "confirmed", intent: VataIntent, } | { "kind": "refused", intent: VataIntent, reason: VataWriteRefusal, } | { "kind": "unconfirmed", intent: VataIntent, fault: VataWriteFault, };
+export type VataWriteState = { 
+/**
+ * Este processo tem a capacidade de escrita.
+ */
+enabled: boolean, 
+/**
+ * Liberado sobre o snapshot atual; `None` sem snapshot confirmado,
+ * com operação pendente ou com a conexão bloqueada.
+ */
+access: VataWriteAccess | null, pending: VataIntent | null, last: VataWriteResult | null, };
 export type VataIdentity = { verdict: VataIdentityVerdict, 
 /**
  * `0c45:5004`.
@@ -199,7 +236,7 @@ fingerprintMatches: boolean,
  * Caminho físico (`ID_PATH` do udev), só quando inequívoco.
  */
 port: string | null, };
-export type VataState = { id: DeviceId, generation: number, revision: number, identity: VataIdentity, read: VataReadState, };
+export type VataState = { id: DeviceId, generation: number, revision: number, identity: VataIdentity, read: VataReadState, write: VataWriteState, };
 export const VATA_LEVEL_MAX = 25 as const;
 export const VATA_PALETTE_POSITIONS = 4 as const;
 export const VATA_EFFECTS: ReadonlyArray<EffectModel> = [

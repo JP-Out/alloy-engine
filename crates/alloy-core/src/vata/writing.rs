@@ -121,6 +121,20 @@ pub enum Refusal {
     Environment,
     /// Invocação fora da gramática do auxiliar.
     Usage,
+    /// Religar sem um brilho positivo confirmado e liberado como referência.
+    NoRestore,
+    /// Aplicativo: a segurança física compartilhada não está pronta.
+    SafetyUnavailable,
+    /// Aplicativo: outra instância do Alloy Engine detém a unidade.
+    InUse,
+    /// Aplicativo: a conexão está bloqueada por uma escrita não confirmada.
+    Quarantined,
+    /// Aplicativo: o registro durável da intenção não pôde ser gravado.
+    Record,
+    /// Aplicativo: o auxiliar não está instalado com as permissões esperadas.
+    HelperUnavailable,
+    /// Aplicativo: outra intenção ainda está pendente.
+    Pending,
 }
 
 /// Anomalia depois que algo foi enviado. O resultado é desconhecido: a

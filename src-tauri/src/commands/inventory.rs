@@ -107,6 +107,19 @@ pub fn refresh_vata(
     inventory.refresh_vata(id, generation)
 }
 
+/// One finished Lighting gesture. Validated by the backend against the
+/// confirmed snapshot and by the writer (and the helper) against a fresh read.
+#[tauri::command]
+pub fn apply_vata(
+    inventory: State<'_, Inventory>,
+    id: DeviceId,
+    generation: u32,
+    revision: u32,
+    intent: alloy_core::vata::control::Intent,
+) -> Option<alloy_core::vata::reading::VataState> {
+    inventory.apply_vata(id, generation, revision, intent)
+}
+
 #[tauri::command]
 pub fn set_astro_activity(
     inventory: State<'_, Inventory>,

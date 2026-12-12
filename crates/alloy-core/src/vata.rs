@@ -12,6 +12,7 @@
 //! Identificar um campo no configurador **não** o torna uma capacidade física
 //! validada. Um modo sem ensaio nunca passa de `NotValidated`.
 
+pub mod control;
 pub mod fixture;
 pub mod identity;
 pub mod link;

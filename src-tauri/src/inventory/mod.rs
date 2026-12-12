@@ -198,11 +198,12 @@ impl Inventory {
             safety: safety.clone(),
             physical_busy: Vec::new(),
             astro_usb: Vec::new(),
-            vata: vata::VataBoard::new(if mode.is_none() {
-                crate::capabilities::process().vata_read
+            vata: if mode.is_none() {
+                let grants = crate::capabilities::process();
+                vata::VataBoard::new(grants.vata_read).with_writes(grants.vata_write)
             } else {
-                vata::ReadMode::Disabled
-            }),
+                vata::VataBoard::new(vata::ReadMode::Disabled)
+            },
             vata_listener: None,
         }));
         #[cfg(target_os = "linux")]
@@ -548,6 +549,55 @@ impl Inventory {
         snapshot
     }
 
+    /// One intent of a finished gesture in Lighting. Validated here against
+    /// the confirmed snapshot it was based on and again by the writer against
+    /// a fresh reading. Never retried, never replayed on a reconnection.
+    pub fn apply_vata(
+        &self,
+        id: DeviceId,
+        generation: u32,
+        revision: u32,
+        intent: alloy_core::vata::control::Intent,
+    ) -> Option<alloy_core::vata::reading::VataState> {
+        let mut state = self.state.lock().unwrap();
+        let job = match state.vata.prepare(&id, generation, revision, intent) {
+            Ok(job) => job,
+            Err(reason) => {
+                state.vata.refuse(&id, generation, intent, reason);
+                state.vata_notify();
+                return state.vata.state(&id, generation);
+            }
+        };
+        state.vata_notify();
+        drop(state);
+        #[cfg(target_os = "linux")]
+        let job = match self.worker.lock().unwrap().as_ref() {
+            Some(worker) => match worker.apply_vata(job) {
+                Ok(replaced) => {
+                    debug_assert!(replaced.is_none(), "uma intenção pendente por unidade");
+                    let state = self.state.lock().unwrap();
+                    return state.vata.state(&id, generation);
+                }
+                Err(job) => *job,
+            },
+            None => job,
+        };
+        let mut state = self.state.lock().unwrap();
+        let key = job.key.clone();
+        let _ = state.vata_applied(
+            &key,
+            vata::Applied {
+                result: alloy_core::vata::control::WriteResult::Refused {
+                    intent: job.intent,
+                    reason: alloy_core::vata::writing::Refusal::Unavailable,
+                },
+                after: None,
+                quarantined: false,
+            },
+        );
+        state.vata.state(&id, generation)
+    }
+
     fn submit_vata(&self, key: vata::ReadKey) {
         #[cfg(target_os = "linux")]
         if let Some(worker) = self.worker.lock().unwrap().as_ref()
@@ -870,6 +920,20 @@ impl Published {
         if self.vata.complete(key, outcome) {
             self.vata_notify();
         }
+    }
+
+    /// Publishes a writer outcome; returns the reading to queue when the
+    /// keyboard changed outside the Alloy.
+    pub fn vata_applied(
+        &mut self,
+        key: &vata::ReadKey,
+        applied: vata::Applied,
+    ) -> Option<vata::ReadKey> {
+        let (changed, reread) = self.vata.applied(key, applied);
+        if changed {
+            self.vata_notify();
+        }
+        reread
     }
 
     fn vata_notify(&mut self) {

@@ -65,6 +65,7 @@ fn main() {
         "watch_vata",
         "unwatch_vata",
         "refresh_vata",
+        "apply_vata",
         "set_astro_activity",
         "start_astro_meter",
         "stop_astro_meter",
