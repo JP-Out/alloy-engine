@@ -161,7 +161,7 @@ pub(super) fn read(path: &Path, usb: &Path) -> Outcome {
     if !installed(path) {
         return Outcome::Refused(Refusal::HelperUnavailable);
     }
-    match run(path, &["vata".into(), "read".into()], HELPER_TIMEOUT).map(|r| r.body) {
+    match run(path, &wire::read_arguments(), HELPER_TIMEOUT).map(|r| r.body) {
         Some(Body::Read { unit, raw, .. }) => match raw.decode() {
             Some(raw) if same_unit(&unit, usb) => Outcome::Fetched { raw, unit },
             Some(_) => Outcome::Read(Err(ReadFailure::Stale)),
@@ -460,7 +460,7 @@ mod tests {
     /// O auxiliar simulado pelo transporte falso: mesma resposta do binário.
     fn simulated(device: &mut BenchDevice, arguments: &[String]) -> Option<Response> {
         let state = arguments[arguments.iter().position(|a| a == "--state")? + 1].clone();
-        let change = match (arguments[6].as_str(), arguments[7].as_str()) {
+        let change = match (arguments[8].as_str(), arguments[9].as_str()) {
             ("brightness", value) => Change::Brightness {
                 value: value.parse().ok()?,
             },
@@ -527,8 +527,11 @@ mod tests {
         assert!(!applied.quarantined);
         assert_eq!(applied.after.as_ref().unwrap().0.records[0][1], 4);
         let arguments = seen.into_inner();
-        assert_eq!(&arguments[..3], ["vata", "apply", "--unit"]);
-        assert_eq!(&arguments[6..], ["brightness", "4"]);
+        assert_eq!(
+            &arguments[..5],
+            ["vata", "--protocol", "2", "apply", "--unit"]
+        );
+        assert_eq!(&arguments[8..], ["brightness", "4"]);
         assert_eq!(states(&records(&safety)), ["confirmed", "pending"]);
         // O bloqueio foi removido: a unidade pode ser operada de novo.
         assert!(safety.acquire(USB).is_ok());
@@ -712,7 +715,7 @@ mod tests {
             path
         };
         assert!(std::env::var_os("HOME").is_some());
-        let refused = r#"{"version":1,"result":"refused","reason":"no_session"}"#;
+        let refused = r#"{"version":2,"result":"refused","reason":"no_session"}"#;
         // Ambiente vazio: só responde se nenhuma variável chegou ao processo.
         let clean = script(
             "clean",

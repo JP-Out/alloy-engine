@@ -1,0 +1,44 @@
+# Alloy Engine — permissões do auxiliar setgid do Redragon VATA PRO (Etapa 07.6).
+#
+# O pacote entrega /usr/lib/alloy-engine/alloy-hid-helper como root:root 0755,
+# sem privilégio: o GID do grupo alloy-hid é do sistema de destino. Aqui o grupo
+# é criado pelo sysusers do próprio pacote (o hook do pacman só rodaria depois
+# desta etapa) e o auxiliar recebe root:alloy-hid 2755. Em qualquer falha o
+# auxiliar fica sem setgid, e o aplicativo recusa o VATA (falha fechada).
+#
+# Nada aqui adiciona usuários ao grupo, altera nós já criados ou executa
+# `udevadm trigger`. /run/alloy-hid (trava, limites e bloqueios do auxiliar) vem
+# do tmpfiles e nunca é apagado pelo pacote: quarentenas sobrevivem a
+# atualizações, retornos e remoções até a reconexão do teclado ou o boot.
+
+_alloy_hid_helper() {
+  local helper=/usr/lib/alloy-engine/alloy-hid-helper members
+  if ! systemd-sysusers alloy-hid.conf; then
+    echo ">>> alloy-engine: grupo alloy-hid não criado; o VATA PRO fica indisponível."
+    return 0
+  fi
+  # chgrp antes de chmod: trocar o grupo limpa o bit setgid.
+  if ! { chgrp alloy-hid "$helper" && chmod 2755 "$helper"; }; then
+    chmod 0755 "$helper" 2>/dev/null
+    echo ">>> alloy-engine: auxiliar sem setgid; o VATA PRO fica indisponível."
+    return 0
+  fi
+  members=$(getent group alloy-hid | cut -d: -f4)
+  if [ -n "$members" ]; then
+    echo ">>> alloy-engine: ATENÇÃO, o grupo alloy-hid tem membros ($members)."
+    echo ">>> Ele lê a digitação do VATA PRO e deve ficar vazio."
+  fi
+}
+
+post_install() {
+  _alloy_hid_helper
+  echo ">>> alloy-engine: reconecte o ASTRO A50 e o VATA PRO uma vez para as regras udev valerem."
+}
+
+post_upgrade() {
+  _alloy_hid_helper
+  # A regra do VATA PRO é nova na 0.2.0.
+  if [ "$(vercmp "$2" 0.2.0)" -lt 0 ]; then
+    echo ">>> alloy-engine: reconecte o VATA PRO uma vez para a regra udev valer."
+  fi
+}

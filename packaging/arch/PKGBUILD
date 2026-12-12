@@ -4,11 +4,16 @@
 # `git archive` de um commit ou tag, gerado por `make-source.sh`, que também
 # preenche os sha256sums abaixo na cópia usada na compilação. A receita não usa
 # URL autenticada nem credenciais (RELEASE_POLICY, D4).
+#
+# O auxiliar setgid alloy-hid-helper (Redragon VATA PRO, Etapa 07.6) entra no
+# pacote como root:root 0755, sem privilégio. O GID do grupo alloy-hid só
+# existe no sistema de destino (sysusers): o `alloy-engine.install` cria o
+# grupo e aplica root:alloy-hid 2755 após cada instalação ou atualização.
 
 pkgname=alloy-engine
-pkgver=0.1.0
+pkgver=0.2.0
 pkgrel=1
-pkgdesc='Gerenciador de periféricos gamer (ASTRO A50) para Linux, canal Stable'
+pkgdesc='Gerenciador de periféricos gamer (ASTRO A50 e Redragon VATA PRO) para Linux, canal Stable'
 arch=(x86_64)
 url='https://github.com/JP-Out/alloy-engine'
 license=(LicenseRef-AlloyEngine-personal)
@@ -20,6 +25,7 @@ depends=(
 )
 makedepends=(clang git nodejs npm pkgconf rustup)
 options=(!debug !lto)
+install=alloy-engine.install
 source=("$pkgname-$pkgver-src.tar.gz"
         "$pkgname-$pkgver.commit")
 sha256sums=('SKIP'
@@ -60,6 +66,7 @@ build() {
   export RUSTFLAGS="--remap-path-prefix=$srcdir=/build --remap-path-prefix=$RUSTUP_HOME=/rustup --remap-path-prefix=$CARGO_HOME=/cargo"
   export CARGO_NET_OFFLINE=true
   npm run build:stable -- -- --locked
+  cargo build --release --locked -p alloy-hid-helper
 }
 
 package() {
@@ -75,9 +82,19 @@ package() {
       "$pkgdir/usr/share/icons/hicolor/${dir##*/}/apps/"
   done
 
-  install -Dm644 README.md CHANGELOG.md APP_SETTINGS.md ASTRO_A50.md \
+  install -Dm644 README.md CHANGELOG.md APP_SETTINGS.md ASTRO_A50.md REDRAGON_VATA_PRO.md \
     -t "$pkgdir/usr/share/doc/$pkgname/"
   install -Dm644 packaging/arch/70-alloy-engine.rules \
+    -t "$pkgdir/usr/lib/udev/rules.d/"
+
+  # Auxiliar do VATA PRO: sem setgid no arquivo do pacote (ver o cabeçalho).
+  install -Dm755 "$srcdir/target/release/alloy-hid-helper" \
+    "$pkgdir/usr/lib/alloy-engine/alloy-hid-helper"
+  install -Dm644 packaging/vata-helper/alloy-hid.sysusers \
+    "$pkgdir/usr/lib/sysusers.d/alloy-hid.conf"
+  install -Dm644 packaging/vata-helper/alloy-hid.tmpfiles \
+    "$pkgdir/usr/lib/tmpfiles.d/alloy-hid.conf"
+  install -Dm644 packaging/vata-helper/71-alloy-engine-vata.rules \
     -t "$pkgdir/usr/lib/udev/rules.d/"
   install -Dm644 packaging/arch/NOTICE -t "$pkgdir/usr/share/licenses/$pkgname/"
 }

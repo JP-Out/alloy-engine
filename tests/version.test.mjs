@@ -5,7 +5,7 @@ import { buildVersionText } from "../src/lib/build-info.ts";
 
 const manifests = (version = "0.1.0", overrides = {}) => ({
   "Cargo.toml": `[workspace]\nmembers = []\n\n[workspace.package]\nversion = "${version}"\nedition = "2024"\n\n[workspace.dependencies]\nserde = "1"\n`,
-  "Cargo.lock": `[[package]]\nname = "alloy-core"\nversion = "${version}"\n\n[[package]]\nname = "alloy-engine"\nversion = "${version}"\n`,
+  "Cargo.lock": `[[package]]\nname = "alloy-core"\nversion = "${version}"\n\n[[package]]\nname = "alloy-engine"\nversion = "${version}"\n\n[[package]]\nname = "alloy-hid-helper"\nversion = "${version}"\n`,
   "package.json": JSON.stringify({ version }),
   "package-lock.json": JSON.stringify({
     version,

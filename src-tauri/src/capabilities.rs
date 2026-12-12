@@ -33,6 +33,11 @@ pub enum Capability {
     EqVolatileWrite,
     /// `SAVE_VALUES`: persistent save of the active configuration.
     EqPersistentSave,
+    /// VATA PRO lighting reading (`03` and `05`), only through the setgid
+    /// helper installed by the package (07.4, 07.5).
+    VataLightingRead,
+    /// VATA PRO lighting writes released in 07.5, only through the helper.
+    VataLightingWrite,
 }
 
 /// Firmware combinations under which an operation was verified.
@@ -43,6 +48,10 @@ pub enum FirmwareScope {
     /// Only base `40372.43` with headset `39964.43`, read on the same USB/HID
     /// instance. The release never widens it.
     Validated,
+    /// Redragon VATA PRO revision `0105`, verified by the identity verdict of
+    /// the core in the application and again in the helper, and matched by
+    /// the udev rule. No other revision reaches the helper.
+    VataRevision0105,
 }
 
 /// One capability released for product use, with its provenance.
@@ -59,6 +68,7 @@ pub struct Release {
 }
 
 const A50: &[DeviceModel] = &[DeviceModel::AstroA50Gen4PcXbox];
+const VATA: &[DeviceModel] = &[DeviceModel::RedragonVataProAbnt2];
 
 /// Capabilities of the Stable release. Anything absent stays unavailable.
 /// The PipeWire balance remains Experimental (Gate E) and is not released:
@@ -113,6 +123,20 @@ pub const STABLE_PROFILE: &[Release] = &[
         requires: &[Capability::EqVolatileWrite],
         evidence: "Gates 6A a 6C e 7 (SAVE_VALUES com dois ciclos de energia)",
     },
+    Release {
+        capability: Capability::VataLightingRead,
+        models: VATA,
+        firmware: FirmwareScope::VataRevision0105,
+        requires: &[],
+        evidence: "Leitura real da 07.4 e gates 1 a 6 da 07.5 pelo auxiliar setgid",
+    },
+    Release {
+        capability: Capability::VataLightingWrite,
+        models: VATA,
+        firmware: FirmwareScope::VataRevision0105,
+        requires: &[Capability::VataLightingRead],
+        evidence: "Gates 1 a 6 da 07.5 e bancada da velocidade 0-5 do Spectrum",
+    },
 ];
 
 /// Origin of a capability that has modes.
@@ -151,11 +175,11 @@ pub struct Grants {
     /// Device simulation (`ALLOY_SIMULATION_SCENARIO`, `ALLOY_ASTRO_DEMO`,
     /// simulated EQ memory). Development only (D3).
     pub simulation: bool,
-    /// Reading of the VATA PRO lighting (07.4). Never released in Stable: the
-    /// access mechanism of interface 01 still awaits approval.
+    /// Reading of the VATA PRO lighting (07.4). Stable (07.6): only through
+    /// the setgid helper of the package, never the direct node access.
     pub vata_read: crate::inventory::vata::ReadMode,
     /// Lighting writes of the VATA PRO (07.5), only through the setgid helper
-    /// or the labelled bench fixture. Never released in Stable.
+    /// or, in Development, the labelled bench fixture.
     pub vata_write: bool,
     /// Development variables that this Stable process ignored, by name only.
     pub ignored: Vec<&'static str>,
@@ -177,12 +201,13 @@ pub const DEVELOPMENT_VARIABLES: &[&str] = &[
     "ALLOY_VATA_WRITE",
 ];
 
-/// Released in Stable for the catalog model of the ASTRO A50 Gen 4, the only
-/// model of this release; other peripherals declare their own entries.
+/// Released in Stable for the catalog models of its entry. Each capability
+/// belongs to the protocol of one model: the ASTRO A50 Gen 4 or the VATA PRO.
 fn released(capability: Capability) -> bool {
-    let Some(entry) = STABLE_PROFILE.iter().find(|entry| {
-        entry.capability == capability && entry.models.contains(&DeviceModel::AstroA50Gen4PcXbox)
-    }) else {
+    let Some(entry) = STABLE_PROFILE
+        .iter()
+        .find(|entry| entry.capability == capability && !entry.models.is_empty())
+    else {
         return false;
     };
     entry.requires.iter().all(|&required| released(required))
@@ -229,8 +254,12 @@ impl Grants {
                 .iter()
                 .any(|entry| entry.firmware == FirmwareScope::Validated),
             simulation: false,
-            vata_read: crate::inventory::vata::ReadMode::Disabled,
-            vata_write: false,
+            vata_read: if released(Capability::VataLightingRead) {
+                crate::inventory::vata::ReadMode::Helper
+            } else {
+                crate::inventory::vata::ReadMode::Disabled
+            },
+            vata_write: released(Capability::VataLightingWrite),
             ignored: DEVELOPMENT_VARIABLES
                 .iter()
                 .copied()
@@ -409,6 +438,10 @@ mod tests {
         assert_eq!(grants.meter, Grant::Profile);
         assert!(grants.validated_firmware_writes);
         assert!(!grants.simulation && grants.ignored.is_empty());
+        // VATA PRO (07.6): only the helper of the package, never direct access
+        // or the bench fixture.
+        assert_eq!(grants.vata_read, crate::inventory::vata::ReadMode::Helper);
+        assert!(grants.vata_write);
     }
 
     #[test]
@@ -432,15 +465,22 @@ mod tests {
     }
 
     #[test]
-    fn vata_reading_is_a_development_opt_in_only() {
+    fn vata_modes_are_development_opt_ins_and_stable_uses_the_helper() {
         use crate::inventory::vata::ReadMode;
-        let stable = Grants::resolve(
-            ReleaseChannel::Stable,
-            env(&[("ALLOY_VATA_READ", "read-only")]),
-        );
-        assert_eq!(stable.vata_read, ReadMode::Disabled);
-        assert_eq!(stable.ignored, ["ALLOY_VATA_READ"]);
-        assert!(!stable.vata_write);
+        for (value, write) in [
+            ("read-only", "enabled"),
+            ("bench-fixture", "enabled"),
+            ("", ""),
+        ] {
+            let stable = Grants::resolve(ReleaseChannel::Stable, move |name| match name {
+                "ALLOY_VATA_READ" => Some(value.to_owned()),
+                "ALLOY_VATA_WRITE" => Some(write.to_owned()),
+                _ => None,
+            });
+            assert_eq!(stable.vata_read, ReadMode::Helper, "{value}");
+            assert!(stable.vata_write);
+            assert_eq!(stable.ignored, ["ALLOY_VATA_READ", "ALLOY_VATA_WRITE"]);
+        }
         let dev = |value: &'static str| {
             Grants::resolve(ReleaseChannel::Development, move |name| {
                 (name == "ALLOY_VATA_READ").then(|| value.to_owned())
@@ -499,7 +539,15 @@ mod tests {
     #[test]
     fn the_profile_is_closed_under_its_dependencies() {
         for entry in STABLE_PROFILE {
-            assert_eq!(entry.models, A50);
+            assert!(entry.models == A50 || entry.models == VATA);
+            // The VATA PRO entries only cover its own revision, and the A50
+            // entries never use it.
+            assert_eq!(
+                entry.models == VATA,
+                entry.firmware == FirmwareScope::VataRevision0105,
+                "{:?}",
+                entry.capability
+            );
             assert!(!entry.evidence.is_empty());
             for required in entry.requires {
                 assert!(
@@ -595,12 +643,15 @@ mod tests {
         assert!(!grants("read-only", "enabled"));
         assert!(!grants("helper", "1"));
         assert!(!grants("", "enabled"));
-        let stable = Grants::resolve(ReleaseChannel::Stable, |name| match name {
-            "ALLOY_VATA_READ" => Some("helper".into()),
-            "ALLOY_VATA_WRITE" => Some("enabled".into()),
-            _ => None,
-        });
-        assert!(!stable.vata_write);
-        assert_eq!(stable.vata_read, crate::inventory::vata::ReadMode::Disabled);
+        // Stable (07.6): the profile, never the variables, and only the helper.
+        for (read, write) in [("read-only", ""), ("bench-fixture", "no")] {
+            let stable = Grants::resolve(ReleaseChannel::Stable, move |name| match name {
+                "ALLOY_VATA_READ" => Some(read.into()),
+                "ALLOY_VATA_WRITE" => Some(write.into()),
+                _ => None,
+            });
+            assert!(stable.vata_write);
+            assert_eq!(stable.vata_read, crate::inventory::vata::ReadMode::Helper);
+        }
     }
 }

@@ -19,7 +19,7 @@ export function declaredVersions(read, exists) {
     section?.match(/^version\s*=\s*"([^"]*)"/m)?.[1],
   ]);
   const lock = read("Cargo.lock");
-  for (const crate of ["alloy-core", "alloy-engine"]) {
+  for (const crate of ["alloy-core", "alloy-engine", "alloy-hid-helper"]) {
     const pattern = new RegExp(`name = "${crate}"\\nversion = "([^"]*)"`);
     found.push([`Cargo.lock ${crate}`, lock.match(pattern)?.[1]]);
   }
