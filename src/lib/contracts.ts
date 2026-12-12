@@ -145,6 +145,61 @@ export type KeyboardGeometry = { id: string, revision: number, layout: KeyboardL
  * Largura e altura da união das teclas.
  */
 width: number, height: number, paddingX: number, paddingY: number, keys: Array<KeyGeometry>, };
+export type VataIdentityVerdict = "compatible" | "inconclusive" | "incompatible_revision" | "incompatible_interface" | "incompatible_descriptor" | "disconnected" | "access_unavailable" | "ambiguous";
+export type VataReadFailure = "timeout" | "disconnected" | "permission_denied" | "invalid_response" | "device_status" | "unknown_slot" | "stale" | "busy" | "io";
+export type VataEffectReading = { "kind": "known", id: number, } | { "kind": "unknown", id: number, };
+export type VataLevelReading = { "kind": "level", value: number, } | { "kind": "out_of_domain", raw: number, };
+export type VataDirectionChoice = "first" | "second";
+export type VataDirectionReading = { raw: number, 
+/**
+ * `None` quando o bruto não corresponde a nenhum segmento.
+ */
+choice: VataDirectionChoice | null, physicalConfirmed: boolean, };
+export type VataColorReading = { r: number, g: number, b: number, 
+/**
+ * Flag de cor variável em `+4`, preservada como lida.
+ */
+flag: number, };
+export type VataLitState = "on" | "off" | "unknown";
+export type VataField<T> = { value: T, read: ReadConfirmation, };
+export type VataLightingReading = { activeSlot: number, effect: VataEffectReading, brightness: VataField<VataLevelReading>, speed: VataField<VataLevelReading> | null, direction: VataField<VataDirectionReading> | null, 
+/**
+ * Presente só quando o efeito oferece cor e a leitura foi confirmada.
+ */
+color: VataField<VataColorReading> | null, lit: VataLitState, 
+/**
+ * Bytes brutos (hex): bloco `03` e os três registros, para diagnóstico.
+ */
+rawInfo: string, rawRecords: Array<string>, };
+export type VataReadingOrigin = "device" | "bench_fixture";
+export type VataLightingSnapshot = { hidGeneration: number, revision: number, origin: VataReadingOrigin, reading: VataLightingReading, };
+export type VataReadState = { "kind": "disabled" } | { "kind": "blocked" } | { "kind": "safety_unavailable" } | { "kind": "idle" } | { "kind": "in_use", channel: ReleaseChannel | null, } | { "kind": "reading" } | { "kind": "confirmed", snapshot: VataLightingSnapshot, } | { "kind": "failed", reason: VataReadFailure, };
+export type VataIdentity = { verdict: VataIdentityVerdict, 
+/**
+ * `0c45:5004`.
+ */
+usbId: string, 
+/**
+ * `1.05`, de `bcdDevice`, quando lido.
+ */
+revision: string | null, 
+/**
+ * Interface do nó de controle, quando encontrada.
+ */
+interface: number | null, 
+/**
+ * `ff1c:0092`, quando presente no descritor observado.
+ */
+collection: string | null, 
+/**
+ * O SHA-256 do descritor da interface 01 confere com o documentado.
+ */
+fingerprintMatches: boolean, 
+/**
+ * Caminho físico (`ID_PATH` do udev), só quando inequívoco.
+ */
+port: string | null, };
+export type VataState = { id: DeviceId, generation: number, revision: number, identity: VataIdentity, read: VataReadState, };
 export const VATA_LEVEL_MAX = 25 as const;
 export const VATA_PALETTE_POSITIONS = 4 as const;
 export const VATA_EFFECTS: ReadonlyArray<EffectModel> = [

@@ -12,6 +12,10 @@
 //! Identificar um campo no configurador **não** o torna uma capacidade física
 //! validada. Um modo sem ensaio nunca passa de `NotValidated`.
 
+pub mod identity;
+pub mod protocol;
+pub mod reading;
+
 use serde::Serialize;
 use ts_rs::TS;
 

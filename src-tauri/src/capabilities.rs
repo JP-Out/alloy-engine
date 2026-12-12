@@ -151,6 +151,9 @@ pub struct Grants {
     /// Device simulation (`ALLOY_SIMULATION_SCENARIO`, `ALLOY_ASTRO_DEMO`,
     /// simulated EQ memory). Development only (D3).
     pub simulation: bool,
+    /// Reading of the VATA PRO lighting (07.4). Never released in Stable: the
+    /// access mechanism of interface 01 still awaits approval.
+    pub vata_read: crate::inventory::vata::ReadMode,
     /// Development variables that this Stable process ignored, by name only.
     pub ignored: Vec<&'static str>,
 }
@@ -167,6 +170,7 @@ pub const DEVELOPMENT_VARIABLES: &[&str] = &[
     "ALLOY_ASTRO_EQ_SAVE",
     "ALLOY_ASTRO_DEMO",
     "ALLOY_SIMULATION_SCENARIO",
+    "ALLOY_VATA_READ",
 ];
 
 /// Released in Stable for the catalog model of the ASTRO A50 Gen 4, the only
@@ -211,6 +215,7 @@ impl Grants {
                 .iter()
                 .any(|entry| entry.firmware == FirmwareScope::Validated),
             simulation: false,
+            vata_read: crate::inventory::vata::ReadMode::Disabled,
             ignored: DEVELOPMENT_VARIABLES
                 .iter()
                 .copied()
@@ -241,6 +246,11 @@ impl Grants {
             eq_save: eq_write && is("ALLOY_ASTRO_EQ_SAVE", "enabled"),
             validated_firmware_writes: false,
             simulation: true,
+            vata_read: match env("ALLOY_VATA_READ").as_deref() {
+                Some("read-only") => crate::inventory::vata::ReadMode::Device,
+                Some("bench-fixture") => crate::inventory::vata::ReadMode::BenchFixture,
+                _ => crate::inventory::vata::ReadMode::Disabled,
+            },
             ignored: Vec::new(),
         }
     }
@@ -368,6 +378,7 @@ mod tests {
         ("ALLOY_ASTRO_EQ_SAVE", "enabled"),
         ("ALLOY_ASTRO_DEMO", "diverged"),
         ("ALLOY_SIMULATION_SCENARIO", "\"populated\""),
+        ("ALLOY_VATA_READ", "read-only"),
     ];
 
     #[test]
@@ -399,6 +410,32 @@ mod tests {
             ]),
         );
         assert_eq!(off.hid_read, clean.hid_read);
+    }
+
+    #[test]
+    fn vata_reading_is_a_development_opt_in_only() {
+        use crate::inventory::vata::ReadMode;
+        let stable = Grants::resolve(
+            ReleaseChannel::Stable,
+            env(&[("ALLOY_VATA_READ", "read-only")]),
+        );
+        assert_eq!(stable.vata_read, ReadMode::Disabled);
+        assert_eq!(stable.ignored, ["ALLOY_VATA_READ"]);
+        let dev = |value: &'static str| {
+            Grants::resolve(ReleaseChannel::Development, move |name| {
+                (name == "ALLOY_VATA_READ").then(|| value.to_owned())
+            })
+            .vata_read
+        };
+        assert_eq!(dev("read-only"), ReadMode::Device);
+        assert_eq!(dev("bench-fixture"), ReadMode::BenchFixture);
+        for other in ["", "enabled", "write", "READ-ONLY"] {
+            assert_eq!(dev(other), ReadMode::Disabled, "{other}");
+        }
+        assert_eq!(
+            Grants::resolve(ReleaseChannel::Development, |_| None).vata_read,
+            ReadMode::Disabled
+        );
     }
 
     #[test]

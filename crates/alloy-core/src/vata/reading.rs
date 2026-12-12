@@ -1,0 +1,597 @@
+//! Leitura semântica da iluminação do VATA PRO (Etapa 07.4).
+//!
+//! A sequência é fixa: `03` para o slot ativo e `05` para os três registros
+//! de 42 bytes. Só os oito primeiros bytes do registro têm semântica
+//! identificada (efeito, brilho, velocidade, direção, flag de cor e RGB); o
+//! restante e o bloco `03` inteiro são preservados em bruto e nunca
+//! interpretados. Um campo só é apresentado quando o efeito o oferece, e a cor
+//! só quando a leitura foi confirmada para o efeito (`fields_for`).
+
+use serde::Serialize;
+use ts_rs::TS;
+
+use super::{
+    DIRECTION_FIRST, DIRECTION_SECOND, FieldKind, LEVEL_MAX, ModeFields, ReadConfirmation,
+    WriteValidation, fields_for,
+    protocol::{self, Query, RECORD_LENGTH, ResponseError, SLOT_BYTE, Slot},
+};
+use crate::{DeviceId, safety::ReleaseChannel};
+
+/// Falha de transporte, como a plataforma a observa.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TransportError {
+    /// Nenhuma resposta com o report `04` dentro do prazo.
+    Timeout,
+    /// O nó sumiu (`ENODEV`) ou a unidade foi reenumerada.
+    Disconnected,
+    PermissionDenied,
+    Io,
+}
+
+/// Canal de relatórios de uma unidade já identificada. A implementação envia o
+/// pedido e devolve o primeiro relatório de entrada com report ID `04`,
+/// descartando sem registrar qualquer outro (inclusive teclas digitadas).
+pub trait ReportTransport {
+    fn exchange(
+        &mut self,
+        request: &[u8; protocol::REPORT_SIZE],
+    ) -> Result<Vec<u8>, TransportError>;
+}
+
+/// Por que uma leitura não produziu snapshot confirmado.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(rename = "VataReadFailure")]
+pub enum ReadFailure {
+    Timeout,
+    Disconnected,
+    PermissionDenied,
+    /// Resposta truncada, com report, eco ou estrutura inesperados.
+    InvalidResponse,
+    /// Status de falha do firmware.
+    DeviceStatus,
+    /// O bloco `03` indicou um slot fora de `0..3`.
+    UnknownSlot,
+    /// A identidade ou a geração mudou durante a leitura.
+    Stale,
+    /// Outro processo detém o `flock` cooperativo do nó.
+    Busy,
+    Io,
+}
+
+impl From<TransportError> for ReadFailure {
+    fn from(error: TransportError) -> Self {
+        match error {
+            TransportError::Timeout => Self::Timeout,
+            TransportError::Disconnected => Self::Disconnected,
+            TransportError::PermissionDenied => Self::PermissionDenied,
+            TransportError::Io => Self::Io,
+        }
+    }
+}
+
+impl From<ResponseError> for ReadFailure {
+    fn from(error: ResponseError) -> Self {
+        match error {
+            ResponseError::Status(_) => Self::DeviceStatus,
+            _ => Self::InvalidResponse,
+        }
+    }
+}
+
+/// Bytes lidos, antes de qualquer interpretação.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RawLighting {
+    pub info: Vec<u8>,
+    pub active_slot: Slot,
+    pub records: [Vec<u8>; 3],
+}
+
+fn query<T: ReportTransport + ?Sized>(
+    transport: &mut T,
+    query: Query,
+) -> Result<Vec<u8>, ReadFailure> {
+    let response = transport.exchange(&query.encode())?;
+    Ok(protocol::decode(query, &response)?)
+}
+
+/// `03` e os três `05`, em ordem, sem repetição automática. Qualquer falha
+/// encerra a leitura: nenhum dado parcial é apresentado como confirmado.
+pub fn read_raw<T: ReportTransport + ?Sized>(
+    transport: &mut T,
+) -> Result<RawLighting, ReadFailure> {
+    let info = query(transport, Query::Info)?;
+    let active_slot = Slot::new(info[SLOT_BYTE]).ok_or(ReadFailure::UnknownSlot)?;
+    let mut records: [Vec<u8>; 3] = Default::default();
+    for slot in Slot::all() {
+        records[usize::from(slot.index())] = query(transport, Query::Lighting(slot))?;
+    }
+    Ok(RawLighting {
+        info,
+        active_slot,
+        records,
+    })
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+#[ts(rename = "VataEffectReading")]
+pub enum EffectReading {
+    Known {
+        id: u8,
+    },
+    /// Código fora do catálogo (inclusive o 19), preservado e legível.
+    Unknown {
+        id: u8,
+    },
+}
+
+/// Nível bruto do configurador (`0–25`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+#[ts(rename = "VataLevelReading")]
+pub enum LevelReading {
+    Level {
+        value: u8,
+    },
+    /// Fora do domínio documentado: mostrado como bruto, nunca recortado.
+    OutOfDomain {
+        raw: u8,
+    },
+}
+
+impl LevelReading {
+    fn of(raw: u8) -> Self {
+        if raw <= LEVEL_MAX {
+            Self::Level { value: raw }
+        } else {
+            Self::OutOfDomain { raw }
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(rename = "VataDirectionChoice")]
+pub enum DirectionChoice {
+    First,
+    Second,
+}
+
+/// Direção lida. O par `0xff`/`0x00` corresponde aos rótulos do configurador;
+/// o sentido físico de cada opção ainda não foi confirmado.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(rename = "VataDirectionReading")]
+pub struct DirectionReading {
+    pub raw: u8,
+    /// `None` quando o bruto não corresponde a nenhum segmento.
+    pub choice: Option<DirectionChoice>,
+    pub physical_confirmed: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(rename = "VataColorReading")]
+pub struct ColorReading {
+    pub r: u8,
+    pub g: u8,
+    pub b: u8,
+    /// Flag de cor variável em `+4`, preservada como lida.
+    pub flag: u8,
+}
+
+/// Estado aceso/apagado, só onde brilho zero foi validado como apagamento.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(rename = "VataLitState")]
+pub enum LitState {
+    On,
+    Off,
+    Unknown,
+}
+
+/// Campo com valor lido e a confirmação de leitura desse campo no efeito.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(rename = "VataField")]
+pub struct Field<T> {
+    pub value: T,
+    pub read: ReadConfirmation,
+}
+
+/// Interpretação do registro do slot ativo.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(rename = "VataLightingReading")]
+pub struct LightingReading {
+    pub active_slot: u8,
+    pub effect: EffectReading,
+    pub brightness: Field<LevelReading>,
+    pub speed: Option<Field<LevelReading>>,
+    pub direction: Option<Field<DirectionReading>>,
+    /// Presente só quando o efeito oferece cor e a leitura foi confirmada.
+    pub color: Option<Field<ColorReading>>,
+    pub lit: LitState,
+    /// Bytes brutos (hex): bloco `03` e os três registros, para diagnóstico.
+    pub raw_info: String,
+    pub raw_records: Vec<String>,
+}
+
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
+}
+
+/// Decodifica o slot ativo. Só os campos que o efeito oferece aparecem; um
+/// efeito desconhecido expõe apenas o brilho, que é comum a todos os registros.
+pub fn interpret(raw: &RawLighting) -> LightingReading {
+    let record = &raw.records[usize::from(raw.active_slot.index())];
+    debug_assert_eq!(record.len(), usize::from(RECORD_LENGTH));
+    let mode = record[0];
+    let known = match fields_for(mode) {
+        ModeFields::Known { effect } => Some(effect),
+        ModeFields::Unknown { .. } => None,
+    };
+    let field = |kind: FieldKind| {
+        known
+            .as_ref()
+            .and_then(|effect| effect.fields.iter().find(|field| field.kind == kind))
+            .copied()
+    };
+    let brightness = Field {
+        value: LevelReading::of(record[1]),
+        read: field(FieldKind::Brightness).map_or(ReadConfirmation::Unconfirmed, |f| f.read),
+    };
+    let speed = field(FieldKind::Speed).map(|support| Field {
+        value: LevelReading::of(record[2]),
+        read: support.read,
+    });
+    let direction = field(FieldKind::Direction).map(|support| Field {
+        value: DirectionReading {
+            raw: record[3],
+            choice: match record[3] {
+                DIRECTION_FIRST => Some(DirectionChoice::First),
+                DIRECTION_SECOND => Some(DirectionChoice::Second),
+                _ => None,
+            },
+            physical_confirmed: false,
+        },
+        read: support.read,
+    });
+    let color = field(FieldKind::Color)
+        .filter(|support| support.read == ReadConfirmation::Confirmed)
+        .map(|support| Field {
+            value: ColorReading {
+                r: record[5],
+                g: record[6],
+                b: record[7],
+                flag: record[4],
+            },
+            read: support.read,
+        });
+    // Brilho zero só equivale a apagado onde a escrita do brilho foi validada
+    // com observação visual (Spectrum). Fora disso, o estado é desconhecido.
+    let zero_validated = field(FieldKind::Brightness)
+        .is_some_and(|support| support.write == WriteValidation::Validated);
+    let lit = match (zero_validated, brightness.value) {
+        (true, LevelReading::Level { value: 0 }) => LitState::Off,
+        (true, LevelReading::Level { .. }) => LitState::On,
+        _ => LitState::Unknown,
+    };
+    LightingReading {
+        active_slot: raw.active_slot.index(),
+        effect: if known.is_some() {
+            EffectReading::Known { id: mode }
+        } else {
+            EffectReading::Unknown { id: mode }
+        },
+        brightness,
+        speed,
+        direction,
+        color,
+        lit,
+        raw_info: hex(&raw.info),
+        raw_records: raw.records.iter().map(|record| hex(record)).collect(),
+    }
+}
+
+/// Origem dos bytes de uma leitura.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(rename = "VataReadingOrigin")]
+pub enum ReadingOrigin {
+    /// Relatórios recebidos da unidade identificada.
+    Device,
+    /// Transporte falso com a evidência de bancada (canal Dev, explícito).
+    BenchFixture,
+}
+
+/// Snapshot confirmado: identidade da sessão, geração HID em que foi lido e
+/// revisão própria, que muda a cada leitura publicada.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(rename = "VataLightingSnapshot")]
+pub struct LightingSnapshot {
+    pub hid_generation: u32,
+    pub revision: u32,
+    pub origin: ReadingOrigin,
+    pub reading: LightingReading,
+}
+
+/// Estado da leitura física para a interface.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+#[ts(rename = "VataReadState")]
+pub enum ReadState {
+    /// Este processo não tem a capacidade de leitura do VATA (Stable, ou Dev
+    /// sem `ALLOY_VATA_READ`).
+    Disabled,
+    /// A identidade não permite o protocolo (veja `identity`).
+    Blocked,
+    /// A segurança física compartilhada ainda não está pronta ou falhou.
+    SafetyUnavailable,
+    /// Unidade apta, ainda não lida nesta geração.
+    Idle,
+    /// Outro processo do Alloy Engine detém a unidade.
+    InUse {
+        channel: Option<ReleaseChannel>,
+    },
+    Reading,
+    Confirmed {
+        snapshot: LightingSnapshot,
+    },
+    Failed {
+        reason: ReadFailure,
+    },
+}
+
+/// Metadados de identidade efetivamente observados.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct VataIdentity {
+    pub verdict: super::identity::IdentityVerdict,
+    /// `0c45:5004`.
+    pub usb_id: String,
+    /// `1.05`, de `bcdDevice`, quando lido.
+    pub revision: Option<String>,
+    /// Interface do nó de controle, quando encontrada.
+    pub interface: Option<u8>,
+    /// `ff1c:0092`, quando presente no descritor observado.
+    pub collection: Option<String>,
+    /// O SHA-256 do descritor da interface 01 confere com o documentado.
+    pub fingerprint_matches: bool,
+    /// Caminho físico (`ID_PATH` do udev), só quando inequívoco.
+    pub port: Option<String>,
+}
+
+/// Estado do VATA PRO numa geração de conexão.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct VataState {
+    pub id: DeviceId,
+    pub generation: u32,
+    pub revision: u32,
+    pub identity: VataIdentity,
+    pub read: ReadState,
+}
+
+#[cfg(test)]
+pub(crate) mod fixture {
+    //! Transporte falso com as respostas da evidência de bancada.
+    use super::*;
+    use std::collections::VecDeque;
+
+    pub(crate) enum Reply {
+        Ok(Vec<u8>),
+        Err(TransportError),
+    }
+
+    #[derive(Default)]
+    pub(crate) struct Fake {
+        pub replies: VecDeque<Reply>,
+        pub requests: Vec<[u8; protocol::REPORT_SIZE]>,
+    }
+
+    impl ReportTransport for Fake {
+        fn exchange(
+            &mut self,
+            request: &[u8; protocol::REPORT_SIZE],
+        ) -> Result<Vec<u8>, TransportError> {
+            self.requests.push(*request);
+            match self.replies.pop_front() {
+                Some(Reply::Ok(bytes)) => Ok(bytes),
+                Some(Reply::Err(error)) => Err(error),
+                None => Err(TransportError::Timeout),
+            }
+        }
+    }
+
+    pub(crate) fn answer(query: Query, payload: &[u8]) -> Vec<u8> {
+        let mut response = query.encode().to_vec();
+        response[8..8 + payload.len()].copy_from_slice(payload);
+        response
+    }
+
+    pub(crate) fn info(slot: u8) -> Vec<u8> {
+        let mut info = vec![0u8; usize::from(protocol::INFO_LENGTH)];
+        // Diferente da assinatura genérica `aa 55` de outra variante.
+        info[0] = 0x5a;
+        info[SLOT_BYTE] = slot;
+        info
+    }
+
+    pub(crate) fn record(header: [u8; 8]) -> Vec<u8> {
+        let mut record = vec![0u8; usize::from(RECORD_LENGTH)];
+        record[..8].copy_from_slice(&header);
+        record[41] = 0x7e;
+        record
+    }
+
+    /// Spectrum no slot 0 e os slots 1 e 2 do ensaio de 1º de dezembro.
+    pub(crate) fn bench(slot0: [u8; 8]) -> Fake {
+        let other = [0x01, 0x05, 0x03, 0x00, 0xff, 0xff, 0xff, 0xff];
+        Fake {
+            replies: [
+                answer(Query::Info, &info(0)),
+                answer(Query::Lighting(Slot::new(0).unwrap()), &record(slot0)),
+                answer(Query::Lighting(Slot::new(1).unwrap()), &record(other)),
+                answer(Query::Lighting(Slot::new(2).unwrap()), &record(other)),
+            ]
+            .into_iter()
+            .map(Reply::Ok)
+            .collect(),
+            requests: Vec::new(),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::fixture::*;
+    use super::*;
+
+    const SPECTRUM: [u8; 8] = [0x04, 0x05, 0x03, 0xff, 0x00, 0xff, 0x00, 0x00];
+
+    fn read(slot0: [u8; 8]) -> LightingReading {
+        interpret(&read_raw(&mut bench(slot0)).unwrap())
+    }
+
+    #[test]
+    fn the_read_sequence_is_03_then_the_three_records_and_nothing_else() {
+        let mut fake = bench(SPECTRUM);
+        let raw = read_raw(&mut fake).unwrap();
+        let sent: Vec<_> = fake.requests.iter().map(|r| (r[3], r[4], r[5])).collect();
+        assert_eq!(sent, [(3, 0x2c, 0), (5, 42, 0), (5, 42, 42), (5, 42, 84)]);
+        assert!(fake.requests.iter().all(|r| matches!(r[3], 0x03 | 0x05)));
+        assert_eq!(raw.active_slot.index(), 0);
+        assert!(raw.records.iter().all(|record| record.len() == 42));
+    }
+
+    #[test]
+    fn spectrum_from_the_bench_decodes_known_fields_and_keeps_raw_bytes() {
+        let reading = read(SPECTRUM);
+        assert_eq!(reading.effect, EffectReading::Known { id: 4 });
+        assert_eq!(reading.brightness.value, LevelReading::Level { value: 5 });
+        assert_eq!(reading.brightness.read, ReadConfirmation::Confirmed);
+        let speed = reading.speed.unwrap();
+        assert_eq!(speed.value, LevelReading::Level { value: 3 });
+        assert_eq!(speed.read, ReadConfirmation::Confirmed);
+        // Spectrum não oferece direção nem cor: os bytes não são exibidos.
+        assert_eq!(reading.direction, None);
+        assert_eq!(reading.color, None);
+        assert_eq!(reading.lit, LitState::On);
+        assert_eq!(reading.raw_records.len(), 3);
+        assert!(reading.raw_records[0].starts_with("040503ff00ff0000"));
+        // O byte desconhecido do fim do registro é preservado, não interpretado.
+        assert!(reading.raw_records[0].ends_with("7e"));
+        assert_eq!(reading.raw_info.len(), 88);
+    }
+
+    #[test]
+    fn brightness_zero_is_off_only_where_validated() {
+        let off = read([0x04, 0x00, 0x03, 0xff, 0x00, 0xff, 0x00, 0x00]);
+        assert_eq!(off.lit, LitState::Off);
+        // Passagem Dupla: brilho lido, mas zero não foi validado como apagado.
+        let double = read([0x10, 0x00, 0x03, 0xff, 0x00, 0x00, 0xff, 0xff]);
+        assert_eq!(double.lit, LitState::Unknown);
+        assert_eq!(double.brightness.value, LevelReading::Level { value: 0 });
+    }
+
+    #[test]
+    fn solid_color_and_direction_follow_the_effect_and_read_confirmation() {
+        let solid = read([0x06, 0x05, 0x03, 0xff, 0x00, 0x00, 0x00, 0xff]);
+        let color = solid.color.unwrap();
+        assert_eq!((color.value.r, color.value.g, color.value.b), (0, 0, 255));
+        assert_eq!(color.value.flag, 0);
+        assert_eq!(solid.speed, None);
+        assert_eq!(solid.lit, LitState::Unknown);
+
+        let shadows = read([0x0c, 0x05, 0x03, 0x00, 0x00, 0xff, 0x00, 0x00]);
+        let direction = shadows.direction.unwrap().value;
+        assert_eq!(direction.choice, Some(DirectionChoice::Second));
+        assert!(!direction.physical_confirmed);
+        let odd = read([0x0c, 0x05, 0x03, 0x7f, 0x00, 0xff, 0x00, 0x00]);
+        let direction = odd.direction.unwrap().value;
+        assert_eq!((direction.raw, direction.choice), (0x7f, None));
+
+        // A Nuvem oferece cor, mas a leitura do efeito não foi confirmada.
+        let cloud = read([0x02, 0x05, 0x03, 0xff, 0x00, 0x10, 0x20, 0x30]);
+        assert_eq!(cloud.color, None);
+        assert_eq!(cloud.speed.unwrap().read, ReadConfirmation::Unconfirmed);
+    }
+
+    #[test]
+    fn unknown_effects_and_out_of_domain_levels_are_preserved() {
+        for mode in [0x00, 0x13, 0x15, 0xff] {
+            let reading = read([mode, 0x05, 0x03, 0xff, 0x00, 0xff, 0x00, 0x00]);
+            assert_eq!(reading.effect, EffectReading::Unknown { id: mode });
+            assert_eq!(reading.speed, None);
+            assert_eq!(reading.direction, None);
+            assert_eq!(reading.color, None);
+            assert_eq!(reading.lit, LitState::Unknown);
+            assert_eq!(reading.brightness.read, ReadConfirmation::Unconfirmed);
+        }
+        let high = read([0x04, 26, 0xc8, 0xff, 0x00, 0xff, 0x00, 0x00]);
+        assert_eq!(high.brightness.value, LevelReading::OutOfDomain { raw: 26 });
+        assert_eq!(
+            high.speed.unwrap().value,
+            LevelReading::OutOfDomain { raw: 0xc8 }
+        );
+        assert_eq!(high.lit, LitState::Unknown);
+    }
+
+    #[test]
+    fn an_unknown_slot_stops_before_reading_records() {
+        let mut fake = Fake::default();
+        fake.replies
+            .push_back(Reply::Ok(answer(Query::Info, &info(3))));
+        assert_eq!(read_raw(&mut fake), Err(ReadFailure::UnknownSlot));
+        assert_eq!(fake.requests.len(), 1);
+    }
+
+    #[test]
+    fn active_slot_selects_the_record_to_interpret() {
+        let mut fake = bench(SPECTRUM);
+        fake.replies[0] = Reply::Ok(answer(Query::Info, &info(1)));
+        let reading = interpret(&read_raw(&mut fake).unwrap());
+        assert_eq!(reading.active_slot, 1);
+        assert_eq!(reading.effect, EffectReading::Known { id: 1 });
+    }
+
+    #[test]
+    fn truncated_invalid_timeout_and_disconnection_never_produce_a_reading() {
+        let cases: [(Reply, ReadFailure); 5] = [
+            (
+                Reply::Ok(answer(Query::Info, &info(0))[..40].to_vec()),
+                ReadFailure::InvalidResponse,
+            ),
+            (
+                Reply::Ok(answer(Query::Lighting(Slot::new(0).unwrap()), &[])),
+                ReadFailure::InvalidResponse,
+            ),
+            (Reply::Err(TransportError::Timeout), ReadFailure::Timeout),
+            (
+                Reply::Err(TransportError::Disconnected),
+                ReadFailure::Disconnected,
+            ),
+            (
+                Reply::Err(TransportError::PermissionDenied),
+                ReadFailure::PermissionDenied,
+            ),
+        ];
+        for (reply, expected) in cases {
+            let mut fake = Fake::default();
+            fake.replies.push_back(reply);
+            assert_eq!(read_raw(&mut fake), Err(expected));
+        }
+        // Falha no meio: nada parcial é devolvido.
+        let mut fake = bench(SPECTRUM);
+        fake.replies.truncate(2);
+        assert_eq!(read_raw(&mut fake), Err(ReadFailure::Timeout));
+        let mut status = bench(SPECTRUM);
+        let mut failed = answer(Query::Lighting(Slot::new(1).unwrap()), &[]);
+        failed[7] = 0xfe;
+        status.replies[2] = Reply::Ok(failed);
+        assert_eq!(read_raw(&mut status), Err(ReadFailure::DeviceStatus));
+    }
+}
