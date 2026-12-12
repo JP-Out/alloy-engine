@@ -1412,6 +1412,13 @@ O Spectrum observado era coerente com a perda das misturas no Sólido: os tons i
 - **Sondagem sem acesso.** `env -i <auxiliar>` sem argumentos devolve só a recusa `usage`, com a versão. Medido no auxiliar instalado no Dev: **protocolo 1** (`51962293…`, anterior ao `d0dd38f`). No build desta branch: **protocolo 2**. `vata-helper-dev.sh status` mostra o protocolo de cada auxiliar instalado.
 - **Versão.** `npm run version:check` confere `0.2.0` em todos os manifestos, inclusive o `alloy-hid-helper` no `Cargo.lock`.
 
+**Pacote candidato sem root (12/12/2026).** `make-source.sh` do commit `13d792a` (origem `56a11d6b…`) e `makepkg --nodeps --cleanbuild` como usuário, fora do chroot, sem instalar nada. Saída 0. `alloy-engine-0.2.0-1-x86_64.pkg.tar.zst` tem 4.367.740 bytes, SHA256 `84dc0960…7998e` (só para verificação, não é o pacote da release).
+
+- Conteúdo: auxiliar `usr/lib/alloy-engine/alloy-hid-helper` `-rwxr-xr-x root root`, sem `setgid`; `sysusers.d/alloy-hid.conf`, `tmpfiles.d/alloy-hid.conf`, `71-alloy-engine-vata.rules` e `REDRAGON_VATA_PRO.md`. O `.INSTALL` é idêntico a `packaging/arch/alloy-engine.install`.
+- O binário traz o commit `13d792a`. O auxiliar do pacote, sem `setgid`, responde `{"version":2,"result":"refused","reason":"environment"}`. Seu `ldd` mostra só `libgcc_s` e `libc`.
+- Nenhuma ocorrência de `/home/`, do nome de usuário ou de caminhos privados nos dois binários. Só o `.BUILDINFO` registra o diretório de build, o que é esperado fora do chroot.
+- `namcap`: os avisos da 0.1.0 (`ld-linux`, `hicolor-icon-theme`, `libayatana-appindicator`), mais um novo e justificado: o `.INSTALL` executa `systemd-sysusers`. O hook do pacman só criaria o grupo depois do `post_install`, e o `chgrp` precisa dele antes.
+
 ### Plano de validação a autorizar (07.6)
 
 Cada passo exige autorização específica. Antes de cada transação: uma verificação de concorrência do pacman (`pgrep` e `db.lck`), Stable encerrada pela bandeja e nenhum programa RGB. Nenhuma escrita no VATA ou no ASTRO: os gates da 07.5 e da 06 continuam valendo (RELEASE_POLICY §9), porque transporte, domínios e caminho de escrita não mudaram. Só a gramática ganhou o protocolo.
