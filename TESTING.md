@@ -1219,4 +1219,15 @@ Cada passo exige autorização específica. Antes de tudo: Stable sem tela do VA
 - Diário do auxiliar (leitura elevada só de `cat`): leituras e, para cada escrita, `phase=intent` antes do envio e `phase=result confirmed`, encadeando os digests `bc5b1ffc → d0e46048 → bc5b1ffc`; só UID, operação e digests, sem dados de teclas. Estado de frequência com 4 leituras e 2 escritas na janela.
 - Evidências em `evidencias-075-vata/fisico/gate1-*` e capturas em `gate1/`.
 
+**Gate 2 · brilho · autorizado e executado em 12/12/2026.** Demais gates não autorizados.
+
+- Antes: leitura direta igual ao original do gate 1 (digest `bc5b1ffc…`, Sólido, brilho 0). Mesmo caminho completo (Dev, auxiliar, perfil descartável, driver preso ao PID), com leitura direta pelo auxiliar após cada passo.
+- Preparação: Sólido → Spectrum confirmado (só `+0`: 6 → 4).
+- Ensaio pelo slider (teclas End, ←, →, Home; o controle só para em níveis liberados e envia uma intenção por gesto): brilho 0 → 5 → 4 → 5 → 0, cada passo com "Alteração confirmada pela releitura do teclado." e leitura direta com só `+1` alterado além do efeito; registros 1 e 2 e bloco `03` sempre iguais. Prévia **Ligada** com brilho positivo e **Apagada** em 0.
+- Restauração: com o Spectrum apagado e a referência de brilho na memória, a tela desabilitou o seletor de efeito (regra do estado desligado). O app foi reaberto (a referência é só em memória), releu Spectrum/brilho 0 com o seletor disponível e restaurou Sólido, confirmado. Leitura final idêntica ao original, digest `bc5b1ffc…`.
+- Registros `vata-recovery/`: seis pares `pending` → `confirmed` (efeito 4, brilho 5, 4, 5, 0, efeito 6); nenhum bloqueio do VATA restante.
+- Diário do auxiliar: intenção antes de cada envio e resultado `confirmed`, digests `bc5b1ffc → d0e46048 → 7b2ec83f → 8f392abe → 7b2ec83f → d0e46048 → bc5b1ffc`; sem dados de teclas.
+- Confirmação visual dos níveis pendente do relato do responsável (o teclado acendeu em Spectrum durante o ensaio).
+- Achado para decisão: depois de apagar pelo brilho, o efeito só pode ser trocado religando (gate 5) ou reabrindo o app, porque a desabilitação depende da referência em memória.
+
 - Instalação mantida para os gates seguintes. Remoção: `scripts/vata-helper-dev.sh uninstall` e novo `udevadm trigger` no nó.
