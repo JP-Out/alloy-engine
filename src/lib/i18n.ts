@@ -633,6 +633,8 @@ const english = {
     "The access helper refused its execution environment. Nothing was sent.",
   "Pedido inválido para o auxiliar de acesso. Nada foi enviado.":
     "Invalid request for the access helper. Nothing was sent.",
+  "A iluminação está desligada. Religue para alterar. Nada foi enviado.":
+    "The lighting is off. Turn it back on to make changes. Nothing was sent.",
   "Sem brilho anterior confirmado para religar. Escolha um nível de brilho.":
     "No confirmed previous brightness to turn back on. Choose a brightness level.",
   "Segurança física indisponível. Nada foi enviado.":

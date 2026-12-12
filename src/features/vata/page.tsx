@@ -308,7 +308,7 @@ export function VataLighting({
               <FieldLabel id={ids.color} text="Cor das teclas" />
               <ColorField
                 color={pending?.kind === "color" ? pending : draft.color}
-                disabled={reading ? !write.color : locked}
+                disabled={reading ? !write.color || write.dark : locked}
                 labelId={ids.color}
                 onOpen={() => setEditingColor(true)}
               />

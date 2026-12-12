@@ -127,9 +127,14 @@ test("o interruptor desliga e religa sem tocar o brilho", () => {
   assert.deepEqual(toggleLighting(off), initialDraft);
 });
 
-test("o zero só apaga onde a escrita do brilho foi validada", () => {
-  assert.equal(zeroTurnsOff(4), true);
-  for (const mode of [1, 2, 3, 6, 11, 12, 16, 17, 20]) {
+test("o zero só apaga onde isso foi observado (Spectrum e Sólido)", () => {
+  for (const mode of [4, 6]) {
+    assert.equal(zeroTurnsOff(mode), true, String(mode));
+    const draft = withBrightness({ ...initialDraft, mode }, 0);
+    assert.equal(isLit(draft), false, String(mode));
+    assert.equal(emissionFor(draft).kind, "off", String(mode));
+  }
+  for (const mode of [1, 2, 3, 11, 12, 16, 17, 20]) {
     assert.equal(zeroTurnsOff(mode), false, String(mode));
     const draft = withBrightness({ ...initialDraft, mode }, 0);
     assert.equal(isLit(draft), true, String(mode));

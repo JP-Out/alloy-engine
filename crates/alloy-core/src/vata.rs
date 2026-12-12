@@ -136,6 +136,8 @@ pub struct EffectModel {
     /// O modo tem editor por tecla no configurador (Customizável). O Alloy o
     /// identifica, mas o editor continua indisponível.
     pub per_key_editor: bool,
+    /// Brilho zero apaga a iluminação deste efeito ([`zero_turns_off`]).
+    pub zero_turns_off: bool,
 }
 
 /// Resultado de `fields_for`: modo reconhecido ou código desconhecido,
@@ -279,10 +281,26 @@ fn read_of(id: u8, kind: FieldKind) -> ReadConfirmation {
     }
 }
 
+/// Brilho zero equivale a iluminação apagada, com observação visual nesta
+/// unidade. É a única fonte da regra para a leitura (aceso/apagado), para o
+/// interruptor e para a prévia.
+///
+/// - Spectrum (4): brilho 5 → 0 → 5 escrito, apagou e restaurou (gates 2 e 5).
+/// - Sólido (6): brilho 0 lido com o teclado apagado (07.4) e brilho 5 lido
+///   com as cores visíveis (gate 4 e ensaios de cor). O firmware 0105 aplica a
+///   mesma tabela de brilho `[0, 32, 64, 128, 190, 255]` a esse efeito
+///  .
+pub fn zero_turns_off(id: u8) -> bool {
+    matches!(id, 4 | 6)
+}
+
 fn write_of(id: u8, kind: FieldKind) -> WriteValidation {
     match (id, kind) {
         // Brilho 5 → 0 → 5 apagou e restaurou a iluminação (modo 4).
         (4, FieldKind::Brightness) | (4, FieldKind::Speed) => WriteValidation::Validated,
+        // Brilho 0–5 liberado pela leitura apagada/acesa e pelo firmware; a
+        // escrita direta no Sólido aguarda releitura em bancada (gate 6).
+        (6, FieldKind::Brightness) => WriteValidation::Partial,
         // Brilho 5 → 4 → 5 por releitura, sem observação visual (modo 16).
         (16, FieldKind::Brightness) => WriteValidation::Partial,
         // Cor fixa vermelho/azul confirmada nas teclas (Sólido).
@@ -367,6 +385,7 @@ fn effect(id: u8) -> Option<EffectModel> {
         selection: selection(id),
         fields,
         per_key_editor: id == 20,
+        zero_turns_off: zero_turns_off(id),
     })
 }
 

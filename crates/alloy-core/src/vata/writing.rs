@@ -60,12 +60,14 @@ pub enum Change {
 
 /// Níveis com escrita e releitura confirmadas, por modo e campo.
 ///
-/// - Spectrum (4): brilho 5 → 4 → 5 e 5 → 0 → 5 (apagou e restaurou, visto);
-///   velocidade 3 → 4 → 3 por releitura.
+/// - Spectrum (4): brilho 0–5 por releitura, 5 → 0 → 5 visto (apagou e
+///   restaurou); velocidade 3 → 4 → 3 por releitura.
+/// - Sólido (6): brilho 0–5, com 0 apagado e 5 aceso observados e a mesma
+///   tabela de brilho no firmware; a escrita direta aguarda o gate 6.
 /// - Passagem Dupla (16): brilho 5 → 4 → 5 por releitura, sem observação.
 pub fn level_domain(mode: u8, kind: FieldKind) -> &'static [u8] {
     match (mode, kind) {
-        (4, FieldKind::Brightness) => &[0, 1, 2, 3, 4, 5],
+        (4 | 6, FieldKind::Brightness) => &[0, 1, 2, 3, 4, 5],
         (16, FieldKind::Brightness) => &[4, 5],
         (4, FieldKind::Speed) => &[3, 4],
         _ => &[],
@@ -78,10 +80,7 @@ pub fn color_writable(mode: u8) -> bool {
     mode == 6
 }
 
-/// Brilho zero equivale a apagado onde isso foi visto em bancada (Spectrum).
-pub fn zero_turns_off(mode: u8) -> bool {
-    mode == 4
-}
+pub use super::zero_turns_off;
 
 /// Por que uma mudança foi recusada. Em todos os casos nada foi enviado.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -123,6 +122,8 @@ pub enum Refusal {
     Usage,
     /// Religar sem um brilho positivo confirmado e liberado como referência.
     NoRestore,
+    /// Iluminação apagada e religável: só o interruptor altera o teclado.
+    LightingOff,
     /// Aplicativo: a segurança física compartilhada não está pronta.
     SafetyUnavailable,
     /// Aplicativo: outra instância do Alloy Engine detém a unidade.
@@ -461,7 +462,7 @@ mod tests {
             ok(Change::Effect { id: 4 }, &spectrum),
             Err(Refusal::NoChange)
         );
-        // Brilho no Spectrum: 0, 4 e 5. O configurador vai a 25, a evidência não.
+        // Brilho no Spectrum: 0–5. O configurador vai a 25, a evidência não.
         assert_eq!(ok(Change::Brightness { value: 0 }, &spectrum), Ok(()));
         assert_eq!(ok(Change::Brightness { value: 4 }, &spectrum), Ok(()));
         assert_eq!(
@@ -485,10 +486,12 @@ mod tests {
             ok(Change::Speed { value: 4 }, &solid),
             Err(Refusal::NotPermitted)
         );
-        // Brilho no Sólido não tem ensaio; cor só no Sólido.
+        // Brilho 0–5 no Sólido (interruptor e nível); cor só no Sólido.
+        assert_eq!(ok(Change::Brightness { value: 0 }, &solid), Ok(()));
+        assert_eq!(ok(Change::Brightness { value: 4 }, &solid), Ok(()));
         assert_eq!(
-            ok(Change::Brightness { value: 4 }, &solid),
-            Err(Refusal::NotPermitted)
+            ok(Change::Brightness { value: 6 }, &solid),
+            Err(Refusal::OutOfDomain)
         );
         assert_eq!(
             ok(Change::Color { r: 0, g: 0, b: 255 }, &spectrum),

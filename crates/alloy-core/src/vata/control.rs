@@ -1,17 +1,25 @@
 //! Intenções da tela de Iluminação e o que pode ser escrito sobre um snapshot
 //! confirmado (Etapa 07.5).
 //!
-//! A interface envia uma [`Intent`] por gesto concluído. [`resolve`] a traduz
-//! em uma única [`Change`] semântica, validada contra os bytes lidos e a
-//! evidência ([`writing::plan`]). [`access`] diz à interface, para o snapshot
-//! atual, quais efeitos, níveis e campos estão liberados: controles fora dessa
-//! lista ficam indisponíveis.
+//! A interface envia uma [`Intent`] por gesto concluído. [`access`] é o
+//! contrato: diz, para o snapshot atual e a referência de religar, quais
+//! efeitos, níveis e campos estão liberados e se a iluminação está apagada e
+//! bloqueada. [`resolve`] impõe o mesmo contrato antes de traduzir a intenção
+//! em uma única [`Change`] validada contra os bytes lidos ([`writing::plan`]).
+//! A interface só desenha o que [`access`] devolve; não há regra paralela.
 //!
-//! O interruptor de iluminação só existe onde brilho zero equivale a apagado
-//! com evidência (Spectrum). Desligar grava brilho 0; religar restaura o último
-//! brilho positivo confirmado nesta unidade, guardado pelo Alloy fora do
-//! teclado. Sem referência válida, religar é recusado e a interface pede um
-//! nível positivo liberado.
+//! **Interruptor.** Existe onde brilho zero equivale a apagado com evidência
+//! ([`zero_turns_off`]: Spectrum e Sólido). Desligar grava brilho 0; religar
+//! grava a referência, o último brilho positivo confirmado do slot 0, guardado
+//! pelo Alloy fora do teclado. O brilho é um byte por slot no firmware (a troca
+//! de efeito o preserva), por isso a referência também é por slot.
+//!
+//! **Bloqueio.** Apagada e religável, só o interruptor altera o teclado: os
+//! demais campos ficam visíveis e desabilitados (especificação do toggle). O
+//! bloqueio só existe quando o interruptor pode religar; sem referência válida
+//! o brilho continua editável. Assim nenhum estado apagado é um beco sem
+//! saída, e qualquer estado liberado (inclusive o original, Sólido apagado)
+//! é alcançável pela própria interface: religar, ajustar, desligar.
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -74,6 +82,9 @@ pub struct WriteAccess {
     /// Cor global das teclas no Sólido.
     pub color: bool,
     pub toggle: Option<ToggleAccess>,
+    /// Apagada e religável: só o interruptor está liberado; os demais campos
+    /// ficam visíveis e desabilitados, com o brilho exibindo a referência.
+    pub locked: bool,
 }
 
 /// Resultado da última intenção.
@@ -121,11 +132,32 @@ fn valid_restore(mode: u8, restore: Option<u8>) -> Option<u8> {
 }
 
 /// Referência a guardar depois de uma leitura confirmada: o brilho positivo
-/// do modo cujo zero apaga a iluminação.
+/// do slot 0 num modo cujo zero apaga a iluminação.
 pub fn restore_reference(raw: &RawLighting) -> Option<u8> {
     let record = record(raw)?;
     let (mode, brightness) = (record[0], record[1]);
-    (zero_turns_off(mode) && brightness > 0).then_some(brightness)
+    (zero_turns_off(mode) && level_domain(mode, FieldKind::Brightness).contains(&brightness))
+        .then_some(brightness)
+        .filter(|value| *value > 0)
+}
+
+/// Interruptor do registro, só onde zero apaga.
+fn switch(record: &[u8], restore: Option<u8>) -> Option<ToggleAccess> {
+    let mode = record[0];
+    let lit = record[1] > 0;
+    zero_turns_off(mode).then(|| ToggleAccess {
+        lit,
+        restore: if lit {
+            None
+        } else {
+            valid_restore(mode, restore)
+        },
+    })
+}
+
+/// Apagada e religável: só o interruptor altera o teclado.
+fn locked(toggle: Option<ToggleAccess>) -> bool {
+    toggle.is_some_and(|toggle| !toggle.lit && toggle.restore.is_some())
 }
 
 pub fn access(raw: &RawLighting, restore: Option<u8>) -> Option<WriteAccess> {
@@ -134,43 +166,38 @@ pub fn access(raw: &RawLighting, restore: Option<u8>) -> Option<WriteAccess> {
     if matches!(super::fields_for(mode), super::ModeFields::Unknown { .. }) {
         return None;
     }
+    let toggle = switch(record, restore);
     Some(WriteAccess {
         effects: SELECTABLE_EFFECTS.to_vec(),
         brightness: level_domain(mode, FieldKind::Brightness).to_vec(),
         speed: level_domain(mode, FieldKind::Speed).to_vec(),
         color: color_writable(mode) && record[4] == 0,
-        toggle: zero_turns_off(mode).then(|| ToggleAccess {
-            lit: record[1] > 0,
-            restore: if record[1] > 0 {
-                None
-            } else {
-                valid_restore(mode, restore)
-            },
-        }),
+        toggle,
+        locked: locked(toggle),
     })
 }
 
-/// Traduz a intenção em uma mudança validada contra o estado lido.
+/// Traduz a intenção em uma mudança validada contra o estado lido e contra o
+/// contrato de [`access`].
 pub fn resolve(intent: Intent, raw: &RawLighting, restore: Option<u8>) -> Result<Change, Refusal> {
     let record = record(raw).ok_or(Refusal::Slot)?;
-    let mode = record[0];
+    let toggle = switch(record, restore);
     let change = match intent {
-        Intent::Effect { id } => Change::Effect { id },
-        Intent::Brightness { value } => Change::Brightness { value },
-        Intent::Speed { value } => Change::Speed { value },
-        Intent::Color { r, g, b } => Change::Color { r, g, b },
         Intent::Lighting { on } => {
-            if !zero_turns_off(mode) {
-                return Err(Refusal::NotPermitted);
-            }
-            match (on, record[1] > 0) {
+            let toggle = toggle.ok_or(Refusal::NotPermitted)?;
+            match (on, toggle.lit) {
                 (false, true) => Change::Brightness { value: 0 },
                 (true, false) => Change::Brightness {
-                    value: valid_restore(mode, restore).ok_or(Refusal::NoRestore)?,
+                    value: toggle.restore.ok_or(Refusal::NoRestore)?,
                 },
                 _ => return Err(Refusal::NoChange),
             }
         }
+        _ if locked(toggle) => return Err(Refusal::LightingOff),
+        Intent::Effect { id } => Change::Effect { id },
+        Intent::Brightness { value } => Change::Brightness { value },
+        Intent::Speed { value } => Change::Speed { value },
+        Intent::Color { r, g, b } => Change::Color { r, g, b },
     };
     writing::plan(change, raw)?;
     Ok(change)
@@ -201,10 +228,22 @@ mod tests {
                 restore: None
             })
         );
+        assert!(!lit.locked);
         let solid = access(&read_raw(&mut BenchDevice::solid()).unwrap(), None).unwrap();
-        assert!(solid.brightness.is_empty() && solid.speed.is_empty());
+        assert_eq!(solid.brightness, [0, 1, 2, 3, 4, 5]);
+        assert!(solid.speed.is_empty());
         assert!(solid.color);
-        assert_eq!(solid.toggle, None, "o toggle não é generalizado");
+        assert_eq!(
+            solid.toggle,
+            Some(ToggleAccess {
+                lit: true,
+                restore: None
+            }),
+            "zero apaga também no Sólido"
+        );
+        let mut double = spectrum(5);
+        double.records[0][0] = 16;
+        assert_eq!(access(&double, None).unwrap().toggle, None);
         let mut unknown = spectrum(5);
         unknown.records[0][0] = 19;
         assert_eq!(access(&unknown, None), None);
@@ -252,11 +291,148 @@ mod tests {
             resolve(Intent::Lighting { on: true }, &spectrum(5), Some(5)),
             Err(Refusal::NoChange)
         );
-        let solid = read_raw(&mut BenchDevice::solid()).unwrap();
+        let mut double = spectrum(5);
+        double.records[0][0] = 16;
         assert_eq!(
-            resolve(Intent::Lighting { on: false }, &solid, None),
+            resolve(Intent::Lighting { on: false }, &double, None),
             Err(Refusal::NotPermitted)
         );
+    }
+
+    /// Sólido, brilho 0, velocidade 3, direção `ff`, flag 0, branco: o
+    /// estado original desta unidade.
+    fn original() -> RawLighting {
+        let mut raw = read_raw(&mut BenchDevice::solid()).unwrap();
+        raw.records[0][..8].copy_from_slice(&[0x06, 0x00, 0x03, 0xff, 0x00, 0xff, 0xff, 0xff]);
+        raw
+    }
+
+    fn with(base: &RawLighting, bytes: [u8; 8]) -> RawLighting {
+        let mut raw = base.clone();
+        raw.records[0][..8].copy_from_slice(&bytes);
+        raw
+    }
+
+    #[test]
+    fn while_dark_and_restorable_only_the_switch_writes() {
+        for raw in [
+            spectrum(0),
+            with(&original(), [6, 0, 3, 0xff, 0, 0xff, 0, 0]),
+        ] {
+            let access = access(&raw, Some(5)).unwrap();
+            assert!(access.locked);
+            for intent in [
+                Intent::Effect { id: 12 },
+                Intent::Brightness { value: 3 },
+                Intent::Speed { value: 4 },
+                Intent::Color { r: 1, g: 2, b: 3 },
+            ] {
+                assert_eq!(
+                    resolve(intent, &raw, Some(5)),
+                    Err(Refusal::LightingOff),
+                    "{intent:?}"
+                );
+            }
+            assert_eq!(
+                resolve(Intent::Lighting { on: true }, &raw, Some(5)),
+                Ok(Change::Brightness { value: 5 })
+            );
+        }
+        // Sem referência: não bloqueia, e o brilho escolhe um nível positivo.
+        let raw = original();
+        let free = access(&raw, None).unwrap();
+        assert!(!free.locked);
+        assert_eq!(free.toggle.unwrap().restore, None);
+        assert_eq!(
+            resolve(Intent::Brightness { value: 5 }, &raw, None),
+            Ok(Change::Brightness { value: 5 })
+        );
+    }
+
+    #[test]
+    fn the_lock_exists_only_when_the_switch_can_turn_the_lighting_on() {
+        let base = original();
+        for mode in [4, 6, 12, 16, 20] {
+            for brightness in 0..=6 {
+                for restore in [None, Some(0), Some(1), Some(3), Some(5), Some(7)] {
+                    let raw = with(&base, [mode, brightness, 3, 0xff, 0, 0xff, 0xff, 0xff]);
+                    let Some(access) = access(&raw, restore) else {
+                        continue;
+                    };
+                    let on = resolve(Intent::Lighting { on: true }, &raw, restore);
+                    assert_eq!(access.locked, on.is_ok(), "{mode} {brightness} {restore:?}");
+                    if access.toggle.is_some_and(|t| !t.lit) && !access.locked {
+                        // Apagado sem referência: um nível positivo continua liberado.
+                        assert!(
+                            access.brightness.iter().any(|level| *level > 0),
+                            "{mode} {brightness} {restore:?}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    /// Percorre os estados alcançáveis só pelas intenções da interface, com a
+    /// referência atualizada a cada estado confirmado, como faz o aplicativo.
+    fn reachable(start: &RawLighting, restore: Option<u8>, target: &RawLighting) -> bool {
+        use std::collections::{HashSet, VecDeque};
+        let mut intents = vec![
+            Intent::Lighting { on: true },
+            Intent::Lighting { on: false },
+            Intent::Color {
+                r: 0xff,
+                g: 0xff,
+                b: 0xff,
+            },
+        ];
+        intents.extend(SELECTABLE_EFFECTS.map(|id| Intent::Effect { id }));
+        intents.extend((0..=5).map(|value| Intent::Brightness { value }));
+        intents.extend([3, 4].map(|value| Intent::Speed { value }));
+        let mut seen = HashSet::new();
+        let mut queue = VecDeque::from([(start.clone(), restore)]);
+        while let Some((raw, restore)) = queue.pop_front() {
+            if writing::same_state(&raw, target) {
+                return true;
+            }
+            if !seen.insert((raw.records[0].clone(), restore)) {
+                continue;
+            }
+            for intent in &intents {
+                if let Ok(change) = resolve(*intent, &raw, restore) {
+                    let after = writing::plan(change, &raw).unwrap().expected(&raw);
+                    let restore = restore_reference(&after).or(restore);
+                    queue.push_back((after, restore));
+                }
+            }
+        }
+        false
+    }
+
+    #[test]
+    fn the_original_dark_state_is_reachable_from_every_released_state() {
+        let target = original();
+        let starts = [
+            // Spectrum apagado com referência (o bloqueio do achado).
+            (with(&target, [4, 0, 3, 0xff, 0, 0xff, 0xff, 0xff]), Some(5)),
+            // Spectrum apagado sem referência (perfil novo).
+            (with(&target, [4, 0, 3, 0xff, 0, 0xff, 0xff, 0xff]), None),
+            (with(&target, [4, 2, 4, 0xff, 0, 0xff, 0xff, 0xff]), Some(2)),
+            (with(&target, [6, 5, 3, 0xff, 0, 0x80, 0x80, 0x80]), Some(5)),
+            (with(&target, [6, 0, 3, 0xff, 0, 0, 0, 0xff]), Some(3)),
+            (with(&target, [12, 0, 3, 0xff, 0, 0xff, 0xff, 0xff]), None),
+            (with(&target, [20, 5, 3, 0xff, 0, 0xff, 0xff, 0xff]), None),
+            // O próprio original, com e sem referência.
+            (target.clone(), Some(5)),
+            (target.clone(), None),
+        ];
+        for (start, restore) in starts {
+            assert!(
+                reachable(&start, restore, &target),
+                "{:02x?} {restore:?}",
+                &start.records[0][..8]
+            );
+        }
     }
 
     #[test]

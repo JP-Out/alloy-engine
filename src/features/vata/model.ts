@@ -100,12 +100,12 @@ export const initialDraft: LightingDraft = {
 };
 
 /**
- * Só onde a bancada confirmou, a olho, que brilho 0 apaga a iluminação (a
- * escrita do brilho é `validated`: Spectrum). Nos demais efeitos o zero é só um
- * nível e a prévia não afirma que o teclado apaga.
+ * Brilho 0 apaga a iluminação só onde isso foi observado nesta unidade
+ * (Spectrum e Sólido). A regra vem do catálogo do núcleo (`zeroTurnsOff`); nos
+ * demais efeitos o zero é só um nível e a prévia não afirma que o teclado apaga.
  */
 export function zeroTurnsOff(mode: number) {
-  return fieldOf(mode, "brightness")?.write === "validated";
+  return effects.get(mode)?.zeroTurnsOff ?? false;
 }
 
 /** Iluminação acesa na prévia: ligada e, onde validado, com brilho acima de zero. */
@@ -498,6 +498,8 @@ const refusals = {
   usage: "Pedido inválido para o auxiliar de acesso. Nada foi enviado.",
   no_restore:
     "Sem brilho anterior confirmado para religar. Escolha um nível de brilho.",
+  lighting_off:
+    "A iluminação está desligada. Religue para alterar. Nada foi enviado.",
   safety_unavailable: "Segurança física indisponível. Nada foi enviado.",
   in_use:
     "O teclado está em uso por outra instância do Alloy Engine. Nada foi enviado.",
@@ -532,9 +534,9 @@ export type WriteView = {
   /** Intenção do interruptor; `null` quando indisponível. */
   toggle: VataIntent | null;
   /**
-   * Apagado por brilho zero com equivalência validada e religável pelo
-   * interruptor: parâmetros visíveis e desabilitados. Sem referência, o
-   * brilho continua disponível para escolher um nível positivo.
+   * Apagada e religável (`locked` do núcleo): só o interruptor altera o
+   * teclado; os parâmetros ficam visíveis e desabilitados. Sem referência, o
+   * núcleo não bloqueia e o brilho escolhe um nível positivo.
    */
   dark: boolean;
   /** Brilho que o interruptor restaura, exibido enquanto apagado. */
@@ -559,7 +561,7 @@ export function writeView(state: VataState | null): WriteView {
         : toggle.restore !== null
           ? { kind: "lighting", on: true }
           : null,
-    dark: !!toggle && !toggle.lit && toggle.restore !== null,
+    dark: !!access?.locked,
     restore: toggle && !toggle.lit ? toggle.restore : null,
   };
 }

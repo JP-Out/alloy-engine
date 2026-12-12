@@ -8,6 +8,7 @@ import {
   snapLevel,
   writeStatus,
   writeView,
+  zeroTurnsOff,
 } from "../src/features/vata/model.ts";
 
 const read = (path) =>
@@ -39,6 +40,7 @@ const spectrum = {
   speed: [3, 4],
   color: false,
   toggle: { lit: true, restore: null },
+  locked: false,
 };
 
 const state = (write, read = confirmed()) => ({
@@ -76,14 +78,24 @@ test("o interruptor religa só com um brilho positivo confirmado", () => {
   const dark = (restore) =>
     writeView(
       state({
-        access: { ...spectrum, toggle: { lit: false, restore } },
+        access: {
+          ...spectrum,
+          toggle: { lit: false, restore },
+          locked: restore !== null,
+        },
       }),
     ).toggle;
   assert.deepEqual(dark(4), { kind: "lighting", on: true });
   assert.equal(dark(null), null);
   // Apagado: parâmetros desabilitados, brilho exibe a referência de religar.
   const off = writeView(
-    state({ access: { ...spectrum, toggle: { lit: false, restore: 4 } } }),
+    state({
+      access: {
+        ...spectrum,
+        toggle: { lit: false, restore: 4 },
+        locked: true,
+      },
+    }),
   );
   assert.equal(off.dark, true);
   assert.equal(off.restore, 4);
@@ -94,20 +106,57 @@ test("o interruptor religa só com um brilho positivo confirmado", () => {
   const lit = writeView(state({ access: spectrum }));
   assert.equal(lit.dark, false);
   assert.equal(lit.restore, null);
-  // Fora do Spectrum, o interruptor não é generalizado.
+  // Sólido apagado e religável: mesmo interruptor e mesmo bloqueio.
   const solid = writeView(
+    state({
+      access: {
+        effects: [4, 6, 12, 20],
+        brightness: [0, 1, 2, 3, 4, 5],
+        speed: [],
+        color: true,
+        toggle: { lit: false, restore: 5 },
+        locked: true,
+      },
+    }),
+  );
+  assert.deepEqual(solid.toggle, { kind: "lighting", on: true });
+  assert.equal(solid.dark, true);
+  // Sem interruptor (efeito sem equivalência de zero): nunca bloqueia.
+  const shadows = writeView(
     state({
       access: {
         effects: [4, 6, 12, 20],
         brightness: [],
         speed: [],
-        color: true,
+        color: false,
         toggle: null,
+        locked: false,
       },
     }),
   );
-  assert.equal(solid.toggle, null);
-  assert.equal(solid.color, true);
+  assert.equal(shadows.toggle, null);
+  assert.equal(shadows.dark, false);
+});
+
+test("o bloqueio vem só do núcleo: a interface não deriva regra própria", () => {
+  // Mesmo com o interruptor apagado e referência, sem `locked` nada bloqueia.
+  const view = writeView(
+    state({
+      access: {
+        ...spectrum,
+        toggle: { lit: false, restore: 4 },
+        locked: false,
+      },
+    }),
+  );
+  assert.equal(view.dark, false);
+});
+
+test("zero apaga no Spectrum e no Sólido, pelo catálogo do núcleo", () => {
+  assert.equal(zeroTurnsOff(4), true);
+  assert.equal(zeroTurnsOff(6), true);
+  for (const mode of [1, 12, 16, 20, 19])
+    assert.equal(zeroTurnsOff(mode), false);
 });
 
 test("o arraste só para em níveis liberados, no sentido do gesto", () => {

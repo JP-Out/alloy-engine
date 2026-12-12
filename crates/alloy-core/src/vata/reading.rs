@@ -12,7 +12,7 @@ use ts_rs::TS;
 
 use super::{
     DIRECTION_FIRST, DIRECTION_SECOND, FieldKind, LEVEL_MAX, ModeFields, ReadConfirmation,
-    WriteValidation, fields_for,
+    fields_for,
     protocol::{self, Query, RECORD_LENGTH, ResponseError, SLOT_BYTE, Slot},
 };
 use crate::{DeviceId, safety::ReleaseChannel};
@@ -269,10 +269,9 @@ pub fn interpret(raw: &RawLighting) -> LightingReading {
             },
             read: support.read,
         });
-    // Brilho zero só equivale a apagado onde a escrita do brilho foi validada
-    // com observação visual (Spectrum). Fora disso, o estado é desconhecido.
-    let zero_validated = field(FieldKind::Brightness)
-        .is_some_and(|support| support.write == WriteValidation::Validated);
+    // Brilho zero só equivale a apagado onde isso foi observado nesta unidade
+    // (`zero_turns_off`). Fora disso, o estado é desconhecido.
+    let zero_validated = known.is_some() && super::zero_turns_off(mode);
     let lit = match (zero_validated, brightness.value) {
         (true, LevelReading::Level { value: 0 }) => LitState::Off,
         (true, LevelReading::Level { .. }) => LitState::On,
@@ -511,7 +510,10 @@ mod tests {
         assert_eq!((color.value.r, color.value.g, color.value.b), (0, 0, 255));
         assert_eq!(color.value.flag, 0);
         assert_eq!(solid.speed, None);
-        assert_eq!(solid.lit, LitState::Unknown);
+        // Sólido: brilho 0 apagado e 5 aceso foram observados nesta unidade.
+        assert_eq!(solid.lit, LitState::On);
+        let dark = read([0x06, 0x00, 0x03, 0xff, 0x00, 0xff, 0xff, 0xff]);
+        assert_eq!(dark.lit, LitState::Off);
 
         let shadows = read([0x0c, 0x05, 0x03, 0x00, 0x00, 0xff, 0x00, 0x00]);
         let direction = shadows.direction.unwrap().value;
