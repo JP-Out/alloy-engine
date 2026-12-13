@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 27 referências pendentes — 9 de interface, 12 de lógica e 6 de prototipação.
+**Resumo:** 28 referências pendentes — 10 de interface, 12 de lógica e 6 de prototipação.
 
 ## Interface e consistência visual
 
@@ -168,6 +168,23 @@ Ajustes de aparência, layout e padronização de componentes com referência vi
   - Nenhum outro ícone é alterado; significado e acessibilidade permanecem.
 - **Justificativa:** Alinhar a implementação ao design aprovado e melhorar a aparência do ícone.
 - **Evidência:** Observação direta durante o uso; sem captura. A diferença exata em relação ao Figma ainda precisa ser verificada.
+
+### REF-028 — Igualar o tamanho e o alinhamento dos botões Desfazer e Restaurar do equalizador
+
+- **Data:** 13/12/2026
+- **Status:** Pendente
+- **Área:** ASTRO A50 / Equalizador / Barra de ações do editor (modos Básico e Avançado)
+- **Categoria:** Interface e consistência visual
+- **Comportamento atual:** Nos modos Básico e Avançado do equalizador, ao editar qualquer parâmetro aparece o botão Desfazer ao lado do botão Restaurar parâmetros do preset. O botão Desfazer não existe no Figma, mas o usuário considera que faz sentido mantê-lo. Visualmente, o Desfazer parece menor que o Restaurar, e a diferença destoa quando os dois ficam lado a lado. Leitura inicial do código: os dois botões usam o mesmo componente de botão de ícone e a mesma classe, mas o ícone do Restaurar (`RotateCcw`) tem tamanho 18 e o do Desfazer (`Undo2`) tem tamanho 16, o que provavelmente causa a diferença percebida. Além disso, o Desfazer só é renderizado quando há histórico, ou seja, surge dinamicamente ao lado do Restaurar.
+- **Comportamento desejado:** Os dois botões devem ter o mesmo tamanho, com ícones de mesmo tamanho nominal, e ficar alinhados entre si, no mesmo eixo e com espaçamento regular, tanto com o Desfazer presente quanto ausente. O tamanho de referência é o do botão Restaurar já prototipado no Figma; não supor outro valor.
+- **Diretrizes de implementação:** Usar o tamanho do ícone e do botão do Restaurar, conforme o Figma, também para o Desfazer, e confirmar se a diferença vem apenas do ícone (16 contra 18) ou também de estilo da classe do botão. Preservar a posição do Restaurar e evitar deslocamento do layout quando o Desfazer aparece ou some (avaliar reservar o espaço ou manter o botão visível desabilitado sem histórico, conforme a decisão visual). Preservar funções, tooltips, nomes acessíveis, estados de foco e desabilitado, navegação por teclado e o comportamento de Desfazer e Restaurar. Como o Desfazer não existe no Figma, registrar o botão no protótipo e no Design System (mesmo tamanho e estilo do Restaurar) para que a referência visual passe a incluí-lo; não remover o botão.
+- **Critérios de aceite:**
+  - Desfazer e Restaurar têm botões e ícones do mesmo tamanho e estão alinhados, nos modos Básico e Avançado.
+  - Quando o Desfazer aparece ou desaparece, o Restaurar e o restante da barra não mudam de posição de forma perceptível.
+  - Funções, tooltips, acessibilidade e estados continuam inalterados, nos temas claro e escuro.
+  - O Figma e o Design System passam a incluir o botão Desfazer com o mesmo padrão.
+- **Justificativa:** Consistência visual entre botões da mesma barra de ações e alinhamento do Figma com a funcionalidade existente.
+- **Evidência:** Observação direta durante o uso e leitura do código em 13/12/2026 (ícones de 18 e 16). Sem captura específica nesta referência.
 
 ## Lógica e comportamento funcional
 
