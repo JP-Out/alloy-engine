@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Evitar textos explicativos sobre o funcionamento interno da interface (tooltips e notas do tipo "como isso funciona"): manter apenas mensagens curtas que informem um fato ou um estado úteis ao usuário. Manter tudo padronizado: usar somente as cores, os tamanhos e os espaçamentos já definidos no Design System (quadro Foundations do Figma: https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65), sem inventar valores novos; se faltar um valor, defini-lo primeiro no Figma a partir dos tokens existentes. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 39 referências pendentes — 14 de interface, 17 de lógica e 8 de prototipação.
+**Resumo:** 40 referências pendentes — 14 de interface, 17 de lógica e 9 de prototipação.
 
 ## Interface e consistência visual
 
@@ -706,3 +706,27 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
   - O título do editor e o restante do equalizador permanecem inalterados.
 - **Justificativa:** Eliminar a variação de cabeçalhos entre seções e tratar o cabeçalho como um padrão global.
 - **Evidência:** Captura enviada pelo usuário na conversa (título "Equalizador" com "ASTRO A50 Wireless · Gen 4" em cinza abaixo) e leitura do código em 13/12/2026. A captura é um anexo da conversa, não do repositório.
+
+### REF-040 — Padronizar os controles deslizantes de nível em escala percentual normalizada
+
+- **Data:** 13/12/2026
+- **Status:** Pendente
+- **Área:** Componentes compartilhados / Controle deslizante (SliderControl) / Brilho e velocidade do teclado; demais controles de nível de periféricos
+- **Categoria:** Prototipação e Design System (com mudança de lógica de apresentação e de mapeamento)
+- **Comportamento atual:** Os controles deslizantes de brilho e de velocidade do teclado funcionam em pontos nativos do dispositivo, hoje de 1 a 5 (e, em alguns casos, de 0 a 5), com posições discretas definidas pelo domínio do teclado. Leitura inicial do código e da especificação: o controle recebe o máximo e a lista de níveis permitidos do teclado e ajusta o gesto ao nível legal mais próximo; a especificação (DEVICE_UI_SPEC.md) define a variante Stepped, com posições legais explícitas e marcas conforme o domínio, e valores exibidos na unidade do domínio.
+- **Comportamento desejado:** Pensando em uma interface global, que atenda periféricos com domínios muito diferentes (por exemplo, de 1 a 5, de 1 a 20, de 1 a 50 ou apenas dois pontos), padronizar os controles deslizantes de nível em uma escala percentual normalizada. O mínimo do dispositivo é sempre o mínimo do controle e o máximo do dispositivo é sempre o máximo, qualquer que seja a unidade nativa. O trajeto entre eles é proporcional e igual para todos: o ponto médio do controle corresponde à metade do domínio, tanto em um dispositivo de 1 a 5 quanto em um de 1 a 25. O controle responde de forma uniforme, e a conversão para o valor nativo do periférico fica por conta de uma camada de mapeamento, que usa o nível legal mais próximo da posição escolhida.
+- **Pontos de decisão (a definir no refinamento e no Figma):**
+  - Como exibir o valor ao usuário: em porcentagem (por exemplo, 0–100%) para controles abstratos de nível, como brilho e velocidade; e se o valor nativo continua visível quando for relevante.
+  - Qual percentual corresponde ao mínimo do domínio (0% ou o primeiro nível legal, por exemplo o mínimo 1 da REF-039) e como arredondar entre posição e nível legal.
+  - Como tratar domínios com poucas posições (por exemplo, apenas dois pontos): manter as posições discretas e o encaixe, sem oferecer valores intermediários inexistentes.
+  - Escopo: aplicar a níveis sem unidade física própria (brilho, velocidade e semelhantes); grandezas com unidade física significativa (DPI, Hz, dB e outras) devem manter a unidade, conforme a especificação atual, salvo decisão em contrário.
+- **Fluxo:** (1) Definir no Figma e no Design System o comportamento e a apresentação do controle normalizado (posição, marcas, valor exibido, estados) e atualizar a especificação, registrando o conflito com o trecho atual sobre unidades e a variante Stepped; (2) aprovar o protótipo; (3) implementar a camada de mapeamento entre a escala normalizada e o domínio nativo de cada capacidade, usando o componente compartilhado; (4) validar com os domínios existentes e com domínios simulados diferentes. A implementação depende da aprovação do protótipo.
+- **Diretrizes:** A conversão não pode gravar valores fora do domínio nem inventar níveis intermediários inexistentes no hardware; escritas continuam limitadas aos níveis legais liberados e às salvaguardas vigentes. Preservar a leitura do valor real confirmado pelo dispositivo, a navegação por teclado (passos coerentes), o rótulo acessível e os valores falados por leitores de tela. A mesma lógica deve valer para brilho, velocidade e futuros controles de nível, no mesmo componente, sem regras específicas por modelo. Usar somente tamanhos, cores e espaçamentos do Foundations (https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65). Considerar a interação com a REF-039 (mínimo de brilho em 1) e com a REF-037 (efeitos em que brilho e velocidade ainda não estão liberados).
+- **Critérios de aceite:**
+  - O protótipo e a especificação definem o controle normalizado e foram aprovados antes da implementação.
+  - Em controles de nível, o mínimo e o máximo do controle correspondem sempre ao mínimo e ao máximo do domínio do dispositivo, e o ponto médio corresponde à metade do domínio, para domínios de tamanhos diferentes (por exemplo, 1–5, 1–25 e dois pontos).
+  - O valor é exibido na escala definida, e a conversão para o valor nativo usa apenas níveis legais, sem gravar valores fora do domínio.
+  - Brilho e velocidade do teclado usam o novo comportamento sem perder a leitura do valor real, a acessibilidade nem as salvaguardas de escrita.
+  - O comportamento é verificado nos dois temas e com domínios simulados distintos, sem regras específicas por modelo.
+- **Justificativa:** Tornar o controle deslizante independente do modelo e da unidade do periférico, para que a interface funcione para qualquer dispositivo atual ou futuro com a mesma resposta visual.
+- **Evidência:** Descrição do usuário durante o uso e leitura do código e da especificação em 13/12/2026; sem captura específica. Os domínios de outros periféricos citados (20, 25, 50 ou dois pontos) são exemplos hipotéticos dados pelo usuário.
