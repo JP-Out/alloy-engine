@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 26 referências pendentes — 8 de interface, 12 de lógica e 6 de prototipação.
+**Resumo:** 27 referências pendentes — 9 de interface, 12 de lógica e 6 de prototipação.
 
 ## Interface e consistência visual
 
@@ -148,6 +148,22 @@ Ajustes de aparência, layout e padronização de componentes com referência vi
   - Funciona nos dois temas e nas visualizações em grade e em lista.
 - **Justificativa:** Facilitar a identificação imediata de quais dispositivos estão desconectados.
 - **Evidência:** Observação direta durante o uso; sem captura específica nesta referência.
+
+### REF-027 — Substituir o ícone USB pelo ícone usado no Figma
+
+- **Data:** 13/12/2026
+- **Status:** Pendente
+- **Área:** Toda a interface / ícone USB (observado nos cartões da Home e na navegação das Configurações)
+- **Categoria:** Interface e consistência visual
+- **Comportamento atual:** O ícone USB usado pelo aplicativo não agrada ao usuário e não é idêntico ao ícone USB definido no Figma. Pela leitura inicial do código, o ícone vem da biblioteca Lucide (`Usb`) e é usado, por exemplo, para indicar conexão por cabo nos cartões de dispositivos da Home e no item Dispositivos da navegação das Configurações.
+- **Comportamento desejado:** Usar o mesmo ícone USB do Figma em todos os pontos em que o ícone aparece, de forma que a implementação e o design coincidam.
+- **Diretrizes de implementação:** Comparar o ícone do Figma com o da Lucide para identificar se o Figma usa outra variante ou outro nome da própria biblioteca (nesse caso, trocar a referência) ou um desenho próprio (nesse caso, adicionar como ícone personalizado do Design System). Levantar todos os usos do ícone USB para aplicar a mudança de forma consistente. Preservar tamanho, espessura de traço, alinhamento, cores por tema, estados e nomes acessíveis. Não alterar os demais ícones. A verificação deve confirmar no Figma qual é o ícone de referência antes de qualquer troca; se houver dúvida, registrar o conflito antes de decidir, pois o Figma define a referência visual.
+- **Critérios de aceite:**
+  - O ícone USB exibido em todos os pontos de uso é idêntico ao do Figma.
+  - Tamanho, traço, alinhamento e cores permanecem coerentes com os demais ícones, nos temas claro e escuro.
+  - Nenhum outro ícone é alterado; significado e acessibilidade permanecem.
+- **Justificativa:** Alinhar a implementação ao design aprovado e melhorar a aparência do ícone.
+- **Evidência:** Observação direta durante o uso; sem captura. A diferença exata em relação ao Figma ainda precisa ser verificada.
 
 ## Lógica e comportamento funcional
 
