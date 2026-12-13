@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Evitar textos explicativos sobre o funcionamento interno da interface (tooltips e notas do tipo "como isso funciona"): manter apenas mensagens curtas que informem um fato ou um estado úteis ao usuário. Manter tudo padronizado: usar somente as cores, os tamanhos e os espaçamentos já definidos no Design System (quadro Foundations do Figma: https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65), sem inventar valores novos; se faltar um valor, defini-lo primeiro no Figma a partir dos tokens existentes. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 41 referências pendentes — 14 de interface, 18 de lógica e 9 de prototipação.
+**Resumo:** 42 referências pendentes — 14 de interface, 18 de lógica e 10 de prototipação.
 
 ## Interface e consistência visual
 
@@ -750,3 +750,23 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
   - O comportamento é verificado nos dois temas e com domínios simulados distintos, sem regras específicas por modelo.
 - **Justificativa:** Tornar o controle deslizante independente do modelo e da unidade do periférico, para que a interface funcione para qualquer dispositivo atual ou futuro com a mesma resposta visual.
 - **Evidência:** Descrição do usuário durante o uso e leitura do código e da especificação em 13/12/2026; sem captura específica. Os domínios de outros periféricos citados (20, 25, 50 ou dois pontos) são exemplos hipotéticos dados pelo usuário.
+
+### REF-042 — Prévia do teclado dinâmica, acompanhando efeitos e mudanças de estado (funcionalidade futura)
+
+- **Data:** 13/12/2026
+- **Status:** Pendente — funcionalidade futura
+- **Área:** Teclado / Iluminação / Prévia do teclado
+- **Categoria:** Prototipação e Design System (com implementação posterior)
+- **Comportamento atual:** A prévia do teclado é estática: ela não acompanha os efeitos de iluminação do teclado e não tem animação nem transição quando a cor muda ou quando a iluminação é apagada ou ligada; o resultado simplesmente troca de estado. Leitura inicial do código e da documentação: a prévia só tem modelo visual para Spectrum, Sólido e Paleta, e os demais efeitos aparecem sem modelo visual; a arquitetura da prévia dinâmica já está especificada em RGB_EFFECT_PREVIEW.md, mas a parte animada ainda não foi implementada.
+- **Comportamento desejado:** Fazer a prévia seguir o comportamento do teclado: animar os efeitos que se movem ou variam no tempo (por exemplo, Spectrum, ondas, respiração e frentes direcionais), refletir em tempo real as mudanças de cor, de brilho, de velocidade e de direção e fazer transições suaves ao ligar ou apagar a iluminação. A prévia continua sendo uma representação calculada a partir dos parâmetros, e não uma imagem do estado instantâneo físico do teclado.
+- **Fluxo:** (1) Prototipar no Figma o comportamento animado da prévia (estados ligada e apagada, transições de cor, brilho e ligar/apagar, e a representação dos efeitos animados), com os tokens do Foundations, nos dois temas; (2) obter aprovação visual e definir a lista de efeitos que receberão animação, na ordem de validação da REF-041; (3) calibrar cada efeito com medições e gravações da unidade, conforme o plano de implementação do RGB_EFFECT_PREVIEW.md (primeira animação com o Spectrum, depois grupos de efeitos e cobertura); (4) implementar e validar desempenho e fidelidade. A implementação depende da aprovação do protótipo e das medições, e acontece de forma gradual, efeito por efeito.
+- **Dependências e referências:** REF-041 (catálogo de efeitos e validação de cada um; a prévia de um efeito só é animada após o efeito ter comportamento medido), REF-038 (sem textos explicativos sobre a prévia; mantém apenas a mensagem de ausência de modelo visual), REF-037 (efeito Corrida das Sombras sem modelo visual e com controles bloqueados) e REF-040 (domínios dos controles de nível, que alimentam a calibração).
+- **Diretrizes:** Seguir a arquitetura já especificada (prévia universal orientada por dados, renderização por tempo local independente da taxa de quadros, calibração por efeito) e o teto de fluidez configurável em APP_SETTINGS.md. Respeitar a preferência de movimento reduzido do sistema e oferecer pausa, suspender a animação quando a tela não estiver visível e cancelar a renderização ao sair da rota, para não consumir recursos. Não afirmar o estado físico do teclado nem inventar animação de efeito sem medição: efeitos sem modelo medido continuam sem modelo visual. A prévia não deve gravar nem reaplicar configurações no teclado. Usar somente cores, tamanhos e espaçamentos do Foundations (https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65).
+- **Critérios de aceite:**
+  - O protótipo com o comportamento animado foi aprovado e a lista de efeitos animados definida antes da implementação.
+  - A prévia reflete mudanças de cor, brilho, velocidade e direção e faz transição ao ligar ou apagar a iluminação, nos efeitos com modelo medido.
+  - Efeitos animados seguem o comportamento medido do teclado, sem animação inventada; os demais continuam sem modelo visual.
+  - A animação respeita o movimento reduzido, a pausa e o teto de fluidez, e é suspensa fora de vista, com desempenho aceitável no WebKitGTK real.
+  - Funciona nos dois temas e não altera o estado do teclado.
+- **Justificativa:** Dar ao usuário um retorno visual imediato do que cada ajuste faz, acompanhando os efeitos do teclado.
+- **Evidência:** Observação do usuário durante o uso (a prévia é estática e não anima mudanças de cor nem de ligar ou apagar) e leitura do código e da documentação em 13/12/2026.
