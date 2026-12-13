@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 20 referências pendentes — 5 de interface, 10 de lógica e 5 de prototipação.
+**Resumo:** 21 referências pendentes — 6 de interface, 10 de lógica e 5 de prototipação.
 
 ## Interface e consistência visual
 
@@ -98,6 +98,22 @@ Ajustes de aparência, layout e padronização de componentes com referência vi
   - As dimensões externas dos botões, suas posições e funcionalidades permanecem inalteradas.
 - **Justificativa:** Melhorar a legibilidade e a consistência dos controles sem ampliar o espaço ocupado.
 - **Evidência:** Captura `image(20261212-032553).webp`, mostrando o botão com ícone de importação no cabeçalho Presets e o botão de adição ao lado de Meus presets. A dimensão exata e o rótulo funcional do primeiro botão devem ser confirmados na implementação.
+
+### REF-021 — Reduzir levemente o ícone do Alloy Engine na bandeja do sistema
+
+- **Data:** 12/12/2026
+- **Status:** Pendente
+- **Área:** Bandeja do sistema / ícone do Alloy Engine
+- **Categoria:** Interface e consistência visual
+- **Comportamento atual:** Em um teste com o aplicativo na bandeja do sistema, o ícone do Alloy Engine apareceu ligeiramente maior que os demais ícones da bandeja, que são um pouco menores. Na versão atual o aplicativo não aparece na bandeja; a observação vem do teste anterior.
+- **Comportamento desejado:** Quando o ícone da bandeja estiver presente, reduzi-lo em cerca de 1 a 2 px para que fique alinhado ao tamanho dos outros ícones.
+- **Diretrizes de implementação:** Verificar primeiro se o suporte à bandeja ainda existe no código ou se foi removido, e se a presença do ícone na bandeja faz parte da especificação vigente; não reintroduzir a bandeja apenas por esta observação. Comparar com os demais ícones da bandeja, considerando as dimensões e o escalonamento do ambiente Linux/Wayland e do host da bandeja. A redução de 1–2 px é uma estimativa a validar visualmente. Preservar a marca 03B original (proporções e identidade) e a legibilidade nos temas claro e escuro do painel.
+- **Critérios de aceite:**
+  - Se a bandeja fizer parte do produto, o ícone do Alloy Engine tem o mesmo tamanho visual dos demais ícones, sem perder nitidez.
+  - Proporções da marca e alinhamento permanecem preservados.
+  - Se a bandeja não fizer parte do produto, registrar a decisão e encerrar a referência sem alteração.
+- **Justificativa:** Manter a consistência visual entre ícones da bandeja.
+- **Evidência:** Observação direta durante um teste com a bandeja; sem captura. Funcionalidade ausente na versão atual.
 
 ## Lógica e comportamento funcional
 
