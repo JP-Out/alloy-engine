@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 21 referências pendentes — 6 de interface, 10 de lógica e 5 de prototipação.
+**Resumo:** 22 referências pendentes — 7 de interface, 10 de lógica e 5 de prototipação.
 
 ## Interface e consistência visual
 
@@ -114,6 +114,23 @@ Ajustes de aparência, layout e padronização de componentes com referência vi
   - Se a bandeja não fizer parte do produto, registrar a decisão e encerrar a referência sem alteração.
 - **Justificativa:** Manter a consistência visual entre ícones da bandeja.
 - **Evidência:** Observação direta durante um teste com a bandeja; sem captura. Funcionalidade ausente na versão atual.
+
+### REF-022 — Dispor lado a lado os painéis da tela de configurações do teclado
+
+- **Data:** 12/12/2026
+- **Status:** Pendente
+- **Área:** Teclado / configurações do dispositivo (painéis Identificação e Preferências)
+- **Categoria:** Interface e consistência visual
+- **Comportamento atual:** Na tela de configurações do dispositivo do teclado, os painéis de identificação e de preferências ficam um abaixo do outro, o que gera rolagem vertical na tela.
+- **Comportamento desejado:** Dispor os dois painéis lado a lado, seguindo o padrão já existente na tela equivalente do headset, e reduzir ou eliminar a rolagem causada pelo empilhamento.
+- **Diretrizes de implementação:** Reutilizar o layout, o contêiner e os tokens de espaçamento da tela de configurações do headset, em vez de criar um layout novo; confirmar no código se há componente compartilhado. Definir o comportamento em janelas estreitas (por exemplo, retorno ao empilhamento abaixo de uma largura mínima, incluindo 800 × 600), sem cortes nem rolagem horizontal. Preservar o conteúdo, as funções, a ordem de foco por teclado e a acessibilidade dos painéis. Verificar se outros periféricos têm a mesma tela antes de aplicar uma correção compartilhada.
+- **Critérios de aceite:**
+  - Identificação e Preferências aparecem lado a lado no teclado, com a mesma estrutura visual da tela do headset.
+  - A rolagem vertical deixa de ser necessária em tamanhos de janela comuns; em janelas pequenas o layout se adapta sem cortes.
+  - Conteúdo e funções dos painéis permanecem inalterados; navegação por teclado e foco continuam coerentes.
+  - Validado nos temas claro e escuro e no WebKitGTK real.
+- **Justificativa:** Aproveitar melhor o espaço horizontal e manter a consistência entre as telas de configurações dos periféricos.
+- **Evidência:** Observação direta durante o uso; sem captura específica nesta referência.
 
 ## Lógica e comportamento funcional
 
