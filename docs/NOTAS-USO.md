@@ -186,21 +186,22 @@ Ajustes de aparência, layout e padronização de componentes com referência vi
 - **Justificativa:** Consistência visual entre botões da mesma barra de ações e alinhamento do Figma com a funcionalidade existente.
 - **Evidência:** Observação direta durante o uso e leitura do código em 13/12/2026 (ícones de 18 e 16). Sem captura específica nesta referência.
 
-### REF-030 — Corrigir a cor do botão destrutivo no hover (Excluir preset)
+### REF-030 — Corrigir a cor dos botões de confirmação no hover (Excluir preset e Criar preset)
 
 - **Data:** 13/12/2026
 - **Status:** Pendente
-- **Área:** ASTRO A50 / Equalizador / Janela modal Excluir preset; botões destrutivos em geral
+- **Área:** ASTRO A50 / Equalizador / Janelas modais Excluir preset e Novo preset; botões de confirmação primários e destrutivos em geral
 - **Categoria:** Interface e consistência visual (Design System)
-- **Comportamento atual:** Na janela modal de confirmação ao excluir um preset, o botão Excluir é vermelho, mas ao passar o cursor sobre ele muda para cinza, o que destoa e enfraquece o sentido de ação destrutiva. Leitura inicial do código: o botão destrutivo do diálogo define apenas fundo e cor próprios, sem estado de hover, e o estilo de hover do botão padrão (`.alloy-button:hover:not(:disabled)`) tem especificidade maior e sobrescreve o fundo vermelho com o fundo neutro. A mesma causa pode afetar outros botões destrutivos (por exemplo, a confirmação de redefinição nas Configurações, que usa apenas cor e borda em vermelho).
-- **Comportamento desejado:** No hover, o botão Excluir não deve ficar cinza: deve permanecer vermelho, com um vermelho ligeiramente mais intenso (ou, no mínimo, sem mudar de cor). A preferência do usuário é um hover um pouco mais vermelho; ambas as opções são aceitáveis, desde que o botão continue claramente destrutivo.
-- **Diretrizes de implementação:** Definir estados explícitos (normal, hover, foco, ativo e desabilitado) para o botão destrutivo, usando tokens do Design System (por exemplo, derivados do token de erro) e não valores fixos; verificar se o Figma já prevê o hover do botão destrutivo e, se não, adicioná-lo antes de implementar. Tratar a causa (especificidade ou ordem das regras) e não apenas o sintoma, e avaliar criar uma variante destrutiva compartilhada para os diálogos de exclusão e redefinição. Garantir contraste suficiente do texto sobre o fundo em todos os estados e nos dois temas, e preservar o indicador de foco e o estado desabilitado. Não alterar a ação nem o fluxo de confirmação.
+- **Comportamento atual:** Na janela modal de confirmação ao excluir um preset, o botão Excluir é vermelho, mas ao passar o cursor sobre ele muda para cinza, o que destoa e enfraquece o sentido de ação destrutiva. Leitura inicial do código: o botão destrutivo do diálogo define apenas fundo e cor próprios, sem estado de hover, e o estilo de hover do botão padrão (`.alloy-button:hover:not(:disabled)`) tem especificidade maior e sobrescreve o fundo vermelho com o fundo neutro. O mesmo ocorre no botão Criar preset da janela modal Novo preset, que é azul e também fica cinza no hover; o botão primário dos diálogos define fundo e cor próprios com especificidade menor que a do hover padrão, sofrendo a mesma sobrescrita. A mesma causa pode afetar outros botões destrutivos e primários (por exemplo, a confirmação de redefinição nas Configurações, que usa apenas cor e borda em vermelho).
+- **Comportamento desejado:** No hover, o botão Excluir não deve ficar cinza: deve permanecer vermelho, com um vermelho ligeiramente mais intenso (ou, no mínimo, sem mudar de cor). A preferência do usuário é um hover um pouco mais vermelho; ambas as opções são aceitáveis, desde que o botão continue claramente destrutivo. No botão Criar preset, o hover também não deve ficar cinza: preferencialmente um azul ligeiramente mais intenso (ou, no mínimo, sem mudar de cor).
+- **Diretrizes de implementação:** Definir estados explícitos (normal, hover, foco, ativo e desabilitado) para os botões primário e destrutivo dos diálogos, usando tokens do Design System (por exemplo, derivados do token de erro) e não valores fixos; verificar se o Figma já prevê o hover do botão destrutivo e, se não, adicioná-lo antes de implementar. Tratar a causa (especificidade ou ordem das regras) e não apenas o sintoma, e avaliar criar variantes primária e destrutiva compartilhadas para os diálogos (exclusão, redefinição, novo preset e demais). Garantir contraste suficiente do texto sobre o fundo em todos os estados e nos dois temas, e preservar o indicador de foco e o estado desabilitado. Não alterar a ação nem o fluxo de confirmação.
 - **Critérios de aceite:**
   - O botão Excluir do diálogo de exclusão de preset permanece vermelho no hover, com uma tonalidade igual ou mais intensa, e nunca cinza.
+  - O botão Criar preset do diálogo Novo preset permanece azul no hover, igual ou mais intenso, e nunca cinza.
   - Foco, pressionado e desabilitado têm aparência coerente e contraste adequado nos temas claro e escuro.
-  - Outros botões destrutivos equivalentes foram revisados e seguem o mesmo padrão.
+  - Outros botões primários e destrutivos equivalentes dos diálogos foram revisados e seguem o mesmo padrão.
   - Nenhuma regressão nos botões neutros e primários.
-- **Justificativa:** Manter a identidade visual de ação destrutiva e evitar um estado de hover que parece desabilitado ou incoerente.
+- **Justificativa:** Manter a identidade visual das ações de confirmação (destrutiva e primária) e evitar um estado de hover que parece desabilitado ou incoerente.
 - **Evidência:** Observação direta durante o uso e leitura do CSS em 13/12/2026; sem captura específica nesta referência.
 
 ## Lógica e comportamento funcional
