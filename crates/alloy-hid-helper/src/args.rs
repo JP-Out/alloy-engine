@@ -1,15 +1,18 @@
 //! Gramática estrita da linha de comando. Nada além destas formas é aceito:
 //!
 //! ```text
-//! alloy-hid-helper vata read
-//! alloy-hid-helper vata apply --unit <token> --state <sha256> effect <id>
-//! alloy-hid-helper vata apply --unit <token> --state <sha256> brightness <nível>
-//! alloy-hid-helper vata apply --unit <token> --state <sha256> speed <nível>
-//! alloy-hid-helper vata apply --unit <token> --state <sha256> color <RRGGBB>
+//! alloy-hid-helper vata --protocol 2 read
+//! alloy-hid-helper vata --protocol 2 apply --unit <token> --state <sha256> effect <id>
+//! alloy-hid-helper vata --protocol 2 apply --unit <token> --state <sha256> brightness <nível>
+//! alloy-hid-helper vata --protocol 2 apply --unit <token> --state <sha256> speed <nível>
+//! alloy-hid-helper vata --protocol 2 apply --unit <token> --state <sha256> color <RRGGBB>
 //! ```
 //!
 //! Não há caminho, offset, comando HID nem bytes livres. A validação de
-//! capacidade acontece depois, contra o estado lido do teclado.
+//! capacidade acontece depois, contra o estado lido do teclado. A versão do
+//! protocolo (`wire::VERSION`) é obrigatória: um aplicativo de outra versão é
+//! recusado antes de qualquer acesso, assim como este auxiliar é recusado por
+//! um aplicativo de outra versão.
 
 use std::ffi::OsString;
 
@@ -63,18 +66,16 @@ pub fn parse(arguments: &[OsString]) -> Option<Command> {
         }
         words.push(word);
     }
-    match words.as_slice() {
-        ["vata", "read"] => Some(Command::Read),
-        [
-            "vata",
-            "apply",
-            "--unit",
-            unit,
-            "--state",
-            state,
-            kind,
-            value,
-        ] => {
+    let version = alloy_core::vata::wire::VERSION.to_string();
+    let ["vata", "--protocol", protocol, operation @ ..] = words.as_slice() else {
+        return None;
+    };
+    if *protocol != version {
+        return None;
+    }
+    match operation {
+        ["read"] => Some(Command::Read),
+        ["apply", "--unit", unit, "--state", state, kind, value] => {
             if !valid_unit(unit) || !digest(state) {
                 return None;
             }
@@ -111,10 +112,10 @@ mod tests {
 
     #[test]
     fn only_the_documented_forms_are_accepted() {
-        assert_eq!(parse(&words("vata read")), Some(Command::Read));
+        assert_eq!(parse(&words("vata --protocol 2 read")), Some(Command::Read));
         let apply = |tail: &str| {
             parse(&words(&format!(
-                "vata apply --unit b3d5:3-4:241:2 --state {STATE} {tail}"
+                "vata --protocol 2 apply --unit b3d5:3-4:241:2 --state {STATE} {tail}"
             )))
         };
         assert_eq!(
@@ -170,11 +171,18 @@ mod tests {
         for bad in [
             "",
             "vata",
-            "vata read extra",
-            "vata write",
-            "astro read",
-            "vata apply --state x --unit y brightness 4",
-            "vata apply --unit ../dev/hidraw0 --state 00 brightness 4",
+            // Gramática da 07.5, sem protocolo, e versões alheias.
+            "vata read",
+            "vata --protocol 1 read",
+            "vata --protocol 3 read",
+            "vata --protocol 02 read",
+            "vata --protocol read",
+            "--protocol 2 vata read",
+            "vata --protocol 2 read extra",
+            "vata --protocol 2 write",
+            "astro --protocol 2 read",
+            "vata --protocol 2 apply --state x --unit y brightness 4",
+            "vata --protocol 2 apply --unit ../dev/hidraw0 --state 00 brightness 4",
         ] {
             assert_eq!(parse(&words(bad)), None, "{bad}");
         }
@@ -182,16 +190,28 @@ mod tests {
         let upper = STATE.to_uppercase();
         assert_eq!(
             parse(&words(&format!(
-                "vata apply --unit u1 --state {upper} speed 3"
+                "vata --protocol 2 apply --unit u1 --state {upper} speed 3"
             ))),
             None
         );
         // Argumento não UTF-8 ou longo demais.
         use std::os::unix::ffi::OsStringExt;
-        let mut odd = words("vata read");
-        odd[1] = OsString::from_vec(vec![0xff, 0xfe]);
+        let mut odd = words("vata --protocol 2 read");
+        odd[3] = OsString::from_vec(vec![0xff, 0xfe]);
         assert_eq!(parse(&odd), None);
-        assert_eq!(parse(&words(&format!("vata {}", "r".repeat(97)))), None);
+        assert_eq!(
+            parse(&words(&format!("vata --protocol 2 {}", "r".repeat(97)))),
+            None
+        );
+    }
+
+    #[test]
+    fn the_rendered_read_is_the_accepted_read() {
+        let rendered: Vec<OsString> = alloy_core::vata::wire::read_arguments()
+            .into_iter()
+            .map(Into::into)
+            .collect();
+        assert_eq!(parse(&rendered), Some(Command::Read));
     }
 
     #[test]

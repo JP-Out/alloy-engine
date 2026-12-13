@@ -272,9 +272,9 @@ Decisões tomadas na implementação, dentro das regras acima:
 
 ### Permissões do sistema
 
-- **Decisão.** O aplicativo nunca roda como root (a sessão HID já recusa `euid` 0, verificado no código). O pacote não usa setuid, capabilities de arquivo, daemon ou serviço privilegiado.
+- **Decisão.** O aplicativo nunca roda como root (a sessão HID já recusa `euid` 0, verificado no código). O pacote não usa setuid, capabilities de arquivo, daemon ou serviço privilegiado. **Exceção aprovada em 12/12/2026 (0.2.0):** o auxiliar `setgid alloy-hid` do VATA PRO, nunca root, nas [condições da decisão](REDRAGON_VATA_PRO.md#decisão-auxiliar-setgid-alternativa-b-aprovada-em-12122026) ([ciclo no pacote](#auxiliar-do-vata-pro-no-pacote-076)).
 - **Verificado no código.** As escritas PipeWire dependem apenas da sessão do usuário. A leitura e as escritas HID exigem ACL no hidraw da interface 06 da base A50, hoje aplicada temporariamente em cada ensaio autorizado.
-- **Regra validada (06.6.7).** `/usr/lib/udev/rules.d/70-alloy-engine.rules`, com `TAG+="uaccess"` restrita ao hidraw da interface 06 da base `9886:002c`. A ACL vale para o usuário do assento ativo. Nenhuma regra para o VATA PRO ou para outros dispositivos.
+- **Regra validada (06.6.7).** `/usr/lib/udev/rules.d/70-alloy-engine.rules`, com `TAG+="uaccess"` restrita ao hidraw da interface 06 da base `9886:002c`. A ACL vale para o usuário do assento ativo. Nenhuma ACL para o VATA PRO ou para outros dispositivos. Desde a 0.2.0, `71-alloy-engine-vata.rules` dá `root:alloy-hid 0660` só ao hidraw da interface 01 do VATA PRO (`0c45:5004`, revisão `0105`), sem `uaccess`.
 - **Decisão (D5).** A ativação definitiva da regra ficou condicionada a um gate autorizado próprio (06.6.7): correspondência só com a interface pretendida, comparação de ACLs antes e depois, remoção que restaura o estado original e ausência de efeito em outras interfaces. **O gate foi aprovado em 11/12/2026** (registro em [TESTING.md](TESTING.md#gate-da-regra-udev--0667)). O pacote da `v0.1.0` instala a regra em `/usr/lib/udev/rules.d/`, sem script de instalação, e nunca chama `udevadm trigger` por conta própria. A instalação do pacote na sessão pertence à 06.6.8.
 
 **Regra udev · instalação, atualização, remoção e reversão.**
@@ -284,6 +284,25 @@ Decisões tomadas na implementação, dentro das regras acima:
 - **Atualização.** O arquivo é substituído e as regras são recarregadas. O nó já existente mantém a ACL, e uma regra alterada só vale na próxima reconexão.
 - **Remoção do pacote.** A regra some e o hook recarrega as regras. A ACL do nó atual **permanece** até a próxima reconexão da base, quando o nó nasce de novo como `root:root 600`, sem ACL (observado na bancada). Se quiser revogar na hora, reconecte a base.
 - **Reversão manual.** Remover o pacote (ou apagar `70-alloy-engine.rules` de `/usr/lib/udev/rules.d/`), executar `udevadm control --reload` e reconectar a base. Nenhuma ação em outros dispositivos.
+
+### Auxiliar do VATA PRO no pacote (07.6)
+
+**Implementado na 07.6.** O auxiliar e a configuração da bancada da 07.5 entram no pacote sem mudança de conteúdo:
+
+| Arquivo do pacote | Origem | Estado instalado |
+| --- | --- | --- |
+| `/usr/lib/alloy-engine/alloy-hid-helper` | `cargo build --release --locked -p alloy-hid-helper` | No arquivo do pacote, `root:root 0755`, sem privilégio. O `alloy-engine.install` aplica `root:alloy-hid 2755` |
+| `/usr/lib/sysusers.d/alloy-hid.conf` | `packaging/vata-helper/alloy-hid.sysusers` | Grupo de sistema `alloy-hid`, sem membros |
+| `/usr/lib/tmpfiles.d/alloy-hid.conf` | `packaging/vata-helper/alloy-hid.tmpfiles` | `/run/alloy-hid` `0770`, `vata.state` e `vata.journal` `0660`, todos `root:alloy-hid` |
+| `/usr/lib/udev/rules.d/71-alloy-engine-vata.rules` | `packaging/vata-helper/71-alloy-engine-vata.rules` | Interface 01 do VATA PRO, `GROUP`/`MODE 0660`, sem `uaccess` |
+
+- **GID no destino.** O GID do grupo só existe no sistema de destino, e o pacman extrai o dono numérico. Por isso o binário vai sem `setgid`. Em `post_install` e `post_upgrade`, o `alloy-engine.install` cria o grupo pelo `sysusers` do próprio pacote, porque o hook `30-systemd-sysusers` só rodaria depois. Em seguida, aplica `chgrp` e depois `chmod 2755`, nessa ordem, porque a troca de grupo limpa o `setgid`. Em qualquer falha, o auxiliar fica sem `setgid` e o VATA fica indisponível (falha fechada). O script avisa se o grupo tiver membros. Os hooks do pacman criam `/run/alloy-hid` (`35-systemd-tmpfiles`) e recarregam o udev, sem `udevadm trigger`. Consequência esperada: `pacman -Qkk` aponta permissão e GID diferentes do arquivo do pacote no auxiliar.
+- **Atualização.** O pacman substitui o auxiliar por um arquivo sem `setgid` até o `post_upgrade`. Nesse intervalo, o aplicativo o recusa (`helper_unavailable`). `/run/alloy-hid` nunca é recriado nem truncado: o `tmpfiles` com `f` só cria o que falta, e trava, limites e bloqueios sobrevivem.
+- **Remoção.** Saem o auxiliar, a configuração e a regra. Ficam o grupo, que o Arch não remove, e `/run/alloy-hid`, que some no boot: um bloqueio do auxiliar continua valendo até a reconexão ou o boot. O `hidraw` da interface 01 mantém `root:alloy-hid 0660` até a reconexão, sem membros nem auxiliar. Reconecte o teclado para voltar a `root:root 0600`.
+- **Retorno para a 0.1.0.** É a remoção acima mais a 0.1.0. A 0.1.0 não acessa o VATA e ignora `vata-recovery/`. O schema do banco é o mesmo (4).
+- **Protocolo 2.** O aplicativo só aceita o auxiliar do caminho fixo do canal (`/usr/lib/alloy-engine/` na Stable, `/usr/local/lib/alloy-engine/` no Dev). A linha de comando leva a versão do protocolo (`vata --protocol 2 …`): um auxiliar da 07.5 recusa a gramática antes de abrir o nó (`usage`), e o aplicativo recusa respostas de outra versão. Assim, nenhum auxiliar anterior à correção de segurança da 07.5 executa uma escrita pedida pela 0.2.0, e um auxiliar novo não atende um aplicativo antigo.
+- **Serialização entre canais.** Os auxiliares do pacote (Stable) e da bancada (Dev) usam o mesmo `/run/alloy-hid/vata.state`, com `flock`, limites de frequência e bloqueio da conexão. No aplicativo, os dois canais usam a mesma raiz de segurança (D2) e os mesmos registros `vata-recovery/`.
+- **Transição da bancada do Dev.** A bancada da 07.5 instalou grupo, `tmpfiles` e regra em `/etc`. Com o mesmo nome de arquivo, essas cópias mascaram as do pacote, sem duplicar a regra. Depois de instalar o pacote, `scripts/vata-helper-dev.sh adopt` remove só as cópias de `/etc` idênticas às do pacote, sem tocar em `/run/alloy-hid` nem no grupo. Com o pacote instalado, `install` troca apenas o auxiliar do Dev e recusa um binário cujo protocolo não seja o atual. Nenhum comando apaga `/run/alloy-hid`, e `uninstall` só remove o grupo quando o pacote não está instalado.
 
 ## 5. Empacotamento inicial para Arch Linux
 
@@ -324,7 +343,7 @@ Decisões tomadas na implementação, dentro das regras acima:
 - O `prepare()` confere que o commit do arquivo (`git get-tar-commit-id`) é o declarado e que `pkgver` é a versão do aplicativo. A compilação usa `npm run build:stable -- -- --locked` (o CLI do Tauri liga `custom-protocol`; `cargo build` direto carregaria a `devUrl`), `ALLOY_SOURCE_COMMIT` e `--remap-path-prefix`, sem caminhos de build no binário.
 - `options=(!debug !lto)`: o `-flto` do `makepkg.conf` gera objetos que o `rust-lld` não liga no wrapper C do `libspa-sys`.
 - Rust (`rust-toolchain.toml`) vem do rustup dentro de `$srcdir`. Node e npm são os do Arch (26.15.0 e 12.2.3, enquanto `package.json` fixa 26.13.1), pois só constroem o frontend. A reprodutibilidade do `dist/` não depende deles, conforme a medição.
-- A documentação instalada é README, CHANGELOG, APP_SETTINGS e ASTRO_A50. A política de release fica fora do pacote por citar caminhos privados.
+- A documentação instalada é README, CHANGELOG, APP_SETTINGS e ASTRO_A50, mais REDRAGON_VATA_PRO desde a 0.2.0. A política de release fica fora do pacote por citar caminhos privados.
 - Dependências: `cairo dbus gdk-pixbuf2 glib2 glibc gtk3 libayatana-appindicator libgcc libpipewire libsoup3 sqlite systemd-libs webkit2gtk-4.1`.
 - Limitações: licença de redistribuição indefinida; a compilação precisa de rede para npm e crates (`npm ci`, `cargo fetch --locked`); o pacote definitivo sai da tag `v0.1.0`, ainda não criada.
 

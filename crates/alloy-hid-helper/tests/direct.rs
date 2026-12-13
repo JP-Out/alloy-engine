@@ -10,15 +10,18 @@ fn helper() -> Command {
     command
 }
 
-const ENVIRONMENT: &str = "{\"version\":1,\"result\":\"refused\",\"reason\":\"environment\"}\n";
+const ENVIRONMENT: &str = "{\"version\":2,\"result\":\"refused\",\"reason\":\"environment\"}\n";
 
 #[test]
 fn without_setgid_every_invocation_is_refused_before_any_access() {
     let state = "0".repeat(64);
     for arguments in [
+        vec!["vata", "--protocol", "2", "read"],
         vec!["vata", "read"],
         vec![
             "vata",
+            "--protocol",
+            "2",
             "apply",
             "--unit",
             "b3d5:3-4:241:3",
@@ -45,7 +48,9 @@ fn without_setgid_every_invocation_is_refused_before_any_access() {
 fn hostile_limits_and_closed_descriptors_still_fail_closed() {
     use std::os::unix::process::CommandExt;
     let mut command = helper();
-    command.args(["vata", "read"]).stdout(Stdio::piped());
+    command
+        .args(["vata", "--protocol", "2", "read"])
+        .stdout(Stdio::piped());
     // SAFETY: só chamadas async-signal-safe entre fork e exec.
     unsafe {
         command.pre_exec(|| {

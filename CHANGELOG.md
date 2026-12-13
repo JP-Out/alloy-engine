@@ -6,9 +6,58 @@ A seção _Não publicado_ acumula o que já está na `main`. O PR _Prepara a re
 
 ## [Não publicado]
 
+Nada ainda.
+
+## [0.2.0] - 2026-12-12
+
+Segunda Stable, de uso pessoal (_não redistribuir_). Dispositivos suportados: **ASTRO A50 Gen 4**, sem mudanças, e **Redragon VATA PRO K580RGB-PRO ABNT2**, revisão `0105`.
+
 ### Adicionado
 
-- VATA PRO, só no canal Dev e em demonstração: Iluminação e Configurações com prévia calculada do teclado ABNT2 Full Size, catálogo dos 19 efeitos e preferência de representação do teclado. Nenhuma operação no teclado real.
+- VATA PRO na Stable, sem variáveis: Iluminação e Configurações com a leitura real do teclado (efeito, brilho, velocidade, direção bruta e cor), prévia calculada do teclado ABNT2 Full Size e representação do teclado por dispositivo.
+- Escritas validadas por ação explícita, só no slot 0, com releitura: seleção de Spectrum, Sólido, Corrida das Sombras e Customizável; brilho 0–5 no Spectrum e no Sólido, e 4–5 na Passagem Dupla; velocidade 0–5 no Spectrum; e cor global do Sólido. O interruptor funciona no Spectrum e no Sólido, com bloqueio dos demais controles quando a iluminação está apagada.
+- Identidade do teclado por revisão, interfaces e descritor. Antes de cada escrita, o estado lido é conferido pelo digest. Há registro `pending` durável em `vata-recovery/` (raiz de segurança comum) e quarentena da conexão após um desfecho não confirmado.
+- Auxiliar `setgid alloy-hid` (`/usr/lib/alloy-engine/alloy-hid-helper`), nunca root, com gramática fixa (protocolo 2), sessão local ativa, endurecimento do processo, limites de frequência, serialização entre canais e bloqueio próprio da conexão em `/run/alloy-hid`.
+- Grupo de sistema `alloy-hid` sem membros (`sysusers`), `/run/alloy-hid` (`tmpfiles`) e regra udev `71-alloy-engine-vata.rules` restrita à interface 01 do teclado, sem `uaccess`. O script de instalação resolve o GID no sistema de destino.
+
+### Capacidades físicas liberadas
+
+Inclui as da [0.1.0](#010---2026-12-11), sem mudanças, mais:
+
+- Leitura da iluminação do VATA PRO (`03` e `05`) pelo auxiliar.
+- As escritas acima, todas pelo auxiliar e só na revisão `0105`. Evidências: leitura real da 07.4, gates 1 a 6 da 07.5 e bancada da velocidade em [TESTING.md](TESTING.md#vata-pro--escritas-e-acesso-definitivo-075).
+
+### Firmwares validados
+
+- ASTRO A50: sem mudanças (base `40372.43`, fone `39964.43`).
+- VATA PRO: revisão USB `0105` (`0c45:5004`), com o descritor da interface 01 conferido. Outras revisões são recusadas pela identidade, pelo auxiliar e pela regra udev.
+
+### Corrigido
+
+- Bloqueio do auxiliar mantido sem desfecho registrado e na reenumeração do hidraw (revisão de segurança da 07.5). Auxiliares anteriores a essa correção (protocolo 1) não são aceitos.
+- Prévia de cores neutras (branco e cinza) sem matiz falso.
+
+### Incompatibilidades
+
+- O auxiliar do pacote usa o protocolo 2: auxiliares de bancada da 07.5 (protocolo 1) são recusados pela 0.2.0 e precisam ser reinstalados a partir do mesmo commit.
+- O banco de preferências continua no schema 4, sem migração.
+
+### Retorno para versões anteriores
+
+- Avaliado até a **0.1.0**: retorno seguro com `pacman -U` do pacote 0.1.0, sem restaurar backup (mesmo schema e mesmos tipos de preferência). A 0.1.0 não acessa o VATA e ignora `vata-recovery/` e `vata-restore.json`. O pacman remove o auxiliar, a configuração e a regra 71. Ficam o grupo `alloy-hid`, sem membros, e `/run/alloy-hid` até o boot. Reconecte o teclado para o nó voltar a `root:root 0600`.
+
+### Instalação, atualização, retorno e remoção
+
+- **Atualizar da 0.1.0:** encerrar a Stable pela bandeja (**Sair**), conferir o `SHA256SUMS` e executar `sudo pacman -U alloy-engine-0.2.0-1-x86_64.pkg.tar.zst`. Reconectar o teclado uma vez para a regra 71 valer. Preferências, presets e registros são preservados.
+- **Bancada do Dev da 07.5:** depois de instalar, `scripts/vata-helper-dev.sh adopt` (como root) retira de `/etc` as cópias idênticas às do pacote. `install` troca o auxiliar do Dev por um do protocolo atual. Nenhum dos dois apaga `/run/alloy-hid`.
+- **Retornar e remover:** como na 0.1.0, com as notas acima. `pacman -Qkk` aponta permissão e GID diferentes no auxiliar, por projeto ([detalhes](RELEASE_POLICY.md#auxiliar-do-vata-pro-no-pacote-076)).
+
+### Limitações conhecidas
+
+- VATA PRO: direção, paleta, Customizável por tecla, os demais efeitos e níveis e os slots 1 e 2 seguem indisponíveis. A persistência de cada campo no flash não foi caracterizada.
+- A fidelidade de cor depende de uma porta USB com alimentação suficiente: na porta original, misturas apareciam vermelhas.
+- Qualquer usuário com sessão local ativa no `seat0` pode executar o auxiliar dentro dos domínios e limites. Outro programa aberto como root no mesmo nó (OpenRGB, por exemplo) só é excluído de forma cooperativa.
+- As demais limitações da 0.1.0 continuam valendo: autostart, notificações reais, atualizador e assinatura dos artefatos.
 
 ## [0.1.0] - 2026-12-11
 

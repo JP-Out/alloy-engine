@@ -89,10 +89,10 @@ A Stable é distribuída por um pacote pacman gerado a partir de um commit ou ta
 ```sh
 packaging/arch/make-source.sh <tag-ou-commit> <diretório-de-build>   # origem identificada e PKGBUILD com sha256sums
 cd <diretório-de-build> && makechrootpkg -c -r <chroot>               # chroot criado com mkarchroot
-sudo pacman -U alloy-engine-0.1.0-1-x86_64.pkg.tar.zst                # instalação, por decisão do responsável
+sudo pacman -U alloy-engine-0.2.0-1-x86_64.pkg.tar.zst                # instalação, por decisão do responsável
 ```
 
-Detalhes, dependências e limites em [RELEASE_POLICY.md](RELEASE_POLICY.md#5-empacotamento-inicial-para-arch-linux). O pacote instala a regra udev validada (`/usr/lib/udev/rules.d/70-alloy-engine.rules`), que concede acesso só ao hidraw da interface 06 do ASTRO A50 ao usuário da sessão ativa. Depois de instalar, reconecte o cabo USB da base. Para reverter, remova o pacote e reconecte a base ([detalhes](RELEASE_POLICY.md#4-capacidades-físicas-na-stable)).
+Detalhes, dependências e limites em [RELEASE_POLICY.md](RELEASE_POLICY.md#5-empacotamento-inicial-para-arch-linux). O pacote instala a regra udev validada (`/usr/lib/udev/rules.d/70-alloy-engine.rules`), que concede acesso só ao hidraw da interface 06 do ASTRO A50 ao usuário da sessão ativa. Desde a 0.2.0, ele também instala o auxiliar `setgid alloy-hid` do VATA PRO (`/usr/lib/alloy-engine/alloy-hid-helper`), o grupo `alloy-hid` sem membros (`sysusers`), `/run/alloy-hid` (`tmpfiles`) e a regra `71-alloy-engine-vata.rules`, restrita à interface 01 do teclado e sem `uaccess`. Depois de instalar, reconecte o cabo USB da base e do teclado. Para reverter, remova o pacote e reconecte os dois ([detalhes](RELEASE_POLICY.md#4-capacidades-físicas-na-stable) e [auxiliar do VATA PRO no pacote](RELEASE_POLICY.md#auxiliar-do-vata-pro-no-pacote-076)).
 
 ## Fluxo de desenvolvimento
 

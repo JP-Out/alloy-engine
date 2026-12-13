@@ -1,6 +1,7 @@
 #!/bin/sh
 # Gera a origem identificada para o PKGBUILD: arquivo `git archive` de um commit
-# ou tag, o commit completo e uma cópia do PKGBUILD com os sha256sums.
+# ou tag, o commit completo, uma cópia do PKGBUILD com os sha256sums e o
+# script de instalação do pacote.
 # Uso: make-source.sh [<ref>] <diretório-de-saída>
 # A receita e a versão vêm do próprio <ref>. Exige árvore rastreada limpa. Não usa rede nem credenciais.
 set -eu
@@ -13,6 +14,10 @@ pkgbuild=$(git show "$commit:packaging/arch/PKGBUILD")  # receita do próprio co
 ver=$(printf '%s\n' "$pkgbuild" | sed -n 's/^pkgver=//p')
 mkdir -p "$out"
 printf '%s\n' "$pkgbuild" > "$out/PKGBUILD.orig"
+# Script de instalação referenciado por `install=`, também do próprio commit.
+if git cat-file -e "$commit:packaging/arch/alloy-engine.install" 2>/dev/null; then
+  git show "$commit:packaging/arch/alloy-engine.install" > "$out/alloy-engine.install"
+fi
 tarball=alloy-engine-$ver-src.tar.gz
 git archive --format=tar --prefix="alloy-engine-$ver/" "$commit" | gzip -n -9 > "$out/$tarball"
 printf '%s\n' "$commit" > "$out/alloy-engine-$ver.commit"

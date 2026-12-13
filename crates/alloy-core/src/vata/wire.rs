@@ -12,8 +12,25 @@ use super::{
     writing::{Fault, Outcome, Refusal},
 };
 
-/// Versão do formato. O aplicativo recusa qualquer outra.
-pub const VERSION: u32 = 1;
+/// Versão do protocolo (gramática e resposta). O aplicativo recusa respostas
+/// de outra versão, e o auxiliar recusa linhas de comando sem esta versão,
+/// antes de qualquer acesso. A versão 2 (07.6) separa o auxiliar corrigido
+/// (bloqueio pela conexão USB e desfecho registrado) dos binários da 07.5: um
+/// auxiliar antigo não entende `--protocol` e nunca executa uma escrita pedida
+/// por este aplicativo.
+pub const VERSION: u32 = 2;
+
+/// Prefixo comum das linhas de comando do auxiliar.
+fn command(operation: &str) -> Vec<String> {
+    ["vata", "--protocol", &VERSION.to_string(), operation]
+        .map(str::to_owned)
+        .to_vec()
+}
+
+/// Argumentos do auxiliar para uma leitura.
+pub fn read_arguments() -> Vec<String> {
+    command("read")
+}
 
 /// Bytes de uma leitura, em hexadecimal.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -192,11 +209,9 @@ pub fn arguments(unit: &str, state: &str, change: super::writing::Change) -> Vec
         Change::Speed { value } => ("speed", value.to_string()),
         Change::Color { r, g, b } => ("color", format!("{r:02x}{g:02x}{b:02x}")),
     };
-    [
-        "vata", "apply", "--unit", unit, "--state", state, kind, &value,
-    ]
-    .map(str::to_owned)
-    .to_vec()
+    let mut arguments = command("apply");
+    arguments.extend(["--unit", unit, "--state", state, kind, &value].map(str::to_owned));
+    arguments
 }
 
 /// Token de unidade do auxiliar: barramento, endereço, porta USB e nó.
@@ -261,15 +276,18 @@ mod tests {
         if let Body::Read { unit, .. } = &mut unit.body {
             *unit = "../../dev/hidraw0".into();
         }
+        // Resposta de um auxiliar da 07.5 (protocolo 1): recusada.
         let mut version = good;
-        version.version = 2;
+        version.version = 1;
         for bad in [wrong_digest, short, slot, unit, version] {
             assert!(Response::parse(&serde_json::to_vec(&bad).unwrap()).is_none());
         }
         for line in [&b""[..], b"{}", b"not json", &[b' '; 9000]] {
             assert!(Response::parse(line).is_none());
         }
-        let refused = br#"{"version":1,"result":"refused","reason":"rate_limited"}"#;
+        let old = br#"{"version":1,"result":"refused","reason":"rate_limited"}"#;
+        assert!(Response::parse(old).is_none());
+        let refused = br#"{"version":2,"result":"refused","reason":"rate_limited"}"#;
         assert_eq!(
             Response::parse(refused).unwrap().body,
             Body::Refused {
