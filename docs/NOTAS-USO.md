@@ -14,6 +14,102 @@ Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categor
 
 **Resumo:** 44 referências pendentes — 14 de interface, 19 de lógica e 11 de prototipação.
 
+## Ordem de execução
+
+Plano para executar as referências em ondas. Cada onda pode ser pedida de uma vez ("execute a Onda 1"); dentro dela, seguir a ordem da tabela. O detalhe de cada item está na própria referência, que é a fonte de verdade: este plano só define a sequência e os pontos de parada. Uma referência com mais de uma fase (protótipo, investigação, implementação) aparece em mais de uma onda; cada onda executa só a fase indicada.
+
+**Como executar cada referência:**
+
+1. Ler o AGENTS.md e a entrada da referência (incluindo as referências citadas na coluna "Depende de").
+2. Conferir a situação atual no código: se o problema já não existir, registrar isso e seguir para a próxima.
+3. Implementar o comportamento desejado, respeitando as diretrizes da entrada e os tokens do Foundations.
+4. Validar os critérios de aceite, nos dois temas e nos dois idiomas quando aplicável.
+5. Atualizar o Status da entrada (por exemplo, "Concluída em DD/MM/AAAA", com uma linha do que foi feito) e o Resumo; um commit por referência.
+
+**Pontos de parada obrigatórios:** parar e pedir ao usuário (a) a aprovação de todo protótipo no Figma antes de implementá-lo; (b) a autorização antes de qualquer teste ou gravação no dispositivo físico, seguindo DEVICE_CAPABILITIES.md e TESTING.md; (c) uma decisão quando a entrada tiver um ponto de decisão em aberto ou faltar um valor no Foundations. Nesses casos, terminar o restante da onda e listar no relatório final o que ficou aguardando.
+
+### Onda 1 — Ajustes isolados (sem Figma novo e sem dispositivo físico)
+
+| Ordem | REF | O que é | Depende de |
+|---|---|---|---|
+| 1 | REF-004 | Esc volta à Home | — |
+| 2 | REF-008 | Esc não ativa o destaque de foco | REF-004 |
+| 3 | REF-010 | Botões laterais do mouse navegam no histórico | REF-004 |
+| 4 | REF-011 | Recarregar sem voltar à Home | — |
+| 5 | REF-003 | Ícone azul em botão selecionado | — |
+| 6 | REF-030 | Hover dos botões de confirmação dos diálogos | — |
+| 7 | REF-005 | Menus suspensos no padrão do Noise Gate | — |
+| 8 | REF-006, REF-007 | Barra de rolagem e seção ativa das Configurações | — |
+| 9 | REF-001 | Remover tooltip redundante dos cartões | — |
+| 10 | REF-038 | Remover tooltip e textos explicativos da iluminação | — |
+| 11 | REF-033 | Remover "Gen 4 · PC/Xbox" do cabeçalho | — |
+| 12 | REF-027 | Ícone USB igual ao do Figma | — |
+| 13 | REF-028, REF-029 | Tamanho do Desfazer/Restaurar e Desfazer some após Restaurar | REF-028 antes da REF-029 |
+| 14 | REF-031, REF-032 | Nome "Cópia de" e espaçamento do check do preset | — |
+| 15 | REF-022 | Painéis do teclado lado a lado | — |
+| 16 | REF-024 | Camada cinza no periférico desconectado | — |
+| 17 | REF-021 | Ícone da bandeja um pouco menor | — |
+
+### Onda 2 — Protótipos no Figma (parar para aprovação)
+
+Prototipar com os componentes e tokens do Foundations, nos dois temas, e entregar todos juntos para aprovação. Nada desta onda é implementado antes do aceite do usuário.
+
+| Ordem | REF | O que prototipar | Destrava |
+|---|---|---|---|
+| 1 | REF-035, REF-036 | Cabeçalho global (nome pequeno e azul + título da visão) em todas as visões | REF-034 |
+| 2 | REF-009 | Menu de contexto próprio | REF-013, REF-019 |
+| 3 | REF-013, REF-017 | Ações dos slots em menu de contexto e inspeção de memória simplificada | — |
+| 4 | REF-002 | Tooltip padrão do Alloy Engine | — |
+| 5 | REF-014 | Ícone de Importar preset | — |
+| 6 | REF-015 | Controle de medição do microfone | — |
+| 7 | REF-026 | Notificações do sistema | — |
+| 8 | REF-040 | Controle deslizante em escala percentual | — |
+| 9 | REF-043 | Tecla pressionada na prévia e opção nas Preferências | — |
+| 10 | REF-042 | Prévia animada (só o comportamento visual; a implementação fica na Onda 5) | — |
+
+### Onda 3 — Investigações
+
+**3a. Só software (sem dispositivo físico):**
+
+| Ordem | REF | O que investigar | Destrava |
+|---|---|---|---|
+| 1 | REF-020 | Edição do nome dos periféricos e seletores travados do teclado | REF-034 |
+| 2 | REF-044 | Textos fixos vs. dados lidos nas telas de Identificação e Preferências | correções na Onda 4 |
+| 3 | REF-023 | Opção "Sempre exibir" da decoração da janela | — |
+| 4 | REF-025 | Quais layouts e formatos de teclado oferecer | implementação na Onda 5 |
+
+**3b. Com dispositivo físico (parar para autorização antes de cada teste ou gravação):**
+
+| Ordem | REF | O que investigar | Destrava |
+|---|---|---|---|
+| 1 | REF-012 | Carregar as memórias do headset ao abrir o equalizador | REF-016 |
+| 2 | REF-016 | Conflito de memória ao ativar slots | — |
+| 3 | REF-018 | Balanço Game/Chat | — |
+| 4 | REF-039 | Brilho mínimo 1 e apagar pelo interruptor | REF-040 |
+| 5 | REF-037 | Corrida das Sombras: estado desconhecido e controles bloqueados | REF-041 |
+
+### Onda 4 — Implementar o que foi aprovado e investigado
+
+| Ordem | REF | O que é | Depende de |
+|---|---|---|---|
+| 1 | REF-035, REF-036 | Cabeçalho global | Onda 2 |
+| 2 | REF-034 | Nome de exibição dinâmico no cabeçalho | REF-020, REF-035 |
+| 3 | REF-044 | Corrigir os textos fixos encontrados | Onda 3a |
+| 4 | REF-009, REF-019 | Menu de contexto e bloqueio do menu do navegador sobre imagens | Onda 2 |
+| 5 | REF-013, REF-017 | Slots e inspeção de memória | REF-009 |
+| 6 | REF-002, REF-014, REF-015 | Tooltip, ícone de importar e microfone | Onda 2 |
+| 7 | REF-026 | Notificações do sistema | Onda 2 |
+| 8 | REF-040 | Controle deslizante percentual | Onda 2, REF-039 |
+
+### Onda 5 — Funcionalidades futuras (graduais)
+
+| Ordem | REF | O que é | Depende de |
+|---|---|---|---|
+| 1 | REF-041 | Novos efeitos de iluminação, um efeito validado por vez | REF-037, bancada |
+| 2 | REF-042 | Prévia animada, efeito por efeito | REF-041, Onda 2 |
+| 3 | REF-043 | Tecla pressionada acende e esmaece na prévia | Onda 2 |
+| 4 | REF-025 | Novos layouts e formatos de teclado | Onda 3a |
+
 ## Interface e consistência visual
 
 Ajustes de aparência, layout e padronização de componentes com referência visual existente. Podem seguir para implementação após revisão da especificação vigente.
