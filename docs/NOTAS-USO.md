@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Manter tudo padronizado: usar somente as cores, os tamanhos e os espaçamentos já definidos no Design System (quadro Foundations do Figma: https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65), sem inventar valores novos; se faltar um valor, defini-lo primeiro no Figma a partir dos tokens existentes. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 35 referências pendentes — 13 de interface, 15 de lógica e 7 de prototipação.
+**Resumo:** 36 referências pendentes — 13 de interface, 15 de lógica e 8 de prototipação.
 
 ## Interface e consistência visual
 
@@ -230,7 +230,7 @@ Ajustes de aparência, layout e padronização de componentes com referência vi
 - **Área:** Periféricos / Cabeçalho da visão Controles (observado no ASTRO A50); demais telas com a mesma informação
 - **Categoria:** Interface e consistência visual
 - **Comportamento atual:** No cabeçalho da seção Controles do headset, abaixo do título da visão, aparece o texto "Gen 4 · PC/Xbox", uma informação específica do modelo ASTRO A50 do usuário. Leitura inicial do código: o texto está escrito diretamente na página do ASTRO. A mesma informação específica de modelo aparece também como "ASTRO A50 Wireless · Gen 4" no subtítulo do equalizador.
-- **Comportamento desejado:** Remover o texto "Gen 4 · PC/Xbox" do cabeçalho de Controles. O sistema deve ser pensado de forma global, sem exibir no cabeçalho detalhes de modelo ou variante de hardware específicos de um periférico. Avaliar remover também a variante do subtítulo do equalizador, para manter a consistência.
+- **Comportamento desejado:** Remover o texto "Gen 4 · PC/Xbox" do cabeçalho de Controles. O sistema deve ser pensado de forma global, sem exibir no cabeçalho detalhes de modelo ou variante de hardware específicos de um periférico. O subtítulo do equalizador ("ASTRO A50 Wireless · Gen 4") é tratado na REF-036, junto com a padronização do cabeçalho dessa seção.
 - **Diretrizes de implementação:** A especificação de interface (DEVICE_UI_SPEC.md) descreve que o cabeçalho do dispositivo identifica modelo e variante; esta mudança contradiz esse trecho. Pelas regras do projeto, registrar o conflito e atualizar a especificação e o Figma (que definem a referência visual) antes ou junto da implementação, em vez de decidir apenas no código. Remover o elemento sem deixar espaço vazio, ajustando o espaçamento vertical do cabeçalho, e verificar se a remoção afeta o alinhamento com o indicador de estado e a bateria à direita. Preservar as demais informações de identificação e de capacidade, que não devem desaparecer da aplicação: se a variante for útil ao usuário, ela pode permanecer em locais próprios (por exemplo, diagnóstico ou Sobre/dispositivos), mas não no cabeçalho. Textos de validação técnica que citam Gen 4 em avisos funcionais permanecem como estão, a menos que sejam revisados em outra referência.
 - **Critérios de aceite:**
   - O cabeçalho de Controles do headset não exibe mais "Gen 4 · PC/Xbox", e o layout do cabeçalho permanece equilibrado nos dois temas.
@@ -628,3 +628,22 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
   - A prévia do teclado, o layout e o formato exibidos abaixo e a ajuda contextual permanecem inalterados.
 - **Justificativa:** Dar consistência visual entre periféricos e tratar o cabeçalho como um padrão global, independente de modelo ou categoria.
 - **Evidência:** Captura enviada pelo usuário na conversa (tela Iluminação com o nome do teclado grande e centralizado acima da prévia, e "ABNT2 Full Size" abaixo) e leitura do código e da especificação em 13/12/2026. A captura é um anexo da conversa, não do repositório.
+
+### REF-036 — Aplicar o cabeçalho global à seção Equalizador
+
+- **Data:** 13/12/2026
+- **Status:** Pendente
+- **Área:** ASTRO A50 / Equalizador / Cabeçalho da visão; demais seções de periféricos com cabeçalho próprio
+- **Categoria:** Prototipação e Design System
+- **Comportamento atual:** O cabeçalho da seção Equalizador segue um estilo diferente do de Controles e do da Iluminação do teclado: o título da visão ("Equalizador") aparece em destaque no topo e, abaixo dele, em cinza, aparece o texto "ASTRO A50 Wireless · Gen 4", sem nada escrito em cima. Leitura inicial do código: o texto abaixo do título está escrito diretamente na página do equalizador, com nome de modelo e variante fixos, e não vem do nome de exibição do dispositivo. Com isso, há hoje pelo menos três padrões de cabeçalho distintos entre as seções.
+- **Comportamento desejado:** Padronizar o cabeçalho do Equalizador com o cabeçalho global definido na REF-035: o nome de exibição do dispositivo, pequeno e em azul, acima do título da visão ("Equalizador"), e nada de nome de modelo ou de variante abaixo do título. O nome vem do nome de exibição global e dinâmico (REF-034), com truncamento responsivo.
+- **Fluxo:** (1) Incluir o Equalizador no protótipo do cabeçalho global do Figma (junto com o definido na REF-035) e confirmar que todas as visões de periféricos (Áudio, Microfone, Equalização, Iluminação e outras) usam o mesmo padrão; (2) aprovar o protótipo e atualizar a especificação; (3) implementar usando o componente compartilhado; (4) validar nos dois temas e nos idiomas disponíveis. A implementação depende da aprovação do protótipo da REF-035.
+- **Dependências:** REF-035 (cabeçalho global unificado), REF-034 (nome de exibição dinâmico global) e REF-033 (remoção da variante "Gen 4"; esta referência cobre o subtítulo do equalizador mencionado nela).
+- **Diretrizes:** Reutilizar o mesmo componente de cabeçalho, sem criar estilos paralelos, e usar somente as cores, os tamanhos e os espaçamentos do Foundations. Revisar todas as seções de cada periférico para identificar outros cabeçalhos com padrão próprio e incluí-los na padronização. Preservar a hierarquia de títulos e a acessibilidade (título principal da visão, nome acessível do dispositivo) e o título do editor (nome do preset) mostrado dentro da seção do equalizador, que não faz parte desta mudança.
+- **Critérios de aceite:**
+  - O cabeçalho do Equalizador é idêntico, em estrutura e estilo, ao de Controles e ao da Iluminação do teclado: nome do dispositivo pequeno e em azul acima do título da visão.
+  - Nenhum texto de modelo ou de variante fixo permanece abaixo do título; o nome mostrado é dinâmico e vem do nome de exibição do dispositivo.
+  - Todas as seções de periféricos usam o mesmo componente de cabeçalho, nos dois temas e nos idiomas disponíveis, e o protótipo no Figma foi aprovado antes da implementação.
+  - O título do editor e o restante do equalizador permanecem inalterados.
+- **Justificativa:** Eliminar a variação de cabeçalhos entre seções e tratar o cabeçalho como um padrão global.
+- **Evidência:** Captura enviada pelo usuário na conversa (título "Equalizador" com "ASTRO A50 Wireless · Gen 4" em cinza abaixo) e leitura do código em 13/12/2026. A captura é um anexo da conversa, não do repositório.
