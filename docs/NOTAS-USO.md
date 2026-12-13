@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 28 referências pendentes — 10 de interface, 12 de lógica e 6 de prototipação.
+**Resumo:** 29 referências pendentes — 10 de interface, 13 de lógica e 6 de prototipação.
 
 ## Interface e consistência visual
 
@@ -382,6 +382,25 @@ Ajustes de regras, estados, navegação e interação. Inclui, futuramente, regr
   - Validado nos dois temas e no WebKitGTK real.
 - **Justificativa:** Permitir que usuários com outros tipos de teclado escolham a representação adequada, e tornar os seletores úteis em vez de exibirem uma única opção.
 - **Evidência:** Observação direta durante o uso e leitura inicial do código e da especificação; sem captura específica. O conjunto ideal de opções ainda não foi definido.
+
+### REF-029 — Ocultar o botão Desfazer depois de Restaurar os parâmetros do preset
+
+- **Data:** 13/12/2026
+- **Status:** Pendente
+- **Área:** ASTRO A50 / Equalizador / Histórico de edição (Desfazer e Restaurar)
+- **Categoria:** Lógica e comportamento funcional
+- **Comportamento atual:** Depois de editar o equalizador, o botão Desfazer aparece. Ao acionar Restaurar, que devolve os parâmetros do preset ao estado original e, portanto, reverte todas as modificações, o botão Desfazer continua visível. Para o usuário, isso é incoerente: após restaurar, não haveria mais nada a desfazer. Leitura inicial do código: Restaurar é executado como uma nova edição e registra o estado anterior ao restauro no histórico (o mesmo mecanismo das edições comuns), e o Desfazer é exibido sempre que o histórico não está vazio; por isso o botão permanece e, ao ser acionado, desfaz o restauro e traz as alterações de volta.
+- **Comportamento desejado:** Após Restaurar, o botão Desfazer deve desaparecer, pois os parâmetros voltaram ao estado do preset e não há alterações pendentes para desfazer.
+- **Ponto de decisão:** Como hoje o Desfazer também permite reverter um restauro, a mudança pedida tira essa possibilidade (restaurar passa a ser definitivo para o histórico da sessão). Registrar essa consequência; a alternativa é manter o histórico e esconder o botão apenas se o usuário confirmar que não quer reverter restauros. Para presets personalizados, o Restaurar já abre uma confirmação, e isso pode ser considerado ao decidir. O comportamento desejado pelo usuário prevalece, salvo decisão em contrário na etapa de refinamento.
+- **Diretrizes de implementação:** Definir com clareza as regras de visibilidade do Desfazer (por exemplo, existe histórico de edições posteriores ao último estado de referência) e aplicá-las de forma centralizada, sem duplicar condições. Ao restaurar, limpar ou invalidar o histórico anterior; tratar também outras ações que redefinem a base (selecionar outro preset, salvar, aplicar) para que o botão apareça apenas quando houver algo a desfazer. Após restaurar e voltar a editar, o Desfazer deve reaparecer e desfazer apenas as novas edições. Preservar a gravação, as salvaguardas e o comportamento do Restaurar e do Desfazer nos demais casos, nos modos Básico e Avançado. Considerar a interação com a REF-028 (o botão aparece e some ao lado do Restaurar, sem deslocar o layout) e não reaplicar nem gravar configurações físicas por causa dessa mudança.
+- **Critérios de aceite:**
+  - Editar o equalizador faz o Desfazer aparecer; acionar Restaurar faz o Desfazer desaparecer, nos modos Básico e Avançado.
+  - Depois de Restaurar, uma nova edição faz o Desfazer reaparecer e desfazer apenas essa edição.
+  - O Desfazer não restaura o estado anterior ao restauro, a menos que o ponto de decisão determine o contrário.
+  - Sem regressão no Restaurar (inclusive a confirmação de presets personalizados), no Desfazer e na persistência dos dados.
+  - A mudança não dispara escritas físicas no headset.
+- **Justificativa:** Coerência da interface: um botão de desfazer só deve aparecer quando há algo a desfazer.
+- **Evidência:** Observação direta durante o uso e leitura do código em 13/12/2026; sem captura.
 
 ## Prototipação e Design System (Figma)
 
