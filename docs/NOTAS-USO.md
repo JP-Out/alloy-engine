@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Manter tudo padronizado: usar somente as cores, os tamanhos e os espaçamentos já definidos no Design System (quadro Foundations do Figma: https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65), sem inventar valores novos; se faltar um valor, defini-lo primeiro no Figma a partir dos tokens existentes. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 32 referências pendentes — 12 de interface, 14 de lógica e 6 de prototipação.
+**Resumo:** 34 referências pendentes — 13 de interface, 15 de lógica e 6 de prototipação.
 
 ## Interface e consistência visual
 
@@ -222,6 +222,22 @@ Ajustes de aparência, layout e padronização de componentes com referência vi
   - O espaçamento adotado pertence à escala do Design System e coincide com o Figma, nos dois temas.
 - **Justificativa:** Dar respiro visual entre dois elementos vizinhos e evitar a impressão de que o indicador e o botão estão sobrepostos.
 - **Evidência:** Captura enviada pelo usuário na conversa (preset "TT" aplicado, com a marca de verificação e o botão de três pontos em hover logo ao lado) e leitura do CSS em 13/12/2026. A captura é um anexo da conversa, não do repositório.
+
+### REF-033 — Remover o texto "Gen 4 · PC/Xbox" do cabeçalho dos controles do periférico
+
+- **Data:** 13/12/2026
+- **Status:** Pendente
+- **Área:** Periféricos / Cabeçalho da visão Controles (observado no ASTRO A50); demais telas com a mesma informação
+- **Categoria:** Interface e consistência visual
+- **Comportamento atual:** No cabeçalho da seção Controles do headset, abaixo do título da visão, aparece o texto "Gen 4 · PC/Xbox", uma informação específica do modelo ASTRO A50 do usuário. Leitura inicial do código: o texto está escrito diretamente na página do ASTRO. A mesma informação específica de modelo aparece também como "ASTRO A50 Wireless · Gen 4" no subtítulo do equalizador.
+- **Comportamento desejado:** Remover o texto "Gen 4 · PC/Xbox" do cabeçalho de Controles. O sistema deve ser pensado de forma global, sem exibir no cabeçalho detalhes de modelo ou variante de hardware específicos de um periférico. Avaliar remover também a variante do subtítulo do equalizador, para manter a consistência.
+- **Diretrizes de implementação:** A especificação de interface (DEVICE_UI_SPEC.md) descreve que o cabeçalho do dispositivo identifica modelo e variante; esta mudança contradiz esse trecho. Pelas regras do projeto, registrar o conflito e atualizar a especificação e o Figma (que definem a referência visual) antes ou junto da implementação, em vez de decidir apenas no código. Remover o elemento sem deixar espaço vazio, ajustando o espaçamento vertical do cabeçalho, e verificar se a remoção afeta o alinhamento com o indicador de estado e a bateria à direita. Preservar as demais informações de identificação e de capacidade, que não devem desaparecer da aplicação: se a variante for útil ao usuário, ela pode permanecer em locais próprios (por exemplo, diagnóstico ou Sobre/dispositivos), mas não no cabeçalho. Textos de validação técnica que citam Gen 4 em avisos funcionais permanecem como estão, a menos que sejam revisados em outra referência.
+- **Critérios de aceite:**
+  - O cabeçalho de Controles do headset não exibe mais "Gen 4 · PC/Xbox", e o layout do cabeçalho permanece equilibrado nos dois temas.
+  - Nenhum cabeçalho de periférico exibe detalhes de modelo ou variante específicos que não venham do nome de exibição do dispositivo (ver REF-034).
+  - A especificação e o Figma estão coerentes com a mudança, e o conflito foi registrado.
+- **Justificativa:** Manter o cabeçalho genérico e coerente com um sistema que não depende de um modelo de hardware específico.
+- **Evidência:** Captura enviada pelo usuário na conversa (cabeçalho com "ASTRO A50 Wireless", o título "Controles" e abaixo "Gen 4 · PC/Xbox") e leitura do código em 13/12/2026. A captura é um anexo da conversa, não do repositório.
 
 ## Lógica e comportamento funcional
 
@@ -456,6 +472,24 @@ Ajustes de regras, estados, navegação e interação. Inclui, futuramente, regr
   - O original permanece inalterado e as demais ações (criar, renomear, importar) não mudam.
 - **Justificativa:** Permitir identificar imediatamente qual preset é a cópia e evitar nomes idênticos na lista.
 - **Evidência:** Observação direta durante o uso e leitura do código em 13/12/2026; sem captura específica nesta referência.
+
+### REF-034 — Usar o nome de exibição global do periférico como título no cabeçalho dos controles
+
+- **Data:** 13/12/2026
+- **Status:** Pendente
+- **Área:** Periféricos / Cabeçalho da visão Controles e demais telas do dispositivo; nome de exibição global
+- **Categoria:** Lógica e comportamento funcional
+- **Comportamento atual:** O título do periférico exibido acima do nome da visão em Controles (observado no ASTRO A50, "ASTRO A50 Wireless") não é tratado como um título global modular. Leitura inicial do código: a página do ASTRO mostra o nome personalizado quando ele existe nas preferências e, caso contrário, usa um texto fixo "ASTRO A50 Wireless" escrito na própria página; o subtítulo do equalizador também tem o nome do modelo fixo no código. A edição do nome existe como componente nas Configurações do dispositivo, mas está desabilitada hoje (ver REF-020).
+- **Comportamento desejado:** O título do periférico no cabeçalho deve ser o mesmo nome de exibição usado em todo o sistema (Home, Configurações e demais telas), fornecido por uma única fonte global e reutilizado por um componente modular, e não um texto escrito em cada tela. Quando o usuário altera o nome, o cabeçalho deve refletir a mudança imediatamente. Quando um novo dispositivo é adicionado, o cabeçalho deve exibir o nome desse novo dispositivo, seja o nome original ou o personalizado, sem exigir código específico do modelo.
+- **Diretrizes de implementação:** Centralizar a resolução do nome de exibição (nome personalizado, quando existir, senão o nome original do dispositivo) em um único ponto e consumi-la no cabeçalho de todos os periféricos, no equalizador e onde mais o título aparecer; remover textos de modelo fixos dos componentes compartilhados de cabeçalho. A atualização deve ser reativa, sem reiniciar o aplicativo e sem recarregar a tela. O nome é uma preferência local de apresentação: não altera a identidade física, o modelo original, o firmware nem as configurações do hardware; preservar as regras de validação e persistência de nome já especificadas (aparar espaços, não vazio, limite de 64 caracteres, nomes iguais permitidos para unidades diferentes). Considerar casos de nome longo (truncamento), dispositivo desconectado e dispositivos de categorias diferentes (headset, teclado e demais), mantendo o componente independente de categoria, conforme a arquitetura do projeto. Depende da REF-020 para que o nome possa ser editado de fato, e se relaciona com a REF-033 (remoção da variante do cabeçalho).
+- **Critérios de aceite:**
+  - O título no cabeçalho de Controles é o nome de exibição global do periférico, idêntico ao exibido na Home e nas Configurações.
+  - Ao editar o nome, o cabeçalho (e as demais telas) é atualizado imediatamente e a preferência persiste após reiniciar o aplicativo.
+  - Ao adicionar um novo dispositivo, o cabeçalho exibe o nome desse dispositivo sem alteração de código específica do modelo.
+  - Não restam nomes de modelo fixos nos cabeçalhos e subtítulos compartilhados.
+  - Nome longo, dispositivo desconectado e diferentes categorias são tratados sem quebra de layout, e a identidade do dispositivo não é afetada.
+- **Justificativa:** Ter um título único, editável e consistente em todo o sistema, e um cabeçalho que funcione para qualquer periférico atual ou futuro.
+- **Evidência:** Captura enviada pelo usuário na conversa e leitura do código em 13/12/2026. A captura é um anexo da conversa, não do repositório.
 
 ## Prototipação e Design System (Figma)
 
