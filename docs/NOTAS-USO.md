@@ -10,9 +10,107 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 - **Lógica e comportamento funcional:** corrigir regras, interações, estados e funcionamento dos componentes.
 - **Prototipação e Design System (Figma):** definir ou revisar o design antes de implementar.
 
-Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
+Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Evitar textos explicativos sobre o funcionamento interno da interface (tooltips e notas do tipo "como isso funciona"): manter apenas mensagens curtas que informem um fato ou um estado úteis ao usuário. Manter tudo padronizado: usar somente as cores, os tamanhos e os espaçamentos já definidos no Design System (quadro Foundations do Figma: https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65), sem inventar valores novos; se faltar um valor, defini-lo primeiro no Figma a partir dos tokens existentes. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 20 referências pendentes — 5 de interface, 10 de lógica e 5 de prototipação.
+**Resumo:** 44 referências pendentes — 14 de interface, 19 de lógica e 11 de prototipação.
+
+## Ordem de execução
+
+Plano para executar as referências em ondas. Cada onda pode ser pedida de uma vez ("execute a Onda 1"); dentro dela, seguir a ordem da tabela. O detalhe de cada item está na própria referência, que é a fonte de verdade: este plano só define a sequência e os pontos de parada. Uma referência com mais de uma fase (protótipo, investigação, implementação) aparece em mais de uma onda; cada onda executa só a fase indicada.
+
+**Como executar cada referência:**
+
+1. Ler o AGENTS.md e a entrada da referência (incluindo as referências citadas na coluna "Depende de").
+2. Conferir a situação atual no código: se o problema já não existir, registrar isso e seguir para a próxima.
+3. Implementar o comportamento desejado, respeitando as diretrizes da entrada e os tokens do Foundations.
+4. Validar os critérios de aceite, nos dois temas e nos dois idiomas quando aplicável.
+5. Atualizar o Status da entrada com a fase alcançada, uma linha do que foi feito e a data; um commit por referência. Fases possíveis: prototipação (protótipo aprovado), investigação (concluída, com resultado), implementação (implementada) e validação (critérios de aceite verificados). Uma referência só passa a "Concluída" e sai da contagem de pendências do Resumo quando todas as fases e todos os critérios de aceite aplicáveis estiverem satisfeitos; até lá continua pendente, com a fase atual no Status.
+
+**Pontos de parada obrigatórios:** parar e pedir ao usuário (a) a aprovação de todo protótipo no Figma antes de implementá-lo; (b) a autorização antes de qualquer teste ou gravação no dispositivo físico, seguindo DEVICE_CAPABILITIES.md e TESTING.md; (c) uma decisão quando a entrada tiver um ponto de decisão em aberto ou faltar um valor no Foundations. Nesses casos, terminar o restante da onda e listar no relatório final o que ficou aguardando.
+
+### Onda 1 — Ajustes isolados (sem Figma novo e sem dispositivo físico)
+
+Exceção: a REF-038 exige atualizar o Figma e a especificação e obter aprovação antes de remover os textos; só saem os textos citados pelo usuário, e os demais permanecem até a decisão correspondente.
+
+| Ordem | REF | O que é | Depende de |
+|---|---|---|---|
+| 1 | REF-004 | Esc volta à Home | — |
+| 2 | REF-008 | Esc não ativa o destaque de foco | REF-004 |
+| 3 | REF-010 | Botões laterais do mouse navegam no histórico | REF-004 |
+| 4 | REF-011 | Recarregar sem voltar à Home | — |
+| 5 | REF-003 | Ícone azul em botão selecionado | — |
+| 6 | REF-030 | Hover dos botões de confirmação dos diálogos | — |
+| 7 | REF-005 | Menus suspensos no padrão do Noise Gate | — |
+| 8 | REF-006, REF-007 | Barra de rolagem e seção ativa das Configurações | — |
+| 9 | REF-001 | Remover tooltip redundante dos cartões | — |
+| 10 | REF-038 | Remover o tooltip e os textos citados pelo usuário na iluminação | Atualizar o Figma e o DEVICE_UI_SPEC.md e obter aprovação antes de implementar |
+| 11 | REF-033 | Remover "Gen 4 · PC/Xbox" do cabeçalho | — |
+| 12 | REF-027 | Ícone USB igual ao do Figma | — |
+| 13 | REF-028, REF-029 | Tamanho do Desfazer/Restaurar e Desfazer some após Restaurar | REF-028 antes da REF-029 |
+| 14 | REF-031, REF-032 | Nome "Cópia de" e espaçamento do check do preset | — |
+| 15 | REF-022 | Painéis do teclado lado a lado | — |
+| 16 | REF-024 | Camada cinza no periférico desconectado | — |
+| 17 | REF-021 | Ícone da bandeja um pouco menor | — |
+
+### Onda 2 — Protótipos no Figma (parar para aprovação)
+
+Prototipar com os componentes e tokens do Foundations, nos dois temas, e entregar todos juntos para aprovação. Nada desta onda é implementado antes do aceite do usuário.
+
+| Ordem | REF | O que prototipar | Destrava |
+|---|---|---|---|
+| 1 | REF-035, REF-036 | Cabeçalho global (nome pequeno e azul + título da visão) em todas as visões | Implementação na Onda 4, após a REF-034 |
+| 2 | REF-009 | Menu de contexto próprio | REF-013, REF-019 |
+| 3 | REF-013, REF-017 | Ações dos slots em menu de contexto e inspeção de memória simplificada | — |
+| 4 | REF-002 | Tooltip padrão do Alloy Engine | — |
+| 5 | REF-014 | Ícone de Importar preset | — |
+| 6 | REF-015 | Controle de medição do microfone | — |
+| 7 | REF-026 | Notificações do sistema | — |
+| 8 | REF-040 | Controle deslizante em escala percentual | — |
+| 9 | REF-043 | Tecla pressionada na prévia e opção nas Preferências | — |
+| 10 | REF-042 | Prévia animada (só o comportamento visual; a implementação fica na Onda 5) | — |
+
+### Onda 3 — Investigações
+
+**3a. Só software (sem dispositivo físico):**
+
+| Ordem | REF | O que investigar | Destrava |
+|---|---|---|---|
+| 1 | REF-020 | Edição do nome dos periféricos e seletores travados do teclado | REF-034 (Onda 4) |
+| 2 | REF-044 | Textos fixos vs. dados lidos nas telas de Identificação e Preferências | correções na Onda 4 |
+| 3 | REF-023 | Opção "Sempre exibir" da decoração da janela | — |
+| 4 | REF-025 | Quais layouts e formatos de teclado oferecer | implementação na Onda 5 |
+
+**3b. Com dispositivo físico (parar para autorização antes de cada teste ou gravação):**
+
+| Ordem | REF | O que investigar | Destrava |
+|---|---|---|---|
+| 1 | REF-012 | Carregar as memórias do headset ao abrir o equalizador | REF-016 |
+| 2 | REF-016 | Conflito de memória ao ativar slots | — |
+| 3 | REF-018 | Balanço Game/Chat | — |
+| 4 | REF-039 | Brilho mínimo 1 e apagar pelo interruptor | REF-040 |
+| 5 | REF-037 | Corrida das Sombras: estado desconhecido e controles bloqueados | REF-041 |
+
+### Onda 4 — Implementar o que foi aprovado e investigado
+
+| Ordem | REF | O que é | Depende de |
+|---|---|---|---|
+| 1 | REF-034 | Fonte compartilhada do nome de exibição dinâmico (definir e implementar) | REF-020 (Onda 3a) |
+| 2 | REF-035, REF-036 | Cabeçalhos globais, consumindo o nome da REF-034 | REF-034, aprovação da Onda 2 |
+| 3 | REF-044 | Corrigir os textos fixos encontrados | Onda 3a |
+| 4 | REF-009, REF-019 | Menu de contexto e bloqueio do menu do navegador sobre imagens | Onda 2 |
+| 5 | REF-013, REF-017 | Slots e inspeção de memória | REF-009 |
+| 6 | REF-002, REF-014, REF-015 | Tooltip, ícone de importar e microfone | Onda 2 |
+| 7 | REF-026 | Notificações do sistema | Onda 2 |
+| 8 | REF-040 | Controle deslizante percentual | Onda 2, REF-039 |
+
+### Onda 5 — Funcionalidades futuras (graduais)
+
+| Ordem | REF | O que é | Depende de |
+|---|---|---|---|
+| 1 | REF-041 | Novos efeitos de iluminação, um efeito validado por vez | REF-037, bancada |
+| 2 | REF-042 | Prévia animada, efeito por efeito | REF-041, Onda 2 |
+| 3 | REF-043 | Tecla pressionada acende e esmaece na prévia | Onda 2 |
+| 4 | REF-025 | Novos layouts e formatos de teclado | Onda 3a |
 
 ## Interface e consistência visual
 
@@ -83,21 +181,182 @@ Ajustes de aparência, layout e padronização de componentes com referência vi
 - **Justificativa:** Evitar a impressão de recorte dos painéis e melhorar a organização visual da área de conteúdo.
 - **Evidência:** Captura `image(20261212-025910).webp`, na qual a barra de rolagem atravessa a região da borda direita do painel Sobre, apesar do espaço existente até o limite da janela. A captura `image(20261212-030052).webp` complementa a evidência: a tela de Configurações é centralizada, com amplas margens laterais em janela larga, justificando manter a barra próxima à coluna de painéis, e não à borda externa da janela. A origem técnica da sobreposição ainda precisa ser investigada.
 
-### REF-014 — Aumentar os ícones de Importar preset e Novo preset
+### REF-014 — Alinhar os ícones de Importar preset e Novo preset ao Figma
 
 - **Data:** 12/12/2026
 - **Status:** Pendente
 - **Área:** ASTRO A50 / Equalizador / Painel de presets
-- **Categoria:** Interface e consistência visual
-- **Comportamento atual:** Os ícones internos do botão de importação de presets, no cabeçalho do painel, e do botão de novo preset (`+`), ao lado de Meus presets, são pequenos em relação à área dos botões e têm pouca legibilidade. O primeiro é especialmente difícil de distinguir. O usuário também se referiu a ele como Exportar durante a observação; confirmar a ação e o rótulo existentes no código, sem alterar sua funcionalidade.
-- **Comportamento desejado:** Aumentar somente os ícones internos dos dois botões, mantendo as dimensões externas dos botões e adotando o mesmo tamanho nominal de ícone em ambos, de acordo com o Design System.
-- **Diretrizes de implementação:** Preservar os ícones Lucide existentes, centralização, espessura visual coerente, espaçamentos, tooltips, acessibilidade e estados de interação. Usar o token de tamanho apropriado do Design System; não fixar um tamanho em pixels antes da comparação visual com os demais controles. Não modificar as ações dos botões nem o layout do painel.
+- **Categoria:** Interface e consistência visual (com uma fase de prototipação no Figma para o ícone de importação)
+- **Comportamento atual:** Os ícones internos do botão de importação de presets, no cabeçalho do painel, e do botão de novo preset (`+`), ao lado de Meus presets, são pequenos em relação à área dos botões e têm pouca legibilidade; o primeiro é especialmente difícil de distinguir. Leitura inicial do código: o botão do cabeçalho tem o rótulo "Importar .astroeq" e usa o ícone `Download` da Lucide (seta para baixo, normalmente associada a baixar ou exportar, o que explica a confusão do usuário entre Importar e Exportar); o botão de novo preset usa `Plus`. Ambos estão hoje com tamanho 18. O usuário também se referiu ao primeiro como Exportar durante a observação; confirmar a ação e o rótulo existentes no código, sem alterar sua funcionalidade.
+- **Comportamento desejado:**
+  - **Tamanho:** seguir exatamente o tamanho dos ícones já prototipado no Figma para esses dois botões, que o usuário considera o tamanho correto. Não supor nem escolher um tamanho por conta própria; o valor de referência é o do Figma.
+  - **Ícone de importação:** o ícone atual (seta para baixo) não corresponde à ação de importar. Primeiro atualizar o protótipo no Figma com um ícone que faça sentido para importar, coerente com a ação e distinto de exportar; depois de aprovado, atualizar o software para usar esse ícone. Se o Figma já usar um ícone diferente do código, seguir o do Figma.
+  - Mantidas as dimensões externas dos botões.
+- **Fluxo:** (1) Medir no Figma o tamanho e identificar os ícones usados nos dois botões; (2) atualizar o protótipo do botão de importação com um ícone adequado à ação e aprová-lo; (3) implementar no software o tamanho e os ícones do Figma; (4) validar nos dois temas e no WebKitGTK real. A troca do ícone de importação depende da atualização e da aprovação do protótipo; o ajuste de tamanho pode seguir o Figma existente.
+- **Diretrizes de implementação:** Usar o tamanho do Figma, expresso pelo token correspondente do Design System quando houver, sem inventar valores. Manter a biblioteca Lucide quando o ícone aprovado existir nela; caso contrário, tratar como ícone personalizado do Design System. Preservar centralização, espessura visual coerente, espaçamentos, tooltips, acessibilidade e estados de interação. Não modificar as ações dos botões nem o layout do painel. Manter um nome acessível correspondente a Importar.
 - **Critérios de aceite:**
-  - Os dois ícones são maiores e facilmente identificáveis nos temas claro e escuro.
-  - Ambos usam o mesmo tamanho nominal, com equilíbrio visual e alinhamento central.
+  - Os dois ícones têm o tamanho exato prototipado no Figma, e são facilmente identificáveis nos temas claro e escuro.
+  - O ícone do botão de importação comunica importar e não se confunde com exportar, e coincide com o do protótipo aprovado.
   - As dimensões externas dos botões, suas posições e funcionalidades permanecem inalteradas.
-- **Justificativa:** Melhorar a legibilidade e a consistência dos controles sem ampliar o espaço ocupado.
-- **Evidência:** Captura `image(20261212-032553).webp`, mostrando o botão com ícone de importação no cabeçalho Presets e o botão de adição ao lado de Meus presets. A dimensão exata e o rótulo funcional do primeiro botão devem ser confirmados na implementação.
+- **Justificativa:** Alinhar a implementação ao design aprovado, melhorar a legibilidade e evitar um ícone que sugere a ação oposta.
+- **Evidência:** Captura `image(20261212-032553).webp`, mostrando o botão com ícone de importação no cabeçalho Presets e o botão de adição ao lado de Meus presets. Leitura do código em 13/12/2026 (ícones `Download` e `Plus`, tamanho 18). O tamanho e o ícone de referência no Figma ainda precisam ser levantados.
+
+### REF-021 — Reduzir levemente o ícone do Alloy Engine na bandeja do sistema
+
+- **Data:** 12/12/2026
+- **Status:** Pendente
+- **Área:** Bandeja do sistema / ícone do Alloy Engine
+- **Categoria:** Interface e consistência visual
+- **Comportamento atual:** Em um teste com o aplicativo na bandeja do sistema, o ícone do Alloy Engine apareceu ligeiramente maior que os demais ícones da bandeja, que são um pouco menores. Na versão atual o aplicativo não aparece na bandeja; a observação vem do teste anterior.
+- **Comportamento desejado:** Quando o ícone da bandeja estiver presente, reduzi-lo em cerca de 1 a 2 px para que fique alinhado ao tamanho dos outros ícones.
+- **Diretrizes de implementação:** Verificar primeiro se o suporte à bandeja ainda existe no código ou se foi removido, e se a presença do ícone na bandeja faz parte da especificação vigente; não reintroduzir a bandeja apenas por esta observação. Comparar com os demais ícones da bandeja, considerando as dimensões e o escalonamento do ambiente Linux/Wayland e do host da bandeja. A redução de 1–2 px é uma estimativa a validar visualmente. Preservar a marca 03B original (proporções e identidade) e a legibilidade nos temas claro e escuro do painel.
+- **Critérios de aceite:**
+  - Se a bandeja fizer parte do produto, o ícone do Alloy Engine tem o mesmo tamanho visual dos demais ícones, sem perder nitidez.
+  - Proporções da marca e alinhamento permanecem preservados.
+  - Se a bandeja não fizer parte do produto, registrar a decisão e encerrar a referência sem alteração.
+- **Justificativa:** Manter a consistência visual entre ícones da bandeja.
+- **Evidência:** Observação direta durante um teste com a bandeja; sem captura. Funcionalidade ausente na versão atual.
+
+### REF-022 — Dispor lado a lado os painéis da tela de configurações do teclado
+
+- **Data:** 12/12/2026
+- **Status:** Pendente
+- **Área:** Teclado / configurações do dispositivo (painéis Identificação e Preferências)
+- **Categoria:** Interface e consistência visual
+- **Comportamento atual:** Na tela de configurações do dispositivo do teclado, os painéis de identificação e de preferências ficam um abaixo do outro, o que gera rolagem vertical na tela.
+- **Comportamento desejado:** Dispor os dois painéis lado a lado, seguindo o padrão já existente na tela equivalente do headset, e reduzir ou eliminar a rolagem causada pelo empilhamento.
+- **Diretrizes de implementação:** Reutilizar o layout, o contêiner e os tokens de espaçamento da tela de configurações do headset, em vez de criar um layout novo; confirmar no código se há componente compartilhado. Definir o comportamento em janelas estreitas (por exemplo, retorno ao empilhamento abaixo de uma largura mínima, incluindo 800 × 600), sem cortes nem rolagem horizontal. Preservar o conteúdo, as funções, a ordem de foco por teclado e a acessibilidade dos painéis. Verificar se outros periféricos têm a mesma tela antes de aplicar uma correção compartilhada.
+- **Critérios de aceite:**
+  - Identificação e Preferências aparecem lado a lado no teclado, com a mesma estrutura visual da tela do headset.
+  - A rolagem vertical deixa de ser necessária em tamanhos de janela comuns; em janelas pequenas o layout se adapta sem cortes.
+  - Conteúdo e funções dos painéis permanecem inalterados; navegação por teclado e foco continuam coerentes.
+  - Validado nos temas claro e escuro e no WebKitGTK real.
+- **Justificativa:** Aproveitar melhor o espaço horizontal e manter a consistência entre as telas de configurações dos periféricos.
+- **Evidência:** Observação direta durante o uso; sem captura específica nesta referência.
+
+### REF-024 — Indicar visualmente periféricos desconectados na Home com camada cinza na imagem
+
+- **Data:** 13/12/2026
+- **Status:** Pendente
+- **Área:** Home / cartões de dispositivos desconectados
+- **Categoria:** Interface e consistência visual
+- **Comportamento atual:** Quando um periférico é desconectado e a opção de exibir dispositivos desconectados está ativa nas Configurações, o cartão permanece na Home sem que a imagem do dispositivo indique de forma direta que ele está desconectado.
+- **Comportamento desejado:** Aplicar uma camada cinza sobre a imagem do periférico desconectado, de modo que o estado fique evidente à primeira vista. A camada deve ser aplicada por cima da imagem, independentemente de qual imagem o dispositivo use (inclusive imagens enviadas pelo usuário, prevista como funcionalidade futura de upload), sem depender de uma versão alternativa do arquivo. A imagem volta ao normal quando o dispositivo for reconectado.
+- **Diretrizes de implementação:** Aplicar o efeito somente à imagem, como uma camada de sobreposição genérica (por exemplo, sobreposição neutra via tokens do Design System; a dessaturação é uma alternativa a avaliar), sem alterar o restante do cartão nem as dimensões. Aplicar somente quando a opção de exibir desconectados estiver ativa e o dispositivo estiver de fato desconectado; não depender apenas da cor, mantendo o texto ou indicador de estado existente e o nome acessível. Preservar o estado conectado, os estados de hover e foco e a interação normal do cartão. Garantir contraste e legibilidade nos temas claro e escuro, e que a camada acompanhe os cantos arredondados da imagem. O efeito vale também para a visualização em lista (confirmado pelo usuário), além da grade. Qualquer ajuste de intensidade deve ser confirmado visualmente ou, se alterar o padrão, no Figma.
+- **Critérios de aceite:**
+  - Com a opção de exibir desconectados ativa, a imagem de um periférico desconectado aparece com camada cinza na Home.
+  - Ao reconectar, a imagem retorna ao aspecto normal sem recarregar a tela.
+  - O efeito não afeta dispositivos conectados, o nome, o estado textual, o hover, o foco nem a acessibilidade do cartão.
+  - Funciona nos dois temas e nas visualizações em grade e em lista.
+- **Justificativa:** Facilitar a identificação imediata de quais dispositivos estão desconectados.
+- **Evidência:** Observação direta durante o uso; sem captura específica nesta referência.
+
+### REF-027 — Substituir o ícone USB pelo ícone usado no Figma
+
+- **Data:** 13/12/2026
+- **Status:** Pendente
+- **Área:** Toda a interface / ícone USB (observado nos cartões da Home e na navegação das Configurações)
+- **Categoria:** Interface e consistência visual
+- **Comportamento atual:** O ícone USB usado pelo aplicativo não agrada ao usuário e não é idêntico ao ícone USB definido no Figma. Pela leitura inicial do código, o ícone vem da biblioteca Lucide (`Usb`) e é usado, por exemplo, para indicar conexão por cabo nos cartões de dispositivos da Home e no item Dispositivos da navegação das Configurações.
+- **Comportamento desejado:** Usar o mesmo ícone USB do Figma em todos os pontos em que o ícone aparece, de forma que a implementação e o design coincidam.
+- **Diretrizes de implementação:** O usuário confirmou que o ícone do Figma é de fato diferente do que o sistema usa, portanto a atualização é necessária; resta identificar qual é o ícone do Figma (outra variante da Lucide ou desenho próprio) e todos os pontos em que o ícone USB aparece, inclusive se há mais de um ícone USB em uso. Comparar o ícone do Figma com o da Lucide para identificar se o Figma usa outra variante ou outro nome da própria biblioteca (nesse caso, trocar a referência) ou um desenho próprio (nesse caso, adicionar como ícone personalizado do Design System). Levantar todos os usos do ícone USB para aplicar a mudança de forma consistente. Preservar tamanho, espessura de traço, alinhamento, cores por tema, estados e nomes acessíveis. Não alterar os demais ícones. A verificação deve confirmar no Figma qual é o ícone de referência antes de qualquer troca; se houver dúvida, registrar o conflito antes de decidir, pois o Figma define a referência visual.
+- **Critérios de aceite:**
+  - O ícone USB exibido em todos os pontos de uso é idêntico ao do Figma.
+  - Tamanho, traço, alinhamento e cores permanecem coerentes com os demais ícones, nos temas claro e escuro.
+  - Nenhum outro ícone é alterado; significado e acessibilidade permanecem.
+- **Justificativa:** Alinhar a implementação ao design aprovado e melhorar a aparência do ícone.
+- **Evidência:** Observação direta durante o uso; sem captura. A diferença exata em relação ao Figma ainda precisa ser verificada.
+
+### REF-028 — Igualar o tamanho e o alinhamento dos botões Desfazer e Restaurar do equalizador
+
+- **Data:** 13/12/2026
+- **Status:** Pendente
+- **Área:** ASTRO A50 / Equalizador / Barra de ações do editor (modos Básico e Avançado)
+- **Categoria:** Interface e consistência visual
+- **Comportamento atual:** Nos modos Básico e Avançado do equalizador, ao editar qualquer parâmetro aparece o botão Desfazer ao lado do botão Restaurar parâmetros do preset. O botão Desfazer não existe no Figma, mas o usuário considera que faz sentido mantê-lo. Visualmente, o Desfazer parece menor que o Restaurar, e a diferença destoa quando os dois ficam lado a lado. Leitura inicial do código: os dois botões usam o mesmo componente de botão de ícone e a mesma classe, mas o ícone do Restaurar (`RotateCcw`) tem tamanho 18 e o do Desfazer (`Undo2`) tem tamanho 16, o que provavelmente causa a diferença percebida. Além disso, o Desfazer só é renderizado quando há histórico, ou seja, surge dinamicamente ao lado do Restaurar.
+- **Comportamento desejado:** Os dois botões devem ter o mesmo tamanho, com ícones de mesmo tamanho nominal, e ficar alinhados entre si, no mesmo eixo e com espaçamento regular, tanto com o Desfazer presente quanto ausente. O tamanho de referência é o do botão Restaurar já prototipado no Figma; não supor outro valor.
+- **Diretrizes de implementação:** Usar o tamanho do ícone e do botão do Restaurar, conforme o Figma, também para o Desfazer, e confirmar se a diferença vem apenas do ícone (16 contra 18) ou também de estilo da classe do botão. Preservar a posição do Restaurar e evitar deslocamento do layout quando o Desfazer aparece ou some (avaliar reservar o espaço ou manter o botão visível desabilitado sem histórico, conforme a decisão visual). Preservar funções, tooltips, nomes acessíveis, estados de foco e desabilitado, navegação por teclado e o comportamento de Desfazer e Restaurar. Como o Desfazer não existe no Figma, registrar o botão no protótipo e no Design System (mesmo tamanho e estilo do Restaurar) para que a referência visual passe a incluí-lo; não remover o botão.
+- **Critérios de aceite:**
+  - Desfazer e Restaurar têm botões e ícones do mesmo tamanho e estão alinhados, nos modos Básico e Avançado.
+  - Quando o Desfazer aparece ou desaparece, o Restaurar e o restante da barra não mudam de posição de forma perceptível.
+  - Funções, tooltips, acessibilidade e estados continuam inalterados, nos temas claro e escuro.
+  - O Figma e o Design System passam a incluir o botão Desfazer com o mesmo padrão.
+- **Justificativa:** Consistência visual entre botões da mesma barra de ações e alinhamento do Figma com a funcionalidade existente.
+- **Evidência:** Observação direta durante o uso e leitura do código em 13/12/2026 (ícones de 18 e 16). Sem captura específica nesta referência.
+
+### REF-030 — Corrigir a cor dos botões de confirmação no hover (Excluir, Criar, Duplicar e Renomear preset)
+
+- **Data:** 13/12/2026
+- **Status:** Pendente
+- **Área:** ASTRO A50 / Equalizador / Janelas modais Excluir preset, Novo preset, Duplicar preset e Renomear preset; botões de confirmação primários e destrutivos em geral
+- **Categoria:** Interface e consistência visual (Design System)
+- **Comportamento atual:** Na janela modal de confirmação ao excluir um preset, o botão Excluir é vermelho, mas ao passar o cursor sobre ele muda para cinza, o que destoa e enfraquece o sentido de ação destrutiva. Leitura inicial do código: o botão destrutivo do diálogo define apenas fundo e cor próprios, sem estado de hover, e o estilo de hover do botão padrão (`.alloy-button:hover:not(:disabled)`) tem especificidade maior e sobrescreve o fundo vermelho com o fundo neutro. O mesmo ocorre nos botões de confirmação das janelas modais Duplicar preset e Renomear preset, que também ficam cinza no hover, e no botão Criar preset da janela modal Novo preset, que é azul e também fica cinza no hover; o botão primário dos diálogos define fundo e cor próprios com especificidade menor que a do hover padrão, sofrendo a mesma sobrescrita. A mesma causa pode afetar outros botões destrutivos e primários (por exemplo, a confirmação de redefinição nas Configurações, que usa apenas cor e borda em vermelho).
+- **Comportamento desejado:** No hover, o botão Excluir não deve ficar cinza: deve permanecer vermelho, com um vermelho ligeiramente mais intenso (ou, no mínimo, sem mudar de cor). A preferência do usuário é um hover um pouco mais vermelho; ambas as opções são aceitáveis, desde que o botão continue claramente destrutivo. No botão Criar preset, o hover também não deve ficar cinza: preferencialmente um azul ligeiramente mais intenso (ou, no mínimo, sem mudar de cor).
+- **Diretrizes de implementação:** Definir estados explícitos (normal, hover, foco, ativo e desabilitado) para os botões primário e destrutivo dos diálogos, usando exclusivamente tokens já existentes da paleta do Design System (sem derivar nem criar cores novas) e não valores fixos; verificar se o Figma já prevê o hover do botão destrutivo e, se não, adicioná-lo antes de implementar. Referência de cores: quadro Foundations do Figma (https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65). Os tokens ali definidos, nos dois temas, são a única fonte de cores: Primary (#1196FF), Error (#F54155 no escuro e #FF4564 no claro), as sobreposições de interação (Interaction/Hover, Pressed, Selected e Selected Text) e os demais da paleta. Não inventar uma cor nova nem uma versão mais escura de Primary ou Error para o hover; compor o estado a partir dos tokens existentes (por exemplo, a sobreposição de interação sobre o fundo Primary ou Error, ou outro token já definido) e documentar no Figma qual combinação é usada. Hoje a paleta não define explicitamente um hover para os botões primário e destrutivo; essa definição deve ser feita no Figma com tokens existentes, sem criar valores novos, antes da implementação. Tratar a causa (especificidade ou ordem das regras) e não apenas o sintoma, e avaliar criar variantes primária e destrutiva compartilhadas para os diálogos (exclusão, redefinição, novo preset e demais). Garantir contraste suficiente do texto sobre o fundo em todos os estados e nos dois temas, e preservar o indicador de foco e o estado desabilitado. Não alterar a ação nem o fluxo de confirmação.
+- **Critérios de aceite:**
+  - O botão Excluir do diálogo de exclusão de preset permanece vermelho no hover, com uma tonalidade igual ou mais intensa, e nunca cinza.
+  - O botão Criar preset do diálogo Novo preset permanece azul no hover, igual ou mais intenso, e nunca cinza.
+  - Os botões de confirmação dos diálogos Duplicar preset e Renomear preset recebem o mesmo tratamento, com cores só dos tokens existentes e nunca cinza no hover.
+  - Todos os diálogos do equalizador com botão de confirmação foram revisados e seguem o mesmo padrão.
+  - Foco, pressionado e desabilitado têm aparência coerente e contraste adequado nos temas claro e escuro.
+  - Outros botões primários e destrutivos equivalentes dos diálogos foram revisados e seguem o mesmo padrão.
+  - Nenhuma regressão nos botões neutros e primários.
+- **Justificativa:** Manter a identidade visual das ações de confirmação (destrutiva e primária) e evitar um estado de hover que parece desabilitado ou incoerente.
+- **Evidência:** Observação direta durante o uso e leitura do CSS em 13/12/2026; sem captura específica nesta referência.
+
+### REF-032 — Afastar o indicador de preset aplicado do botão de três pontos
+
+- **Data:** 13/12/2026
+- **Status:** Pendente
+- **Área:** ASTRO A50 / Equalizador / Lista de presets (fábrica e personalizados)
+- **Categoria:** Interface e consistência visual
+- **Comportamento atual:** Em um preset aplicado, o indicador de aplicado (a pequena marca de verificação, vista como uma setinha) fica muito próximo do botão de três pontos do menu de contexto do preset. Ao passar o cursor sobre a linha, o botão de três pontos aparece com seu fundo de hover e quase encosta no indicador, o que fica apertado. Isso ocorre com qualquer preset aplicado, não só os criados pelo usuário. Leitura inicial do código: a linha do preset usa um espaçamento interno pequeno à direita (cerca de 2 px), a marca de verificação e o botão de três pontos são vizinhos diretos, separados apenas por um intervalo de 4 px entre o nome e o indicador, e o botão só fica visível no hover ou no foco (por opacidade, sem ocupar espaço novo).
+- **Comportamento desejado:** Aumentar ligeiramente a distância entre o indicador de aplicado e o botão de três pontos, de modo que não pareçam colados, inclusive no hover. Manter o tamanho de ambos os ícones e a posição do nome do preset.
+- **Diretrizes de implementação:** Usar um valor da escala de espaçamento do Design System (quadro Foundations do Figma: 4, 8, 12, 16 px, etc.), sem inventar um valor novo; confirmar no Figma o espaçamento previsto entre o indicador e o botão e, se não estiver definido, defini-lo lá a partir da escala existente antes de implementar. O afastamento deve valer para os presets de fábrica e personalizados e para os dois estados (com e sem o botão visível), sem deslocar o indicador quando o botão aparece no hover. Preservar o truncamento do nome longo, a área clicável da linha e do botão, o foco por teclado, o hover em dispositivos sem ponteiro (em que o botão fica sempre visível) e o alinhamento com os demais elementos da lista.
+- **Critérios de aceite:**
+  - Em qualquer preset aplicado, o indicador e o botão de três pontos têm um espaçamento visível, sem parecer encostados, com ou sem hover.
+  - O indicador não se desloca quando o botão aparece ou desaparece.
+  - Nomes longos continuam truncados corretamente e a área clicável do botão e da linha permanece inalterada.
+  - O espaçamento adotado pertence à escala do Design System e coincide com o Figma, nos dois temas.
+- **Justificativa:** Dar respiro visual entre dois elementos vizinhos e evitar a impressão de que o indicador e o botão estão sobrepostos.
+- **Evidência:** Captura enviada pelo usuário na conversa (preset "TT" aplicado, com a marca de verificação e o botão de três pontos em hover logo ao lado) e leitura do CSS em 13/12/2026. A captura é um anexo da conversa, não do repositório.
+
+### REF-033 — Remover o texto "Gen 4 · PC/Xbox" do cabeçalho dos controles do periférico
+
+- **Data:** 13/12/2026
+- **Status:** Pendente
+- **Área:** Periféricos / Cabeçalho da visão Controles (observado no ASTRO A50); demais telas com a mesma informação
+- **Categoria:** Interface e consistência visual
+- **Comportamento atual:** No cabeçalho da seção Controles do headset, abaixo do título da visão, aparece o texto "Gen 4 · PC/Xbox", uma informação específica do modelo ASTRO A50 do usuário. Leitura inicial do código: o texto está escrito diretamente na página do ASTRO. A mesma informação específica de modelo aparece também como "ASTRO A50 Wireless · Gen 4" no subtítulo do equalizador.
+- **Comportamento desejado:** Remover o texto "Gen 4 · PC/Xbox" do cabeçalho de Controles. O sistema deve ser pensado de forma global, sem exibir no cabeçalho detalhes de modelo ou variante de hardware específicos de um periférico. O subtítulo do equalizador ("ASTRO A50 Wireless · Gen 4") é tratado na REF-036, junto com a padronização do cabeçalho dessa seção.
+- **Diretrizes de implementação:** A especificação de interface (DEVICE_UI_SPEC.md) descreve que o cabeçalho do dispositivo identifica modelo e variante; esta mudança contradiz esse trecho. Pelas regras do projeto, registrar o conflito e atualizar a especificação e o Figma (que definem a referência visual) antes ou junto da implementação, em vez de decidir apenas no código. Remover o elemento sem deixar espaço vazio, ajustando o espaçamento vertical do cabeçalho, e verificar se a remoção afeta o alinhamento com o indicador de estado e a bateria à direita. Preservar as demais informações de identificação e de capacidade, que não devem desaparecer da aplicação: se a variante for útil ao usuário, ela pode permanecer em locais próprios (por exemplo, diagnóstico ou Sobre/dispositivos), mas não no cabeçalho. Textos de validação técnica que citam Gen 4 em avisos funcionais permanecem como estão, a menos que sejam revisados em outra referência.
+- **Critérios de aceite:**
+  - O cabeçalho de Controles do headset não exibe mais "Gen 4 · PC/Xbox", e o layout do cabeçalho permanece equilibrado nos dois temas.
+  - Nenhum cabeçalho de periférico exibe detalhes de modelo ou variante específicos que não venham do nome de exibição do dispositivo (ver REF-034).
+  - A especificação e o Figma estão coerentes com a mudança, e o conflito foi registrado.
+- **Justificativa:** Manter o cabeçalho genérico e coerente com um sistema que não depende de um modelo de hardware específico.
+- **Evidência:** Captura enviada pelo usuário na conversa (cabeçalho com "ASTRO A50 Wireless", o título "Controles" e abaixo "Gen 4 · PC/Xbox") e leitura do código em 13/12/2026. A captura é um anexo da conversa, não do repositório.
+
+### REF-038 — Remover o tooltip explicativo da prévia do teclado e manter apenas o aviso de ausência de modelo visual
+
+- **Data:** 13/12/2026
+- **Status:** Pendente
+- **Área:** Teclado / Iluminação / Prévia do teclado (ícone de ajuda abaixo da prévia)
+- **Categoria:** Interface e consistência visual
+- **Comportamento atual:** Abaixo da prévia do teclado, ao lado da indicação de layout e formato, há um ícone de ajuda cujo texto varia conforme o estado da prévia: "Prévia calculada a partir dos parâmetros. Não mostra o estado instantâneo do teclado nem confirma o comportamento físico."; "Sem modelo visual para este efeito. O layout permanece neutro."; e, sem leitura, "Sem leitura do teclado nesta versão. O layout permanece neutro.". Leitura inicial do código: apenas os efeitos Spectrum, Sólido e Paleta têm modelo visual de prévia; os demais, entre eles o Corrida das Sombras, aparecem sem modelo visual, com o layout neutro. Além disso, em modo de leitura, a página exibe uma nota fixa que repete "Prévia calculada a partir da leitura. Não reproduz a animação nem o estado instantâneo do teclado" e outras explicações sobre gravação e somente leitura.
+- **Comportamento desejado:** Remover o tooltip explicativo sobre como a prévia funciona: o usuário considera desnecessário e com aparência de texto genérico, gerado por IA, que acaba ficando no sistema. Manter uma mensagem somente quando ela for útil e informar um fato concreto, como no caso em que o efeito não tem modelo visual ("Sem modelo visual para este efeito"), de forma curta e discreta. Não manter avisos que apenas expliquem o funcionamento interno da prévia.
+- **Diretrizes de implementação:** Remover o aviso "Prévia calculada a partir dos parâmetros..." e o ícone de ajuda correspondente quando a prévia é exibida normalmente; conservar apenas a mensagem de ausência de modelo visual (e, se necessário, a de ausência de leitura), em texto curto, com o estilo de mensagem do Design System, sem ícone de ajuda quando não houver o que explicar. Revisar a nota fixa em modo de leitura e os demais textos explicativos da tela de iluminação, propondo removê-los ou encurtá-los conforme o mesmo critério, e submeter a lista ao usuário antes de remover o que não foi citado. Preservar a acessibilidade: manter o nome acessível e a descrição curta da prévia para leitores de tela, sem depender do tooltip. A especificação de interface (DEVICE_UI_SPEC.md) prevê ajuda contextual sobre a natureza simulada da prévia; esta mudança contradiz esse trecho, então registrar o conflito e atualizar a especificação e o Figma antes ou junto da implementação. Usar somente textos e estilos do Design System.
+- **Textos a remover (pedido do usuário, 13/12/2026, 01:05):** o usuário colou o bloco de textos que aparece hoje na tela de iluminação e pediu que seja removido nas versões futuras: "Alteração confirmada pela releitura do teclado." (mensagem de estado após gravar, em model.ts), "As alterações são gravadas no teclado e podem continuar valendo depois de desconectá-lo." e "Prévia calculada a partir da leitura. Não reproduz a animação nem o estado instantâneo do teclado." (nota fixa em modo de leitura, em page.tsx). Os três entram no escopo desta referência. Observação: o feedback de gravação continua sendo necessário em caso de falha ou recusa; remover o texto de confirmação não elimina a indicação de erro, que deve manter mensagem curta com fato útil.
+- **Critérios de aceite:**
+  - A prévia do teclado não exibe mais o tooltip nem o ícone de ajuda com o texto "Prévia calculada a partir dos parâmetros...".
+  - Quando o efeito não tem modelo visual, uma mensagem curta e discreta informa isso; nos demais casos, nenhum texto explicativo adicional.
+  - Os três textos colados pelo usuário (confirmação por releitura, gravação persistente e prévia calculada a partir da leitura) não aparecem mais; mensagens de falha ou recusa permanecem, curtas e com fato útil.
+  - Os demais textos explicativos da tela foram revisados e o que for removido ou mantido foi validado com o usuário.
+  - A acessibilidade da prévia permanece (nome e descrição curta), nos dois temas e nos dois idiomas.
+  - Especificação e Figma coerentes com a mudança, com o conflito registrado.
+- **Dependências e referências:** REF-037 (o Corrida das Sombras é um dos efeitos sem modelo visual e com controles bloqueados) e REF-035 (cabeçalho e prévia da iluminação, que previa preservar a ajuda contextual; esse trecho fica superado por esta referência). A criação de modelos visuais de prévia para os efeitos que não os têm exigiria protótipo no Figma e não faz parte desta referência.
+- **Justificativa:** Reduzir textos explicativos desnecessários e deixar a interface mais limpa, mantendo apenas mensagens com informação útil.
+- **Evidência:** Os dois textos foram colados pelo usuário na conversa, e o usuário declarou o tooltip desnecessário; leitura do código e da especificação em 13/12/2026. Sem captura específica.
 
 ## Lógica e comportamento funcional
 
@@ -250,14 +509,187 @@ Ajustes de regras, estados, navegação e interação. Inclui, futuramente, regr
 
 - **Data:** 12/12/2026
 - **Status:** Pendente — investigação funcional
-- **Área:** Gerenciamento de dispositivos / nome personalizado (observado no ASTRO A50)
+- **Área:** Gerenciamento de dispositivos / nome personalizado (observado no ASTRO A50 e no teclado); teclado / Preferências (Representação do teclado, Layout e Formato)
 - **Categoria:** Lógica e comportamento funcional
-- **Comportamento atual:** Na versão compilada em uso, o ícone de lápis para editar o nome do headset está visível, mas o controle permanece desabilitado; ao passar o cursor sobre ele ou tentar acioná-lo, a edição não fica disponível.
-- **Investigação prévia:** Identificar a condição que desabilita o botão e confirmar se se trata de uma limitação prevista, implementação incompleta, requisito de identificação do dispositivo ou regressão. Verificar se o comportamento também afeta outros periféricos. A causa ainda não foi confirmada.
+- **Comportamento atual:** Na versão compilada em uso, o ícone de lápis para editar o nome do headset está visível, mas o controle permanece desabilitado; ao passar o cursor sobre ele ou tentar acioná-lo, a edição não fica disponível. O mesmo ocorre no teclado: o lápis também permanece desabilitado. Ainda no teclado, no painel Preferências da tela de configurações do dispositivo, os controles Representação do teclado (botão de submenu), Layout e Formato aparecem como opções, mas estão desabilitados e seus valores não podem ser alterados. Em um teste, o usuário desativou nas Configurações do sistema a opção relacionada à edição de layout e formato (nome exato da opção a confirmar) e, mesmo assim, os controles continuaram sem permitir edição; a configuração, portanto, não parece ser a causa do bloqueio, ou não está sendo aplicada.
+- **Investigação prévia:** Identificar a condição que desabilita o botão e confirmar se se trata de uma limitação prevista, implementação incompleta, requisito de identificação do dispositivo ou regressão. Confirmado em dois periféricos (headset e teclado), o que sugere uma causa comum e não específica de um dispositivo; verificar se afeta também os demais periféricos. Hipótese a verificar: Layout e Formato têm hoje uma única opção cada (ABNT2 e Full Size), o que pode explicar o estado desabilitado (ver REF-025). Investigar também por que Representação do teclado, Layout e Formato estão desabilitados e se compartilham a mesma causa do lápis de edição (por exemplo, um gate de capacidade ou de validação), ou se cada um tem uma razão distinta; verificar o que a opção das Configurações do sistema controla, se ela é lida pelo código dos controles e se o estado desativado deveria liberar a edição ou bloqueá-la (recurso não implementado, valor somente leitura ou limitação do modelo). Não habilitar os controles nem contornar proteções sem essa confirmação. A causa ainda não foi confirmada.
 - **Comportamento desejado:** Permitir editar o nome de exibição personalizado do periférico quando suportado. Manter o nome consistente na Home e nas demais telas em que aparece e preservar a preferência após reiniciar o aplicativo, conforme a política de identidade e persistência existente.
 - **Diretrizes:** Tratar a alteração como preferência local de apresentação, sem modificar a identidade física, o modelo original, o firmware ou as configurações do hardware. Preservar as regras de identificação e validação existentes. Caso haja impedimento legítimo, informar a razão concreta da indisponibilidade; não contornar proteções apenas para habilitar o controle.
-- **Critérios de aceite:** Identificar e documentar a causa do bloqueio; permitir editar, confirmar e cancelar o nome nos cenários suportados; verificar consistência entre telas e persistência da preferência; confirmar que o nome personalizado não interfere na identificação do dispositivo. Se houver cenários em que a edição não é possível, o motivo deve ser compreensível.
-- **Evidência:** Observação direta relatada durante o uso da versão compilada: o lápis de edição aparece no headset, mas o botão permanece desabilitado. Sem captura específica nesta referência.
+- **Critérios de aceite:** Identificar e documentar a causa do bloqueio; permitir editar, confirmar e cancelar o nome nos cenários suportados; para Representação do teclado, Layout e Formato, documentar a causa de cada bloqueio e, se forem somente leitura por decisão, informar o motivo na interface em vez de exibi-los como opções aparentemente editáveis; verificar consistência entre telas e persistência da preferência; confirmar que o nome personalizado não interfere na identificação do dispositivo. Se houver cenários em que a edição não é possível, o motivo deve ser compreensível.
+- **Evidência:** Observação direta relatada durante o uso da versão compilada: o lápis de edição aparece no headset, mas o botão permanece desabilitado; o teclado apresenta o mesmo comportamento no lápis e nos controles Representação do teclado, Layout e Formato (relatos adicionais em 12/12/2026); teste com a opção de edição de layout e formato desativada nas Configurações do sistema não alterou o resultado. Sem captura específica nesta referência.
+
+### REF-023 — Investigar e implementar a opção "Sempre exibir" do controle de janela
+
+- **Data:** 13/12/2026
+- **Status:** Pendente — investigação funcional
+- **Área:** Configurações / Aparência / Controle de janela
+- **Categoria:** Lógica e comportamento funcional
+- **Comportamento atual:** Em Aparência, a opção Controle de janela oferece Automático, Sempre exibir e Ocultar, e informa que a decoração padrão da janela foi mantida para preservar o acesso a ela (provavelmente os botões de fechar, minimizar e maximizar do sistema). Ao selecionar Sempre exibir, nenhuma decoração aparece na janela. O usuário avalia que a opção não está implementada.
+- **Comportamento desejado:** Ao escolher Sempre exibir, a decoração da janela (barra de título e botões do sistema) deve ser exibida de forma efetiva e persistente. Automático e Ocultar devem manter comportamento coerente e documentado. Quando o ambiente não permitir a exibição, a interface deve informar o motivo concreto em vez de aceitar a opção sem efeito.
+- **Investigação prévia:** Já existe lógica de decoração por perfil de sessão no código da plataforma (Tauri), que considera o valor escolhido e o perfil da sessão (por exemplo, tiling ou convencional); portanto a opção não é apenas um seletor sem ligação, e a causa deve ser verificada, não presumida. Confirmar: se o valor é persistido e chega ao código da plataforma; qual perfil de sessão é detectado no ambiente do usuário (Linux/Wayland) e qual decoração a regra resolve para Sempre exibir nesse perfil; se há falha silenciosa ao aplicar a decoração; se o compositor, ou a decoração do lado do cliente (CSD), impede a exibição; e se a opção precisa de reinicialização ou de reaplicação imediata. Verificar também o efeito de Ocultar e Automático nos mesmos perfis. Segundo a especificação (APP_SETTINGS.md), em Hyprland Automático e Ocultar delegam ao compositor e Sempre exibir solicita a decoração nativa e informa o fallback quando não pode confirmá-la; o comportamento observado pode ser, em parte, esperado nesse ambiente, e nesse caso a interface deveria ao menos informar o fallback ao usuário.
+- **Diretrizes:** Preservar o acesso à janela em todos os modos; Ocultar não deve deixar a janela sem forma de fechá-la ou movê-la. Não reaplicar configurações físicas nem alterar outras preferências ao mudar a opção. Validar no WebKitGTK real e nos perfis de sessão suportados. Se a limitação for do ambiente, documentá-la e refletir isso no texto da opção. Relaciona-se com a REF-005 (aparência do seletor) apenas quanto ao componente, não quanto ao comportamento.
+- **Critérios de aceite:**
+  - Selecionar Sempre exibir faz a decoração da janela aparecer no ambiente de teste, e a escolha persiste após reiniciar o aplicativo.
+  - Automático e Ocultar têm efeito documentado e verificável, sem deixar a janela inacessível.
+  - Se alguma opção não puder ser aplicada em um perfil de sessão, a interface explica o motivo concreto e não aparenta ter efeito.
+  - Causa comprovada documentada e teste de regressão para a resolução da decoração por perfil.
+- **Justificativa:** Uma opção exposta na interface deve ter efeito real ou informar claramente sua limitação.
+- **Evidência:** Observação direta durante o uso: com Sempre exibir selecionado, nenhuma decoração aparece. Sem captura. Existe lógica relacionada no código; a causa do efeito ausente não foi verificada.
+
+### REF-025 — Ampliar as opções de layout e formato padrão de teclado
+
+- **Data:** 13/12/2026
+- **Status:** Pendente — investigação e avaliação de escopo
+- **Área:** Configurações / Teclados / Layout padrão e Formato padrão
+- **Categoria:** Lógica e comportamento funcional
+- **Comportamento atual:** Na seção Teclados das Configurações, o seletor Layout padrão oferece apenas ABNT2 e o seletor Formato padrão oferece apenas Full Size. Pela leitura inicial do código, cada conjunto de opções tem um único valor (`Abnt2` e `FullSize`), o que torna os seletores efetivamente sem alternativa.
+- **Comportamento desejado:** Avaliar e adicionar outros layouts (por exemplo, ANSI, ISO e outros comuns) e outros formatos físicos (por exemplo, TKL, 75%, 65%, 60%, conforme a pertinência) aos seletores, mantendo coerência com o que o aplicativo consegue representar. A lista final de opções deve ser definida na investigação, não presumida.
+- **Investigação prévia:** A especificação de interface (DEVICE_UI_SPEC.md) descreve que o card Preferências mostra a representação herdada e permite personalizar o par compatível de layout e formato, que o modo individual prevalece sobre a detecção e sobre os padrões globais (APP_SETTINGS.md, seção de teclados), e que se devem mostrar apenas os pares presentes no renderer; a alteração se limita à representação visual. Portanto, cada novo layout ou formato exige geometria, legendas e associação de teclas correspondentes no renderer, e as combinações precisam ser compatíveis entre si. Verificar quais pares existem hoje, o custo de adicionar cada um e como os padrões globais se relacionam com as preferências por dispositivo. Esta referência provavelmente está ligada à REF-020: se o desabilitar dos controles de Layout e Formato decorre de existir uma única opção, ampliar a lista é parte da solução; confirmar antes.
+- **Diretrizes:** Não alterar a identificação nem o hardware do teclado: a escolha é apenas de representação visual. Não listar opções que o renderer não consiga desenhar. Novos desenhos de teclado ou novos rótulos de seletor não prototipados dependem de aprovação visual no Figma antes da implementação, conforme as regras do projeto. Preservar as preferências já salvas, o valor padrão atual (ABNT2, Full Size) e a possibilidade de voltar a Usar padrão global. Manter textos e nomes acessíveis e localizados.
+- **Critérios de aceite:**
+  - Os seletores Layout padrão e Formato padrão oferecem mais de uma opção válida, definidas e justificadas na investigação.
+  - Apenas combinações que o renderer representa são selecionáveis; combinações incompatíveis são tratadas de forma clara.
+  - A seleção persiste, afeta somente a representação visual e respeita a hierarquia entre padrão global e preferência individual.
+  - A relação com a REF-020 é documentada (causa do estado desabilitado) e os valores existentes continuam funcionando.
+  - Validado nos dois temas e no WebKitGTK real.
+- **Justificativa:** Permitir que usuários com outros tipos de teclado escolham a representação adequada, e tornar os seletores úteis em vez de exibirem uma única opção.
+- **Evidência:** Observação direta durante o uso e leitura inicial do código e da especificação; sem captura específica. O conjunto ideal de opções ainda não foi definido.
+
+### REF-029 — Ocultar o botão Desfazer depois de Restaurar os parâmetros do preset
+
+- **Data:** 13/12/2026
+- **Status:** Pendente
+- **Área:** ASTRO A50 / Equalizador / Histórico de edição (Desfazer e Restaurar)
+- **Categoria:** Lógica e comportamento funcional
+- **Comportamento atual:** Depois de editar o equalizador, o botão Desfazer aparece. Ao acionar Restaurar, que devolve os parâmetros do preset ao estado original e, portanto, reverte todas as modificações, o botão Desfazer continua visível. Para o usuário, isso é incoerente: após restaurar, não haveria mais nada a desfazer. Leitura inicial do código: Restaurar é executado como uma nova edição e registra o estado anterior ao restauro no histórico (o mesmo mecanismo das edições comuns), e o Desfazer é exibido sempre que o histórico não está vazio; por isso o botão permanece e, ao ser acionado, desfaz o restauro e traz as alterações de volta.
+- **Comportamento desejado:** Após Restaurar, o botão Desfazer deve desaparecer, pois os parâmetros voltaram ao estado do preset e não há alterações pendentes para desfazer.
+- **Ponto de decisão:** Como hoje o Desfazer também permite reverter um restauro, a mudança pedida tira essa possibilidade (restaurar passa a ser definitivo para o histórico da sessão). Registrar essa consequência; a alternativa é manter o histórico e esconder o botão apenas se o usuário confirmar que não quer reverter restauros. Para presets personalizados, o Restaurar já abre uma confirmação, e isso pode ser considerado ao decidir. O comportamento desejado pelo usuário prevalece, salvo decisão em contrário na etapa de refinamento.
+- **Diretrizes de implementação:** Definir com clareza as regras de visibilidade do Desfazer (por exemplo, existe histórico de edições posteriores ao último estado de referência) e aplicá-las de forma centralizada, sem duplicar condições. Ao restaurar, limpar ou invalidar o histórico anterior; tratar também outras ações que redefinem a base (selecionar outro preset, salvar, aplicar) para que o botão apareça apenas quando houver algo a desfazer. Após restaurar e voltar a editar, o Desfazer deve reaparecer e desfazer apenas as novas edições. Preservar a gravação, as salvaguardas e o comportamento do Restaurar e do Desfazer nos demais casos, nos modos Básico e Avançado. Considerar a interação com a REF-028 (o botão aparece e some ao lado do Restaurar, sem deslocar o layout) e não reaplicar nem gravar configurações físicas por causa dessa mudança.
+- **Critérios de aceite:**
+  - Editar o equalizador faz o Desfazer aparecer; acionar Restaurar faz o Desfazer desaparecer, nos modos Básico e Avançado.
+  - Depois de Restaurar, uma nova edição faz o Desfazer reaparecer e desfazer apenas essa edição.
+  - O Desfazer não restaura o estado anterior ao restauro, a menos que o ponto de decisão determine o contrário.
+  - Sem regressão no Restaurar (inclusive a confirmação de presets personalizados), no Desfazer e na persistência dos dados.
+  - A mudança não dispara escritas físicas no headset.
+- **Justificativa:** Coerência da interface: um botão de desfazer só deve aparecer quando há algo a desfazer.
+- **Evidência:** Observação direta durante o uso e leitura do código em 13/12/2026; sem captura.
+
+### REF-031 — Sugerir nome diferenciado ao duplicar um preset
+
+- **Data:** 13/12/2026
+- **Status:** Pendente
+- **Área:** ASTRO A50 / Equalizador / Duplicar preset
+- **Categoria:** Lógica e comportamento funcional
+- **Comportamento atual:** Ao duplicar um preset, o original e a cópia ficam com exatamente o mesmo nome, e o usuário não consegue saber qual é a cópia. Leitura inicial do código: a janela modal Duplicar preset abre com o campo de nome já preenchido com o nome do preset original, e a confirmação cria a cópia com esse mesmo nome, a menos que o usuário o altere manualmente.
+- **Comportamento desejado:** Ao duplicar, sugerir automaticamente um nome que identifique a cópia, adicionando um texto antes do nome original (por exemplo, "Cópia de" seguido do nome do preset). O usuário prefere o texto antes do nome. O campo continua editável: o usuário pode aceitar, alterar ou substituir o nome sugerido antes de confirmar.
+- **Diretrizes de implementação:** Gerar o nome sugerido no momento de abrir a janela de duplicação, seguindo o idioma da interface (por exemplo, "Cópia de" em português e "Copy of" em inglês). Definir o comportamento ao duplicar uma cópia ou duplicar várias vezes (por exemplo, evitar "Cópia de Cópia de ..." e diferenciar cópias sucessivas com um número), de forma que cada cópia tenha um nome distinto dos existentes. Respeitar as regras de nome já definidas (aparar espaços, não vazio, limite de 64 caracteres visíveis); se o texto acrescentado ultrapassar o limite, truncar o nome original de forma segura ou orientar a correção no campo, sem perder a legibilidade. Aplicar apenas a presets duplicados; não alterar renomear, criar nem importar. Preservar o conteúdo do preset duplicado, a origem, as validações e a gravação existentes. Texto e padrão de nomenclatura devem estar definidos no Design System/Figma ou aprovados antes de implementar, para não fugir da padronização.
+- **Critérios de aceite:**
+  - Ao abrir Duplicar preset, o campo traz um nome sugerido com o prefixo de cópia, distinto do original, no idioma da interface.
+  - O usuário pode editar o nome antes de confirmar; confirmar sem editar cria a cópia com o nome sugerido.
+  - Duplicar repetidamente não gera nomes idênticos nem prefixos acumulados.
+  - Nomes longos respeitam o limite e as regras de validação existentes.
+  - O original permanece inalterado e as demais ações (criar, renomear, importar) não mudam.
+- **Justificativa:** Permitir identificar imediatamente qual preset é a cópia e evitar nomes idênticos na lista.
+- **Evidência:** Observação direta durante o uso e leitura do código em 13/12/2026; sem captura específica nesta referência.
+
+### REF-034 — Usar o nome de exibição global do periférico como título no cabeçalho dos controles
+
+- **Data:** 13/12/2026
+- **Status:** Pendente
+- **Área:** Periféricos / Cabeçalho da visão Controles e demais telas do dispositivo; nome de exibição global
+- **Categoria:** Lógica e comportamento funcional
+- **Comportamento atual:** O título do periférico exibido acima do nome da visão em Controles (observado no ASTRO A50, "ASTRO A50 Wireless") não é tratado como um título global modular. Leitura inicial do código: a página do ASTRO mostra o nome personalizado quando ele existe nas preferências e, caso contrário, usa um texto fixo "ASTRO A50 Wireless" escrito na própria página; o subtítulo do equalizador também tem o nome do modelo fixo no código. A edição do nome existe como componente nas Configurações do dispositivo, mas está desabilitada hoje (ver REF-020).
+- **Comportamento desejado:** O título do periférico no cabeçalho deve ser o mesmo nome de exibição usado em todo o sistema (Home, Configurações e demais telas), fornecido por uma única fonte global e reutilizado por um componente modular, e não um texto escrito em cada tela. Quando o usuário altera o nome, o cabeçalho deve refletir a mudança imediatamente. Quando um novo dispositivo é adicionado, o cabeçalho deve exibir o nome desse novo dispositivo, seja o nome original ou o personalizado, sem exigir código específico do modelo.
+- **Diretrizes de implementação:** Centralizar a resolução do nome de exibição (nome personalizado, quando existir, senão o nome original do dispositivo) em um único ponto e consumi-la no cabeçalho de todos os periféricos, no equalizador e onde mais o título aparecer; remover textos de modelo fixos dos componentes compartilhados de cabeçalho. A atualização deve ser reativa, sem reiniciar o aplicativo e sem recarregar a tela. O nome é uma preferência local de apresentação: não altera a identidade física, o modelo original, o firmware nem as configurações do hardware; preservar as regras de validação e persistência de nome já especificadas (aparar espaços, não vazio, limite de 64 caracteres, nomes iguais permitidos para unidades diferentes). Truncamento (pedido do usuário): quando o nome for muito grande, ele deve ser truncado com reticências para não ficar feio, sem quebrar o layout, sem passar por cima do título nem do indicador de estado e da bateria. O limite deve ser responsivo e não um valor fixo: o título da visão ("Controles") muda de tamanho conforme o idioma (hoje português e inglês, com outros possíveis no futuro), então o limite não pode depender da largura de uma palavra específica nem de um número fixo de caracteres; deve acompanhar a largura disponível do bloco do cabeçalho e se adaptar ao tamanho do título em cada idioma e da janela. Confirmar o comportamento no Figma e validar com os idiomas disponíveis. O nome completo deve continuar acessível (por exemplo, nome acessível e visível nas Configurações). Considerar também dispositivo desconectado e dispositivos de categorias diferentes (headset, teclado e demais), mantendo o componente independente de categoria, conforme a arquitetura do projeto. Depende da REF-020 para que o nome possa ser editado de fato, e se relaciona com a REF-033 (remoção da variante do cabeçalho) e com a REF-035 (cabeçalho unificado, que também deve usar este nome no teclado, hoje escrito como constante na página de iluminação).
+- **Critérios de aceite:**
+  - O título no cabeçalho de Controles é o nome de exibição global do periférico, idêntico ao exibido na Home e nas Configurações.
+  - Ao editar o nome, o cabeçalho (e as demais telas) é atualizado imediatamente e a preferência persiste após reiniciar o aplicativo.
+  - Ao adicionar um novo dispositivo, o cabeçalho exibe o nome desse dispositivo sem alteração de código específica do modelo.
+  - Não restam nomes de modelo fixos nos cabeçalhos e subtítulos compartilhados.
+  - Um nome longo é truncado com reticências de forma responsiva, sem quebrar o layout nem ocultar o título, o estado ou a bateria, e o comportamento se mantém ao trocar de idioma (título maior ou menor) e ao redimensionar a janela; o nome completo permanece acessível.
+  - Dispositivo desconectado e diferentes categorias são tratados sem quebra de layout, e a identidade do dispositivo não é afetada.
+- **Justificativa:** Ter um título único, editável e consistente em todo o sistema, e um cabeçalho que funcione para qualquer periférico atual ou futuro.
+- **Evidência:** Captura enviada pelo usuário na conversa e leitura do código em 13/12/2026. A captura é um anexo da conversa, não do repositório.
+
+### REF-037 — Investigar o estado de iluminação desconhecido e os controles bloqueados no efeito Corrida das Sombras
+
+- **Data:** 13/12/2026
+- **Status:** Pendente — investigação de comportamento
+- **Área:** Teclado / Iluminação / Interruptor de iluminação
+- **Categoria:** Lógica e comportamento funcional
+- **Comportamento atual:** Em vários momentos, na tela de Iluminação do teclado, o interruptor de ligar e desligar a iluminação é substituído pela mensagem "Estado da iluminação desconhecido", que o usuário percebe como um erro. Segundo o usuário, enquanto a mensagem aparece, a interface não permite desligar a iluminação, mudar a velocidade do efeito nem o brilho, e também não permite alterar a direção do efeito (para cima ou para baixo). O problema ocorre especificamente com um único efeito, atualmente o Corrida das Sombras; os demais efeitos não apresentam o comportamento. Isso reduz o escopo da investigação a esse efeito. Leitura inicial do código e da documentação de testes: a mensagem é exibida quando a interface não consegue afirmar se a iluminação está ligada ou desligada, por pelo menos duas razões previstas: (1) a leitura do teclado não está disponível (por exemplo, teclado desconectado ou fora do modo em que há leitura); (2) o teclado informa brilho zero no efeito Sólido, caso em que, pelas regras atuais, aceso ou apagado permanece desconhecido até a validação da escrita de brilho nesse efeito (etapa 07.5 da bancada). Nesse segundo caso, a regra deliberadamente evita afirmar ligado ou desligado sem evidência. Leitura inicial da documentação do teclado (REDRAGON_VATA_PRO.md e DEVICE_CAPABILITIES.md): para o Corrida das Sombras estão liberadas a seleção do efeito e a escrita da direção (valores ff e 00), mas a documentação registra que o sentido físico da direção é inconclusivo e que a direção é condicional (o ensaio visual do sentido está pendente), o que pode explicar o bloqueio dela; já o brilho validado cobre Spectrum e Sólido (e valores específicos na Passagem Dupla) e a velocidade validada cobre o Spectrum; portanto, para o Corrida das Sombras o brilho, a velocidade e o desligamento podem estar bloqueados por falta de validação, e não por falha. Esta é uma hipótese a confirmar, não uma causa comprovada.
+- **Comportamento desejado:** Fazer o Corrida das Sombras funcionar de fato: desligar e ligar a iluminação, alterar velocidade, brilho e direção (para cima e para baixo), com o estado de iluminação conhecido quando houver evidência. O objetivo do usuário é a funcionalidade completa e não uma mensagem explicando que o recurso está em validação. Se o bloqueio for apenas falta de validação, o caminho é concluir a validação em bancada desses controles e liberá-los em seguida, em vez de apenas documentar o motivo. A explicação na interface só deve ser o recurso final para o que comprovadamente não puder funcionar (limitação do teclado ou do protocolo), com a razão concreta e visual de informação, não de erro. Quando houver evidência suficiente para afirmar o estado, o interruptor deve ser exibido; quando não houver, a mensagem deve dizer a razão concreta (por exemplo, teclado desconectado, leitura indisponível, brilho em zero no efeito atual) em vez de um aviso genérico, com visual de informação e não de erro.
+- **Diretrizes de investigação:** Começar pelo Corrida das Sombras: reproduzir com esse efeito e comparar com os demais efeitos, verificando o que a leitura retorna (brilho, velocidade, estado aceso ou apagado), quais domínios estão liberados para ele e se o bloqueio dos controles decorre de falta de validação ou de uma falha. Reproduzir as ocorrências e identificar, para cada uma, qual condição disparou a mensagem (teclado desconectado, ausência de leitura, brilho zero no Sólido, brilho fora do domínio ou outra); levantar com o usuário quando ela aparece com mais frequência (por exemplo, ao apagar a iluminação pelo teclado, ao conectar ou ao abrir a tela). Confirmar se a mensagem aparece também em situações em que a leitura é suficiente para afirmar o estado, o que indicaria uma regressão. Distinguir estado desconhecido, desconectado e iluminação apagada com evidência. Não afirmar ligado ou desligado sem evidência, não liberar escrita ou controles que dependam de validação física pendente (a liberação de brilho, velocidade, direção ou desligamento no Corrida das Sombras depende de validação em bancada e de autorização; o refinamento deve planejar e propor essa validação como parte do trabalho para que a funcionalidade seja liberada, sem executar ensaios físicos automaticamente), não reaplicar nem gravar configurações no teclado, e respeitar os gates de bancada vigentes (DEVICE_CAPABILITIES.md e TESTING.md).
+- **Critérios de aceite:**
+  - A causa do bloqueio no Corrida das Sombras foi identificada e documentada (falta de validação, limitação do protocolo ou falha), assim como qualquer outra situação em que a mensagem aparece.
+  - Com o Corrida das Sombras ativo, é possível desligar e ligar a iluminação e alterar velocidade, brilho e direção (para cima e para baixo), sem efeitos indevidos nos demais controles, após a validação em bancada autorizada.
+  - Apenas para algo que comprovadamente não possa funcionar, a interface informa a razão concreta e o próximo passo, e a limitação é documentada.
+  - Quando o estado for realmente desconhecido, a mensagem informa a razão concreta, em linguagem simples, e não é apresentada como erro; porém a prioridade é eliminar a causa para que ela deixe de aparecer no Corrida das Sombras.
+  - Quando o estado puder ser afirmado com evidência, o interruptor é exibido e funciona conforme as regras existentes; sem evidência, nenhum estado é afirmado.
+  - Nenhuma escrita física ou liberação de controle não validado ocorre em decorrência da mudança; textos localizados e acessíveis nos dois idiomas.
+  - Se a ocorrência decorrer de uma limitação ainda não validada (por exemplo, o brilho zero no Sólido), a limitação é documentada e o próximo passo de validação, registrado.
+- **Justificativa:** Reduzir a percepção de falha e dar ao usuário informação clara sobre o estado da iluminação, mantendo a regra de não afirmar o que não é comprovado.
+- **Evidência:** Observação direta durante o uso (mensagem "Estado da iluminação desconhecido" exibida em vários momentos, com brilho, velocidade, direção e desligamento bloqueados, no efeito Corrida das Sombras) e leitura do código e do TESTING.md em 13/12/2026. Sem captura específica; as duas capturas enviadas junto com essa mensagem eram dos cabeçalhos de Controles e do Equalizador, já tratados na REF-035 e na REF-036.
+
+### REF-039 — Evitar que o brilho em zero apague a iluminação e trave a edição
+
+- **Data:** 13/12/2026
+- **Status:** Pendente
+- **Área:** Teclado / Iluminação / Controle de brilho e interruptor de iluminação
+- **Categoria:** Lógica e comportamento funcional
+- **Comportamento atual:** Ao mover o controle de brilho até zero, a iluminação é desativada e os controles ficam bloqueados, sem permitir editar novamente na própria tela. Leitura inicial do código: nos efeitos Spectrum e Sólido, onde isso foi observado no teclado, o brilho zero apaga a iluminação (regra do catálogo do núcleo, `zeroTurnsOff`); a tela passa a tratar a iluminação como apagada, mostra o interruptor desligado e bloqueia os demais controles. Para religar, é preciso usar o interruptor, que restaura o último brilho positivo. Nos demais efeitos, o zero é só um nível.
+- **Comportamento desejado:** Resolver de uma das duas formas, com a primeira como preferida pelo usuário:
+  1. **Opção preferida:** remover o zero do controle de brilho, de modo que o mínimo seja 1; para apagar a iluminação, o usuário usa apenas o interruptor de iluminação. O brilho nunca chega a zero pelo controle, e portanto o controle nunca trava.
+  2. **Alternativa:** permitir mover o brilho até zero e manter o interruptor de iluminação ativo, com os controles editáveis. Ressalva: nos efeitos em que o zero comprovadamente apaga o teclado, essa opção faria a interface mostrar a iluminação como ligada com o teclado apagado, contrariando a regra de não afirmar o que não é comprovado; só seria viável com validação em bancada.
+- **Diretrizes de implementação:** Decidir pela opção 1 salvo evidência em contrário. O domínio do controle (de 1 ao máximo) deve ser definido a partir da validação existente de cada efeito, sem inventar valores, e o desligar pelo interruptor deve continuar funcionando, preservando o último brilho para a restauração ao religar. Tratar os valores de brilho zero que cheguem da leitura do teclado (por exemplo, o teclado apagado pelos controles físicos ou o Sólido com brilho 0, ver REF-037) sem quebrar a interface: exibir o estado de forma coerente e permitir religar. Preservar a gravação e as salvaguardas existentes; não gravar nem reaplicar configurações físicas por causa dessa mudança, e qualquer ensaio físico depende dos gates e da autorização vigentes. Avaliar o comportamento nos efeitos em que o zero é apenas um nível. Verificar a coerência com a prévia (apagada ou acesa) e com os rótulos do controle, e se o Figma define o intervalo do controle de brilho.
+- **Critérios de aceite:**
+  - Pelo controle de brilho não é possível chegar a um estado que apague a iluminação e trave a edição; o mínimo selecionável é 1 (opção 1), ou o controle permanece editável em zero com o interruptor ativo (opção 2, se validada).
+  - O interruptor de iluminação desliga e liga a iluminação, restaurando o último brilho positivo ao religar.
+  - Quando a leitura do teclado trouxer brilho zero, a interface mostra um estado coerente e permite voltar a editar ou religar, sem ficar bloqueada.
+  - A prévia e o interruptor permanecem coerentes com o estado, e nenhuma escrita física ou afirmação sem evidência ocorre em decorrência da mudança.
+  - Validado nos efeitos com brilho liberado, nos dois temas e nos dois idiomas.
+- **Justificativa:** Evitar que um gesto comum no controle de brilho deixe a tela bloqueada e dar uma regra simples: o brilho regula a intensidade e o interruptor liga ou desliga.
+- **Evidência:** Observação direta durante o uso e leitura do código em 13/12/2026; sem captura específica nesta referência.
+
+### REF-041 — Ampliar o catálogo de efeitos de iluminação do teclado e validar seus controles
+
+- **Data:** 13/12/2026
+- **Status:** Pendente — investigação e validação em bancada
+- **Área:** Teclado / Iluminação / Catálogo de efeitos (seletor de efeito e controles de cada efeito)
+- **Categoria:** Lógica e comportamento funcional
+- **Comportamento atual:** O seletor de efeitos do teclado oferece apenas quatro efeitos (Spectrum, Sólido, Corrida das Sombras e Customizável), e, segundo o usuário, dois deles ainda não estão totalmente corretos (ver REF-037 para o Corrida das Sombras e o editor do Customizável, com edição individual de teclas ainda restrita). A documentação do teclado (diagnosticos/redragon/MATRIZ_EFEITOS.md e REDRAGON_VATA_PRO.md) registra que o configurador oficial expõe 19 efeitos (identificadores 1 a 18 e 20; o 19 não existe e não deve ser oferecido), com controles diferentes por efeito: brilho (B), velocidade (V), direção (D), cor global (C) e paleta (P). Grande parte desses efeitos aparece na matriz como estática (nome e fluxo extraídos do pacote oficial) e com escrita no Linux e persistência ainda pendentes de validação.
+- **Comportamento desejado:** Disponibilizar no sistema os efeitos de iluminação do teclado que o configurador oficial oferece, com todos os controles de cada um funcionando e validados: direção, cor, velocidade, brilho, paleta e demais, conforme o efeito. Os efeitos devem ser adicionados de forma gradual, cada um só depois de ter seus controles validados em bancada, garantindo que o que a interface oferece realmente funcione, em vez de listar efeitos incompletos.
+- **Documentação existente no repositório (verificada em 13/12/2026):** a matriz de efeitos (diagnosticos/redragon/MATRIZ_EFEITOS.md) cobre os 19 efeitos oficiais, com controles, domínios e lacunas por efeito; o plano de validação de iluminação (diagnosticos/redragon/testes/PLANO_ILUMINACAO.md) define a ordem de ensaio (brilho, seleção de efeitos, velocidade, direção, cor, paleta, cor por tecla); o plano de representação visual (RGB_EFFECT_PREVIEW.md, seção "Plano de representação dos 19 efeitos") relaciona cada efeito a uma proposta de prévia e às medições que faltam; e o procedimento de captura USB (diagnosticos/redragon/capturas/PROCEDIMENTO.md) descreve como capturar e isolar eventos. Os arquivos de captura em si não estão no repositório (a pasta de capturas é ignorada pelo Git, por serem privados). Situação por efeito conforme a matriz: 10 efeitos já tiveram o identificador lido na própria unidade (1, 4, 5, 6, 8, 11, 12, 13, 16 e 20) e 9 constam apenas como estáticos (extraídos do pacote oficial: 2, 3, 7, 9, 10, 14, 15, 17 e 18); a escrita no Linux está confirmada somente para Spectrum (4), Sólido (6), Corrida das Sombras (12) e Customizável (20), mais o brilho na Passagem Dupla (16), e a persistência está pendente na maioria. É possível que a contagem de "mais de 10 efeitos" mencionada pelo usuário corresponda aos 10 já lidos na unidade.
+- **Diretrizes de investigação e implementação:** Usar a matriz de efeitos como base (controles por efeito, domínios, evidências e lacunas) e priorizar os efeitos por facilidade e relevância de validação. Validar um efeito por vez: seleção, cada parâmetro aplicável (brilho, velocidade, direção, cor, paleta), leitura de volta, resposta visual e persistência, mantendo os gates de bancada, a autorização do usuário para qualquer ensaio físico e as salvaguardas vigentes (DEVICE_CAPABILITIES.md, TESTING.md e RELEASE_POLICY.md); não rodar diagnósticos físicos automaticamente, não oferecer o identificador 19 e preservar códigos lidos sem rótulo reconhecido como desconhecidos. Tratar os domínios oficiais dos parâmetros (a matriz indica brilho e velocidade de 0 a 25 no configurador, enquanto o firmware pode distinguir menos níveis) de modo coerente com a REF-040, que padroniza os controles de nível em escala percentual normalizada, e com a REF-039 (brilho mínimo e apagar pelo interruptor). Tratar a representação visual (prévia) de cada efeito conforme a estratégia de prévia (RGB_EFFECT_PREVIEW.md) e a REF-038, sem textos explicativos desnecessários. Para a interface do seletor com muitos efeitos (organização, rolagem, agrupamento, destaque do selecionado), definir o design no Figma antes de implementar, com o Foundations. Cada efeito liberado deve entrar no catálogo do núcleo com seus domínios e regras (por exemplo, se o brilho zero apaga), sem lógica específica espalhada na interface.
+- **Critérios de aceite:**
+  - A lista de efeitos a liberar e a ordem de validação estão definidas, com o estado de validação de cada um registrado.
+  - Cada efeito oferecido no seletor tem todos os seus controles aplicáveis (brilho, velocidade, direção, cor e paleta) funcionando e validados em bancada, com leitura de volta e resposta visual confirmadas, e sem efeitos indevidos nos demais controles.
+  - Nenhum efeito é liberado sem validação; o identificador 19 não é oferecido e códigos desconhecidos são preservados.
+  - Os dois efeitos atuais ainda incorretos são corrigidos (ver REF-037) ou têm o motivo documentado.
+  - O seletor com mais efeitos segue um design aprovado no Figma, nos dois temas e nos dois idiomas, e a documentação do teclado e os testes de regressão são atualizados.
+- **Dependências e referências:** REF-037 (Corrida das Sombras), REF-038 (avisos da prévia), REF-039 (brilho e interruptor), REF-040 (controles de nível em percentual) e, para o design do seletor, uma etapa de prototipação no Figma.
+- **Justificativa:** Entregar a variedade de efeitos já levantada e documentada, com a garantia de que tudo o que for oferecido funciona.
+- **Evidência:** Relato do usuário durante o uso (quatro efeitos disponíveis, dois deles incompletos; vários efeitos já capturados) e leitura da documentação do teclado em 13/12/2026, que lista 19 efeitos oficiais (10 lidos na unidade e 9 apenas estáticos). A validação de cada efeito deve ser levantada e atualizada na investigação.
+
+### REF-044 — Auditar textos das Preferências e Identificação dos dispositivos: texto fixo ou dado dinâmico
+
+- **Data:** 13/12/2026
+- **Status:** Pendente
+- **Área:** Telas de Configurações dos dispositivos (Identificação e Preferências) do headset e do teclado; futuros periféricos (mouse etc.)
+- **Categoria:** Lógica e comportamento funcional (com impacto em interface)
+- **Comportamento atual:** Leitura inicial do código (não confirmada como defeito): na tela do headset (src/features/astro/page.tsx) parte das informações vem do estado lido do dispositivo (firmware do headset e da base, porta USB), mas outras estão escritas como texto fixo no código: "ASTRO Gaming · Gen 4 · PC/Xbox", "Headset A00085 · Base A00087", "USB na base · Rádio no headset" e o ID USB "9886:002c"; o número de série aparece como indisponível. No equalizador há texto fixo semelhante ("ASTRO A50 Wireless · Gen 4"). No teclado, as linhas de Identificação vêm de uma função (identificationRows) e o texto de resumo de identitySummary; em Preferências, o layout e o formato dependem de opções em lista fixa (ABNT2, Full Size). A tela de dados do app tem "ABNT2 · Full Size" fixo. A distinção entre o que é fixo e o que é lido não está documentada.
+- **Comportamento desejado:** Todo texto que descreva uma propriedade do dispositivo na área de Preferências e Identificação deve ser modular e derivado do estado real do dispositivo, e não uma string escrita à mão. Por exemplo: versão de firmware, porta USB (que muda ao trocar o cabo de porta), ID USB, tipo de conexão, geração, plataforma e número de série devem refletir o que foi lido e acompanhar mudanças (atualização de firmware, troca de porta, troca de unidade). Quando o dado não estiver disponível, mostrar o estado de indisponibilidade padrão, sem valor presumido. A mesma regra vale para o headset, o teclado e os periféricos futuros (mouse etc.).
+- **Fluxo:** (1) Levantar todos os textos das telas de Identificação e Preferências de cada dispositivo e classificar cada um como fixo (rótulo da interface), derivado de dados lidos ou constante de modelo; (2) listar os textos que descrevem o dispositivo mas estão fixos e definir a origem de cada dado (leitura do dispositivo, catálogo de modelo ou capacidade); (3) registrar o resultado e propor as correções, sem implementar antes da aprovação; (4) implementar de forma que um novo periférico use o mesmo mecanismo, sem textos específicos por modelo dentro da tela.
+- **Diretrizes:** Rótulos de interface continuam como texto traduzível (i18n); valores que descrevem o dispositivo vêm do dado lido e são formatados na tela, com unidade e idioma. Não inventar nem presumir valor quando o dado estiver indisponível. Atualizar a tela quando o dado mudar (por exemplo, ao reconectar em outra porta ou após atualizar o firmware), sem exigir reiniciar o app. Está ligada à REF-034 e à REF-035 (título dinâmico) e à REF-033 (texto "Gen 4 · PC/Xbox" no cabeçalho); manter a coerência com os critérios de nome dinâmico dessas referências. Usar somente cores, tamanhos e espaçamentos do Foundations (https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65) caso algum ajuste visual seja necessário.
+- **Critérios de aceite:**
+  - Existe um levantamento, por dispositivo, que classifica cada texto das telas de Identificação e Preferências como rótulo fixo ou dado dinâmico, e a revisão foi validada com o usuário.
+  - Nenhum valor que descreva o dispositivo (firmware, porta USB, ID USB, conexão, geração, plataforma, número de série) fica escrito à mão na tela; todos vêm do estado lido ou do catálogo do modelo.
+  - Trocar a porta USB ou atualizar o firmware muda o valor exibido, sem reiniciar o app.
+  - Dado indisponível mostra o estado de indisponibilidade padrão.
+  - Um periférico novo reaproveita o mesmo mecanismo sem texto específico por modelo.
+  - Funciona nos dois idiomas e nos dois temas.
+- **Justificativa:** Garantir que a interface mostre sempre a realidade do dispositivo e funcione para qualquer periférico atual ou futuro, sem valores desatualizados escritos no código.
+- **Evidência:** Pedido do usuário durante o uso e leitura inicial do código em 13/12/2026; sem captura específica.
 
 ## Prototipação e Design System (Figma)
 
@@ -351,3 +783,133 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
 - **Critérios de aceite:** O usuário consegue identificar quais dados está visualizando e, quando relevante, distinguir o estado ativo do gravado sem ambiguidade. Se o seletor permanecer, sua finalidade é clara; se for removido, não há perda de informação ou funcionalidade necessária. A solução é consistente nos dois temas e preserva as restrições de segurança.
 - **Justificativa:** Reduzir a complexidade da interface do equalizador e evitar confusão entre os estados de memória.
 - **Evidência:** Capturas `image(20261212-033236).webp` e `image(20261212-033243).webp`, mostrando as opções Gravado e Ativo do seletor Inspecionar. O significado técnico das opções ainda não foi confirmado.
+
+### REF-026 — Prototipar e ligar as notificações do sistema às configurações de Notificações
+
+- **Data:** 13/12/2026
+- **Status:** Pendente
+- **Área:** Notificações do sistema (fora da janela) / Configurações / Notificações
+- **Categoria:** Prototipação e Design System
+- **Comportamento atual:** Nas Configurações, a seção Notificações já oferece as preferências Notificar bateria baixa, Conexão e desconexão e Erros de comunicação, e a especificação (APP_SETTINGS.md) define suas regras. Porém, pela própria documentação do projeto, a emissão das notificações do sistema e a persistência dos episódios com telemetria real ainda aguardam integração, e os cenários simulados não notificam a sessão. Não há protótipo no Figma de como essas notificações aparecem para o usuário fora do aplicativo; o que foi observado é que avisos como bateria acabando, dispositivo desconectado ou erro não surgem como pop-up do sistema quando o usuário não está usando o aplicativo.
+- **Comportamento desejado:** Que as notificações apareçam como pop-ups do sistema mesmo com o aplicativo fora de uso (janela oculta ou em segundo plano), com um design definido para elas, cada tipo ligado ao seu interruptor:
+  - **Conexão e desconexão:** notificar quando o dispositivo conectar ou desconectar, somente com o interruptor ativado.
+  - **Erros de comunicação:** notificar falhas relevantes, somente com o interruptor ativado.
+  - **Bateria baixa:** notificar conforme a chave global Notificar bateria baixa, o limiar padrão e a política individual por dispositivo (Usar padrão global, Personalizar, Desativar).
+  Ativar ou desativar cada preferência deve ligar ou suspender imediatamente o respectivo tipo de notificação.
+- **Fluxo:** (1) Confirmar a documentação existente e prototipar no Figma o conteúdo e a apresentação de cada tipo de notificação, nos casos de bateria baixa, conexão, desconexão e erro de comunicação; (2) aprovar o design; (3) implementar a emissão e ligar cada tipo à sua preferência; (4) validar com telemetria e eventos reais. A implementação depende da aprovação do protótipo e da integração de telemetria real prevista.
+- **Diretrizes de design:** Definir título, texto, ícone e identificação do dispositivo para cada tipo, com diferenciação clara entre bateria, conexão, desconexão e erro, em português e inglês, e comportamento de urgência coerente com a gravidade. Observação importante: as notificações do desktop são desenhadas pelo serviço de notificações da sessão (conforme a especificação, que adota as notificações do desktop do freedesktop), de modo que o protótipo deve definir conteúdo, ícones, textos e ações dentro do que esse serviço permite; a aparência do pop-up em si pode variar conforme o ambiente (por exemplo, Hyprland). Uma janela de aviso própria, desenhada pelo Alloy, seria uma mudança de escopo e exige decisão e aprovação explícitas. Considerar o ícone do aplicativo (ver REF-021 para o tamanho) e a possibilidade de uma ação para abrir o Alloy a partir da notificação, se suportada.
+- **Diretrizes funcionais:** Respeitar as regras já especificadas: sem notificações em lote na primeira enumeração, deduplicação de reenumerações breves, uma notificação por episódio de bateria baixa com rearme definido, supressão de erros transitórios e preferência por feedback local quando a janela está em uso. Não notificar a partir de dados simulados. Tratar indisponibilidade ou rejeição do serviço de notificações sem indicar entrega que não ocorreu. Notificar com o aplicativo fora da janela exige que o processo continue ativo (por exemplo, na bandeja, por escolha explícita), conforme a especificação; a relação com a bandeja está ligada à REF-021 e deve ser considerada. Não reaplicar configurações físicas por causa de notificações.
+- **Critérios de aceite:**
+  - O protótipo no Figma cobre bateria baixa, conexão, desconexão e erro de comunicação e foi aprovado antes da implementação.
+  - Cada tipo de notificação só aparece quando a respectiva preferência está ativada e é suspenso quando está desativada; bateria baixa respeita a chave global e a política individual.
+  - As notificações aparecem como pop-ups do sistema com o aplicativo fora de uso, nas condições suportadas, e a falha do serviço é tratada com clareza.
+  - As regras de deduplicação, episódio e supressão especificadas são cumpridas e validadas com eventos reais, sem notificações de dados simulados.
+  - Textos localizados e acessíveis, validados no ambiente de referência.
+- **Justificativa:** Avisar o usuário sobre eventos importantes do periférico mesmo quando ele não está olhando o aplicativo, e dar a cada preferência de Notificações um efeito real e verificável.
+- **Evidência:** Observação direta durante o uso e leitura da documentação do projeto (APP_SETTINGS.md, DEVICE_CAPABILITIES.md, ASTRO_A50.md), que descreve as regras e registra a emissão como pendente de integração. Sem captura.
+
+### REF-035 — Unificar o cabeçalho da iluminação do teclado com o dos controles do headset
+
+- **Data:** 13/12/2026
+- **Status:** Pendente
+- **Área:** Periféricos / Cabeçalho das visões (Iluminação do teclado e Controles do headset); componente de cabeçalho compartilhado
+- **Categoria:** Prototipação e Design System
+- **Comportamento atual:** Os cabeçalhos dos periféricos são diferentes. No headset, em Controles, o nome do dispositivo aparece em cima, em azul e pequeno, acima do título da visão. No teclado, em Iluminação, o título da visão aparece no topo e o nome do dispositivo aparece centralizado, grande, acima da prévia do teclado, o que destoa do padrão do headset. Isso ocorre tanto no design (Figma) quanto na implementação. Leitura inicial do código: o nome exibido no teclado é uma constante escrita na página de iluminação (nome do produto), e a especificação de interface (DEVICE_UI_SPEC.md) prevê explicitamente centralizar o nome do dispositivo acima da prévia do teclado e mostrar apenas layout e formato abaixo; portanto esta mudança contradiz a especificação.
+- **Comportamento desejado:** Globalizar o cabeçalho e deixá-lo igual em todos os periféricos: o nome do dispositivo aparece em cima, pequeno e em azul, como no headset, acima do título da visão (por exemplo, "Iluminação"). O nome é o nome de exibição do teclado (o nome do dispositivo, que pode ser editado), e não um texto fixo de modelo ou de marca. Remover o nome grande e centralizado de cima da prévia do teclado, mantendo a prévia e a indicação de layout e formato abaixo dela.
+- **Fluxo:** (1) Atualizar o Figma: definir o cabeçalho global compartilhado (nome do dispositivo pequeno e azul em cima, título da visão abaixo) e aplicá-lo à Iluminação do teclado, retirando o nome centralizado da prévia; (2) aprovar o protótipo e atualizar a especificação (DEVICE_UI_SPEC.md), registrando o conflito com o trecho atual; (3) implementar usando o mesmo componente de cabeçalho em todos os periféricos; (4) validar nos dois temas, nos idiomas disponíveis e no WebKitGTK real. A implementação depende da aprovação do protótipo.
+- **Dependências:** REF-034 (nome de exibição global, que fornece o texto do cabeçalho, com truncamento responsivo) e REF-033 (remoção do texto de variante do cabeçalho). O cabeçalho unificado deve nascer como componente compartilhado independente de categoria, reutilizando o estilo do cabeçalho do headset (cor, tamanho e posição do nome), sem criar valores novos.
+- **Diretrizes de design:** Usar somente as cores, tamanhos e espaçamentos já definidos no Foundations (https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65), sem inventar valores. Garantir que o espaço liberado acima da prévia seja redistribuído sem deixar vazio, mantendo a prévia centralizada. Preservar a indicação de layout e formato e a acessibilidade (a ajuda contextual sobre a natureza simulada da prévia deixa de ser exigida, conforme a REF-038) (hierarquia de títulos, nome acessível do dispositivo). Verificar outros periféricos e telas que repitam o padrão antigo.
+- **Critérios de aceite:**
+  - O protótipo no Figma mostra o mesmo cabeçalho para headset e teclado e foi aprovado antes da implementação; a especificação foi atualizada.
+  - Na Iluminação do teclado, o nome do dispositivo aparece pequeno e em azul acima do título da visão, igual ao do headset, e o nome grande centralizado sobre a prévia deixa de existir.
+  - O nome exibido é um texto dinâmico, obtido do nome de exibição do dispositivo (editável), e não um texto fixo de modelo ou de marca: não resta nenhuma constante com o nome do produto no cabeçalho e, ao editar o nome ou ao conectar outro teclado, o cabeçalho acompanha a mudança.
+  - Todos os periféricos usam o mesmo componente de cabeçalho, nos dois temas e nos idiomas disponíveis.
+  - A prévia do teclado e o layout e o formato exibidos abaixo permanecem inalterados (o tooltip explicativo da prévia é tratado na REF-038).
+- **Justificativa:** Dar consistência visual entre periféricos e tratar o cabeçalho como um padrão global, independente de modelo ou categoria.
+- **Evidência:** Captura enviada pelo usuário na conversa (tela Iluminação com o nome do teclado grande e centralizado acima da prévia, e "ABNT2 Full Size" abaixo) e leitura do código e da especificação em 13/12/2026. A captura é um anexo da conversa, não do repositório.
+
+### REF-036 — Aplicar o cabeçalho global à seção Equalizador
+
+- **Data:** 13/12/2026
+- **Status:** Pendente
+- **Área:** ASTRO A50 / Equalizador / Cabeçalho da visão; demais seções de periféricos com cabeçalho próprio
+- **Categoria:** Prototipação e Design System
+- **Comportamento atual:** O cabeçalho da seção Equalizador segue um estilo diferente do de Controles e do da Iluminação do teclado: o título da visão ("Equalizador") aparece em destaque no topo e, abaixo dele, em cinza, aparece o texto "ASTRO A50 Wireless · Gen 4", sem nada escrito em cima. Leitura inicial do código: o texto abaixo do título está escrito diretamente na página do equalizador, com nome de modelo e variante fixos, e não vem do nome de exibição do dispositivo. Com isso, há hoje pelo menos três padrões de cabeçalho distintos entre as seções.
+- **Comportamento desejado:** Padronizar o cabeçalho do Equalizador com o cabeçalho global definido na REF-035: o nome de exibição do dispositivo, pequeno e em azul, acima do título da visão ("Equalizador"), e nada de nome de modelo ou de variante abaixo do título. O nome vem do nome de exibição global e dinâmico (REF-034), com truncamento responsivo.
+- **Fluxo:** (1) Incluir o Equalizador no protótipo do cabeçalho global do Figma (junto com o definido na REF-035) e confirmar que todas as visões de periféricos (Áudio, Microfone, Equalização, Iluminação e outras) usam o mesmo padrão; (2) aprovar o protótipo e atualizar a especificação; (3) implementar usando o componente compartilhado; (4) validar nos dois temas e nos idiomas disponíveis. A implementação depende da aprovação do protótipo da REF-035.
+- **Dependências:** REF-035 (cabeçalho global unificado), REF-034 (nome de exibição dinâmico global) e REF-033 (remoção da variante "Gen 4"; esta referência cobre o subtítulo do equalizador mencionado nela).
+- **Diretrizes:** Reutilizar o mesmo componente de cabeçalho, sem criar estilos paralelos, e usar somente as cores, os tamanhos e os espaçamentos do Foundations. Revisar todas as seções de cada periférico para identificar outros cabeçalhos com padrão próprio e incluí-los na padronização. Preservar a hierarquia de títulos e a acessibilidade (título principal da visão, nome acessível do dispositivo) e o título do editor (nome do preset) mostrado dentro da seção do equalizador, que não faz parte desta mudança.
+- **Critérios de aceite:**
+  - O cabeçalho do Equalizador é idêntico, em estrutura e estilo, ao de Controles e ao da Iluminação do teclado: nome do dispositivo pequeno e em azul acima do título da visão.
+  - Nenhum texto de modelo ou de variante fixo permanece abaixo do título; o nome mostrado é dinâmico e vem do nome de exibição do dispositivo.
+  - Todas as seções de periféricos usam o mesmo componente de cabeçalho, nos dois temas e nos idiomas disponíveis, e o protótipo no Figma foi aprovado antes da implementação.
+  - O título do editor e o restante do equalizador permanecem inalterados.
+- **Justificativa:** Eliminar a variação de cabeçalhos entre seções e tratar o cabeçalho como um padrão global.
+- **Evidência:** Captura enviada pelo usuário na conversa (título "Equalizador" com "ASTRO A50 Wireless · Gen 4" em cinza abaixo) e leitura do código em 13/12/2026. A captura é um anexo da conversa, não do repositório.
+
+### REF-040 — Padronizar os controles deslizantes de nível em escala percentual normalizada
+
+- **Data:** 13/12/2026
+- **Status:** Pendente
+- **Área:** Componentes compartilhados / Controle deslizante (SliderControl) / Brilho e velocidade do teclado; demais controles de nível de periféricos
+- **Categoria:** Prototipação e Design System (com mudança de lógica de apresentação e de mapeamento)
+- **Comportamento atual:** Os controles deslizantes de brilho e de velocidade do teclado funcionam em pontos nativos do dispositivo, hoje de 1 a 5 (e, em alguns casos, de 0 a 5), com posições discretas definidas pelo domínio do teclado. Leitura inicial do código e da especificação: o controle recebe o máximo e a lista de níveis permitidos do teclado e ajusta o gesto ao nível legal mais próximo; a especificação (DEVICE_UI_SPEC.md) define a variante Stepped, com posições legais explícitas e marcas conforme o domínio, e valores exibidos na unidade do domínio.
+- **Comportamento desejado:** Pensando em uma interface global, que atenda periféricos com domínios muito diferentes (por exemplo, de 1 a 5, de 1 a 20, de 1 a 50 ou apenas dois pontos), padronizar os controles deslizantes de nível em uma escala percentual normalizada. O mínimo do dispositivo é sempre o mínimo do controle e o máximo do dispositivo é sempre o máximo, qualquer que seja a unidade nativa. O trajeto entre eles é proporcional e igual para todos: o ponto médio do controle corresponde à metade do domínio, tanto em um dispositivo de 1 a 5 quanto em um de 1 a 25. O controle responde de forma uniforme, e a conversão para o valor nativo do periférico fica por conta de uma camada de mapeamento, que usa o nível legal mais próximo da posição escolhida.
+- **Pontos de decisão (a definir no refinamento e no Figma):**
+  - Como exibir o valor ao usuário: em porcentagem (por exemplo, 0–100%) para controles abstratos de nível, como brilho e velocidade; e se o valor nativo continua visível quando for relevante.
+  - Mínimo do controle (orientação do usuário, a confirmar no Figma): o mínimo depende do contexto do controle. 0% do controle corresponde ao menor nível que o controle oferece naquele contexto, e não necessariamente ao ponto nativo zero, porque 0% não é o mesmo que "zero ponto", que significa apagado. No brilho, com a REF-039, o mínimo do controle é o nível 1 (que passa a ser 0% da escala) e o estado apagado (ponto nativo zero) fica a cargo do interruptor de iluminação, fora da faixa do controle; em um controle cujo domínio legal inclua o zero como nível comum, o zero nativo é o mínimo. A conversão e o arredondamento entre posição e nível legal devem seguir essa definição de mínimo por contexto.
+  - Como tratar domínios com poucas posições (por exemplo, apenas dois pontos): manter as posições discretas e o encaixe, sem oferecer valores intermediários inexistentes.
+  - Escopo: aplicar a níveis sem unidade física própria (brilho, velocidade e semelhantes); grandezas com unidade física significativa (DPI, Hz, dB e outras) devem manter a unidade, conforme a especificação atual, salvo decisão em contrário.
+- **Fluxo:** (1) Definir no Figma e no Design System o comportamento e a apresentação do controle normalizado (posição, marcas, valor exibido, estados) e atualizar a especificação, registrando o conflito com o trecho atual sobre unidades e a variante Stepped; (2) aprovar o protótipo; (3) implementar a camada de mapeamento entre a escala normalizada e o domínio nativo de cada capacidade, usando o componente compartilhado; (4) validar com os domínios existentes e com domínios simulados diferentes. A implementação depende da aprovação do protótipo.
+- **Diretrizes:** A conversão não pode gravar valores fora do domínio nem inventar níveis intermediários inexistentes no hardware; escritas continuam limitadas aos níveis legais liberados e às salvaguardas vigentes. Preservar a leitura do valor real confirmado pelo dispositivo, a navegação por teclado (passos coerentes), o rótulo acessível e os valores falados por leitores de tela. A mesma lógica deve valer para brilho, velocidade e futuros controles de nível, no mesmo componente, sem regras específicas por modelo. Usar somente tamanhos, cores e espaçamentos do Foundations (https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65). Considerar a interação com a REF-039 (mínimo de brilho em 1) e com a REF-037 (efeitos em que brilho e velocidade ainda não estão liberados).
+- **Critérios de aceite:**
+  - O protótipo e a especificação definem o controle normalizado e foram aprovados antes da implementação.
+  - Em controles de nível, o mínimo e o máximo do controle correspondem sempre ao mínimo e ao máximo do domínio oferecido pelo controle naquele contexto (por exemplo, no brilho do teclado, o nível 1 e o nível máximo, com o apagado tratado pelo interruptor), e o ponto médio corresponde à metade do domínio, para domínios de tamanhos diferentes (por exemplo, 1–5, 1–25 e dois pontos).
+  - O valor é exibido na escala definida, e a conversão para o valor nativo usa apenas níveis legais, sem gravar valores fora do domínio.
+  - Brilho e velocidade do teclado usam o novo comportamento sem perder a leitura do valor real, a acessibilidade nem as salvaguardas de escrita.
+  - O comportamento é verificado nos dois temas e com domínios simulados distintos, sem regras específicas por modelo.
+- **Justificativa:** Tornar o controle deslizante independente do modelo e da unidade do periférico, para que a interface funcione para qualquer dispositivo atual ou futuro com a mesma resposta visual.
+- **Evidência:** Descrição do usuário durante o uso e leitura do código e da especificação em 13/12/2026; sem captura específica. Os domínios de outros periféricos citados (20, 25, 50 ou dois pontos) são exemplos hipotéticos dados pelo usuário.
+
+### REF-042 — Prévia do teclado dinâmica, acompanhando efeitos e mudanças de estado (funcionalidade futura)
+
+- **Data:** 13/12/2026
+- **Status:** Pendente — funcionalidade futura
+- **Área:** Teclado / Iluminação / Prévia do teclado
+- **Categoria:** Prototipação e Design System (com implementação posterior)
+- **Comportamento atual:** A prévia do teclado é estática: ela não acompanha os efeitos de iluminação do teclado e não tem animação nem transição quando a cor muda ou quando a iluminação é apagada ou ligada; o resultado simplesmente troca de estado. O interruptor de iluminação já funciona na prévia (ao desligar, ela passa a mostrar o teclado apagado, e ao ligar volta a mostrar o estado aceso), mas a troca é instantânea; o que falta é o comportamento durante um efeito: apagar ou ligar os LEDs com um efeito em andamento deveria interromper e retomar o efeito de forma visível na prévia, com transição suave. Leitura inicial do código e da documentação: a prévia só tem modelo visual para Spectrum, Sólido e Paleta, e os demais efeitos aparecem sem modelo visual; a arquitetura da prévia dinâmica já está especificada em RGB_EFFECT_PREVIEW.md, mas a parte animada ainda não foi implementada.
+- **Comportamento desejado:** Fazer a prévia seguir o comportamento do teclado: animar os efeitos que se movem ou variam no tempo (por exemplo, Spectrum, ondas, respiração e frentes direcionais), refletir em tempo real as mudanças de cor, de brilho, de velocidade e de direção e fazer transições suaves ao ligar ou apagar a iluminação, inclusive durante um efeito em andamento: ao apagar os LEDs, a animação do efeito esmaece e para; ao ligar, o efeito é retomado. A prévia continua sendo uma representação calculada a partir dos parâmetros, e não uma imagem do estado instantâneo físico do teclado.
+- **Fluxo:** (1) Prototipar no Figma o comportamento animado da prévia (estados ligada e apagada, transições de cor, brilho e ligar/apagar, e a representação dos efeitos animados), com os tokens do Foundations, nos dois temas; (2) obter aprovação visual e definir a lista de efeitos que receberão animação, na ordem de validação da REF-041; (3) calibrar cada efeito com medições e gravações da unidade, conforme o plano de implementação do RGB_EFFECT_PREVIEW.md (primeira animação com o Spectrum, depois grupos de efeitos e cobertura); (4) implementar e validar desempenho e fidelidade. A implementação depende da aprovação do protótipo e das medições, e acontece de forma gradual, efeito por efeito.
+- **Dependências e referências:** REF-041 (catálogo de efeitos e validação de cada um; a prévia de um efeito só é animada após o efeito ter comportamento medido), REF-038 (sem textos explicativos sobre a prévia; mantém apenas a mensagem de ausência de modelo visual), REF-037 (efeito Corrida das Sombras sem modelo visual e com controles bloqueados) e REF-040 (domínios dos controles de nível, que alimentam a calibração).
+- **Diretrizes:** Seguir a arquitetura já especificada (prévia universal orientada por dados, renderização por tempo local independente da taxa de quadros, calibração por efeito) e o teto de fluidez configurável em APP_SETTINGS.md. Respeitar a preferência de movimento reduzido do sistema e oferecer pausa, suspender a animação quando a tela não estiver visível e cancelar a renderização ao sair da rota, para não consumir recursos. Não afirmar o estado físico do teclado nem inventar animação de efeito sem medição: efeitos sem modelo medido continuam sem modelo visual. A prévia não deve gravar nem reaplicar configurações no teclado. Usar somente cores, tamanhos e espaçamentos do Foundations (https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65).
+- **Critérios de aceite:**
+  - O protótipo com o comportamento animado foi aprovado e a lista de efeitos animados definida antes da implementação.
+  - A prévia reflete mudanças de cor, brilho, velocidade e direção e faz transição ao ligar ou apagar a iluminação, nos efeitos com modelo medido, inclusive com um efeito animado em andamento (apagar interrompe a animação e ligar a retoma).
+  - Efeitos animados seguem o comportamento medido do teclado, sem animação inventada; os demais continuam sem modelo visual.
+  - A animação respeita o movimento reduzido, a pausa e o teto de fluidez, e é suspensa fora de vista, com desempenho aceitável no WebKitGTK real.
+  - Funciona nos dois temas e não altera o estado do teclado.
+- **Justificativa:** Dar ao usuário um retorno visual imediato do que cada ajuste faz, acompanhando os efeitos do teclado.
+- **Evidência:** Observação do usuário durante o uso (a prévia é estática e não anima mudanças de cor nem de ligar ou apagar) e leitura do código e da documentação em 13/12/2026.
+
+### REF-043 — Feedback de tecla pressionada na prévia do teclado (acende e esmaece), com opção para ligar ou desligar
+
+- **Data:** 13/12/2026
+- **Status:** Pendente — funcionalidade futura (detalhe de refinamento)
+- **Área:** Teclado / Iluminação / Prévia do teclado; Teclado / Preferências
+- **Categoria:** Prototipação e Design System (nova função e novo controle ainda não prototipados; exige aprovação no Figma antes de implementar)
+- **Comportamento atual:** A prévia do teclado não reage ao uso do teclado: ao pressionar uma tecla, nada muda na prévia. Leitura inicial da documentação e do código: RGB_EFFECT_PREVIEW.md prevê apenas que efeitos reativos sejam demonstrados com cliques ou teclas direcionados à prévia enquanto ela tem foco, usando eventos locais da interface; não há tratamento de teclas pressionadas nas telas do teclado em src/features/vata.
+- **Comportamento desejado:** Quando uma tecla for pressionada, a tecla correspondente na prévia acende e permanece visível por cerca de 2 segundos, indicando que foi pressionada, e então vai se apagando aos poucos, com um efeito de esmaecimento gradual (fade out), até voltar ao estado normal da prévia. Há uma única função, sem modo de manter a tecla acesa: o usuário descartou esse modo, e a prévia não acumula teclas acesas nem precisa de limpeza manual. Deve existir uma configuração na área do teclado apenas para habilitar ou desabilitar a função. Se a mesma tecla for pressionada de novo durante o esmaecimento, a contagem recomeça.
+- **Pontos de decisão (a definir com o usuário e no Figma):**
+  - Valor padrão da configuração (ligada ou desligada).
+  - Duração exata (cerca de 2 segundos, segundo o usuário) e curva do esmaecimento.
+  - Aparência do acendimento e se a cor segue a do efeito atual.
+  - Onde a configuração aparece (Preferências do teclado) e se vale também para outros periféricos.
+- **Diretrizes:** Funciona apenas com a janela do app em foco, com eventos locais da interface; sem captura global de teclado, acesso direto ao HID nem permissões extras (mesmos limites da REF-010). Não armazenar, registrar nem transmitir as teclas digitadas (evitar comportamento de keylogger). Não interferir em Esc, Tab, atalhos e navegação por teclado (REF-004, REF-008), nem acionar a função enquanto o foco estiver em um campo de texto. Mapear a tecla física pelo layout do teclado (ABNT2, por `KeyboardEvent.code`). Respeitar a preferência de movimento reduzido (sem esmaecimento animado; a tecla apenas acende e apaga). A prévia não grava nem reaplica nada no teclado. Sem textos explicativos sobre o funcionamento (REF-038); o controle de habilitar usa rótulo curto. Usar somente cores, tamanhos e espaçamentos do Foundations (https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65). Relaciona-se com a REF-042 (prévia dinâmica), a REF-041 (efeitos reativos) e a REF-038.
+- **Critérios de aceite:**
+  - O protótipo, o valor padrão e a duração foram definidos e aprovados antes da implementação.
+  - Com a função habilitada e a janela em foco, pressionar uma tecla acende a tecla correspondente na prévia, que permanece cerca de 2 segundos e esmaece até apagar; desabilitada, nada acontece.
+  - A configuração persiste e fica na área do teclado.
+  - Nenhuma tecla é registrada ou armazenada, e atalhos, Esc, Tab e campos de texto continuam funcionando normalmente.
+  - Funciona nos dois temas e respeita o movimento reduzido.
+- **Justificativa:** Dar retorno visual do uso do teclado na prévia, como um detalhe de refinamento, deixando ao usuário a escolha de manter ou não.
+- **Evidência:** Observação do usuário durante o uso (relato por voz em 13/12/2026), leitura de RGB_EFFECT_PREVIEW.md e do código; sem captura específica.
