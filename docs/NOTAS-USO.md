@@ -83,21 +83,25 @@ Ajustes de aparência, layout e padronização de componentes com referência vi
 - **Justificativa:** Evitar a impressão de recorte dos painéis e melhorar a organização visual da área de conteúdo.
 - **Evidência:** Captura `image(20261212-025910).webp`, na qual a barra de rolagem atravessa a região da borda direita do painel Sobre, apesar do espaço existente até o limite da janela. A captura `image(20261212-030052).webp` complementa a evidência: a tela de Configurações é centralizada, com amplas margens laterais em janela larga, justificando manter a barra próxima à coluna de painéis, e não à borda externa da janela. A origem técnica da sobreposição ainda precisa ser investigada.
 
-### REF-014 — Aumentar os ícones de Importar preset e Novo preset
+### REF-014 — Alinhar os ícones de Importar preset e Novo preset ao Figma
 
 - **Data:** 12/12/2026
 - **Status:** Pendente
 - **Área:** ASTRO A50 / Equalizador / Painel de presets
-- **Categoria:** Interface e consistência visual
-- **Comportamento atual:** Os ícones internos do botão de importação de presets, no cabeçalho do painel, e do botão de novo preset (`+`), ao lado de Meus presets, são pequenos em relação à área dos botões e têm pouca legibilidade. O primeiro é especialmente difícil de distinguir. O usuário também se referiu a ele como Exportar durante a observação; confirmar a ação e o rótulo existentes no código, sem alterar sua funcionalidade. Leitura inicial do código (equalizador do ASTRO): o botão do cabeçalho tem o rótulo "Importar .astroeq" e usa o ícone `Download` da Lucide, e o botão de novo preset usa `Plus`, ambos hoje com tamanho 18. O ícone `Download` (seta para baixo) é mais associado a baixar ou exportar do que a importar, o que pode explicar a confusão do usuário entre Importar e Exportar e a dificuldade de distingui-lo. Se for o caso, avaliar com o Figma um ícone mais adequado à importação, mas só alterar com aprovação, pois esta referência prevê preservar os ícones existentes.
-- **Comportamento desejado:** Aumentar somente os ícones internos dos dois botões, mantendo as dimensões externas dos botões e adotando o mesmo tamanho nominal de ícone em ambos, de acordo com o Design System. Além disso, substituir o ícone do botão de importação por um que comunique importar com clareza e se distinga do de exportar (autorizado pelo usuário em 13/12/2026); a escolha do novo ícone deve ser confirmada no Figma/Design System (candidatos a avaliar na própria Lucide, como `Upload`, `FileUp` ou `Import`).
-- **Diretrizes de implementação:** Manter a biblioteca Lucide e o ícone `Plus` do novo preset; o ícone do botão de importação pode ser trocado conforme descrito acima, após definição no Figma. Preservar centralização, espessura visual coerente, espaçamentos, tooltips, acessibilidade e estados de interação. Usar o token de tamanho apropriado do Design System; não fixar um tamanho em pixels antes da comparação visual com os demais controles. Não modificar as ações dos botões nem o layout do painel.
+- **Categoria:** Interface e consistência visual (com uma fase de prototipação no Figma para o ícone de importação)
+- **Comportamento atual:** Os ícones internos do botão de importação de presets, no cabeçalho do painel, e do botão de novo preset (`+`), ao lado de Meus presets, são pequenos em relação à área dos botões e têm pouca legibilidade; o primeiro é especialmente difícil de distinguir. Leitura inicial do código: o botão do cabeçalho tem o rótulo "Importar .astroeq" e usa o ícone `Download` da Lucide (seta para baixo, normalmente associada a baixar ou exportar, o que explica a confusão do usuário entre Importar e Exportar); o botão de novo preset usa `Plus`. Ambos estão hoje com tamanho 18. O usuário também se referiu ao primeiro como Exportar durante a observação; confirmar a ação e o rótulo existentes no código, sem alterar sua funcionalidade.
+- **Comportamento desejado:**
+  - **Tamanho:** seguir exatamente o tamanho dos ícones já prototipado no Figma para esses dois botões, que o usuário considera o tamanho correto. Não supor nem escolher um tamanho por conta própria; o valor de referência é o do Figma.
+  - **Ícone de importação:** o ícone atual (seta para baixo) não corresponde à ação de importar. Primeiro atualizar o protótipo no Figma com um ícone que faça sentido para importar, coerente com a ação e distinto de exportar; depois de aprovado, atualizar o software para usar esse ícone. Se o Figma já usar um ícone diferente do código, seguir o do Figma.
+  - Mantidas as dimensões externas dos botões.
+- **Fluxo:** (1) Medir no Figma o tamanho e identificar os ícones usados nos dois botões; (2) atualizar o protótipo do botão de importação com um ícone adequado à ação e aprová-lo; (3) implementar no software o tamanho e os ícones do Figma; (4) validar nos dois temas e no WebKitGTK real. A troca do ícone de importação depende da atualização e da aprovação do protótipo; o ajuste de tamanho pode seguir o Figma existente.
+- **Diretrizes de implementação:** Usar o tamanho do Figma, expresso pelo token correspondente do Design System quando houver, sem inventar valores. Manter a biblioteca Lucide quando o ícone aprovado existir nela; caso contrário, tratar como ícone personalizado do Design System. Preservar centralização, espessura visual coerente, espaçamentos, tooltips, acessibilidade e estados de interação. Não modificar as ações dos botões nem o layout do painel. Manter um nome acessível correspondente a Importar.
 - **Critérios de aceite:**
-  - Os dois ícones são maiores e facilmente identificáveis nos temas claro e escuro, e o ícone de importação não se confunde com o de exportar.
-  - Ambos usam o mesmo tamanho nominal, com equilíbrio visual e alinhamento central.
+  - Os dois ícones têm o tamanho exato prototipado no Figma, e são facilmente identificáveis nos temas claro e escuro.
+  - O ícone do botão de importação comunica importar e não se confunde com exportar, e coincide com o do protótipo aprovado.
   - As dimensões externas dos botões, suas posições e funcionalidades permanecem inalteradas.
-- **Justificativa:** Melhorar a legibilidade e a consistência dos controles sem ampliar o espaço ocupado.
-- **Evidência:** Captura `image(20261212-032553).webp`, mostrando o botão com ícone de importação no cabeçalho Presets e o botão de adição ao lado de Meus presets. A dimensão exata e o rótulo funcional do primeiro botão devem ser confirmados na implementação.
+- **Justificativa:** Alinhar a implementação ao design aprovado, melhorar a legibilidade e evitar um ícone que sugere a ação oposta.
+- **Evidência:** Captura `image(20261212-032553).webp`, mostrando o botão com ícone de importação no cabeçalho Presets e o botão de adição ao lado de Meus presets. Leitura do código em 13/12/2026 (ícones `Download` e `Plus`, tamanho 18). O tamanho e o ícone de referência no Figma ainda precisam ser levantados.
 
 ### REF-021 — Reduzir levemente o ícone do Alloy Engine na bandeja do sistema
 
