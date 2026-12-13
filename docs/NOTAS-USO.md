@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 23 referências pendentes — 7 de interface, 11 de lógica e 5 de prototipação.
+**Resumo:** 24 referências pendentes — 8 de interface, 11 de lógica e 5 de prototipação.
 
 ## Interface e consistência visual
 
@@ -130,6 +130,23 @@ Ajustes de aparência, layout e padronização de componentes com referência vi
   - Conteúdo e funções dos painéis permanecem inalterados; navegação por teclado e foco continuam coerentes.
   - Validado nos temas claro e escuro e no WebKitGTK real.
 - **Justificativa:** Aproveitar melhor o espaço horizontal e manter a consistência entre as telas de configurações dos periféricos.
+- **Evidência:** Observação direta durante o uso; sem captura específica nesta referência.
+
+### REF-024 — Indicar visualmente periféricos desconectados na Home com camada cinza na imagem
+
+- **Data:** 13/12/2026
+- **Status:** Pendente
+- **Área:** Home / cartões de dispositivos desconectados
+- **Categoria:** Interface e consistência visual
+- **Comportamento atual:** Quando um periférico é desconectado e a opção de exibir dispositivos desconectados está ativa nas Configurações, o cartão permanece na Home sem que a imagem do dispositivo indique de forma direta que ele está desconectado.
+- **Comportamento desejado:** Aplicar uma camada cinza sobre a imagem do periférico desconectado, de modo que o estado fique evidente à primeira vista. A imagem volta ao normal quando o dispositivo for reconectado.
+- **Diretrizes de implementação:** Aplicar o efeito somente à imagem (por exemplo, dessaturação ou sobreposição neutra via tokens do Design System), sem alterar o restante do cartão nem as dimensões. Aplicar somente quando a opção de exibir desconectados estiver ativa e o dispositivo estiver de fato desconectado; não depender apenas da cor, mantendo o texto ou indicador de estado existente e o nome acessível. Preservar o estado conectado, os estados de hover e foco e a interação normal do cartão. Garantir contraste e legibilidade nos temas claro e escuro, e que a camada acompanhe os cantos arredondados da imagem. Validar se o efeito deve valer também para a visualização em lista. Qualquer ajuste de intensidade deve ser confirmado visualmente ou, se alterar o padrão, no Figma.
+- **Critérios de aceite:**
+  - Com a opção de exibir desconectados ativa, a imagem de um periférico desconectado aparece com camada cinza na Home.
+  - Ao reconectar, a imagem retorna ao aspecto normal sem recarregar a tela.
+  - O efeito não afeta dispositivos conectados, o nome, o estado textual, o hover, o foco nem a acessibilidade do cartão.
+  - Funciona nos dois temas e nas visualizações em grade e em lista, quando aplicável.
+- **Justificativa:** Facilitar a identificação imediata de quais dispositivos estão desconectados.
 - **Evidência:** Observação direta durante o uso; sem captura específica nesta referência.
 
 ## Lógica e comportamento funcional
