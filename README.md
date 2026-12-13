@@ -139,6 +139,14 @@ Para abrir a demonstração com bateria baixa, use `ALLOY_SIMULATION_SCENARIO=pr
 
 A leitura de produção no Linux exige opt-in de lançamento por `ALLOY_ASTRO_HID_READ=read-only` e uma ACL na interface 06 validada e autorizada pelo responsável. Quarentenas e registros de recuperação ficam em `~/.local/state/alloy-engine/hardware/`, comum aos canais, e a trava de dispositivo em `/run/user/<UID>/alloy-engine/`. **Binários anteriores à 06.6.2** (branches antigas, `./target/release/alloy-engine` antigos e testes de bancada) não respeitam essa trava nem essa raiz: rode-os só sem opt-ins físicos ou em simulação, e nunca junto com um binário novo que tenha opt-in físico ([política](RELEASE_POLICY.md#transição-dos-binários-antigos)). Use a política temporária antes de considerar uma instalação persistente. O gate de escrita é independente. [Procedimento, revogação e evidências](TESTING.md#etapa-051--integração-física-do-astro)
 
+### Espaço em disco e caches locais
+
+O Cargo não descarta artefatos antigos: cada mudança de dependência, feature, perfil ou toolchain acrescenta compilações em `target/`, que crescem até várias vezes o tamanho de um build limpo. Um build limpo do workspace (`cargo build --workspace --all-targets`) ocupa cerca de 2,4 GB. O canal Dev (`target/channel-dev/`) e cada worktree mantêm seus próprios artefatos.
+
+- Quando houver acúmulo significativo, rode `cargo clean` no checkout ou na worktree. Ele apaga só o diretório de artefatos (`target/` ou o `CARGO_TARGET_DIR` definido, com Stable e Dev), e o build seguinte refaz as dependências. Não é necessário após cada PR.
+- `cargo clean` não afeta o binário instalado pelo pacote pacman, os perfis de dados, `node_modules` nem as evidências privadas. Os binários locais de `target/release/` e `target/channel-dev/release/` precisam ser gerados de novo.
+- Worktrees descartáveis são removidas após o merge da etapa, depois de verificadas alterações, commits locais e arquivos relevantes ([AGENTS.md](AGENTS.md)). As criadas por agentes ficam em `.claude/worktrees/`, fora do Git.
+
 ### Escopo e cache do CI
 
 Os três checks são publicados em todo PR e push para a `main`. Em PRs, mudanças limitadas a Markdown na raiz, ao template de PR ou a `docs/NOTAS-USO.md` recebem um resumo documental em cada check. Alterações mistas, arquivos não auditados (inclusive novos arquivos em `docs/`) e diffs indisponíveis acionam a validação completa. Pushes para a `main` e tags de versão sempre rodam a suíte completa, para que um push documental não apareça verde sobre um anterior que a quebrou. O teste do classificador roda sempre, no check `frontend`, para que um erro nele não dispense os próprios testes. Cada novo commit cancela a execução anterior do mesmo PR.
