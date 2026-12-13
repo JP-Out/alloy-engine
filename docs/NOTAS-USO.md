@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Evitar textos explicativos sobre o funcionamento interno da interface (tooltips e notas do tipo "como isso funciona"): manter apenas mensagens curtas que informem um fato ou um estado úteis ao usuário. Manter tudo padronizado: usar somente as cores, os tamanhos e os espaçamentos já definidos no Design System (quadro Foundations do Figma: https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65), sem inventar valores novos; se faltar um valor, defini-lo primeiro no Figma a partir dos tokens existentes. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 42 referências pendentes — 14 de interface, 18 de lógica e 10 de prototipação.
+**Resumo:** 43 referências pendentes — 14 de interface, 18 de lógica e 11 de prototipação.
 
 ## Interface e consistência visual
 
@@ -770,3 +770,26 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
   - Funciona nos dois temas e não altera o estado do teclado.
 - **Justificativa:** Dar ao usuário um retorno visual imediato do que cada ajuste faz, acompanhando os efeitos do teclado.
 - **Evidência:** Observação do usuário durante o uso (a prévia é estática e não anima mudanças de cor nem de ligar ou apagar) e leitura do código e da documentação em 13/12/2026.
+
+### REF-043 — Feedback de tecla pressionada na prévia do teclado, com opção para ligar ou desligar
+
+- **Data:** 13/12/2026
+- **Status:** Pendente — funcionalidade futura (detalhe de refinamento)
+- **Área:** Teclado / Iluminação / Prévia do teclado; Teclado / Preferências
+- **Categoria:** Prototipação e Design System (nova função e novo controle ainda não prototipados; exige aprovação no Figma antes de implementar)
+- **Comportamento atual:** A prévia do teclado não reage ao uso do teclado: ao pressionar uma tecla, nada muda na prévia. Leitura inicial da documentação e do código: RGB_EFFECT_PREVIEW.md prevê apenas que efeitos reativos sejam demonstrados com cliques ou teclas direcionados à prévia enquanto ela tem foco, usando eventos locais da interface; não há tratamento de teclas pressionadas nas telas do teclado em src/features/vata.
+- **Comportamento desejado:** Quando uma tecla for pressionada, a tecla correspondente na prévia acende brevemente, indicando que foi pressionada. Deve existir uma configuração na área do teclado que habilite ou desabilite essa função. O usuário começou a descrever duas funções ou modos de comportamento (um deles, "apagar após pressionar", em que a tecla se apaga depois de acionada), mas interrompeu a descrição; o segundo modo e os detalhes ficam em aberto e devem ser complementados por ele antes de qualquer prototipação.
+- **Pontos de decisão (a definir com o usuário e no Figma):**
+  - Quais são as duas funções e como o usuário escolhe entre elas (por exemplo, um seletor ao lado do interruptor de habilitar).
+  - Valor padrão da configuração (ligada ou desligada).
+  - Duração e aparência do acendimento, e se a cor segue a do efeito atual.
+  - Onde a configuração aparece (Preferências do teclado) e se vale também para outros periféricos.
+- **Diretrizes:** Funciona apenas com a janela do app em foco, com eventos locais da interface; sem captura global de teclado, acesso direto ao HID nem permissões extras (mesmos limites da REF-010). Não armazenar, registrar nem transmitir as teclas digitadas (evitar comportamento de keylogger). Não interferir em Esc, Tab, atalhos e navegação por teclado (REF-004, REF-008), nem acionar a função enquanto o foco estiver em um campo de texto. Mapear a tecla física pelo layout do teclado (ABNT2, por `KeyboardEvent.code`). Respeitar a preferência de movimento reduzido. A prévia não grava nem reaplica nada no teclado. Sem textos explicativos sobre o funcionamento (REF-038); o controle de habilitar usa rótulo curto. Usar somente cores, tamanhos e espaçamentos do Foundations (https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65). Relaciona-se com a REF-042 (prévia dinâmica), a REF-041 (efeitos reativos) e a REF-038.
+- **Critérios de aceite:**
+  - O protótipo, o valor padrão e os modos da função foram definidos e aprovados antes da implementação.
+  - Com a função habilitada e a janela em foco, pressionar uma tecla acende brevemente a tecla correspondente na prévia; desabilitada, nada acontece.
+  - A configuração persiste e fica na área do teclado.
+  - Nenhuma tecla é registrada ou armazenada, e atalhos, Esc, Tab e campos de texto continuam funcionando normalmente.
+  - Funciona nos dois temas e respeita o movimento reduzido.
+- **Justificativa:** Dar retorno visual imediato do uso do teclado na prévia, como um detalhe de refinamento, deixando ao usuário a escolha de manter ou não.
+- **Evidência:** Observação do usuário durante o uso (relato por voz em 13/12/2026), leitura de RGB_EFFECT_PREVIEW.md e do código; sem captura específica.
