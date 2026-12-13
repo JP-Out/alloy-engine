@@ -24,11 +24,13 @@ Plano para executar as referências em ondas. Cada onda pode ser pedida de uma v
 2. Conferir a situação atual no código: se o problema já não existir, registrar isso e seguir para a próxima.
 3. Implementar o comportamento desejado, respeitando as diretrizes da entrada e os tokens do Foundations.
 4. Validar os critérios de aceite, nos dois temas e nos dois idiomas quando aplicável.
-5. Atualizar o Status da entrada (por exemplo, "Concluída em DD/MM/AAAA", com uma linha do que foi feito) e o Resumo; um commit por referência.
+5. Atualizar o Status da entrada com a fase alcançada, uma linha do que foi feito e a data; um commit por referência. Fases possíveis: prototipação (protótipo aprovado), investigação (concluída, com resultado), implementação (implementada) e validação (critérios de aceite verificados). Uma referência só passa a "Concluída" e sai da contagem de pendências do Resumo quando todas as fases e todos os critérios de aceite aplicáveis estiverem satisfeitos; até lá continua pendente, com a fase atual no Status.
 
 **Pontos de parada obrigatórios:** parar e pedir ao usuário (a) a aprovação de todo protótipo no Figma antes de implementá-lo; (b) a autorização antes de qualquer teste ou gravação no dispositivo físico, seguindo DEVICE_CAPABILITIES.md e TESTING.md; (c) uma decisão quando a entrada tiver um ponto de decisão em aberto ou faltar um valor no Foundations. Nesses casos, terminar o restante da onda e listar no relatório final o que ficou aguardando.
 
 ### Onda 1 — Ajustes isolados (sem Figma novo e sem dispositivo físico)
+
+Exceção: a REF-038 exige atualizar o Figma e a especificação e obter aprovação antes de remover os textos; só saem os textos citados pelo usuário, e os demais permanecem até a decisão correspondente.
 
 | Ordem | REF | O que é | Depende de |
 |---|---|---|---|
@@ -41,7 +43,7 @@ Plano para executar as referências em ondas. Cada onda pode ser pedida de uma v
 | 7 | REF-005 | Menus suspensos no padrão do Noise Gate | — |
 | 8 | REF-006, REF-007 | Barra de rolagem e seção ativa das Configurações | — |
 | 9 | REF-001 | Remover tooltip redundante dos cartões | — |
-| 10 | REF-038 | Remover tooltip e textos explicativos da iluminação | — |
+| 10 | REF-038 | Remover o tooltip e os textos citados pelo usuário na iluminação | Atualizar o Figma e o DEVICE_UI_SPEC.md e obter aprovação antes de implementar |
 | 11 | REF-033 | Remover "Gen 4 · PC/Xbox" do cabeçalho | — |
 | 12 | REF-027 | Ícone USB igual ao do Figma | — |
 | 13 | REF-028, REF-029 | Tamanho do Desfazer/Restaurar e Desfazer some após Restaurar | REF-028 antes da REF-029 |
@@ -56,7 +58,7 @@ Prototipar com os componentes e tokens do Foundations, nos dois temas, e entrega
 
 | Ordem | REF | O que prototipar | Destrava |
 |---|---|---|---|
-| 1 | REF-035, REF-036 | Cabeçalho global (nome pequeno e azul + título da visão) em todas as visões | REF-034 |
+| 1 | REF-035, REF-036 | Cabeçalho global (nome pequeno e azul + título da visão) em todas as visões | Implementação na Onda 4, após a REF-034 |
 | 2 | REF-009 | Menu de contexto próprio | REF-013, REF-019 |
 | 3 | REF-013, REF-017 | Ações dos slots em menu de contexto e inspeção de memória simplificada | — |
 | 4 | REF-002 | Tooltip padrão do Alloy Engine | — |
@@ -73,7 +75,7 @@ Prototipar com os componentes e tokens do Foundations, nos dois temas, e entrega
 
 | Ordem | REF | O que investigar | Destrava |
 |---|---|---|---|
-| 1 | REF-020 | Edição do nome dos periféricos e seletores travados do teclado | REF-034 |
+| 1 | REF-020 | Edição do nome dos periféricos e seletores travados do teclado | REF-034 (Onda 4) |
 | 2 | REF-044 | Textos fixos vs. dados lidos nas telas de Identificação e Preferências | correções na Onda 4 |
 | 3 | REF-023 | Opção "Sempre exibir" da decoração da janela | — |
 | 4 | REF-025 | Quais layouts e formatos de teclado oferecer | implementação na Onda 5 |
@@ -92,8 +94,8 @@ Prototipar com os componentes e tokens do Foundations, nos dois temas, e entrega
 
 | Ordem | REF | O que é | Depende de |
 |---|---|---|---|
-| 1 | REF-035, REF-036 | Cabeçalho global | Onda 2 |
-| 2 | REF-034 | Nome de exibição dinâmico no cabeçalho | REF-020, REF-035 |
+| 1 | REF-034 | Fonte compartilhada do nome de exibição dinâmico (definir e implementar) | REF-020 (Onda 3a) |
+| 2 | REF-035, REF-036 | Cabeçalhos globais, consumindo o nome da REF-034 | REF-034, aprovação da Onda 2 |
 | 3 | REF-044 | Corrigir os textos fixos encontrados | Onda 3a |
 | 4 | REF-009, REF-019 | Menu de contexto e bloqueio do menu do navegador sobre imagens | Onda 2 |
 | 5 | REF-013, REF-017 | Slots e inspeção de memória | REF-009 |
