@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Manter tudo padronizado: usar somente as cores, os tamanhos e os espaçamentos já definidos no Design System (quadro Foundations do Figma: https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65), sem inventar valores novos; se faltar um valor, defini-lo primeiro no Figma a partir dos tokens existentes. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 31 referências pendentes — 11 de interface, 14 de lógica e 6 de prototipação.
+**Resumo:** 32 referências pendentes — 12 de interface, 14 de lógica e 6 de prototipação.
 
 ## Interface e consistência visual
 
@@ -205,6 +205,23 @@ Ajustes de aparência, layout e padronização de componentes com referência vi
   - Nenhuma regressão nos botões neutros e primários.
 - **Justificativa:** Manter a identidade visual das ações de confirmação (destrutiva e primária) e evitar um estado de hover que parece desabilitado ou incoerente.
 - **Evidência:** Observação direta durante o uso e leitura do CSS em 13/12/2026; sem captura específica nesta referência.
+
+### REF-032 — Afastar o indicador de preset aplicado do botão de três pontos
+
+- **Data:** 13/12/2026
+- **Status:** Pendente
+- **Área:** ASTRO A50 / Equalizador / Lista de presets (fábrica e personalizados)
+- **Categoria:** Interface e consistência visual
+- **Comportamento atual:** Em um preset aplicado, o indicador de aplicado (a pequena marca de verificação, vista como uma setinha) fica muito próximo do botão de três pontos do menu de contexto do preset. Ao passar o cursor sobre a linha, o botão de três pontos aparece com seu fundo de hover e quase encosta no indicador, o que fica apertado. Isso ocorre com qualquer preset aplicado, não só os criados pelo usuário. Leitura inicial do código: a linha do preset usa um espaçamento interno pequeno à direita (cerca de 2 px), a marca de verificação e o botão de três pontos são vizinhos diretos, separados apenas por um intervalo de 4 px entre o nome e o indicador, e o botão só fica visível no hover ou no foco (por opacidade, sem ocupar espaço novo).
+- **Comportamento desejado:** Aumentar ligeiramente a distância entre o indicador de aplicado e o botão de três pontos, de modo que não pareçam colados, inclusive no hover. Manter o tamanho de ambos os ícones e a posição do nome do preset.
+- **Diretrizes de implementação:** Usar um valor da escala de espaçamento do Design System (quadro Foundations do Figma: 4, 8, 12, 16 px, etc.), sem inventar um valor novo; confirmar no Figma o espaçamento previsto entre o indicador e o botão e, se não estiver definido, defini-lo lá a partir da escala existente antes de implementar. O afastamento deve valer para os presets de fábrica e personalizados e para os dois estados (com e sem o botão visível), sem deslocar o indicador quando o botão aparece no hover. Preservar o truncamento do nome longo, a área clicável da linha e do botão, o foco por teclado, o hover em dispositivos sem ponteiro (em que o botão fica sempre visível) e o alinhamento com os demais elementos da lista.
+- **Critérios de aceite:**
+  - Em qualquer preset aplicado, o indicador e o botão de três pontos têm um espaçamento visível, sem parecer encostados, com ou sem hover.
+  - O indicador não se desloca quando o botão aparece ou desaparece.
+  - Nomes longos continuam truncados corretamente e a área clicável do botão e da linha permanece inalterada.
+  - O espaçamento adotado pertence à escala do Design System e coincide com o Figma, nos dois temas.
+- **Justificativa:** Dar respiro visual entre dois elementos vizinhos e evitar a impressão de que o indicador e o botão estão sobrepostos.
+- **Evidência:** Captura enviada pelo usuário na conversa (preset "TT" aplicado, com a marca de verificação e o botão de três pontos em hover logo ao lado) e leitura do CSS em 13/12/2026. A captura é um anexo da conversa, não do repositório.
 
 ## Lógica e comportamento funcional
 
