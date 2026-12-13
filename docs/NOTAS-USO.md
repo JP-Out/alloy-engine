@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Manter tudo padronizado: usar somente as cores, os tamanhos e os espaçamentos já definidos no Design System (quadro Foundations do Figma: https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65), sem inventar valores novos; se faltar um valor, defini-lo primeiro no Figma a partir dos tokens existentes. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 36 referências pendentes — 13 de interface, 15 de lógica e 8 de prototipação.
+**Resumo:** 37 referências pendentes — 13 de interface, 16 de lógica e 8 de prototipação.
 
 ## Interface e consistência visual
 
@@ -491,6 +491,24 @@ Ajustes de regras, estados, navegação e interação. Inclui, futuramente, regr
   - Dispositivo desconectado e diferentes categorias são tratados sem quebra de layout, e a identidade do dispositivo não é afetada.
 - **Justificativa:** Ter um título único, editável e consistente em todo o sistema, e um cabeçalho que funcione para qualquer periférico atual ou futuro.
 - **Evidência:** Captura enviada pelo usuário na conversa e leitura do código em 13/12/2026. A captura é um anexo da conversa, não do repositório.
+
+### REF-037 — Investigar e melhorar a mensagem "Estado da iluminação desconhecido" no teclado
+
+- **Data:** 13/12/2026
+- **Status:** Pendente — investigação de comportamento
+- **Área:** Teclado / Iluminação / Interruptor de iluminação
+- **Categoria:** Lógica e comportamento funcional
+- **Comportamento atual:** Em vários momentos, na tela de Iluminação do teclado, o interruptor de ligar e desligar a iluminação é substituído pela mensagem "Estado da iluminação desconhecido", que o usuário percebe como um erro. Ainda não foi confirmado em que situações exatas ela aparece com mais frequência. Leitura inicial do código e da documentação de testes: a mensagem é exibida quando a interface não consegue afirmar se a iluminação está ligada ou desligada, por pelo menos duas razões previstas: (1) a leitura do teclado não está disponível (por exemplo, teclado desconectado ou fora do modo em que há leitura); (2) o teclado informa brilho zero no efeito Sólido, caso em que, pelas regras atuais, aceso ou apagado permanece desconhecido até a validação da escrita de brilho nesse efeito (etapa 07.5 da bancada). Nesse segundo caso, a regra deliberadamente evita afirmar ligado ou desligado sem evidência.
+- **Comportamento desejado:** O usuário deve entender por que o estado não é mostrado e o que fazer, sem a impressão de falha. Quando houver evidência suficiente para afirmar o estado, o interruptor deve ser exibido; quando não houver, a mensagem deve dizer a razão concreta (por exemplo, teclado desconectado, leitura indisponível, brilho em zero no efeito atual) em vez de um aviso genérico, com visual de informação e não de erro.
+- **Diretrizes de investigação:** Reproduzir as ocorrências e identificar, para cada uma, qual condição disparou a mensagem (teclado desconectado, ausência de leitura, brilho zero no Sólido, brilho fora do domínio ou outra); levantar com o usuário quando ela aparece com mais frequência (por exemplo, ao apagar a iluminação pelo teclado, ao conectar ou ao abrir a tela). Confirmar se a mensagem aparece também em situações em que a leitura é suficiente para afirmar o estado, o que indicaria uma regressão. Distinguir estado desconhecido, desconectado e iluminação apagada com evidência. Não afirmar ligado ou desligado sem evidência, não liberar escrita ou controles que dependam de validação física pendente, não reaplicar nem gravar configurações no teclado, e respeitar os gates de bancada vigentes (DEVICE_CAPABILITIES.md e TESTING.md).
+- **Critérios de aceite:**
+  - Cada situação em que a mensagem aparece foi identificada e documentada com sua causa.
+  - A mensagem informa a razão concreta, em linguagem simples, e não é apresentada como erro quando se trata de estado apenas desconhecido.
+  - Quando o estado puder ser afirmado com evidência, o interruptor é exibido e funciona conforme as regras existentes; sem evidência, nenhum estado é afirmado.
+  - Nenhuma escrita física ou liberação de controle não validado ocorre em decorrência da mudança; textos localizados e acessíveis nos dois idiomas.
+  - Se a ocorrência decorrer de uma limitação ainda não validada (por exemplo, o brilho zero no Sólido), a limitação é documentada e o próximo passo de validação, registrado.
+- **Justificativa:** Reduzir a percepção de falha e dar ao usuário informação clara sobre o estado da iluminação, mantendo a regra de não afirmar o que não é comprovado.
+- **Evidência:** Observação direta durante o uso (mensagem "Estado da iluminação desconhecido" exibida em vários momentos) e leitura do código e do TESTING.md em 13/12/2026. Sem captura específica; as duas capturas enviadas junto com essa mensagem eram dos cabeçalhos de Controles e do Equalizador, já tratados na REF-035 e na REF-036.
 
 ## Prototipação e Design System (Figma)
 
