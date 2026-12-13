@@ -1455,3 +1455,28 @@ Autorização do responsável para os passos 1 a 7 do plano, só com leituras f�
 
 **Não verificado.** A reconexão física do teclado e da base depois das transações não foi pedida. Sem a reconexão, a regra 71 do pacote vale para os nós atuais só porque a regra anterior era idêntica. Também ficam para depois da autorização: a tag, o pacote da tag (I7) e a publicação.
 
+
+### Reboot real (12/12/2026)
+
+Reboot depois da validação, sem escrita nos periféricos. O boot substituiu a reconexão física: cada nó foi reavaliado pelas regras do pacote. Evidências em `evidencias-076-release/simulacoes/` (privado), com o resumo em `pos-reboot.txt`.
+
+| Verificação | Resultado |
+| --- | --- |
+| Regra 71 do pacote | Única em uso, sem cópias em `/etc/udev/rules.d`. Com a numeração nova, só `hidraw4` (VATA, interface 01, revisão `0105`) recebeu `root:alloy-hid 0660`. `hidraw3` (interface 00, digitação) ficou `root:root 0600`, e `hidraw5` (ASTRO, interface 06) só com a ACL de `uaccess`. O `udevadm test` já tinha simulado o mesmo resultado |
+| `/run/alloy-hid` | `systemd-tmpfiles-setup` rodou depois de `systemd-sysusers` e recriou a pasta (`0770`) e os dois arquivos (`0660`, vazios), todos `root:alloy-hid` e com inodes novos (3308, 3309 e 3310). O auxiliar lê um estado vazio como histórico sem bloqueio (`History::parse("")`, em `store.rs`). Log do boot sem erros do Alloy |
+| Estado preservado | Auxiliares do pacote e do Dev `2755 root:alloy-hid`, com protocolo 2 na sondagem sem privilégio. Grupo 958 sem membros. Os 210 registros de `vata-recovery` no lugar. O boot zerou os bloqueios em memória do auxiliar, como previsto; nenhum estava pendente |
+
+### Release v0.2.0 (12/12/2026)
+
+Autorizada pelo responsável depois do merge do PR #23 (merge `8d4ed4f`, CI verde no HEAD `b21c06d` e na `main`). Artefatos em `empacotamento/0.2.0-1/` (privado).
+
+| Passo | Resultado |
+| --- | --- |
+| Tag | Anotada `v0.2.0` (objeto `8e5be22`) no commit de merge `8d4ed4f3d176bfe2a225093fd6e3f3180540939b`, enviada ao GitHub |
+| Origem | Clone limpo da tag (`git status` vazio) e `make-source.sh v0.2.0`. Origem com SHA256 `559e80116c7e8b97cd4a80943fb0dac884a3dc02bb153576f906da0c330aa10a` |
+| Compilações | Duas com `makechrootpkg -c` no chroot da 0.1.0, ambas com saída 0. Os 63 itens têm modo e dono iguais e o payload é idêntico, binário incluído. Diferem `.PKGINFO` (`builddate`), `.BUILDINFO` e `.MTREE`, como na 0.1.0. Pacote da primeira: 4.354.654 bytes, SHA256 `6da397c9201b60d62a1fe8989ffc4d5bc7e171123c924979edd9bae091e6c79b` |
+| Tag × candidato | Em relação ao candidato `027ded38…` da bancada, só muda `/usr/bin/alloy-engine`: mesmo tamanho e 35 bytes diferentes, com `e3b7693` trocado por `8d4ed4f`. Auxiliar, regras, `sysusers`, `tmpfiles`, `.INSTALL` e demais arquivos byte a byte iguais. `namcap` com os mesmos avisos do candidato. Nenhum caminho pessoal |
+| Instalação | Verificação de concorrência sem gerenciador ativo nem `db.lck`, com a Stable fechada. `pacman -U` (reinstalação da 0.2.0-1), saída 0, com os hooks de sysusers, tmpfiles e udev. Binário instalado igual ao do pacote, com `8d4ed4f`. Auxiliar `-rwxr-sr-x root:alloy-hid`, com protocolo 2. `pacman -Qkk`: 60 arquivos, só GID e permissão do auxiliar divergentes, como previsto. Grupo 958 sem membros, `/run/alloy-hid` com o mesmo inode 3308, permissões dos nós inalteradas e nada em `/etc` |
+| Publicação | GitHub Releases `v0.2.0` (repositório privado, Latest), com o pacote e o `SHA256SUMS`. Os arquivos baixados da release conferem com o `SHA256SUMS` |
+
+**Não verificado.** A tela **Sobre** do pacote da tag não foi aberta: o commit `8d4ed4f` foi conferido no binário instalado. O aceite funcional vale pelo candidato, cujo payload só difere no commit embutido.
