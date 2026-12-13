@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 22 referências pendentes — 7 de interface, 10 de lógica e 5 de prototipação.
+**Resumo:** 23 referências pendentes — 7 de interface, 11 de lógica e 5 de prototipação.
 
 ## Interface e consistência visual
 
@@ -291,6 +291,24 @@ Ajustes de regras, estados, navegação e interação. Inclui, futuramente, regr
 - **Diretrizes:** Tratar a alteração como preferência local de apresentação, sem modificar a identidade física, o modelo original, o firmware ou as configurações do hardware. Preservar as regras de identificação e validação existentes. Caso haja impedimento legítimo, informar a razão concreta da indisponibilidade; não contornar proteções apenas para habilitar o controle.
 - **Critérios de aceite:** Identificar e documentar a causa do bloqueio; permitir editar, confirmar e cancelar o nome nos cenários suportados; para Representação do teclado, Layout e Formato, documentar a causa de cada bloqueio e, se forem somente leitura por decisão, informar o motivo na interface em vez de exibi-los como opções aparentemente editáveis; verificar consistência entre telas e persistência da preferência; confirmar que o nome personalizado não interfere na identificação do dispositivo. Se houver cenários em que a edição não é possível, o motivo deve ser compreensível.
 - **Evidência:** Observação direta relatada durante o uso da versão compilada: o lápis de edição aparece no headset, mas o botão permanece desabilitado; o teclado apresenta o mesmo comportamento no lápis e nos controles Representação do teclado, Layout e Formato (relatos adicionais em 12/12/2026); teste com a opção de edição de layout e formato desativada nas Configurações do sistema não alterou o resultado. Sem captura específica nesta referência.
+
+### REF-023 — Investigar e implementar a opção "Sempre exibir" do controle de janela
+
+- **Data:** 13/12/2026
+- **Status:** Pendente — investigação funcional
+- **Área:** Configurações / Aparência / Controle de janela
+- **Categoria:** Lógica e comportamento funcional
+- **Comportamento atual:** Em Aparência, a opção Controle de janela oferece Automático, Sempre exibir e Ocultar, e informa que a decoração padrão da janela foi mantida para preservar o acesso a ela (provavelmente os botões de fechar, minimizar e maximizar do sistema). Ao selecionar Sempre exibir, nenhuma decoração aparece na janela. O usuário avalia que a opção não está implementada.
+- **Comportamento desejado:** Ao escolher Sempre exibir, a decoração da janela (barra de título e botões do sistema) deve ser exibida de forma efetiva e persistente. Automático e Ocultar devem manter comportamento coerente e documentado. Quando o ambiente não permitir a exibição, a interface deve informar o motivo concreto em vez de aceitar a opção sem efeito.
+- **Investigação prévia:** Já existe lógica de decoração por perfil de sessão no código da plataforma (Tauri), que considera o valor escolhido e o perfil da sessão (por exemplo, tiling ou convencional); portanto a opção não é apenas um seletor sem ligação, e a causa deve ser verificada, não presumida. Confirmar: se o valor é persistido e chega ao código da plataforma; qual perfil de sessão é detectado no ambiente do usuário (Linux/Wayland) e qual decoração a regra resolve para Sempre exibir nesse perfil; se há falha silenciosa ao aplicar a decoração; se o compositor, ou a decoração do lado do cliente (CSD), impede a exibição; e se a opção precisa de reinicialização ou de reaplicação imediata. Verificar também o efeito de Ocultar e Automático nos mesmos perfis.
+- **Diretrizes:** Preservar o acesso à janela em todos os modos; Ocultar não deve deixar a janela sem forma de fechá-la ou movê-la. Não reaplicar configurações físicas nem alterar outras preferências ao mudar a opção. Validar no WebKitGTK real e nos perfis de sessão suportados. Se a limitação for do ambiente, documentá-la e refletir isso no texto da opção. Relaciona-se com a REF-005 (aparência do seletor) apenas quanto ao componente, não quanto ao comportamento.
+- **Critérios de aceite:**
+  - Selecionar Sempre exibir faz a decoração da janela aparecer no ambiente de teste, e a escolha persiste após reiniciar o aplicativo.
+  - Automático e Ocultar têm efeito documentado e verificável, sem deixar a janela inacessível.
+  - Se alguma opção não puder ser aplicada em um perfil de sessão, a interface explica o motivo concreto e não aparenta ter efeito.
+  - Causa comprovada documentada e teste de regressão para a resolução da decoração por perfil.
+- **Justificativa:** Uma opção exposta na interface deve ter efeito real ou informar claramente sua limitação.
+- **Evidência:** Observação direta durante o uso: com Sempre exibir selecionado, nenhuma decoração aparece. Sem captura. Existe lógica relacionada no código; a causa do efeito ausente não foi verificada.
 
 ## Prototipação e Design System (Figma)
 
