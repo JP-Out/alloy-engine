@@ -283,14 +283,14 @@ Ajustes de regras, estados, navegação e interação. Inclui, futuramente, regr
 
 - **Data:** 12/12/2026
 - **Status:** Pendente — investigação funcional
-- **Área:** Gerenciamento de dispositivos / nome personalizado (observado no ASTRO A50)
+- **Área:** Gerenciamento de dispositivos / nome personalizado (observado no ASTRO A50 e no teclado)
 - **Categoria:** Lógica e comportamento funcional
-- **Comportamento atual:** Na versão compilada em uso, o ícone de lápis para editar o nome do headset está visível, mas o controle permanece desabilitado; ao passar o cursor sobre ele ou tentar acioná-lo, a edição não fica disponível.
-- **Investigação prévia:** Identificar a condição que desabilita o botão e confirmar se se trata de uma limitação prevista, implementação incompleta, requisito de identificação do dispositivo ou regressão. Verificar se o comportamento também afeta outros periféricos. A causa ainda não foi confirmada.
+- **Comportamento atual:** Na versão compilada em uso, o ícone de lápis para editar o nome do headset está visível, mas o controle permanece desabilitado; ao passar o cursor sobre ele ou tentar acioná-lo, a edição não fica disponível. O mesmo ocorre no teclado: o lápis também permanece desabilitado.
+- **Investigação prévia:** Identificar a condição que desabilita o botão e confirmar se se trata de uma limitação prevista, implementação incompleta, requisito de identificação do dispositivo ou regressão. Confirmado em dois periféricos (headset e teclado), o que sugere uma causa comum e não específica de um dispositivo; verificar se afeta também os demais periféricos. A causa ainda não foi confirmada.
 - **Comportamento desejado:** Permitir editar o nome de exibição personalizado do periférico quando suportado. Manter o nome consistente na Home e nas demais telas em que aparece e preservar a preferência após reiniciar o aplicativo, conforme a política de identidade e persistência existente.
 - **Diretrizes:** Tratar a alteração como preferência local de apresentação, sem modificar a identidade física, o modelo original, o firmware ou as configurações do hardware. Preservar as regras de identificação e validação existentes. Caso haja impedimento legítimo, informar a razão concreta da indisponibilidade; não contornar proteções apenas para habilitar o controle.
 - **Critérios de aceite:** Identificar e documentar a causa do bloqueio; permitir editar, confirmar e cancelar o nome nos cenários suportados; verificar consistência entre telas e persistência da preferência; confirmar que o nome personalizado não interfere na identificação do dispositivo. Se houver cenários em que a edição não é possível, o motivo deve ser compreensível.
-- **Evidência:** Observação direta relatada durante o uso da versão compilada: o lápis de edição aparece no headset, mas o botão permanece desabilitado. Sem captura específica nesta referência.
+- **Evidência:** Observação direta relatada durante o uso da versão compilada: o lápis de edição aparece no headset, mas o botão permanece desabilitado; o teclado apresenta o mesmo comportamento (relato adicional em 12/12/2026). Sem captura específica nesta referência.
 
 ## Prototipação e Design System (Figma)
 
