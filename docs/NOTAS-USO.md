@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Evitar textos explicativos sobre o funcionamento interno da interface (tooltips e notas do tipo "como isso funciona"): manter apenas mensagens curtas que informem um fato ou um estado úteis ao usuário. Manter tudo padronizado: usar somente as cores, os tamanhos e os espaçamentos já definidos no Design System (quadro Foundations do Figma: https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65), sem inventar valores novos; se faltar um valor, defini-lo primeiro no Figma a partir dos tokens existentes. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 43 referências pendentes — 14 de interface, 18 de lógica e 11 de prototipação.
+**Resumo:** 44 referências pendentes — 14 de interface, 19 de lógica e 11 de prototipação.
 
 ## Interface e consistência visual
 
@@ -572,6 +572,26 @@ Ajustes de regras, estados, navegação e interação. Inclui, futuramente, regr
 - **Dependências e referências:** REF-037 (Corrida das Sombras), REF-038 (avisos da prévia), REF-039 (brilho e interruptor), REF-040 (controles de nível em percentual) e, para o design do seletor, uma etapa de prototipação no Figma.
 - **Justificativa:** Entregar a variedade de efeitos já levantada e documentada, com a garantia de que tudo o que for oferecido funciona.
 - **Evidência:** Relato do usuário durante o uso (quatro efeitos disponíveis, dois deles incompletos; vários efeitos já capturados) e leitura da documentação do teclado em 13/12/2026, que lista 19 efeitos oficiais (10 lidos na unidade e 9 apenas estáticos). A validação de cada efeito deve ser levantada e atualizada na investigação.
+
+### REF-044 — Auditar textos das Preferências e Identificação dos dispositivos: texto fixo ou dado dinâmico
+
+- **Data:** 13/12/2026
+- **Status:** Pendente
+- **Área:** Telas de Configurações dos dispositivos (Identificação e Preferências) do headset e do teclado; futuros periféricos (mouse etc.)
+- **Categoria:** Lógica e comportamento funcional (com impacto em interface)
+- **Comportamento atual:** Leitura inicial do código (não confirmada como defeito): na tela do headset (src/features/astro/page.tsx) parte das informações vem do estado lido do dispositivo (firmware do headset e da base, porta USB), mas outras estão escritas como texto fixo no código: "ASTRO Gaming · Gen 4 · PC/Xbox", "Headset A00085 · Base A00087", "USB na base · Rádio no headset" e o ID USB "9886:002c"; o número de série aparece como indisponível. No equalizador há texto fixo semelhante ("ASTRO A50 Wireless · Gen 4"). No teclado, as linhas de Identificação vêm de uma função (identificationRows) e o texto de resumo de identitySummary; em Preferências, o layout e o formato dependem de opções em lista fixa (ABNT2, Full Size). A tela de dados do app tem "ABNT2 · Full Size" fixo. A distinção entre o que é fixo e o que é lido não está documentada.
+- **Comportamento desejado:** Todo texto que descreva uma propriedade do dispositivo na área de Preferências e Identificação deve ser modular e derivado do estado real do dispositivo, e não uma string escrita à mão. Por exemplo: versão de firmware, porta USB (que muda ao trocar o cabo de porta), ID USB, tipo de conexão, geração, plataforma e número de série devem refletir o que foi lido e acompanhar mudanças (atualização de firmware, troca de porta, troca de unidade). Quando o dado não estiver disponível, mostrar o estado de indisponibilidade padrão, sem valor presumido. A mesma regra vale para o headset, o teclado e os periféricos futuros (mouse etc.).
+- **Fluxo:** (1) Levantar todos os textos das telas de Identificação e Preferências de cada dispositivo e classificar cada um como fixo (rótulo da interface), derivado de dados lidos ou constante de modelo; (2) listar os textos que descrevem o dispositivo mas estão fixos e definir a origem de cada dado (leitura do dispositivo, catálogo de modelo ou capacidade); (3) registrar o resultado e propor as correções, sem implementar antes da aprovação; (4) implementar de forma que um novo periférico use o mesmo mecanismo, sem textos específicos por modelo dentro da tela.
+- **Diretrizes:** Rótulos de interface continuam como texto traduzível (i18n); valores que descrevem o dispositivo vêm do dado lido e são formatados na tela, com unidade e idioma. Não inventar nem presumir valor quando o dado estiver indisponível. Atualizar a tela quando o dado mudar (por exemplo, ao reconectar em outra porta ou após atualizar o firmware), sem exigir reiniciar o app. Está ligada à REF-034 e à REF-035 (título dinâmico) e à REF-033 (texto "Gen 4 · PC/Xbox" no cabeçalho); manter a coerência com os critérios de nome dinâmico dessas referências. Usar somente cores, tamanhos e espaçamentos do Foundations (https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65) caso algum ajuste visual seja necessário.
+- **Critérios de aceite:**
+  - Existe um levantamento, por dispositivo, que classifica cada texto das telas de Identificação e Preferências como rótulo fixo ou dado dinâmico, e a revisão foi validada com o usuário.
+  - Nenhum valor que descreva o dispositivo (firmware, porta USB, ID USB, conexão, geração, plataforma, número de série) fica escrito à mão na tela; todos vêm do estado lido ou do catálogo do modelo.
+  - Trocar a porta USB ou atualizar o firmware muda o valor exibido, sem reiniciar o app.
+  - Dado indisponível mostra o estado de indisponibilidade padrão.
+  - Um periférico novo reaproveita o mesmo mecanismo sem texto específico por modelo.
+  - Funciona nos dois idiomas e nos dois temas.
+- **Justificativa:** Garantir que a interface mostre sempre a realidade do dispositivo e funcione para qualquer periférico atual ou futuro, sem valores desatualizados escritos no código.
+- **Evidência:** Pedido do usuário durante o uso e leitura inicial do código em 13/12/2026; sem captura específica.
 
 ## Prototipação e Design System (Figma)
 
