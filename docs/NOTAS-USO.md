@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Evitar textos explicativos sobre o funcionamento interno da interface (tooltips e notas do tipo "como isso funciona"): manter apenas mensagens curtas que informem um fato ou um estado úteis ao usuário. Manter tudo padronizado: usar somente as cores, os tamanhos e os espaçamentos já definidos no Design System (quadro Foundations do Figma: https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65), sem inventar valores novos; se faltar um valor, defini-lo primeiro no Figma a partir dos tokens existentes. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 38 referências pendentes — 14 de interface, 16 de lógica e 8 de prototipação.
+**Resumo:** 39 referências pendentes — 14 de interface, 17 de lógica e 8 de prototipação.
 
 ## Interface e consistência visual
 
@@ -530,6 +530,26 @@ Ajustes de regras, estados, navegação e interação. Inclui, futuramente, regr
   - Se a ocorrência decorrer de uma limitação ainda não validada (por exemplo, o brilho zero no Sólido), a limitação é documentada e o próximo passo de validação, registrado.
 - **Justificativa:** Reduzir a percepção de falha e dar ao usuário informação clara sobre o estado da iluminação, mantendo a regra de não afirmar o que não é comprovado.
 - **Evidência:** Observação direta durante o uso (mensagem "Estado da iluminação desconhecido" exibida em vários momentos, com brilho, velocidade, direção e desligamento bloqueados, no efeito Corrida das Sombras) e leitura do código e do TESTING.md em 13/12/2026. Sem captura específica; as duas capturas enviadas junto com essa mensagem eram dos cabeçalhos de Controles e do Equalizador, já tratados na REF-035 e na REF-036.
+
+### REF-039 — Evitar que o brilho em zero apague a iluminação e trave a edição
+
+- **Data:** 13/12/2026
+- **Status:** Pendente
+- **Área:** Teclado / Iluminação / Controle de brilho e interruptor de iluminação
+- **Categoria:** Lógica e comportamento funcional
+- **Comportamento atual:** Ao mover o controle de brilho até zero, a iluminação é desativada e os controles ficam bloqueados, sem permitir editar novamente na própria tela. Leitura inicial do código: nos efeitos Spectrum e Sólido, onde isso foi observado no teclado, o brilho zero apaga a iluminação (regra do catálogo do núcleo, `zeroTurnsOff`); a tela passa a tratar a iluminação como apagada, mostra o interruptor desligado e bloqueia os demais controles. Para religar, é preciso usar o interruptor, que restaura o último brilho positivo. Nos demais efeitos, o zero é só um nível.
+- **Comportamento desejado:** Resolver de uma das duas formas, com a primeira como preferida pelo usuário:
+  1. **Opção preferida:** remover o zero do controle de brilho, de modo que o mínimo seja 1; para apagar a iluminação, o usuário usa apenas o interruptor de iluminação. O brilho nunca chega a zero pelo controle, e portanto o controle nunca trava.
+  2. **Alternativa:** permitir mover o brilho até zero e manter o interruptor de iluminação ativo, com os controles editáveis. Ressalva: nos efeitos em que o zero comprovadamente apaga o teclado, essa opção faria a interface mostrar a iluminação como ligada com o teclado apagado, contrariando a regra de não afirmar o que não é comprovado; só seria viável com validação em bancada.
+- **Diretrizes de implementação:** Decidir pela opção 1 salvo evidência em contrário. O domínio do controle (de 1 ao máximo) deve ser definido a partir da validação existente de cada efeito, sem inventar valores, e o desligar pelo interruptor deve continuar funcionando, preservando o último brilho para a restauração ao religar. Tratar os valores de brilho zero que cheguem da leitura do teclado (por exemplo, o teclado apagado pelos controles físicos ou o Sólido com brilho 0, ver REF-037) sem quebrar a interface: exibir o estado de forma coerente e permitir religar. Preservar a gravação e as salvaguardas existentes; não gravar nem reaplicar configurações físicas por causa dessa mudança, e qualquer ensaio físico depende dos gates e da autorização vigentes. Avaliar o comportamento nos efeitos em que o zero é apenas um nível. Verificar a coerência com a prévia (apagada ou acesa) e com os rótulos do controle, e se o Figma define o intervalo do controle de brilho.
+- **Critérios de aceite:**
+  - Pelo controle de brilho não é possível chegar a um estado que apague a iluminação e trave a edição; o mínimo selecionável é 1 (opção 1), ou o controle permanece editável em zero com o interruptor ativo (opção 2, se validada).
+  - O interruptor de iluminação desliga e liga a iluminação, restaurando o último brilho positivo ao religar.
+  - Quando a leitura do teclado trouxer brilho zero, a interface mostra um estado coerente e permite voltar a editar ou religar, sem ficar bloqueada.
+  - A prévia e o interruptor permanecem coerentes com o estado, e nenhuma escrita física ou afirmação sem evidência ocorre em decorrência da mudança.
+  - Validado nos efeitos com brilho liberado, nos dois temas e nos dois idiomas.
+- **Justificativa:** Evitar que um gesto comum no controle de brilho deixe a tela bloqueada e dar uma regra simples: o brilho regula a intensidade e o interruptor liga ou desliga.
+- **Evidência:** Observação direta durante o uso e leitura do código em 13/12/2026; sem captura específica nesta referência.
 
 ## Prototipação e Design System (Figma)
 
