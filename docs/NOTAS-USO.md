@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Evitar textos explicativos sobre o funcionamento interno da interface (tooltips e notas do tipo "como isso funciona"): manter apenas mensagens curtas que informem um fato ou um estado úteis ao usuário. Manter tudo padronizado: usar somente as cores, os tamanhos e os espaçamentos já definidos no Design System (quadro Foundations do Figma: https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65), sem inventar valores novos; se faltar um valor, defini-lo primeiro no Figma a partir dos tokens existentes. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 40 referências pendentes — 14 de interface, 17 de lógica e 9 de prototipação.
+**Resumo:** 41 referências pendentes — 14 de interface, 18 de lógica e 9 de prototipação.
 
 ## Interface e consistência visual
 
@@ -550,6 +550,25 @@ Ajustes de regras, estados, navegação e interação. Inclui, futuramente, regr
   - Validado nos efeitos com brilho liberado, nos dois temas e nos dois idiomas.
 - **Justificativa:** Evitar que um gesto comum no controle de brilho deixe a tela bloqueada e dar uma regra simples: o brilho regula a intensidade e o interruptor liga ou desliga.
 - **Evidência:** Observação direta durante o uso e leitura do código em 13/12/2026; sem captura específica nesta referência.
+
+### REF-041 — Ampliar o catálogo de efeitos de iluminação do teclado e validar seus controles
+
+- **Data:** 13/12/2026
+- **Status:** Pendente — investigação e validação em bancada
+- **Área:** Teclado / Iluminação / Catálogo de efeitos (seletor de efeito e controles de cada efeito)
+- **Categoria:** Lógica e comportamento funcional
+- **Comportamento atual:** O seletor de efeitos do teclado oferece apenas quatro efeitos (Spectrum, Sólido, Corrida das Sombras e Customizável), e, segundo o usuário, dois deles ainda não estão totalmente corretos (ver REF-037 para o Corrida das Sombras e o editor do Customizável, com edição individual de teclas ainda restrita). A documentação do teclado (diagnosticos/redragon/MATRIZ_EFEITOS.md e REDRAGON_VATA_PRO.md) registra que o configurador oficial expõe 19 efeitos (identificadores 1 a 18 e 20; o 19 não existe e não deve ser oferecido), com controles diferentes por efeito: brilho (B), velocidade (V), direção (D), cor global (C) e paleta (P). Grande parte desses efeitos aparece na matriz como estática (nome e fluxo extraídos do pacote oficial) e com escrita no Linux e persistência ainda pendentes de validação.
+- **Comportamento desejado:** Disponibilizar no sistema os efeitos de iluminação do teclado que o configurador oficial oferece, com todos os controles de cada um funcionando e validados: direção, cor, velocidade, brilho, paleta e demais, conforme o efeito. Os efeitos devem ser adicionados de forma gradual, cada um só depois de ter seus controles validados em bancada, garantindo que o que a interface oferece realmente funcione, em vez de listar efeitos incompletos.
+- **Diretrizes de investigação e implementação:** Usar a matriz de efeitos como base (controles por efeito, domínios, evidências e lacunas) e priorizar os efeitos por facilidade e relevância de validação. Validar um efeito por vez: seleção, cada parâmetro aplicável (brilho, velocidade, direção, cor, paleta), leitura de volta, resposta visual e persistência, mantendo os gates de bancada, a autorização do usuário para qualquer ensaio físico e as salvaguardas vigentes (DEVICE_CAPABILITIES.md, TESTING.md e RELEASE_POLICY.md); não rodar diagnósticos físicos automaticamente, não oferecer o identificador 19 e preservar códigos lidos sem rótulo reconhecido como desconhecidos. Tratar os domínios oficiais dos parâmetros (a matriz indica brilho e velocidade de 0 a 25 no configurador, enquanto o firmware pode distinguir menos níveis) de modo coerente com a REF-040, que padroniza os controles de nível em escala percentual normalizada, e com a REF-039 (brilho mínimo e apagar pelo interruptor). Tratar a representação visual (prévia) de cada efeito conforme a estratégia de prévia (RGB_EFFECT_PREVIEW.md) e a REF-038, sem textos explicativos desnecessários. Para a interface do seletor com muitos efeitos (organização, rolagem, agrupamento, destaque do selecionado), definir o design no Figma antes de implementar, com o Foundations. Cada efeito liberado deve entrar no catálogo do núcleo com seus domínios e regras (por exemplo, se o brilho zero apaga), sem lógica específica espalhada na interface.
+- **Critérios de aceite:**
+  - A lista de efeitos a liberar e a ordem de validação estão definidas, com o estado de validação de cada um registrado.
+  - Cada efeito oferecido no seletor tem todos os seus controles aplicáveis (brilho, velocidade, direção, cor e paleta) funcionando e validados em bancada, com leitura de volta e resposta visual confirmadas, e sem efeitos indevidos nos demais controles.
+  - Nenhum efeito é liberado sem validação; o identificador 19 não é oferecido e códigos desconhecidos são preservados.
+  - Os dois efeitos atuais ainda incorretos são corrigidos (ver REF-037) ou têm o motivo documentado.
+  - O seletor com mais efeitos segue um design aprovado no Figma, nos dois temas e nos dois idiomas, e a documentação do teclado e os testes de regressão são atualizados.
+- **Dependências e referências:** REF-037 (Corrida das Sombras), REF-038 (avisos da prévia), REF-039 (brilho e interruptor), REF-040 (controles de nível em percentual) e, para o design do seletor, uma etapa de prototipação no Figma.
+- **Justificativa:** Entregar a variedade de efeitos já levantada e documentada, com a garantia de que tudo o que for oferecido funciona.
+- **Evidência:** Relato do usuário durante o uso (quatro efeitos disponíveis, dois deles incompletos; dezenas de efeitos já capturados) e leitura da documentação do teclado em 13/12/2026, que lista 19 efeitos oficiais. O número exato de efeitos capturados e o estado de validação de cada um devem ser levantados na investigação.
 
 ## Prototipação e Design System (Figma)
 
