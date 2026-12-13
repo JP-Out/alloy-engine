@@ -623,7 +623,7 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
 - **Critérios de aceite:**
   - O protótipo no Figma mostra o mesmo cabeçalho para headset e teclado e foi aprovado antes da implementação; a especificação foi atualizada.
   - Na Iluminação do teclado, o nome do dispositivo aparece pequeno e em azul acima do título da visão, igual ao do headset, e o nome grande centralizado sobre a prévia deixa de existir.
-  - O nome exibido é o nome de exibição do dispositivo (editável), não um texto fixo de modelo ou de marca.
+  - O nome exibido é um texto dinâmico, obtido do nome de exibição do dispositivo (editável), e não um texto fixo de modelo ou de marca: não resta nenhuma constante com o nome do produto no cabeçalho e, ao editar o nome ou ao conectar outro teclado, o cabeçalho acompanha a mudança.
   - Todos os periféricos usam o mesmo componente de cabeçalho, nos dois temas e nos idiomas disponíveis.
   - A prévia do teclado, o layout e o formato exibidos abaixo e a ajuda contextual permanecem inalterados.
 - **Justificativa:** Dar consistência visual entre periféricos e tratar o cabeçalho como um padrão global, independente de modelo ou categoria.
