@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Manter tudo padronizado: usar somente as cores, os tamanhos e os espaçamentos já definidos no Design System (quadro Foundations do Figma: https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65), sem inventar valores novos; se faltar um valor, defini-lo primeiro no Figma a partir dos tokens existentes. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 30 referências pendentes — 11 de interface, 13 de lógica e 6 de prototipação.
+**Resumo:** 31 referências pendentes — 11 de interface, 14 de lógica e 6 de prototipação.
 
 ## Interface e consistência visual
 
@@ -421,6 +421,24 @@ Ajustes de regras, estados, navegação e interação. Inclui, futuramente, regr
   - A mudança não dispara escritas físicas no headset.
 - **Justificativa:** Coerência da interface: um botão de desfazer só deve aparecer quando há algo a desfazer.
 - **Evidência:** Observação direta durante o uso e leitura do código em 13/12/2026; sem captura.
+
+### REF-031 — Sugerir nome diferenciado ao duplicar um preset
+
+- **Data:** 13/12/2026
+- **Status:** Pendente
+- **Área:** ASTRO A50 / Equalizador / Duplicar preset
+- **Categoria:** Lógica e comportamento funcional
+- **Comportamento atual:** Ao duplicar um preset, o original e a cópia ficam com exatamente o mesmo nome, e o usuário não consegue saber qual é a cópia. Leitura inicial do código: a janela modal Duplicar preset abre com o campo de nome já preenchido com o nome do preset original, e a confirmação cria a cópia com esse mesmo nome, a menos que o usuário o altere manualmente.
+- **Comportamento desejado:** Ao duplicar, sugerir automaticamente um nome que identifique a cópia, adicionando um texto antes do nome original (por exemplo, "Cópia de" seguido do nome do preset). O usuário prefere o texto antes do nome. O campo continua editável: o usuário pode aceitar, alterar ou substituir o nome sugerido antes de confirmar.
+- **Diretrizes de implementação:** Gerar o nome sugerido no momento de abrir a janela de duplicação, seguindo o idioma da interface (por exemplo, "Cópia de" em português e "Copy of" em inglês). Definir o comportamento ao duplicar uma cópia ou duplicar várias vezes (por exemplo, evitar "Cópia de Cópia de ..." e diferenciar cópias sucessivas com um número), de forma que cada cópia tenha um nome distinto dos existentes. Respeitar as regras de nome já definidas (aparar espaços, não vazio, limite de 64 caracteres visíveis); se o texto acrescentado ultrapassar o limite, truncar o nome original de forma segura ou orientar a correção no campo, sem perder a legibilidade. Aplicar apenas a presets duplicados; não alterar renomear, criar nem importar. Preservar o conteúdo do preset duplicado, a origem, as validações e a gravação existentes. Texto e padrão de nomenclatura devem estar definidos no Design System/Figma ou aprovados antes de implementar, para não fugir da padronização.
+- **Critérios de aceite:**
+  - Ao abrir Duplicar preset, o campo traz um nome sugerido com o prefixo de cópia, distinto do original, no idioma da interface.
+  - O usuário pode editar o nome antes de confirmar; confirmar sem editar cria a cópia com o nome sugerido.
+  - Duplicar repetidamente não gera nomes idênticos nem prefixos acumulados.
+  - Nomes longos respeitam o limite e as regras de validação existentes.
+  - O original permanece inalterado e as demais ações (criar, renomear, importar) não mudam.
+- **Justificativa:** Permitir identificar imediatamente qual preset é a cópia e evitar nomes idênticos na lista.
+- **Evidência:** Observação direta durante o uso e leitura do código em 13/12/2026; sem captura específica nesta referência.
 
 ## Prototipação e Design System (Figma)
 
