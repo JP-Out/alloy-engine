@@ -584,7 +584,7 @@ export function EqualizerPage({
               {dialog.kind === "import" && !dialog.preview ? (
                 <Button
                   type="button"
-                  className="eq-primary"
+                  variant="primary"
                   disabled={busy}
                   onClick={() => void loadFile()}
                 >
@@ -593,9 +593,7 @@ export function EqualizerPage({
               ) : (
                 <Button
                   type="submit"
-                  className={
-                    dialog.kind === "delete" ? "eq-destructive" : "eq-primary"
-                  }
+                  variant={dialog.kind === "delete" ? "destructive" : "primary"}
                   disabled={busy || (Boolean(named) && !name.trim())}
                 >
                   {t(

@@ -11,6 +11,9 @@ const buttonVariants = cva(
       variant: {
         outline: "border border-outline bg-surface px-3",
         ghost: "border border-transparent",
+        // Confirmações primária e destrutiva dos diálogos (REF-030).
+        primary: "alloy-confirm-primary border px-3",
+        destructive: "alloy-confirm-destructive border px-3",
       },
       size: {
         icon: "size-9 rounded-control",

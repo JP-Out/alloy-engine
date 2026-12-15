@@ -142,6 +142,52 @@ html {
   background: var(--alloy-pressed);
 }
 
+/*
+ * Confirmações primária e destrutiva dos diálogos (REF-030). Os estados vêm só
+ * de tokens existentes, empilhados como no Figma: o hover nunca usa o fundo
+ * neutro. A classe dupla vence as regras gerais de hover e pressionamento do
+ * .alloy-button, que antes trocavam o fundo pelo cinza.
+ */
+.alloy-button.alloy-confirm-primary {
+  border-color: var(--alloy-accent);
+  background: var(--alloy-selected);
+  color: var(--alloy-battery);
+}
+
+/* No hover e no pressionado o fundo fica mais azul: o rótulo usa o texto padrão
+ * para manter o contraste de 4,5:1 nos dois temas. */
+.alloy-button.alloy-confirm-primary:hover:not(:disabled) {
+  color: var(--alloy-text);
+  background:
+    linear-gradient(var(--alloy-selected), var(--alloy-selected)),
+    var(--alloy-selected);
+}
+
+.alloy-button.alloy-confirm-primary:active:not(:disabled) {
+  color: var(--alloy-text);
+  background:
+    linear-gradient(var(--alloy-pressed), var(--alloy-pressed)),
+    linear-gradient(var(--alloy-selected), var(--alloy-selected)),
+    var(--alloy-selected);
+}
+
+.alloy-button.alloy-confirm-destructive {
+  border-color: transparent;
+  background: var(--alloy-error);
+  color: var(--alloy-background);
+}
+
+.alloy-button.alloy-confirm-destructive:hover:not(:disabled) {
+  background:
+    linear-gradient(var(--alloy-hover), var(--alloy-hover)), var(--alloy-error);
+}
+
+.alloy-button.alloy-confirm-destructive:active:not(:disabled) {
+  background:
+    linear-gradient(var(--alloy-pressed), var(--alloy-pressed)),
+    var(--alloy-error);
+}
+
 .alloy-button:focus-visible {
   outline: 2px solid var(--alloy-accent);
   outline-offset: 2px;
