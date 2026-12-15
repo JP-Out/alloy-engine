@@ -242,6 +242,8 @@ const byLabel = (label) => document.querySelector(`[aria-label="${label}"]`);
 const shows = (selector) => document.querySelector(selector) !== null;
 const onDevice = () => shows(".device-layout");
 const cardFocused = () => card() !== null && document.activeElement === card();
+const quiet = (element) =>
+  element !== null && element.hasAttribute("data-quiet-focus");
 
 async function openDevice() {
   assert.equal(card() !== null, true, "o cartão do periférico aparece na Home");
@@ -257,12 +259,19 @@ test("Esc na tela do periférico equivale à seta Voltar à Home", async () => {
     assert.equal(event.defaultPrevented, true);
     assert.equal(onDevice(), false, "a Home voltou");
     assert.equal(cardFocused(), true, "o foco volta ao cartão");
+    assert.equal(quiet(card()), true, "sem o contorno de teclado");
+    // A próxima tecla de navegação revela o foco normalmente.
+    await press("Shift", card());
+    assert.equal(quiet(card()), true, "modificador sozinho não revela");
+    await press("Tab", card());
+    assert.equal(quiet(card()), false);
 
     // Mesmo resultado que a seta.
     await openDevice();
     await click(byLabel("Voltar à Home"));
     assert.equal(onDevice(), false);
     assert.equal(cardFocused(), true);
+    assert.equal(quiet(card()), false, "a seta não marca o foco");
 
     // Na Home, Esc não tem nível anterior e não é consumido.
     const idle = await press("Escape");
@@ -282,6 +291,11 @@ test("Esc nas Configurações equivale à seta e volta à tela anterior", async 
     await press("Escape");
     assert.equal(shows(".settings-page"), false);
     assert.equal(heading(), "Iluminação", "volta ao periférico, como a seta");
+    assert.equal(
+      quiet(document.activeElement),
+      true,
+      "o foco restaurado vem sem contorno",
+    );
 
     await click(byLabel("Configurações"));
     await click(document.querySelector(".settings-page button[aria-label]"));
@@ -690,4 +704,17 @@ test("gráfico do EQ: setas mantidas após Esc não ajustam nem gravam", async (
   } finally {
     await eq.unmount();
   }
+});
+
+test("títulos focados por código e o foco restaurado por Esc não têm contorno", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const css = await readFile(
+    new URL("../../src/styles/alloy.css", import.meta.url),
+    "utf8",
+  );
+  assert.match(css, /h1\[tabindex="-1"\]:focus\s*\{\s*outline: 0;/);
+  assert.match(
+    css,
+    /\[data-quiet-focus\]\[data-quiet-focus\]:focus-visible\s*\{\s*outline: 0;/,
+  );
 });

@@ -126,6 +126,19 @@ html {
   outline-offset: 2px;
 }
 
+/*
+ * Títulos focados por código ao trocar de tela (tabindex -1, fora da ordem do
+ * Tab) não exibem contorno, como já ocorre nas Configurações (REF-004).
+ */
+h1[tabindex="-1"]:focus {
+  outline: 0;
+}
+
+/* Foco restaurado após Esc: sem contorno até a próxima tecla (REF-004). */
+[data-quiet-focus][data-quiet-focus]:focus-visible {
+  outline: 0;
+}
+
 .alloy-button:disabled {
   cursor: not-allowed;
   opacity: 0.6;
