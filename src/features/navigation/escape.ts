@@ -22,7 +22,7 @@ interface EscapeRoot {
   querySelector: (selector: string) => unknown;
 }
 
-const openLayer =
+export const openLayer =
   "dialog, [role='dialog'], [role='alertdialog'], [role='menu'], [role='listbox']";
 
 export function escapeReturns(event: EscapeKeyEvent, root?: EscapeRoot) {

@@ -31,6 +31,17 @@ import {
   type Route,
 } from "./features/navigation/routes";
 import { useEscapeBack } from "./features/navigation/escape";
+import {
+  pushScreen,
+  returnTo,
+  sameRoute,
+  startHistory,
+  stepHistory,
+  type HistoryStep,
+  type Screen,
+  type ScreenHistory,
+} from "./features/navigation/history";
+import { useHistoryButtons } from "./features/navigation/history-buttons";
 import { guardSilentKeys, quietFocus } from "./lib/quiet-focus";
 import { DeviceName } from "./features/settings/device-name";
 import { isDemoInventory } from "./features/vata/model";
@@ -108,8 +119,10 @@ function AppContent({
     scrollTop: number;
   } | null>(null);
   const homeContext = useRef<{ id: DeviceId; scrollTop: number } | null>(null);
-  // O último retorno foi pedido por Esc: o foco volta sem o contorno.
-  const escapeReturn = useRef(false);
+  // O último retorno veio de Esc ou do mouse: o foco volta sem o contorno.
+  const quietReturn = useRef(false);
+  // Histórico de telas (REF-010); começa na primeira navegação.
+  const screens = useRef<ScreenHistory | null>(null);
   const inventory = useHomeInventory();
   const homeView = useHomeViewPreference();
   const prefs = store.snapshot?.settings;
@@ -212,8 +225,8 @@ function AppContent({
   useLayoutEffect(() => {
     const content = routeContent.current;
     if (!content || settingsOpen) return;
-    const quiet = escapeReturn.current;
-    escapeReturn.current = false;
+    const quiet = quietReturn.current;
+    quietReturn.current = false;
     const restore = (target: HTMLElement | null | undefined) => {
       if (!target) return;
       if (quiet) quietFocus(target);
@@ -271,29 +284,17 @@ function AppContent({
     });
   }
 
-  function openDevice(device: DeviceSnapshot) {
-    const next = deviceRoute(device);
-    if (!next) return;
-    homeContext.current = {
-      id: device.id,
-      scrollTop: routeContent.current?.scrollTop ?? 0,
-    };
-    navigate(next, route.kind !== "device" || route.id !== device.id);
+  const screen: Screen = { route, settings: settingsOpen };
+
+  function available({ route: target }: Screen) {
+    if (target.kind === "home") return true;
+    const known = devices.find(({ id }) => id === target.id);
+    return known !== undefined && allowsView(known.model, target.view);
   }
 
-  function chooseDeviceView(view: DeviceView) {
-    if (
-      route.kind === "device" &&
-      route.view !== view &&
-      allowsView(route.model, view)
-    ) {
-      navigate({ ...route, view });
-    }
-  }
-
-  function toggleSettings() {
-    if (!settingsOpen) {
-      setRoute(route);
+  /** Exibe uma tela; o histórico já foi atualizado por quem chamou. */
+  function show(next: Screen) {
+    if (next.settings && !settingsOpen) {
       settingsContext.current = {
         focus:
           document.activeElement instanceof HTMLElement &&
@@ -303,27 +304,97 @@ function AppContent({
         scrollTop: routeContent.current?.scrollTop ?? 0,
       };
     }
-    setSettingsOpen(!settingsOpen);
+    if (
+      !settingsOpen &&
+      route.kind === "home" &&
+      next.route.kind === "device"
+    ) {
+      homeContext.current = {
+        id: next.route.id,
+        scrollTop: routeContent.current?.scrollTop ?? 0,
+      };
+    }
+    if (!sameRoute(route, next.route)) {
+      navigate(
+        next.route,
+        next.route.kind === "device" &&
+          (route.kind !== "device" || route.id !== next.route.id),
+      );
+    } else if (next.settings) {
+      setRoute(route);
+    }
+    if (next.settings !== settingsOpen) setSettingsOpen(next.settings);
+  }
+
+  function record(change: (history: ScreenHistory) => ScreenHistory) {
+    screens.current = change(screens.current ?? startHistory(screen));
+  }
+
+  function go(next: Screen) {
+    record((history) => pushScreen(history, next));
+    show(next);
+  }
+
+  function goUp(next: Screen) {
+    record((history) => returnTo(history, next));
+    show(next);
+  }
+
+  function openDevice(device: DeviceSnapshot) {
+    const next = deviceRoute(device);
+    if (next) go({ route: next, settings: false });
+  }
+
+  function chooseDeviceView(view: DeviceView) {
+    if (
+      route.kind === "device" &&
+      route.view !== view &&
+      allowsView(route.model, view)
+    ) {
+      go({ route: { ...route, view }, settings: false });
+    }
+  }
+
+  function toggleSettings() {
+    if (settingsOpen) goUp({ route, settings: false });
+    else go({ route, settings: true });
   }
 
   function returnHome() {
-    navigate(homeRoute);
+    goUp({ route: homeRoute, settings: false });
   }
 
   // Esc equivale à seta; o foco restaurado vem sem contorno.
   function escapeSettings() {
-    escapeReturn.current = true;
+    quietReturn.current = true;
     toggleSettings();
   }
 
   function escapeHome() {
-    escapeReturn.current = true;
+    quietReturn.current = true;
     returnHome();
+  }
+
+  // Botões Voltar e Avançar do mouse percorrem o mesmo histórico.
+  function walk(step: HistoryStep) {
+    const target = stepHistory(
+      screens.current ?? startHistory(screen),
+      step,
+      screen,
+      available,
+    );
+    if (!target) return;
+    screens.current = target.history;
+    // O foco restaurado na rota vem sem contorno; abrir as Configurações não
+    // restaura foco e não deixa a marca pendente para o próximo retorno.
+    quietReturn.current = !target.screen.settings;
+    show(target.screen);
   }
 
   useEscapeBack(
     settingsOpen ? escapeSettings : route.kind === "device" ? escapeHome : null,
   );
+  useHistoryButtons(walk);
   useEffect(() => guardSilentKeys(window), []);
 
   return (
