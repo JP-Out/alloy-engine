@@ -101,6 +101,27 @@ html {
   border-color: var(--alloy-accent);
 }
 
+/*
+ * Seleção persistente e lista aberta: o ícone fica na cor de destaque com ou
+ * sem o cursor sobre o botão (REF-003). Os rádios que já colorem ícone e texto
+ * com o valor do painel (aria-checked) ficam como estão.
+ */
+.alloy-button:is(
+    [aria-pressed="true"],
+    [aria-current="page"],
+    [aria-current="location"],
+    [aria-selected="true"],
+    [data-state="open"]
+  )
+  svg {
+  color: var(--alloy-accent);
+}
+
+/* Opção escolhida numa lista e gatilho da lista aberta: texto também (REF-003). */
+.alloy-button:is([aria-selected="true"], [data-state="open"]) {
+  color: var(--alloy-accent);
+}
+
 .alloy-button:hover:not(:disabled) {
   background: var(--alloy-hover);
 }

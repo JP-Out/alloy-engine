@@ -289,9 +289,10 @@
   background: var(--alloy-hover);
 }
 
+/* Mesmo destaque da opção escolhida no Noise Gate (REF-003). */
 .vata-catalog li[aria-selected="true"] {
   background: var(--alloy-selected);
-  color: var(--astro-value);
+  color: var(--alloy-accent);
   font-weight: 600;
 }
 
