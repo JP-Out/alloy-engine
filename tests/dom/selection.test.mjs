@@ -130,6 +130,18 @@ test("as regras valem sem hover; o texto azul é só da lista", () => {
   }
 });
 
+test("a lista de efeitos da VATA usa o mesmo azul da opção do Noise Gate", async () => {
+  const css = await readFile(
+    new URL("../../src/features/vata/vata.css", import.meta.url),
+    "utf8",
+  );
+  const rule = css.match(
+    /\.vata-catalog li\[aria-selected="true"\]\s*\{([^}]*)\}/,
+  );
+  assert.ok(rule, "a regra da opção escolhida existe");
+  assert.match(rule[1], /color: var\(--alloy-accent\);/);
+});
+
 test("Home, barra lateral e cabeçalho: só o item selecionado tem o ícone azul", async () => {
   await mount(createElement(App));
   try {
