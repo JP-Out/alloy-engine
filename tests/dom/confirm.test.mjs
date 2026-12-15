@@ -100,6 +100,21 @@ test("hover e pressionado das confirmações vencem o fundo neutro do botão", (
     );
     assert.match(active, /linear-gradient\(var\(--alloy-pressed\)/);
   }
+  // Primária: o pressionado empilha Pressed sobre o hover (Selected + Selected)
+  // e, com o fundo mais azul, o rótulo usa o texto padrão (contraste 4,5:1).
+  const primary = ".alloy-button.alloy-confirm-primary";
+  const pressed = rule(`${primary}:active:not(:disabled)`);
+  assert.match(
+    pressed,
+    /background: linear-gradient\(var\(--alloy-pressed\), var\(--alloy-pressed\)\), linear-gradient\(var\(--alloy-selected\), var\(--alloy-selected\)\), var\(--alloy-selected\);/,
+  );
+  for (const state of ["hover", "active"]) {
+    assert.match(
+      rule(`${primary}:${state}:not(:disabled)`),
+      /color: var\(--alloy-text\);/,
+      `primária: rótulo com o texto padrão em ${state}`,
+    );
+  }
 });
 
 async function mountEqualizer() {

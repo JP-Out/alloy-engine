@@ -154,13 +154,17 @@ html {
   color: var(--alloy-battery);
 }
 
+/* No hover e no pressionado o fundo fica mais azul: o rótulo usa o texto padrão
+ * para manter o contraste de 4,5:1 nos dois temas. */
 .alloy-button.alloy-confirm-primary:hover:not(:disabled) {
+  color: var(--alloy-text);
   background:
     linear-gradient(var(--alloy-selected), var(--alloy-selected)),
     var(--alloy-selected);
 }
 
 .alloy-button.alloy-confirm-primary:active:not(:disabled) {
+  color: var(--alloy-text);
   background:
     linear-gradient(var(--alloy-pressed), var(--alloy-pressed)),
     linear-gradient(var(--alloy-selected), var(--alloy-selected)),
