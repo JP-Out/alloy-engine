@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -42,6 +43,16 @@ import {
   type ScreenHistory,
 } from "./features/navigation/history";
 import { useHistoryButtons } from "./features/navigation/history-buttons";
+import {
+  documentReloaded,
+  holdScroll,
+  reloadedAppearance,
+  reloadedState,
+  useReloadKey,
+  useReloadMemory,
+  type Appearance,
+  type ReloadState,
+} from "./features/navigation/reload";
 import { guardSilentKeys, quietFocus } from "./lib/quiet-focus";
 import { DeviceName } from "./features/settings/device-name";
 import { isDemoInventory } from "./features/vata/model";
@@ -82,14 +93,26 @@ function subscribeLanguage(onChange: () => void) {
 
 export function App() {
   const store = useSettings();
+  // Recarregar (REF-011): a tela deixada pelo documento anterior.
+  const [restored] = useState(reloadedState);
+  const [appearance] = useState(reloadedAppearance);
   const language = useSyncExternalStore(
     subscribeLanguage,
     () => navigator.language,
   );
-  const locale = resolveLocale(store.snapshot?.settings.language, language);
+  // Até as configurações responderem, uma recarga mantém o idioma exibido.
+  const locale =
+    !store.snapshot && appearance
+      ? appearance.locale
+      : resolveLocale(store.snapshot?.settings.language, language);
   return (
     <LocaleContext.Provider value={locale}>
-      <AppContent store={store} locale={locale} />
+      <AppContent
+        store={store}
+        locale={locale}
+        restored={restored}
+        appearance={appearance}
+      />
     </LocaleContext.Provider>
   );
 }
@@ -97,32 +120,74 @@ export function App() {
 function AppContent({
   store,
   locale,
+  restored,
+  appearance,
 }: {
   store: ReturnType<typeof useSettings>;
   locale: "pt-BR" | "en";
+  restored: ReloadState | null;
+  appearance: Appearance | null;
 }) {
   const t = useText();
   const channel = useReleaseChannel();
   const [equalizer] = useState(
-    () => new EqualizerLibrary({ list: listEqPresets, edit: editEqPreset }),
+    () =>
+      new EqualizerLibrary(
+        { list: listEqPresets, edit: editEqPreset },
+        restored?.equalizer,
+      ),
   );
-  const [routeOverride, setRoute] = useState<Route | null>(null);
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [routeOverride, setRoute] = useState<Route | null>(
+    restored?.screen.route ?? null,
+  );
+  const [settingsOpen, setSettingsOpen] = useState(
+    restored?.screen.settings ?? false,
+  );
+  // Rolagem do painel das Configurações, só para a primeira abertura restaurada.
+  const [panelScroll, setPanelScroll] = useState(
+    restored?.screen.settings ? restored.scroll.settings : 0,
+  );
   const [routeError, setRouteError] = useState<Text | null>(null);
   const [recentConnections, setRecentConnections] = useState<DeviceId[]>([]);
   const history = useRef(Promise.resolve());
   const routeContent = useRef<HTMLElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const settingsButton = useRef<HTMLButtonElement>(null);
+  const settingsPanel = useRef<HTMLDivElement>(null);
   const settingsContext = useRef<{
     focus: HTMLElement | null;
     scrollTop: number;
-  } | null>(null);
-  const homeContext = useRef<{ id: DeviceId; scrollTop: number } | null>(null);
+  } | null>(
+    restored?.screen.settings
+      ? { focus: null, scrollTop: restored.scroll.route }
+      : null,
+  );
+  const homeContext = useRef<{ id: DeviceId; scrollTop: number } | null>(
+    restored?.home ?? null,
+  );
+  // Rota restaurada e sua rolagem; vale até a primeira exibição dela ou uma
+  // navegação para outra rota, porque o periférico pode chegar depois da Home
+  // de espera. `settled`: a rolagem guardada já foi aplicada ou cedida.
+  const reloadTarget = useRef<{
+    route: Route;
+    scrollTop: number;
+    shown: boolean;
+    settled: boolean;
+  } | null>(
+    restored
+      ? {
+          route: restored.screen.route,
+          scrollTop: restored.scroll.route,
+          shown: false,
+          settled: false,
+        }
+      : null,
+  );
+  const stopScroll = useRef<() => void>(() => {});
   // O último retorno veio de Esc ou do mouse: o foco volta sem o contorno.
   const quietReturn = useRef(false);
   // Histórico de telas (REF-010); começa na primeira navegação.
-  const screens = useRef<ScreenHistory | null>(null);
+  const screens = useRef<ScreenHistory | null>(restored?.history ?? null);
   const inventory = useHomeInventory();
   const homeView = useHomeViewPreference();
   const prefs = store.snapshot?.settings;
@@ -207,9 +272,13 @@ function AppContent({
   const light = useSystemPreference("(prefers-color-scheme: light)");
   const reduce = useSystemPreference("(prefers-reduced-motion: reduce)");
   const theme = prefs?.theme ?? "system";
+  // Até as configurações responderem, uma recarga mantém a aparência exibida.
+  const kept = prefs ? null : appearance;
   const effectiveTheme =
-    theme === "system" ? (light ? "light" : "dark") : theme;
-  const reducedMotion = reduce || prefs?.animations === false;
+    kept?.theme ?? (theme === "system" ? (light ? "light" : "dark") : theme);
+  const reducedMotion = kept
+    ? kept.motion === "off"
+    : reduce || prefs?.animations === false;
   const homeDisplay =
     (homeView.touched || (prefs?.restoreView && homeView.preference?.revision)
       ? homeView.preference?.view
@@ -225,6 +294,31 @@ function AppContent({
   useLayoutEffect(() => {
     const content = routeContent.current;
     if (!content || settingsOpen) return;
+    const target = reloadTarget.current;
+    if (target && !target.shown) {
+      // Enquanto o periférico restaurado não chega, a Home exibida é só
+      // espera: nada de foco nem de rolagem guardada.
+      if (!sameRoute(route, target.route)) return;
+      target.shown = true;
+      stopScroll.current();
+      // Fechar as Configurações restauradas devolve o foco ao botão delas.
+      const closing = settingsContext.current;
+      settingsContext.current = null;
+      const focus = closing
+        ? settingsButton.current
+        : route.kind === "device"
+          ? heading.current
+          : null;
+      if (focus && quietReturn.current) quietFocus(focus);
+      else focus?.focus({ preventScroll: true });
+      quietReturn.current = false;
+      stopScroll.current = holdScroll(content, target.scrollTop, {
+        onSettle: () => {
+          target.settled = true;
+        },
+      });
+      return;
+    }
     const quiet = quietReturn.current;
     quietReturn.current = false;
     const restore = (target: HTMLElement | null | undefined) => {
@@ -284,9 +378,19 @@ function AppContent({
     });
   }
 
-  const screen: Screen = { route, settings: settingsOpen };
+  // Antes da primeira resposta do inventário (só após uma recarga a rota
+  // selecionada é de um periférico nesse momento), a Home exibida é espera:
+  // a tela atual continua sendo a selecionada.
+  const inventoryPending = !inventory.snapshot && !inventory.error;
+  const currentRoute = inventoryPending ? selectedRoute : route;
+  // Periférico restaurado à espera do inventário: o layout dele já aparece,
+  // vazio, em vez de a Home piscar antes da tela certa.
+  const waitingRoute =
+    currentRoute.kind === "device" && inventoryPending ? currentRoute : null;
+  const screen: Screen = { route: currentRoute, settings: settingsOpen };
 
   function available({ route: target }: Screen) {
+    // Voltar e Avançar só aceitam periféricos confirmados pelo inventário.
     if (target.kind === "home") return true;
     const known = devices.find(({ id }) => id === target.id);
     return known !== undefined && allowsView(known.model, target.view);
@@ -294,6 +398,13 @@ function AppContent({
 
   /** Exibe uma tela; o histórico já foi atualizado por quem chamou. */
   function show(next: Screen) {
+    // Ir para outra rota encerra a restauração de uma recarga.
+    const target = reloadTarget.current;
+    if (target && (target.shown || !sameRoute(target.route, next.route))) {
+      reloadTarget.current = null;
+      stopScroll.current();
+    }
+    if (panelScroll) setPanelScroll(0);
     if (next.settings && !settingsOpen) {
       settingsContext.current = {
         focus:
@@ -306,7 +417,7 @@ function AppContent({
     }
     if (
       !settingsOpen &&
-      route.kind === "home" &&
+      currentRoute.kind === "home" &&
       next.route.kind === "device"
     ) {
       homeContext.current = {
@@ -320,10 +431,10 @@ function AppContent({
       navigate(
         next.route,
         next.route.kind === "device" &&
-          (route.kind !== "device" || route.id !== next.route.id),
+          (currentRoute.kind !== "device" || currentRoute.id !== next.route.id),
       );
     } else if (next.settings) {
-      setRoute(route);
+      setRoute(next.route);
     }
     if (next.settings !== settingsOpen) setSettingsOpen(next.settings);
   }
@@ -348,18 +459,21 @@ function AppContent({
   }
 
   function chooseDeviceView(view: DeviceView) {
+    // À espera do inventário, a tela restaurada fica indicada, mas só muda
+    // depois de o periférico ser confirmado; voltar à Home continua valendo.
+    if (waitingRoute) return;
     if (
-      route.kind === "device" &&
-      route.view !== view &&
-      allowsView(route.model, view)
+      currentRoute.kind === "device" &&
+      currentRoute.view !== view &&
+      allowsView(currentRoute.model, view)
     ) {
-      go({ route: { ...route, view }, settings: false });
+      go({ route: { ...currentRoute, view }, settings: false });
     }
   }
 
   function toggleSettings() {
-    if (settingsOpen) goUp({ route, settings: false });
-    else go({ route, settings: true });
+    if (settingsOpen) goUp({ route: currentRoute, settings: false });
+    else go({ route: currentRoute, settings: true });
   }
 
   function returnHome() {
@@ -394,9 +508,50 @@ function AppContent({
   }
 
   useEscapeBack(
-    settingsOpen ? escapeSettings : route.kind === "device" ? escapeHome : null,
+    settingsOpen
+      ? escapeSettings
+      : currentRoute.kind === "device"
+        ? escapeHome
+        : null,
   );
   useHistoryButtons(walk);
+  useReloadKey();
+  useReloadMemory(() => ({
+    screen: { route: selectedRoute, settings: settingsOpen },
+    history: screens.current,
+    scroll: {
+      // Uma rolagem restaurada ainda não aplicada continua sendo a guardada.
+      route:
+        reloadTarget.current && !reloadTarget.current.settled
+          ? reloadTarget.current.scrollTop
+          : settingsOpen
+            ? (settingsContext.current?.scrollTop ?? 0)
+            : (routeContent.current?.scrollTop ?? 0),
+      settings: settingsOpen
+        ? panelScroll || (settingsPanel.current?.scrollTop ?? 0)
+        : 0,
+    },
+    home: homeContext.current,
+    equalizer: {
+      mode: equalizer.snapshot().mode,
+      band: equalizer.snapshot().band,
+    },
+    appearance: {
+      theme: effectiveTheme,
+      locale,
+      motion: reducedMotion ? "off" : "on",
+    },
+  }));
+  // A recarga é um pedido explícito: o inventário é enumerado de novo, como
+  // pelo botão Atualizar da Home, sem escrita física; uma vez por documento.
+  const [reloaded] = useState(documentReloaded);
+  const reloadRefreshed = useRef(false);
+  const refreshAfterReload = useEffectEvent(() => inventory.refresh());
+  useEffect(() => {
+    if (!reloaded || reloadRefreshed.current) return;
+    reloadRefreshed.current = true;
+    refreshAfterReload();
+  }, [reloaded]);
   useEffect(() => guardSilentKeys(window), []);
 
   return (
@@ -424,11 +579,28 @@ function AppContent({
           reducedMotion={reducedMotion}
           inventorySource={inventory.snapshot?.source}
           channel={channel}
+          panelRef={settingsPanel}
+          initialScroll={panelScroll}
+          onRestored={() => setPanelScroll(0)}
           onBack={toggleSettings}
         />
       )}
       <div className="route-surface" hidden={settingsOpen}>
-        {route.kind === "home" ? (
+        {waitingRoute ? (
+          <DeviceLayout
+            model={waitingRoute.model}
+            view={waitingRoute.view}
+            onHome={returnHome}
+            onView={chooseDeviceView}
+            waiting
+          >
+            <main
+              ref={routeContent}
+              className="device-scroll"
+              aria-busy="true"
+            />
+          </DeviceLayout>
+        ) : route.kind === "home" ? (
           <main ref={routeContent} className="home-scroll">
             <Home
               snapshot={
