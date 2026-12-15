@@ -447,3 +447,40 @@ test("até as configurações responderem, a recarga mantém tema e idioma", asy
     await close();
   }
 });
+
+test("F5 recarrega o documento como o menu de contexto", async () => {
+  await open();
+  const reloads = [];
+  const location = window.location;
+  const original = location.reload;
+  location.reload = () => reloads.push(heading());
+  try {
+    await click(card());
+    const event = new window.KeyboardEvent("keydown", {
+      key: "F5",
+      bubbles: true,
+      cancelable: true,
+    });
+    await act(async () => {
+      document.activeElement.dispatchEvent(event);
+    });
+    assert.deepEqual(reloads, ["Iluminação"]);
+    assert.equal(event.defaultPrevented, true);
+
+    // Tecla presa: a repetição não recarrega de novo.
+    await act(async () => {
+      document.activeElement.dispatchEvent(
+        new window.KeyboardEvent("keydown", {
+          key: "F5",
+          repeat: true,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+    });
+    assert.equal(reloads.length, 1);
+  } finally {
+    location.reload = original;
+    await close();
+  }
+});

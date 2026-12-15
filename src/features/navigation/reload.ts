@@ -11,8 +11,8 @@ import {
 
 /**
  * Recarregar (REF-011). O item Recarregar do menu de contexto do WebKitGTK
- * recarrega o documento inteiro sem passar pelo JavaScript (o WebKitGTK e o
- * wry não têm atalho de teclado para isso). Por isso a tela é guardada no `sessionStorage` da
+ * recarrega o documento inteiro sem passar pelo JavaScript; F5 faz o mesmo
+ * por `useReloadKey` (o WebKitGTK e o wry não têm atalho de recarga). Por isso a tela é guardada no `sessionStorage` da
  * janela quando o documento sai (`pagehide`) e só volta quando o novo
  * documento é uma recarga; uma abertura nova do aplicativo continua seguindo a
  * preferência "Restaurar a última visualização". Os dados das telas são
@@ -58,7 +58,7 @@ const EQ_BAND_COUNT = 5;
 
 type NavigationTiming = Pick<Performance, "getEntriesByType">;
 
-/** O documento atual veio de uma recarga (menu de contexto). */
+/** O documento atual veio de uma recarga (menu de contexto ou F5). */
 export function isReload(timing: NavigationTiming | undefined) {
   try {
     const [entry] = timing?.getEntriesByType("navigation") ?? [];
@@ -263,4 +263,46 @@ export function holdScroll(
   for (const type of interactions) view.addEventListener(type, settle, true);
   attempt();
   return cancel;
+}
+
+type ReloadKey = Pick<
+  KeyboardEvent,
+  | "key"
+  | "repeat"
+  | "defaultPrevented"
+  | "altKey"
+  | "ctrlKey"
+  | "metaKey"
+  | "shiftKey"
+>;
+
+/**
+ * F5 recarrega como o item Recarregar do menu de contexto (pedido do usuário
+ * na validação da REF-011): o WebKitGTK e o wry não têm esse atalho. Só a
+ * tecla sozinha e o primeiro acionamento; a repetição de tecla presa não
+ * recarrega em sequência.
+ */
+export function reloadKey(event: ReloadKey) {
+  return (
+    event.key === "F5" &&
+    !event.repeat &&
+    !event.defaultPrevented &&
+    !event.altKey &&
+    !event.ctrlKey &&
+    !event.metaKey &&
+    !event.shiftKey
+  );
+}
+
+export function useReloadKey(reload = () => window.location.reload()) {
+  const run = useEffectEvent(reload);
+  useEffect(() => {
+    function listener(event: KeyboardEvent) {
+      if (!reloadKey(event)) return;
+      event.preventDefault();
+      run();
+    }
+    window.addEventListener("keydown", listener);
+    return () => window.removeEventListener("keydown", listener);
+  }, []);
 }

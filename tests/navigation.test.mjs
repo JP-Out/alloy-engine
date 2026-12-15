@@ -158,7 +158,7 @@ test("the history keeps a bounded number of screens", () => {
 });
 
 // REF-011: estado guardado para a recarga.
-const { RELOAD_KEY, holdScroll, isReload, parseReload, readReload } =
+const { RELOAD_KEY, holdScroll, isReload, parseReload, readReload, reloadKey } =
   await import("../src/features/navigation/reload.ts");
 
 const vataRoute = {
@@ -362,4 +362,29 @@ test("a rolagem restaurada espera o conteúdo e cede à interação", () => {
   holdScroll(cancelled.element, 300, { onSettle })();
   assert.equal(cancelled.listeners.size, 0);
   assert.equal(settled, 5, "o cancelamento externo não avisa");
+});
+
+test("só o F5 sozinho e não repetido recarrega", () => {
+  const key = (overrides = {}) => ({
+    key: "F5",
+    repeat: false,
+    defaultPrevented: false,
+    altKey: false,
+    ctrlKey: false,
+    metaKey: false,
+    shiftKey: false,
+    ...overrides,
+  });
+  assert.equal(reloadKey(key()), true);
+  for (const change of [
+    { key: "F4" },
+    { key: "r", ctrlKey: true },
+    { repeat: true },
+    { defaultPrevented: true },
+    { altKey: true },
+    { ctrlKey: true },
+    { metaKey: true },
+    { shiftKey: true },
+  ])
+    assert.equal(reloadKey(key(change)), false, JSON.stringify(change));
 });

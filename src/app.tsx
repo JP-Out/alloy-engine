@@ -47,6 +47,7 @@ import {
   documentReloaded,
   holdScroll,
   reloadedState,
+  useReloadKey,
   useReloadMemory,
   type ReloadState,
 } from "./features/navigation/reload";
@@ -501,6 +502,7 @@ function AppContent({
         : null,
   );
   useHistoryButtons(walk);
+  useReloadKey();
   useReloadMemory(() => ({
     screen: { route: selectedRoute, settings: settingsOpen },
     history: screens.current,
