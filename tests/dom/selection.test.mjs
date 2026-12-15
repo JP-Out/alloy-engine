@@ -39,6 +39,7 @@ let server;
 let App;
 let NoiseGateControl;
 let selector;
+let textSelector;
 let root;
 let container;
 
@@ -47,11 +48,17 @@ before(async () => {
     new URL("../../src/styles/alloy.css", import.meta.url),
     "utf8",
   );
-  const rule = css.match(
-    /\(REF-003\)[\s\S]*?\*\/\s*([^{]+)\{\s*color: var\(--alloy-accent\);\s*\}/,
-  );
-  assert.ok(rule, "a regra da REF-003 existe em alloy.css");
-  selector = rule[1].replace(/\s+/g, " ").trim();
+  // Regras precedidas de um comentário que cita a REF-003: uma para o ícone
+  // (termina em `svg`) e outra para o texto.
+  const rules = [
+    ...css.matchAll(
+      /\/\*(?:(?!\*\/)[\s\S])*?REF-003(?:(?!\*\/)[\s\S])*\*\/\s*([^{]+)\{\s*color: var\(--alloy-accent\);\s*\}/g,
+    ),
+  ].map((rule) => rule[1].replace(/\s+/g, " ").trim());
+  selector = rules.find((rule) => rule.endsWith(" svg"));
+  textSelector = rules.find((rule) => !rule.endsWith(" svg"));
+  assert.ok(selector, "a regra do ícone existe em alloy.css");
+  assert.ok(textSelector, "a regra do texto existe em alloy.css");
   server = await createAppServer();
   ({ App } = await server.ssrLoadModule("/src/app.tsx"));
   ({ NoiseGateControl } = await server.ssrLoadModule(
@@ -101,15 +108,25 @@ const blue = (buttons) =>
         button.getAttribute("aria-label") ?? button.textContent.trim(),
     );
 
-test("a regra vale sem hover e não trata o menu aberto como seleção", () => {
-  assert.doesNotMatch(selector, /:hover|data-state|aria-checked/);
+test("as regras valem sem hover; o texto azul é só da lista", () => {
+  assert.doesNotMatch(selector, /:hover|aria-checked/);
   for (const state of [
     'aria-pressed="true"',
     'aria-current="page"',
     'aria-current="location"',
     'aria-selected="true"',
+    'data-state="open"',
   ]) {
     assert.ok(selector.includes(`[${state}]`), state);
+  }
+  // O texto azul vale para a opção escolhida e o gatilho aberto, não para a
+  // navegação (barra lateral, categorias) nem para os rádios do painel.
+  assert.doesNotMatch(
+    textSelector,
+    /:hover|aria-pressed|aria-current|aria-checked/,
+  );
+  for (const state of ['aria-selected="true"', 'data-state="open"']) {
+    assert.ok(textSelector.includes(`[${state}]`), state);
   }
 });
 
@@ -126,6 +143,20 @@ test("Home, barra lateral e cabeçalho: só o item selecionado tem o ícone azul
     await click(document.querySelector(`[data-device-id="${vata.id}"]`));
     const sidebar = () => document.querySelectorAll(".device-sidebar button");
     assert.deepEqual(blue(sidebar()), ["Iluminação"]);
+
+    // Seletor de efeito: aberto, texto e seta azuis; fechado, normais.
+    const picker = document.querySelector(".vata-picker");
+    assert.deepEqual(
+      [picker.matches(textSelector), ...painted(picker)],
+      [false, false],
+    );
+    await click(picker);
+    assert.deepEqual(
+      [picker.matches(textSelector), ...painted(picker)],
+      [true, true],
+    );
+    await click(picker);
+    assert.equal(picker.matches(textSelector), false);
     await click(byLabel("Configurações do dispositivo"));
     assert.deepEqual(blue(sidebar()), ["Configurações do dispositivo"]);
     await click(byLabel("Iluminação"));
@@ -151,7 +182,7 @@ test("Home, barra lateral e cabeçalho: só o item selecionado tem o ícone azul
   }
 });
 
-test("Noise Gate: o modo ativo tem ícone e marca azuis; o gatilho aberto, não", async () => {
+test("Noise Gate: gatilho aberto e modo ativo com ícones e texto azuis", async () => {
   await mount(
     createElement(NoiseGateControl, {
       value: "night",
@@ -164,16 +195,27 @@ test("Noise Gate: o modo ativo tem ícone e marca azuis; o gatilho aberto, não"
   );
   try {
     const trigger = document.querySelector(".astro-choice");
+    assert.equal(trigger.matches(textSelector), false, "fechado, sem destaque");
+    assert.deepEqual(painted(trigger), [false, false]);
     await click(trigger);
     assert.equal(trigger.getAttribute("data-state"), "open");
-    assert.deepEqual(painted(trigger), [false, false]);
+    assert.equal(trigger.matches(textSelector), true, "aberto, texto azul");
+    assert.deepEqual(painted(trigger), [true, true], "ícone do modo e seta");
     const options = document.querySelectorAll('[role="option"]');
     assert.equal(options.length, 4);
     assert.deepEqual(blue(options), ["Noturno"]);
+    assert.deepEqual(
+      [...options].map((option) => option.matches(textSelector)),
+      [false, true, false, false],
+      "só o texto do modo ativo fica azul",
+    );
     const active = document.querySelector(
       '[role="option"][aria-selected="true"]',
     );
     assert.deepEqual(painted(active), [true, true], "ícone do modo e marca");
+    await click(trigger);
+    assert.equal(trigger.getAttribute("data-state"), "closed");
+    assert.equal(trigger.matches(textSelector), false, "fechado de novo");
   } finally {
     await unmount();
   }

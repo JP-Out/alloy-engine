@@ -102,17 +102,23 @@ html {
 }
 
 /*
- * Seleção persistente: o ícone fica na cor de destaque com ou sem o cursor
- * sobre o botão (REF-003). Aberto (data-state) não é seleção, e os rádios que
- * já colorem ícone e texto com o valor do painel (aria-checked) ficam como estão.
+ * Seleção persistente e lista aberta: o ícone fica na cor de destaque com ou
+ * sem o cursor sobre o botão (REF-003). Os rádios que já colorem ícone e texto
+ * com o valor do painel (aria-checked) ficam como estão.
  */
 .alloy-button:is(
     [aria-pressed="true"],
     [aria-current="page"],
     [aria-current="location"],
-    [aria-selected="true"]
+    [aria-selected="true"],
+    [data-state="open"]
   )
   svg {
+  color: var(--alloy-accent);
+}
+
+/* Opção escolhida numa lista e gatilho da lista aberta: texto também (REF-003). */
+.alloy-button:is([aria-selected="true"], [data-state="open"]) {
   color: var(--alloy-accent);
 }
 
