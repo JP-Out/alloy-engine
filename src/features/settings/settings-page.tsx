@@ -8,7 +8,13 @@ import {
   Settings,
   Usb,
 } from "lucide-react";
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import mark from "../../assets/alloy-03b.svg";
 import { Button } from "../../components/ui/button";
 import type {
@@ -22,6 +28,7 @@ import { useText, type Text } from "../../lib/i18n";
 import { Choice, SettingsRow, Switch } from "./controls";
 import { DataSettings } from "./data-settings";
 import { choices, settingsLabels } from "./options";
+import { holdScroll } from "../navigation/reload";
 import { activeCategory } from "./scroll";
 import type { useSettings } from "./use-settings";
 
@@ -47,6 +54,8 @@ export function SettingsPage({
   reducedMotion,
   inventorySource,
   channel,
+  panelRef,
+  initialScroll = 0,
   onBack,
 }: {
   store: Store;
@@ -54,11 +63,17 @@ export function SettingsPage({
   reducedMotion: boolean;
   inventorySource: InventorySource | undefined;
   channel: ChannelState;
+  /** Painel rolável, lido ao recarregar (REF-011). */
+  panelRef?: RefObject<HTMLDivElement | null>;
+  /** Rolagem do painel restaurada após uma recarga. */
+  initialScroll?: number;
   onBack: () => void;
 }) {
   const t = useText();
   const heading = useRef<HTMLHeadingElement>(null);
-  const panel = useRef<HTMLDivElement>(null);
+  const ownPanel = useRef<HTMLDivElement>(null);
+  const panel = panelRef ?? ownPanel;
+  const restoreTop = useRef(initialScroll);
   const cards = useRef<HTMLDivElement>(null);
   const titles = useRef<(HTMLHeadingElement | null)[]>([]);
   const destination = useRef<{ top: number } | null>(null);
@@ -100,11 +115,14 @@ export function SettingsPage({
     observer.observe(scroller);
     if (cards.current) observer.observe(cards.current);
     scroller.addEventListener("scroll", measure, { passive: true });
+    // A seção ativa acompanha a rolagem restaurada pelo evento de rolagem.
+    const stopRestore = holdScroll(scroller, restoreTop.current);
     return () => {
+      stopRestore();
       scroller.removeEventListener("scroll", measure);
       observer.disconnect();
     };
-  }, [ready]);
+  }, [ready, panel]);
 
   function navigate(index: number, keyboard: boolean) {
     const target = titles.current[index];

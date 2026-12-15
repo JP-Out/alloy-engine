@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -42,6 +43,12 @@ import {
   type ScreenHistory,
 } from "./features/navigation/history";
 import { useHistoryButtons } from "./features/navigation/history-buttons";
+import {
+  documentReloaded,
+  holdScroll,
+  reloadedState,
+  useReloadMemory,
+} from "./features/navigation/reload";
 import { guardSilentKeys, quietFocus } from "./lib/quiet-focus";
 import { DeviceName } from "./features/settings/device-name";
 import { isDemoInventory } from "./features/vata/model";
@@ -103,26 +110,63 @@ function AppContent({
 }) {
   const t = useText();
   const channel = useReleaseChannel();
+  // Recarregar (REF-011): a tela deixada pelo documento anterior.
+  const [restored] = useState(reloadedState);
   const [equalizer] = useState(
-    () => new EqualizerLibrary({ list: listEqPresets, edit: editEqPreset }),
+    () =>
+      new EqualizerLibrary(
+        { list: listEqPresets, edit: editEqPreset },
+        restored?.equalizer,
+      ),
   );
-  const [routeOverride, setRoute] = useState<Route | null>(null);
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [routeOverride, setRoute] = useState<Route | null>(
+    restored?.screen.route ?? null,
+  );
+  const [settingsOpen, setSettingsOpen] = useState(
+    restored?.screen.settings ?? false,
+  );
+  // Rolagem do painel das Configurações, só para a primeira abertura restaurada.
+  const [panelScroll, setPanelScroll] = useState(
+    restored?.screen.settings ? restored.scroll.settings : 0,
+  );
   const [routeError, setRouteError] = useState<Text | null>(null);
   const [recentConnections, setRecentConnections] = useState<DeviceId[]>([]);
   const history = useRef(Promise.resolve());
   const routeContent = useRef<HTMLElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const settingsButton = useRef<HTMLButtonElement>(null);
+  const settingsPanel = useRef<HTMLDivElement>(null);
   const settingsContext = useRef<{
     focus: HTMLElement | null;
     scrollTop: number;
-  } | null>(null);
-  const homeContext = useRef<{ id: DeviceId; scrollTop: number } | null>(null);
+  } | null>(
+    restored?.screen.settings
+      ? { focus: null, scrollTop: restored.scroll.route }
+      : null,
+  );
+  const homeContext = useRef<{ id: DeviceId; scrollTop: number } | null>(
+    restored?.home ?? null,
+  );
+  // Rota restaurada e sua rolagem; vale até a próxima navegação, porque o
+  // periférico pode chegar depois da Home de recuperação.
+  const reloadTarget = useRef<{
+    route: Route;
+    scrollTop: number;
+    shown: boolean;
+  } | null>(
+    restored && !restored.screen.settings
+      ? {
+          route: restored.screen.route,
+          scrollTop: restored.scroll.route,
+          shown: false,
+        }
+      : null,
+  );
+  const stopScroll = useRef<() => void>(() => {});
   // O último retorno veio de Esc ou do mouse: o foco volta sem o contorno.
   const quietReturn = useRef(false);
   // Histórico de telas (REF-010); começa na primeira navegação.
-  const screens = useRef<ScreenHistory | null>(null);
+  const screens = useRef<ScreenHistory | null>(restored?.history ?? null);
   const inventory = useHomeInventory();
   const homeView = useHomeViewPreference();
   const prefs = store.snapshot?.settings;
@@ -225,6 +269,18 @@ function AppContent({
   useLayoutEffect(() => {
     const content = routeContent.current;
     if (!content || settingsOpen) return;
+    const target = reloadTarget.current;
+    if (target) {
+      // Enquanto o periférico restaurado não chega, a Home exibida é só
+      // recuperação: nada de foco nem de rolagem guardada.
+      if (!sameRoute(route, target.route)) return;
+      target.shown = true;
+      stopScroll.current();
+      if (route.kind === "device")
+        heading.current?.focus({ preventScroll: true });
+      stopScroll.current = holdScroll(content, target.scrollTop);
+      return;
+    }
     const quiet = quietReturn.current;
     quietReturn.current = false;
     const restore = (target: HTMLElement | null | undefined) => {
@@ -294,6 +350,10 @@ function AppContent({
 
   /** Exibe uma tela; o histórico já foi atualizado por quem chamou. */
   function show(next: Screen) {
+    // Uma navegação encerra a restauração de uma recarga ainda pendente.
+    reloadTarget.current = null;
+    stopScroll.current();
+    if (panelScroll) setPanelScroll(0);
     if (next.settings && !settingsOpen) {
       settingsContext.current = {
         focus:
@@ -397,6 +457,33 @@ function AppContent({
     settingsOpen ? escapeSettings : route.kind === "device" ? escapeHome : null,
   );
   useHistoryButtons(walk);
+  useReloadMemory(() => ({
+    screen: { route: selectedRoute, settings: settingsOpen },
+    history: screens.current,
+    scroll: {
+      route: settingsOpen
+        ? (settingsContext.current?.scrollTop ?? 0)
+        : reloadTarget.current && !reloadTarget.current.shown
+          ? reloadTarget.current.scrollTop
+          : (routeContent.current?.scrollTop ?? 0),
+      settings: settingsOpen ? (settingsPanel.current?.scrollTop ?? 0) : 0,
+    },
+    home: homeContext.current,
+    equalizer: {
+      mode: equalizer.snapshot().mode,
+      band: equalizer.snapshot().band,
+    },
+  }));
+  // A recarga é um pedido explícito: o inventário é enumerado de novo, como
+  // pelo botão Atualizar da Home, sem escrita física; uma vez por documento.
+  const [reloaded] = useState(documentReloaded);
+  const reloadRefreshed = useRef(false);
+  const refreshAfterReload = useEffectEvent(() => inventory.refresh());
+  useEffect(() => {
+    if (!reloaded || reloadRefreshed.current) return;
+    reloadRefreshed.current = true;
+    refreshAfterReload();
+  }, [reloaded]);
   useEffect(() => guardSilentKeys(window), []);
 
   return (
@@ -424,6 +511,8 @@ function AppContent({
           reducedMotion={reducedMotion}
           inventorySource={inventory.snapshot?.source}
           channel={channel}
+          panelRef={settingsPanel}
+          initialScroll={panelScroll}
           onBack={toggleSettings}
         />
       )}

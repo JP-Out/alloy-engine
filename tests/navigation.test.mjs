@@ -154,3 +154,154 @@ test("the history keeps a bounded number of screens", () => {
   assert.equal(history.entries.length, HISTORY_LIMIT);
   assert.equal(history.index, HISTORY_LIMIT - 1);
 });
+
+// REF-011: estado guardado para a recarga.
+const { RELOAD_KEY, holdScroll, isReload, parseReload, readReload } =
+  await import("../src/features/navigation/reload.ts");
+
+const vataRoute = {
+  kind: "device",
+  id: "vata-1",
+  model: "redragon_vata_pro_abnt2",
+  displayName: "Redragon VATA PRO",
+  view: "settings",
+};
+const saved = {
+  screen: { route: vataRoute, settings: true },
+  history: {
+    entries: [
+      { route: { kind: "home" }, settings: false },
+      { route: vataRoute, settings: false },
+      { route: vataRoute, settings: true },
+    ],
+    index: 2,
+  },
+  scroll: { route: 120, settings: 340 },
+  home: { id: "vata-1", scrollTop: 80 },
+  equalizer: { mode: "advanced", band: 3 },
+};
+const timing = (type) => ({
+  getEntriesByType: (kind) => (kind === "navigation" ? [{ type }] : []),
+});
+const storage = (value) => ({
+  getItem: (key) => (key === RELOAD_KEY ? value : null),
+});
+
+test("a recarga restaura só o estado guardado e válido", () => {
+  const text = JSON.stringify(saved);
+  assert.deepEqual(readReload(storage(text), timing("reload")), saved);
+  assert.equal(readReload(storage(text), timing("navigate")), null);
+  assert.equal(readReload(storage(null), timing("reload")), null);
+  assert.equal(isReload(undefined), false);
+  assert.equal(
+    isReload({
+      getEntriesByType() {
+        throw new Error("indisponível");
+      },
+    }),
+    false,
+  );
+  const failing = {
+    getItem() {
+      throw new Error("bloqueado");
+    },
+  };
+  assert.equal(readReload(failing, timing("reload")), null);
+});
+
+test("um estado inválido descarta a restauração inteira", () => {
+  const variants = [
+    "{",
+    "null",
+    {
+      ...saved,
+      screen: { route: { ...vataRoute, view: "equalizer" }, settings: false },
+    },
+    {
+      ...saved,
+      screen: { route: { ...vataRoute, model: "unknown" }, settings: false },
+    },
+    { ...saved, screen: { route: vataRoute } },
+    { ...saved, history: { entries: [], index: 0 } },
+    { ...saved, history: { ...saved.history, index: 3 } },
+    {
+      ...saved,
+      history: { entries: [{ route: {}, settings: false }], index: 0 },
+    },
+    {
+      ...saved,
+      history: {
+        entries: Array.from({ length: HISTORY_LIMIT + 1 }, () => saved.screen),
+        index: 0,
+      },
+    },
+  ];
+  for (const value of variants) {
+    const text = typeof value === "string" ? value : JSON.stringify(value);
+    assert.equal(parseReload(text), null, text.slice(0, 80));
+  }
+  // Partes acessórias inválidas são só ignoradas.
+  const partial = parseReload(
+    JSON.stringify({
+      ...saved,
+      history: null,
+      scroll: { route: -5, settings: "x" },
+      home: { id: 3 },
+      equalizer: { mode: "advanced", band: 5 },
+    }),
+  );
+  assert.deepEqual(partial, {
+    screen: saved.screen,
+    history: null,
+    scroll: { route: 0, settings: 0 },
+    home: null,
+    equalizer: null,
+  });
+});
+
+function scroller(height) {
+  const listeners = new Map();
+  const frames = [];
+  const view = {
+    requestAnimationFrame: (callback) => frames.push(callback),
+    cancelAnimationFrame: () => frames.splice(0),
+    addEventListener: (type, listener) => listeners.set(type, listener),
+    removeEventListener: (type) => listeners.delete(type),
+  };
+  const element = {
+    isConnected: true,
+    scrollHeight: height,
+    clientHeight: 100,
+    scrollTop: 0,
+    ownerDocument: { defaultView: view },
+  };
+  const frame = () => frames.splice(0).forEach((callback) => callback());
+  return { element, frame, listeners };
+}
+
+test("a rolagem restaurada espera o conteúdo e cede à interação", () => {
+  const ready = scroller(1000);
+  holdScroll(ready.element, 300);
+  assert.equal(ready.element.scrollTop, 300, "conteúdo pronto: imediato");
+  assert.equal(ready.listeners.size, 0);
+
+  const late = scroller(100);
+  holdScroll(late.element, 300);
+  assert.equal(late.element.scrollTop, 0);
+  late.element.scrollHeight = 1000;
+  late.frame();
+  assert.equal(late.element.scrollTop, 300, "aplicada quando o conteúdo chega");
+
+  const touched = scroller(100);
+  holdScroll(touched.element, 300);
+  touched.listeners.get("wheel")();
+  touched.element.scrollHeight = 1000;
+  touched.frame();
+  assert.equal(touched.element.scrollTop, 0, "o usuário rolou antes");
+
+  const expired = scroller(100);
+  holdScroll(expired.element, 300, 0);
+  expired.element.scrollHeight = 1000;
+  expired.frame();
+  assert.equal(expired.element.scrollTop, 0, "prazo esgotado");
+});

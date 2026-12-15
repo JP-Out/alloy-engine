@@ -147,8 +147,13 @@ export class EqualizerLibrary {
     edit: (request: EqPresetEdit) => Promise<EqPreset>;
   };
 
-  constructor(api: EqualizerLibrary["api"]) {
+  constructor(
+    api: EqualizerLibrary["api"],
+    view?: Pick<Snapshot, "mode" | "band"> | null,
+  ) {
     this.api = api;
+    // Recarregar (REF-011) mantém o modo e a banda em edição.
+    if (view) this.state = { ...this.state, ...view };
   }
 
   snapshot = () => this.state;
