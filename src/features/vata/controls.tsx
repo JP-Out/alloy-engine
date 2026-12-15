@@ -64,11 +64,19 @@ export function SteppedSlider({
   const t = useText();
   const id = useId();
   const [drag, setDrag] = useState<number | null>(null);
+  // Esc descarta o rascunho; o restante do mesmo gesto não o recria.
+  const cancelled = useRef(false);
   const shown = drag ?? value;
-  const commit = () => {
+  const confirm = () => {
     if (drag === null) return;
     setDrag(null);
     if (drag !== value) onCommit?.(drag);
+  };
+  // Fim do gesto: confirma o rascunho, salvo se o Esc o descartou.
+  const commit = (event?: { type: string; key?: unknown }) => {
+    if (event?.key === "Escape") return;
+    if (cancelled.current) cancelled.current = false;
+    else confirm();
   };
   return (
     <div className="astro-slider vata-slider">
@@ -99,12 +107,29 @@ export function SteppedSlider({
           aria-valuetext={`${shown} / ${max}`}
           onChange={(event) => {
             const next = event.currentTarget.valueAsNumber;
-            if (onCommit) setDrag(snapLevel(next, shown, allowed ?? []));
-            else onChange?.(next);
+            if (!onCommit) onChange?.(next);
+            else if (!cancelled.current)
+              setDrag(snapLevel(next, shown, allowed ?? []));
+          }}
+          onPointerDown={() => {
+            cancelled.current = false;
+          }}
+          onKeyDown={(event) => {
+            if (event.key !== "Escape") {
+              if (!event.repeat) cancelled.current = false;
+              return;
+            }
+            if (drag === null) return;
+            event.preventDefault();
+            cancelled.current = true;
+            setDrag(null);
           }}
           onPointerUp={commit}
           onKeyUp={commit}
-          onBlur={commit}
+          onBlur={() => {
+            cancelled.current = false;
+            confirm();
+          }}
         />
       </div>
       <div className="astro-scale" aria-hidden>
