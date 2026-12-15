@@ -314,7 +314,9 @@ function AppContent({
         scrollTop: routeContent.current?.scrollTop ?? 0,
       };
     }
-    if (!sameRoute(route, next.route)) {
+    // A rota selecionada pode divergir da exibida quando o periférico saiu do
+    // inventário e a Home ficou como recuperação; o destino vale para as duas.
+    if (!sameRoute(selectedRoute, next.route)) {
       navigate(
         next.route,
         next.route.kind === "device" &&

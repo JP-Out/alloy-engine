@@ -21,11 +21,17 @@ import {
 } from "./support.mjs";
 
 const calls = [];
+let changes = null;
+let published = 0;
 const responses = {
   get_settings: () => settings,
   list_inventory: () => inventory,
   refresh_inventory: () => inventory,
-  watch_inventory: () => inventory,
+  watch_inventory: (args) => {
+    changes = args.changes;
+    published = 0;
+    return inventory;
+  },
   get_home_view_preference: () => ({ view: "grid", revision: 0 }),
   save_session_route: () => [],
   watch_vata: () => vataState,
@@ -270,6 +276,36 @@ test("as Configurações globais entram no histórico", async () => {
     await mouse("back");
     await mouse("back");
     assert.equal(onDevice(), false, "a Home de origem");
+  } finally {
+    await unmount();
+  }
+});
+
+/** Nova revisão do inventário, como o canal do backend a publica. */
+async function publish(devices, revision) {
+  await act(async () => {
+    window.__TAURI_INTERNALS__.runCallback(changes.id, {
+      index: published,
+      message: { ...inventory, revision, devices },
+    });
+    published += 1;
+  });
+  await settle();
+}
+
+test("um periférico que sai e volta não reabre sozinho depois de Voltar", async () => {
+  await mount();
+  try {
+    await openDevice();
+    await click(byLabel("Configurações"));
+    await publish([], 2);
+    await mouse("back");
+    assert.equal(onSettings(), false);
+    assert.equal(onDevice(), false, "a Home");
+    await publish([vata], 3);
+    assert.equal(onDevice(), false, "a Home continua até o usuário agir");
+    await mouse("forward");
+    assert.equal(heading(), "Iluminação", "Avançar reabre o periférico");
   } finally {
     await unmount();
   }
