@@ -313,28 +313,59 @@ test("com a lista de efeitos aberta, o primeiro Esc a fecha e mantém a rota", a
   }
 });
 
-test("com um ajuste em curso, o primeiro Esc o descarta e mantém a rota", async () => {
+const setValue = Object.getOwnPropertyDescriptor(
+  window.HTMLInputElement.prototype,
+  "value",
+).set;
+
+/** Move o controle como o navegador faz durante um arraste ou uma tecla. */
+async function slide(slider, value) {
+  await act(async () => {
+    setValue.call(slider, String(value));
+    slider.dispatchEvent(new window.Event("input", { bubbles: true }));
+    slider.dispatchEvent(new window.Event("change", { bubbles: true }));
+  });
+}
+
+async function pointer(slider, type) {
+  await act(async () => {
+    slider.dispatchEvent(new window.PointerEvent(type, { bubbles: true }));
+    if (type === "pointerdown") slider.focus();
+  });
+}
+
+async function key(slider, type, name, repeat = false) {
+  const event = new window.KeyboardEvent(type, {
+    key: name,
+    repeat,
+    bubbles: true,
+    cancelable: true,
+  });
+  await act(async () => {
+    slider.dispatchEvent(event);
+  });
+  return event;
+}
+
+const applied = () =>
+  calls
+    .filter(({ command }) => command === "apply_vata")
+    .map(({ args }) => args.intent);
+
+async function brightness() {
+  await openDevice();
+  const slider = document.querySelector("input[type=range]:not(:disabled)");
+  assert.equal(slider !== null, true, "o brilho liberado é editável");
+  return slider;
+}
+
+test("com um arraste em curso, o primeiro Esc o descarta e mantém a rota", async () => {
   await mount();
   try {
-    await openDevice();
-    const slider = document.querySelector("input[type=range]:not(:disabled)");
-    assert.equal(slider !== null, true, "o brilho liberado é editável");
+    const slider = await brightness();
     const initial = slider.value;
-    await act(async () => {
-      slider.dispatchEvent(
-        new window.PointerEvent("pointerdown", { bubbles: true }),
-      );
-      slider.focus();
-    });
-    const setter = Object.getOwnPropertyDescriptor(
-      window.HTMLInputElement.prototype,
-      "value",
-    ).set;
-    await act(async () => {
-      setter.call(slider, "5");
-      slider.dispatchEvent(new window.Event("input", { bubbles: true }));
-      slider.dispatchEvent(new window.Event("change", { bubbles: true }));
-    });
+    await pointer(slider, "pointerdown");
+    await slide(slider, 5);
     assert.equal(slider.value, "5", "rascunho em curso");
 
     const first = await press("Escape", slider);
@@ -342,29 +373,23 @@ test("com um ajuste em curso, o primeiro Esc o descarta e mantém a rota", async
     assert.equal(heading(), "Iluminação", "a rota é mantida");
     assert.equal(slider.value, initial, "o rascunho foi descartado");
 
-    // O restante do mesmo gesto (mover e soltar) não recria nem confirma o
-    // ajuste descartado.
-    await act(async () => {
-      setter.call(slider, "4");
-      slider.dispatchEvent(new window.Event("input", { bubbles: true }));
-      slider.dispatchEvent(new window.Event("change", { bubbles: true }));
-    });
-    assert.equal(
-      slider.value,
-      initial,
-      "o gesto cancelado não recria o rascunho",
-    );
-    await act(async () => {
-      slider.dispatchEvent(
-        new window.PointerEvent("pointerup", { bubbles: true }),
-      );
-    });
+    // Teclas alheias ao controle não encerram o arraste cancelado; o restante
+    // dele (mover e soltar) não recria nem confirma o rascunho.
+    await key(slider, "keyup", "Shift");
+    await key(slider, "keydown", "Shift");
+    await key(slider, "keyup", "Shift");
+    await slide(slider, 4);
+    assert.equal(slider.value, initial, "o arraste cancelado não volta");
+    await pointer(slider, "pointerup");
     await settle();
-    assert.equal(
-      calls.some(({ command }) => command === "apply_vata"),
-      false,
-      "nada foi enviado ao dispositivo",
-    );
+    assert.deepEqual(applied(), [], "nada foi enviado ao dispositivo");
+
+    // Um arraste novo volta a confirmar normalmente.
+    await pointer(slider, "pointerdown");
+    await slide(slider, 5);
+    await pointer(slider, "pointerup");
+    await settle();
+    assert.deepEqual(applied(), [{ kind: "brightness", value: 5 }]);
 
     await press("Escape", slider);
     assert.equal(onDevice(), false);
@@ -372,3 +397,99 @@ test("com um ajuste em curso, o primeiro Esc o descarta e mantém a rota", async
     await unmount();
   }
 });
+
+test("com uma tecla de ajuste mantida, o primeiro Esc descarta o rascunho", async () => {
+  await mount();
+  try {
+    const slider = await brightness();
+    const initial = slider.value;
+    await act(async () => slider.focus());
+    await key(slider, "keydown", "ArrowRight");
+    await slide(slider, 4);
+    assert.equal(slider.value, "4", "rascunho em curso");
+
+    const first = await press("Escape", slider);
+    assert.equal(first.defaultPrevented, true);
+    assert.equal(slider.value, initial);
+
+    // Soltar Shift não encerra o gesto; as repetições da tecla mantida e a
+    // soltura dela não recriam nem confirmam o rascunho.
+    await key(slider, "keyup", "Shift");
+    await key(slider, "keydown", "ArrowRight", true);
+    await slide(slider, 5);
+    assert.equal(slider.value, initial);
+    await key(slider, "keyup", "ArrowRight");
+    await settle();
+    assert.deepEqual(applied(), []);
+
+    // Uma nova tecla de ajuste inicia outro gesto, que confirma ao soltar.
+    await key(slider, "keydown", "ArrowRight");
+    await slide(slider, 4);
+    await key(slider, "keyup", "ArrowRight");
+    await settle();
+    assert.deepEqual(applied(), [{ kind: "brightness", value: 4 }]);
+    assert.equal(heading(), "Iluminação");
+  } finally {
+    await unmount();
+  }
+});
+
+for (const continuous of [false, true]) {
+  test(`slider do ASTRO${continuous ? " contínuo" : ""}: o arraste descartado por Esc não grava`, async () => {
+    const { SliderControl } = await server.ssrLoadModule(
+      "/src/features/astro/controls.tsx",
+    );
+    const commits = [];
+    let cancels = 0;
+    container = document.createElement("div");
+    document.body.append(container);
+    root = createRoot(container);
+    await act(async () =>
+      root.render(
+        createElement(SliderControl, {
+          label: "Volume",
+          value: 50,
+          allowed: true,
+          availability: "available",
+          continuous,
+          interactionRevision: 0,
+          onCommit: async (value) => {
+            commits.push(value);
+            return true;
+          },
+          onCancel: () => {
+            cancels += 1;
+          },
+        }),
+      ),
+    );
+    try {
+      const slider = container.querySelector("input[type=range]");
+      await pointer(slider, "pointerdown");
+      await slide(slider, 60);
+      const before = commits.length;
+      const first = await key(slider, "keydown", "Escape");
+      assert.equal(first.defaultPrevented, true, "o controle consome o Esc");
+      assert.equal(cancels, 1);
+
+      // O mesmo arraste continua: nada é gravado até soltar o ponteiro.
+      await slide(slider, 70);
+      await key(slider, "keyup", "Shift");
+      await slide(slider, 75);
+      await pointer(slider, "pointerup");
+      await settle();
+      assert.deepEqual(commits.slice(before), []);
+      assert.equal(slider.value, "50", "volta ao valor confirmado");
+
+      // Um arraste novo grava normalmente.
+      await pointer(slider, "pointerdown");
+      await slide(slider, 80);
+      await pointer(slider, "pointerup");
+      await settle();
+      assert.deepEqual(commits.slice(before), [80]);
+    } finally {
+      await act(async () => root.unmount());
+      container.remove();
+    }
+  });
+}

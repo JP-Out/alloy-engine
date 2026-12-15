@@ -83,6 +83,27 @@ test("gestures stay local, saves serialize by revision and use the last complete
   assert.equal(library.cancelGesture(preset.id), false);
 });
 
+test("cancelGesture reports a discard only when the draft values differ", async () => {
+  const library = new EqualizerLibrary({
+    list: async () => [preset],
+    edit: () => new Promise(() => {}),
+  });
+  await library.load();
+  assert.equal(library.cancelGesture(preset.id), false);
+  // Move a band and bring it back before finishing: same values, new arrays.
+  library.previewBand(preset.id, 0, { gainDb: 3 });
+  library.previewBand(preset.id, 0, { gainDb: 0 });
+  library.finish(preset.id);
+  assert.notEqual(
+    library.get(preset.id).draft,
+    library.get(preset.id).completed,
+  );
+  assert.equal(library.cancelGesture(preset.id), false);
+  library.previewBand(preset.id, 0, { gainDb: 2 });
+  assert.equal(library.cancelGesture(preset.id), true);
+  assert.equal(library.get(preset.id).draft[0].gainDb, 0);
+});
+
 test("failed revisions preserve the draft and retry requires the latest confirmed version", async () => {
   let latest = preset;
   const writes = [];

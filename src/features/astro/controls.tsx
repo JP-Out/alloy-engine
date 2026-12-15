@@ -30,6 +30,7 @@ import {
 } from "../../lib/contracts";
 import { LocaleContext, useText, type Text } from "../../lib/i18n";
 import { escapeReturns } from "../navigation/escape";
+import { onPointerRelease, rangeKeys } from "../../lib/range-gesture";
 
 const reason: Partial<Record<Availability, Text>> = {
   disconnected: "Dispositivo indisponível.",
@@ -151,17 +152,6 @@ type SliderProps = {
   onCancel: () => void;
 };
 
-const rangeKeys = new Set([
-  "ArrowLeft",
-  "ArrowRight",
-  "ArrowUp",
-  "ArrowDown",
-  "Home",
-  "End",
-  "PageUp",
-  "PageDown",
-]);
-
 export function SliderControl({
   label,
   help,
@@ -182,6 +172,9 @@ export function SliderControl({
     revision: number;
   } | null>(null);
   const gesture = useRef(false);
+  // Arraste em curso e arraste descartado por Esc: o restante dele é ignorado.
+  const dragging = useRef(false);
+  const droppedDrag = useRef(false);
   const heldKey = useRef<string | null>(null);
   const draftValue = useRef<number | null>(null);
   const serial = useRef(0);
@@ -283,8 +276,16 @@ export function SliderControl({
           disabled={!allowed}
           onPointerDown={() => {
             gesture.current = true;
+            dragging.current = true;
+            droppedDrag.current = false;
+            onPointerRelease(() => {
+              dragging.current = false;
+              droppedDrag.current = false;
+            });
           }}
-          onPointerUp={finish}
+          onPointerUp={() => {
+            if (!droppedDrag.current) finish();
+          }}
           onPointerCancel={cancel}
           onBlur={blur}
           onKeyDown={(event) => {
@@ -295,6 +296,7 @@ export function SliderControl({
                 pending.current !== null
               )
                 event.preventDefault();
+              if (dragging.current) droppedDrag.current = true;
               cancel();
             } else if (rangeKeys.has(event.key)) {
               if (event.repeat && heldKey.current !== event.key) {
@@ -311,6 +313,7 @@ export function SliderControl({
             finish();
           }}
           onChange={(event) => {
+            if (droppedDrag.current) return;
             const next = event.currentTarget.valueAsNumber;
             draftValue.current = next;
             setDraft({ value: next, revision: interactionRevision });
