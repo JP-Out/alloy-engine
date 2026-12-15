@@ -23,6 +23,12 @@ interface DeviceLayoutProps {
   view: DeviceView;
   onHome: () => void;
   onView: (view: DeviceView) => void;
+  /**
+   * Telas temporariamente indisponíveis (periférico restaurado por uma
+   * recarga à espera do inventário): a tela atual segue indicada e Voltar à
+   * Home continua ativo, como nos demais controles ocupados (`aria-disabled`).
+   */
+  waiting?: boolean;
   children: ReactNode;
 }
 
@@ -31,6 +37,7 @@ export function DeviceLayout({
   view,
   onHome,
   onView,
+  waiting = false,
   children,
 }: DeviceLayoutProps) {
   const t = useText();
@@ -60,6 +67,7 @@ export function DeviceLayout({
           aria-label={t(deviceViewLabels[primary])}
           title={t(deviceViewLabels[primary])}
           aria-current={view === primary ? "page" : undefined}
+          aria-disabled={waiting || undefined}
           onClick={() => onView(primary)}
         >
           <PrimaryIcon size={18} aria-hidden />
@@ -70,6 +78,7 @@ export function DeviceLayout({
             size="icon"
             className="size-11"
             aria-current={view === "equalizer" ? "page" : undefined}
+            aria-disabled={waiting || undefined}
             aria-label={t("Equalizador")}
             title={t("Equalizador")}
             onClick={() => onView("equalizer")}
@@ -84,6 +93,7 @@ export function DeviceLayout({
           aria-label={t(deviceViewLabels.settings)}
           title={t(deviceViewLabels.settings)}
           aria-current={view === "settings" ? "page" : undefined}
+          aria-disabled={waiting || undefined}
           onClick={() => onView("settings")}
         >
           <Wrench size={18} aria-hidden />

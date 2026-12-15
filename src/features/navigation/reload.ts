@@ -200,6 +200,32 @@ function sessionStore() {
   }
 }
 
+/**
+ * Aparência deixada pelo documento anterior, lida à parte da tela e pelo
+ * mesmo critério de `public/boot.js`: vale se o conjunto for válido, mesmo
+ * que a tela guardada seja descartada, para o App não contrariar o primeiro
+ * quadro pintado pelo script.
+ */
+export function readAppearance(
+  storage: Pick<Storage, "getItem"> | undefined,
+  timing: NavigationTiming | undefined,
+): Appearance | null {
+  if (!isReload(timing)) return null;
+  try {
+    const value: unknown = JSON.parse(storage?.getItem(RELOAD_KEY) ?? "null");
+    return record(value) ? parseAppearance(value.appearance) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function reloadedAppearance() {
+  return readAppearance(
+    sessionStore(),
+    typeof performance === "undefined" ? undefined : performance,
+  );
+}
+
 /** O documento atual da janela veio de uma recarga. */
 export function documentReloaded() {
   return isReload(typeof performance === "undefined" ? undefined : performance);

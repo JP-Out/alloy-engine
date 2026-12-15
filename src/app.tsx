@@ -46,9 +46,11 @@ import { useHistoryButtons } from "./features/navigation/history-buttons";
 import {
   documentReloaded,
   holdScroll,
+  reloadedAppearance,
   reloadedState,
   useReloadKey,
   useReloadMemory,
+  type Appearance,
   type ReloadState,
 } from "./features/navigation/reload";
 import { guardSilentKeys, quietFocus } from "./lib/quiet-focus";
@@ -93,18 +95,24 @@ export function App() {
   const store = useSettings();
   // Recarregar (REF-011): a tela deixada pelo documento anterior.
   const [restored] = useState(reloadedState);
+  const [appearance] = useState(reloadedAppearance);
   const language = useSyncExternalStore(
     subscribeLanguage,
     () => navigator.language,
   );
   // Até as configurações responderem, uma recarga mantém o idioma exibido.
   const locale =
-    !store.snapshot && restored?.appearance
-      ? restored.appearance.locale
+    !store.snapshot && appearance
+      ? appearance.locale
       : resolveLocale(store.snapshot?.settings.language, language);
   return (
     <LocaleContext.Provider value={locale}>
-      <AppContent store={store} locale={locale} restored={restored} />
+      <AppContent
+        store={store}
+        locale={locale}
+        restored={restored}
+        appearance={appearance}
+      />
     </LocaleContext.Provider>
   );
 }
@@ -113,10 +121,12 @@ function AppContent({
   store,
   locale,
   restored,
+  appearance,
 }: {
   store: ReturnType<typeof useSettings>;
   locale: "pt-BR" | "en";
   restored: ReloadState | null;
+  appearance: Appearance | null;
 }) {
   const t = useText();
   const channel = useReleaseChannel();
@@ -263,7 +273,7 @@ function AppContent({
   const reduce = useSystemPreference("(prefers-reduced-motion: reduce)");
   const theme = prefs?.theme ?? "system";
   // Até as configurações responderem, uma recarga mantém a aparência exibida.
-  const kept = prefs ? null : restored?.appearance;
+  const kept = prefs ? null : appearance;
   const effectiveTheme =
     kept?.theme ?? (theme === "system" ? (light ? "light" : "dark") : theme);
   const reducedMotion = kept
@@ -582,6 +592,7 @@ function AppContent({
             view={waitingRoute.view}
             onHome={returnHome}
             onView={chooseDeviceView}
+            waiting
           >
             <main
               ref={routeContent}

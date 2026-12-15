@@ -158,8 +158,15 @@ test("the history keeps a bounded number of screens", () => {
 });
 
 // REF-011: estado guardado para a recarga.
-const { RELOAD_KEY, holdScroll, isReload, parseReload, readReload, reloadKey } =
-  await import("../src/features/navigation/reload.ts");
+const {
+  RELOAD_KEY,
+  holdScroll,
+  isReload,
+  parseReload,
+  readAppearance,
+  readReload,
+  reloadKey,
+} = await import("../src/features/navigation/reload.ts");
 
 const vataRoute = {
   kind: "device",
@@ -391,4 +398,36 @@ test("só o F5 sozinho e não repetido recarrega", () => {
     { shiftKey: true },
   ])
     assert.equal(reloadKey(key(change)), false, JSON.stringify(change));
+});
+
+test("o script de inicialização e o App aceitam a mesma aparência", () => {
+  const look = { theme: "light", locale: "en", motion: "off" };
+  const cases = [
+    ["reload", saved],
+    // Tela inválida: o estado é descartado, mas a aparência continua valendo.
+    ["reload", { ...saved, screen: { route: { kind: "x" }, settings: false } }],
+    ["reload", { ...saved, history: { entries: [], index: 0 } }],
+    ["reload", { appearance: look }],
+    ["reload", { appearance: { ...look, locale: "fr" } }],
+    ["reload", { appearance: null }],
+    ["navigate", saved],
+  ];
+  for (const [type, value] of cases) {
+    const text = JSON.stringify(value);
+    const accepted = readAppearance(storage(text), timing(type));
+    const painted = boot(type, text);
+    const expected = accepted
+      ? {
+          theme: accepted.theme,
+          motion: accepted.motion,
+          lang: accepted.locale,
+        }
+      : { theme: "dark", motion: undefined, lang: "pt-BR" };
+    assert.deepEqual(painted, expected, text.slice(0, 80));
+  }
+  assert.equal(
+    readReload(storage(JSON.stringify(cases[1][1])), timing("reload")),
+    null,
+    "a tela inválida continua descartada",
+  );
 });

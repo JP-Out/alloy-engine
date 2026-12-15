@@ -406,6 +406,11 @@ test("à espera do inventário, o periférico restaurado não passa pela Home", 
       "a tela interna já está marcada",
     );
 
+    const disabled = (label) => byLabel(label)?.getAttribute("aria-disabled");
+    assert.equal(disabled("Iluminação"), "true", "indisponível na espera");
+    assert.equal(disabled("Configurações do dispositivo"), "true");
+    assert.equal(disabled("Voltar à Home"), null, "a Home continua ativa");
+
     // A troca de tela espera a confirmação do periférico: nada é gravado.
     await click(byLabel("Iluminação"));
     assert.equal(
@@ -418,6 +423,7 @@ test("à espera do inventário, o periférico restaurado não passa pela Home", 
     await settle();
     assert.equal(heading(), inner);
     assert.equal(document.activeElement?.tagName, "H1");
+    assert.equal(disabled("Iluminação"), null, "confirmado: disponível");
   } finally {
     await close();
   }
@@ -517,6 +523,29 @@ test("à espera do inventário, Voltar à Home continua valendo", async () => {
     await act(async () => late.resolve(current()));
     await settle();
     assert.equal(onDevice(), false, "o periférico não reabre sozinho");
+  } finally {
+    await close();
+  }
+});
+
+test("com a tela guardada inválida, a aparência ainda vale até as configurações", async () => {
+  const look = { theme: "light", locale: "en", motion: "off" };
+  window.sessionStorage.setItem(
+    "alloy-engine:reload",
+    JSON.stringify({ screen: { route: { kind: "x" } }, appearance: look }),
+  );
+  const late = deferred();
+  responses = { ...defaults, get_settings: () => late.promise };
+  await open({ reload: true });
+  try {
+    const root = document.documentElement;
+    assert.equal(onDevice(), false, "a tela inválida foi descartada");
+    assert.equal(root.dataset.theme, "light", "o mesmo tema do boot.js");
+    assert.equal(root.lang, "en");
+
+    await act(async () => late.resolve(settings));
+    await settle();
+    assert.equal(root.dataset.theme, "dark");
   } finally {
     await close();
   }
