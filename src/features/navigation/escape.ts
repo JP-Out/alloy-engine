@@ -1,22 +1,13 @@
 import { useEffect, useEffectEvent } from "react";
+import { plainEscape, type EscapeKeyEvent } from "../../lib/escape-key.ts";
+
+export type { EscapeKeyEvent };
 
 /**
  * Regra central do Escape (REF-004): nos menus de primeiro nível, Esc executa
  * a mesma ação da seta de retorno. Menus, diálogos e controles que consomem
  * Esc têm prioridade e sinalizam isso com `preventDefault()`.
  */
-
-export interface EscapeKeyEvent {
-  key: string;
-  defaultPrevented: boolean;
-  repeat: boolean;
-  isComposing: boolean;
-  altKey: boolean;
-  ctrlKey: boolean;
-  metaKey: boolean;
-  shiftKey: boolean;
-  target: EventTarget | null;
-}
 
 interface EscapeTarget {
   closest?: (selector: string) => unknown;
@@ -53,17 +44,7 @@ function editsText(target: EscapeTarget) {
 }
 
 export function escapeReturns(event: EscapeKeyEvent, root?: EscapeRoot) {
-  if (
-    event.key !== "Escape" ||
-    event.defaultPrevented ||
-    event.repeat ||
-    event.isComposing ||
-    event.altKey ||
-    event.ctrlKey ||
-    event.metaKey ||
-    event.shiftKey
-  )
-    return false;
+  if (!plainEscape(event)) return false;
   if (root?.querySelector("dialog[open]")) return false;
   const target = event.target as EscapeTarget | null;
   if (!target) return true;

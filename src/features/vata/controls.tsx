@@ -32,7 +32,7 @@ import {
   type Rgb,
 } from "./color";
 import { catalogKey } from "./catalog-keys";
-import { onPointerRelease, rangeKeys } from "../../lib/range-gesture";
+import { rangeKeys, useRangeGesture } from "../../lib/range-gesture";
 import {
   directionLabels,
   effectName,
@@ -65,10 +65,9 @@ export function SteppedSlider({
   const t = useText();
   const id = useId();
   const [drag, setDrag] = useState<number | null>(null);
-  // Esc descarta o rascunho e o gesto em curso (arraste ou tecla mantida):
-  // o restante dele não recria nem confirma o rascunho.
-  const cancelled = useRef<"pointer" | "key" | null>(null);
-  const pointer = useRef(false);
+  // Esc descarta o rascunho e o gesto em curso; o restante dele não o
+  // recria nem o confirma (REF-004).
+  const gesture = useRangeGesture();
   const shown = drag ?? value;
   const confirm = () => {
     if (drag === null) return;
@@ -76,19 +75,13 @@ export function SteppedSlider({
     if (drag !== value) onCommit?.(drag);
   };
   // Fim do gesto: confirma o rascunho, salvo se o Esc o descartou.
-  const commit = (event?: { type: string; key?: unknown }) => {
-    if (event?.type === "keyup") {
-      if (event.key === "Escape") return;
-      if (
-        cancelled.current === "key" &&
-        typeof event.key === "string" &&
-        rangeKeys.has(event.key)
-      ) {
-        cancelled.current = null;
-        return;
-      }
-    }
-    if (cancelled.current === null) confirm();
+  const commit = (event?: { type: string; key?: string }) => {
+    const ignored =
+      event?.type === "keyup" && event.key !== undefined
+        ? gesture.up({ key: event.key })
+        : gesture.ignoring;
+    if (ignored || event?.key === "Escape") return;
+    confirm();
   };
   return (
     <div className="astro-slider vata-slider">
@@ -120,37 +113,26 @@ export function SteppedSlider({
           onChange={(event) => {
             const next = event.currentTarget.valueAsNumber;
             if (!onCommit) onChange?.(next);
-            else if (!cancelled.current)
+            else if (!gesture.ignoring)
               setDrag(snapLevel(next, shown, allowed ?? []));
           }}
-          onPointerDown={() => {
-            pointer.current = true;
-            cancelled.current = null;
-            onPointerRelease(() => {
-              pointer.current = false;
-              if (cancelled.current === "pointer") cancelled.current = null;
-            });
-          }}
+          onPointerDown={(event) => gesture.down(event)}
           onKeyDown={(event) => {
-            if (event.key !== "Escape") {
-              // Uma nova tecla de ajuste inicia outro gesto de teclado.
-              if (
-                cancelled.current === "key" &&
-                !event.repeat &&
-                rangeKeys.has(event.key)
-              )
-                cancelled.current = null;
+            if (
+              gesture.escape(event, () => {
+                if (drag === null) return false;
+                setDrag(null);
+                return true;
+              })
+            )
               return;
-            }
-            if (drag === null) return;
-            event.preventDefault();
-            cancelled.current = pointer.current ? "pointer" : "key";
-            setDrag(null);
+            if (gesture.down(event) && rangeKeys.has(event.key))
+              event.preventDefault();
           }}
           onPointerUp={commit}
           onKeyUp={commit}
           onBlur={() => {
-            cancelled.current = null;
+            gesture.blur();
             confirm();
           }}
         />

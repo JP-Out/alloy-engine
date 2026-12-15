@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { EqBand, EqBands, EqResponsePoint } from "../../../lib/contracts";
+import { plainEscape } from "../../../lib/escape-key";
 import { useText } from "../../../lib/i18n";
+import { rangeKeys, useRangeGesture } from "../../../lib/range-gesture";
 import { Help } from "../controls";
 import { calculateEqResponse } from "../equalizer-ipc";
 import {
@@ -42,6 +44,8 @@ export function BasicEditor({
   cancel,
 }: EditorProps) {
   const t = useText();
+  // Um gesto para o grupo: só um fader tem foco ou arraste por vez.
+  const gesture = useRangeGesture();
   return (
     <div className="eq-faders">
       <div className="eq-fader-labels" aria-hidden="true">
@@ -82,15 +86,25 @@ export function BasicEditor({
                 max={MAX_GAIN}
                 value={band.gainDb}
                 onFocus={() => select(i)}
-                onChange={(event) =>
-                  update(i, { gainDb: event.currentTarget.valueAsNumber })
-                }
-                onPointerUp={finish}
+                onChange={(event) => {
+                  if (gesture.ignoring) return;
+                  update(i, { gainDb: event.currentTarget.valueAsNumber });
+                }}
+                onPointerDown={(event) => gesture.down(event)}
+                onPointerUp={() => {
+                  if (!gesture.ignoring) finish();
+                }}
                 onPointerCancel={cancel}
-                onKeyUp={finish}
-                onBlur={finish}
+                onKeyUp={(event) => {
+                  if (!gesture.up(event)) finish();
+                }}
+                onBlur={() => {
+                  gesture.blur();
+                  finish();
+                }}
                 onKeyDown={(event) => {
-                  if (event.key === "Escape" && cancel())
+                  if (gesture.escape(event, cancel)) return;
+                  if (gesture.down(event) && rangeKeys.has(event.key))
                     event.preventDefault();
                 }}
               />
@@ -304,6 +318,7 @@ function Curve({ bands, band, select, update, finish, cancel }: EditorProps) {
                     ? 1
                     : -1;
                 if (event.key === "Escape") {
+                  if (!plainEscape(event)) return;
                   const dragging = drag.current;
                   if (cancel() || dragging) event.preventDefault();
                   if (dragging)

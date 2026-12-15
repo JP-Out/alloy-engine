@@ -30,7 +30,7 @@ import {
 } from "../../lib/contracts";
 import { LocaleContext, useText, type Text } from "../../lib/i18n";
 import { escapeReturns } from "../navigation/escape";
-import { onPointerRelease, rangeKeys } from "../../lib/range-gesture";
+import { rangeKeys, useRangeGesture } from "../../lib/range-gesture";
 
 const reason: Partial<Record<Availability, Text>> = {
   disconnected: "Dispositivo indisponível.",
@@ -172,9 +172,8 @@ export function SliderControl({
     revision: number;
   } | null>(null);
   const gesture = useRef(false);
-  // Arraste em curso e arraste descartado por Esc: o restante dele é ignorado.
-  const dragging = useRef(false);
-  const droppedDrag = useRef(false);
+  // Esc descarta o gesto em curso; o restante dele é ignorado (REF-004).
+  const range = useRangeGesture();
   const heldKey = useRef<string | null>(null);
   const draftValue = useRef<number | null>(null);
   const serial = useRef(0);
@@ -274,30 +273,34 @@ export function SliderControl({
           value={handle}
           aria-valuetext={percent}
           disabled={!allowed}
-          onPointerDown={() => {
-            gesture.current = true;
-            dragging.current = true;
-            droppedDrag.current = false;
-            onPointerRelease(() => {
-              dragging.current = false;
-              droppedDrag.current = false;
-            });
+          onPointerDown={(event) => {
+            if (!range.down(event)) gesture.current = true;
           }}
           onPointerUp={() => {
-            if (!droppedDrag.current) finish();
+            if (!range.ignoring) finish();
           }}
           onPointerCancel={cancel}
-          onBlur={blur}
+          onBlur={() => {
+            range.blur();
+            blur();
+          }}
           onKeyDown={(event) => {
-            if (event.key === "Escape") {
-              if (
-                gesture.current ||
-                draftValue.current !== null ||
-                pending.current !== null
-              )
-                event.preventDefault();
-              if (dragging.current) droppedDrag.current = true;
-              cancel();
+            if (
+              range.escape(event, () => {
+                if (
+                  !gesture.current &&
+                  draftValue.current === null &&
+                  pending.current === null
+                )
+                  return false;
+                cancel();
+                return true;
+              }) ||
+              event.key === "Escape"
+            )
+              return;
+            if (range.down(event)) {
+              if (rangeKeys.has(event.key)) event.preventDefault();
             } else if (rangeKeys.has(event.key)) {
               if (event.repeat && heldKey.current !== event.key) {
                 event.preventDefault();
@@ -308,12 +311,13 @@ export function SliderControl({
             }
           }}
           onKeyUp={(event) => {
+            if (range.up(event)) return;
             if (event.key !== heldKey.current) return;
             heldKey.current = null;
             finish();
           }}
           onChange={(event) => {
-            if (droppedDrag.current) return;
+            if (range.ignoring) return;
             const next = event.currentTarget.valueAsNumber;
             draftValue.current = next;
             setDraft({ value: next, revision: interactionRevision });

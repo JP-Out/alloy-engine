@@ -327,17 +327,20 @@ async function slide(slider, value) {
   });
 }
 
-async function pointer(slider, type) {
+async function pointer(slider, type, pointerId = 1) {
   await act(async () => {
-    slider.dispatchEvent(new window.PointerEvent(type, { bubbles: true }));
+    slider.dispatchEvent(
+      new window.PointerEvent(type, { bubbles: true, pointerId }),
+    );
     if (type === "pointerdown") slider.focus();
   });
 }
 
-async function key(slider, type, name, repeat = false) {
+async function key(slider, type, name, repeat = false, modifiers = {}) {
   const event = new window.KeyboardEvent(type, {
     key: name,
     repeat,
+    ...modifiers,
     bubbles: true,
     cancelable: true,
   });
@@ -368,13 +371,23 @@ test("com um arraste em curso, o primeiro Esc o descarta e mantém a rota", asyn
     await slide(slider, 5);
     assert.equal(slider.value, "5", "rascunho em curso");
 
+    // Esc com modificador não é o Esc de descarte nem o de navegação.
+    const shifted = await key(slider, "keydown", "Escape", false, {
+      shiftKey: true,
+    });
+    assert.equal(shifted.defaultPrevented, false);
+    assert.equal(slider.value, "5", "Shift+Esc preserva o ajuste");
+    assert.equal(heading(), "Iluminação");
+
     const first = await press("Escape", slider);
     assert.equal(first.defaultPrevented, true);
     assert.equal(heading(), "Iluminação", "a rota é mantida");
     assert.equal(slider.value, initial, "o rascunho foi descartado");
 
-    // Teclas alheias ao controle não encerram o arraste cancelado; o restante
-    // dele (mover e soltar) não recria nem confirma o rascunho.
+    // Outro ponteiro e teclas alheias não encerram o arraste cancelado; o
+    // restante dele (mover e soltar) não recria nem confirma o rascunho.
+    await pointer(slider, "pointerdown", 2);
+    await pointer(slider, "pointerup", 2);
     await key(slider, "keyup", "Shift");
     await key(slider, "keydown", "Shift");
     await key(slider, "keyup", "Shift");
@@ -385,9 +398,9 @@ test("com um arraste em curso, o primeiro Esc o descarta e mantém a rota", asyn
     assert.deepEqual(applied(), [], "nada foi enviado ao dispositivo");
 
     // Um arraste novo volta a confirmar normalmente.
-    await pointer(slider, "pointerdown");
+    await pointer(slider, "pointerdown", 3);
     await slide(slider, 5);
-    await pointer(slider, "pointerup");
+    await pointer(slider, "pointerup", 3);
     await settle();
     assert.deepEqual(applied(), [{ kind: "brightness", value: 5 }]);
 
@@ -398,13 +411,14 @@ test("com um arraste em curso, o primeiro Esc o descarta e mantém a rota", asyn
   }
 });
 
-test("com uma tecla de ajuste mantida, o primeiro Esc descarta o rascunho", async () => {
+test("com teclas de ajuste mantidas, o primeiro Esc descarta o rascunho", async () => {
   await mount();
   try {
     const slider = await brightness();
     const initial = slider.value;
     await act(async () => slider.focus());
     await key(slider, "keydown", "ArrowRight");
+    await key(slider, "keydown", "ArrowUp");
     await slide(slider, 4);
     assert.equal(slider.value, "4", "rascunho em curso");
 
@@ -412,10 +426,12 @@ test("com uma tecla de ajuste mantida, o primeiro Esc descarta o rascunho", asyn
     assert.equal(first.defaultPrevented, true);
     assert.equal(slider.value, initial);
 
-    // Soltar Shift não encerra o gesto; as repetições da tecla mantida e a
-    // soltura dela não recriam nem confirmam o rascunho.
+    // Soltar uma das setas ou Shift não encerra o gesto: as repetições da
+    // seta ainda mantida e a soltura dela não recriam nem confirmam nada.
+    await key(slider, "keyup", "ArrowUp");
     await key(slider, "keyup", "Shift");
-    await key(slider, "keydown", "ArrowRight", true);
+    const repeat = await key(slider, "keydown", "ArrowRight", true);
+    assert.equal(repeat.defaultPrevented, true, "a repetição não ajusta");
     await slide(slider, 5);
     assert.equal(slider.value, initial);
     await key(slider, "keyup", "ArrowRight");
@@ -468,12 +484,22 @@ for (const continuous of [false, true]) {
       await pointer(slider, "pointerdown");
       await slide(slider, 60);
       const before = commits.length;
+      const shifted = await key(slider, "keydown", "Escape", false, {
+        shiftKey: true,
+      });
+      assert.equal(shifted.defaultPrevented, false);
+      assert.equal(cancels, 0, "Shift+Esc preserva o ajuste");
+      assert.equal(slider.value, "60");
+
       const first = await key(slider, "keydown", "Escape");
       assert.equal(first.defaultPrevented, true, "o controle consome o Esc");
       assert.equal(cancels, 1);
 
-      // O mesmo arraste continua: nada é gravado até soltar o ponteiro.
+      // O mesmo arraste continua: nada é gravado até soltar o ponteiro que o
+      // iniciou, nem com outro ponteiro solto ou Shift no meio.
       await slide(slider, 70);
+      await pointer(slider, "pointerdown", 2);
+      await pointer(slider, "pointerup", 2);
       await key(slider, "keyup", "Shift");
       await slide(slider, 75);
       await pointer(slider, "pointerup");
@@ -482,9 +508,9 @@ for (const continuous of [false, true]) {
       assert.equal(slider.value, "50", "volta ao valor confirmado");
 
       // Um arraste novo grava normalmente.
-      await pointer(slider, "pointerdown");
+      await pointer(slider, "pointerdown", 3);
       await slide(slider, 80);
-      await pointer(slider, "pointerup");
+      await pointer(slider, "pointerup", 3);
       await settle();
       assert.deepEqual(commits.slice(before), [80]);
     } finally {
@@ -493,3 +519,99 @@ for (const continuous of [false, true]) {
     }
   });
 }
+
+test("editor básico do EQ: o arraste descartado por Esc não grava", async () => {
+  const { EqualizerLibrary } = await server.ssrLoadModule(
+    "/src/features/astro/equalizer/model.ts",
+  );
+  const { BasicEditor } = await server.ssrLoadModule(
+    "/src/features/astro/equalizer/editor.tsx",
+  );
+  const { useSyncExternalStore } = await import("react");
+  const preset = {
+    id: "custom",
+    origin: "custom",
+    name: "Teste",
+    schemaVersion: 1,
+    revision: 3,
+    bands: [0, 1, 2, 3, 4].map((i) => ({
+      index: i + 1,
+      kind: i === 0 ? "low_shelf" : i === 4 ? "high_shelf" : "peaking",
+      gainDb: 0,
+      frequencyHz: 500,
+      bandwidthRaw: i > 0 && i < 4 ? 6963 : 0,
+    })),
+  };
+  const edits = [];
+  const library = new EqualizerLibrary({
+    list: async () => [preset],
+    edit: (request) => {
+      edits.push(request.bands.map((band) => band.gainDb));
+      return new Promise(() => {});
+    },
+  });
+  await library.load();
+  library.select(preset.id);
+  // Mesma ligação da página do equalizador.
+  function Harness() {
+    const state = useSyncExternalStore(library.subscribe, library.snapshot);
+    const current = state.entries.find(
+      (entry) => entry.preset.id === preset.id,
+    );
+    return createElement(BasicEditor, {
+      bands: current.draft,
+      band: state.band,
+      select: (band) => library.selectBand(band),
+      update: (band, patch) => library.previewBand(preset.id, band, patch),
+      finish: () => library.finish(preset.id),
+      cancel: () => library.cancelGesture(preset.id),
+    });
+  }
+  container = document.createElement("div");
+  document.body.append(container);
+  root = createRoot(container);
+  await act(async () => root.render(createElement(Harness)));
+  try {
+    const fader = container.querySelector("input[type=range]");
+    const gain = () => library.get(preset.id).draft[0].gainDb;
+    await pointer(fader, "pointerdown");
+    await slide(fader, 3);
+    assert.equal(gain(), 3, "ajuste em curso");
+
+    const shifted = await key(fader, "keydown", "Escape", false, {
+      shiftKey: true,
+    });
+    assert.equal(shifted.defaultPrevented, false);
+    assert.equal(gain(), 3, "Shift+Esc preserva o ajuste");
+
+    const first = await key(fader, "keydown", "Escape");
+    assert.equal(first.defaultPrevented, true, "o editor consome o Esc");
+    assert.equal(gain(), 0, "volta ao valor concluído");
+
+    // O mesmo arraste continua e é solto: nada é recriado nem gravado.
+    await slide(fader, 5);
+    await pointer(fader, "pointerdown", 2);
+    await pointer(fader, "pointerup", 2);
+    await key(fader, "keyup", "Shift");
+    await slide(fader, 6);
+    await pointer(fader, "pointerup");
+    await settle();
+    assert.equal(gain(), 0);
+    assert.deepEqual(edits, [], "nada foi gravado");
+
+    // Sem ajuste a descartar, o Esc segue para a navegação.
+    const idle = await key(fader, "keydown", "Escape");
+    assert.equal(idle.defaultPrevented, false);
+
+    // Um arraste novo grava normalmente.
+    await pointer(fader, "pointerdown", 3);
+    await slide(fader, 4);
+    await pointer(fader, "pointerup", 3);
+    await settle();
+    assert.equal(gain(), 4);
+    assert.deepEqual(edits, [[4, 0, 0, 0, 0]]);
+  } finally {
+    await act(async () => root.unmount());
+    container.remove();
+  }
+});
