@@ -136,15 +136,15 @@ Ajustes de aparência, layout e padronização de componentes com referência vi
 - **Status:** Pendente
 - **Área:** Toda a interface / botões selecionáveis
 - **Categoria:** Interface e Design System
-- **Abrangência:** Toda a interface do Alloy Engine, incluindo barras laterais globais e contextuais dos periféricos, navegação e botões de configurações que possuem estado selecionado ou ativo persistente.
+- **Abrangência:** Toda a interface do Alloy Engine, incluindo barras laterais globais e contextuais dos periféricos, botões de navegação, botões de submenus (submenu buttons), botões de configurações e quaisquer outros botões que combinem ícone e texto e possuam estado selecionado ou ativo persistente.
 - **Comportamento atual:** Um botão selecionado apresenta fundo e borda azuis (ou tonalidades de destaque), mas seu ícone permanece branco no tema escuro quando o cursor está fora dele. O ícone só adquire a cor azul ao passar o cursor sobre o botão.
 - **Comportamento desejado:** O ícone deve manter a cor de destaque azul durante todo o período em que o botão estiver selecionado, independentemente da posição do cursor. Preservar o fundo e a borda do estado selecionado. Ao deixar de estar selecionado, o botão deve retornar ao estilo normal correspondente ao tema.
-- **Diretrizes de implementação:** Revisar os estilos e componentes compartilhados para separar os estados normal, hover, selecionado, foco e desabilitado. Aplicar a mudança globalmente aos botões que possuem seleção persistente, não apenas ao botão de Áudio mostrado nas capturas. Utilizar os tokens do Design System e garantir contraste nos temas claro e escuro. Não atribuir um estado selecionado permanente a botões de ação momentânea.
+- **Diretrizes de implementação:** Revisar os estilos e componentes compartilhados para separar os estados normal, hover, selecionado, foco e desabilitado. Aplicar a mudança globalmente aos botões que possuem seleção persistente, incluindo explicitamente os botões de submenus e todos os botões com ícone e texto, não apenas os das barras laterais ou o botão de Áudio mostrado nas capturas. Utilizar os tokens do Design System e garantir contraste nos temas claro e escuro. Não atribuir um estado selecionado permanente a botões de ação momentânea.
 - **Critérios de aceite:**
   - O ícone de um botão selecionado permanece azul mesmo após afastar o cursor.
   - Passar o cursor sobre um botão selecionado não é condição para que seu ícone fique azul.
   - Ao selecionar outro item de navegação, a cor de destaque acompanha o novo item e o anterior retorna ao estado normal.
-  - O comportamento é consistente em todos os componentes com estado selecionado persistente, nos dois temas, preservando os indicadores de foco e os estados desabilitados.
+  - O comportamento é consistente em todos os componentes com estado selecionado persistente, incluindo botões de submenus e demais botões com ícone e texto, nos dois temas, preservando os indicadores de foco e os estados desabilitados.
 - **Justificativa:** Tornar o estado selecionado visualmente inequívoco, independentemente do hover, e manter a consistência de toda a interface.
 - **Evidência:** Duas capturas fornecidas durante o uso: `image(20261212-024320).png` mostra o resultado desejado (ícone de headset azul, borda azul e fundo escuro azulado); `image(20261212-024323).png` mostra o comportamento atual sem hover (ícone de headset branco, apesar da borda azul e do fundo escuro azulado). As capturas são anexos separados; a descrição acima permite compreender o problema sem elas.
 
