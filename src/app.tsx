@@ -31,7 +31,7 @@ import {
   type Route,
 } from "./features/navigation/routes";
 import { useEscapeBack } from "./features/navigation/escape";
-import { quietFocus } from "./lib/quiet-focus";
+import { guardSilentKeys, quietFocus } from "./lib/quiet-focus";
 import { DeviceName } from "./features/settings/device-name";
 import { isDemoInventory } from "./features/vata/model";
 import { VataLighting } from "./features/vata/page";
@@ -324,6 +324,7 @@ function AppContent({
   useEscapeBack(
     settingsOpen ? escapeSettings : route.kind === "device" ? escapeHome : null,
   );
+  useEffect(() => guardSilentKeys(window), []);
 
   return (
     <div className="alloy-window bg-background text-foreground">
