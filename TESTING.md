@@ -9,11 +9,22 @@ Plano de testes com validação inicial registrada abaixo. A evidência física 
 | Unidade | Domínios, conversões RGB/HSV, Q12, ordenação, precedência, deduplicação, identidade, parsing e bounds de protocolo | Sem hardware, fixtures próprias sanitizadas |
 | Contrato | Serialização Rust/TS, versão, resultado parcial, gerações, revisão, descarte de ACK antigo, resposta malformada | Transportes falsos determinísticos |
 | Persistência | Migrações, rollback, concorrência, importação inválida, backup, disco cheio, reset | Banco temporário, sem tocar dados do usuário |
-| UI | Hover, pressed, foco, selected, disabled/open, navegação, rascunho e falhas; ambos os temas, 1440×900, 1024×768, 800×600 e zoom 200% | Renderer e fixtures; testes automatizados e revisão manual |
+| UI | Hover, pressed, foco, selected, disabled/open, navegação, rascunho e falhas; ambos os temas, 1440×900, 1024×768, 800×600 e zoom 200% | Integração em DOM simulado (`tests/dom/`, happy-dom) com fixtures; WebKitGTK real e revisão manual |
 | Integração Linux | Permissões, hotplug, reenumeração, PipeWire, bandeja, autostart, notificações e ausência de serviço | Arch/Hyprland alvo, sessão de teste |
 | Hardware | Leitura, escrita reversível, readback, persistência separada | Modelo, firmware e transporte registrados; autorização explícita por ensaio |
 
 Automatizar regressões sem dispositivos no CI, usando relógio controlado e injeção de falhas. Não rodar testes físicos automaticamente. Não usar fixtures de protótipo como prova de capacidade. A escolha das ferramentas de teste e do pipeline fica para o bootstrap; fixar dependências e incluir comandos reproduzíveis no README quando existirem.
+
+### Integração da interface em DOM simulado
+
+Os testes de integração do frontend usam o **happy-dom** (versão fixa no `package.json`) com o executor `node:test` já adotado. Não adicione outro ambiente de DOM ou executor para o mesmo fim (jsdom, Testing Library, Vitest, Jest etc.): estenda `tests/dom/`.
+
+- **Quando usar:** comportamentos que dependem da montagem real dos componentes React e de eventos do DOM, como navegação, precedência de teclado e foco, gestos de controles e a interação entre um controle e as regras globais. Regras puras continuam em testes de unidade (`tests/*.test.mjs`) sobre `model.ts` e módulos equivalentes.
+- **Execução:** `npm test` roda `tests/*.test.mjs` com `--test-isolation=none` e, em seguida, `tests/dom/*.test.mjs` em processos próprios, porque esses arquivos registram globais de DOM. Para rodar só a integração: `node --test tests/dom/*.test.mjs`.
+- **Montagem:** cada arquivo cria uma `Window` do happy-dom, expõe seus globais e carrega o código TSX pelo Vite em modo SSR (`createServer` + `ssrLoadModule`, sem arquivo de configuração e com os `.css` trocados por um módulo vazio). O IPC do Tauri é simulado com `mockIPC` de `@tauri-apps/api/mocks`, que responde com fixtures no formato de `src/lib/contracts.ts`. A referência é `tests/dom/escape.test.mjs`, que monta tanto o `App` inteiro quanto um componente isolado.
+- **Simulação explícita:** as fixtures declaram inventário, configurações e estados lidos. O teste registra os comandos IPC recebidos e, quando aplicável, verifica a ausência de comandos de escrita física (por exemplo, `apply_vata`). Nenhum teste de `tests/dom/` acessa hardware.
+- **Convenções:** compare somente valores primitivos nas asserções (texto, booleanos, `defaultPrevented`, listas de comandos). Quando uma asserção com um nó do DOM falha, o relatório do `node:test` o inspeciona por inteiro e pode esgotar a memória do processo. Envolva a renderização e os eventos em `act`. Confirme que cada teste novo falha com uma mutação temporária do código coberto.
+- **Limites:** o happy-dom não tem layout, CSS aplicado, `:focus-visible` real, widgets nativos (como o popup de `<select>`), WebKitGTK nem compositor. Passar em `tests/dom/` não substitui a validação de mudanças de interface no WebKitGTK real, nos dois temas (por exemplo, com `npm run preview`, em simulação).
 
 ## Verificação da fundação
 
