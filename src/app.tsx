@@ -48,6 +48,7 @@ import {
   holdScroll,
   reloadedState,
   useReloadMemory,
+  type ReloadState,
 } from "./features/navigation/reload";
 import { guardSilentKeys, quietFocus } from "./lib/quiet-focus";
 import { DeviceName } from "./features/settings/device-name";
@@ -89,14 +90,20 @@ function subscribeLanguage(onChange: () => void) {
 
 export function App() {
   const store = useSettings();
+  // Recarregar (REF-011): a tela deixada pelo documento anterior.
+  const [restored] = useState(reloadedState);
   const language = useSyncExternalStore(
     subscribeLanguage,
     () => navigator.language,
   );
-  const locale = resolveLocale(store.snapshot?.settings.language, language);
+  // Até as configurações responderem, uma recarga mantém o idioma exibido.
+  const locale =
+    !store.snapshot && restored?.appearance
+      ? restored.appearance.locale
+      : resolveLocale(store.snapshot?.settings.language, language);
   return (
     <LocaleContext.Provider value={locale}>
-      <AppContent store={store} locale={locale} />
+      <AppContent store={store} locale={locale} restored={restored} />
     </LocaleContext.Provider>
   );
 }
@@ -104,14 +111,14 @@ export function App() {
 function AppContent({
   store,
   locale,
+  restored,
 }: {
   store: ReturnType<typeof useSettings>;
   locale: "pt-BR" | "en";
+  restored: ReloadState | null;
 }) {
   const t = useText();
   const channel = useReleaseChannel();
-  // Recarregar (REF-011): a tela deixada pelo documento anterior.
-  const [restored] = useState(reloadedState);
   const [equalizer] = useState(
     () =>
       new EqualizerLibrary(
@@ -254,9 +261,13 @@ function AppContent({
   const light = useSystemPreference("(prefers-color-scheme: light)");
   const reduce = useSystemPreference("(prefers-reduced-motion: reduce)");
   const theme = prefs?.theme ?? "system";
+  // Até as configurações responderem, uma recarga mantém a aparência exibida.
+  const kept = prefs ? null : restored?.appearance;
   const effectiveTheme =
-    theme === "system" ? (light ? "light" : "dark") : theme;
-  const reducedMotion = reduce || prefs?.animations === false;
+    kept?.theme ?? (theme === "system" ? (light ? "light" : "dark") : theme);
+  const reducedMotion = kept
+    ? kept.motion === "off"
+    : reduce || prefs?.animations === false;
   const homeDisplay =
     (homeView.touched || (prefs?.restoreView && homeView.preference?.revision)
       ? homeView.preference?.view
@@ -361,6 +372,10 @@ function AppContent({
   // a tela atual continua sendo a selecionada.
   const inventoryPending = !inventory.snapshot && !inventory.error;
   const currentRoute = inventoryPending ? selectedRoute : route;
+  // Periférico restaurado à espera do inventário: o layout dele já aparece,
+  // vazio, em vez de a Home piscar antes da tela certa.
+  const waitingRoute =
+    currentRoute.kind === "device" && inventoryPending ? currentRoute : null;
   const screen: Screen = { route: currentRoute, settings: settingsOpen };
 
   function available({ route: target }: Screen) {
@@ -434,11 +449,11 @@ function AppContent({
 
   function chooseDeviceView(view: DeviceView) {
     if (
-      route.kind === "device" &&
-      route.view !== view &&
-      allowsView(route.model, view)
+      currentRoute.kind === "device" &&
+      currentRoute.view !== view &&
+      allowsView(currentRoute.model, view)
     ) {
-      go({ route: { ...route, view }, settings: false });
+      go({ route: { ...currentRoute, view }, settings: false });
     }
   }
 
@@ -479,7 +494,11 @@ function AppContent({
   }
 
   useEscapeBack(
-    settingsOpen ? escapeSettings : route.kind === "device" ? escapeHome : null,
+    settingsOpen
+      ? escapeSettings
+      : currentRoute.kind === "device"
+        ? escapeHome
+        : null,
   );
   useHistoryButtons(walk);
   useReloadMemory(() => ({
@@ -501,6 +520,11 @@ function AppContent({
     equalizer: {
       mode: equalizer.snapshot().mode,
       band: equalizer.snapshot().band,
+    },
+    appearance: {
+      theme: effectiveTheme,
+      locale,
+      motion: reducedMotion ? "off" : "on",
     },
   }));
   // A recarga é um pedido explícito: o inventário é enumerado de novo, como
@@ -547,7 +571,20 @@ function AppContent({
         />
       )}
       <div className="route-surface" hidden={settingsOpen}>
-        {route.kind === "home" ? (
+        {waitingRoute ? (
+          <DeviceLayout
+            model={waitingRoute.model}
+            view={waitingRoute.view}
+            onHome={returnHome}
+            onView={chooseDeviceView}
+          >
+            <main
+              ref={routeContent}
+              className="device-scroll"
+              aria-busy="true"
+            />
+          </DeviceLayout>
+        ) : route.kind === "home" ? (
           <main ref={routeContent} className="home-scroll">
             <Home
               snapshot={

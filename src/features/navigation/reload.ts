@@ -10,9 +10,9 @@ import {
 } from "./routes.ts";
 
 /**
- * Recarregar (REF-011). O item Recarregar do menu de contexto do WebKitGTK,
- * F5 e Ctrl+R recarregam o documento inteiro, e nenhum deles chega ao
- * JavaScript antes disso. Por isso a tela é guardada no `sessionStorage` da
+ * Recarregar (REF-011). O item Recarregar do menu de contexto do WebKitGTK
+ * recarrega o documento inteiro sem passar pelo JavaScript (o WebKitGTK e o
+ * wry não têm atalho de teclado para isso). Por isso a tela é guardada no `sessionStorage` da
  * janela quando o documento sai (`pagehide`) e só volta quando o novo
  * documento é uma recarga; uma abertura nova do aplicativo continua seguindo a
  * preferência "Restaurar a última visualização". Os dados das telas são
@@ -29,6 +29,28 @@ export interface ReloadState {
   home: { id: DeviceId; scrollTop: number } | null;
   /** Modo e banda do equalizador, que não passam pelo histórico. */
   equalizer: { mode: "basic" | "advanced"; band: number } | null;
+  /**
+   * Aparência efetiva, aplicada antes da primeira pintura por `public/boot.js`
+   * e usada até as configurações responderem, para a recarga não piscar no
+   * tema ou no idioma errado.
+   */
+  appearance: Appearance | null;
+}
+
+export interface Appearance {
+  theme: "light" | "dark";
+  locale: "pt-BR" | "en";
+  motion: "on" | "off";
+}
+
+function parseAppearance(value: unknown): Appearance | null {
+  if (!record(value)) return null;
+  const { theme, locale, motion } = value;
+  return (theme === "light" || theme === "dark") &&
+    (locale === "pt-BR" || locale === "en") &&
+    (motion === "on" || motion === "off")
+    ? { theme, locale, motion }
+    : null;
 }
 
 export const RELOAD_KEY = "alloy-engine:reload";
@@ -36,7 +58,7 @@ const EQ_BAND_COUNT = 5;
 
 type NavigationTiming = Pick<Performance, "getEntriesByType">;
 
-/** O documento atual veio de uma recarga (menu de contexto, F5 ou Ctrl+R). */
+/** O documento atual veio de uma recarga (menu de contexto). */
 export function isReload(timing: NavigationTiming | undefined) {
   try {
     const [entry] = timing?.getEntriesByType("navigation") ?? [];
@@ -142,6 +164,7 @@ export function parseReload(text: string | null): ReloadState | null {
     scroll: { route: offset(scroll.route), settings: offset(scroll.settings) },
     home,
     equalizer,
+    appearance: parseAppearance(value.appearance),
   };
 }
 

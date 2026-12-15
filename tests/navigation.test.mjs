@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { runInNewContext } from "node:vm";
 import { escapeReturns } from "../src/features/navigation/escape.ts";
 import {
   HISTORY_LIMIT,
@@ -179,6 +181,7 @@ const saved = {
   scroll: { route: 120, settings: 340 },
   home: { id: "vata-1", scrollTop: 80 },
   equalizer: { mode: "advanced", band: 3 },
+  appearance: { theme: "light", locale: "en", motion: "off" },
 };
 const timing = (type) => ({
   getEntriesByType: (kind) => (kind === "navigation" ? [{ type }] : []),
@@ -248,6 +251,7 @@ test("um estado inválido descarta a restauração inteira", () => {
       scroll: { route: -5, settings: "x" },
       home: { id: 3 },
       equalizer: { mode: "advanced", band: 5 },
+      appearance: { theme: "sepia", locale: "en", motion: "off" },
     }),
   );
   assert.deepEqual(partial, {
@@ -256,7 +260,46 @@ test("um estado inválido descarta a restauração inteira", () => {
     scroll: { route: 0, settings: 0 },
     home: null,
     equalizer: null,
+    appearance: null,
   });
+});
+
+const bootScript = readFileSync(
+  new URL("../public/boot.js", import.meta.url),
+  "utf8",
+);
+
+/** Roda public/boot.js num contexto isolado e devolve o <html> resultante. */
+function boot(type, stored) {
+  const root = { dataset: { theme: "dark" }, lang: "pt-BR" };
+  runInNewContext(bootScript, {
+    performance: { getEntriesByType: () => (type ? [{ type }] : []) },
+    window: { sessionStorage: { getItem: () => stored } },
+    document: { documentElement: root },
+  });
+  return {
+    theme: root.dataset.theme,
+    motion: root.dataset.motion,
+    lang: root.lang,
+  };
+}
+
+test("o script de inicialização aplica a aparência só numa recarga", () => {
+  const text = JSON.stringify(saved);
+  assert.deepEqual(boot("reload", text), {
+    theme: "light",
+    motion: "off",
+    lang: "en",
+  });
+  const untouched = { theme: "dark", motion: undefined, lang: "pt-BR" };
+  assert.deepEqual(boot("navigate", text), untouched);
+  assert.deepEqual(boot(null, text), untouched);
+  assert.deepEqual(boot("reload", null), untouched);
+  assert.deepEqual(boot("reload", "{"), untouched);
+  const odd = JSON.stringify({
+    appearance: { theme: "sepia", locale: "fr", motion: 1 },
+  });
+  assert.deepEqual(boot("reload", odd), untouched);
 });
 
 function scroller(height) {

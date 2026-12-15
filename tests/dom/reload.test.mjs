@@ -280,7 +280,8 @@ test("fechar as Configurações restauradas antes do inventário mantém o perif
 
     await press("Escape");
     assert.equal(onSettings(), false);
-    assert.equal(onDevice(), false, "Home de espera");
+    assert.equal(onDevice(), true, "o layout do periférico espera");
+    assert.equal(card(), null, "a Home não aparece");
     assert.equal(count("save_session_route"), 0, "a seleção não mudou");
 
     await act(async () => late.resolve(current()));
@@ -370,6 +371,78 @@ test("antes do inventário, Avançar não aceita um periférico não confirmado"
     assert.equal(onDevice(), false, "a Home continua: o histórico não andou");
     await forward();
     assert.equal(heading(), "Iluminação", "o avanço continua disponível");
+  } finally {
+    await close();
+  }
+});
+
+test("à espera do inventário, o periférico restaurado não passa pela Home", async () => {
+  await open();
+  try {
+    await click(card());
+    await click(byLabel("Configurações do dispositivo"));
+    const inner = heading();
+    const late = deferred();
+    const wait = () => late.promise;
+    responses = {
+      ...defaults,
+      list_inventory: wait,
+      refresh_inventory: wait,
+      watch_inventory: async (args) => {
+        changes = args.changes;
+        return wait();
+      },
+    };
+    await reload();
+    assert.equal(onDevice(), true, "o layout do periférico");
+    assert.equal(card(), null, "sem a Home");
+    assert.equal(
+      document.querySelector("main")?.getAttribute("aria-busy"),
+      "true",
+    );
+    assert.equal(
+      document.querySelector("[aria-current=page]")?.getAttribute("aria-label"),
+      "Configurações do dispositivo",
+      "a tela interna já está marcada",
+    );
+
+    await act(async () => late.resolve(current()));
+    await settle();
+    assert.equal(heading(), inner);
+    assert.equal(document.activeElement?.tagName, "H1");
+  } finally {
+    await close();
+  }
+});
+
+test("até as configurações responderem, a recarga mantém tema e idioma", async () => {
+  await open();
+  try {
+    await act(async () => {
+      window.dispatchEvent(new window.Event("pagehide"));
+    });
+  } finally {
+    await close();
+  }
+  // Aparência guardada diferente da das configurações (escuro, português).
+  const stored = JSON.parse(
+    window.sessionStorage.getItem("alloy-engine:reload"),
+  );
+  stored.appearance = { theme: "light", locale: "en", motion: "off" };
+  window.sessionStorage.setItem("alloy-engine:reload", JSON.stringify(stored));
+  const late = deferred();
+  responses = { ...defaults, get_settings: () => late.promise };
+  await open({ reload: true });
+  try {
+    const root = document.documentElement;
+    assert.equal(root.dataset.theme, "light");
+    assert.equal(root.lang, "en");
+    assert.equal(root.dataset.motion, "off");
+
+    await act(async () => late.resolve(settings));
+    await settle();
+    assert.equal(root.dataset.theme, "dark", "as configurações prevalecem");
+    assert.equal(root.lang, "pt-BR");
   } finally {
     await close();
   }
