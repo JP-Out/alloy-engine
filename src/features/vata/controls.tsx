@@ -76,11 +76,10 @@ export function SteppedSlider({
   };
   // Fim do gesto: confirma o rascunho, salvo se o Esc o descartou.
   const commit = (event?: { type: string; key?: string }) => {
-    const ignored =
-      event?.type === "keyup" && event.key !== undefined
-        ? gesture.up({ key: event.key })
-        : gesture.ignoring;
-    if (ignored || event?.key === "Escape") return;
+    if (event?.type === "keyup" && event.key !== undefined) {
+      // Só a soltura de uma tecla de ajuste encerra um gesto de teclado.
+      if (gesture.up({ key: event.key }) || !rangeKeys.has(event.key)) return;
+    } else if (gesture.ignoring) return;
     confirm();
   };
   return (

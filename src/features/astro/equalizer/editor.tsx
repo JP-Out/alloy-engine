@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { EqBand, EqBands, EqResponsePoint } from "../../../lib/contracts";
-import { plainEscape } from "../../../lib/escape-key";
 import { useText } from "../../../lib/i18n";
 import { rangeKeys, useRangeGesture } from "../../../lib/range-gesture";
 import { Help } from "../controls";
@@ -96,7 +95,7 @@ export function BasicEditor({
                 }}
                 onPointerCancel={cancel}
                 onKeyUp={(event) => {
-                  if (!gesture.up(event)) finish();
+                  if (!gesture.up(event) && rangeKeys.has(event.key)) finish();
                 }}
                 onBlur={() => {
                   gesture.blur();
@@ -196,6 +195,8 @@ function Curve({ bands, band, select, update, finish, cancel }: EditorProps) {
   const t = useText();
   const plot = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | null>(null);
+  // Setas mantidas no Esc ficam descartadas até a soltura (REF-004).
+  const keys = useRangeGesture();
   const { points, error } = useResponse(bands);
   const limit = curveLimit(points);
   const positions = points
@@ -318,10 +319,11 @@ function Curve({ bands, band, select, update, finish, cancel }: EditorProps) {
                     ? 1
                     : -1;
                 if (event.key === "Escape") {
-                  if (!plainEscape(event)) return;
                   const dragging = drag.current;
-                  if (cancel() || dragging) event.preventDefault();
-                  if (dragging)
+                  if (
+                    keys.escape(event, () => cancel() || dragging !== null) &&
+                    dragging
+                  )
                     plot.current?.releasePointerCapture(dragging.pointer);
                   return;
                 }
@@ -332,6 +334,7 @@ function Curve({ bands, band, select, update, finish, cancel }: EditorProps) {
                 )
                   return;
                 event.preventDefault();
+                if (keys.down(event)) return;
                 select(index);
                 update(
                   index,
@@ -354,9 +357,11 @@ function Curve({ bands, band, select, update, finish, cancel }: EditorProps) {
                 );
               }}
               onKeyUp={(event) => {
+                if (keys.up(event)) return;
                 if (event.key.startsWith("Arrow")) finish();
               }}
               onBlur={() => {
+                keys.blur();
                 if (!drag.current) finish();
               }}
             >

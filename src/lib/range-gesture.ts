@@ -90,10 +90,17 @@ export class RangeGesture {
     return true;
   }
 
-  /** O controle perdeu o foco: as solturas seguintes não chegam a ele. */
+  /**
+   * O controle perdeu o foco: as solturas de tecla não chegam mais a ele.
+   * O ponteiro descartado continua valendo até a própria soltura, que é
+   * observada no documento.
+   */
   blur() {
     this.held.clear();
-    this.dropped = null;
+    if (this.dropped) {
+      this.dropped.keys.clear();
+      this.settle();
+    }
   }
 
   private track(id: number) {

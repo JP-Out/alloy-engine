@@ -117,12 +117,22 @@ test("sem ponteiro nem tecla mantidos, o Esc descarta e encerra o gesto", () => 
   assert.equal(gesture.ignoring, false);
 });
 
-test("perder o foco encerra o gesto descartado", () => {
-  const { gesture } = setup();
+test("perder o foco libera as teclas, mas não o ponteiro descartado", () => {
+  const { gesture, release } = setup();
   gesture.down({ key: "ArrowRight" });
   gesture.escape(escape(), () => true);
   assert.equal(gesture.ignoring, true);
   gesture.blur();
-  assert.equal(gesture.ignoring, false);
+  assert.equal(gesture.ignoring, false, "as solturas não chegam mais");
   assert.equal(gesture.up({ key: "ArrowRight" }), false);
+
+  gesture.down({ pointerId: 7 });
+  gesture.down({ key: "ArrowLeft" });
+  gesture.escape(escape(), () => true);
+  gesture.blur();
+  assert.equal(gesture.ignoring, true, "o arraste continua descartado");
+  release("pointerup", 8);
+  assert.equal(gesture.ignoring, true);
+  release("pointerup", 7);
+  assert.equal(gesture.ignoring, false);
 });
