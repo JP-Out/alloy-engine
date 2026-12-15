@@ -650,11 +650,6 @@
   accent-color: var(--alloy-accent);
 }
 
-.eq-dialog-form .eq-destructive {
-  background: var(--alloy-error);
-  color: var(--alloy-background);
-}
-
 @container (max-width: 880px) {
   .eq-columns {
     grid-template-columns: 1fr;
@@ -744,12 +739,6 @@
   gap: 8px;
   max-block-size: 38dvh;
   overflow: auto;
-}
-
-.eq-dialog .eq-primary {
-  border-color: var(--alloy-accent);
-  background-color: var(--alloy-selected);
-  color: var(--alloy-battery);
 }
 
 .eq-memory-actions,
