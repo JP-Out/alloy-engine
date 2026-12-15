@@ -449,6 +449,9 @@ function AppContent({
   }
 
   function chooseDeviceView(view: DeviceView) {
+    // À espera do inventário, a tela restaurada fica indicada, mas só muda
+    // depois de o periférico ser confirmado; voltar à Home continua valendo.
+    if (waitingRoute) return;
     if (
       currentRoute.kind === "device" &&
       currentRoute.view !== view &&

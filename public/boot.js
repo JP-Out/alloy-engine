@@ -11,14 +11,19 @@
       window.sessionStorage.getItem("alloy-engine:reload") || "null",
     );
     var look = state && state.appearance;
-    if (!look) return;
+    // Mesmo critério de src/features/navigation/reload.ts: a aparência vale
+    // inteira ou não vale, para o React não discordar do primeiro quadro.
+    if (
+      !look ||
+      (look.theme !== "light" && look.theme !== "dark") ||
+      (look.locale !== "pt-BR" && look.locale !== "en") ||
+      (look.motion !== "on" && look.motion !== "off")
+    )
+      return;
     var root = document.documentElement;
-    if (look.theme === "light" || look.theme === "dark")
-      root.dataset.theme = look.theme;
-    if (look.motion === "on" || look.motion === "off")
-      root.dataset.motion = look.motion;
-    if (look.locale === "pt-BR" || look.locale === "en")
-      root.lang = look.locale;
+    root.dataset.theme = look.theme;
+    root.dataset.motion = look.motion;
+    root.lang = look.locale;
   } catch (error) {
     // Sem armazenamento da sessão, vale a aparência padrão do documento.
   }

@@ -300,6 +300,10 @@ test("o script de inicialização aplica a aparência só numa recarga", () => {
     appearance: { theme: "sepia", locale: "fr", motion: 1 },
   });
   assert.deepEqual(boot("reload", odd), untouched);
+  const partial = JSON.stringify({
+    appearance: { theme: "light", locale: "fr", motion: "off" },
+  });
+  assert.deepEqual(boot("reload", partial), untouched, "só o conjunto vale");
 });
 
 function scroller(height) {

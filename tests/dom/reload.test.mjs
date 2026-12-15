@@ -406,6 +406,14 @@ test("à espera do inventário, o periférico restaurado não passa pela Home", 
       "a tela interna já está marcada",
     );
 
+    // A troca de tela espera a confirmação do periférico: nada é gravado.
+    await click(byLabel("Iluminação"));
+    assert.equal(
+      document.querySelector("[aria-current=page]")?.getAttribute("aria-label"),
+      "Configurações do dispositivo",
+    );
+    assert.equal(count("save_session_route"), 0);
+
     await act(async () => late.resolve(current()));
     await settle();
     assert.equal(heading(), inner);
@@ -481,6 +489,35 @@ test("F5 recarrega o documento como o menu de contexto", async () => {
     assert.equal(reloads.length, 1);
   } finally {
     location.reload = original;
+    await close();
+  }
+});
+
+test("à espera do inventário, Voltar à Home continua valendo", async () => {
+  await open();
+  try {
+    await click(card());
+    const late = deferred();
+    const wait = () => late.promise;
+    responses = {
+      ...defaults,
+      list_inventory: wait,
+      refresh_inventory: wait,
+      watch_inventory: async (args) => {
+        changes = args.changes;
+        return wait();
+      },
+    };
+    await reload();
+    assert.equal(onDevice(), true);
+    await click(byLabel("Voltar à Home"));
+    assert.equal(onDevice(), false, "a Home");
+    assert.equal(count("save_session_route"), 1, "a Home foi gravada");
+
+    await act(async () => late.resolve(current()));
+    await settle();
+    assert.equal(onDevice(), false, "o periférico não reabre sozinho");
+  } finally {
     await close();
   }
 });
