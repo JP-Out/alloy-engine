@@ -787,3 +787,47 @@ test("a lista aberta pelo ponteiro e fechada por Esc devolve o foco sem contorno
     await unmount();
   }
 });
+
+test("o modal abre sem focar o X: foca o campo marcado ou o próprio diálogo", async () => {
+  const { SettingsDialog } = await server.ssrLoadModule(
+    "/src/features/settings/controls.tsx",
+  );
+  const opener = document.createElement("button");
+  const host = document.createElement("div");
+  document.body.append(opener, host);
+  const dialogRoot = createRoot(host);
+  const render = (named) =>
+    act(async () => {
+      dialogRoot.render(
+        createElement(
+          SettingsDialog,
+          { label: "Renomear preset", onClose() {} },
+          createElement("button", { id: "dismiss", type: "button" }, "X"),
+          named &&
+            createElement("input", { id: "name", "data-autofocus": true }),
+          createElement("button", { type: "button" }, "OK"),
+        ),
+      );
+    });
+  const active = () =>
+    document.activeElement?.id || document.activeElement?.tagName;
+  try {
+    opener.focus();
+    await render(false);
+    assert.equal(active(), "DIALOG", "sem campo, o foco fica no diálogo");
+    await act(async () => dialogRoot.render(null));
+    await settle();
+    assert.equal(document.activeElement === opener, true, "foco restaurado");
+
+    opener.focus();
+    await render(true);
+    assert.equal(active(), "name", "o campo marcado recebe o foco");
+    await act(async () => dialogRoot.render(null));
+    await settle();
+    assert.equal(document.activeElement === opener, true, "foco restaurado");
+  } finally {
+    await act(async () => dialogRoot.unmount());
+    opener.remove();
+    host.remove();
+  }
+});

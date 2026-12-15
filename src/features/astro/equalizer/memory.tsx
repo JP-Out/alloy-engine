@@ -535,7 +535,7 @@ export function SlotMemory({
             <label className="eq-dialog-form">
               {t("Nome do preset")}
               <input
-                autoFocus
+                data-autofocus
                 className="settings-association-select"
                 value={
                   intent.kind === "rename" ? intent.name : intent.values.name

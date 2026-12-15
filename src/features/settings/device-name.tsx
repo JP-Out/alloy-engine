@@ -69,7 +69,7 @@ export function DeviceName({
           <form onSubmit={(event) => void save(event)} className="name-form">
             <label htmlFor={id}>{t("Nome personalizado")}</label>
             <input
-              autoFocus
+              data-autofocus
               ref={input}
               id={id}
               className="settings-association-select"
