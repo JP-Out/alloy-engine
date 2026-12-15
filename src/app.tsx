@@ -364,7 +364,8 @@ function AppContent({
   const screen: Screen = { route: currentRoute, settings: settingsOpen };
 
   function available({ route: target }: Screen) {
-    if (target.kind === "home" || inventoryPending) return true;
+    // Voltar e Avançar só aceitam periféricos confirmados pelo inventário.
+    if (target.kind === "home") return true;
     const known = devices.find(({ id }) => id === target.id);
     return known !== undefined && allowsView(known.model, target.view);
   }

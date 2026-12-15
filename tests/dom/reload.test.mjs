@@ -336,3 +336,41 @@ test("recarregar de novo com as Configurações carregando guarda a rolagem", as
     await close();
   }
 });
+
+test("antes do inventário, Avançar não aceita um periférico não confirmado", async () => {
+  await open();
+  try {
+    await click(card());
+    await back();
+    const late = deferred();
+    const wait = () => late.promise;
+    responses = {
+      ...defaults,
+      list_inventory: wait,
+      refresh_inventory: wait,
+      watch_inventory: async (args) => {
+        changes = args.changes;
+        return wait();
+      },
+    };
+    await reload();
+    await forward();
+    assert.equal(onDevice(), false, "o destino ainda não foi confirmado");
+
+    devices = [];
+    await act(async () => late.resolve(current()));
+    await settle();
+    await act(async () => {
+      window.__TAURI_INTERNALS__.runCallback(changes.id, {
+        index: 0,
+        message: { ...inventory, revision: 2, devices: [vata] },
+      });
+    });
+    await settle();
+    assert.equal(onDevice(), false, "a Home continua: o histórico não andou");
+    await forward();
+    assert.equal(heading(), "Iluminação", "o avanço continua disponível");
+  } finally {
+    await close();
+  }
+});
