@@ -367,7 +367,7 @@ Ajustes de regras, estados, navegação e interação. Inclui, futuramente, regr
 ### REF-004 — Voltar à Home com a tecla Escape
 
 - **Data:** 11/12/2026
-- **Status:** Pendente
+- **Status:** Implementada — aguardando revisão DuoForge (14/12/2026). Regra central em `src/features/navigation/escape.ts` (`useEscapeBack`): Esc executa a ação da seta (periféricos → Home; Configurações → tela anterior) e cede a menus, diálogos, campos de texto e controles que cancelam um ajuste em curso. Testes automatizados passam; falta validar manualmente no WebKitGTK (`npm run preview`).
 - **Área:** Navegação global
 - **Categoria:** Navegação e usabilidade
 - **Comportamento atual:** Nas telas dos periféricos, pressionar Esc não retorna à Home e deixa o título da janela com aparência de foco por teclado. Nas Configurações, o retorno já funciona.
