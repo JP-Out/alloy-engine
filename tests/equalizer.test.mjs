@@ -78,8 +78,9 @@ test("gestures stay local, saves serialize by revision and use the last complete
   library.setMode("advanced");
   assert.equal(library.get(preset.id).draft[0].gainDb, 5);
   library.previewBand(preset.id, 0, { gainDb: -7 });
-  library.cancelGesture(preset.id);
+  assert.equal(library.cancelGesture(preset.id), true);
   assert.equal(library.get(preset.id).draft[0].gainDb, 5);
+  assert.equal(library.cancelGesture(preset.id), false);
 });
 
 test("failed revisions preserve the draft and retry requires the latest confirmed version", async () => {

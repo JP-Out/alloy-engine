@@ -287,7 +287,9 @@ export class EqualizerLibrary {
     const current = this.get(id);
     if (current && current.draft !== current.completed) {
       this.update(id, { draft: current.completed });
+      return true;
     }
+    return false;
   }
 
   finish(id: string) {

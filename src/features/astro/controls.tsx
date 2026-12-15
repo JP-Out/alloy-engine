@@ -82,7 +82,10 @@ export function Help({ label, text }: { label: Text; text: Text }) {
         onFocus={() => setDismissed(false)}
         onPointerEnter={() => setDismissed(false)}
         onKeyDown={(event) => {
-          if (event.key === "Escape") setDismissed(true);
+          if (event.key === "Escape" && !dismissed) {
+            event.preventDefault();
+            setDismissed(true);
+          }
         }}
       >
         <CircleHelp aria-hidden size={16} />
@@ -266,8 +269,15 @@ export function SliderControl({
           onPointerCancel={cancel}
           onBlur={blur}
           onKeyDown={(event) => {
-            if (event.key === "Escape") cancel();
-            else if (rangeKeys.has(event.key)) {
+            if (event.key === "Escape") {
+              if (
+                gesture.current ||
+                draftValue.current !== null ||
+                pending.current !== null
+              )
+                event.preventDefault();
+              cancel();
+            } else if (rangeKeys.has(event.key)) {
               if (event.repeat && heldKey.current !== event.key) {
                 event.preventDefault();
                 return;

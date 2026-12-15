@@ -30,6 +30,7 @@ import {
   type DeviceView,
   type Route,
 } from "./features/navigation/routes";
+import { useEscapeBack } from "./features/navigation/escape";
 import { DeviceName } from "./features/settings/device-name";
 import { isDemoInventory } from "./features/vata/model";
 import { VataLighting } from "./features/vata/page";
@@ -295,6 +296,14 @@ function AppContent({
     setSettingsOpen(!settingsOpen);
   }
 
+  function returnHome() {
+    navigate(homeRoute);
+  }
+
+  useEscapeBack(
+    settingsOpen ? toggleSettings : route.kind === "device" ? returnHome : null,
+  );
+
   return (
     <div className="alloy-window bg-background text-foreground">
       <Header
@@ -368,7 +377,7 @@ function AppContent({
           <DeviceLayout
             model={route.model}
             view={route.view}
-            onHome={() => navigate(homeRoute)}
+            onHome={returnHome}
             onView={chooseDeviceView}
           >
             <main

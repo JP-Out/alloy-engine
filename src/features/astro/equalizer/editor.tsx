@@ -26,7 +26,8 @@ type EditorProps = {
     values: Partial<Pick<EqBand, "gainDb" | "frequencyHz" | "bandwidthRaw">>,
   ) => void;
   finish: () => void;
-  cancel: () => void;
+  /** Descarta o ajuste em andamento; retorna se havia algo a descartar. */
+  cancel: () => boolean;
 };
 
 function gain(value: number) {
@@ -89,7 +90,8 @@ export function BasicEditor({
                 onKeyUp={finish}
                 onBlur={finish}
                 onKeyDown={(event) => {
-                  if (event.key === "Escape") cancel();
+                  if (event.key === "Escape" && cancel())
+                    event.preventDefault();
                 }}
               />
             </div>
@@ -302,10 +304,10 @@ function Curve({ bands, band, select, update, finish, cancel }: EditorProps) {
                     ? 1
                     : -1;
                 if (event.key === "Escape") {
-                  event.stopPropagation();
-                  cancel();
-                  if (drag.current)
-                    plot.current?.releasePointerCapture(drag.current.pointer);
+                  const dragging = drag.current;
+                  if (cancel() || dragging) event.preventDefault();
+                  if (dragging)
+                    plot.current?.releasePointerCapture(dragging.pointer);
                   return;
                 }
                 if (
