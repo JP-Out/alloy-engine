@@ -147,18 +147,21 @@ function AppContent({
   const homeContext = useRef<{ id: DeviceId; scrollTop: number } | null>(
     restored?.home ?? null,
   );
-  // Rota restaurada e sua rolagem; vale até a próxima navegação, porque o
-  // periférico pode chegar depois da Home de recuperação.
+  // Rota restaurada e sua rolagem; vale até a primeira exibição dela ou uma
+  // navegação para outra rota, porque o periférico pode chegar depois da Home
+  // de espera. `settled`: a rolagem guardada já foi aplicada ou cedida.
   const reloadTarget = useRef<{
     route: Route;
     scrollTop: number;
     shown: boolean;
+    settled: boolean;
   } | null>(
-    restored && !restored.screen.settings
+    restored
       ? {
           route: restored.screen.route,
           scrollTop: restored.scroll.route,
           shown: false,
+          settled: false,
         }
       : null,
   );
@@ -270,15 +273,28 @@ function AppContent({
     const content = routeContent.current;
     if (!content || settingsOpen) return;
     const target = reloadTarget.current;
-    if (target) {
+    if (target && !target.shown) {
       // Enquanto o periférico restaurado não chega, a Home exibida é só
-      // recuperação: nada de foco nem de rolagem guardada.
+      // espera: nada de foco nem de rolagem guardada.
       if (!sameRoute(route, target.route)) return;
       target.shown = true;
       stopScroll.current();
-      if (route.kind === "device")
-        heading.current?.focus({ preventScroll: true });
-      stopScroll.current = holdScroll(content, target.scrollTop);
+      // Fechar as Configurações restauradas devolve o foco ao botão delas.
+      const closing = settingsContext.current;
+      settingsContext.current = null;
+      const focus = closing
+        ? settingsButton.current
+        : route.kind === "device"
+          ? heading.current
+          : null;
+      if (focus && quietReturn.current) quietFocus(focus);
+      else focus?.focus({ preventScroll: true });
+      quietReturn.current = false;
+      stopScroll.current = holdScroll(content, target.scrollTop, {
+        onSettle: () => {
+          target.settled = true;
+        },
+      });
       return;
     }
     const quiet = quietReturn.current;
@@ -340,19 +356,27 @@ function AppContent({
     });
   }
 
-  const screen: Screen = { route, settings: settingsOpen };
+  // Antes da primeira resposta do inventário (só após uma recarga a rota
+  // selecionada é de um periférico nesse momento), a Home exibida é espera:
+  // a tela atual continua sendo a selecionada.
+  const inventoryPending = !inventory.snapshot && !inventory.error;
+  const currentRoute = inventoryPending ? selectedRoute : route;
+  const screen: Screen = { route: currentRoute, settings: settingsOpen };
 
   function available({ route: target }: Screen) {
-    if (target.kind === "home") return true;
+    if (target.kind === "home" || inventoryPending) return true;
     const known = devices.find(({ id }) => id === target.id);
     return known !== undefined && allowsView(known.model, target.view);
   }
 
   /** Exibe uma tela; o histórico já foi atualizado por quem chamou. */
   function show(next: Screen) {
-    // Uma navegação encerra a restauração de uma recarga ainda pendente.
-    reloadTarget.current = null;
-    stopScroll.current();
+    // Ir para outra rota encerra a restauração de uma recarga.
+    const target = reloadTarget.current;
+    if (target && (target.shown || !sameRoute(target.route, next.route))) {
+      reloadTarget.current = null;
+      stopScroll.current();
+    }
     if (panelScroll) setPanelScroll(0);
     if (next.settings && !settingsOpen) {
       settingsContext.current = {
@@ -366,7 +390,7 @@ function AppContent({
     }
     if (
       !settingsOpen &&
-      route.kind === "home" &&
+      currentRoute.kind === "home" &&
       next.route.kind === "device"
     ) {
       homeContext.current = {
@@ -380,10 +404,10 @@ function AppContent({
       navigate(
         next.route,
         next.route.kind === "device" &&
-          (route.kind !== "device" || route.id !== next.route.id),
+          (currentRoute.kind !== "device" || currentRoute.id !== next.route.id),
       );
     } else if (next.settings) {
-      setRoute(route);
+      setRoute(next.route);
     }
     if (next.settings !== settingsOpen) setSettingsOpen(next.settings);
   }
@@ -418,8 +442,8 @@ function AppContent({
   }
 
   function toggleSettings() {
-    if (settingsOpen) goUp({ route, settings: false });
-    else go({ route, settings: true });
+    if (settingsOpen) goUp({ route: currentRoute, settings: false });
+    else go({ route: currentRoute, settings: true });
   }
 
   function returnHome() {
@@ -461,12 +485,16 @@ function AppContent({
     screen: { route: selectedRoute, settings: settingsOpen },
     history: screens.current,
     scroll: {
-      route: settingsOpen
-        ? (settingsContext.current?.scrollTop ?? 0)
-        : reloadTarget.current && !reloadTarget.current.shown
+      // Uma rolagem restaurada ainda não aplicada continua sendo a guardada.
+      route:
+        reloadTarget.current && !reloadTarget.current.settled
           ? reloadTarget.current.scrollTop
-          : (routeContent.current?.scrollTop ?? 0),
-      settings: settingsOpen ? (settingsPanel.current?.scrollTop ?? 0) : 0,
+          : settingsOpen
+            ? (settingsContext.current?.scrollTop ?? 0)
+            : (routeContent.current?.scrollTop ?? 0),
+      settings: settingsOpen
+        ? panelScroll || (settingsPanel.current?.scrollTop ?? 0)
+        : 0,
     },
     home: homeContext.current,
     equalizer: {
@@ -513,6 +541,7 @@ function AppContent({
           channel={channel}
           panelRef={settingsPanel}
           initialScroll={panelScroll}
+          onRestored={() => setPanelScroll(0)}
           onBack={toggleSettings}
         />
       )}

@@ -24,7 +24,7 @@ const calls = [];
 let devices = [vata];
 let changes = null;
 const current = () => ({ ...inventory, devices });
-const responses = {
+const defaults = {
   get_settings: () => settings,
   list_inventory: current,
   refresh_inventory: current,
@@ -36,6 +36,15 @@ const responses = {
   save_session_route: () => [],
   watch_vata: () => vataState,
 };
+
+let responses = { ...defaults };
+
+/** Resposta do backend que só chega quando o teste a libera. */
+function deferred() {
+  let resolve;
+  const promise = new Promise((done) => (resolve = done));
+  return { promise, resolve };
+}
 
 let server;
 let App;
@@ -52,6 +61,7 @@ afterEach(() => {
   performance.getEntriesByType = original;
   window.sessionStorage.clear();
   devices = [vata];
+  responses = { ...defaults };
 });
 
 after(async () => {
@@ -244,6 +254,84 @@ test("uma abertura nova ignora a tela guardada", async () => {
   try {
     assert.equal(onDevice(), false, "restoreView desligado: a Home");
     assert.equal(count("refresh_inventory"), 0);
+  } finally {
+    await close();
+  }
+});
+
+test("fechar as Configurações restauradas antes do inventário mantém o periférico", async () => {
+  await open();
+  try {
+    await click(card());
+    await click(byLabel("Configurações"));
+    const late = deferred();
+    const wait = () => late.promise;
+    responses = {
+      ...defaults,
+      list_inventory: wait,
+      refresh_inventory: wait,
+      watch_inventory: async (args) => {
+        changes = args.changes;
+        return wait();
+      },
+    };
+    await reload();
+    assert.equal(onSettings(), true);
+
+    await press("Escape");
+    assert.equal(onSettings(), false);
+    assert.equal(onDevice(), false, "Home de espera");
+    assert.equal(count("save_session_route"), 0, "a seleção não mudou");
+
+    await act(async () => late.resolve(current()));
+    await settle();
+    assert.equal(heading(), "Iluminação", "o periférico restaurado aparece");
+    assert.equal(document.activeElement, byLabel("Configurações"));
+    await back();
+    assert.equal(onDevice(), false, "o histórico anterior continua");
+  } finally {
+    await close();
+  }
+});
+
+test("recarregar de novo com as Configurações carregando guarda a rolagem", async () => {
+  const saved = {
+    screen: { route: { kind: "home" }, settings: true },
+    history: null,
+    scroll: { route: 0, settings: 340 },
+    home: null,
+    equalizer: null,
+  };
+  window.sessionStorage.setItem("alloy-engine:reload", JSON.stringify(saved));
+  const late = deferred();
+  responses = { ...defaults, get_settings: () => late.promise };
+  const stored = () =>
+    JSON.parse(window.sessionStorage.getItem("alloy-engine:reload")).scroll;
+  await open({ reload: true });
+  try {
+    assert.equal(onSettings(), true, "carregando as Configurações");
+    await act(async () => {
+      window.dispatchEvent(new window.Event("pagehide"));
+    });
+    assert.equal(stored().settings, 340, "o painel ainda não existia");
+
+    await act(async () => late.resolve(settings));
+    await settle();
+    await act(async () => {
+      window.dispatchEvent(new window.Event("pagehide"));
+    });
+    assert.equal(stored().settings, 340, "a restauração ainda espera altura");
+
+    // O usuário assume a rolagem: passa a valer a posição real do painel.
+    await act(async () => {
+      document
+        .querySelector(".settings-panel")
+        .dispatchEvent(new window.Event("wheel", { bubbles: true }));
+    });
+    await act(async () => {
+      window.dispatchEvent(new window.Event("pagehide"));
+    });
+    assert.equal(stored().settings, 0);
   } finally {
     await close();
   }

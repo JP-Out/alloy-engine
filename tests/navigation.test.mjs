@@ -280,28 +280,43 @@ function scroller(height) {
 }
 
 test("a rolagem restaurada espera o conteúdo e cede à interação", () => {
+  let settled = 0;
+  const onSettle = () => (settled += 1);
   const ready = scroller(1000);
-  holdScroll(ready.element, 300);
+  holdScroll(ready.element, 300, { onSettle });
   assert.equal(ready.element.scrollTop, 300, "conteúdo pronto: imediato");
   assert.equal(ready.listeners.size, 0);
+  assert.equal(settled, 1);
+
+  holdScroll(scroller(0).element, 0, { onSettle });
+  assert.equal(settled, 2, "nada a restaurar");
 
   const late = scroller(100);
-  holdScroll(late.element, 300);
+  holdScroll(late.element, 300, { onSettle });
   assert.equal(late.element.scrollTop, 0);
+  assert.equal(settled, 2, "ainda esperando");
   late.element.scrollHeight = 1000;
   late.frame();
   assert.equal(late.element.scrollTop, 300, "aplicada quando o conteúdo chega");
+  assert.equal(settled, 3);
 
   const touched = scroller(100);
-  holdScroll(touched.element, 300);
+  holdScroll(touched.element, 300, { onSettle });
   touched.listeners.get("wheel")();
+  assert.equal(settled, 4, "cedida ao usuário");
   touched.element.scrollHeight = 1000;
   touched.frame();
   assert.equal(touched.element.scrollTop, 0, "o usuário rolou antes");
 
   const expired = scroller(100);
-  holdScroll(expired.element, 300, 0);
+  holdScroll(expired.element, 300, { limit: 0, onSettle });
   expired.element.scrollHeight = 1000;
   expired.frame();
   assert.equal(expired.element.scrollTop, 0, "prazo esgotado");
+  assert.equal(settled, 5);
+
+  const cancelled = scroller(100);
+  holdScroll(cancelled.element, 300, { onSettle })();
+  assert.equal(cancelled.listeners.size, 0);
+  assert.equal(settled, 5, "o cancelamento externo não avisa");
 });

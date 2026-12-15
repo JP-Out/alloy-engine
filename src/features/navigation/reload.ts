@@ -202,30 +202,42 @@ export function useReloadMemory(capture: () => ReloadState) {
 /**
  * Aplica uma rolagem restaurada assim que o conteúdo, carregado aos poucos,
  * tiver altura para ela. Desiste se o usuário rolar, clicar ou teclar antes,
- * ou depois de alguns segundos. Devolve a função que cancela a espera.
+ * ou depois de alguns segundos. `onSettle` avisa quando a espera termina por
+ * conta própria (aplicada, cedida ou esgotada); a função devolvida cancela a
+ * espera sem esse aviso.
  */
-export function holdScroll(element: HTMLElement, top: number, limit = 3000) {
-  if (top <= 0) return () => {};
+export function holdScroll(
+  element: HTMLElement,
+  top: number,
+  { limit = 3000, onSettle }: { limit?: number; onSettle?: () => void } = {},
+) {
   const view = element.ownerDocument.defaultView;
-  if (!view) return () => {};
+  if (top <= 0 || !view) {
+    onSettle?.();
+    return () => {};
+  }
   const started = Date.now();
   let frame = 0;
   const interactions = ["wheel", "pointerdown", "keydown", "touchstart"];
-  function stop() {
+  function cancel() {
     view!.cancelAnimationFrame(frame);
     for (const type of interactions)
-      view!.removeEventListener(type, stop, true);
+      view!.removeEventListener(type, settle, true);
+  }
+  function settle() {
+    cancel();
+    onSettle?.();
   }
   function attempt() {
-    if (!element.isConnected) return stop();
+    if (!element.isConnected) return settle();
     if (element.scrollHeight - element.clientHeight >= top) {
       element.scrollTop = top;
-      return stop();
+      return settle();
     }
-    if (Date.now() - started >= limit) return stop();
+    if (Date.now() - started >= limit) return settle();
     frame = view!.requestAnimationFrame(attempt);
   }
-  for (const type of interactions) view.addEventListener(type, stop, true);
+  for (const type of interactions) view.addEventListener(type, settle, true);
   attempt();
-  return stop;
+  return cancel;
 }

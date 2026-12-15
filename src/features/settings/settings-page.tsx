@@ -9,6 +9,7 @@ import {
   Usb,
 } from "lucide-react";
 import {
+  useEffectEvent,
   useLayoutEffect,
   useRef,
   useState,
@@ -56,6 +57,7 @@ export function SettingsPage({
   channel,
   panelRef,
   initialScroll = 0,
+  onRestored,
   onBack,
 }: {
   store: Store;
@@ -67,6 +69,8 @@ export function SettingsPage({
   panelRef?: RefObject<HTMLDivElement | null>;
   /** Rolagem do painel restaurada após uma recarga. */
   initialScroll?: number;
+  /** A rolagem restaurada foi aplicada, cedida ao usuário ou desistida. */
+  onRestored?: () => void;
   onBack: () => void;
 }) {
   const t = useText();
@@ -74,6 +78,7 @@ export function SettingsPage({
   const ownPanel = useRef<HTMLDivElement>(null);
   const panel = panelRef ?? ownPanel;
   const restoreTop = useRef(initialScroll);
+  const restoreSettled = useEffectEvent(() => onRestored?.());
   const cards = useRef<HTMLDivElement>(null);
   const titles = useRef<(HTMLHeadingElement | null)[]>([]);
   const destination = useRef<{ top: number } | null>(null);
@@ -116,7 +121,9 @@ export function SettingsPage({
     if (cards.current) observer.observe(cards.current);
     scroller.addEventListener("scroll", measure, { passive: true });
     // A seção ativa acompanha a rolagem restaurada pelo evento de rolagem.
-    const stopRestore = holdScroll(scroller, restoreTop.current);
+    const stopRestore = holdScroll(scroller, restoreTop.current, {
+      onSettle: restoreSettled,
+    });
     return () => {
       stopRestore();
       scroller.removeEventListener("scroll", measure);
