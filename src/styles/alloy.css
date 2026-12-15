@@ -134,7 +134,10 @@ h1[tabindex="-1"]:focus {
   outline: 0;
 }
 
-/* Foco restaurado após Esc: sem contorno até a próxima tecla (REF-004). */
+/*
+ * Foco restaurado após Esc, ou deixado pelo ponteiro antes de Esc: sem contorno
+ * até a próxima tecla de navegação (REF-004 e REF-008).
+ */
 [data-quiet-focus][data-quiet-focus]:focus-visible {
   outline: 0;
 }

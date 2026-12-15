@@ -1,5 +1,10 @@
 import { useEffect, useEffectEvent } from "react";
-import { plainEscape, type EscapeKeyEvent } from "../../lib/escape-key.ts";
+import {
+  editsText,
+  plainEscape,
+  type EscapeKeyEvent,
+  type KeyTarget,
+} from "../../lib/escape-key.ts";
 
 export type { EscapeKeyEvent };
 
@@ -9,11 +14,8 @@ export type { EscapeKeyEvent };
  * Esc têm prioridade e sinalizam isso com `preventDefault()`.
  */
 
-interface EscapeTarget {
+interface EscapeTarget extends KeyTarget {
   closest?: (selector: string) => unknown;
-  tagName?: string;
-  type?: string;
-  isContentEditable?: boolean;
 }
 
 interface EscapeRoot {
@@ -22,26 +24,6 @@ interface EscapeRoot {
 
 const openLayer =
   "dialog, [role='dialog'], [role='alertdialog'], [role='menu'], [role='listbox']";
-
-const nonTextInputs = new Set([
-  "button",
-  "checkbox",
-  "color",
-  "file",
-  "hidden",
-  "image",
-  "radio",
-  "range",
-  "reset",
-  "submit",
-]);
-
-function editsText(target: EscapeTarget) {
-  if (target.isContentEditable) return true;
-  const tag = target.tagName?.toLowerCase();
-  if (tag === "textarea") return true;
-  return tag === "input" && !nonTextInputs.has(target.type ?? "text");
-}
 
 export function escapeReturns(event: EscapeKeyEvent, root?: EscapeRoot) {
   if (!plainEscape(event)) return false;

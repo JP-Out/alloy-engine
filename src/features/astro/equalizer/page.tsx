@@ -480,7 +480,7 @@ export function EqualizerPage({
               <label>
                 {t("Nome do preset")}
                 <input
-                  autoFocus
+                  data-autofocus
                   className="settings-association-select"
                   value={name}
                   maxLength={4096}

@@ -128,7 +128,16 @@ export function SettingsDialog({
   useLayoutEffect(() => {
     const element = dialog.current;
     const previousFocus = document.activeElement;
-    element?.showModal();
+    if (element) {
+      element.showModal();
+      // O showModal foca o primeiro controle (o X, por exemplo), com contorno
+      // no WebKit. O foco inicial vai ao campo marcado com data-autofocus ou,
+      // sem ele, ao próprio diálogo; Tab segue para os controles (REF-008).
+      const field = element.querySelector<HTMLElement>("[data-autofocus]");
+      field?.focus({ preventScroll: true });
+      if (!field || document.activeElement !== field)
+        element.focus({ preventScroll: true });
+    }
     return () => {
       element?.close();
       if (previousFocus instanceof HTMLElement) {
@@ -142,6 +151,7 @@ export function SettingsDialog({
   return (
     <dialog
       ref={dialog}
+      tabIndex={-1}
       aria-labelledby={id}
       className={className ? `settings-dialog ${className}` : "settings-dialog"}
       onCancel={(event) => {

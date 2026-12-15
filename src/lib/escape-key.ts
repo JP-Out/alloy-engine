@@ -33,3 +33,31 @@ export function plainEscape(event: EscapeKey) {
     !event.shiftKey
   );
 }
+
+/** Alvo de teclado, sem depender do DOM real (testes usam objetos simples). */
+export interface KeyTarget {
+  tagName?: string;
+  type?: string;
+  isContentEditable?: boolean;
+}
+
+const nonTextInputs = new Set([
+  "button",
+  "checkbox",
+  "color",
+  "file",
+  "hidden",
+  "image",
+  "radio",
+  "range",
+  "reset",
+  "submit",
+]);
+
+/** Campo de edição de texto: consome Esc e mostra o foco mesmo após clique. */
+export function editsText(target: KeyTarget) {
+  if (target.isContentEditable) return true;
+  const tag = target.tagName?.toLowerCase();
+  if (tag === "textarea") return true;
+  return tag === "input" && !nonTextInputs.has(target.type ?? "text");
+}
