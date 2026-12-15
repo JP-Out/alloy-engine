@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { EqBand, EqBands, EqResponsePoint } from "../../../lib/contracts";
 import { useText } from "../../../lib/i18n";
+import { rangeKeys, useRangeGesture } from "../../../lib/range-gesture";
 import { Help } from "../controls";
 import { calculateEqResponse } from "../equalizer-ipc";
 import {
@@ -26,7 +27,8 @@ type EditorProps = {
     values: Partial<Pick<EqBand, "gainDb" | "frequencyHz" | "bandwidthRaw">>,
   ) => void;
   finish: () => void;
-  cancel: () => void;
+  /** Descarta o ajuste em andamento; retorna se havia algo a descartar. */
+  cancel: () => boolean;
 };
 
 function gain(value: number) {
@@ -41,6 +43,8 @@ export function BasicEditor({
   cancel,
 }: EditorProps) {
   const t = useText();
+  // Um gesto para o grupo: só um fader tem foco ou arraste por vez.
+  const gesture = useRangeGesture();
   return (
     <div className="eq-faders">
       <div className="eq-fader-labels" aria-hidden="true">
@@ -81,15 +85,26 @@ export function BasicEditor({
                 max={MAX_GAIN}
                 value={band.gainDb}
                 onFocus={() => select(i)}
-                onChange={(event) =>
-                  update(i, { gainDb: event.currentTarget.valueAsNumber })
-                }
-                onPointerUp={finish}
+                onChange={(event) => {
+                  if (gesture.ignoring) return;
+                  update(i, { gainDb: event.currentTarget.valueAsNumber });
+                }}
+                onPointerDown={(event) => gesture.down(event)}
+                onPointerUp={() => {
+                  if (!gesture.ignoring) finish();
+                }}
                 onPointerCancel={cancel}
-                onKeyUp={finish}
-                onBlur={finish}
+                onKeyUp={(event) => {
+                  if (!gesture.up(event) && rangeKeys.has(event.key)) finish();
+                }}
+                onBlur={() => {
+                  gesture.blur();
+                  finish();
+                }}
                 onKeyDown={(event) => {
-                  if (event.key === "Escape") cancel();
+                  if (gesture.escape(event, cancel)) return;
+                  if (gesture.down(event) && rangeKeys.has(event.key))
+                    event.preventDefault();
                 }}
               />
             </div>
@@ -180,6 +195,8 @@ function Curve({ bands, band, select, update, finish, cancel }: EditorProps) {
   const t = useText();
   const plot = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | null>(null);
+  // Setas mantidas no Esc ficam descartadas até a soltura (REF-004).
+  const keys = useRangeGesture();
   const { points, error } = useResponse(bands);
   const limit = curveLimit(points);
   const positions = points
@@ -302,10 +319,12 @@ function Curve({ bands, band, select, update, finish, cancel }: EditorProps) {
                     ? 1
                     : -1;
                 if (event.key === "Escape") {
-                  event.stopPropagation();
-                  cancel();
-                  if (drag.current)
-                    plot.current?.releasePointerCapture(drag.current.pointer);
+                  const dragging = drag.current;
+                  if (
+                    keys.escape(event, () => cancel() || dragging !== null) &&
+                    dragging
+                  )
+                    plot.current?.releasePointerCapture(dragging.pointer);
                   return;
                 }
                 if (
@@ -315,6 +334,7 @@ function Curve({ bands, band, select, update, finish, cancel }: EditorProps) {
                 )
                   return;
                 event.preventDefault();
+                if (keys.down(event)) return;
                 select(index);
                 update(
                   index,
@@ -337,9 +357,11 @@ function Curve({ bands, band, select, update, finish, cancel }: EditorProps) {
                 );
               }}
               onKeyUp={(event) => {
+                if (keys.up(event)) return;
                 if (event.key.startsWith("Arrow")) finish();
               }}
               onBlur={() => {
+                keys.blur();
                 if (!drag.current) finish();
               }}
             >

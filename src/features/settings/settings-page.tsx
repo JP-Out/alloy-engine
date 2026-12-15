@@ -204,19 +204,7 @@ export function SettingsPage({
         : "A decoração padrão foi mantida para preservar o acesso à janela.";
 
   return (
-    <main
-      className="settings-page"
-      onKeyDown={(event) => {
-        if (
-          event.key === "Escape" &&
-          event.target instanceof Element &&
-          !event.target.closest("dialog")
-        ) {
-          event.preventDefault();
-          onBack();
-        }
-      }}
-    >
+    <main className="settings-page">
       <div className="settings-layout">
         <div className="settings-heading">
           <Button

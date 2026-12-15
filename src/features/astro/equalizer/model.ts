@@ -285,9 +285,9 @@ export class EqualizerLibrary {
 
   cancelGesture(id: string) {
     const current = this.get(id);
-    if (current && current.draft !== current.completed) {
-      this.update(id, { draft: current.completed });
-    }
+    if (!current || sameBands(current.draft, current.completed)) return false;
+    this.update(id, { draft: current.completed });
+    return true;
   }
 
   finish(id: string) {

@@ -32,6 +32,7 @@ import {
   type Rgb,
 } from "./color";
 import { catalogKey } from "./catalog-keys";
+import { rangeKeys, useRangeGesture } from "../../lib/range-gesture";
 import {
   directionLabels,
   effectName,
@@ -64,11 +65,22 @@ export function SteppedSlider({
   const t = useText();
   const id = useId();
   const [drag, setDrag] = useState<number | null>(null);
+  // Esc descarta o rascunho e o gesto em curso; o restante dele não o
+  // recria nem o confirma (REF-004).
+  const gesture = useRangeGesture();
   const shown = drag ?? value;
-  const commit = () => {
+  const confirm = () => {
     if (drag === null) return;
     setDrag(null);
     if (drag !== value) onCommit?.(drag);
+  };
+  // Fim do gesto: confirma o rascunho, salvo se o Esc o descartou.
+  const commit = (event?: { type: string; key?: string }) => {
+    if (event?.type === "keyup" && event.key !== undefined) {
+      // Só a soltura de uma tecla de ajuste encerra um gesto de teclado.
+      if (gesture.up({ key: event.key }) || !rangeKeys.has(event.key)) return;
+    } else if (gesture.ignoring) return;
+    confirm();
   };
   return (
     <div className="astro-slider vata-slider">
@@ -99,12 +111,29 @@ export function SteppedSlider({
           aria-valuetext={`${shown} / ${max}`}
           onChange={(event) => {
             const next = event.currentTarget.valueAsNumber;
-            if (onCommit) setDrag(snapLevel(next, shown, allowed ?? []));
-            else onChange?.(next);
+            if (!onCommit) onChange?.(next);
+            else if (!gesture.ignoring)
+              setDrag(snapLevel(next, shown, allowed ?? []));
+          }}
+          onPointerDown={(event) => gesture.down(event)}
+          onKeyDown={(event) => {
+            if (
+              gesture.escape(event, () => {
+                if (drag === null) return false;
+                setDrag(null);
+                return true;
+              })
+            )
+              return;
+            if (gesture.down(event) && rangeKeys.has(event.key))
+              event.preventDefault();
           }}
           onPointerUp={commit}
           onKeyUp={commit}
-          onBlur={commit}
+          onBlur={() => {
+            gesture.blur();
+            confirm();
+          }}
         />
       </div>
       <div className="astro-scale" aria-hidden>

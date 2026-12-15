@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Evitar textos explicativos sobre o funcionamento interno da interface (tooltips e notas do tipo "como isso funciona"): manter apenas mensagens curtas que informem um fato ou um estado úteis ao usuário. Manter tudo padronizado: usar somente as cores, os tamanhos e os espaçamentos já definidos no Design System (quadro Foundations do Figma: https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65), sem inventar valores novos; se faltar um valor, defini-lo primeiro no Figma a partir dos tokens existentes. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 44 referências pendentes — 14 de interface, 19 de lógica e 11 de prototipação.
+**Resumo:** 43 referências pendentes — 14 de interface, 18 de lógica e 11 de prototipação.
 
 ## Ordem de execução
 
@@ -367,7 +367,7 @@ Ajustes de regras, estados, navegação e interação. Inclui, futuramente, regr
 ### REF-004 — Voltar à Home com a tecla Escape
 
 - **Data:** 11/12/2026
-- **Status:** Pendente
+- **Status:** Concluída (15/12/2026). Esc executa a ação da seta nos menus de primeiro nível, pela regra central em `src/features/navigation/escape.ts`, e cede a menus, diálogos, campos de texto e ajustes em curso, que os sliders do ASTRO, do VATA e do EQ descartam pelo gesto único de `src/lib/range-gesture.ts`. O foco restaurado por Esc volta sem contorno (`src/lib/quiet-focus.ts`), e os títulos focados por código não exibem contorno. Revisão DuoForge aprovada na 5/5, commit `f2d47e6`, com orçamento ampliado por autorização do usuário. A correção de foco posterior (`5d616e8`), feita após a validação manual, foi dispensada de nova revisão por decisão do usuário. Validação manual no WebKitGTK (`npm run preview`) aprovada pelo usuário em 15/12/2026. O descarte por Esc no slider físico do VATA, ausente na simulação, fica coberto só pelos testes automatizados (`tests/dom/escape.test.mjs`).
 - **Área:** Navegação global
 - **Categoria:** Navegação e usabilidade
 - **Comportamento atual:** Nas telas dos periféricos, pressionar Esc não retorna à Home e deixa o título da janela com aparência de foco por teclado. Nas Configurações, o retorno já funciona.

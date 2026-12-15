@@ -13,6 +13,7 @@ import {
 import {
   createContext,
   useContext,
+  useEffect,
   useLayoutEffect,
   useId,
   useRef,
@@ -28,6 +29,8 @@ import {
   type NoiseGate,
 } from "../../lib/contracts";
 import { LocaleContext, useText, type Text } from "../../lib/i18n";
+import { escapeReturns } from "../navigation/escape";
+import { rangeKeys, useRangeGesture } from "../../lib/range-gesture";
 
 const reason: Partial<Record<Availability, Text>> = {
   disconnected: "Dispositivo indisponível.",
@@ -73,17 +76,37 @@ export function Help({ label, text }: { label: Text; text: Text }) {
   const t = useText();
   const detail = useId();
   const [dismissed, setDismissed] = useState(false);
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const visible = (hovered || focused) && !dismissed;
+  useEffect(() => {
+    if (!visible) return;
+    // A dica visível (por foco ou mouse) fecha com Esc antes da navegação
+    // global, sem mover o foco atual.
+    function dismiss(event: globalThis.KeyboardEvent) {
+      if (!escapeReturns(event, document)) return;
+      event.preventDefault();
+      setDismissed(true);
+    }
+    document.addEventListener("keydown", dismiss);
+    return () => document.removeEventListener("keydown", dismiss);
+  }, [visible]);
   return (
-    <span className="astro-help">
+    <span
+      className="astro-help"
+      onPointerEnter={() => setHovered(true)}
+      onPointerLeave={() => setHovered(false)}
+    >
       <button
         type="button"
         aria-label={t(label)}
         aria-describedby={detail}
-        onFocus={() => setDismissed(false)}
-        onPointerEnter={() => setDismissed(false)}
-        onKeyDown={(event) => {
-          if (event.key === "Escape") setDismissed(true);
+        onFocus={() => {
+          setFocused(true);
+          setDismissed(false);
         }}
+        onBlur={() => setFocused(false)}
+        onPointerEnter={() => setDismissed(false)}
       >
         <CircleHelp aria-hidden size={16} />
       </button>
@@ -129,17 +152,6 @@ type SliderProps = {
   onCancel: () => void;
 };
 
-const rangeKeys = new Set([
-  "ArrowLeft",
-  "ArrowRight",
-  "ArrowUp",
-  "ArrowDown",
-  "Home",
-  "End",
-  "PageUp",
-  "PageDown",
-]);
-
 export function SliderControl({
   label,
   help,
@@ -160,6 +172,8 @@ export function SliderControl({
     revision: number;
   } | null>(null);
   const gesture = useRef(false);
+  // Esc descarta o gesto em curso; o restante dele é ignorado (REF-004).
+  const range = useRangeGesture();
   const heldKey = useRef<string | null>(null);
   const draftValue = useRef<number | null>(null);
   const serial = useRef(0);
@@ -259,15 +273,35 @@ export function SliderControl({
           value={handle}
           aria-valuetext={percent}
           disabled={!allowed}
-          onPointerDown={() => {
-            gesture.current = true;
+          onPointerDown={(event) => {
+            if (!range.down(event)) gesture.current = true;
           }}
-          onPointerUp={finish}
+          onPointerUp={() => {
+            if (!range.ignoring) finish();
+          }}
           onPointerCancel={cancel}
-          onBlur={blur}
+          onBlur={() => {
+            range.blur();
+            blur();
+          }}
           onKeyDown={(event) => {
-            if (event.key === "Escape") cancel();
-            else if (rangeKeys.has(event.key)) {
+            if (
+              range.escape(event, () => {
+                if (
+                  !gesture.current &&
+                  draftValue.current === null &&
+                  pending.current === null
+                )
+                  return false;
+                cancel();
+                return true;
+              }) ||
+              event.key === "Escape"
+            )
+              return;
+            if (range.down(event)) {
+              if (rangeKeys.has(event.key)) event.preventDefault();
+            } else if (rangeKeys.has(event.key)) {
               if (event.repeat && heldKey.current !== event.key) {
                 event.preventDefault();
                 return;
@@ -277,11 +311,13 @@ export function SliderControl({
             }
           }}
           onKeyUp={(event) => {
+            if (range.up(event)) return;
             if (event.key !== heldKey.current) return;
             heldKey.current = null;
             finish();
           }}
           onChange={(event) => {
+            if (range.ignoring) return;
             const next = event.currentTarget.valueAsNumber;
             draftValue.current = next;
             setDraft({ value: next, revision: interactionRevision });

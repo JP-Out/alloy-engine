@@ -30,6 +30,8 @@ import {
   type DeviceView,
   type Route,
 } from "./features/navigation/routes";
+import { useEscapeBack } from "./features/navigation/escape";
+import { quietFocus } from "./lib/quiet-focus";
 import { DeviceName } from "./features/settings/device-name";
 import { isDemoInventory } from "./features/vata/model";
 import { VataLighting } from "./features/vata/page";
@@ -106,6 +108,8 @@ function AppContent({
     scrollTop: number;
   } | null>(null);
   const homeContext = useRef<{ id: DeviceId; scrollTop: number } | null>(null);
+  // O último retorno foi pedido por Esc: o foco volta sem o contorno.
+  const escapeReturn = useRef(false);
   const inventory = useHomeInventory();
   const homeView = useHomeViewPreference();
   const prefs = store.snapshot?.settings;
@@ -208,13 +212,20 @@ function AppContent({
   useLayoutEffect(() => {
     const content = routeContent.current;
     if (!content || settingsOpen) return;
+    const quiet = escapeReturn.current;
+    escapeReturn.current = false;
+    const restore = (target: HTMLElement | null | undefined) => {
+      if (!target) return;
+      if (quiet) quietFocus(target);
+      else target.focus({ preventScroll: true });
+    };
     const settings = settingsContext.current;
     if (settings) {
       content.scrollTop = settings.scrollTop;
       const target = settings.focus?.isConnected
         ? settings.focus
         : settingsButton.current;
-      target?.focus({ preventScroll: true });
+      restore(target);
       settingsContext.current = null;
       return;
     }
@@ -229,7 +240,7 @@ function AppContent({
     const card = Array.from(
       content.querySelectorAll<HTMLElement>("[data-device-id]"),
     ).find((item) => item.dataset.deviceId === context.id);
-    (card ?? heading.current)?.focus({ preventScroll: true });
+    restore(card ?? heading.current);
     homeContext.current = null;
   }, [route, settingsOpen]);
 
@@ -294,6 +305,25 @@ function AppContent({
     }
     setSettingsOpen(!settingsOpen);
   }
+
+  function returnHome() {
+    navigate(homeRoute);
+  }
+
+  // Esc equivale à seta; o foco restaurado vem sem contorno.
+  function escapeSettings() {
+    escapeReturn.current = true;
+    toggleSettings();
+  }
+
+  function escapeHome() {
+    escapeReturn.current = true;
+    returnHome();
+  }
+
+  useEscapeBack(
+    settingsOpen ? escapeSettings : route.kind === "device" ? escapeHome : null,
+  );
 
   return (
     <div className="alloy-window bg-background text-foreground">
@@ -368,7 +398,7 @@ function AppContent({
           <DeviceLayout
             model={route.model}
             view={route.view}
-            onHome={() => navigate(homeRoute)}
+            onHome={returnHome}
             onView={chooseDeviceView}
           >
             <main
