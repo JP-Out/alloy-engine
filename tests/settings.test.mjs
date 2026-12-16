@@ -28,55 +28,64 @@ test("resolve idiomas explícitos e o fallback do ambiente", () => {
   assert.equal(resolveLocale("english", "pt-BR"), "en");
 });
 
-test("scroll spy seleciona a última categoria ao final", () => {
-  const sections = [
-    { top: 0, height: 346 },
-    { top: 370, height: 306 },
-    { top: 700, height: 526 },
-    { top: 1250, height: 40 },
-  ];
-  assert.equal(activeCategory(sections, 0, 600, 1290), 0);
-  assert.equal(activeCategory(sections, 370, 600, 1290), 1);
-  assert.equal(activeCategory(sections, 690, 600, 1290), 3);
+// Cards como os das Configurações em 1024×680: título fixo de 99 px, área
+// visível de 521 px e 24 px entre os cards (topos em coordenadas do conteúdo).
+const heights = [389, 288, 288, 366, 310, 344, 344];
+const cardsAt = (offset) => {
+  let top = offset;
+  return heights.map((height) => {
+    const box = { top, height };
+    top += height + 24;
+    return box;
+  });
+};
+const sections = cardsAt(99);
+const content = sections.at(-1).top + sections.at(-1).height + 32;
+const view = { offset: 99, height: 521, maxScroll: content - 620 };
+const at = (scrollTop, sizes = view, boxes = sections) =>
+  activeCategory(boxes, { ...sizes, scrollTop });
+
+test("scroll spy troca de seção quando o card chega ao meio da área visível", () => {
+  assert.equal(at(0), 0);
+  // Aparência (topo em 512) ativa quando chega ao meio (99 + 260,5).
+  assert.equal(at(152), 0);
+  assert.equal(at(153), 1);
+  // O clique põe o card no topo e a seção escolhida continua ativa.
+  for (let index = 0; index < 4; index++)
+    assert.equal(at(sections[index].top - 99), index, `clique ${index}`);
 });
 
-test("scroll spy antecipa a seção seguinte na metade do card anterior (REF-007)", () => {
-  const sections = [
-    { top: 0, height: 400 },
-    { top: 424, height: 300 },
-    { top: 748, height: 600 },
-    { top: 1372, height: 500 },
-  ];
-  const at = (top) => activeCategory(sections, top, 500, 1872);
-  // Geral só cede depois de metade do card ter saído pelo topo.
-  assert.equal(at(199), 0);
-  assert.equal(at(200), 1, "Aparência ativa com metade de Geral ainda visível");
-  assert.equal(at(573), 1);
-  assert.equal(at(574), 2);
-  // A seção depende só da posição (não do sentido) e cresce ao descer.
-  const order = [0, 100, 199, 200, 400, 573, 574, 900, 1047, 1048, 1300, 1372];
-  const picked = order.map(at);
-  assert.deepEqual(
-    picked,
-    [...picked].sort((x, y) => x - y),
-    "nunca volta ao descer",
-  );
-  // No fim da rolagem vale a última, mesmo antes do limiar.
-  assert.equal(at(1372), 3);
+test("scroll spy passa por todas as seções até o fim, sem pular nenhuma", () => {
+  const seen = [];
+  for (let top = 0; top <= view.maxScroll; top++) {
+    const index = at(top);
+    if (seen.at(-1) !== index) seen.push(index);
+  }
+  assert.deepEqual(seen, [0, 1, 2, 3, 4, 5, 6], "ordem única ao descer");
+  const up = [];
+  for (let top = view.maxScroll; top >= 0; top--) {
+    const index = at(top);
+    if (up.at(-1) !== index) up.push(index);
+  }
+  assert.deepEqual(up, [6, 5, 4, 3, 2, 1, 0], "mesma sequência ao subir");
+  // Dados e diagnóstico tem um trecho próprio antes de Sobre.
+  const dados = [];
+  for (let top = 0; top <= view.maxScroll; top++)
+    if (at(top) === 5) dados.push(top);
+  assert.ok(dados.length > 60, `Dados por ${dados.length} px`);
+  assert.equal(at(view.maxScroll), 6, "Sobre no fim da rolagem");
 });
 
-test("scroll spy espera a seção seguinte aparecer em janelas baixas", () => {
-  const sections = [
-    { top: 0, height: 800 },
-    { top: 824, height: 300 },
-    { top: 1148, height: 300 },
-  ];
-  const at = (top) => activeCategory(sections, top, 200, 1448);
-  assert.equal(at(400), 0, "metade passou, mas Aparência ainda não aparece");
-  assert.equal(at(624), 0);
-  assert.equal(at(625), 1);
-  assert.equal(at(0), 0, "a primeira no início da rolagem");
-  assert.equal(at(1248), 2, "a última no fim da rolagem");
+test("scroll spy em janela baixa e sem rolagem", () => {
+  const low = { offset: 74, height: 286, maxScroll: content - 360 };
+  const boxes = cardsAt(74);
+  const seen = [];
+  for (let top = 0; top <= low.maxScroll; top++) {
+    const index = at(top, low, boxes);
+    if (seen.at(-1) !== index) seen.push(index);
+  }
+  assert.deepEqual(seen, [0, 1, 2, 3, 4, 5, 6]);
+  assert.equal(at(0, { ...view, maxScroll: 0 }), 0, "tudo visível");
 });
 
 test("valida renomeação com os mesmos domínios do núcleo", () => {

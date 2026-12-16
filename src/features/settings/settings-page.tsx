@@ -126,12 +126,12 @@ export function SettingsPage({
           : null;
       });
       setSelected(
-        activeCategory(
-          sections,
-          scroller.scrollTop + offset,
-          view,
-          scroller.scrollHeight,
-        ),
+        activeCategory(sections, {
+          scrollTop: scroller.scrollTop,
+          maxScroll: scroller.scrollHeight - scroller.clientHeight,
+          offset,
+          height: view,
+        }),
       );
     };
     const observer = new ResizeObserver(measure);
