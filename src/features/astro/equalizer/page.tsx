@@ -1,6 +1,7 @@
 import { Download, Plus, RotateCcw, Undo2, X } from "lucide-react";
 import {
   useEffect,
+  useEffectEvent,
   useRef,
   useState,
   useSyncExternalStore,
@@ -26,7 +27,15 @@ import {
 } from "../equalizer-ipc";
 import { AdvancedEditor, BasicEditor } from "./editor";
 import { SlotMemory } from "./memory";
-import { eqKey, sameBands, staleEq, type EqualizerLibrary } from "./model";
+import { rangeKeys } from "../../../lib/range-gesture";
+import { undoField, undoShortcut } from "./undo-key";
+import {
+  canUndo,
+  eqKey,
+  sameBands,
+  staleEq,
+  type EqualizerLibrary,
+} from "./model";
 import { PresetMenu, type PresetAction } from "./preset-menu";
 
 type Dialog =
@@ -84,6 +93,50 @@ export function EqualizerPage({
     },
     [id, library, state.mode],
   );
+
+  // REF-029: Ctrl+Z aciona o Desfazer com a mesma regra do botão; não age com
+  // as Configurações, um diálogo ou um menu abertos, em outros campos de texto
+  // nem durante um ajuste ainda em andamento. Nos campos numéricos do editor, o
+  // desfazer nativo (pilha da página inteira) nunca roda.
+  const onUndoKey = useEffectEvent((event: KeyboardEvent) => {
+    if (!active || dialog || !undoShortcut(event, document)) return;
+    if ((event.target as Element | null)?.closest?.(undoField))
+      event.preventDefault();
+    if (!current || !canUndo(current)) return;
+    // Ajuste em andamento: ponteiro pressionado no editor (fader ou ponto da
+    // curva) ou tecla de ajuste mantida, mesmo que o valor tenha voltado ao
+    // inicial; ou rascunho ainda não confirmado.
+    const held = adjusting.current;
+    if (held.pointers.size || held.keys.size) return;
+    if (!sameBands(current.draft, current.completed)) return;
+    event.preventDefault();
+    library.undo(current.preset.id);
+  });
+  const adjusting = useRef({
+    pointers: new Set<number>(),
+    keys: new Set<string>(),
+  });
+  useEffect(() => {
+    const listener = (event: KeyboardEvent) => onUndoKey(event);
+    // A soltura vale em qualquer ponto da janela (o arraste pode sair do
+    // editor ou estar capturado pela curva).
+    const release = (event: PointerEvent) =>
+      adjusting.current.pointers.delete(event.pointerId);
+    const reset = () => {
+      adjusting.current.pointers.clear();
+      adjusting.current.keys.clear();
+    };
+    window.addEventListener("keydown", listener);
+    window.addEventListener("pointerup", release, true);
+    window.addEventListener("pointercancel", release, true);
+    window.addEventListener("blur", reset);
+    return () => {
+      window.removeEventListener("keydown", listener);
+      window.removeEventListener("pointerup", release, true);
+      window.removeEventListener("pointercancel", release, true);
+      window.removeEventListener("blur", reset);
+    };
+  }, []);
 
   function open(next: Dialog) {
     setFailure(null);
@@ -313,6 +366,14 @@ export function EqualizerPage({
         <section
           className="eq-panel eq-editor"
           aria-label={t("Editor do equalizador")}
+          onPointerDownCapture={(event) =>
+            adjusting.current.pointers.add(event.pointerId)
+          }
+          onKeyDownCapture={(event) => {
+            if (rangeKeys.has(event.key)) adjusting.current.keys.add(event.key);
+          }}
+          onKeyUpCapture={(event) => adjusting.current.keys.delete(event.key)}
+          onBlurCapture={() => adjusting.current.keys.clear()}
         >
           <div className="eq-toolbar">
             <h2
@@ -322,6 +383,24 @@ export function EqualizerPage({
               {current?.preset.name ?? t("Equalizador")}
             </h2>
             <div className="eq-toolbar-actions">
+              {/* REF-028: o espaço do Desfazer fica reservado à esquerda do
+                  Restaurar, para a barra não se mover quando ele aparece. */}
+              <span className="eq-undo-slot">
+                {current && canUndo(current) && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="eq-tool"
+                    aria-label={t("Desfazer")}
+                    aria-keyshortcuts="Control+Z"
+                    title={t("Desfazer")}
+                    onClick={() => library.undo(current.preset.id)}
+                  >
+                    <Undo2 size={20} aria-hidden />
+                  </Button>
+                )}
+              </span>
               <Button
                 type="button"
                 variant="ghost"
@@ -339,21 +418,8 @@ export function EqualizerPage({
                   else library.restore(current.preset.id);
                 }}
               >
-                <RotateCcw size={18} aria-hidden />
+                <RotateCcw size={20} aria-hidden />
               </Button>
-              {current && current.history.length > 0 && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="eq-tool"
-                  aria-label={t("Desfazer")}
-                  title={t("Desfazer")}
-                  onClick={() => library.undo(current.preset.id)}
-                >
-                  <Undo2 size={16} aria-hidden />
-                </Button>
-              )}
               <div
                 className="eq-modes"
                 role="group"

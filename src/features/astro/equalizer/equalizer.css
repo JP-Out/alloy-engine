@@ -109,6 +109,14 @@
   flex: none;
 }
 
+/* REF-028: lugar fixo do Desfazer, do mesmo tamanho do botão. */
+.eq-undo-slot {
+  display: flex;
+  inline-size: 36px;
+  block-size: 36px;
+  flex: none;
+}
+
 .eq-toolbar .eq-library-action {
   background: var(--alloy-background);
 }
@@ -147,10 +155,18 @@
   font-variant-numeric: tabular-nums;
 }
 
-.eq-fader output {
+/* REF-028: o valor de cada banda é um campo de texto no mesmo quadro. */
+.eq-fader-value {
+  display: flex;
+  justify-content: center;
+  align-items: baseline;
+  gap: 4px;
   min-inline-size: 70px;
+  /* Nunca passa da coluna da banda: um texto longo rola dentro do campo. */
+  max-inline-size: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
   padding: 3px 5px;
-  text-align: center;
   line-height: 26px;
   font-size: 17px;
   font-weight: 600;
@@ -159,6 +175,33 @@
   background: var(--alloy-background);
   color: var(--alloy-battery);
   white-space: nowrap;
+  cursor: text;
+}
+
+.eq-fader-value input {
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  padding: 0;
+  text-align: center;
+  color: inherit;
+  font: inherit;
+}
+
+.eq-fader-value > span {
+  flex: none;
+}
+
+.eq-fader-value:focus-within {
+  outline: 2px solid var(--alloy-accent);
+}
+
+.eq-fader-value input:focus-visible {
+  outline: none;
+}
+
+.eq-fader-value:has([aria-invalid="true"]) {
+  border-color: var(--alloy-error);
 }
 
 .eq-fader-track,
@@ -673,12 +716,18 @@
     flex-wrap: wrap;
   }
 
+  /* REF-028: na linha quebrada, as ações continuam à direita, como na largura
+     normal; o lugar vazio do Desfazer não vira um recuo antes do Restaurar. */
+  .eq-toolbar-actions {
+    margin-inline-start: auto;
+  }
+
   .eq-faders {
     grid-template-columns: 20px repeat(5, minmax(0, 1fr));
     font-size: 13px;
   }
 
-  .eq-fader output {
+  .eq-fader-value {
     min-inline-size: 0;
     font-size: 13px;
   }

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   EqualizerLibrary,
   bandValue,
+  canUndo,
   curveLimit,
   draggedBand,
   plotY,
@@ -146,8 +147,61 @@ test("factory drafts persist between selections and restoration does not write",
   assert.equal(library.get(factory.id).draft[0].gainDb, 5);
   library.restore(factory.id);
   assert.equal(library.get(factory.id).draft[0].gainDb, 0);
+  // REF-029: depois de Restaurar não há o que desfazer.
   library.undo(factory.id);
-  assert.equal(library.get(factory.id).draft[0].gainDb, 5);
+  assert.equal(library.get(factory.id).draft[0].gainDb, 0);
+});
+
+test("Restaurar encerra o histórico e o Desfazer volta só com novas edições (REF-029)", async () => {
+  const writes = [];
+  let latest = preset;
+  const library = new EqualizerLibrary({
+    list: async () => [latest],
+    edit: async (request) => {
+      writes.push(request.bands.map((band) => band.gainDb));
+      latest = {
+        ...latest,
+        revision: latest.revision + 1,
+        bands: request.bands,
+      };
+      return latest;
+    },
+  });
+  await library.load();
+  assert.equal(canUndo(library.get(preset.id)), false, "sem edição");
+  for (const gainDb of [3, 6]) {
+    library.previewBand(preset.id, 0, { gainDb });
+    library.finish(preset.id);
+    await settled();
+  }
+  assert.equal(canUndo(library.get(preset.id)), true, "editado");
+  library.restore(preset.id);
+  await settled();
+  const restored = library.get(preset.id);
+  assert.equal(restored.draft[0].gainDb, 0);
+  assert.equal(restored.completed[0].gainDb, 0);
+  assert.equal(canUndo(restored), false, "o Desfazer some depois de Restaurar");
+  assert.deepEqual(
+    writes.at(-1),
+    [0, 0, 0, 0, 0],
+    "o preset salvo volta à base",
+  );
+  const saved = writes.length;
+  library.undo(preset.id);
+  await settled();
+  assert.equal(library.get(preset.id).draft[0].gainDb, 0);
+  assert.equal(writes.length, saved, "desfazer sem histórico não grava");
+
+  library.previewBand(preset.id, 1, { gainDb: -4 });
+  library.finish(preset.id);
+  await settled();
+  assert.equal(canUndo(library.get(preset.id)), true, "nova edição");
+  library.undo(preset.id);
+  await settled();
+  const undone = library.get(preset.id);
+  assert.equal(undone.draft[1].gainDb, 0, "desfaz só a nova edição");
+  assert.equal(undone.draft[0].gainDb, 0, "não traz de volta o restaurado");
+  assert.equal(canUndo(undone), false);
 });
 
 test("an external refresh upgrades a failed write to a conflict and approval only covers one revision", async () => {
@@ -290,4 +344,93 @@ test("an external slot revision can be inspected without rewriting an earlier dr
     }),
     external,
   );
+});
+
+test("Restaurar já na referência também esvazia o histórico, sem gravar (REF-029)", async () => {
+  const writes = [];
+  let latest = preset;
+  const library = new EqualizerLibrary({
+    list: async () => [latest],
+    edit: async (request) => {
+      writes.push(request.bands.map((band) => band.gainDb));
+      latest = {
+        ...latest,
+        revision: latest.revision + 1,
+        bands: request.bands,
+      };
+      return latest;
+    },
+  });
+  await library.load();
+  for (const gainDb of [3, 0]) {
+    library.previewBand(preset.id, 0, { gainDb });
+    library.finish(preset.id);
+    await settled();
+  }
+  assert.equal(canUndo(library.get(preset.id)), true, "0 → 3 → 0");
+  const saved = writes.length;
+  library.restore(preset.id);
+  await settled();
+  assert.equal(canUndo(library.get(preset.id)), false);
+  assert.equal(writes.length, saved, "nada a gravar");
+  library.undo(preset.id);
+  await settled();
+  assert.equal(library.get(preset.id).draft[0].gainDb, 0, "o 3 não volta");
+  assert.equal(writes.length, saved);
+});
+
+test("Ctrl+Z só vale fora de diálogos, menus e campos de texto (REF-029)", async () => {
+  const { undoShortcut } =
+    await import("../src/features/astro/equalizer/undo-key.ts");
+  const target = (tagName, type, layer = false, field = false) => ({
+    tagName,
+    type,
+    closest: (selector) =>
+      (selector === "[data-eq-undo]" ? field : layer) ? {} : null,
+  });
+  const press = (init = {}) => ({
+    key: "z",
+    defaultPrevented: false,
+    repeat: false,
+    altKey: false,
+    ctrlKey: true,
+    metaKey: false,
+    shiftKey: false,
+    target: target("BUTTON", "button"),
+    ...init,
+  });
+  const closed = { querySelector: () => null };
+  const open = { querySelector: () => ({}) };
+  assert.equal(undoShortcut(press(), closed), true);
+  assert.equal(undoShortcut(press({ key: "Z" }), closed), true, "Caps Lock");
+  assert.equal(
+    undoShortcut(press({ ctrlKey: false, metaKey: true }), closed),
+    true,
+  );
+  assert.equal(
+    undoShortcut(press({ target: target("INPUT", "range") }), closed),
+    true,
+  );
+  assert.equal(
+    undoShortcut(
+      press({ target: target("INPUT", "text", false, true) }),
+      closed,
+    ),
+    true,
+    "campo numérico do editor",
+  );
+  for (const [init, why] of [
+    [{ shiftKey: true }, "Shift"],
+    [{ altKey: true }, "Alt"],
+    [{ ctrlKey: false }, "sem Ctrl"],
+    [{ metaKey: true }, "Ctrl e Meta juntos"],
+    [{ key: "y" }, "outra tecla"],
+    [{ defaultPrevented: true }, "já tratado"],
+    [{ isComposing: true }, "composição"],
+    [{ target: target("INPUT", "text") }, "campo de texto"],
+    [{ target: target("TEXTAREA") }, "área de texto"],
+    [{ target: target("BUTTON", "button", true) }, "menu aberto"],
+  ])
+    assert.equal(undoShortcut(press(init), closed), false, why);
+  assert.equal(undoShortcut(press(), open), false, "diálogo aberto");
 });
