@@ -322,6 +322,23 @@ export function EqualizerPage({
               {current?.preset.name ?? t("Equalizador")}
             </h2>
             <div className="eq-toolbar-actions">
+              {/* REF-028: o espaço do Desfazer fica reservado à esquerda do
+                  Restaurar, para a barra não se mover quando ele aparece. */}
+              <span className="eq-undo-slot">
+                {current && current.history.length > 0 && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="eq-tool"
+                    aria-label={t("Desfazer")}
+                    title={t("Desfazer")}
+                    onClick={() => library.undo(current.preset.id)}
+                  >
+                    <Undo2 size={20} aria-hidden />
+                  </Button>
+                )}
+              </span>
               <Button
                 type="button"
                 variant="ghost"
@@ -339,21 +356,8 @@ export function EqualizerPage({
                   else library.restore(current.preset.id);
                 }}
               >
-                <RotateCcw size={18} aria-hidden />
+                <RotateCcw size={20} aria-hidden />
               </Button>
-              {current && current.history.length > 0 && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="eq-tool"
-                  aria-label={t("Desfazer")}
-                  title={t("Desfazer")}
-                  onClick={() => library.undo(current.preset.id)}
-                >
-                  <Undo2 size={16} aria-hidden />
-                </Button>
-              )}
               <div
                 className="eq-modes"
                 role="group"

@@ -1,0 +1,178 @@
+// REF-028: Desfazer e Restaurar do editor do equalizador. O Desfazer tem o
+// tamanho do Restaurar (botão de 36 px e ícone de 20 px, como no Figma) e ocupa
+// um lugar reservado à esquerda do Restaurar (a barra não se move quando ele
+// aparece). Roda em processo próprio (veja o script `test`): registra globais de DOM.
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { after, before, test } from "node:test";
+import {
+  act,
+  clearMocks,
+  createAppServer,
+  createElement,
+  createRoot,
+  document,
+  mockIPC,
+  settle,
+  window,
+} from "./support.mjs";
+
+let server;
+
+before(async () => {
+  document.documentElement.lang = "pt-BR";
+  server = await createAppServer();
+});
+
+after(async () => {
+  clearMocks();
+  await server?.close();
+  window.close();
+});
+
+const factory = {
+  id: "factory",
+  origin: "factory",
+  name: "Fábrica",
+  schemaVersion: 1,
+  revision: 0,
+  bands: [0, 1, 2, 3, 4].map((i) => ({
+    index: i + 1,
+    kind: i === 0 ? "low_shelf" : i === 4 ? "high_shelf" : "peaking",
+    gainDb: 0,
+    frequencyHz: 500,
+    bandwidthRaw: i > 0 && i < 4 ? 6963 : 0,
+  })),
+};
+
+async function mountEqualizer() {
+  const { EqualizerLibrary } = await server.ssrLoadModule(
+    "/src/features/astro/equalizer/model.ts",
+  );
+  const { EqualizerPage } = await server.ssrLoadModule(
+    "/src/features/astro/equalizer/page.tsx",
+  );
+  const { createRef } = await import("react");
+  // Preset de fábrica: Restaurar não pede confirmação e nada é gravado.
+  const library = new EqualizerLibrary({
+    list: async () => [factory],
+    edit: () => assert.fail("o preset de fábrica não é gravado"),
+  });
+  await library.load();
+  library.select(factory.id);
+  mockIPC((command) => (command === "calculate_eq_response" ? [] : null));
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  await act(async () =>
+    root.render(
+      createElement(EqualizerPage, {
+        library,
+        heading: createRef(),
+        demo: false,
+        active: false,
+      }),
+    ),
+  );
+  await settle();
+  return {
+    library,
+    unmount: async () => {
+      await act(async () => root.unmount());
+      container.remove();
+      clearMocks();
+    },
+  };
+}
+
+const actions = () => document.querySelector(".eq-toolbar-actions");
+const undo = () =>
+  actions().querySelector('.eq-undo-slot button[aria-label="Desfazer"]');
+const restore = () =>
+  actions().querySelector(
+    'button[aria-label="Restaurar parâmetros do preset"]',
+  );
+
+async function edit(library, gainDb) {
+  await act(async () => {
+    library.previewBand(factory.id, 0, { gainDb });
+    library.finish(factory.id);
+  });
+  await settle();
+}
+
+async function click(element) {
+  await act(async () => element.click());
+  await settle();
+}
+
+test("o lugar do Desfazer é fixo e do tamanho do botão (REF-028)", async () => {
+  const css = (
+    await readFile(
+      new URL(
+        "../../src/features/astro/equalizer/equalizer.css",
+        import.meta.url,
+      ),
+      "utf8",
+    )
+  ).replace(/\/\*[\s\S]*?\*\//g, "");
+  const body = (selector) =>
+    css.match(
+      new RegExp(
+        `(?:^|[},])\\s*${selector.replace(".", "\\.")}\\s*\\{([^}]*)\\}`,
+      ),
+    )?.[1] ?? "";
+  const slot = body(".eq-undo-slot");
+  assert.match(slot, /inline-size: 36px;/);
+  assert.match(slot, /block-size: 36px;/);
+  assert.match(slot, /flex: none;/);
+  assert.match(
+    css,
+    /\.eq-toolbar \.eq-tool,[^{]*\{[^}]*inline-size: 36px;[^}]*block-size: 36px;/,
+    "o botão tem a mesma medida do lugar reservado",
+  );
+  // Na linha quebrada da janela estreita, as ações ficam à direita, como na
+  // largura normal: o lugar vazio não vira recuo antes do Restaurar.
+  const narrow = css.slice(css.indexOf("@container (max-width: 560px)"));
+  assert.match(
+    narrow,
+    /^@container \(max-width: 560px\) \{[\s\S]*?\.eq-toolbar-actions \{\s*margin-inline-start: auto;\s*\}/,
+  );
+});
+
+test("Desfazer tem o tamanho do Restaurar e fica à esquerda dele", async () => {
+  const { library, unmount } = await mountEqualizer();
+  try {
+    for (const mode of ["basic", "advanced"]) {
+      await act(async () => library.setMode(mode));
+      await settle();
+      const slot = actions().querySelector(".eq-undo-slot");
+      assert.ok(slot, `${mode}: o lugar do Desfazer existe sem histórico`);
+      assert.equal(undo(), null, `${mode}: sem edição, sem Desfazer`);
+      assert.equal(
+        slot.nextElementSibling,
+        restore(),
+        `${mode}: o lugar do Desfazer fica logo antes do Restaurar`,
+      );
+
+      await edit(library, 4);
+      assert.ok(undo(), `${mode}: a edição mostra o Desfazer`);
+      assert.equal(
+        actions().querySelector(".eq-undo-slot").nextElementSibling,
+        restore(),
+        `${mode}: o Restaurar continua no mesmo lugar`,
+      );
+      for (const button of [undo(), restore()]) {
+        assert.ok(button.classList.contains("eq-tool"));
+        const icon = button.querySelector("svg");
+        assert.equal(icon.getAttribute("width"), "20", "ícone de 20 px");
+        assert.equal(icon.getAttribute("height"), "20", "ícone de 20 px");
+      }
+      await click(undo());
+      assert.equal(library.get(factory.id).draft[0].gainDb, 0);
+      assert.equal(undo(), null, `${mode}: nada mais a desfazer`);
+    }
+  } finally {
+    await unmount();
+  }
+});
