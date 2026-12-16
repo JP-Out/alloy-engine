@@ -86,7 +86,6 @@ export function AstroPage(props: AstroProps) {
             <h1 ref={heading} tabIndex={-1} className="text-view font-semibold">
               {t(title)}
             </h1>
-            <p className="astro-caption">Gen 4 · PC/Xbox</p>
           </div>
           <div className="astro-heading-status">
             <span className="astro-battery astro-caption">
