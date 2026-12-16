@@ -26,6 +26,7 @@ import {
   previewSettingsImport,
   resetSettings,
 } from "../../lib/ipc";
+import { Select } from "../../components/ui/select";
 import { Choice, SettingsDialog, SettingsRow } from "./controls";
 import { choices, settingsLabels } from "./options";
 import type { useSettings } from "./use-settings";
@@ -55,6 +56,7 @@ export function DataSettings({
   const importTrigger = useRef<HTMLButtonElement>(null);
   const importNotice = useRef<HTMLParagraphElement>(null);
   const importNoticeId = useId();
+  const associationId = useId();
   const [dialog, setDialog] = useState<Mode | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<Text | null>(null);
@@ -351,7 +353,7 @@ export function DataSettings({
                   {preview.preview.ignoredFields.join(", ")}
                 </p>
               )}
-              {preview.preview.exceptions.map((exception) => (
+              {preview.preview.exceptions.map((exception, index) => (
                 <div className="settings-association" key={exception.reference}>
                   <h3 className="font-semibold">{exception.reference}</h3>
                   {"customName" in exception && (
@@ -378,42 +380,41 @@ export function DataSettings({
                         : "ABNT2 · Full Size"}
                     </p>
                   )}
-                  <label>
-                    {t("Associar ao dispositivo")}
-                    <select
-                      className="alloy-button settings-association-select"
+                  <div className="settings-association-field">
+                    <span id={`${associationId}-${index}`}>
+                      {t("Associar ao dispositivo")}
+                    </span>
+                    <Select
+                      labelledBy={`${associationId}-${index}`}
                       value={selected[exception.reference] ?? ""}
                       disabled={busy}
-                      onChange={(event) =>
-                        setSelected({
-                          ...selected,
-                          [exception.reference]: event.currentTarget.value,
-                        })
-                      }
-                    >
-                      <option value="">{t("Não importar esta exceção")}</option>
-                      {devices
-                        .filter(
-                          (device) =>
-                            (!exception.battery ||
-                              device.model === "astro_a50_gen4_pc_xbox") &&
-                            (!exception.keyboard ||
-                              device.model === "redragon_vata_pro_abnt2"),
-                        )
-                        .map((device) => (
-                          <option
-                            key={device.id}
-                            value={device.id}
-                            disabled={Object.entries(selected).some(
+                      options={[
+                        { value: "", label: t("Não importar esta exceção") },
+                        ...devices
+                          .filter(
+                            (device) =>
+                              (!exception.battery ||
+                                device.model === "astro_a50_gen4_pc_xbox") &&
+                              (!exception.keyboard ||
+                                device.model === "redragon_vata_pro_abnt2"),
+                          )
+                          .map((device) => ({
+                            value: device.id,
+                            label: `${device.displayName} · ${device.id}`,
+                            disabled: Object.entries(selected).some(
                               ([ref, id]) =>
                                 ref !== exception.reference && id === device.id,
-                            )}
-                          >
-                            {device.displayName} · {device.id}
-                          </option>
-                        ))}
-                    </select>
-                  </label>
+                            ),
+                          })),
+                      ]}
+                      onChange={(next) =>
+                        setSelected({
+                          ...selected,
+                          [exception.reference]: next,
+                        })
+                      }
+                    />
+                  </div>
                 </div>
               ))}
             </div>

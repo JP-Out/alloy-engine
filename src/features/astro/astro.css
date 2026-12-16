@@ -382,14 +382,10 @@
   visibility: visible;
 }
 
-.astro-choice,
-.astro-gate {
+.astro-choice {
   background: var(--alloy-background);
   border: 1px solid var(--alloy-outline);
   border-radius: 8px;
-}
-
-.astro-choice {
   display: inline-flex;
   gap: 8px;
   align-items: center;
@@ -398,28 +394,6 @@
   padding-inline: 12px;
   flex: none;
   font-size: 14px;
-}
-
-.astro-gate {
-  z-index: 20;
-  padding: 4px;
-  color: var(--alloy-text);
-}
-
-.astro-gate button {
-  display: grid;
-  grid-template-columns: 18px 1fr 16px;
-  align-items: center;
-  gap: 8px;
-  border-radius: 6px;
-  width: 100%;
-  min-block-size: 40px;
-  padding-inline: 10px;
-  text-align: start;
-}
-
-.astro-gate button[aria-selected="true"] {
-  background: var(--alloy-selected);
 }
 
 @container (max-width: 624px) {

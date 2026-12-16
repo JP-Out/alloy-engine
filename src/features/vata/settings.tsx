@@ -157,9 +157,12 @@ export function VataSettings({
       </AstroCard>
       <AstroCard title="Preferências" className="vata-settings-card">
         <div className="astro-row">
-          <label htmlFor={modeId}>{t("Representação do teclado")}</label>
+          <label htmlFor={modeId} id={`${modeId}-label`}>
+            {t("Representação do teclado")}
+          </label>
           <Choice
             id={modeId}
+            labelId={`${modeId}-label`}
             value={preference.mode}
             options={modes}
             disabled={!allowed}
@@ -168,9 +171,12 @@ export function VataSettings({
           />
         </div>
         <div className="astro-row">
-          <label htmlFor={layoutId}>{t("Layout")}</label>
+          <label htmlFor={layoutId} id={`${layoutId}-label`}>
+            {t("Layout")}
+          </label>
           <Choice
             id={layoutId}
+            labelId={`${layoutId}-label`}
             value={effective.layout}
             options={layouts}
             disabled={!allowed || !custom}
@@ -182,9 +188,12 @@ export function VataSettings({
           />
         </div>
         <div className="astro-row">
-          <label htmlFor={formatId}>{t("Formato")}</label>
+          <label htmlFor={formatId} id={`${formatId}-label`}>
+            {t("Formato")}
+          </label>
           <Choice
             id={formatId}
+            labelId={`${formatId}-label`}
             value={effective.format}
             options={formats}
             disabled={!allowed || !custom}

@@ -146,24 +146,15 @@
   padding-block: 4px;
 }
 
-.settings-select {
-  position: relative;
+/* Gatilho do seletor compartilhado (REF-005) numa linha das Configurações. */
+.alloy-select.settings-select {
   flex-shrink: 0;
   max-inline-size: min(55%, 300px);
 }
 
-.settings-select svg {
-  position: absolute;
-  inset-inline-end: 12px;
-  inset-block-start: 50%;
-  transform: translateY(-50%);
-  color: var(--alloy-muted);
-  pointer-events: none;
-}
-
-.settings-select select,
+/* Campos de texto dos diálogos (nome do dispositivo, renomear slot). */
 .settings-association-select {
-  appearance: none;
+  appearance: auto;
   field-sizing: content;
   max-inline-size: 100%;
   block-size: 40px;
@@ -171,20 +162,9 @@
   border-radius: 8px;
   background: var(--alloy-background);
   color: var(--alloy-text);
-  padding-inline: 12px 34px;
+  padding-inline: 12px;
   font-size: 14px;
   font-weight: 400;
-}
-
-.settings-select select:not(:has(+ svg)),
-.settings-association-select {
-  appearance: auto;
-  padding-inline-end: 12px;
-}
-
-.settings-select option {
-  color: var(--alloy-text);
-  background: var(--alloy-background);
 }
 
 .settings-switch {
@@ -308,7 +288,7 @@
   overflow-wrap: anywhere;
 }
 
-.settings-association label {
+.settings-association-field {
   display: grid;
   gap: 4px;
   margin-block-start: 8px;
@@ -360,7 +340,7 @@
   .settings-row > :last-child:not(.settings-label) {
     margin-inline-start: auto;
   }
-  .settings-select {
+  .alloy-select.settings-select {
     max-inline-size: 100%;
   }
 }

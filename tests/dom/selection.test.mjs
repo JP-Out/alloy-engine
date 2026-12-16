@@ -206,7 +206,7 @@ test("Noise Gate: gatilho aberto e modo ativo com ícones e texto azuis", async 
     }),
   );
   try {
-    const trigger = document.querySelector(".astro-choice");
+    const trigger = document.querySelector(".alloy-select");
     assert.equal(trigger.matches(textSelector), false, "fechado, sem destaque");
     assert.deepEqual(painted(trigger), [false, false]);
     await click(trigger);

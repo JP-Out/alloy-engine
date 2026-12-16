@@ -26,6 +26,7 @@ import type {
 import { buildVersionText } from "../../lib/build-info";
 import type { ChannelState } from "../../lib/channel";
 import { useText, type Text } from "../../lib/i18n";
+import { Select } from "../../components/ui/select";
 import { Choice, SettingsRow, Switch } from "./controls";
 import { DataSettings } from "./data-settings";
 import { choices, settingsLabels } from "./options";
@@ -48,6 +49,12 @@ type ToggleKey = {
   [K in keyof GlobalSettings]: GlobalSettings[K] extends boolean ? K : never;
 }[keyof GlobalSettings];
 type StringKey = keyof typeof choices;
+
+/** Limiar padrão de bateria: 5% a 50%, de 5 em 5. */
+const thresholds = Array.from({ length: 10 }, (_, index) => {
+  const number = String(5 * (index + 1));
+  return { value: number, label: `${number}%` };
+});
 
 export function SettingsPage({
   store,
@@ -379,33 +386,26 @@ export function SettingsPage({
                     </p>
                     {toggle("alertBattery")}
                     <SettingsRow label="Limiar padrão">
-                      {({ id }) => (
-                        <span className="settings-select">
-                          <select
-                            id={id}
-                            className="alloy-button"
-                            disabled={!value.alertBattery}
-                            aria-disabled={pending || undefined}
-                            value={value.batteryThreshold}
-                            onChange={(event) => {
-                              if (!pending)
-                                void store.change({
-                                  batteryThreshold: Number(
-                                    event.currentTarget.value,
-                                  ),
-                                });
-                            }}
-                          >
-                            {Array.from(
-                              { length: 10 },
-                              (_, index) => 5 * (index + 1),
-                            ).map((number) => (
-                              <option key={number} value={number}>
-                                {number}%
-                              </option>
-                            ))}
-                          </select>
-                        </span>
+                      {({ id, labelId }) => (
+                        <Select
+                          id={id}
+                          labelledBy={labelId}
+                          className="settings-select"
+                          align="end"
+                          disabled={!value.alertBattery}
+                          busy={pending}
+                          value={String(value.batteryThreshold)}
+                          options={thresholds}
+                          onChange={(next) => {
+                            if (
+                              !pending &&
+                              Number(next) !== value.batteryThreshold
+                            )
+                              void store.change({
+                                batteryThreshold: Number(next),
+                              });
+                          }}
+                        />
                       )}
                     </SettingsRow>
                     {toggle("alertConnection")}
