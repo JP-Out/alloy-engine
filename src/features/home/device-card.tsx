@@ -6,8 +6,8 @@ import {
   Radio,
   Cable,
   Unplug,
-  Usb,
 } from "lucide-react";
+import { UsbIcon } from "../../components/icons/usb";
 import { useId, type DragEvent, type KeyboardEvent } from "react";
 import { useText } from "../../lib/i18n";
 import type { DeviceModel, DeviceSnapshot } from "../../lib/contracts";
@@ -29,7 +29,7 @@ function DeviceStatus({ device }: { device: DeviceSnapshot }) {
   const baseOnly = device.headset === "unknown";
   const wired = device.transport === "usb" || baseOnly;
   const isConnected = device.connection === "connected";
-  const ConnectionIcon = isConnected ? (wired ? Usb : Radio) : Unplug;
+  const ConnectionIcon = isConnected ? (wired ? UsbIcon : Radio) : Unplug;
   const connection = isConnected
     ? wired
       ? baseOnly

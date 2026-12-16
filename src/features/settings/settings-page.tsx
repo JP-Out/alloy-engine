@@ -6,7 +6,6 @@ import {
   Keyboard,
   Monitor,
   Settings,
-  Usb,
 } from "lucide-react";
 import {
   useEffectEvent,
@@ -17,6 +16,7 @@ import {
   type RefObject,
 } from "react";
 import mark from "../../assets/alloy-03b.svg";
+import { UsbIcon } from "../../components/icons/usb";
 import { Button } from "../../components/ui/button";
 import type {
   DeviceSnapshot,
@@ -37,7 +37,7 @@ import type { useSettings } from "./use-settings";
 const categories = [
   ["general", "Geral", Settings],
   ["appearance", "Aparência", Monitor],
-  ["devices", "Dispositivos", Usb],
+  ["devices", "Dispositivos", UsbIcon],
   ["keyboards", "Teclados", Keyboard],
   ["notifications", "Notificações", Bell],
   ["data", "Dados e diagnóstico", HardDrive],
