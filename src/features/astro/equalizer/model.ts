@@ -105,13 +105,20 @@ const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 const trimmed = (text: string) =>
   text.replace(/^\p{White_Space}+|\p{White_Space}+$/gu, "");
 const copyPrefixes = ["Cópia de", "Copy of"];
-// Limite de nome do núcleo (`validated_name`): 64 grafemas depois de aparar.
+// Limites de nome do núcleo (`validated_name`): 64 grafemas depois de aparar e
+// 4096 bytes em UTF-8.
 const NAME_LIMIT = 64;
+const NAME_BYTES = 4096;
+const encoder = new TextEncoder();
+const fits = (name: string) =>
+  encoder.encode(name).length <= NAME_BYTES &&
+  Array.from(graphemes.segment(name)).length <= NAME_LIMIT;
 
 // REF-031: nome sugerido ao duplicar. "Cópia de X" e, se já existir, "Cópia de
 // X (2)", "(3)"…; duplicar uma cópia não acumula o prefixo (o de qualquer
 // idioma) nem o número. Os nomes são comparados sem diferenciar maiúsculas, e
-// o fim do nome original é cortado para caber no limite.
+// o fim do nome original é cortado para caber nos limites; se nada dele
+// couber, fica só o prefixo (com o número).
 export function copyName(
   source: string,
   prefix: string,
@@ -124,19 +131,21 @@ export function copyName(
     base.toLocaleLowerCase().startsWith(`${item.toLocaleLowerCase()} `),
   );
   if (copied) {
-    const rest = trimmed(base.slice(copied.length)).replace(
-      /\p{White_Space}*\(\d+\)$/u,
-      "",
-    );
-    if (rest) base = rest;
+    const rest = trimmed(base.slice(copied.length));
+    // O número só sai quando há um nome antes dele: "Cópia de (2)" tem a base
+    // "(2)", não uma base vazia.
+    base = trimmed(rest.replace(/\(\d+\)$/u, "")) || rest;
   }
   const parts = Array.from(graphemes.segment(base), ({ segment }) => segment);
   for (let copy = 1; ; copy += 1) {
     const suffix = copy === 1 ? "" : ` (${copy})`;
+    const build = (keep: number) =>
+      [prefix, trimmed(parts.slice(0, keep).join(""))]
+        .filter(Boolean)
+        .join(" ") + suffix;
     let keep = parts.length;
-    let name = `${prefix} ${base}${suffix}`;
-    while (keep > 0 && Array.from(graphemes.segment(name)).length > NAME_LIMIT)
-      name = `${prefix} ${trimmed(parts.slice(0, --keep).join(""))}${suffix}`;
+    let name = build(keep);
+    while (keep > 0 && !fits(name)) name = build(--keep);
     if (!used.has(fold(name))) return name;
   }
 }

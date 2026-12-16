@@ -478,6 +478,30 @@ test("copyName sugere Cópia de, numera as cópias seguintes e não acumula pref
   const wide = copyName(emoji, "Cópia de", []);
   assert.equal(length(wide), 64);
   assert.equal(wide, `Cópia de ${"👍🏽".repeat(55)}`);
+  // Limite em bytes (4096, como no núcleo): um grafema com 2047 acentos
+  // combinantes já ocupa 4095 bytes; a sugestão cabe e continua distinta.
+  const bytes = (text) => new TextEncoder().encode(text).length;
+  const heavy = `a${"\u0301".repeat(2047)}`;
+  assert.equal(bytes(heavy), 4095);
+  const light = copyName(`${heavy}b`, "Cópia de", []);
+  assert.ok(bytes(light) <= 4096 && length(light) <= 64);
+  assert.equal(light, "Cópia de");
+  const again = copyName(`${heavy}b`, "Cópia de", [light]);
+  assert.equal(again, "Cópia de (2)");
+  assert.ok(bytes(again) <= 4096);
+  const kept = copyName(`b${heavy}`, "Copy of", []);
+  assert.equal(kept, "Copy of b");
+  // Um nome que é só um número: a base é o próprio número, sem prefixo
+  // acumulado, nos dois idiomas.
+  for (const prefix of ["Cópia de", "Copy of"]) {
+    const once = copyName("(2)", prefix, ["(2)"]);
+    assert.equal(once, `${prefix} (2)`);
+    assert.equal(
+      copyName(once, prefix, ["(2)", once]),
+      `${prefix} (2) (2)`,
+      `${prefix}: duplicar a cópia não repete o prefixo`,
+    );
+  }
   // O corte não deixa espaço antes do número.
   assert.equal(
     copyName(`${"b".repeat(50)} xxxx`, "Cópia de", [
