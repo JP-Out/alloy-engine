@@ -123,6 +123,10 @@ test("o lugar do Desfazer é fixo e do tamanho do botão (REF-028)", async () =>
         `(?:^|[},])\\s*${selector.replace(".", "\\.")}\\s*\\{([^}]*)\\}`,
       ),
     )?.[1] ?? "";
+  // O campo de ganho do Básico não passa da coluna da banda (revisão 3/5).
+  const value = body(".eq-fader-value");
+  assert.match(value, /max-inline-size: 100%;/);
+  assert.match(value, /overflow: hidden;/);
   const slot = body(".eq-undo-slot");
   assert.match(slot, /inline-size: 36px;/);
   assert.match(slot, /block-size: 36px;/);

@@ -162,6 +162,10 @@
   align-items: baseline;
   gap: 4px;
   min-inline-size: 70px;
+  /* Nunca passa da coluna da banda: um texto longo rola dentro do campo. */
+  max-inline-size: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
   padding: 3px 5px;
   line-height: 26px;
   font-size: 17px;
@@ -175,12 +179,17 @@
 }
 
 .eq-fader-value input {
+  flex: 0 1 auto;
   min-inline-size: 0;
   max-inline-size: 100%;
   padding: 0;
   text-align: center;
   color: inherit;
   font: inherit;
+}
+
+.eq-fader-value > span {
+  flex: none;
 }
 
 .eq-fader-value:focus-within {
