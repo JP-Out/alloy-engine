@@ -121,7 +121,7 @@ Ajustes de aparência, layout e padronização de componentes com referência vi
 ### REF-001 — Remover tooltips redundantes dos cartões de dispositivos
 
 - **Data:** 11/12/2026
-- **Status:** Pendente
+- **Status:** Implementada — aguardando revisão DuoForge (16/12/2026). Causa: o botão do cartão (`src/features/home/device-card.tsx`) recebia `title={device.displayName}`, que o WebKitGTK mostra como tooltip nativo; o atributo foi removido. O nome acessível continua vindo do título visível (`aria-labelledby`), a descrição do estado (`aria-describedby`), o hover, o foco, o arraste e o atalho de reordenação ficam como estavam, e os tooltips dos controles só com ícone da Home (Buscar dispositivos, Mostrar grade, Mostrar lista) permanecem. O nome não trunca (`overflow-wrap: anywhere` quebra a linha), então não há texto escondido que justifique outro tooltip. Teste: `tests/dom/home-card.test.mjs` (grade e lista, headset e teclado; falha com o atributo de volta) e a validação completa do AGENTS.md. Inspeção no Chromium isolado com IPC simulado em 1024×768, nos dois temas: cartões sem `title` e com o fundo de hover. Pendente: a revisão DuoForge e a validação manual no WebKitGTK (`npm run preview`), onde o tooltip nativo aparecia.
 - **Área:** Home
 - **Categoria:** Interface e usabilidade
 - **Comportamento atual:** Ao manter o cursor sobre o cartão de um dispositivo na Home, surge um tooltip com o nome do dispositivo, embora esse nome já esteja visível no título do cartão. O comportamento foi observado nos cartões do headset e do teclado.
