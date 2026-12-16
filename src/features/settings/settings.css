@@ -80,9 +80,12 @@
   outline-offset: -3px;
 }
 
+/* A barra sobreposta do WebKitGTK ocupa até 21 px da borda final do painel e
+   cresce no hover: a faixa de 24 px a mantém fora dos cards. */
 .settings-panel {
   overflow-y: auto;
   overscroll-behavior: contain;
+  padding-inline-end: 24px;
 }
 
 .settings-cards {
