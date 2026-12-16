@@ -135,7 +135,6 @@ export function DeviceCard({ device, onOpen, reorder }: DeviceCardProps) {
           data-device-id={device.id}
           aria-labelledby={titleId}
           aria-describedby={detailsId}
-          title={device.displayName}
           onClick={() => onOpen(device)}
           draggable={Boolean(reorder)}
           onDragStart={reorder?.start}
