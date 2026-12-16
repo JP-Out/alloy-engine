@@ -1,0 +1,96 @@
+// REF-033: o cabeçalho de Controles do headset não exibe a variante de
+// hardware ("Gen 4 · PC/Xbox"); fabricante, geração e variante continuam no
+// bloco de identidade das Configurações.
+// Roda em processo próprio (veja o script `test`): registra globais de DOM.
+import assert from "node:assert/strict";
+import { after, before, test } from "node:test";
+import {
+  act,
+  clearMocks,
+  createAppServer,
+  createElement,
+  createRoot,
+  document,
+  mockIPC,
+  settle,
+  vata,
+  window,
+} from "./support.mjs";
+
+const astro = {
+  ...vata,
+  id: "astro-1",
+  model: "astro_a50_gen4_pc_xbox",
+  displayName: "ASTRO A50",
+  headset: "connected",
+  transport: "wireless",
+};
+
+let server;
+let AstroPage;
+
+before(async () => {
+  server = await createAppServer();
+  ({ AstroPage } = await server.ssrLoadModule("/src/features/astro/page.tsx"));
+});
+
+after(async () => {
+  clearMocks();
+  await server?.close();
+  window.close();
+});
+
+/** Renderiza a página, devolve o texto do cabeçalho ou da página e desmonta. */
+async function render(settings, read) {
+  mockIPC(() => null);
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  await act(async () =>
+    root.render(
+      createElement(AstroPage, {
+        settings,
+        visible: false,
+        device: astro,
+        originalName: astro.displayName,
+        heading: { current: null },
+        preferencesBusy: false,
+        preferencesError: null,
+        onRename: async () => true,
+        onBattery: async () => true,
+      }),
+    ),
+  );
+  await settle();
+  try {
+    return read(container);
+  } finally {
+    await act(async () => root.unmount());
+    container.remove();
+    clearMocks();
+  }
+}
+
+test("o cabeçalho de Controles não mostra a variante do hardware", async () => {
+  const heading = await render(false, (container) => {
+    const element = container.querySelector(".astro-heading");
+    assert.ok(element, "o cabeçalho de Controles existe");
+    return {
+      text: element.textContent,
+      title: element.querySelector("h1")?.textContent,
+      lines: element.firstElementChild.childElementCount,
+    };
+  });
+  assert.equal(heading.title, "Controles");
+  assert.doesNotMatch(heading.text, /Gen 4|PC\/Xbox/);
+  // Só o nome do dispositivo e o título da visão, sem linha vazia no lugar.
+  assert.equal(heading.lines, 2);
+});
+
+test("a variante continua no bloco de identidade das Configurações", async () => {
+  const identity = await render(
+    true,
+    (container) => container.querySelector(".astro-device")?.textContent,
+  );
+  assert.match(identity ?? "", /ASTRO Gaming · Gen 4 · PC\/Xbox/);
+});
