@@ -4,6 +4,7 @@ import {
   EqualizerLibrary,
   bandValue,
   canUndo,
+  copyName,
   curveLimit,
   draggedBand,
   plotY,
@@ -433,4 +434,55 @@ test("Ctrl+Z só vale fora de diálogos, menus e campos de texto (REF-029)", asy
   ])
     assert.equal(undoShortcut(press(init), closed), false, why);
   assert.equal(undoShortcut(press(), open), false, "diálogo aberto");
+});
+
+// REF-031: nome sugerido ao duplicar um preset.
+test("copyName sugere Cópia de, numera as cópias seguintes e não acumula prefixo", () => {
+  const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+  const length = (text) => Array.from(graphemes.segment(text)).length;
+  assert.equal(copyName("Rock", "Cópia de", ["Rock"]), "Cópia de Rock");
+  assert.equal(copyName("  Rock ", "Cópia de", []), "Cópia de Rock");
+  const taken = ["Rock", "Cópia de Rock", "Cópia de Rock (2)"];
+  assert.equal(copyName("Rock", "Cópia de", taken), "Cópia de Rock (3)");
+  // Duplicar uma cópia (de qualquer número) volta ao nome original.
+  assert.equal(
+    copyName("Cópia de Rock", "Cópia de", taken),
+    "Cópia de Rock (3)",
+  );
+  assert.equal(
+    copyName("Cópia de Rock (2)", "Cópia de", taken),
+    "Cópia de Rock (3)",
+  );
+  // Comparação sem diferenciar maiúsculas, como o usuário lê a lista.
+  assert.equal(
+    copyName("Rock", "Cópia de", ["cópia de rock"]),
+    "Cópia de Rock (2)",
+  );
+  // O número só é tratado como sufixo de cópia quando há o prefixo.
+  assert.equal(copyName("Rock (2)", "Cópia de", []), "Cópia de Rock (2)");
+  // Inglês, e o prefixo do outro idioma também não acumula.
+  assert.equal(copyName("Rock", "Copy of", ["Rock"]), "Copy of Rock");
+  assert.equal(
+    copyName("Copy of Rock", "Copy of", ["Rock", "Copy of Rock"]),
+    "Copy of Rock (2)",
+  );
+  assert.equal(copyName("Cópia de Rock", "Copy of", []), "Copy of Rock");
+  // Nome longo: corta o fim do original e respeita 64 grafemas.
+  const long = "a".repeat(64);
+  const first = copyName(long, "Cópia de", [long]);
+  assert.equal(length(first), 64);
+  assert.equal(first, `Cópia de ${"a".repeat(55)}`);
+  const second = copyName(long, "Cópia de", [long, first]);
+  assert.equal(second, `Cópia de ${"a".repeat(51)} (2)`);
+  const emoji = "👍🏽".repeat(64);
+  const wide = copyName(emoji, "Cópia de", []);
+  assert.equal(length(wide), 64);
+  assert.equal(wide, `Cópia de ${"👍🏽".repeat(55)}`);
+  // O corte não deixa espaço antes do número.
+  assert.equal(
+    copyName(`${"b".repeat(50)} xxxx`, "Cópia de", [
+      `Cópia de ${"b".repeat(50)} xxxx`,
+    ]),
+    `Cópia de ${"b".repeat(50)} (2)`,
+  );
 });

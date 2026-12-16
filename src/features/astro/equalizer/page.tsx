@@ -31,6 +31,7 @@ import { rangeKeys } from "../../../lib/range-gesture";
 import { undoField, undoShortcut } from "./undo-key";
 import {
   canUndo,
+  copyName,
   eqKey,
   sameBands,
   staleEq,
@@ -141,9 +142,17 @@ export function EqualizerPage({
   function open(next: Dialog) {
     setFailure(null);
     setName(
-      next.kind === "rename" || next.kind === "duplicate"
-        ? next.preset.name
-        : "",
+      next.kind === "duplicate"
+        ? copyName(
+            next.preset.name,
+            t("Cópia de"),
+            state.entries
+              .filter(({ preset }) => !preset.id.startsWith("slot:"))
+              .map(({ preset }) => preset.name),
+          )
+        : next.kind === "rename"
+          ? next.preset.name
+          : "",
     );
     setDialog(next);
   }

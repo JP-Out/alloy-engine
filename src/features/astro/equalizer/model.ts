@@ -101,6 +101,46 @@ function entry(preset: EqPreset): Entry {
 export const canUndo = (item: Pick<Entry, "history">) =>
   item.history.length > 0;
 
+const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+const trimmed = (text: string) =>
+  text.replace(/^\p{White_Space}+|\p{White_Space}+$/gu, "");
+const copyPrefixes = ["Cópia de", "Copy of"];
+// Limite de nome do núcleo (`validated_name`): 64 grafemas depois de aparar.
+const NAME_LIMIT = 64;
+
+// REF-031: nome sugerido ao duplicar. "Cópia de X" e, se já existir, "Cópia de
+// X (2)", "(3)"…; duplicar uma cópia não acumula o prefixo (o de qualquer
+// idioma) nem o número. Os nomes são comparados sem diferenciar maiúsculas, e
+// o fim do nome original é cortado para caber no limite.
+export function copyName(
+  source: string,
+  prefix: string,
+  taken: Iterable<string>,
+) {
+  const fold = (name: string) => trimmed(name).toLocaleLowerCase();
+  const used = new Set(Array.from(taken, fold));
+  let base = trimmed(source);
+  const copied = [prefix, ...copyPrefixes].find((item) =>
+    base.toLocaleLowerCase().startsWith(`${item.toLocaleLowerCase()} `),
+  );
+  if (copied) {
+    const rest = trimmed(base.slice(copied.length)).replace(
+      /\p{White_Space}*\(\d+\)$/u,
+      "",
+    );
+    if (rest) base = rest;
+  }
+  const parts = Array.from(graphemes.segment(base), ({ segment }) => segment);
+  for (let copy = 1; ; copy += 1) {
+    const suffix = copy === 1 ? "" : ` (${copy})`;
+    let keep = parts.length;
+    let name = `${prefix} ${base}${suffix}`;
+    while (keep > 0 && Array.from(graphemes.segment(name)).length > NAME_LIMIT)
+      name = `${prefix} ${trimmed(parts.slice(0, --keep).join(""))}${suffix}`;
+    if (!used.has(fold(name))) return name;
+  }
+}
+
 export const eqKey = ({ id, revision }: EqPreset) => ({
   id,
   expectedRevision: revision,
