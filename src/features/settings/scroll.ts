@@ -21,20 +21,15 @@ export interface ScrollView {
 export const READING_LINE = 0.5;
 
 /**
- * Trecho mínimo de rolagem de cada seção: fração da área visível, com piso
- * de alguns passos da roda (cerca de 83 px cada no WebKitGTK), para que um
- * único passo não pule nenhuma seção.
- */
-export const MIN_SPAN = 0.3;
-export const MIN_SPAN_PX = 200;
-
-/**
- * Rolagem a partir da qual cada seção fica ativa (a primeira, desde 0). Em
- * geral, quando o topo do card chega à linha de leitura, no meio da área
- * visível; a linha fica sempre acima do card seguinte ao que o clique põe no
- * topo. As seções finais, que não chegariam à linha ou teriam trechos curtos,
- * têm a troca antecipada para que cada uma tenha um trecho mínimo e a última
- * valha no fim, mas nunca antes de o card aparecer na área visível.
+ * Rolagem a partir da qual cada seção fica ativa (a primeira, desde 0).
+ * Uma seção fica ativa quando o topo do seu card chega à linha de leitura, no
+ * meio da área visível; a linha fica sempre acima do card seguinte ao que o
+ * clique põe no topo. A última só vale quando o seu card está inteiro na
+ * área visível, o que, por ser o último, acontece no fim da rolagem; até lá
+ * continua a penúltima. Só em janelas muito altas, em que o topo de uma seção
+ * intermediária não chegaria à linha antes disso, as seções que sobram
+ * dividem por igual o trecho até a última, sem ativar um card ainda fora da
+ * área visível.
  */
 export function sectionStarts(
   sections: readonly (SectionBox | null)[],
@@ -50,25 +45,21 @@ export function sectionStarts(
     if (Number.isFinite(gap)) spacing = Math.min(spacing, gap);
   }
   const line = Math.max(0, Math.min(height * READING_LINE, spacing - 1));
-  const span = Math.min(
-    Math.max(height * MIN_SPAN, MIN_SPAN_PX),
-    maxScroll / count,
-  );
   const starts = tops.map((top) => top - offset - line);
   starts[0] = 0;
-  // Do fim para o começo: cada seção, a última inclusive, tem seu trecho.
-  let next = maxScroll;
-  for (let index = count - 1; index > 0; index--) {
-    starts[index] = Math.min(starts[index]!, next - span);
-    next = starts[index]!;
-  }
-  // Nenhuma seção fica ativa antes de o topo do card entrar na área visível.
-  for (let index = 1; index < count; index++) {
-    starts[index] = Math.max(
-      starts[index]!,
-      tops[index]! - offset - height + 1,
-      starts[index - 1]! + 1,
-    );
+  const last = count - 1;
+  const final = sections[last];
+  starts[last] = Math.min(
+    maxScroll,
+    Math.max(1, final ? final.top + final.height - offset - height : maxScroll),
+  );
+  let reach = last - 1;
+  while (reach > 0 && !(starts[reach]! < starts[last]!)) reach--;
+  const from = starts[reach]!;
+  for (let index = reach + 1; index < last; index++) {
+    const share =
+      from + ((starts[last]! - from) * (index - reach)) / (last - reach);
+    starts[index] = Math.max(share, tops[index]! - offset - height + 1);
   }
   return starts;
 }

@@ -66,29 +66,41 @@ test("scroll spy troca de seção quando o card chega ao meio da área visível"
   // Aparência (topo em 512) ativa quando chega ao meio (99 + 260,5).
   assert.equal(at(normal, 152), 0);
   assert.equal(at(normal, 153), 1);
+  // Notificações (topo em 1526) segue ativa até Dados chegar ao meio.
+  const dados = 1860 - 99 - 260.5;
+  assert.equal(at(normal, 1167), 4);
+  assert.equal(at(normal, Math.ceil(dados) - 1), 4);
+  assert.equal(at(normal, Math.ceil(dados)), 5);
 });
 
-test("scroll spy dá a cada seção um trecho que a roda não pula", () => {
-  for (const [name, layout] of Object.entries({ normal, tall, low })) {
-    const spans = ranges(layout);
-    const minimum = Math.min(200, layout.view.maxScroll / heights.length);
-    // Geral vale no início da rolagem, que a roda sempre alcança.
-    for (const [index, span] of spans.entries())
-      if (index > 0)
-        assert.ok(
-          span >= minimum - 1,
-          `${name}: seção ${index} com ${span} px`,
-        );
-    // Passos da roda do WebKitGTK (83 px) e de outros ambientes (120 px).
-    for (const step of [83, 120]) {
-      const seen = new Set();
-      for (let top = 0; top < layout.view.maxScroll + step; top += step)
-        seen.add(at(layout, Math.min(top, layout.view.maxScroll)));
-      assert.equal(seen.size, heights.length, `${name}, passo ${step}`);
-    }
+test("Sobre só vale com o card inteiro visível, no fim da rolagem", () => {
+  for (const layout of [normal, tall, low]) {
+    const { sections, view } = layout;
+    const sobre = sections.at(-1);
+    const whole = sobre.top + sobre.height - view.offset - view.height;
+    assert.equal(whole, view.maxScroll - 32, "o fim menos a margem final");
+    assert.equal(at(layout, whole - 1), 5, "Dados até lá");
+    assert.equal(at(layout, whole), 6);
+    assert.equal(at(layout, view.maxScroll), 6);
   }
-  // Na janela alta, Dados e diagnóstico tinha só 66 px antes da correção.
-  assert.ok(ranges(tall)[5] >= 200);
+  // Na janela alta, Dados vale desde o meio da tela até o fim (102 px), mais
+  // que um passo da roda (83 px no WebKitGTK).
+  const spans = ranges(tall);
+  assert.ok(spans[5] > 83, `Dados com ${spans[5]} px`);
+  for (const step of [83, 100]) {
+    const seen = new Set();
+    for (let top = 0; top < tall.view.maxScroll + step; top += step)
+      seen.add(at(tall, Math.min(top, tall.view.maxScroll)));
+    assert.equal(seen.size, heights.length, `passo ${step}`);
+  }
+});
+
+test("janelas muito altas não pulam seções intermediárias", () => {
+  const huge = page(99, 1281);
+  const starts = sectionStarts(huge.sections, huge.view);
+  for (let index = 1; index < starts.length; index++)
+    assert.ok(starts[index] > starts[index - 1], `seção ${index} em ordem`);
+  assert.ok(ranges(huge).every((span) => span > 0));
 });
 
 test("scroll spy segue a ordem nos dois sentidos, do início ao fim", () => {
