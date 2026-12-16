@@ -109,14 +109,18 @@ export function SettingsPage({
         return;
       }
       const bounds = scroller.getBoundingClientRect();
-      const positions = titles.current.map((title) =>
-        title
-          ? title.getBoundingClientRect().top - bounds.top + scroller.scrollTop
-          : Infinity,
-      );
+      const sections = titles.current.map((title) => {
+        const box = title?.parentElement?.getBoundingClientRect();
+        return box
+          ? {
+              top: box.top - bounds.top + scroller.scrollTop,
+              height: box.height,
+            }
+          : null;
+      });
       setSelected(
         activeCategory(
-          positions,
+          sections,
           scroller.scrollTop,
           scroller.clientHeight,
           scroller.scrollHeight,

@@ -28,11 +28,55 @@ test("resolve idiomas explícitos e o fallback do ambiente", () => {
   assert.equal(resolveLocale("english", "pt-BR"), "en");
 });
 
-test("scroll spy seleciona o último título e a última categoria ao final", () => {
-  const positions = [16, 370, 700, 1250];
-  assert.equal(activeCategory(positions, 0, 600, 1290), 0);
-  assert.equal(activeCategory(positions, 346, 600, 1290), 1);
-  assert.equal(activeCategory(positions, 690, 600, 1290), 3);
+test("scroll spy seleciona a última categoria ao final", () => {
+  const sections = [
+    { top: 0, height: 346 },
+    { top: 370, height: 306 },
+    { top: 700, height: 526 },
+    { top: 1250, height: 40 },
+  ];
+  assert.equal(activeCategory(sections, 0, 600, 1290), 0);
+  assert.equal(activeCategory(sections, 370, 600, 1290), 1);
+  assert.equal(activeCategory(sections, 690, 600, 1290), 3);
+});
+
+test("scroll spy antecipa a seção seguinte na metade do card anterior (REF-007)", () => {
+  const sections = [
+    { top: 0, height: 400 },
+    { top: 424, height: 300 },
+    { top: 748, height: 600 },
+    { top: 1372, height: 500 },
+  ];
+  const at = (top) => activeCategory(sections, top, 500, 1872);
+  // Geral só cede depois de metade do card ter saído pelo topo.
+  assert.equal(at(199), 0);
+  assert.equal(at(200), 1, "Aparência ativa com metade de Geral ainda visível");
+  assert.equal(at(573), 1);
+  assert.equal(at(574), 2);
+  // A seção depende só da posição (não do sentido) e cresce ao descer.
+  const order = [0, 100, 199, 200, 400, 573, 574, 900, 1047, 1048, 1300, 1372];
+  const picked = order.map(at);
+  assert.deepEqual(
+    picked,
+    [...picked].sort((x, y) => x - y),
+    "nunca volta ao descer",
+  );
+  // No fim da rolagem vale a última, mesmo antes do limiar.
+  assert.equal(at(1372), 3);
+});
+
+test("scroll spy espera a seção seguinte aparecer em janelas baixas", () => {
+  const sections = [
+    { top: 0, height: 800 },
+    { top: 824, height: 300 },
+    { top: 1148, height: 300 },
+  ];
+  const at = (top) => activeCategory(sections, top, 200, 1448);
+  assert.equal(at(400), 0, "metade passou, mas Aparência ainda não aparece");
+  assert.equal(at(624), 0);
+  assert.equal(at(625), 1);
+  assert.equal(at(0), 0, "a primeira no início da rolagem");
+  assert.equal(at(1248), 2, "a última no fim da rolagem");
 });
 
 test("valida renomeação com os mesmos domínios do núcleo", () => {
