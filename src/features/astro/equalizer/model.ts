@@ -136,9 +136,11 @@ export function copyName(
   });
   if (copied) {
     const rest = trimmed(base.slice(copied.length));
-    // O número só sai quando há um nome antes dele: "Cópia de (2)" tem a base
-    // "(2)", não uma base vazia.
-    base = trimmed(rest.replace(/\(\d+\)$/u, "")) || rest;
+    const plain = trimmed(rest.replace(/\(\d+\)$/u, ""));
+    // O número só sai quando há um nome antes dele, ou quando o prefixo
+    // isolado já existe ("Cópia de (2)" é a cópia seguinte de "Cópia de");
+    // senão, "Cópia de (2)" é a cópia de um preset chamado "(2)".
+    base = plain || (used.has(fold(copied)) ? "" : rest);
   }
   const parts = Array.from(graphemes.segment(base), ({ segment }) => segment);
   for (let copy = 1; ; copy += 1) {

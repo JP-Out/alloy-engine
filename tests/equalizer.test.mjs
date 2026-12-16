@@ -494,6 +494,13 @@ test("copyName sugere Cópia de, numera as cópias seguintes e não acumula pref
   assert.equal(copyName(light, "Cópia de", [light]), "Cópia de (2)");
   assert.equal(copyName("Copy of", "Copy of", ["Copy of"]), "Copy of (2)");
   assert.equal(copyName("Copy of", "Cópia de", []), "Cópia de");
+  // Sequência dessas cópias: o número avança, sem "(2) (2)".
+  for (const prefix of ["Cópia de", "Copy of"]) {
+    const names = [prefix, `${prefix} (2)`];
+    assert.equal(copyName(prefix, prefix, [prefix]), names[1]);
+    assert.equal(copyName(names[1], prefix, names), `${prefix} (3)`);
+    assert.equal(copyName(prefix, prefix, names), `${prefix} (3)`);
+  }
   const kept = copyName(`b${heavy}`, "Copy of", []);
   assert.equal(kept, "Copy of b");
   // Um nome que é só um número: a base é o próprio número, sem prefixo
