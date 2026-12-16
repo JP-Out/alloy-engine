@@ -1,7 +1,8 @@
-// REF-028: Desfazer e Restaurar do editor do equalizador. O Desfazer tem o
-// tamanho do Restaurar (botão de 36 px e ícone de 20 px, como no Figma) e ocupa
-// um lugar reservado à esquerda do Restaurar (a barra não se move quando ele
-// aparece). Roda em processo próprio (veja o script `test`): registra globais de DOM.
+// REF-028 e REF-029: Desfazer e Restaurar do editor do equalizador. O
+// Desfazer tem o tamanho do Restaurar (botão de 36 px e ícone de 20 px, como no
+// Figma), ocupa um lugar reservado à esquerda do Restaurar (a barra não se move
+// quando ele aparece) e some depois de Restaurar, voltando só com uma nova
+// edição. Roda em processo próprio (veja o script `test`): registra globais de DOM.
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { after, before, test } from "node:test";
@@ -140,7 +141,7 @@ test("o lugar do Desfazer é fixo e do tamanho do botão (REF-028)", async () =>
   );
 });
 
-test("Desfazer tem o tamanho do Restaurar e fica à esquerda dele", async () => {
+test("Desfazer tem o tamanho do Restaurar, fica à esquerda dele e some após Restaurar", async () => {
   const { library, unmount } = await mountEqualizer();
   try {
     for (const mode of ["basic", "advanced"]) {
@@ -168,6 +169,16 @@ test("Desfazer tem o tamanho do Restaurar e fica à esquerda dele", async () => 
         assert.equal(icon.getAttribute("width"), "20", "ícone de 20 px");
         assert.equal(icon.getAttribute("height"), "20", "ícone de 20 px");
       }
+
+      // REF-029: Restaurar não deixa nada a desfazer.
+      await click(restore());
+      assert.equal(undo(), null, `${mode}: Restaurar esconde o Desfazer`);
+      assert.equal(library.get(factory.id).draft[0].gainDb, 0);
+      assert.ok(actions().querySelector(".eq-undo-slot"));
+
+      // Uma nova edição traz o Desfazer, que desfaz só ela.
+      await edit(library, -3);
+      assert.ok(undo(), `${mode}: a nova edição mostra o Desfazer`);
       await click(undo());
       assert.equal(library.get(factory.id).draft[0].gainDb, 0);
       assert.equal(undo(), null, `${mode}: nada mais a desfazer`);

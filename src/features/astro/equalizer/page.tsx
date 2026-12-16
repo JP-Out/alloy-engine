@@ -26,7 +26,13 @@ import {
 } from "../equalizer-ipc";
 import { AdvancedEditor, BasicEditor } from "./editor";
 import { SlotMemory } from "./memory";
-import { eqKey, sameBands, staleEq, type EqualizerLibrary } from "./model";
+import {
+  canUndo,
+  eqKey,
+  sameBands,
+  staleEq,
+  type EqualizerLibrary,
+} from "./model";
 import { PresetMenu, type PresetAction } from "./preset-menu";
 
 type Dialog =
@@ -325,7 +331,7 @@ export function EqualizerPage({
               {/* REF-028: o espaço do Desfazer fica reservado à esquerda do
                   Restaurar, para a barra não se mover quando ele aparece. */}
               <span className="eq-undo-slot">
-                {current && current.history.length > 0 && (
+                {current && canUndo(current) && (
                   <Button
                     type="button"
                     variant="ghost"

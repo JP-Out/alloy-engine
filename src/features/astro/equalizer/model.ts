@@ -96,6 +96,11 @@ function entry(preset: EqPreset): Entry {
   };
 }
 
+// Única regra de visibilidade do Desfazer: há edição a desfazer desde a última
+// referência (abertura, descarte, recarga ou Restaurar).
+export const canUndo = (item: Pick<Entry, "history">) =>
+  item.history.length > 0;
+
 export const eqKey = ({ id, revision }: EqPreset) => ({
   id,
   expectedRevision: revision,
@@ -300,20 +305,23 @@ export class EqualizerLibrary {
     if (current) this.finishBands(id, current.draft);
   }
 
-  private finishBands(id: string, bands: EqBands) {
+  private finishBands(id: string, bands: EqBands, history?: EqBands[]) {
     const current = this.get(id);
     if (!current || sameBands(current.completed, bands)) return;
     this.update(id, {
       draft: bands,
       completed: bands,
-      history: [...current.history.slice(-63), current.completed],
+      history: history ?? [...current.history.slice(-63), current.completed],
     });
     void this.flush(id);
   }
 
+  // REF-029: Restaurar volta às bandas de referência e encerra o histórico da
+  // sessão; o Desfazer só reaparece com uma nova edição e não traz de volta o
+  // que foi restaurado.
   restore(id: string) {
     const current = this.get(id);
-    if (current) this.finishBands(id, current.baseline);
+    if (current) this.finishBands(id, current.baseline, []);
   }
 
   undo(id: string) {

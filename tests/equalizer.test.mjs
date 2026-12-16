@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   EqualizerLibrary,
   bandValue,
+  canUndo,
   curveLimit,
   draggedBand,
   plotY,
@@ -146,8 +147,61 @@ test("factory drafts persist between selections and restoration does not write",
   assert.equal(library.get(factory.id).draft[0].gainDb, 5);
   library.restore(factory.id);
   assert.equal(library.get(factory.id).draft[0].gainDb, 0);
+  // REF-029: depois de Restaurar não há o que desfazer.
   library.undo(factory.id);
-  assert.equal(library.get(factory.id).draft[0].gainDb, 5);
+  assert.equal(library.get(factory.id).draft[0].gainDb, 0);
+});
+
+test("Restaurar encerra o histórico e o Desfazer volta só com novas edições (REF-029)", async () => {
+  const writes = [];
+  let latest = preset;
+  const library = new EqualizerLibrary({
+    list: async () => [latest],
+    edit: async (request) => {
+      writes.push(request.bands.map((band) => band.gainDb));
+      latest = {
+        ...latest,
+        revision: latest.revision + 1,
+        bands: request.bands,
+      };
+      return latest;
+    },
+  });
+  await library.load();
+  assert.equal(canUndo(library.get(preset.id)), false, "sem edição");
+  for (const gainDb of [3, 6]) {
+    library.previewBand(preset.id, 0, { gainDb });
+    library.finish(preset.id);
+    await settled();
+  }
+  assert.equal(canUndo(library.get(preset.id)), true, "editado");
+  library.restore(preset.id);
+  await settled();
+  const restored = library.get(preset.id);
+  assert.equal(restored.draft[0].gainDb, 0);
+  assert.equal(restored.completed[0].gainDb, 0);
+  assert.equal(canUndo(restored), false, "o Desfazer some depois de Restaurar");
+  assert.deepEqual(
+    writes.at(-1),
+    [0, 0, 0, 0, 0],
+    "o preset salvo volta à base",
+  );
+  const saved = writes.length;
+  library.undo(preset.id);
+  await settled();
+  assert.equal(library.get(preset.id).draft[0].gainDb, 0);
+  assert.equal(writes.length, saved, "desfazer sem histórico não grava");
+
+  library.previewBand(preset.id, 1, { gainDb: -4 });
+  library.finish(preset.id);
+  await settled();
+  assert.equal(canUndo(library.get(preset.id)), true, "nova edição");
+  library.undo(preset.id);
+  await settled();
+  const undone = library.get(preset.id);
+  assert.equal(undone.draft[1].gainDb, 0, "desfaz só a nova edição");
+  assert.equal(undone.draft[0].gainDb, 0, "não traz de volta o restaurado");
+  assert.equal(canUndo(undone), false);
 });
 
 test("an external refresh upgrades a failed write to a conflict and approval only covers one revision", async () => {
