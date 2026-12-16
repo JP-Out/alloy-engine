@@ -35,6 +35,68 @@ function gain(value: number) {
   return value > 0 ? `+${value}` : String(value).replace("-", "−");
 }
 
+/**
+ * Ganho digitado no modo Básico (REF-028): o valor de cada banda vira campo de
+ * texto no mesmo quadro, com a regra do campo Ganho do modo Avançado (inteiro
+ * de −7 a +7 dB). Aceita o sinal tipográfico (−) e o sufixo "dB"; Enter ou a
+ * saída do campo confirmam como uma edição (entra no Desfazer), e Esc devolve
+ * o valor atual.
+ */
+function GainField({
+  label,
+  band,
+  select,
+  save,
+}: {
+  label: string;
+  band: EqBand;
+  select: () => void;
+  save: (gainDb: number) => void;
+}) {
+  const t = useText();
+  const [input, setInput] = useState<string | null>(null);
+  const value =
+    input === null
+      ? null
+      : bandValue(
+          "gainDb",
+          input.replace(/\s*db\s*$/i, "").replace("−", "-"),
+          band,
+        );
+  const invalid = input !== null && value === null;
+  const shown = input ?? gain(band.gainDb);
+  function commit() {
+    if (value === null) return;
+    if (value !== band.gainDb) save(value);
+    setInput(null);
+  }
+  return (
+    <label className="eq-fader-value">
+      <input
+        type="text"
+        inputMode="numeric"
+        aria-label={`${label}, ${t("Ganho")} (dB)`}
+        aria-invalid={invalid}
+        value={shown}
+        // A largura acompanha o texto, para "valor dB" ficar centralizado no
+        // quadro como no <output> anterior.
+        style={{ inlineSize: `${Math.max(1, shown.length) + 0.25}ch` }}
+        onFocus={(event) => {
+          select();
+          event.currentTarget.select();
+        }}
+        onChange={(event) => setInput(event.currentTarget.value)}
+        onBlur={commit}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" && !event.nativeEvent.isComposing) commit();
+          if (event.key === "Escape") setInput(null);
+        }}
+      />
+      <span aria-hidden="true">dB</span>
+    </label>
+  );
+}
+
 export function BasicEditor({
   bands,
   select,
@@ -66,7 +128,15 @@ export function BasicEditor({
               {band.frequencyHz.toLocaleString(document.documentElement.lang)}{" "}
               Hz
             </span>
-            <output>{gain(band.gainDb)} dB</output>
+            <GainField
+              label={label}
+              band={band}
+              select={() => select(i)}
+              save={(gainDb) => {
+                update(i, { gainDb });
+                finish();
+              }}
+            />
             <div className="eq-fader-track">
               <span aria-hidden="true" className="eq-fader-ticks" />
               <span

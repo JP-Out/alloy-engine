@@ -71,7 +71,7 @@ async function mountEqualizer() {
         library,
         heading: createRef(),
         demo: false,
-        active: false,
+        active: true,
       }),
     ),
   );
@@ -148,19 +148,23 @@ test("Desfazer tem o tamanho do Restaurar, fica à esquerda dele e some após Re
       await act(async () => library.setMode(mode));
       await settle();
       const slot = actions().querySelector(".eq-undo-slot");
-      assert.ok(slot, `${mode}: o lugar do Desfazer existe sem histórico`);
-      assert.equal(undo(), null, `${mode}: sem edição, sem Desfazer`);
+      assert.ok(
+        slot !== null,
+        `${mode}: o lugar do Desfazer existe sem histórico`,
+      );
+      assert.equal(undo() === null, true, `${mode}: sem edição, sem Desfazer`);
       assert.equal(
-        slot.nextElementSibling,
-        restore(),
+        slot.nextElementSibling === restore(),
+        true,
         `${mode}: o lugar do Desfazer fica logo antes do Restaurar`,
       );
 
       await edit(library, 4);
-      assert.ok(undo(), `${mode}: a edição mostra o Desfazer`);
+      assert.ok(undo() !== null, `${mode}: a edição mostra o Desfazer`);
       assert.equal(
-        actions().querySelector(".eq-undo-slot").nextElementSibling,
-        restore(),
+        actions().querySelector(".eq-undo-slot").nextElementSibling ===
+          restore(),
+        true,
         `${mode}: o Restaurar continua no mesmo lugar`,
       );
       for (const button of [undo(), restore()]) {
@@ -172,17 +176,89 @@ test("Desfazer tem o tamanho do Restaurar, fica à esquerda dele e some após Re
 
       // REF-029: Restaurar não deixa nada a desfazer.
       await click(restore());
-      assert.equal(undo(), null, `${mode}: Restaurar esconde o Desfazer`);
+      assert.equal(
+        undo() === null,
+        true,
+        `${mode}: Restaurar esconde o Desfazer`,
+      );
       assert.equal(library.get(factory.id).draft[0].gainDb, 0);
-      assert.ok(actions().querySelector(".eq-undo-slot"));
+      assert.ok(actions().querySelector(".eq-undo-slot") !== null);
 
       // Uma nova edição traz o Desfazer, que desfaz só ela.
       await edit(library, -3);
-      assert.ok(undo(), `${mode}: a nova edição mostra o Desfazer`);
+      assert.ok(undo() !== null, `${mode}: a nova edição mostra o Desfazer`);
       await click(undo());
       assert.equal(library.get(factory.id).draft[0].gainDb, 0);
-      assert.equal(undo(), null, `${mode}: nada mais a desfazer`);
+      assert.equal(undo() === null, true, `${mode}: nada mais a desfazer`);
     }
+  } finally {
+    await unmount();
+  }
+});
+
+const setValue = Object.getOwnPropertyDescriptor(
+  window.HTMLInputElement.prototype,
+  "value",
+).set;
+
+/** Digita no campo controlado como o navegador faz. */
+async function type(input, text) {
+  await act(async () => {
+    setValue.call(input, text);
+    input.dispatchEvent(new window.Event("input", { bubbles: true }));
+  });
+}
+
+/** Tecla no alvo; devolve se algum ouvinte a consumiu. */
+async function key(target, init) {
+  const event = new window.KeyboardEvent("keydown", {
+    bubbles: true,
+    cancelable: true,
+    ...init,
+  });
+  await act(async () => target.dispatchEvent(event));
+  await settle();
+  return event.defaultPrevented;
+}
+
+const gainInputs = () => [
+  ...document.querySelectorAll(".eq-fader-value input"),
+];
+
+test("o ganho das cinco bandas do modo Básico pode ser digitado (REF-028)", async () => {
+  const { library, unmount } = await mountEqualizer();
+  try {
+    const gains = () =>
+      library.get(factory.id).completed.map((band) => band.gainDb);
+    const inputs = gainInputs();
+    assert.equal(inputs.length, 5, "um campo por banda");
+    assert.equal(inputs[0].getAttribute("aria-label"), "Banda 1, Ganho (dB)");
+    assert.equal(inputs[0].getAttribute("inputmode"), "numeric");
+    assert.equal(inputs[0].value, "0");
+
+    await type(inputs[0], "+5");
+    assert.equal(await key(inputs[0], { key: "Enter" }), false);
+    await type(inputs[3], "−3 dB");
+    await key(inputs[3], { key: "Enter" });
+    assert.deepEqual(gains(), [5, 0, 0, -3, 0]);
+    assert.equal(gainInputs()[0].value, "+5");
+    assert.equal(gainInputs()[3].value, "−3", "exibe o sinal tipográfico");
+    assert.equal(undo() !== null, true, "o valor digitado entra no Desfazer");
+
+    // Fora da faixa ou fracionário: marcado como inválido e não aplicado.
+    for (const text of ["8", "-9", "2,5", "abc"]) {
+      await type(gainInputs()[1], text);
+      assert.equal(gainInputs()[1].getAttribute("aria-invalid"), "true", text);
+      await key(gainInputs()[1], { key: "Enter" });
+      assert.deepEqual(gains(), [5, 0, 0, -3, 0], text);
+    }
+    // Esc devolve o valor atual.
+    await key(gainInputs()[1], { key: "Escape" });
+    assert.equal(gainInputs()[1].value, "0");
+    assert.equal(gainInputs()[1].getAttribute("aria-invalid"), "false");
+
+    await click(undo());
+    assert.deepEqual(gains(), [5, 0, 0, 0, 0], "desfaz só a última digitada");
   } finally {
     await unmount();
   }

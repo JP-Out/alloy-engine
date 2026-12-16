@@ -155,10 +155,14 @@
   font-variant-numeric: tabular-nums;
 }
 
-.eq-fader output {
+/* REF-028: o valor de cada banda é um campo de texto no mesmo quadro. */
+.eq-fader-value {
+  display: flex;
+  justify-content: center;
+  align-items: baseline;
+  gap: 4px;
   min-inline-size: 70px;
   padding: 3px 5px;
-  text-align: center;
   line-height: 26px;
   font-size: 17px;
   font-weight: 600;
@@ -167,6 +171,28 @@
   background: var(--alloy-background);
   color: var(--alloy-battery);
   white-space: nowrap;
+  cursor: text;
+}
+
+.eq-fader-value input {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  padding: 0;
+  text-align: center;
+  color: inherit;
+  font: inherit;
+}
+
+.eq-fader-value:focus-within {
+  outline: 2px solid var(--alloy-accent);
+}
+
+.eq-fader-value input:focus-visible {
+  outline: none;
+}
+
+.eq-fader-value:has([aria-invalid="true"]) {
+  border-color: var(--alloy-error);
 }
 
 .eq-fader-track,
@@ -692,7 +718,7 @@
     font-size: 13px;
   }
 
-  .eq-fader output {
+  .eq-fader-value {
     min-inline-size: 0;
     font-size: 13px;
   }
