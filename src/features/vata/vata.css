@@ -600,6 +600,7 @@
 
 /* Configurações */
 .vata-settings {
+  container-type: inline-size;
   justify-items: center;
   gap: 20px;
 }
@@ -633,8 +634,17 @@
   max-inline-size: 100%;
 }
 
-.vata-settings-card {
-  inline-size: min(640px, 100%);
+.vata-settings-grid {
+  justify-self: stretch;
+}
+
+.vata-settings-grid .astro-card > .astro-row {
+  flex-wrap: wrap;
+}
+
+.vata-settings-grid .settings-select {
+  max-inline-size: 100%;
+  margin-inline-start: auto;
 }
 
 .vata-settings .astro-details {
