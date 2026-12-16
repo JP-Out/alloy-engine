@@ -1,9 +1,6 @@
-import * as Popover from "@radix-ui/react-popover";
 import {
   Battery,
   BatteryCharging,
-  Check,
-  ChevronDown,
   CircleHelp,
   House,
   Moon,
@@ -19,7 +16,6 @@ import {
   useRef,
   useState,
   type CSSProperties,
-  type KeyboardEvent,
   type ReactNode,
 } from "react";
 import {
@@ -28,6 +24,7 @@ import {
   type Availability,
   type NoiseGate,
 } from "../../lib/contracts";
+import { Select } from "../../components/ui/select";
 import { LocaleContext, useText, type Text } from "../../lib/i18n";
 import { escapeReturns } from "../navigation/escape";
 import { rangeKeys, useRangeGesture } from "../../lib/range-gesture";
@@ -474,22 +471,7 @@ export function NoiseGateControl({
   interactionRevision: number;
 }) {
   const t = useText();
-  const current = value ? modes[value] : undefined;
-  const Icon = current?.[1];
-  const itemRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const [openFor, setOpenFor] = useState<number | null>(null);
-  function navigate(event: KeyboardEvent<HTMLButtonElement>, index: number) {
-    const next = {
-      ArrowDown: (index + 1) % 4,
-      ArrowUp: (index + 3) % 4,
-      Home: 0,
-      End: 3,
-    }[event.key];
-    if (next !== undefined) {
-      event.preventDefault();
-      itemRefs.current[next]?.focus();
-    }
-  }
   return (
     <>
       <div className="astro-row">
@@ -500,64 +482,23 @@ export function NoiseGateControl({
             text="Reduz a captação de ruídos entre as falas."
           />
         </span>
-        <Popover.Root
-          open={visible && openFor === interactionRevision && !disabled}
+        <Select
+          label="Noise Gate"
+          value={value}
+          options={gateModes.map((mode) => ({
+            value: mode,
+            label: t(modes[mode][0]),
+            icon: modes[mode][1],
+          }))}
+          emptyText={t("Não disponível")}
+          showIcon
+          align="end"
+          disabled={disabled}
+          open={visible && openFor === interactionRevision}
           onOpenChange={(open) => setOpenFor(open ? interactionRevision : null)}
-        >
-          <Popover.Trigger asChild>
-            <button
-              className="astro-choice alloy-button"
-              type="button"
-              disabled={disabled}
-              aria-label={`Noise Gate · ${current ? t(current[0]) : t("Não disponível")}`}
-            >
-              {Icon && <Icon size={18} aria-hidden />}
-              {current ? t(current[0]) : "—"}{" "}
-              <ChevronDown size={14} aria-hidden />
-            </button>
-          </Popover.Trigger>
-          <Popover.Portal>
-            <Popover.Content
-              className="astro-gate alloy-popover"
-              align="end"
-              sideOffset={4}
-              role="listbox"
-              aria-label="Noise Gate"
-              onCloseAutoFocus={(event) => {
-                if (!visible) event.preventDefault();
-              }}
-              onOpenAutoFocus={(event) => {
-                event.preventDefault();
-                itemRefs.current[value ? gateModes.indexOf(value) : 0]?.focus();
-              }}
-            >
-              {gateModes.map((mode, index) => {
-                const [label, ModeIcon] = modes[mode];
-                return (
-                  <button
-                    key={mode}
-                    type="button"
-                    role="option"
-                    aria-selected={mode === value}
-                    ref={(el) => {
-                      itemRefs.current[index] = el;
-                    }}
-                    className="alloy-button"
-                    onKeyDown={(event) => navigate(event, index)}
-                    onClick={() => {
-                      onChange(mode);
-                      setOpenFor(null);
-                    }}
-                  >
-                    <ModeIcon size={18} aria-hidden />
-                    {t(label)}
-                    {mode === value && <Check size={16} aria-hidden />}
-                  </button>
-                );
-              })}
-            </Popover.Content>
-          </Popover.Portal>
-        </Popover.Root>
+          restoreFocus={visible}
+          onChange={onChange}
+        />
       </div>
       {disabled && (
         <CapabilityState

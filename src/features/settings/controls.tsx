@@ -1,5 +1,5 @@
-import { ChevronDown } from "lucide-react";
 import { useId, useLayoutEffect, useRef, type ReactNode } from "react";
+import { Select } from "../../components/ui/select";
 import type { Text } from "../../lib/i18n";
 import { useText } from "../../lib/i18n";
 
@@ -12,25 +12,30 @@ export function SettingsRow({
   detail?: Text;
   children: (props: {
     id: string;
+    labelId: string;
     describedBy: string | undefined;
   }) => ReactNode;
 }) {
   const id = useId();
+  const labelId = `${id}-label`;
   const t = useText();
   const describedBy = detail ? `${id}-help` : undefined;
   return (
     <div className="settings-row">
       <div className="settings-label">
-        <label htmlFor={id}>{t(label)}</label>
+        <label htmlFor={id} id={labelId}>
+          {t(label)}
+        </label>
         {detail && <p id={describedBy}>{t(detail)}</p>}
       </div>
-      {children({ id, describedBy })}
+      {children({ id, labelId, describedBy })}
     </div>
   );
 }
 
 export function Choice({
   id,
+  labelId,
   describedBy,
   value,
   options,
@@ -39,6 +44,8 @@ export function Choice({
   onChange,
 }: {
   id?: string;
+  /** Rótulo visível; com ele, o valor atual entra no nome acessível. */
+  labelId?: string;
   describedBy?: string;
   value: string;
   options: Readonly<Record<string, Text>>;
@@ -48,26 +55,24 @@ export function Choice({
 }) {
   const t = useText();
   return (
-    <span className="settings-select">
-      <select
-        id={id}
-        className="alloy-button"
-        aria-describedby={describedBy}
-        aria-disabled={busy || undefined}
-        disabled={disabled}
-        value={value}
-        onChange={(event) => {
-          if (!busy) onChange(event.currentTarget.value);
-        }}
-      >
-        {Object.entries<Text>(options).map(([value, label]) => (
-          <option key={value} value={value}>
-            {t(label)}
-          </option>
-        ))}
-      </select>
-      <ChevronDown aria-hidden size={15} />
-    </span>
+    <Select
+      id={id}
+      labelledBy={labelId}
+      describedBy={describedBy}
+      className="settings-select"
+      align="end"
+      value={value}
+      options={Object.entries<Text>(options).map(([value, label]) => ({
+        value,
+        label: t(label),
+      }))}
+      disabled={disabled}
+      busy={busy}
+      onChange={(next) => {
+        // Como no seletor nativo: escolher o valor atual não é uma mudança.
+        if (!busy && next !== value) onChange(next);
+      }}
+    />
   );
 }
 
@@ -123,6 +128,9 @@ export function SettingsDialog({
   children: ReactNode;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  // Esc da última tecla já consumido por uma camada interna (a lista de um
+  // seletor, por exemplo): o `cancel` que o seguir não fecha o diálogo.
+  const consumedEscape = useRef(false);
   const id = useId();
   const t = useText();
   useLayoutEffect(() => {
@@ -154,8 +162,16 @@ export function SettingsDialog({
       tabIndex={-1}
       aria-labelledby={id}
       className={className ? `settings-dialog ${className}` : "settings-dialog"}
+      onKeyDown={(event) => {
+        consumedEscape.current =
+          event.key === "Escape" && event.defaultPrevented;
+      }}
       onCancel={(event) => {
         event.preventDefault();
+        if (consumedEscape.current) {
+          consumedEscape.current = false;
+          return;
+        }
         if (!busy) onClose();
       }}
     >

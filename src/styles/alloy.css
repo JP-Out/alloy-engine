@@ -218,6 +218,105 @@ h1[tabindex="-1"]:focus {
   box-shadow: 0 8px 24px rgb(0 0 0 / 20%);
 }
 
+/*
+ * Seletor compartilhado (REF-005): o padrão visual do Noise Gate, usado por
+ * todos os menus suspensos, com as medidas do SelectControl do Design System
+ * (40 px, mínimo de 96 px, valor 14/20, chevron de 18 px). Os estados aberto e
+ * escolhido vêm das regras da REF-003 acima.
+ */
+.alloy-select,
+.alloy-select-list {
+  background: var(--alloy-background);
+  border: 1px solid var(--alloy-outline);
+  border-radius: 8px;
+}
+
+.alloy-select {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  flex: none;
+  min-block-size: 40px;
+  min-inline-size: 96px;
+  max-inline-size: 100%;
+  padding-inline: 12px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 400;
+  color: var(--alloy-text);
+}
+
+.alloy-select > svg {
+  flex: none;
+}
+
+.alloy-select-value {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.alloy-select > .alloy-select-value {
+  flex: 1;
+  text-align: start;
+}
+
+.alloy-select[aria-disabled="true"] {
+  cursor: progress;
+}
+
+.alloy-select-list {
+  z-index: 20;
+  min-inline-size: var(--radix-popover-trigger-width);
+  max-inline-size: min(360px, var(--radix-popover-content-available-width));
+  max-block-size: min(320px, var(--radix-popover-content-available-height));
+  overflow-y: auto;
+  padding: 4px;
+  color: var(--alloy-text);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.alloy-select-list [role="option"] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: 6px;
+  inline-size: 100%;
+  min-block-size: 40px;
+  padding-inline: 10px;
+  text-align: start;
+}
+
+.alloy-select-list [role="option"] > svg,
+.alloy-select-mark {
+  flex: none;
+}
+
+.alloy-select-list [role="option"] > .alloy-select-value {
+  flex: 1;
+  white-space: normal;
+}
+
+.alloy-select-mark {
+  inline-size: 16px;
+}
+
+/* Especificidade baixa de propósito: o hover vence, como no Noise Gate. */
+.alloy-select-list [aria-selected="true"] {
+  background: var(--alloy-selected);
+}
+
+.alloy-select-list [role="option"][aria-disabled="true"] {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.alloy-select-list [role="option"][aria-disabled="true"]:hover {
+  background: transparent;
+}
+
 .alloy-window {
   display: flex;
   flex-direction: column;

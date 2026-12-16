@@ -12,6 +12,7 @@ import type {
 } from "../../lib/contracts";
 import { useText, type Text } from "../../lib/i18n";
 import { deviceVisuals } from "../home/device-card";
+import { Select } from "../../components/ui/select";
 import { Choice, Switch } from "../settings/controls";
 import { DeviceName } from "../settings/device-name";
 import { useAstro, useAstroMeter } from "./client";
@@ -618,9 +619,12 @@ function BatteryPolicy({
   return (
     <>
       <div className="astro-row">
-        <label htmlFor={choiceId}>{t("Notificações de bateria")}</label>
+        <label htmlFor={choiceId} id={`${choiceId}-label`}>
+          {t("Notificações de bateria")}
+        </label>
         <Choice
           id={choiceId}
+          labelId={`${choiceId}-label`}
           value={preference.mode}
           options={batteryPolicies}
           disabled={!allowed}
@@ -634,25 +638,24 @@ function BatteryPolicy({
       </div>
       {preference.mode === "custom" && (
         <div className="astro-row">
-          <label htmlFor={limitId}>{t("Limiar individual")}</label>
-          <select
+          <label htmlFor={limitId} id={`${limitId}-label`}>
+            {t("Limiar individual")}
+          </label>
+          <Select
             id={limitId}
-            className="astro-choice alloy-button"
+            labelledBy={`${limitId}-label`}
+            align="end"
             disabled={!allowed || busy}
-            value={preference.threshold}
-            onChange={(event) =>
-              void onBattery({
-                mode: "custom",
-                threshold: Number(event.currentTarget.value),
-              })
-            }
-          >
-            {limits.map((limit) => (
-              <option key={limit} value={limit}>
-                {limit}%
-              </option>
-            ))}
-          </select>
+            value={String(preference.threshold)}
+            options={limits.map((limit) => ({
+              value: String(limit),
+              label: `${limit}%`,
+            }))}
+            onChange={(next) => {
+              if (Number(next) !== preference.threshold)
+                void onBattery({ mode: "custom", threshold: Number(next) });
+            }}
+          />
         </div>
       )}
       {!allowed ? (

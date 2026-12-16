@@ -1,6 +1,7 @@
 import { HardDrive, RefreshCw } from "lucide-react";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
 import { Button } from "../../../components/ui/button";
+import { Select } from "../../../components/ui/select";
 import type {
   DeviceSnapshot,
   EqMemoryIntent,
@@ -79,6 +80,7 @@ export function SlotMemory({
   const [busy, setBusy] = useState(false);
   const [destination, setDestination] = useState(2);
   const [bank, setBank] = useState<"active" | "saved">("saved");
+  const fieldId = useId();
   const [pending, setPending] = useState<Pending | null>(null);
   const intent = pending?.intent;
   const observing = useRef<Promise<void> | null>(null);
@@ -270,18 +272,21 @@ export function SlotMemory({
         </div>
       </div>
       {memory && (
-        <label className="eq-memory-bank">
-          {t("Inspecionar")}
-          <select
+        <div className="eq-memory-bank">
+          <label htmlFor={`${fieldId}-bank`} id={`${fieldId}-bank-label`}>
+            {t("Inspecionar")}
+          </label>
+          <Select
+            id={`${fieldId}-bank`}
+            labelledBy={`${fieldId}-bank-label`}
             value={bank}
-            onChange={(event) =>
-              setBank(event.target.value === "active" ? "active" : "saved")
-            }
-          >
-            <option value="saved">{t("Gravado")}</option>
-            <option value="active">{t("Ativo")}</option>
-          </select>
-        </label>
+            options={[
+              { value: "saved", label: t("Gravado") },
+              { value: "active", label: t("Ativo") },
+            ]}
+            onChange={setBank}
+          />
+        </div>
       )}
       <div className="eq-slot-list">
         {[1, 2, 3].map((slot) => {
@@ -408,19 +413,24 @@ export function SlotMemory({
       )}
       {memory && (demo || state?.writable || state?.recovery) && (
         <div className="eq-memory-actions">
-          <label className="eq-memory-bank">
-            {t("Slot de destino")}
-            <select
-              value={destination}
-              onChange={(event) => setDestination(Number(event.target.value))}
+          <div className="eq-memory-bank">
+            <label
+              htmlFor={`${fieldId}-destination`}
+              id={`${fieldId}-destination-label`}
             >
-              {[1, 2, 3].map((slot) => (
-                <option key={slot} value={slot}>
-                  {slot}
-                </option>
-              ))}
-            </select>
-          </label>
+              {t("Slot de destino")}
+            </label>
+            <Select
+              id={`${fieldId}-destination`}
+              labelledBy={`${fieldId}-destination-label`}
+              value={String(destination)}
+              options={[1, 2, 3].map((slot) => ({
+                value: String(slot),
+                label: String(slot),
+              }))}
+              onChange={(next) => setDestination(Number(next))}
+            />
+          </div>
           <Button
             type="button"
             disabled={
