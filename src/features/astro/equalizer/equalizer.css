@@ -504,9 +504,13 @@
   scrollbar-width: thin;
 }
 
+/* REF-032: 8 px (escala do Foundations, o mesmo gap do item de preset no
+   Figma) entre o nome, com a marca de aplicado, e o botão de opções. O botão
+   só muda de opacidade, então a marca não se move quando ele aparece. */
 .eq-preset-row {
   display: flex;
   align-items: center;
+  column-gap: 8px;
   border: 1px solid transparent;
   border-radius: 8px;
   min-inline-size: 0;
