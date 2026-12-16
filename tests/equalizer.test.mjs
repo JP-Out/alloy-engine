@@ -346,6 +346,39 @@ test("an external slot revision can be inspected without rewriting an earlier dr
   );
 });
 
+test("Restaurar já na referência também esvazia o histórico, sem gravar (REF-029)", async () => {
+  const writes = [];
+  let latest = preset;
+  const library = new EqualizerLibrary({
+    list: async () => [latest],
+    edit: async (request) => {
+      writes.push(request.bands.map((band) => band.gainDb));
+      latest = {
+        ...latest,
+        revision: latest.revision + 1,
+        bands: request.bands,
+      };
+      return latest;
+    },
+  });
+  await library.load();
+  for (const gainDb of [3, 0]) {
+    library.previewBand(preset.id, 0, { gainDb });
+    library.finish(preset.id);
+    await settled();
+  }
+  assert.equal(canUndo(library.get(preset.id)), true, "0 → 3 → 0");
+  const saved = writes.length;
+  library.restore(preset.id);
+  await settled();
+  assert.equal(canUndo(library.get(preset.id)), false);
+  assert.equal(writes.length, saved, "nada a gravar");
+  library.undo(preset.id);
+  await settled();
+  assert.equal(library.get(preset.id).draft[0].gainDb, 0, "o 3 não volta");
+  assert.equal(writes.length, saved);
+});
+
 test("Ctrl+Z só vale fora de diálogos, menus e campos de texto (REF-029)", async () => {
   const { undoShortcut } =
     await import("../src/features/astro/equalizer/undo-key.ts");

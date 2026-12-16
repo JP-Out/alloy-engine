@@ -321,7 +321,14 @@ export class EqualizerLibrary {
   // que foi restaurado.
   restore(id: string) {
     const current = this.get(id);
-    if (current) this.finishBands(id, current.baseline, []);
+    if (!current) return;
+    // Já na referência (por exemplo, 0 → 3 → 0): só encerra o histórico, sem
+    // gravar de novo.
+    if (sameBands(current.completed, current.baseline)) {
+      this.update(id, { draft: current.baseline, history: [] });
+      return;
+    }
+    this.finishBands(id, current.baseline, []);
   }
 
   undo(id: string) {
