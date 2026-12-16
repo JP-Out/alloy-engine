@@ -228,7 +228,7 @@ Ajustes de aparência, layout e padronização de componentes com referência vi
 ### REF-022 — Dispor lado a lado os painéis da tela de configurações do teclado
 
 - **Data:** 12/12/2026
-- **Status:** Pendente
+- **Status:** Implementada — revisão DuoForge aprovada pelo Claude Code em 16/12/2026 (1/5, commit `d98a120`, obrigatórias 0/2). Identificação e Preferências do VATA PRO usam a grade do A50, com uma coluna até 624 px úteis. A especificação do teclado previa empilhamento fixo e foi atualizada conforme esta REF. Validação do AGENTS.md aprovada. Chromium e WebKitGTK real em janela offscreen com IPC simulado, nos dois temas e idiomas, mostraram os painéis sem rolagem em 1024 × 768, com rolagem apenas vertical em 800 × 600 e empilhados em 720 × 600. No Chromium, Tab, seleção de Personalizar e acesso a Layout e Formato funcionaram. Achado não impeditivo pendente de aceite manual no WebKitGTK pelo `npm run preview` — conferir a ordem de foco com Tab, a seleção de Personalizar e o acesso a Layout e Formato.
 - **Área:** Teclado / configurações do dispositivo (painéis Identificação e Preferências)
 - **Categoria:** Interface e consistência visual
 - **Comportamento atual:** Na tela de configurações do dispositivo do teclado, os painéis de identificação e de preferências ficam um abaixo do outro, o que gera rolagem vertical na tela.

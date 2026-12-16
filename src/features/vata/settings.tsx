@@ -147,89 +147,91 @@ export function VataSettings({
           </p>
         )}
       </header>
-      <AstroCard title="Identificação" className="vata-settings-card">
-        <DeviceInformation>
-          {identificationRows(device, identity).map((row) => (
-            <Row key={row.title} title={row.title} value={row.value} />
-          ))}
-        </DeviceInformation>
-        <p className="astro-capability">{t(identitySummary(identity))}</p>
-      </AstroCard>
-      <AstroCard title="Preferências" className="vata-settings-card">
-        <div className="astro-row">
-          <label htmlFor={modeId} id={`${modeId}-label`}>
-            {t("Representação do teclado")}
-          </label>
-          <Choice
-            id={modeId}
-            labelId={`${modeId}-label`}
-            value={preference.mode}
-            options={modes}
-            disabled={!allowed}
-            busy={preferencesBusy}
-            onChange={choose}
-          />
-        </div>
-        <div className="astro-row">
-          <label htmlFor={layoutId} id={`${layoutId}-label`}>
-            {t("Layout")}
-          </label>
-          <Choice
-            id={layoutId}
-            labelId={`${layoutId}-label`}
-            value={effective.layout}
-            options={layouts}
-            disabled={!allowed || !custom}
-            busy={preferencesBusy}
-            onChange={(layout) =>
-              layout in choices.keyboardLayout &&
-              pair(layout as KeyboardLayout, effective.format)
-            }
-          />
-        </div>
-        <div className="astro-row">
-          <label htmlFor={formatId} id={`${formatId}-label`}>
-            {t("Formato")}
-          </label>
-          <Choice
-            id={formatId}
-            labelId={`${formatId}-label`}
-            value={effective.format}
-            options={formats}
-            disabled={!allowed || !custom}
-            busy={preferencesBusy}
-            onChange={(format) =>
-              format in choices.keyboardFormat &&
-              pair(effective.layout, format as KeyboardFormat)
-            }
-          />
-        </div>
-        {view.limited && (
-          <p role="status" className="astro-capability">
-            {t(
-              "A prévia ainda não desenha o par escolhido e usa ABNT2 Full Size.",
-            )}
-          </p>
-        )}
-        <p className="astro-capability">
-          {t(
-            "Define só o desenho da prévia. Não altera o teclado, o layout do sistema nem as configurações do firmware.",
+      <div className="astro-grid vata-settings-grid">
+        <AstroCard title="Identificação">
+          <DeviceInformation>
+            {identificationRows(device, identity).map((row) => (
+              <Row key={row.title} title={row.title} value={row.value} />
+            ))}
+          </DeviceInformation>
+          <p className="astro-capability">{t(identitySummary(identity))}</p>
+        </AstroCard>
+        <AstroCard title="Preferências">
+          <div className="astro-row">
+            <label htmlFor={modeId} id={`${modeId}-label`}>
+              {t("Representação do teclado")}
+            </label>
+            <Choice
+              id={modeId}
+              labelId={`${modeId}-label`}
+              value={preference.mode}
+              options={modes}
+              disabled={!allowed}
+              busy={preferencesBusy}
+              onChange={choose}
+            />
+          </div>
+          <div className="astro-row">
+            <label htmlFor={layoutId} id={`${layoutId}-label`}>
+              {t("Layout")}
+            </label>
+            <Choice
+              id={layoutId}
+              labelId={`${layoutId}-label`}
+              value={effective.layout}
+              options={layouts}
+              disabled={!allowed || !custom}
+              busy={preferencesBusy}
+              onChange={(layout) =>
+                layout in choices.keyboardLayout &&
+                pair(layout as KeyboardLayout, effective.format)
+              }
+            />
+          </div>
+          <div className="astro-row">
+            <label htmlFor={formatId} id={`${formatId}-label`}>
+              {t("Formato")}
+            </label>
+            <Choice
+              id={formatId}
+              labelId={`${formatId}-label`}
+              value={effective.format}
+              options={formats}
+              disabled={!allowed || !custom}
+              busy={preferencesBusy}
+              onChange={(format) =>
+                format in choices.keyboardFormat &&
+                pair(effective.layout, format as KeyboardFormat)
+              }
+            />
+          </div>
+          {view.limited && (
+            <p role="status" className="astro-capability">
+              {t(
+                "A prévia ainda não desenha o par escolhido e usa ABNT2 Full Size.",
+              )}
+            </p>
           )}
-        </p>
-        {!allowed ? (
           <p className="astro-capability">
             {t(
-              "As preferências individuais exigem uma identidade verificável.",
+              "Define só o desenho da prévia. Não altera o teclado, o layout do sistema nem as configurações do firmware.",
             )}
           </p>
-        ) : (
-          preferencesError && (
-            <p role="alert" className="astro-capability">
-              {t(preferencesError)}
+          {!allowed ? (
+            <p className="astro-capability">
+              {t(
+                "As preferências individuais exigem uma identidade verificável.",
+              )}
             </p>
-          )
-        )}
-      </AstroCard>
+          ) : (
+            preferencesError && (
+              <p role="alert" className="astro-capability">
+                {t(preferencesError)}
+              </p>
+            )
+          )}
+        </AstroCard>
+      </div>
     </div>
   );
 }
