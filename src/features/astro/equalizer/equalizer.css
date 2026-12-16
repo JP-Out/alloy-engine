@@ -498,6 +498,13 @@
   min-inline-size: 0;
 }
 
+/* Cada item da grade cabe na coluna: sem isto, um nome longo alargava o item
+   (mínimo automático do grid) e a lista rolava na horizontal em vez de
+   truncar o nome (REF-032). */
+.eq-preset-list > * {
+  min-inline-size: 0;
+}
+
 .eq-custom-list {
   max-block-size: min(40dvh, 220px);
   overflow: auto;

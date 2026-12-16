@@ -64,6 +64,8 @@ test("a linha do preset separa o nome do botão de opções com 8 px", async () 
   const hover = body(".eq-preset-row:hover .eq-menu-trigger");
   assert.match(hover, /opacity: 1;/);
   assert.doesNotMatch(hover, /display|visibility|margin|inline-size/);
+  // Nome longo trunca: o item da grade não cresce além da coluna.
+  assert.match(body(".eq-preset-list > *"), /min-inline-size: 0;/);
   // A marca mantém o tamanho e a posição no fim do nome.
   assert.match(body(".eq-preset-name"), /justify-content: space-between;/);
 });
