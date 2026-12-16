@@ -489,6 +489,11 @@ test("copyName sugere Cópia de, numera as cópias seguintes e não acumula pref
   const again = copyName(`${heavy}b`, "Cópia de", [light]);
   assert.equal(again, "Cópia de (2)");
   assert.ok(bytes(again) <= 4096);
+  // Duplicar essa sugestão (só o prefixo) não acumula o prefixo, nos dois
+  // idiomas.
+  assert.equal(copyName(light, "Cópia de", [light]), "Cópia de (2)");
+  assert.equal(copyName("Copy of", "Copy of", ["Copy of"]), "Copy of (2)");
+  assert.equal(copyName("Copy of", "Cópia de", []), "Cópia de");
   const kept = copyName(`b${heavy}`, "Copy of", []);
   assert.equal(kept, "Copy of b");
   // Um nome que é só um número: a base é o próprio número, sem prefixo

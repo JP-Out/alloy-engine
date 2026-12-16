@@ -127,9 +127,13 @@ export function copyName(
   const fold = (name: string) => trimmed(name).toLocaleLowerCase();
   const used = new Set(Array.from(taken, fold));
   let base = trimmed(source);
-  const copied = [prefix, ...copyPrefixes].find((item) =>
-    base.toLocaleLowerCase().startsWith(`${item.toLocaleLowerCase()} `),
-  );
+  // Prefixo seguido do nome, ou só o prefixo (sugestão de um nome que não
+  // coube nos limites).
+  const lower = base.toLocaleLowerCase();
+  const copied = [prefix, ...copyPrefixes].find((item) => {
+    const start = item.toLocaleLowerCase();
+    return lower === start || lower.startsWith(`${start} `);
+  });
   if (copied) {
     const rest = trimmed(base.slice(copied.length));
     // O número só sai quando há um nome antes dele: "Cópia de (2)" tem a base
