@@ -381,11 +381,15 @@ export function DataSettings({
                     </p>
                   )}
                   <div className="settings-association-field">
-                    <span id={`${associationId}-${index}`}>
+                    <label
+                      htmlFor={`${associationId}-${index}`}
+                      id={`${associationId}-${index}-label`}
+                    >
                       {t("Associar ao dispositivo")}
-                    </span>
+                    </label>
                     <Select
-                      labelledBy={`${associationId}-${index}`}
+                      id={`${associationId}-${index}`}
+                      labelledBy={`${associationId}-${index}-label`}
                       value={selected[exception.reference] ?? ""}
                       disabled={busy}
                       options={[

@@ -273,9 +273,12 @@ export function SlotMemory({
       </div>
       {memory && (
         <div className="eq-memory-bank">
-          <span id={`${fieldId}-bank`}>{t("Inspecionar")}</span>
+          <label htmlFor={`${fieldId}-bank`} id={`${fieldId}-bank-label`}>
+            {t("Inspecionar")}
+          </label>
           <Select
-            labelledBy={`${fieldId}-bank`}
+            id={`${fieldId}-bank`}
+            labelledBy={`${fieldId}-bank-label`}
             value={bank}
             options={[
               { value: "saved", label: t("Gravado") },
@@ -411,9 +414,15 @@ export function SlotMemory({
       {memory && (demo || state?.writable || state?.recovery) && (
         <div className="eq-memory-actions">
           <div className="eq-memory-bank">
-            <span id={`${fieldId}-destination`}>{t("Slot de destino")}</span>
+            <label
+              htmlFor={`${fieldId}-destination`}
+              id={`${fieldId}-destination-label`}
+            >
+              {t("Slot de destino")}
+            </label>
             <Select
-              labelledBy={`${fieldId}-destination`}
+              id={`${fieldId}-destination`}
+              labelledBy={`${fieldId}-destination-label`}
               value={String(destination)}
               options={[1, 2, 3].map((slot) => ({
                 value: String(slot),
