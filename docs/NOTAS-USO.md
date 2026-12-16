@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Evitar textos explicativos sobre o funcionamento interno da interface (tooltips e notas do tipo "como isso funciona"): manter apenas mensagens curtas que informem um fato ou um estado úteis ao usuário. Manter tudo padronizado: usar somente as cores, os tamanhos e os espaçamentos já definidos no Design System (quadro Foundations do Figma: https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65), sem inventar valores novos; se faltar um valor, defini-lo primeiro no Figma a partir dos tokens existentes. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 35 referências pendentes — 10 de interface, 14 de lógica e 11 de prototipação.
+**Resumo:** 36 referências pendentes — 10 de interface, 15 de lógica e 11 de prototipação.
 
 ## Ordem de execução
 
@@ -81,6 +81,7 @@ Prototipar com os componentes e tokens do Foundations, nos dois temas, e entrega
 | 2 | REF-044 | Textos fixos vs. dados lidos nas telas de Identificação e Preferências | correções na Onda 4 |
 | 3 | REF-023 | Opção "Sempre exibir" da decoração da janela | — |
 | 4 | REF-025 | Quais layouts e formatos de teclado oferecer | implementação na Onda 5 |
+| 5 | REF-045 | Imagem do teclado ausente em uma sessão | — |
 
 **3b. Com dispositivo físico (parar para autorização antes de cada teste ou gravação):**
 
@@ -699,6 +700,18 @@ Ajustes de regras, estados, navegação e interação. Inclui, futuramente, regr
   - Funciona nos dois idiomas e nos dois temas.
 - **Justificativa:** Garantir que a interface mostre sempre a realidade do dispositivo e funcione para qualquer periférico atual ou futuro, sem valores desatualizados escritos no código.
 - **Evidência:** Pedido do usuário durante o uso e leitura inicial do código em 13/12/2026; sem captura específica.
+
+### REF-045 — Investigar a imagem do teclado ausente em uma sessão do aplicativo
+
+- **Data:** 16/12/2026
+- **Status:** Pendente — investigação de falha intermitente
+- **Área:** Home / Configurações do dispositivo / Imagens dos periféricos
+- **Categoria:** Lógica e comportamento funcional
+- **Comportamento atual:** Na primeira abertura do `npm run preview` depois de uma nova compilação (branch da REF-001, canal Dev, demonstração), o cartão do Redragon VATA PRO na Home mostrou o nome e o estado, mas a área da imagem ficou vazia, com o espaço reservado. A imagem também faltou nas Configurações do teclado e não voltou com hover, troca entre grade e lista ou redimensionamento da janela. Em cerca de dez aberturas seguintes não se repetiu, e o usuário nunca a tinha visto na `main`.
+- **Comportamento desejado:** A imagem do periférico aparece em todas as telas que a usam, em qualquer abertura do aplicativo. Se o recurso não puder ser carregado, a interface não fica com uma área vazia sem explicação.
+- **Diretrizes de investigação:** O arquivo estava na build (`dist/assets/keyboard-demo-*.webp`) e a REF-001 não alterou a imagem, o cartão nem as Configurações. Como a falha atingiu duas telas na mesma sessão, a suspeita é uma falha de carga ou de decodificação do recurso que o WebKit manteve para aquela URL, e não um erro de pintura de um cartão; o protocolo de recursos do Tauri na primeira abertura após a compilação, a decodificação de WebP com a renderização acelerada do WebKitGTK 2.54 e o atributo `decoding="async"` são hipóteses, não causas confirmadas. O WebKitGTK por software (offscreen) carregou e pintou a imagem em cinco aberturas. Registrar o erro do elemento (`error`, `naturalWidth`) quando ocorrer, para distinguir falha de carga de falha de pintura, sem depender de reprodução no hardware.
+- **Critérios de aceite:** Causa identificada ou, se não reproduzível, instrumentação mínima que registre a falha de carga da imagem; nenhuma regressão no carregamento das imagens do headset e do teclado nas duas visões da Home e nas Configurações, nos dois temas.
+- **Evidência:** Captura do usuário em 16/12/2026 (cartão do teclado sem imagem, com foco visível); journal do usuário sem registros do preview; não reproduzida depois.
 
 ## Prototipação e Design System (Figma)
 
