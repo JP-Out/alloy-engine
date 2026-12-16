@@ -326,7 +326,7 @@ test("recarregar de novo com as Configurações carregando guarda a rolagem", as
     // O usuário assume a rolagem: passa a valer a posição real do painel.
     await act(async () => {
       document
-        .querySelector(".settings-panel")
+        .querySelector(".settings-page")
         .dispatchEvent(new window.Event("wheel", { bubbles: true }));
     });
     await act(async () => {

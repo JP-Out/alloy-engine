@@ -31,7 +31,7 @@ import { Choice, SettingsRow, Switch } from "./controls";
 import { DataSettings } from "./data-settings";
 import { choices, settingsLabels } from "./options";
 import { holdScroll } from "../navigation/reload";
-import { activeCategory } from "./scroll";
+import { activeCategory, endSpace, sectionTarget } from "./scroll";
 import type { useSettings } from "./use-settings";
 
 const categories = [
@@ -56,6 +56,30 @@ const thresholds = Array.from({ length: 10 }, (_, index) => {
   return { value: number, label: `${number}%` };
 });
 
+/** Cards em coordenadas do conteúdo e área visível abaixo do título fixo. */
+function layout(
+  scroller: HTMLElement,
+  pinned: HTMLElement | null,
+  titles: readonly (HTMLHeadingElement | null)[],
+) {
+  const offset = pinned?.offsetHeight ?? 0;
+  const bounds = scroller.getBoundingClientRect();
+  const sections = titles.map((title) => {
+    const box = title?.parentElement?.getBoundingClientRect();
+    return box
+      ? { top: box.top - bounds.top + scroller.scrollTop, height: box.height }
+      : null;
+  });
+  return {
+    sections,
+    view: {
+      maxScroll: scroller.scrollHeight - scroller.clientHeight,
+      offset,
+      height: Math.max(0, scroller.clientHeight - offset),
+    },
+  };
+}
+
 export function SettingsPage({
   store,
   devices,
@@ -72,8 +96,8 @@ export function SettingsPage({
   reducedMotion: boolean;
   inventorySource: InventorySource | undefined;
   channel: ChannelState;
-  /** Painel rolável, lido ao recarregar (REF-011). */
-  panelRef?: RefObject<HTMLDivElement | null>;
+  /** Página rolável, lida ao recarregar (REF-011). */
+  panelRef?: RefObject<HTMLElement | null>;
   /** Rolagem do painel restaurada após uma recarga. */
   initialScroll?: number;
   /** A rolagem restaurada foi aplicada, cedida ao usuário ou desistida. */
@@ -82,11 +106,13 @@ export function SettingsPage({
 }) {
   const t = useText();
   const heading = useRef<HTMLHeadingElement>(null);
-  const ownPanel = useRef<HTMLDivElement>(null);
+  const ownPanel = useRef<HTMLElement>(null);
   const panel = panelRef ?? ownPanel;
   const restoreTop = useRef(initialScroll);
   const restoreSettled = useEffectEvent(() => onRestored?.());
   const cards = useRef<HTMLDivElement>(null);
+  /** Título fixo no topo da página; o conteúdo rola por baixo dele. */
+  const pinned = useRef<HTMLDivElement>(null);
   const titles = useRef<(HTMLHeadingElement | null)[]>([]);
   const destination = useRef<{ top: number } | null>(null);
   const [selected, setSelected] = useState(0);
@@ -108,24 +134,27 @@ export function SettingsPage({
         }
         return;
       }
-      const bounds = scroller.getBoundingClientRect();
-      const positions = titles.current.map((title) =>
-        title
-          ? title.getBoundingClientRect().top - bounds.top + scroller.scrollTop
-          : Infinity,
+      const { sections, view } = layout(
+        scroller,
+        pinned.current,
+        titles.current,
+      );
+      // A lateral fica fixa logo abaixo do título e cabe na área visível.
+      scroller.style.setProperty("--settings-offset", `${view.offset}px`);
+      scroller.style.setProperty("--settings-view", `${view.height}px`);
+      // A margem final deixa o card Sobre caber inteiro no fim da rolagem.
+      scroller.style.setProperty(
+        "--settings-end",
+        `${endSpace(sections.at(-1) ?? null, view.height)}px`,
       );
       setSelected(
-        activeCategory(
-          positions,
-          scroller.scrollTop,
-          scroller.clientHeight,
-          scroller.scrollHeight,
-        ),
+        activeCategory(sections, { ...view, scrollTop: scroller.scrollTop }),
       );
     };
     const observer = new ResizeObserver(measure);
     observer.observe(scroller);
     if (cards.current) observer.observe(cards.current);
+    if (pinned.current) observer.observe(pinned.current);
     scroller.addEventListener("scroll", measure, { passive: true });
     // A seção ativa acompanha a rolagem restaurada pelo evento de rolagem.
     const stopRestore = holdScroll(scroller, restoreTop.current, {
@@ -142,15 +171,8 @@ export function SettingsPage({
     const target = titles.current[index];
     const scroller = panel.current;
     if (!target || !scroller) return;
-    const top = Math.max(
-      0,
-      Math.min(
-        target.parentElement!.getBoundingClientRect().top -
-          scroller.getBoundingClientRect().top +
-          scroller.scrollTop,
-        scroller.scrollHeight - scroller.clientHeight,
-      ),
-    );
+    const { sections, view } = layout(scroller, pinned.current, titles.current);
+    const top = sectionTarget(sections, index, view);
     setSelected(index);
     if (keyboard) target.focus({ preventScroll: true });
     if (Math.abs(top - scroller.scrollTop) > 1) destination.current = { top };
@@ -236,28 +258,50 @@ export function SettingsPage({
         : "A decoração padrão foi mantida para preservar o acesso à janela.";
 
   return (
-    <main className="settings-page">
+    <main
+      ref={panel}
+      className="settings-page"
+      onPointerDown={interrupt}
+      onTouchStart={interrupt}
+      onWheel={interrupt}
+      onKeyDown={(event) => {
+        if (
+          [
+            "ArrowDown",
+            "ArrowUp",
+            "PageDown",
+            "PageUp",
+            "Home",
+            "End",
+            "Tab",
+          ].includes(event.key)
+        )
+          interrupt();
+      }}
+    >
       <div className="settings-layout">
-        <div className="settings-heading">
-          <Button
-            variant="ghost"
-            size="icon"
-            className="size-11"
-            onClick={onBack}
-            aria-label={t("Voltar")}
-            title={t("Voltar")}
-          >
-            <ArrowLeft size={22} aria-hidden />
-          </Button>
-          <h1 className="text-view font-semibold" tabIndex={-1} ref={heading}>
-            {t("Configurações")}
-          </h1>
+        <div ref={pinned} className="settings-top">
+          <div className="settings-heading">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="size-11"
+              onClick={onBack}
+              aria-label={t("Voltar")}
+              title={t("Voltar")}
+            >
+              <ArrowLeft size={22} aria-hidden />
+            </Button>
+            <h1 className="text-view font-semibold" tabIndex={-1} ref={heading}>
+              {t("Configurações")}
+            </h1>
+          </div>
+          {error && (
+            <p className="text-error" role="alert">
+              {t(error)}
+            </p>
+          )}
         </div>
-        {error && (
-          <p className="text-error" role="alert">
-            {t(error)}
-          </p>
-        )}
         {!value ? (
           pending ? (
             <p role="status">{t("Carregando configurações…")}</p>
@@ -284,178 +328,156 @@ export function SettingsPage({
                 </Button>
               ))}
             </nav>
-            <div
-              ref={panel}
-              className="settings-panel"
-              onPointerDown={interrupt}
-              onTouchStart={interrupt}
-              onWheel={interrupt}
-              onKeyDown={(event) => {
-                if (
-                  [
-                    "ArrowDown",
-                    "ArrowUp",
-                    "PageDown",
-                    "PageUp",
-                    "Home",
-                    "End",
-                    "Tab",
-                  ].includes(event.key)
-                )
-                  interrupt();
-              }}
-            >
-              <div ref={cards} className="settings-cards">
-                {card(
-                  0,
-                  <>
-                    {select("language")}
-                    {toggle(
-                      "autostart",
-                      "Autostart indisponível nesta sessão.",
-                      true,
+            <div ref={cards} className="settings-cards">
+              {card(
+                0,
+                <>
+                  {select("language")}
+                  {toggle(
+                    "autostart",
+                    "Autostart indisponível nesta sessão.",
+                    true,
+                  )}
+                  {toggle(
+                    "startMinimized",
+                    "Requer início automático e bandeja.",
+                    true,
+                  )}
+                  {select(
+                    "closeAction",
+                    desktop?.trayAvailable
+                      ? value.closeAction === "tray" && !desktop.trayEffective
+                        ? "Não foi possível preparar a bandeja."
+                        : undefined
+                      : "Bandeja indisponível. O fechamento encerra o aplicativo.",
+                  )}
+                  {toggle("restoreView")}
+                </>,
+              )}
+              {card(
+                1,
+                <>
+                  {select("theme")}
+                  {select("defaultHomeView")}
+                  {toggle("animations")}
+                  {select(
+                    "windowControls",
+                    desktop ? controlsDetail : undefined,
+                  )}
+                </>,
+              )}
+              {card(
+                2,
+                <>
+                  {toggle(
+                    "detectDevices",
+                    inventorySource === "simulation"
+                      ? "A detecção automática é aplicada ao inventário real."
+                      : undefined,
+                  )}
+                  {toggle("showDisconnected")}
+                  {toggle("showUnsupported")}
+                  {select("deviceOrder")}
+                </>,
+              )}
+              {card(
+                3,
+                <>
+                  <p className="settings-section-note">
+                    {t(
+                      "A prévia visual será aplicada quando o renderer estiver disponível.",
                     )}
-                    {toggle(
-                      "startMinimized",
-                      "Requer início automático e bandeja.",
-                      true,
+                  </p>
+                  {toggle("detectKeyboard")}
+                  {select("keyboardLayout")}
+                  {select("keyboardFormat")}
+                  {toggle("animateRgb")}
+                  {select(
+                    "previewRate",
+                    undefined,
+                    !value.animateRgb || reducedMotion,
+                  )}
+                </>,
+              )}
+              {card(
+                4,
+                <>
+                  <p className="settings-section-note">
+                    {t(
+                      "A política será aplicada à telemetria real. Os dados simulados não geram notificações.",
                     )}
-                    {select(
-                      "closeAction",
-                      desktop?.trayAvailable
-                        ? value.closeAction === "tray" && !desktop.trayEffective
-                          ? "Não foi possível preparar a bandeja."
-                          : undefined
-                        : "Bandeja indisponível. O fechamento encerra o aplicativo.",
+                  </p>
+                  {toggle("alertBattery")}
+                  <SettingsRow label="Limiar padrão">
+                    {({ id, labelId }) => (
+                      <Select
+                        id={id}
+                        labelledBy={labelId}
+                        className="settings-select"
+                        align="end"
+                        disabled={!value.alertBattery}
+                        busy={pending}
+                        value={String(value.batteryThreshold)}
+                        options={thresholds}
+                        onChange={(next) => {
+                          if (
+                            !pending &&
+                            Number(next) !== value.batteryThreshold
+                          )
+                            void store.change({
+                              batteryThreshold: Number(next),
+                            });
+                        }}
+                      />
                     )}
-                    {toggle("restoreView")}
-                  </>,
-                )}
-                {card(
-                  1,
-                  <>
-                    {select("theme")}
-                    {select("defaultHomeView")}
-                    {toggle("animations")}
-                    {select(
-                      "windowControls",
-                      desktop ? controlsDetail : undefined,
-                    )}
-                  </>,
-                )}
-                {card(
-                  2,
-                  <>
-                    {toggle(
-                      "detectDevices",
-                      inventorySource === "simulation"
-                        ? "A detecção automática é aplicada ao inventário real."
-                        : undefined,
-                    )}
-                    {toggle("showDisconnected")}
-                    {toggle("showUnsupported")}
-                    {select("deviceOrder")}
-                  </>,
-                )}
-                {card(
-                  3,
-                  <>
-                    <p className="settings-section-note">
-                      {t(
-                        "A prévia visual será aplicada quando o renderer estiver disponível.",
-                      )}
-                    </p>
-                    {toggle("detectKeyboard")}
-                    {select("keyboardLayout")}
-                    {select("keyboardFormat")}
-                    {toggle("animateRgb")}
-                    {select(
-                      "previewRate",
-                      undefined,
-                      !value.animateRgb || reducedMotion,
-                    )}
-                  </>,
-                )}
-                {card(
-                  4,
-                  <>
-                    <p className="settings-section-note">
-                      {t(
-                        "A política será aplicada à telemetria real. Os dados simulados não geram notificações.",
-                      )}
-                    </p>
-                    {toggle("alertBattery")}
-                    <SettingsRow label="Limiar padrão">
-                      {({ id, labelId }) => (
-                        <Select
-                          id={id}
-                          labelledBy={labelId}
-                          className="settings-select"
-                          align="end"
-                          disabled={!value.alertBattery}
-                          busy={pending}
-                          value={String(value.batteryThreshold)}
-                          options={thresholds}
-                          onChange={(next) => {
-                            if (
-                              !pending &&
-                              Number(next) !== value.batteryThreshold
-                            )
-                              void store.change({
-                                batteryThreshold: Number(next),
-                              });
-                          }}
-                        />
-                      )}
-                    </SettingsRow>
-                    {toggle("alertConnection")}
-                    {toggle("alertCommunication")}
-                  </>,
-                )}
-                {card(
-                  5,
-                  <DataSettings
-                    store={store}
-                    devices={devices}
-                    inventorySource={inventorySource}
-                  />,
-                )}
-                {card(
-                  6,
-                  <>
-                    {(
+                  </SettingsRow>
+                  {toggle("alertConnection")}
+                  {toggle("alertCommunication")}
+                </>,
+              )}
+              {card(
+                5,
+                <DataSettings
+                  store={store}
+                  devices={devices}
+                  inventorySource={inventorySource}
+                />,
+              )}
+              {card(
+                6,
+                <>
+                  {(
+                    [
                       [
-                        [
-                          "Versão do Alloy Engine",
-                          buildVersionText(desktop, channel, t),
-                        ],
-                        [
-                          "Ambiente de execução",
-                          desktop
-                            ? [
-                                desktop.system === "linux"
-                                  ? "Linux"
-                                  : desktop.system,
-                                desktop.session,
-                                desktop.architecture,
-                              ]
-                                .filter(Boolean)
-                                .join(" · ")
-                            : "—",
-                        ],
-                        ["Licença", t("Licença não definida")],
-                        ["Repositório", t("Repositório privado")],
-                        ["Créditos", t("Bai Jamjuree e ícones Lucide")],
-                      ] as const
-                    ).map(([label, content]) => (
-                      <div className="settings-row" key={label}>
-                        <span>{t(label)}</span>
-                        <span className="settings-readonly">{content}</span>
-                      </div>
-                    ))}
-                  </>,
-                )}
-              </div>
+                        "Versão do Alloy Engine",
+                        buildVersionText(desktop, channel, t),
+                      ],
+                      [
+                        "Ambiente de execução",
+                        desktop
+                          ? [
+                              desktop.system === "linux"
+                                ? "Linux"
+                                : desktop.system,
+                              desktop.session,
+                              desktop.architecture,
+                            ]
+                              .filter(Boolean)
+                              .join(" · ")
+                          : "—",
+                      ],
+                      ["Licença", t("Licença não definida")],
+                      ["Repositório", t("Repositório privado")],
+                      ["Créditos", t("Bai Jamjuree e ícones Lucide")],
+                    ] as const
+                  ).map(([label, content]) => (
+                    <div className="settings-row" key={label}>
+                      <span>{t(label)}</span>
+                      <span className="settings-readonly">{content}</span>
+                    </div>
+                  ))}
+                </>,
+              )}
             </div>
           </div>
         )}

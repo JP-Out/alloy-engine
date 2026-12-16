@@ -153,7 +153,7 @@ function AppContent({
   const routeContent = useRef<HTMLElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const settingsButton = useRef<HTMLButtonElement>(null);
-  const settingsPanel = useRef<HTMLDivElement>(null);
+  const settingsPanel = useRef<HTMLElement>(null);
   const settingsContext = useRef<{
     focus: HTMLElement | null;
     scrollTop: number;
