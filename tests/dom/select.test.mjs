@@ -22,6 +22,7 @@ import {
 let server;
 let App;
 let Select;
+let SettingsDialog;
 let root;
 let container;
 let updates;
@@ -30,6 +31,9 @@ before(async () => {
   server = await createAppServer();
   ({ App } = await server.ssrLoadModule("/src/app.tsx"));
   ({ Select } = await server.ssrLoadModule("/src/components/ui/select.tsx"));
+  ({ SettingsDialog } = await server.ssrLoadModule(
+    "/src/features/settings/controls.tsx",
+  ));
 });
 
 after(async () => {
@@ -299,6 +303,70 @@ test("num diálogo modal, a lista fica dentro do <dialog>", async () => {
     await click(container.querySelector(".alloy-select"));
     assert.ok(list());
     assert.equal(list().closest("dialog") !== null, true);
+  } finally {
+    await unmount();
+  }
+});
+
+test("clicar no rótulo só foca o gatilho, como no seletor nativo", async () => {
+  await mount(createElement(App));
+  try {
+    await click(document.querySelector('[aria-label="Configurações"]'));
+    const label = [...document.querySelectorAll(".settings-row label")].find(
+      (candidate) => candidate.textContent.trim() === "Tema",
+    );
+    const theme = trigger("Tema");
+    await tap(label);
+    assert.equal(list(), null, "o rótulo não abre a lista");
+    assert.equal(document.activeElement === theme, true, "foco no gatilho");
+
+    // Com a lista aberta, o clique no rótulo a fecha sem reabrir.
+    await click(theme);
+    assert.ok(list());
+    await tap(label);
+    assert.equal(list(), null, "fechada e não reaberta");
+    assert.deepEqual(updates, []);
+  } finally {
+    await unmount();
+  }
+});
+
+test("num diálogo, o Esc da lista não fecha o diálogo", async () => {
+  let closed = 0;
+  await mount(
+    createElement(
+      SettingsDialog,
+      { label: "Importar", onClose: () => (closed += 1) },
+      createElement(Select, {
+        label: "Associar",
+        value: "",
+        options: [
+          { value: "", label: "Não importar" },
+          { value: "vata-1", label: "VATA" },
+        ],
+        onChange() {},
+      }),
+    ),
+  );
+  const dialog = container.querySelector("dialog");
+  const cancel = () =>
+    act(async () => {
+      dialog.dispatchEvent(new window.Event("cancel", { cancelable: true }));
+    });
+  try {
+    await click(container.querySelector(".alloy-select"));
+    assert.ok(list());
+    const escape = await press("Escape");
+    assert.equal(escape.defaultPrevented, true, "a lista consumiu o Esc");
+    // O navegador pode enviar o cancel do Esc mesmo assim.
+    await cancel();
+    assert.equal(list(), null, "lista fechada");
+    assert.equal(closed, 0, "o diálogo continua aberto");
+
+    // Sem lista aberta, Esc fecha o diálogo normalmente.
+    await press("Escape", dialog);
+    await cancel();
+    assert.equal(closed, 1);
   } finally {
     await unmount();
   }

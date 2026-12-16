@@ -128,6 +128,9 @@ export function SettingsDialog({
   children: ReactNode;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  // Esc da última tecla já consumido por uma camada interna (a lista de um
+  // seletor, por exemplo): o `cancel` que o seguir não fecha o diálogo.
+  const consumedEscape = useRef(false);
   const id = useId();
   const t = useText();
   useLayoutEffect(() => {
@@ -159,8 +162,16 @@ export function SettingsDialog({
       tabIndex={-1}
       aria-labelledby={id}
       className={className ? `settings-dialog ${className}` : "settings-dialog"}
+      onKeyDown={(event) => {
+        consumedEscape.current =
+          event.key === "Escape" && event.defaultPrevented;
+      }}
       onCancel={(event) => {
         event.preventDefault();
+        if (consumedEscape.current) {
+          consumedEscape.current = false;
+          return;
+        }
         if (!busy) onClose();
       }}
     >

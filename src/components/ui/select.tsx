@@ -1,6 +1,6 @@
 import * as Popover from "@radix-ui/react-popover";
 import { Check, ChevronDown, type LucideIcon } from "lucide-react";
-import { useId, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 
 export interface SelectOption<V extends string = string> {
   value: V;
@@ -82,6 +82,21 @@ export function Select<V extends string>({
     setOwnOpen(next);
     onOpenChange?.(next);
   }
+
+  // Como no seletor nativo, clicar no rótulo (`<label for>`) só foca o gatilho:
+  // não abre a lista nem a reabre logo depois de o clique externo fechá-la.
+  useEffect(() => {
+    const element = trigger.current;
+    const labels = [...(element?.labels ?? [])];
+    function focusOnly(event: MouseEvent) {
+      event.preventDefault();
+      element?.focus({ preventScroll: true });
+    }
+    for (const label of labels) label.addEventListener("click", focusOnly);
+    return () => {
+      for (const label of labels) label.removeEventListener("click", focusOnly);
+    };
+  }, [id]);
 
   const enabled = options.flatMap((option, index) =>
     option.disabled ? [] : [index],
