@@ -31,7 +31,7 @@ import { Choice, SettingsRow, Switch } from "./controls";
 import { DataSettings } from "./data-settings";
 import { choices, settingsLabels } from "./options";
 import { holdScroll } from "../navigation/reload";
-import { activeCategory, sectionTarget } from "./scroll";
+import { activeCategory, endSpace, sectionTarget } from "./scroll";
 import type { useSettings } from "./use-settings";
 
 const categories = [
@@ -142,6 +142,11 @@ export function SettingsPage({
       // A lateral fica fixa logo abaixo do título e cabe na área visível.
       scroller.style.setProperty("--settings-offset", `${view.offset}px`);
       scroller.style.setProperty("--settings-view", `${view.height}px`);
+      // A margem final deixa o card Sobre caber inteiro no fim da rolagem.
+      scroller.style.setProperty(
+        "--settings-end",
+        `${endSpace(sections.at(-1) ?? null, view.height)}px`,
+      );
       setSelected(
         activeCategory(sections, { ...view, scrollTop: scroller.scrollTop }),
       );

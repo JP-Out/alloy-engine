@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { resolveLocale } from "../src/lib/locale.ts";
 import {
   activeCategory,
+  endSpace,
   sectionStarts,
   sectionTarget,
 } from "../src/features/settings/scroll.ts";
@@ -33,7 +34,7 @@ test("resolve idiomas explícitos e o fallback do ambiente", () => {
 });
 
 // Cards como os das Configurações (topos em coordenadas do conteúdo, 24 px
-// entre eles, 32 px no fim), abaixo de um título fixo de `offset` px.
+// entre eles e a margem final variável), abaixo de um título fixo.
 const heights = [389, 288, 288, 366, 310, 344, 344];
 const page = (offset, height) => {
   let top = offset;
@@ -42,16 +43,20 @@ const page = (offset, height) => {
     top += size + 24;
     return box;
   });
-  const content = top - 24 + 32;
+  const content = top - 24 + endSpace(sections.at(-1), height);
   return {
     sections,
     view: { offset, height, maxScroll: content - offset - height },
   };
 };
-// Janela padrão (1024×680) e janela maximizada de 1080 px de altura.
+// Janela padrão (1024×680).
 const normal = page(99, 521);
-const tall = page(99, 921);
-const low = page(74, 286);
+// Áreas visíveis de 250 a 1400 px, inclusive 980 e 1022 (revisão DuoForge).
+const sweep = [];
+for (let height = 250; height <= 1400; height += 10)
+  sweep.push(page(99, height));
+// Também a janela maximizada de 1080 px e a baixa (360×460).
+sweep.push(page(99, 921), page(99, 1022), page(74, 286));
 const at = ({ sections, view }, scrollTop) =>
   activeCategory(sections, { ...view, scrollTop });
 const ranges = (layout) => {
@@ -60,88 +65,128 @@ const ranges = (layout) => {
     spans[at(layout, top)]++;
   return spans;
 };
+const label = ({ view }) => `área ${view.height}`;
 
 test("scroll spy troca de seção quando o card chega ao meio da área visível", () => {
   assert.equal(at(normal, 0), 0);
   // Aparência (topo em 512) ativa quando chega ao meio (99 + 260,5).
   assert.equal(at(normal, 152), 0);
   assert.equal(at(normal, 153), 1);
-  // Notificações (topo em 1526) segue ativa até Dados chegar ao meio.
-  const dados = 1860 - 99 - 260.5;
-  assert.equal(at(normal, 1167), 4);
-  assert.equal(at(normal, Math.ceil(dados) - 1), 4);
-  assert.equal(at(normal, Math.ceil(dados)), 5);
+  // Notificações segue ativa até Dados (topo em 1860) chegar ao meio.
+  const dados = Math.ceil(1860 - 99 - 260.5);
+  assert.equal(at(normal, dados - 1), 4);
+  assert.equal(at(normal, dados), 5);
 });
 
-test("Sobre só vale com o card inteiro visível, no fim da rolagem", () => {
-  for (const layout of [normal, tall, low]) {
+test("o destaque não vai para um card cujo topo está abaixo do meio", () => {
+  for (const layout of sweep) {
     const { sections, view } = layout;
-    const sobre = sections.at(-1);
-    const whole = sobre.top + sobre.height - view.offset - view.height;
-    assert.equal(whole, view.maxScroll - 32, "o fim menos a margem final");
-    assert.equal(at(layout, whole - 1), 5, "Dados até lá");
-    assert.equal(at(layout, whole), 6);
-    assert.equal(at(layout, view.maxScroll), 6);
-  }
-  // Na janela alta, Dados vale desde o meio da tela até o fim (102 px), mais
-  // que um passo da roda (83 px no WebKitGTK).
-  const spans = ranges(tall);
-  assert.ok(spans[5] > 83, `Dados com ${spans[5]} px`);
-  for (const step of [83, 100]) {
-    const seen = new Set();
-    for (let top = 0; top < tall.view.maxScroll + step; top += step)
-      seen.add(at(tall, Math.min(top, tall.view.maxScroll)));
-    assert.equal(seen.size, heights.length, `passo ${step}`);
+    for (let top = 0; top <= view.maxScroll; top++) {
+      const index = at(layout, top);
+      if (index === sections.length - 1) continue;
+      // Em áreas acima de 1180 px sobra pouca rolagem no fim: o trecho mínimo
+      // pode antecipar Dados, com o topo menos de 120 px abaixo do meio.
+      const slack = view.height > 1180 ? 120 : 0;
+      const middle = top + view.offset + view.height / 2 + slack;
+      assert.ok(sections[index].top <= middle, `${label(layout)}, ${top}`);
+    }
   }
 });
 
-test("janelas muito altas não pulam seções intermediárias", () => {
-  const huge = page(99, 1281);
-  const starts = sectionStarts(huge.sections, huge.view);
-  for (let index = 1; index < starts.length; index++)
-    assert.ok(starts[index] > starts[index - 1], `seção ${index} em ordem`);
-  assert.ok(ranges(huge).every((span) => span > 0));
+test("a roda passa por todas as seções nos dois sentidos", () => {
+  for (const layout of sweep) {
+    const max = layout.view.maxScroll;
+    for (const step of [83, 100]) {
+      const down = new Set();
+      for (let top = 0; top < max + step; top += step)
+        down.add(at(layout, Math.min(top, max)));
+      const up = new Set();
+      for (let top = max; top > -step; top -= step)
+        up.add(at(layout, Math.max(top, 0)));
+      assert.equal(
+        down.size,
+        heights.length,
+        `${label(layout)}, desce ${step}`,
+      );
+      assert.equal(up.size, heights.length, `${label(layout)}, sobe ${step}`);
+    }
+    const spans = ranges(layout);
+    const minimum = Math.min(120, max / heights.length);
+    for (let index = 1; index < heights.length - 1; index++)
+      assert.ok(spans[index] >= minimum - 1, `${label(layout)}: ${index}`);
+  }
+  // Na janela de 980 px, Dados tinha só 42 px.
+  assert.ok(ranges(page(99, 980))[5] >= 120);
 });
 
-test("scroll spy segue a ordem nos dois sentidos, do início ao fim", () => {
-  for (const layout of [normal, tall, low]) {
+test("a ordem é a mesma nos dois sentidos, do início ao fim", () => {
+  for (const layout of sweep) {
     const down = [];
     for (let top = 0; top <= layout.view.maxScroll; top++) {
       const index = at(layout, top);
       if (down.at(-1) !== index) down.push(index);
     }
-    assert.deepEqual(down, [0, 1, 2, 3, 4, 5, 6]);
-    const up = [];
-    for (let top = layout.view.maxScroll; top >= 0; top--) {
-      const index = at(layout, top);
-      if (up.at(-1) !== index) up.push(index);
-    }
-    assert.deepEqual(up, [6, 5, 4, 3, 2, 1, 0]);
+    assert.deepEqual(down, [0, 1, 2, 3, 4, 5, 6], label(layout));
     assert.equal(at(layout, layout.view.maxScroll), 6, "Sobre no fim");
   }
   const still = { ...normal, view: { ...normal.view, maxScroll: 0 } };
   assert.equal(at(still, 0), 0, "sem rolagem");
 });
 
+test("Sobre só vale inteiro na área visível ou, se não couber, cobrindo-a", () => {
+  for (const layout of sweep) {
+    const { sections, view } = layout;
+    const sobre = sections.at(-1);
+    const starts = sectionStarts(sections, view);
+    const visible = (top) => [
+      top + view.offset,
+      top + view.offset + view.height,
+    ];
+    for (const top of [Math.ceil(starts.at(-1)), view.maxScroll]) {
+      const [from, to] = visible(top);
+      if (sobre.height <= view.height) {
+        assert.ok(sobre.top >= from - 0.5, `${label(layout)}: topo em ${top}`);
+        assert.ok(
+          sobre.top + sobre.height <= to + 0.5,
+          `${label(layout)}: base`,
+        );
+      } else {
+        assert.ok(
+          sobre.top <= from + 0.5 && sobre.top + sobre.height >= to - 0.5,
+        );
+      }
+    }
+    // Até lá, continua Dados e diagnóstico.
+    assert.equal(at(layout, Math.ceil(starts.at(-1)) - 1), 5, label(layout));
+  }
+});
+
 test("scroll spy só ativa uma seção com o card já visível", () => {
-  for (const layout of [normal, tall, low]) {
+  for (const layout of sweep) {
     const starts = sectionStarts(layout.sections, layout.view);
     for (let index = 1; index < starts.length; index++) {
       const onScreen = layout.sections[index].top - starts[index];
       assert.ok(
         onScreen < layout.view.offset + layout.view.height,
-        `seção ${index} abaixo da área visível`,
+        `${label(layout)}: seção ${index} abaixo da área visível`,
       );
     }
   }
 });
 
 test("o clique leva a cada seção e a mantém ativa", () => {
-  for (const layout of [normal, tall, low]) {
+  for (const layout of sweep) {
     for (let index = 0; index < heights.length; index++) {
       const top = sectionTarget(layout.sections, index, layout.view);
+      assert.ok(Number.isInteger(top), "rolagem inteira");
       assert.ok(top >= 0 && top <= layout.view.maxScroll);
-      assert.equal(at(layout, top), index, `clique ${index}`);
+      assert.equal(at(layout, top), index, `${label(layout)}: clique ${index}`);
+      // O topo do card clicado fica visível, abaixo do título.
+      const card = layout.sections[index];
+      assert.ok(
+        card.top >= top + layout.view.offset - 0.5,
+        `${label(layout)}: ${index}`,
+      );
     }
   }
   // Fora do fim, o card clicado fica logo abaixo do título.

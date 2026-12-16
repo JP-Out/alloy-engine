@@ -21,15 +21,34 @@ export interface ScrollView {
 export const READING_LINE = 0.5;
 
 /**
+ * Trecho mínimo de rolagem de cada seção, em pixels: mais que um passo da
+ * roda (cerca de 83 px no WebKitGTK), para que nenhuma seja pulada.
+ */
+export const MIN_SPAN_PX = 120;
+
+/** Margem final do conteúdo quando há espaço para ela, em pixels. */
+export const END_SPACE = 32;
+
+/**
+ * Margem final que ainda deixa o último card inteiro na área visível no fim
+ * da rolagem: a de sempre quando cabe, menor quando falta espaço e nenhuma se
+ * o card for maior que a área visível.
+ */
+export function endSpace(last: SectionBox | null, height: number) {
+  if (!last) return END_SPACE;
+  return Math.max(0, Math.min(END_SPACE, height - last.height));
+}
+
+/**
  * Rolagem a partir da qual cada seção fica ativa (a primeira, desde 0).
  * Uma seção fica ativa quando o topo do seu card chega à linha de leitura, no
  * meio da área visível; a linha fica sempre acima do card seguinte ao que o
  * clique põe no topo. A última só vale quando o seu card está inteiro na
  * área visível, o que, por ser o último, acontece no fim da rolagem; até lá
- * continua a penúltima. Só em janelas muito altas, em que o topo de uma seção
- * intermediária não chegaria à linha antes disso, as seções que sobram
- * dividem por igual o trecho até a última, sem ativar um card ainda fora da
- * área visível.
+ * continua a penúltima. Se o card for maior que a área visível, vale quando o
+ * seu topo chega logo abaixo do título. Quando, perto do fim, o trecho de uma
+ * seção ficaria menor que `MIN_SPAN_PX`, a sua troca é antecipada só o
+ * necessário, sem ativar um card ainda fora da área visível.
  */
 export function sectionStarts(
   sections: readonly (SectionBox | null)[],
@@ -51,15 +70,24 @@ export function sectionStarts(
   const final = sections[last];
   starts[last] = Math.min(
     maxScroll,
-    Math.max(1, final ? final.top + final.height - offset - height : maxScroll),
+    Math.max(
+      1,
+      final
+        ? final.top - offset + Math.min(0, final.height - height)
+        : maxScroll,
+    ),
   );
-  let reach = last - 1;
-  while (reach > 0 && !(starts[reach]! < starts[last]!)) reach--;
-  const from = starts[reach]!;
-  for (let index = reach + 1; index < last; index++) {
-    const share =
-      from + ((starts[last]! - from) * (index - reach)) / (last - reach);
-    starts[index] = Math.max(share, tops[index]! - offset - height + 1);
+  const span = Math.min(MIN_SPAN_PX, maxScroll / count);
+  for (let index = last - 1; index > 0; index--) {
+    starts[index] = Math.min(starts[index]!, starts[index + 1]! - span);
+  }
+  // Nenhuma seção fica ativa antes de o topo do card entrar na área visível.
+  for (let index = 1; index < last; index++) {
+    starts[index] = Math.max(
+      starts[index]!,
+      tops[index]! - offset - height + 1,
+      starts[index - 1]! + 1,
+    );
   }
   return starts;
 }
@@ -80,9 +108,9 @@ export function activeCategory(
 }
 
 /**
- * Rolagem do clique numa seção: o card no topo da área visível ou, se ali
- * já valesse outra seção, o meio do trecho da seção clicada, para ela
- * continuar ativa.
+ * Rolagem inteira do clique numa seção: o card no topo da área visível ou, se
+ * ali já valesse outra seção, o meio do trecho da seção clicada, sempre
+ * dentro dele, para ela continuar ativa.
  */
 export function sectionTarget(
   sections: readonly (SectionBox | null)[],
@@ -92,9 +120,11 @@ export function sectionTarget(
   const box = sections[index];
   if (!box || view.maxScroll <= 0) return 0;
   const starts = sectionStarts(sections, view);
-  const top = Math.max(0, Math.min(box.top - view.offset, view.maxScroll));
-  const start = index === 0 ? 0 : starts[index]!;
-  const end = Math.min(starts[index + 1] ?? Infinity, view.maxScroll + 1);
-  if (top >= start && top < end) return top;
-  return Math.round(Math.min(view.maxScroll, (start + end) / 2));
+  const max = Math.floor(view.maxScroll);
+  const first = index === 0 ? 0 : Math.ceil(starts[index]!);
+  const final = Math.min(Math.ceil(starts[index + 1] ?? Infinity) - 1, max);
+  const top = Math.min(max, Math.max(0, Math.round(box.top - view.offset)));
+  if (top >= first && top <= final) return top;
+  if (first > final) return Math.min(first, max);
+  return Math.floor((first + final) / 2);
 }

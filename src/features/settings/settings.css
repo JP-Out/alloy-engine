@@ -99,7 +99,7 @@
 .settings-cards {
   display: grid;
   gap: 24px;
-  padding-block-end: 32px;
+  padding-block-end: var(--settings-end, 32px);
 }
 
 .settings-card {
