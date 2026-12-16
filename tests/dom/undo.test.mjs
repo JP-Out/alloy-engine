@@ -288,6 +288,50 @@ test("Ctrl+Z aciona o Desfazer como o botão, também nos campos do editor (REF-
   }
 });
 
+async function pointer(target, type, pointerId) {
+  await act(async () =>
+    target.dispatchEvent(
+      new window.PointerEvent(type, { bubbles: true, pointerId }),
+    ),
+  );
+  await settle();
+}
+
+test("Ctrl+Z não age durante um ajuste em andamento, mesmo de volta ao valor inicial (REF-029)", async () => {
+  const { library, unmount } = await mountEqualizer();
+  try {
+    const gainOf = () => library.get(factory.id).draft[0].gainDb;
+    await edit(library, 3);
+    const fader = document.querySelector('.eq-fader input[type="range"]');
+    // Arraste: pressiona, vai a 0 e volta a +3 sem soltar.
+    await pointer(fader, "pointerdown", 7);
+    for (const gainDb of [0, 3]) {
+      await act(async () => library.previewBand(factory.id, 0, { gainDb }));
+    }
+    assert.equal(await key(fader, { key: "z", ctrlKey: true }), false);
+    assert.equal(gainOf(), 3, "o ajuste em andamento não é desfeito");
+    await pointer(document, "pointerup", 7);
+    await act(async () => library.finish(factory.id));
+    assert.equal(await key(fader, { key: "z", ctrlKey: true }), true);
+    assert.equal(gainOf(), 0, "depois da soltura, desfaz");
+
+    // Tecla de ajuste mantida no fader.
+    await edit(library, 2);
+    await key(fader, { key: "ArrowUp" });
+    assert.equal(await key(fader, { key: "z", ctrlKey: true }), false);
+    assert.equal(gainOf(), 2);
+    await act(async () =>
+      fader.dispatchEvent(
+        new window.KeyboardEvent("keyup", { key: "ArrowUp", bubbles: true }),
+      ),
+    );
+    assert.equal(await key(fader, { key: "z", ctrlKey: true }), true);
+    assert.equal(gainOf(), 0);
+  } finally {
+    await unmount();
+  }
+});
+
 test("o ganho das cinco bandas do modo Básico pode ser digitado (REF-028)", async () => {
   const { library, unmount } = await mountEqualizer();
   try {

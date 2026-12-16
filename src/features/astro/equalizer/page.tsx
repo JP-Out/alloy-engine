@@ -27,6 +27,7 @@ import {
 } from "../equalizer-ipc";
 import { AdvancedEditor, BasicEditor } from "./editor";
 import { SlotMemory } from "./memory";
+import { rangeKeys } from "../../../lib/range-gesture";
 import { undoField, undoShortcut } from "./undo-key";
 import {
   canUndo,
@@ -102,14 +103,39 @@ export function EqualizerPage({
     if ((event.target as Element | null)?.closest?.(undoField))
       event.preventDefault();
     if (!current || !canUndo(current)) return;
+    // Ajuste em andamento: ponteiro pressionado no editor (fader ou ponto da
+    // curva) ou tecla de ajuste mantida, mesmo que o valor tenha voltado ao
+    // inicial; ou rascunho ainda não confirmado.
+    const held = adjusting.current;
+    if (held.pointers.size || held.keys.size) return;
     if (!sameBands(current.draft, current.completed)) return;
     event.preventDefault();
     library.undo(current.preset.id);
   });
+  const adjusting = useRef({
+    pointers: new Set<number>(),
+    keys: new Set<string>(),
+  });
   useEffect(() => {
     const listener = (event: KeyboardEvent) => onUndoKey(event);
+    // A soltura vale em qualquer ponto da janela (o arraste pode sair do
+    // editor ou estar capturado pela curva).
+    const release = (event: PointerEvent) =>
+      adjusting.current.pointers.delete(event.pointerId);
+    const reset = () => {
+      adjusting.current.pointers.clear();
+      adjusting.current.keys.clear();
+    };
     window.addEventListener("keydown", listener);
-    return () => window.removeEventListener("keydown", listener);
+    window.addEventListener("pointerup", release, true);
+    window.addEventListener("pointercancel", release, true);
+    window.addEventListener("blur", reset);
+    return () => {
+      window.removeEventListener("keydown", listener);
+      window.removeEventListener("pointerup", release, true);
+      window.removeEventListener("pointercancel", release, true);
+      window.removeEventListener("blur", reset);
+    };
   }, []);
 
   function open(next: Dialog) {
@@ -340,6 +366,14 @@ export function EqualizerPage({
         <section
           className="eq-panel eq-editor"
           aria-label={t("Editor do equalizador")}
+          onPointerDownCapture={(event) =>
+            adjusting.current.pointers.add(event.pointerId)
+          }
+          onKeyDownCapture={(event) => {
+            if (rangeKeys.has(event.key)) adjusting.current.keys.add(event.key);
+          }}
+          onKeyUpCapture={(event) => adjusting.current.keys.delete(event.key)}
+          onBlurCapture={() => adjusting.current.keys.clear()}
         >
           <div className="eq-toolbar">
             <h2
