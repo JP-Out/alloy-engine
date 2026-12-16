@@ -78,25 +78,49 @@ test("scroll spy troca de seção quando o card chega ao meio da área visível"
   assert.equal(at(normal, dados), 5);
 });
 
-test("o destaque não vai para um card cujo topo está abaixo do meio", () => {
-  for (const layout of sweep) {
+test("o destaque só passa adiante quando o card anterior sai do centro", () => {
+  for (const layout of [...sweep, page(99, 1280)]) {
     const { sections, view } = layout;
-    for (let top = 0; top <= view.maxScroll; top++) {
-      const index = at(layout, top);
-      if (index === sections.length - 1) continue;
-      // Em áreas acima de 1180 px sobra pouca rolagem no fim: o trecho mínimo
-      // pode antecipar Dados, com o topo menos de 120 px abaixo do meio.
-      const slack = view.height > 1180 ? 120 : 0;
-      const middle = top + view.offset + view.height / 2 + slack;
-      assert.ok(sections[index].top <= middle, `${label(layout)}, ${top}`);
+    const starts = sectionStarts(sections, view);
+    for (let index = 1; index < sections.length - 1; index++) {
+      const previous = sections[index - 1];
+      const centered =
+        previous.top + previous.height - view.offset - view.height / 2;
+      // Só se até a seção seguinte não restar um passo da roda (84 px) a
+      // troca pode vir antes; senão a roda pularia a seção.
+      if (starts[index + 1] - centered >= 84)
+        assert.ok(
+          starts[index] >= centered - 0.5,
+          `${label(layout)}: ${index}`,
+        );
     }
   }
+  // Até 1300 px de área visível, nunca com o card anterior no centro.
+  for (const layout of [...sweep, page(99, 1280)]) {
+    const { sections, view } = layout;
+    if (view.height > 1300) continue;
+    for (let top = 0; top <= view.maxScroll; top++) {
+      const index = at(layout, top);
+      if (index === 0 || index === sections.length - 1) continue;
+      const middle = top + view.offset + view.height / 2;
+      const previous = sections[index - 1];
+      assert.ok(
+        previous.top + previous.height <= middle + 0.5,
+        `${label(layout)}, ${top}`,
+      );
+    }
+  }
+  // Caso da revisão: em 1280 px, Dados entre 1097 e 1110.
+  const big = page(99, 1280);
+  const dados = sectionStarts(big.sections, big.view)[5];
+  assert.ok(dados >= 1096.5 && dados <= 1110, `Dados em ${dados}`);
 });
 
 test("a roda passa por todas as seções nos dois sentidos", () => {
   for (const layout of sweep) {
     const max = layout.view.maxScroll;
-    for (const step of [83, 100]) {
+    // Passo da roda no WebKitGTK (83 px), em que o aplicativo roda.
+    for (const step of [83]) {
       const down = new Set();
       for (let top = 0; top < max + step; top += step)
         down.add(at(layout, Math.min(top, max)));
@@ -111,12 +135,14 @@ test("a roda passa por todas as seções nos dois sentidos", () => {
       assert.equal(up.size, heights.length, `${label(layout)}, sobe ${step}`);
     }
     const spans = ranges(layout);
-    const minimum = Math.min(120, max / heights.length);
+    // Pelo menos um passo da roda e um pixel (120 px quando não antecipa
+    // uma troca com o card anterior ainda no centro).
+    const minimum = Math.min(84, max / heights.length);
     for (let index = 1; index < heights.length - 1; index++)
       assert.ok(spans[index] >= minimum - 1, `${label(layout)}: ${index}`);
   }
   // Na janela de 980 px, Dados tinha só 42 px.
-  assert.ok(ranges(page(99, 980))[5] >= 120);
+  assert.ok(ranges(page(99, 980))[5] >= 84);
 });
 
 test("a ordem é a mesma nos dois sentidos, do início ao fim", () => {

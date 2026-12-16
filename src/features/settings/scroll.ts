@@ -26,6 +26,13 @@ export const READING_LINE = 0.5;
  */
 export const MIN_SPAN_PX = 120;
 
+/**
+ * Trecho que basta para a roda não pular a seção: um passo e um pixel. Só é
+ * usado quando o trecho de `MIN_SPAN_PX` exigiria trocar com o card anterior
+ * ainda no centro da tela.
+ */
+export const WHEEL_STEP_PX = 84;
+
 /** Margem final do conteúdo quando há espaço para ela, em pixels. */
 export const END_SPACE = 32;
 
@@ -48,7 +55,9 @@ export function endSpace(last: SectionBox | null, height: number) {
  * continua a penúltima. Se o card for maior que a área visível, vale quando o
  * seu topo chega logo abaixo do título. Quando, perto do fim, o trecho de uma
  * seção ficaria menor que `MIN_SPAN_PX`, a sua troca é antecipada só o
- * necessário, sem ativar um card ainda fora da área visível.
+ * necessário, sem passar do ponto em que o card anterior sai do centro (a
+ * não ser que reste menos de um passo da roda) e sem ativar um card ainda
+ * fora da área visível.
  */
 export function sectionStarts(
   sections: readonly (SectionBox | null)[],
@@ -78,8 +87,18 @@ export function sectionStarts(
     ),
   );
   const span = Math.min(MIN_SPAN_PX, maxScroll / count);
+  const step = Math.min(WHEEL_STEP_PX, span);
   for (let index = last - 1; index > 0; index--) {
-    starts[index] = Math.min(starts[index]!, starts[index + 1]! - span);
+    const next = starts[index + 1]!;
+    let start = Math.min(starts[index]!, next - span);
+    // A troca antecipada espera o card anterior sair do centro, desde que
+    // ainda sobre um passo da roda até a seção seguinte.
+    const previous = sections[index - 1];
+    if (previous) {
+      const centered = previous.top + previous.height - offset - height / 2;
+      if (start < centered) start = Math.min(centered, next - step);
+    }
+    starts[index] = start;
   }
   // Nenhuma seção fica ativa antes de o topo do card entrar na área visível.
   for (let index = 1; index < last; index++) {
