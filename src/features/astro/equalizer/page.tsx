@@ -1,6 +1,7 @@
 import { Download, Plus, RotateCcw, Undo2, X } from "lucide-react";
 import {
   useEffect,
+  useEffectEvent,
   useRef,
   useState,
   useSyncExternalStore,
@@ -26,6 +27,7 @@ import {
 } from "../equalizer-ipc";
 import { AdvancedEditor, BasicEditor } from "./editor";
 import { SlotMemory } from "./memory";
+import { undoField, undoShortcut } from "./undo-key";
 import {
   canUndo,
   eqKey,
@@ -90,6 +92,25 @@ export function EqualizerPage({
     },
     [id, library, state.mode],
   );
+
+  // REF-029: Ctrl+Z aciona o Desfazer com a mesma regra do botão; não age com
+  // as Configurações, um diálogo ou um menu abertos, em outros campos de texto
+  // nem durante um ajuste ainda em andamento. Nos campos numéricos do editor, o
+  // desfazer nativo (pilha da página inteira) nunca roda.
+  const onUndoKey = useEffectEvent((event: KeyboardEvent) => {
+    if (!active || dialog || !undoShortcut(event, document)) return;
+    if ((event.target as Element | null)?.closest?.(undoField))
+      event.preventDefault();
+    if (!current || !canUndo(current)) return;
+    if (!sameBands(current.draft, current.completed)) return;
+    event.preventDefault();
+    library.undo(current.preset.id);
+  });
+  useEffect(() => {
+    const listener = (event: KeyboardEvent) => onUndoKey(event);
+    window.addEventListener("keydown", listener);
+    return () => window.removeEventListener("keydown", listener);
+  }, []);
 
   function open(next: Dialog) {
     setFailure(null);
@@ -338,6 +359,7 @@ export function EqualizerPage({
                     size="icon"
                     className="eq-tool"
                     aria-label={t("Desfazer")}
+                    aria-keyshortcuts="Control+Z"
                     title={t("Desfazer")}
                     onClick={() => library.undo(current.preset.id)}
                   >

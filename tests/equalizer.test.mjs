@@ -345,3 +345,59 @@ test("an external slot revision can be inspected without rewriting an earlier dr
     external,
   );
 });
+
+test("Ctrl+Z só vale fora de diálogos, menus e campos de texto (REF-029)", async () => {
+  const { undoShortcut } =
+    await import("../src/features/astro/equalizer/undo-key.ts");
+  const target = (tagName, type, layer = false, field = false) => ({
+    tagName,
+    type,
+    closest: (selector) =>
+      (selector === "[data-eq-undo]" ? field : layer) ? {} : null,
+  });
+  const press = (init = {}) => ({
+    key: "z",
+    defaultPrevented: false,
+    repeat: false,
+    altKey: false,
+    ctrlKey: true,
+    metaKey: false,
+    shiftKey: false,
+    target: target("BUTTON", "button"),
+    ...init,
+  });
+  const closed = { querySelector: () => null };
+  const open = { querySelector: () => ({}) };
+  assert.equal(undoShortcut(press(), closed), true);
+  assert.equal(undoShortcut(press({ key: "Z" }), closed), true, "Caps Lock");
+  assert.equal(
+    undoShortcut(press({ ctrlKey: false, metaKey: true }), closed),
+    true,
+  );
+  assert.equal(
+    undoShortcut(press({ target: target("INPUT", "range") }), closed),
+    true,
+  );
+  assert.equal(
+    undoShortcut(
+      press({ target: target("INPUT", "text", false, true) }),
+      closed,
+    ),
+    true,
+    "campo numérico do editor",
+  );
+  for (const [init, why] of [
+    [{ shiftKey: true }, "Shift"],
+    [{ altKey: true }, "Alt"],
+    [{ ctrlKey: false }, "sem Ctrl"],
+    [{ metaKey: true }, "Ctrl e Meta juntos"],
+    [{ key: "y" }, "outra tecla"],
+    [{ defaultPrevented: true }, "já tratado"],
+    [{ isComposing: true }, "composição"],
+    [{ target: target("INPUT", "text") }, "campo de texto"],
+    [{ target: target("TEXTAREA") }, "área de texto"],
+    [{ target: target("BUTTON", "button", true) }, "menu aberto"],
+  ])
+    assert.equal(undoShortcut(press(init), closed), false, why);
+  assert.equal(undoShortcut(press(), open), false, "diálogo aberto");
+});

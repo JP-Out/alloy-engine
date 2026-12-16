@@ -225,6 +225,69 @@ const gainInputs = () => [
   ...document.querySelectorAll(".eq-fader-value input"),
 ];
 
+test("Ctrl+Z aciona o Desfazer como o botão, também nos campos do editor (REF-029)", async () => {
+  const { library, unmount } = await mountEqualizer();
+  try {
+    const gainOf = () => library.get(factory.id).draft[0].gainDb;
+    assert.equal(
+      await key(document.body, { key: "z", ctrlKey: true }),
+      false,
+      "sem histórico, o atalho não age",
+    );
+    await edit(library, 3);
+    await edit(library, 5);
+    assert.equal(
+      undo().getAttribute("aria-keyshortcuts"),
+      "Control+Z",
+      "o botão anuncia o atalho",
+    );
+    // No campo de ganho, um texto ainda não aplicado é descartado primeiro, sem
+    // o desfazer nativo do navegador (que alteraria outro campo).
+    await type(gainInputs()[0], "2");
+    assert.equal(await key(gainInputs()[0], { key: "z", ctrlKey: true }), true);
+    assert.equal(gainInputs()[0].value, "+5");
+    assert.equal(gainOf(), 5);
+    // Fora de um campo de texto do editor, como na janela de nome, o atalho
+    // não age: aqui, um campo de texto qualquer da página.
+    const other = document.createElement("input");
+    document.body.append(other);
+    assert.equal(await key(other, { key: "z", ctrlKey: true }), false);
+    other.remove();
+    assert.equal(gainOf(), 5);
+    // Com Shift ou Alt, não é o atalho.
+    assert.equal(
+      await key(document.body, { key: "Z", ctrlKey: true, shiftKey: true }),
+      false,
+    );
+    assert.equal(await key(document.body, { key: "z", altKey: true }), false);
+    assert.equal(gainOf(), 5);
+
+    // Sem texto pendente, o Ctrl+Z no campo desfaz a última edição.
+    assert.equal(await key(gainInputs()[0], { key: "z", ctrlKey: true }), true);
+    assert.equal(gainOf(), 3, "desfaz a última edição");
+    await edit(library, 5);
+    assert.equal(await key(document.body, { key: "z", ctrlKey: true }), true);
+    assert.equal(gainOf(), 3, "e também fora do campo");
+    // Também com o foco num fader (controle não textual).
+    const fader = document.querySelector('.eq-fader input[type="range"]');
+    assert.equal(await key(fader, { key: "z", ctrlKey: true }), true);
+    assert.equal(gainOf(), 0);
+    assert.equal(undo() === null, true, "nada mais a desfazer");
+    assert.equal(await key(document.body, { key: "z", ctrlKey: true }), false);
+    // Sem nada a desfazer, o campo do editor ainda bloqueia o desfazer nativo.
+    assert.equal(await key(gainInputs()[2], { key: "z", ctrlKey: true }), true);
+    assert.equal(gainOf(), 0);
+
+    // Depois de Restaurar, o atalho também não traz nada de volta.
+    await edit(library, 6);
+    await click(restore());
+    assert.equal(await key(document.body, { key: "z", ctrlKey: true }), false);
+    assert.equal(gainOf(), 0);
+  } finally {
+    await unmount();
+  }
+});
+
 test("o ganho das cinco bandas do modo Básico pode ser digitado (REF-028)", async () => {
   const { library, unmount } = await mountEqualizer();
   try {

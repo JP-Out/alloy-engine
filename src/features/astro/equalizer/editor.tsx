@@ -4,6 +4,7 @@ import { useText } from "../../../lib/i18n";
 import { rangeKeys, useRangeGesture } from "../../../lib/range-gesture";
 import { Help } from "../controls";
 import { calculateEqResponse } from "../equalizer-ipc";
+import { undoKey } from "./undo-key";
 import {
   bandValue,
   clamp,
@@ -71,7 +72,7 @@ function GainField({
     setInput(null);
   }
   return (
-    <label className="eq-fader-value">
+    <label className="eq-fader-value" data-eq-undo="">
       <input
         type="text"
         inputMode="numeric"
@@ -90,6 +91,12 @@ function GainField({
         onKeyDown={(event) => {
           if (event.key === "Enter" && !event.nativeEvent.isComposing) commit();
           if (event.key === "Escape") setInput(null);
+          // REF-029: com texto pendente, Ctrl+Z o descarta; sem, segue para o
+          // Desfazer do editor (veja `undoShortcut`).
+          if (undoKey(event) && input !== null) {
+            event.preventDefault();
+            setInput(null);
+          }
         }}
       />
       <span aria-hidden="true">dB</span>
@@ -484,7 +491,7 @@ function NumericField({
   return (
     <label className="eq-field">
       <span>{t(label)}</span>
-      <span className="eq-field-box">
+      <span className="eq-field-box" data-eq-undo="">
         <input
           type="text"
           inputMode={name === "bandwidthRaw" ? "decimal" : "numeric"}
@@ -495,6 +502,10 @@ function NumericField({
           onKeyDown={(event) => {
             if (event.key === "Enter" && !event.nativeEvent.isComposing) save();
             if (event.key === "Escape") setInput(null);
+            if (undoKey(event) && input !== null) {
+              event.preventDefault();
+              setInput(null);
+            }
           }}
         />
         {unit && <span aria-hidden="true">{unit}</span>}
