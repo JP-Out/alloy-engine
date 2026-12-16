@@ -189,6 +189,21 @@ test("o clique leva a cada seção e a mantém ativa", () => {
       );
     }
   }
+  // Após o clique em Sobre, as duas bordas: inteiro se couber, senão com o
+  // topo logo abaixo do título.
+  for (const { sections, view } of sweep) {
+    const sobre = sections.at(-1);
+    const top = sectionTarget(sections, sections.length - 1, view);
+    const [from, to] = [top + view.offset, top + view.offset + view.height];
+    assert.ok(sobre.top >= from - 0.5, `área ${view.height}: topo de Sobre`);
+    if (sobre.height <= view.height)
+      assert.ok(sobre.top + sobre.height <= to + 0.5, `área ${view.height}`);
+    else
+      assert.ok(
+        sobre.top <= from + 0.5,
+        `área ${view.height}: junto ao título`,
+      );
+  }
   // Fora do fim, o card clicado fica logo abaixo do título.
   assert.equal(sectionTarget(normal.sections, 2, normal.view), 824 - 99);
 });
