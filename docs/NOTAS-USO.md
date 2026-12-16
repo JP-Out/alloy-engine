@@ -173,7 +173,7 @@ Ajustes de aparência, layout e padronização de componentes com referência vi
 ### REF-006 — Reposicionar a barra de rolagem das Configurações
 
 - **Data:** 11/12/2026
-- **Status:** Pendente
+- **Status:** Implementada — aguardando revisão DuoForge (16/12/2026, `0b2feb1`). Causa: as Configurações não estilizam a barra; no WebKitGTK 2.54 ela é a barra sobreposta do tema Adwaita, com área de 21 px na borda final do contêiner, alça de 3 px em repouso e trilho e alça de 8 px no hover (a 5–15 px da borda). Os cards encostavam nessa borda, por isso a barra expandida os invadia. Correção local em `settings.css`: o `.settings-panel` ganhou `padding-inline-end: 24px` (valor da escala já usada no Design System), e a barra fica junto à coluna centralizada, cerca de 8 px à direita dos cards no hover, sem mudar a largura deles. Outras telas roláveis (Home, dispositivos, listas e diálogos) já têm margem interna de pelo menos 16 px ou não têm cards na borda, então a correção não foi compartilhada. O Figma não foi consultado. Validação: no Chromium isolado com IPC simulado, nos dois temas, em 1440×900, 1024×768 e 560×420, a faixa é de 24 px e não há rolagem horizontal; no WebKitGTK real (janela offscreen, hover sintético), nos dois temas, a barra expandida fica separada da borda dos cards. A validação manual no `npm run preview` continua pendente.
 - **Área:** Configurações / layout e rolagem
 - **Categoria:** Interface e usabilidade
 - **Comportamento atual:** A barra de rolagem vertical das Configurações fica sobre a extremidade direita dos painéis. Quando o cursor passa sobre ela, a barra aumenta de largura, sobrepondo a borda dos cards e causando a impressão de que parte deles está cortada.
