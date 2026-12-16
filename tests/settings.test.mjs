@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { resolveLocale } from "../src/lib/locale.ts";
-import { activeCategory } from "../src/features/settings/scroll.ts";
+import {
+  activeCategory,
+  sectionStarts,
+  sectionTarget,
+} from "../src/features/settings/scroll.ts";
 import { nameForSave, validDeviceName } from "../src/features/settings/name.ts";
 import { moveDevice, visibleDevices } from "../src/features/home/model.ts";
 import { restoredRoute } from "../src/features/navigation/routes.ts";
@@ -28,64 +32,108 @@ test("resolve idiomas explícitos e o fallback do ambiente", () => {
   assert.equal(resolveLocale("english", "pt-BR"), "en");
 });
 
-// Cards como os das Configurações em 1024×680: título fixo de 99 px, área
-// visível de 521 px e 24 px entre os cards (topos em coordenadas do conteúdo).
+// Cards como os das Configurações (topos em coordenadas do conteúdo, 24 px
+// entre eles, 32 px no fim), abaixo de um título fixo de `offset` px.
 const heights = [389, 288, 288, 366, 310, 344, 344];
-const cardsAt = (offset) => {
+const page = (offset, height) => {
   let top = offset;
-  return heights.map((height) => {
-    const box = { top, height };
-    top += height + 24;
+  const sections = heights.map((size) => {
+    const box = { top, height: size };
+    top += size + 24;
     return box;
   });
+  const content = top - 24 + 32;
+  return {
+    sections,
+    view: { offset, height, maxScroll: content - offset - height },
+  };
 };
-const sections = cardsAt(99);
-const content = sections.at(-1).top + sections.at(-1).height + 32;
-const view = { offset: 99, height: 521, maxScroll: content - 620 };
-const at = (scrollTop, sizes = view, boxes = sections) =>
-  activeCategory(boxes, { ...sizes, scrollTop });
+// Janela padrão (1024×680) e janela maximizada de 1080 px de altura.
+const normal = page(99, 521);
+const tall = page(99, 921);
+const low = page(74, 286);
+const at = ({ sections, view }, scrollTop) =>
+  activeCategory(sections, { ...view, scrollTop });
+const ranges = (layout) => {
+  const spans = heights.map(() => 0);
+  for (let top = 0; top <= layout.view.maxScroll; top++)
+    spans[at(layout, top)]++;
+  return spans;
+};
 
 test("scroll spy troca de seção quando o card chega ao meio da área visível", () => {
-  assert.equal(at(0), 0);
+  assert.equal(at(normal, 0), 0);
   // Aparência (topo em 512) ativa quando chega ao meio (99 + 260,5).
-  assert.equal(at(152), 0);
-  assert.equal(at(153), 1);
-  // O clique põe o card no topo e a seção escolhida continua ativa.
-  for (let index = 0; index < 4; index++)
-    assert.equal(at(sections[index].top - 99), index, `clique ${index}`);
+  assert.equal(at(normal, 152), 0);
+  assert.equal(at(normal, 153), 1);
 });
 
-test("scroll spy passa por todas as seções até o fim, sem pular nenhuma", () => {
-  const seen = [];
-  for (let top = 0; top <= view.maxScroll; top++) {
-    const index = at(top);
-    if (seen.at(-1) !== index) seen.push(index);
+test("scroll spy dá a cada seção um trecho que a roda não pula", () => {
+  for (const [name, layout] of Object.entries({ normal, tall, low })) {
+    const spans = ranges(layout);
+    const minimum = Math.min(200, layout.view.maxScroll / heights.length);
+    // Geral vale no início da rolagem, que a roda sempre alcança.
+    for (const [index, span] of spans.entries())
+      if (index > 0)
+        assert.ok(
+          span >= minimum - 1,
+          `${name}: seção ${index} com ${span} px`,
+        );
+    // Passos da roda do WebKitGTK (83 px) e de outros ambientes (120 px).
+    for (const step of [83, 120]) {
+      const seen = new Set();
+      for (let top = 0; top < layout.view.maxScroll + step; top += step)
+        seen.add(at(layout, Math.min(top, layout.view.maxScroll)));
+      assert.equal(seen.size, heights.length, `${name}, passo ${step}`);
+    }
   }
-  assert.deepEqual(seen, [0, 1, 2, 3, 4, 5, 6], "ordem única ao descer");
-  const up = [];
-  for (let top = view.maxScroll; top >= 0; top--) {
-    const index = at(top);
-    if (up.at(-1) !== index) up.push(index);
-  }
-  assert.deepEqual(up, [6, 5, 4, 3, 2, 1, 0], "mesma sequência ao subir");
-  // Dados e diagnóstico tem um trecho próprio antes de Sobre.
-  const dados = [];
-  for (let top = 0; top <= view.maxScroll; top++)
-    if (at(top) === 5) dados.push(top);
-  assert.ok(dados.length > 60, `Dados por ${dados.length} px`);
-  assert.equal(at(view.maxScroll), 6, "Sobre no fim da rolagem");
+  // Na janela alta, Dados e diagnóstico tinha só 66 px antes da correção.
+  assert.ok(ranges(tall)[5] >= 200);
 });
 
-test("scroll spy em janela baixa e sem rolagem", () => {
-  const low = { offset: 74, height: 286, maxScroll: content - 360 };
-  const boxes = cardsAt(74);
-  const seen = [];
-  for (let top = 0; top <= low.maxScroll; top++) {
-    const index = at(top, low, boxes);
-    if (seen.at(-1) !== index) seen.push(index);
+test("scroll spy segue a ordem nos dois sentidos, do início ao fim", () => {
+  for (const layout of [normal, tall, low]) {
+    const down = [];
+    for (let top = 0; top <= layout.view.maxScroll; top++) {
+      const index = at(layout, top);
+      if (down.at(-1) !== index) down.push(index);
+    }
+    assert.deepEqual(down, [0, 1, 2, 3, 4, 5, 6]);
+    const up = [];
+    for (let top = layout.view.maxScroll; top >= 0; top--) {
+      const index = at(layout, top);
+      if (up.at(-1) !== index) up.push(index);
+    }
+    assert.deepEqual(up, [6, 5, 4, 3, 2, 1, 0]);
+    assert.equal(at(layout, layout.view.maxScroll), 6, "Sobre no fim");
   }
-  assert.deepEqual(seen, [0, 1, 2, 3, 4, 5, 6]);
-  assert.equal(at(0, { ...view, maxScroll: 0 }), 0, "tudo visível");
+  const still = { ...normal, view: { ...normal.view, maxScroll: 0 } };
+  assert.equal(at(still, 0), 0, "sem rolagem");
+});
+
+test("scroll spy só ativa uma seção com o card já visível", () => {
+  for (const layout of [normal, tall, low]) {
+    const starts = sectionStarts(layout.sections, layout.view);
+    for (let index = 1; index < starts.length; index++) {
+      const onScreen = layout.sections[index].top - starts[index];
+      assert.ok(
+        onScreen < layout.view.offset + layout.view.height,
+        `seção ${index} abaixo da área visível`,
+      );
+    }
+  }
+});
+
+test("o clique leva a cada seção e a mantém ativa", () => {
+  for (const layout of [normal, tall, low]) {
+    for (let index = 0; index < heights.length; index++) {
+      const top = sectionTarget(layout.sections, index, layout.view);
+      assert.ok(top >= 0 && top <= layout.view.maxScroll);
+      assert.equal(at(layout, top), index, `clique ${index}`);
+    }
+  }
+  // Fora do fim, o card clicado fica logo abaixo do título.
+  assert.equal(sectionTarget(normal.sections, 2, normal.view), 824 - 99);
 });
 
 test("valida renomeação com os mesmos domínios do núcleo", () => {

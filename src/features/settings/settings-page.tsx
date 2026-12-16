@@ -31,7 +31,7 @@ import { Choice, SettingsRow, Switch } from "./controls";
 import { DataSettings } from "./data-settings";
 import { choices, settingsLabels } from "./options";
 import { holdScroll } from "../navigation/reload";
-import { activeCategory } from "./scroll";
+import { activeCategory, sectionTarget } from "./scroll";
 import type { useSettings } from "./use-settings";
 
 const categories = [
@@ -55,6 +55,30 @@ const thresholds = Array.from({ length: 10 }, (_, index) => {
   const number = String(5 * (index + 1));
   return { value: number, label: `${number}%` };
 });
+
+/** Cards em coordenadas do conteúdo e área visível abaixo do título fixo. */
+function layout(
+  scroller: HTMLElement,
+  pinned: HTMLElement | null,
+  titles: readonly (HTMLHeadingElement | null)[],
+) {
+  const offset = pinned?.offsetHeight ?? 0;
+  const bounds = scroller.getBoundingClientRect();
+  const sections = titles.map((title) => {
+    const box = title?.parentElement?.getBoundingClientRect();
+    return box
+      ? { top: box.top - bounds.top + scroller.scrollTop, height: box.height }
+      : null;
+  });
+  return {
+    sections,
+    view: {
+      maxScroll: scroller.scrollHeight - scroller.clientHeight,
+      offset,
+      height: Math.max(0, scroller.clientHeight - offset),
+    },
+  };
+}
 
 export function SettingsPage({
   store,
@@ -110,28 +134,16 @@ export function SettingsPage({
         }
         return;
       }
-      const offset = pinned.current?.offsetHeight ?? 0;
-      const view = Math.max(0, scroller.clientHeight - offset);
+      const { sections, view } = layout(
+        scroller,
+        pinned.current,
+        titles.current,
+      );
       // A lateral fica fixa logo abaixo do título e cabe na área visível.
-      scroller.style.setProperty("--settings-offset", `${offset}px`);
-      scroller.style.setProperty("--settings-view", `${view}px`);
-      const bounds = scroller.getBoundingClientRect();
-      const sections = titles.current.map((title) => {
-        const box = title?.parentElement?.getBoundingClientRect();
-        return box
-          ? {
-              top: box.top - bounds.top + scroller.scrollTop,
-              height: box.height,
-            }
-          : null;
-      });
+      scroller.style.setProperty("--settings-offset", `${view.offset}px`);
+      scroller.style.setProperty("--settings-view", `${view.height}px`);
       setSelected(
-        activeCategory(sections, {
-          scrollTop: scroller.scrollTop,
-          maxScroll: scroller.scrollHeight - scroller.clientHeight,
-          offset,
-          height: view,
-        }),
+        activeCategory(sections, { ...view, scrollTop: scroller.scrollTop }),
       );
     };
     const observer = new ResizeObserver(measure);
@@ -154,16 +166,8 @@ export function SettingsPage({
     const target = titles.current[index];
     const scroller = panel.current;
     if (!target || !scroller) return;
-    const top = Math.max(
-      0,
-      Math.min(
-        target.parentElement!.getBoundingClientRect().top -
-          scroller.getBoundingClientRect().top +
-          scroller.scrollTop -
-          (pinned.current?.offsetHeight ?? 0),
-        scroller.scrollHeight - scroller.clientHeight,
-      ),
-    );
+    const { sections, view } = layout(scroller, pinned.current, titles.current);
+    const top = sectionTarget(sections, index, view);
     setSelected(index);
     if (keyboard) target.focus({ preventScroll: true });
     if (Math.abs(top - scroller.scrollTop) > 1) destination.current = { top };
