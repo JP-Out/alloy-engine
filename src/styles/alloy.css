@@ -251,9 +251,9 @@ h1[tabindex="-1"]:focus {
 }
 
 /* REF-034: nome de exibição do periférico nos cabeçalhos das visões. Fica
-   numa linha e termina em reticências na largura disponível do bloco; não
-   contribui para a largura dele, que segue o título da visão (em qualquer
-   idioma), o indicador de estado e a janela. */
+   numa linha e termina em reticências na largura do bloco, sem contribuir
+   para ela: o bloco segue o título da visão (a largura real em cada idioma),
+   e o nome fica junto dele, sem limite fixo de caracteres. */
 .device-title {
   inline-size: 0;
   min-inline-size: 100%;

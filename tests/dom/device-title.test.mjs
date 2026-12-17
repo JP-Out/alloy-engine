@@ -161,7 +161,7 @@ test("Equalizador: o subtítulo é o nome de exibição, sem modelo nem variante
   );
 });
 
-test("o truncamento acompanha a largura do bloco, não o título nem um limite fixo", async () => {
+test("o nome trunca na largura do título, sem limite fixo nem crescer até o estado", async () => {
   const css = (path) =>
     readFile(new URL(`../../src/${path}`, import.meta.url), "utf8");
   const rule = (text, selector) =>
@@ -170,6 +170,8 @@ test("o truncamento acompanha a largura do bloco, não o título nem um limite f
         `\\n${selector.replace(/[.*+?^${}()|[\]\\>]/g, "\\$&")} \\{([^}]*)\\}`,
       ),
     )?.[1] ?? "";
+  // O nome não contribui para a largura do bloco (só o título da visão) e
+  // ocupa 100% dela, numa linha com reticências.
   const title = rule(await css("styles/alloy.css"), ".device-title");
   for (const declaration of [
     "inline-size: 0;",
@@ -180,12 +182,12 @@ test("o truncamento acompanha a largura do bloco, não o título nem um limite f
   ])
     assert.ok(title.includes(declaration), declaration);
   assert.doesNotMatch(title, /max-inline-size|max-width|ch\b/);
-  // O bloco do nome e do título cresce até o estado e a bateria.
-  const block = rule(
-    await css("features/astro/astro.css"),
-    ".astro-heading > div:first-child",
+  // O bloco do nome e do título não cresce até o estado e a bateria.
+  const astro = await css("features/astro/astro.css");
+  assert.doesNotMatch(
+    astro,
+    /\.astro-heading > [^{]*\{[^}]*flex(-grow)?: *[1-9]/,
   );
-  assert.ok(block.includes("flex: 1 1 auto;"));
 });
 
 test("renomear nas Configurações atualiza o cabeçalho de Controles sem recarregar", async () => {
