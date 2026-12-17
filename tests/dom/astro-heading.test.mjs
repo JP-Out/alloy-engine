@@ -1,6 +1,8 @@
 // REF-033: o cabeçalho de Controles do headset não exibe a variante de
-// hardware ("Gen 4 · PC/Xbox"); fabricante, geração e variante continuam no
-// bloco de identidade das Configurações.
+// hardware ("Gen 4 · PC/Xbox"). REF-044 (decisão do usuário, 17/12/2026): o
+// bloco abaixo da imagem nas Configurações também não mostra fabricante,
+// geração, variante nem números de peça, que eram texto fixo e não vinham da
+// leitura do dispositivo.
 // Roda em processo próprio (veja o script `test`): registra globais de DOM.
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
@@ -88,10 +90,11 @@ test("o cabeçalho de Controles não mostra a variante do hardware", async () =>
   assert.equal(heading.lines, 1);
 });
 
-test("a variante continua no bloco de identidade das Configurações", async () => {
+test("o bloco abaixo da imagem nas Configurações não tem texto fixo de modelo", async () => {
   const identity = await render(
     true,
     (container) => container.querySelector(".astro-device")?.textContent,
   );
-  assert.match(identity ?? "", /ASTRO Gaming · Gen 4 · PC\/Xbox/);
+  assert.ok(identity !== undefined, "o bloco existe");
+  assert.doesNotMatch(identity, /ASTRO Gaming|Gen 4|PC\/Xbox|A00085|A00087/);
 });
