@@ -498,6 +498,13 @@
   min-inline-size: 0;
 }
 
+/* Cada item da grade cabe na coluna: sem isto, um nome longo alargava o item
+   (mínimo automático do grid) e a lista rolava na horizontal em vez de
+   truncar o nome (REF-032). */
+.eq-preset-list > * {
+  min-inline-size: 0;
+}
+
 .eq-custom-list {
   max-block-size: min(40dvh, 220px);
   overflow: auto;
@@ -520,6 +527,11 @@
   font-weight: 600;
 }
 
+/* REF-032: 8 px (escala do Foundations, o mesmo gap do item de preset no
+   Figma) entre a marca de aplicado e o botão de opções. O espaço é recuo do
+   próprio botão do nome, para continuar selecionando o preset (um vão entre
+   os botões não responderia ao clique). O botão de opções só muda de
+   opacidade, então a marca não se move quando ele aparece. */
 .eq-preset-name {
   flex: 1;
   min-inline-size: 0;
@@ -528,6 +540,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 4px;
+  padding-inline-end: 8px;
   text-align: start;
   cursor: pointer;
 }
@@ -546,8 +559,11 @@
   opacity: 0;
 }
 
+/* No preset aplicado o botão fica sempre visível ao lado da marca (ajuste da
+   REF-032), para a marca não parecer deslocada quando o cursor sai. */
 .eq-preset-row:hover .eq-menu-trigger,
 .eq-preset-row:focus-within .eq-menu-trigger,
+.eq-preset-row[data-selected="true"] .eq-menu-trigger,
 .eq-preset-row .eq-menu-trigger[data-state="open"] {
   opacity: 1;
 }

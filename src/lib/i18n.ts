@@ -137,6 +137,7 @@ const english = {
   "Novo preset": "New preset",
   "Renomear preset": "Rename preset",
   "Duplicar preset": "Duplicate preset",
+  "Cópia de": "Copy of",
   "Excluir preset": "Delete preset",
   "Restaurar parâmetros do preset": "Restore preset settings",
   "Edição do preset de fábrica": "Factory preset edits",
