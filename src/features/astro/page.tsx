@@ -490,8 +490,6 @@ function AstroSettings({
           error={preferencesError}
           onSave={onRename}
         />
-        <p>ASTRO Gaming · Gen 4 · PC/Xbox</p>
-        <p className="astro-caption">Headset A00085 · Base A00087</p>
         {!allowed && <IdentityRequired className="astro-capability" />}
       </header>
       <div className="astro-grid">
