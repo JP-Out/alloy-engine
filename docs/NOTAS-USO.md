@@ -829,7 +829,7 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
 ### REF-026 — Prototipar e ligar as notificações do sistema às configurações de Notificações
 
 - **Data:** 13/12/2026
-- **Status:** Pendente
+- **Status:** Protótipo no Figma — aguardando aprovação visual (17/12/2026). [Quadro REF-026](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=688-7397). Conteúdo das notificações de bateria baixa, conexão, desconexão e erro de comunicação, em PT e EN: título, nome de exibição, ícone do tipo, urgência, categoria e ação Abrir Alloy Engine, cada uma ligada à sua preferência em Configurações › Notificações; a aparência real é do serviço da sessão. Decisões pendentes: urgência (baixa para conexão e desconexão; normal para bateria e erro) e botão Abrir além do clique na notificação.
 - **Área:** Notificações do sistema (fora da janela) / Configurações / Notificações
 - **Categoria:** Prototipação e Design System
 - **Comportamento atual:** Nas Configurações, a seção Notificações já oferece as preferências Notificar bateria baixa, Conexão e desconexão e Erros de comunicação, e a especificação (APP_SETTINGS.md) define suas regras. Porém, pela própria documentação do projeto, a emissão das notificações do sistema e a persistência dos episódios com telemetria real ainda aguardam integração, e os cenários simulados não notificam a sessão. Não há protótipo no Figma de como essas notificações aparecem para o usuário fora do aplicativo; o que foi observado é que avisos como bateria acabando, dispositivo desconectado ou erro não surgem como pop-up do sistema quando o usuário não está usando o aplicativo.
