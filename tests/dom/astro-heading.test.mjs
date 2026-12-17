@@ -5,6 +5,7 @@
 // leitura do dispositivo.
 // Roda em processo próprio (veja o script `test`): registra globais de DOM.
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { after, before, test } from "node:test";
 import {
   act,
@@ -97,4 +98,15 @@ test("o bloco abaixo da imagem nas Configurações não tem texto fixo de modelo
   );
   assert.ok(identity !== undefined, "o bloco existe");
   assert.doesNotMatch(identity, /ASTRO Gaming|Gen 4|PC\/Xbox|A00085|A00087/);
+});
+
+test("sem as linhas de texto, o bloco não reserva espaço abaixo do nome", async () => {
+  // O espaço até os cartões é só o intervalo da página (`.astro-page`).
+  const css = await readFile(
+    new URL("../../src/features/astro/astro.css", import.meta.url),
+    "utf8",
+  );
+  const block = css.match(/\n\.astro-device \{([^}]*)\}/)?.[1] ?? "";
+  assert.ok(block.includes("display: grid;"), "a regra do bloco existe");
+  assert.doesNotMatch(block, /padding|margin/);
 });

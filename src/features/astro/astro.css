@@ -96,7 +96,6 @@
   text-align: center;
   overflow-wrap: anywhere;
   color: var(--alloy-muted);
-  padding-block-end: 24px;
 }
 
 .astro-device img {
