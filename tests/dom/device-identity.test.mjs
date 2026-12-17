@@ -1,7 +1,7 @@
-// REF-046: a identidade no topo das Configurações (imagem, nome e motivo) é o
-// mesmo elemento para o headset e o teclado, com os mesmos tamanhos e
-// espaçamentos, sem ajuste por tela; as telas de periférico têm a mesma margem
-// e o mesmo intervalo, então o título "Configurações" fica no mesmo lugar.
+// REF-046: o topo das Configurações (título, imagem, nome e motivo) é o mesmo
+// elemento para o headset, o teclado e a tela genérica, com os mesmos tamanhos
+// e espaçamentos, sem ajuste por tela; as telas de periférico têm a mesma
+// margem, então o título "Configurações" fica no mesmo lugar.
 // Roda em processo próprio (veja o script `test`): registra globais de DOM.
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -55,7 +55,7 @@ const common = {
 };
 
 /** Estrutura do topo das Configurações, em valores simples. */
-async function identity(element) {
+async function identity(element, heading) {
   mockIPC(() => null);
   const container = document.createElement("div");
   document.body.append(container);
@@ -63,16 +63,24 @@ async function identity(element) {
   await act(async () => root.render(element));
   await settle();
   try {
-    const header = container.querySelector(".device-identity");
-    const img = header?.querySelector("img");
-    return {
-      title: container.querySelector("h1")?.textContent,
-      count: container.querySelectorAll(".device-identity").length,
-      children: [...(header?.children ?? [])].map(
+    const page = container.firstElementChild;
+    const top = container.querySelector(".device-settings-top");
+    const block = top?.querySelector(".device-identity");
+    const img = block?.querySelector("img");
+    const tags = (node) =>
+      [...(node?.children ?? [])].map(
         (child) => `${child.tagName}.${child.className}`,
-      ),
+      );
+    return {
+      page: page?.classList.contains("device-settings"),
+      first: page?.firstElementChild === top,
+      headings: container.querySelectorAll("h1").length,
+      title: top?.querySelector(":scope > h1")?.textContent,
+      focus: heading.current === top?.querySelector("h1"),
+      top: tags(top),
+      block: tags(block),
       image: img && [img.getAttribute("width"), img.getAttribute("height")],
-      name: header?.querySelector(".device-local-name span")?.textContent,
+      name: block?.querySelector(".device-local-name span")?.textContent,
       legacy: container.querySelectorAll(".astro-device, .vata-device").length,
     };
   } finally {
@@ -82,41 +90,45 @@ async function identity(element) {
   }
 }
 
-test("headset e teclado usam o mesmo elemento de identidade", async () => {
+test("headset e teclado usam o mesmo topo, com o título", async () => {
+  const headsetRef = { current: null };
   const headset = await identity(
     createElement(AstroPage, {
       ...common,
+      heading: headsetRef,
       settings: true,
       visible: false,
       device: astro,
       originalName: astro.displayName,
       onBattery: async () => true,
     }),
+    headsetRef,
   );
+  const keyboardRef = { current: null };
   const keyboard = await identity(
     createElement(VataSettings, {
       ...common,
+      heading: keyboardRef,
       device: vata,
       originalName: vata.displayName,
       onKeyboard: async () => true,
     }),
+    keyboardRef,
   );
-  const structure = ["IMG.", "DIV.device-local-name"];
-  assert.deepEqual(
-    { ...headset, image: null, name: null },
-    {
-      title: "Configurações",
-      count: 1,
-      children: structure,
-      image: null,
-      name: null,
-      legacy: 0,
-    },
-  );
-  assert.deepEqual(
-    { ...keyboard, image: null, name: null },
-    { ...headset, image: null, name: null },
-  );
+  const shared = (value) => ({ ...value, image: null, name: null });
+  assert.deepEqual(shared(headset), {
+    page: true,
+    first: true,
+    headings: 1,
+    title: "Configurações",
+    focus: true,
+    top: ["H1.text-view font-semibold", "DIV.device-identity"],
+    block: ["IMG.", "DIV.device-local-name"],
+    image: null,
+    name: null,
+    legacy: 0,
+  });
+  assert.deepEqual(shared(keyboard), shared(headset));
   // Só a imagem varia, pela categoria visual do modelo (como na Home).
   assert.deepEqual(headset.image, ["125", "125"]);
   assert.deepEqual(keyboard.image, ["418", "166"]);
@@ -140,16 +152,25 @@ test("os tamanhos e espaçamentos vêm de uma regra só, iguais nas duas telas",
     css("styles/alloy.css"),
     css("app.tsx"),
   ]);
+  const top = rule(settings, ".device-settings-top");
+  assert.match(top, /\n {2}gap: 24px;/, "título → imagem");
   const block = rule(settings, ".device-identity");
-  assert.ok(block.includes("gap: 4px;"));
-  assert.doesNotMatch(block, /padding|margin/, "sem vão abaixo do nome");
+  assert.ok(block.includes("gap: 4px;"), "imagem → nome");
+  assert.doesNotMatch(top + block, /padding|margin/, "sem vão abaixo do nome");
   assert.ok(rule(settings, ".device-identity .device-local-name"));
-  // Nenhuma regra própria do bloco em cada periférico.
+  // O mesmo intervalo (nome → cartões) em toda página de Configurações, por
+  // um seletor que prevalece sobre o intervalo próprio de cada página.
+  assert.match(
+    rule(settings, ".device-scroll > .device-settings"),
+    /\n {2}gap: 24px;/,
+  );
+  // Nenhuma regra própria do topo em cada periférico.
   for (const text of [astroCss, vataCss])
-    assert.doesNotMatch(text, /\.(astro|vata)-device\b/);
-  // O mesmo intervalo de página e a mesma margem nas telas de periférico.
-  assert.match(rule(astroCss, ".astro-page"), /\n {2}gap: 24px;/);
-  assert.match(rule(vataCss, ".vata-settings"), /\n {2}gap: 24px;/);
+    assert.doesNotMatch(text, /\.(astro|vata)-device\b|\.vata-settings h1/);
+  assert.doesNotMatch(rule(vataCss, ".vata-settings"), /gap|justify/);
+  // A tela genérica usa o mesmo topo; a margem é a mesma em todas.
+  assert.match(app, /<DeviceSettingsTop\s+heading=\{heading\}/);
+  assert.match(app, /"device-content device-settings"/);
   assert.match(rule(alloy, ".device-scroll"), /padding: 24px clamp\(20px/);
   assert.doesNotMatch(astroCss + app, /astro-scroll/);
 });

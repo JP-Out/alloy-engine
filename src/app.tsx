@@ -53,7 +53,7 @@ import {
   type ReloadState,
 } from "./features/navigation/reload";
 import { guardSilentKeys, quietFocus } from "./lib/quiet-focus";
-import { DeviceIdentity } from "./features/settings/device-name";
+import { DeviceSettingsTop } from "./features/settings/device-name";
 import {
   effectiveDevices,
   personalizable,
@@ -749,16 +749,16 @@ function AppContent({
                   />
                 )
               ) : (
-                <div className="device-content">
-                  <h1
-                    ref={heading}
-                    tabIndex={-1}
-                    className="text-view font-semibold"
-                  >
-                    {t(deviceViewLabels[route.view])}
-                  </h1>
+                <div
+                  className={
+                    route.view === "settings" && device
+                      ? "device-content device-settings"
+                      : "device-content"
+                  }
+                >
                   {route.view === "settings" && device ? (
-                    <DeviceIdentity
+                    <DeviceSettingsTop
+                      heading={heading}
                       key={device.id}
                       model={route.model}
                       editable={personalizable(
@@ -782,9 +782,18 @@ function AppContent({
                       }
                     />
                   ) : (
-                    <p className="mt-1 text-muted">
-                      {device?.displayName ?? route.displayName}
-                    </p>
+                    <>
+                      <h1
+                        ref={heading}
+                        tabIndex={-1}
+                        className="text-view font-semibold"
+                      >
+                        {t(deviceViewLabels[route.view])}
+                      </h1>
+                      <p className="mt-1 text-muted">
+                        {device?.displayName ?? route.displayName}
+                      </p>
+                    </>
                   )}
                   {(!device || device.connection !== "connected") && (
                     <p className="mt-2 text-muted" role="status">

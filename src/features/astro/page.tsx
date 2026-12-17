@@ -13,7 +13,7 @@ import type {
 import { useText, type Text } from "../../lib/i18n";
 import { Select } from "../../components/ui/select";
 import { Choice, Switch } from "../settings/controls";
-import { DeviceIdentity } from "../settings/device-name";
+import { DeviceSettingsTop } from "../settings/device-name";
 import { personalizable } from "../settings/preferences";
 import { useAstro, useAstroMeter } from "./client";
 import { PhysicalSafetyNotice } from "./safety";
@@ -72,11 +72,18 @@ export function AstroPage(props: AstroProps) {
   const snapshot = controller.snapshot;
   const title = settings ? "Configurações" : "Controles";
   return (
-    <div className="astro-page">
+    <div className={settings ? "astro-page device-settings" : "astro-page"}>
       {settings ? (
-        <h1 ref={heading} tabIndex={-1} className="text-view font-semibold">
-          {t(title)}
-        </h1>
+        <DeviceSettingsTop
+          heading={heading}
+          model="astro_a50_gen4_pc_xbox"
+          editable={personalizable(device, props.preferences)}
+          original={props.originalName}
+          custom={props.preferences?.customName}
+          busy={props.preferencesBusy}
+          error={props.preferencesError}
+          onSave={props.onRename}
+        />
       ) : (
         <div className="astro-heading">
           <div>
@@ -446,12 +453,9 @@ function Field({ title, children }: { title: Text; children: ReactNode }) {
 function AstroSettings({
   controller,
   device,
-  originalName,
   preferences,
   global,
   preferencesBusy,
-  preferencesError,
-  onRename,
   onBattery,
 }: AstroProps & { controller: Controller }) {
   const t = useText();
@@ -474,15 +478,6 @@ function AstroSettings({
         : t("Conexão desconhecida");
   return (
     <>
-      <DeviceIdentity
-        model="astro_a50_gen4_pc_xbox"
-        editable={allowed}
-        original={originalName}
-        custom={preferences?.customName}
-        busy={preferencesBusy}
-        error={preferencesError}
-        onSave={onRename}
-      />
       <div className="astro-grid">
         <div className="astro-column">
           <AstroCard title="Identificação">

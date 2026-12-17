@@ -11,7 +11,7 @@ import { useText, type Text } from "../../lib/i18n";
 import { AstroCard } from "../astro/controls";
 import { DeviceInformation } from "../astro/page";
 import { Choice } from "../settings/controls";
-import { DeviceIdentity } from "../settings/device-name";
+import { DeviceSettingsTop } from "../settings/device-name";
 import { choices } from "../settings/options";
 import { personalizable } from "../settings/preferences";
 import { useVataState } from "./client";
@@ -108,11 +108,9 @@ export function VataSettings({
   }
 
   return (
-    <div className="vata-page vata-settings">
-      <h1 ref={heading} tabIndex={-1} className="text-view font-semibold">
-        {t("Configurações")}
-      </h1>
-      <DeviceIdentity
+    <div className="vata-page vata-settings device-settings">
+      <DeviceSettingsTop
+        heading={heading}
         model="redragon_vata_pro_abnt2"
         editable={allowed}
         original={originalName}

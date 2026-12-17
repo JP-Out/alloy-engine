@@ -366,9 +366,23 @@
   display: none;
 }
 
-/* REF-046: identidade no topo das Configurações, igual para todo periférico:
-   imagem, nome e, sem reconhecimento, o motivo. A distância até o título e
-   até os cartões é só o intervalo da página. */
+/* REF-046: topo das Configurações, igual para todo periférico: título,
+   imagem, nome e, sem reconhecimento, o motivo. A página de Configurações de
+   qualquer periférico (`.device-settings`) usa o mesmo intervalo; o seletor
+   com `.device-scroll` prevalece sobre o intervalo próprio de cada página. */
+.device-scroll > .device-settings {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+}
+
+.device-settings-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-self: stretch;
+  gap: 24px;
+}
+
 .device-identity {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

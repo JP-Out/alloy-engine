@@ -1,5 +1,5 @@
 import { Pencil, RotateCcw } from "lucide-react";
-import { useId, useRef, useState, type FormEvent } from "react";
+import { useId, useRef, useState, type FormEvent, type RefObject } from "react";
 import { Button } from "../../components/ui/button";
 import type { DeviceModel } from "../../lib/contracts";
 import { useText, type Text } from "../../lib/i18n";
@@ -52,13 +52,14 @@ const identityImage = {
 } as const;
 
 /**
- * REF-046: identidade no topo das Configurações de qualquer periférico, o
- * mesmo elemento para todos: a imagem do modelo, o nome com o lápis e, sem
- * reconhecimento, o motivo. Espaçamentos e tamanhos vêm só de
- * `.device-identity`; a imagem segue a categoria visual do modelo
- * (`deviceVisuals`), sem ajuste por tela.
+ * REF-046: topo das Configurações de qualquer periférico, o mesmo elemento
+ * para todos: o título da visão (com o foco da navegação), a imagem do modelo,
+ * o nome com o lápis e, sem reconhecimento, o motivo. Tamanhos e espaçamentos
+ * vêm só de `.device-settings-top` e `.device-identity`; a imagem segue a
+ * categoria visual do modelo (`deviceVisuals`), sem ajuste por tela.
  */
-export function DeviceIdentity({
+export function DeviceSettingsTop({
+  heading,
   model,
   editable,
   original,
@@ -67,6 +68,7 @@ export function DeviceIdentity({
   error,
   onSave,
 }: {
+  heading: RefObject<HTMLHeadingElement | null>;
   model: Exclude<DeviceModel, "unknown">;
   editable: boolean;
   original: string;
@@ -75,19 +77,25 @@ export function DeviceIdentity({
   error: Text | null;
   onSave: (name: string | null) => Promise<boolean>;
 }) {
+  const t = useText();
   const visual = deviceVisuals[model];
   return (
-    <header className="device-identity" data-size={visual.width}>
-      <img src={visual.source} {...identityImage[visual.width]} alt="" />
-      <DeviceName
-        editable={editable}
-        original={original}
-        custom={custom}
-        busy={busy}
-        error={error}
-        onSave={onSave}
-      />
-      {!editable && <IdentityRequired className="astro-capability" />}
+    <header className="device-settings-top">
+      <h1 ref={heading} tabIndex={-1} className="text-view font-semibold">
+        {t("Configurações")}
+      </h1>
+      <div className="device-identity" data-size={visual.width}>
+        <img src={visual.source} {...identityImage[visual.width]} alt="" />
+        <DeviceName
+          editable={editable}
+          original={original}
+          custom={custom}
+          busy={busy}
+          error={error}
+          onSave={onSave}
+        />
+        {!editable && <IdentityRequired className="astro-capability" />}
+      </div>
     </header>
   );
 }

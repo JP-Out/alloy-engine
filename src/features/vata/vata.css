@@ -601,16 +601,6 @@
 /* Configurações */
 .vata-settings {
   container-type: inline-size;
-  justify-items: center;
-  gap: 24px;
-}
-
-.vata-settings h1 {
-  justify-self: start;
-}
-
-.vata-settings-grid {
-  justify-self: stretch;
 }
 
 .vata-settings-grid .astro-card > .astro-row {
