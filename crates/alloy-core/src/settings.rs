@@ -270,19 +270,20 @@ pub enum PreferenceOwner {
 }
 
 impl PreferenceOwner {
-    /// Ponto único de decisão: identidade persistente → unidade; modelo
-    /// reconhecido do catálogo sem identidade → modelo; demais → nenhum.
+    /// Ponto único de decisão. Sem reconhecimento válido de um modelo do
+    /// catálogo, nenhuma preferência, mesmo com identidade persistente; com
+    /// ele, identidade persistente → unidade, sem identidade → modelo.
     pub fn of(device: &DeviceSnapshot) -> Option<Self> {
-        if !device.model.supports_preferences(false, false) {
+        if !device.model.supports_preferences(false, false)
+            || device.recognition != Recognition::Recognized
+        {
             return None;
         }
-        if device.persistent_identity {
-            Some(Self::Unit(device.id.clone()))
-        } else if device.recognition == Recognition::Recognized {
-            Some(Self::Model(device.model))
+        Some(if device.persistent_identity {
+            Self::Unit(device.id.clone())
         } else {
-            None
-        }
+            Self::Model(device.model)
+        })
     }
 }
 

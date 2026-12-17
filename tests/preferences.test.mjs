@@ -11,6 +11,8 @@ const unit = (id, generation, extra = {}) => ({
   model: "astro_a50_gen4_pc_xbox",
   displayName: "ASTRO A50 Wireless Gen 4 PC/Xbox",
   persistentIdentity: false,
+  recognition: "recognized",
+  connection: "connected",
   generation,
   ...extra,
 });
@@ -78,5 +80,29 @@ test("unidades com identidade própria não são numeradas", () => {
   assert.deepEqual(
     named.map(({ displayName }) => displayName),
     ["A", "A"],
+  );
+});
+
+test("sem reconhecimento válido, nem a identidade persistente libera", () => {
+  const device = unit("sim-1", 1, {
+    persistentIdentity: true,
+    recognition: "inconclusive",
+  });
+  assert.equal(personalizable(device, undefined), false);
+  assert.equal(personalizable(device, preference("sim-1", "model")), false);
+});
+
+test("a conexão anterior desconectada não numera a unidade ativa", () => {
+  const devices = [
+    unit("live-a-1", 1, { connection: "disconnected" }),
+    unit("live-a-2", 2),
+  ];
+  const named = effectiveDevices(devices, [
+    preference("live-a-1", "model", "Fone"),
+    preference("live-a-2", "model", "Fone"),
+  ]);
+  assert.deepEqual(
+    named.map(({ displayName }) => displayName),
+    ["Fone", "Fone"],
   );
 });

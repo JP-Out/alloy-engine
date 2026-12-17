@@ -202,6 +202,31 @@ function AppContent({
     () => effectiveDevices(original, preferences),
     [original, preferences],
   );
+  // REF-020: a reconexão, a troca de porta ou uma descoberta tardia geram
+  // outro ID de sessão. Quando uma unidade reconhecida sem identidade
+  // persistente ainda não tem a projeção das preferências por modelo, as
+  // configurações são relidas, uma vez por conjunto de unidades.
+  const units =
+    inventory.snapshot?.source === "system"
+      ? original
+          .map(({ id, model, recognition, persistentIdentity }) =>
+            [id, model, recognition, persistentIdentity].join(":"),
+          )
+          .join("|")
+      : null;
+  const projectedUnits = useRef<string | null>(null);
+  const { refresh: refreshSettings } = store;
+  useEffect(() => {
+    if (units === null || !preferences || projectedUnits.current === units)
+      return;
+    projectedUnits.current = units;
+    const known = new Set(preferences.map(({ id }) => id));
+    const missing = original.some(
+      ({ id, recognition, persistentIdentity }) =>
+        recognition === "recognized" && !persistentIdentity && !known.has(id),
+    );
+    if (missing) refreshSettings();
+  }, [units, preferences, original, refreshSettings]);
   const initialRoute = useMemo(
     () =>
       prefs?.restoreView

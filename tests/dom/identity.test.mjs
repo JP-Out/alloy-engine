@@ -212,6 +212,33 @@ test("VATA com identidade personalizada: layout e formato liberados", async () =
   assert.deepEqual(selected, keyboard(false, false));
 });
 
+test("A50 com identidade, mas não reconhecido: sem lápis e bateria bloqueada", async () => {
+  const state = await render(
+    createElement(AstroPage, {
+      ...common,
+      settings: true,
+      visible: false,
+      device: {
+        ...astro,
+        persistentIdentity: true,
+        recognition: "inconclusive",
+      },
+      originalName: astro.displayName,
+      onBattery: async () => true,
+    }),
+    (container) => ({
+      pencil: pencil(container),
+      text: container.textContent,
+      selects: selects(container),
+    }),
+  );
+  assert.equal(state.pencil, null, "sem lápis");
+  assert.ok(state.text.includes(reason));
+  assert.deepEqual(battery(state), [
+    { label: "Notificações de bateria", disabled: true },
+  ]);
+});
+
 test("o motivo é traduzido em inglês", async () => {
   const text = await render(
     vataSettings(false),

@@ -6,20 +6,23 @@ import type {
 /**
  * REF-020: nome e preferências de apresentação podem ser gravados quando a
  * unidade tem identidade persistente ou quando o backend as resolve pelo
- * modelo (unidade de modelo reconhecido sem identificador único).
+ * modelo (unidade de modelo reconhecido sem identificador único). Unidade sem
+ * reconhecimento válido nunca é personalizável, como em `PreferenceOwner::of`.
  */
 export function personalizable(
   device: DeviceSnapshot,
   preference: LocalDevicePreference | undefined,
 ): boolean {
+  if (device.recognition !== "recognized") return false;
   return device.persistentIdentity || preference?.scope === "model";
 }
 
 /**
  * Nome efetivo de cada dispositivo, ponto único para todas as telas: o
  * personalizado, quando houver, ou o original. Unidades que compartilham as
- * preferências do mesmo modelo recebem uma numeração temporária, na ordem em
- * que se conectaram nesta sessão, só para diferenciá-las na tela.
+ * preferências do mesmo modelo e estão conectadas ao mesmo tempo recebem uma
+ * numeração temporária, na ordem em que se conectaram, só para diferenciá-las
+ * na tela. Uma conexão anterior já desconectada não conta.
  */
 export function effectiveDevices(
   devices: readonly DeviceSnapshot[],
@@ -28,6 +31,7 @@ export function effectiveDevices(
   const byId = new Map(preferences?.map((item) => [item.id, item]));
   const shared = new Map<string, DeviceSnapshot[]>();
   for (const device of devices) {
+    if (device.connection === "disconnected") continue;
     if (byId.get(device.id)?.scope !== "model") continue;
     shared.set(device.model, [...(shared.get(device.model) ?? []), device]);
   }

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type {
   DesktopInfo,
   GlobalSettings,
@@ -20,16 +20,46 @@ export function useSettings() {
   const [error, setError] = useState<Text | null>(null);
   const [attempt, setAttempt] = useState(0);
   const writing = useRef(false);
+  // Quantas respostas já foram aceitas; uma releitura mais antiga é descartada.
+  const applied = useRef(0);
+  const queued = useRef(false);
   const language = snapshot?.settings.language;
   const controls = snapshot?.settings.windowControls;
   const close = snapshot?.settings.closeAction;
+
+  const accept = useCallback((data: SettingsSnapshot) => {
+    applied.current += 1;
+    setSnapshot(data);
+  }, []);
+
+  /**
+   * Relê em segundo plano, sem estado de carregamento. O backend projeta as
+   * preferências por modelo no ID de sessão de cada unidade (REF-020); quando
+   * o inventário muda, a projeção precisa acompanhar. Durante uma gravação, a
+   * releitura espera o fim dela; uma resposta que chegue depois de outra mais
+   * nova é descartada.
+   */
+  const refresh = useCallback(() => {
+    if (writing.current) {
+      queued.current = true;
+      return;
+    }
+    const seen = applied.current;
+    loadSettings().then(
+      (data) => {
+        if (writing.current) queued.current = true;
+        else if (applied.current === seen) accept(data);
+      },
+      () => {},
+    );
+  }, [accept]);
 
   useEffect(() => {
     let active = true;
     loadSettings()
       .then(
         (data) => {
-          if (active) setSnapshot(data);
+          if (active) accept(data);
         },
         (reason: unknown) => {
           if (active) setError(errorText(reason));
@@ -41,7 +71,7 @@ export function useSettings() {
     return () => {
       active = false;
     };
-  }, [attempt]);
+  }, [attempt, accept]);
 
   useEffect(() => {
     if (!language || !controls || !close) return;
@@ -79,14 +109,14 @@ export function useSettings() {
     setPending(true);
     setError(null);
     try {
-      setSnapshot(await operation(snapshot.revision));
+      accept(await operation(snapshot.revision));
       return true;
     } catch (reason) {
       if (isStaleRevision(reason)) {
         if (onConflict) onConflict();
         else setError(errorText(reason));
         try {
-          setSnapshot(await loadSettings());
+          accept(await loadSettings());
         } catch (refreshError) {
           setError(errorText(refreshError));
         }
@@ -97,6 +127,10 @@ export function useSettings() {
     } finally {
       writing.current = false;
       setPending(false);
+      if (queued.current) {
+        queued.current = false;
+        refresh();
+      }
     }
   }
 
@@ -132,6 +166,7 @@ export function useSettings() {
     pending,
     error,
     reload,
+    refresh,
     change,
     write,
     updateAccess,

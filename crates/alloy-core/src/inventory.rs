@@ -676,8 +676,13 @@ mod tests {
         assert!(named(&devices).is_empty());
         let mut persistent = devices[0].clone();
         persistent.persistent_identity = true;
-        persistent.recognition = Recognition::Recognized;
         persistent.model = DeviceModel::RedragonVataProAbnt2;
+        assert_eq!(
+            PreferenceOwner::of(&persistent),
+            None,
+            "identidade persistente não dispensa o reconhecimento"
+        );
+        persistent.recognition = Recognition::Recognized;
         assert_eq!(
             PreferenceOwner::of(&persistent),
             Some(PreferenceOwner::Unit(persistent.id.clone()))
