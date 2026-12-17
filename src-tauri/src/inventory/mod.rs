@@ -1,8 +1,8 @@
 pub mod astro;
 #[cfg(target_os = "linux")]
 mod audio_control;
-use alloy_core::astro::audio::{BalanceSession, RouteReading, peak};
 #[cfg(target_os = "linux")]
+use alloy_core::astro::audio::{BalanceSession, RouteReading, peak};
 use alloy_core::settings::PreferenceOwner;
 #[cfg(target_os = "linux")]
 use audio_control::{AudioControl, AudioGates};

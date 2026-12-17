@@ -22,7 +22,7 @@ export function personalizable(
  * personalizado, quando houver, ou o original. Unidades que compartilham as
  * preferências do mesmo modelo e estão conectadas ao mesmo tempo recebem uma
  * numeração temporária, na ordem em que se conectaram, só para diferenciá-las
- * na tela. Uma conexão anterior já desconectada não conta.
+ * na tela. Só contam as conexões confirmadas (não `disconnected` nem `unknown`).
  */
 export function effectiveDevices(
   devices: readonly DeviceSnapshot[],
@@ -31,7 +31,7 @@ export function effectiveDevices(
   const byId = new Map(preferences?.map((item) => [item.id, item]));
   const shared = new Map<string, DeviceSnapshot[]>();
   for (const device of devices) {
-    if (device.connection === "disconnected") continue;
+    if (device.connection !== "connected") continue;
     if (byId.get(device.id)?.scope !== "model") continue;
     shared.set(device.model, [...(shared.get(device.model) ?? []), device]);
   }

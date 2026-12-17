@@ -203,30 +203,33 @@ function AppContent({
     [original, preferences],
   );
   // REF-020: a reconexão, a troca de porta ou uma descoberta tardia geram
-  // outro ID de sessão. Quando uma unidade reconhecida sem identidade
-  // persistente ainda não tem a projeção das preferências por modelo, as
-  // configurações são relidas, uma vez por conjunto de unidades.
+  // outro ID de sessão. Quando mudam as unidades reconhecidas sem identidade
+  // persistente (ID ou modelo), as configurações são relidas para projetar as
+  // preferências por modelo. Uma falha libera nova tentativa na próxima
+  // atualização do inventário, sem repetição automática contínua.
   const units =
     inventory.snapshot?.source === "system"
       ? original
-          .map(({ id, model, recognition, persistentIdentity }) =>
-            [id, model, recognition, persistentIdentity].join(":"),
+          .filter(
+            ({ recognition, persistentIdentity }) =>
+              recognition === "recognized" && !persistentIdentity,
           )
+          .map(({ id, model }) => `${id}:${model}`)
           .join("|")
       : null;
+  const settingsLoaded = store.snapshot !== null;
   const projectedUnits = useRef<string | null>(null);
   const { refresh: refreshSettings } = store;
   useEffect(() => {
-    if (units === null || !preferences || projectedUnits.current === units)
-      return;
+    if (units === null || !settingsLoaded) return;
+    if (projectedUnits.current === units) return;
     projectedUnits.current = units;
-    const known = new Set(preferences.map(({ id }) => id));
-    const missing = original.some(
-      ({ id, recognition, persistentIdentity }) =>
-        recognition === "recognized" && !persistentIdentity && !known.has(id),
-    );
-    if (missing) refreshSettings();
-  }, [units, preferences, original, refreshSettings]);
+    if (!units) return;
+    void refreshSettings().then((ok) => {
+      if (!ok && projectedUnits.current === units)
+        projectedUnits.current = null;
+    });
+  }, [units, settingsLoaded, inventory.snapshot, refreshSettings]);
   const initialRoute = useMemo(
     () =>
       prefs?.restoreView

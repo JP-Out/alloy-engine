@@ -106,3 +106,15 @@ test("a conexão anterior desconectada não numera a unidade ativa", () => {
     ["Fone", "Fone"],
   );
 });
+
+test("conexão desconhecida também não conta para a numeração", () => {
+  const devices = [
+    unit("live-a-1", 1, { connection: "unknown" }),
+    unit("live-a-2", 2),
+  ];
+  const named = effectiveDevices(devices, [
+    preference("live-a-1", "model", "Fone"),
+    preference("live-a-2", "model", "Fone"),
+  ]);
+  assert.equal(named[1].displayName, "Fone");
+});
