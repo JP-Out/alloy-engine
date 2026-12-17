@@ -136,11 +136,18 @@ export function copyName(
   });
   if (copied) {
     const rest = trimmed(base.slice(copied.length));
-    const plain = trimmed(rest.replace(/\(\d+\)$/u, ""));
-    // O número só sai quando há um nome antes dele, ou quando o prefixo
-    // isolado já existe ("Cópia de (2)" é a cópia seguinte de "Cópia de");
-    // senão, "Cópia de (2)" é a cópia de um preset chamado "(2)".
-    base = plain || (used.has(fold(copied)) ? "" : rest);
+    // Só a numeração que esta função gera (espaço e "(2)" ou maior) sai do
+    // fim: "Rock(2024)" mantém o número. O número sozinho sai quando o
+    // prefixo isolado já existe ("Cópia de (2)" é a cópia seguinte de "Cópia
+    // de"); senão, "Cópia de (2)" é a cópia de um preset chamado "(2)".
+    const count = "\\(([2-9]|[1-9]\\d+)\\)$";
+    if (new RegExp(`^${count}`, "u").test(rest))
+      base = used.has(fold(copied)) ? "" : rest;
+    else
+      base =
+        trimmed(
+          rest.replace(new RegExp(`\\p{White_Space}${count}`, "u"), ""),
+        ) || rest;
   }
   const parts = Array.from(graphemes.segment(base), ({ segment }) => segment);
   for (let copy = 1; ; copy += 1) {

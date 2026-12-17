@@ -458,6 +458,15 @@ test("copyName sugere Cópia de, numera as cópias seguintes e não acumula pref
     copyName("Rock", "Cópia de", ["cópia de rock"]),
     "Cópia de Rock (2)",
   );
+  // Só a numeração gerada (espaço e "(2)" ou maior) sai: um número que faz
+  // parte do nome fica.
+  const year = ["Rock(2024)", "Cópia de Rock(2024)"];
+  assert.equal(copyName(year[0], "Cópia de", [year[0]]), year[1]);
+  assert.equal(copyName(year[1], "Cópia de", year), `${year[1]} (2)`);
+  assert.equal(
+    copyName("Cópia de Rock (1)", "Cópia de", []),
+    "Cópia de Rock (1)",
+  );
   // O número só é tratado como sufixo de cópia quando há o prefixo.
   assert.equal(copyName("Rock (2)", "Cópia de", []), "Cópia de Rock (2)");
   // Inglês, e o prefixo do outro idioma também não acumula.
