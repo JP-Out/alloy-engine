@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Evitar textos explicativos sobre o funcionamento interno da interface (tooltips e notas do tipo "como isso funciona"): manter apenas mensagens curtas que informem um fato ou um estado úteis ao usuário. Manter tudo padronizado: usar somente as cores, os tamanhos e os espaçamentos já definidos no Design System (quadro Foundations do Figma: https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65), sem inventar valores novos; se faltar um valor, defini-lo primeiro no Figma a partir dos tokens existentes. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 25 referências pendentes — 2 de interface, 12 de lógica e 11 de prototipação.
+**Resumo:** 24 referências pendentes — 2 de interface, 11 de lógica e 11 de prototipação.
 
 ## Ordem de execução
 
@@ -60,7 +60,7 @@ Prototipar com os componentes e tokens do Foundations, nos dois temas, e entrega
 
 | Ordem | REF | O que prototipar | Destrava |
 |---|---|---|---|
-| 1 | REF-035, REF-036 | Cabeçalho global (nome pequeno e azul + título da visão) em todas as visões | Implementação na Onda 4, após a REF-034 |
+| 1 | REF-035, REF-036 | Cabeçalho global das visões (escopo a reavaliar: pela decisão de 17/12/2026 na REF-034, nenhuma visão mostra o nome do periférico acima ou abaixo do título) | Implementação na Onda 4, após a REF-034 |
 | 2 | REF-009 | Menu de contexto próprio | REF-013, REF-019 |
 | 3 | REF-013, REF-017 | Ações dos slots em menu de contexto e inspeção de memória simplificada | — |
 | 4 | REF-002 | Tooltip padrão do Alloy Engine | — |
@@ -97,8 +97,8 @@ Prototipar com os componentes e tokens do Foundations, nos dois temas, e entrega
 
 | Ordem | REF | O que é | Depende de |
 |---|---|---|---|
-| 1 | REF-034 | Fonte compartilhada do nome de exibição dinâmico (definir e implementar) | REF-020 (Onda 3a) |
-| 2 | REF-035, REF-036 | Cabeçalhos globais, consumindo o nome da REF-034 | REF-034, aprovação da Onda 2 |
+| 1 | REF-034 | Fonte compartilhada do nome de exibição dinâmico; cabeçalhos das visões sem o nome (decisão de 17/12/2026) | REF-020 (Onda 3a) |
+| 2 | REF-035, REF-036 | Cabeçalhos globais, sem o nome do periférico (decisão de 17/12/2026, REF-034) | REF-034, aprovação da Onda 2 |
 | 3 | REF-044 | Corrigir os textos fixos encontrados | Onda 3a |
 | 4 | REF-009, REF-019 | Menu de contexto e bloqueio do menu do navegador sobre imagens | Onda 2 |
 | 5 | REF-013, REF-017 | Slots e inspeção de memória | REF-009 |
@@ -607,7 +607,7 @@ Ajustes de regras, estados, navegação e interação. Inclui, futuramente, regr
 ### REF-034 — Usar o nome de exibição global do periférico como título no cabeçalho dos controles
 
 - **Data:** 13/12/2026
-- **Status:** Pendente
+- **Status:** Concluída (17/12/2026, merge do PR #49 autorizado pelo usuário): revisão DuoForge 2/5 aprovada em `775eb6d`, sem achados (revisão estática, contexto complementar parcial; requisitos atualizados para a decisão abaixo); testes DOM, WebKitGTK nos dois temas e teste do usuário no `npm run preview`. Pendência registrada: a tela genérica das visões ainda não implementadas (`src/app.tsx`) mostra o nome do periférico abaixo do título, o que contraria a decisão; corrigir quando autorizado. **Decisão do usuário (17/12/2026, depois de testar no preview):** o nome do periférico não aparece acima nem abaixo do título das visões, em Controles, no Equalizador nem em visões futuras; fica só centralizado sobre a prévia do teclado, onde faz sentido. Essa decisão substitui o comportamento desejado e os critérios desta entrada sobre o cabeçalho (título do periférico no cabeçalho de Controles e no equalizador, truncamento junto do título). Antes dela, a primeira versão (`e19a007`, aprovada pela revisão DuoForge 1/5 em `3dfe460`) mostrava o nome nos três lugares, e a segunda (`08cb52b`) o truncava na largura do título; ambas foram rejeitadas no preview. **Situação encontrada:** o cabeçalho de Controles do ASTRO usava o nome personalizado ou o texto fixo "ASTRO A50 Wireless"; a Iluminação do VATA, a constante `PRODUCT_NAME` ("Redragon VATA PRO"); e o subtítulo do equalizador, "ASTRO A50 Wireless · Gen 4". **Resultado:** o cabeçalho de Controles mostra só o título da visão, o estado e a bateria, e o do Equalizador só o título; não resta nome de dispositivo, de modelo ou de variante nos cabeçalhos e subtítulos das visões. Sobre a prévia do teclado, o nome é o nome de exibição global (`effectiveDevices`, da REF-020: personalizado, senão o original, com a numeração temporária de unidades idênticas), exibido pelo componente `DeviceTitle` (`src/features/navigation/device-title.tsx`), sem constante de modelo; acompanha a renomeação sem recarregar e, quando não cabe, termina em reticências numa linha, sem limite fixo e sem tooltip (`.device-title`), com o texto completo no DOM e nas Configurações. A posição e o estilo do nome sobre a prévia não mudaram. A Home e as Configurações continuam mostrando o nome. **Especificação e Figma:** DEVICE_UI_SPEC.md registra a regra (DeviceHeader sem nome do dispositivo, em visões atuais e futuras) e TESTING.md, os testes. No Figma, o texto do nome saiu do componente `DeviceHeader` (Dark e Light; nós 11:3503 e 11:3522), que ficou só com o título da visão, o estado e a bateria; a página de periféricos não tem outro cabeçalho com nome. **Testes:** `tests/dom/device-title.test.mjs` (Controles e Equalizador sem nome, Iluminação com o nome do dispositivo e troca reativa, renomear o teclado nas Configurações muda a prévia e a Home sem recarregar, regras de truncamento; os testes de cabeçalho falharam com o nome recolocado por mutação temporária) e `tests/dom/astro-heading.test.mjs` (REF-033, ajustado para o cabeçalho só com o título).
 - **Área:** Periféricos / Cabeçalho da visão Controles e demais telas do dispositivo; nome de exibição global
 - **Categoria:** Lógica e comportamento funcional
 - **Comportamento atual:** O título do periférico exibido acima do nome da visão em Controles (observado no ASTRO A50, "ASTRO A50 Wireless") não é tratado como um título global modular. Leitura inicial do código: a página do ASTRO mostra o nome personalizado quando ele existe nas preferências e, caso contrário, usa um texto fixo "ASTRO A50 Wireless" escrito na própria página; o subtítulo do equalizador também tem o nome do modelo fixo no código. A edição do nome existe como componente nas Configurações do dispositivo, mas está desabilitada hoje (ver REF-020).
@@ -835,7 +835,7 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
 ### REF-035 — Unificar o cabeçalho da iluminação do teclado com o dos controles do headset
 
 - **Data:** 13/12/2026
-- **Status:** Pendente
+- **Status:** Pendente — escopo a reavaliar com o usuário antes de prototipar. A decisão de 17/12/2026 (REF-034) contradiz o comportamento desejado abaixo: o nome do periférico não vai para cima do título em nenhuma visão e permanece centralizado sobre a prévia do teclado. Não prototipar nem implementar o nome pequeno e azul acima do título.
 - **Área:** Periféricos / Cabeçalho das visões (Iluminação do teclado e Controles do headset); componente de cabeçalho compartilhado
 - **Categoria:** Prototipação e Design System
 - **Comportamento atual:** Os cabeçalhos dos periféricos são diferentes. No headset, em Controles, o nome do dispositivo aparece em cima, em azul e pequeno, acima do título da visão. No teclado, em Iluminação, o título da visão aparece no topo e o nome do dispositivo aparece centralizado, grande, acima da prévia do teclado, o que destoa do padrão do headset. Isso ocorre tanto no design (Figma) quanto na implementação. Leitura inicial do código: o nome exibido no teclado é uma constante escrita na página de iluminação (nome do produto), e a especificação de interface (DEVICE_UI_SPEC.md) prevê explicitamente centralizar o nome do dispositivo acima da prévia do teclado e mostrar apenas layout e formato abaixo; portanto esta mudança contradiz a especificação.
@@ -855,7 +855,7 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
 ### REF-036 — Aplicar o cabeçalho global à seção Equalizador
 
 - **Data:** 13/12/2026
-- **Status:** Pendente
+- **Status:** Pendente — escopo a reavaliar com o usuário antes de prototipar. Na REF-034 (17/12/2026), o subtítulo com o nome do modelo saiu do Equalizador, que mostra só o título, e o usuário decidiu que nenhuma visão exibe o nome do periférico acima ou abaixo do título; o nome pequeno e azul acima de "Equalizador", descrito abaixo, não deve ser prototipado nem implementado.
 - **Área:** ASTRO A50 / Equalizador / Cabeçalho da visão; demais seções de periféricos com cabeçalho próprio
 - **Categoria:** Prototipação e Design System
 - **Comportamento atual:** O cabeçalho da seção Equalizador segue um estilo diferente do de Controles e do da Iluminação do teclado: o título da visão ("Equalizador") aparece em destaque no topo e, abaixo dele, em cinza, aparece o texto "ASTRO A50 Wireless · Gen 4", sem nada escrito em cima. Leitura inicial do código: o texto abaixo do título está escrito diretamente na página do equalizador, com nome de modelo e variante fixos, e não vem do nome de exibição do dispositivo. Com isso, há hoje pelo menos três padrões de cabeçalho distintos entre as seções.

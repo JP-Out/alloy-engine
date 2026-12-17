@@ -11,12 +11,6 @@
   gap: 4px;
 }
 
-.eq-heading p {
-  font-size: 15px;
-  line-height: 22px;
-  color: var(--alloy-muted);
-}
-
 .eq-columns {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(240px, 274px);

@@ -369,7 +369,6 @@ export function EqualizerPage({
         <h1 ref={heading} tabIndex={-1} className="text-view font-semibold">
           {t("Equalizador")}
         </h1>
-        <p>ASTRO A50 Wireless · Gen 4</p>
       </header>
       <div className="eq-columns">
         <section

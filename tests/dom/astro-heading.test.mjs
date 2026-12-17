@@ -83,8 +83,9 @@ test("o cabeçalho de Controles não mostra a variante do hardware", async () =>
   });
   assert.equal(heading.title, "Controles");
   assert.doesNotMatch(heading.text, /Gen 4|PC\/Xbox/);
-  // Só o nome do dispositivo e o título da visão, sem linha vazia no lugar.
-  assert.equal(heading.lines, 2);
+  // Só o título da visão, sem linha vazia no lugar (o nome do dispositivo
+  // também saiu do cabeçalho na REF-034, por decisão do usuário).
+  assert.equal(heading.lines, 1);
 });
 
 test("a variante continua no bloco de identidade das Configurações", async () => {

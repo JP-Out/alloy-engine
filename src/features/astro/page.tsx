@@ -81,9 +81,6 @@ export function AstroPage(props: AstroProps) {
       ) : (
         <div className="astro-heading">
           <div>
-            <p className="astro-eyebrow">
-              {props.preferences?.customName ?? "ASTRO A50 Wireless"}
-            </p>
             <h1 ref={heading} tabIndex={-1} className="text-view font-semibold">
               {t(title)}
             </h1>
