@@ -192,7 +192,7 @@ O backend Rust serializa todas as operações numa fila por identidade e geraç�
 
 | Campo / componente | Fonte, unidade e estado inicial | Atualização, ausência e teste |
 | --- | --- | --- |
-| Fabricante, modelo, geração e variante / `DeviceInformation` | Fabricante ASTRO Gaming (Logitech), ASTRO A50 Wireless, Gen 4 · PC/Xbox. Identificação por relatoria, rótulo e perfil | Valores de catálogo após correspondência de hardware. Não identificar outra edição só pelo nome USB. Não são exibidos abaixo da imagem nas Configurações, onde eram texto fixo (REF-044, 17/12/2026) |
+| Fabricante, modelo, geração e variante / `DeviceInformation` | Fabricante ASTRO Gaming (Logitech), ASTRO A50 Wireless, Gen 4 · PC/Xbox. Identificação por relatoria, rótulo e perfil | Valores de catálogo após correspondência de hardware. Não identificar outra edição só pelo nome USB |
 | Modelo base e IDs / `DeviceInformation` | Base A00087, USB `9886:002c`, caminho lógico visto `1-4`. Fone A00085 conforme catálogo | udev/sysfs. Reavaliar caminho a cada conexão e copiar valores quando disponíveis. Excluir caráter de ID permanente do bus/porta |
 | Serial / `DeviceInformation` | Indisponível para unidade de fone; GET `83` expirou | Exibir “Não disponível” quando a identidade técnica justificar o campo. Não inferir a partir do VID/PID nem do rótulo da base |
 | Firmware / `DeviceInformation` | Base `40372.43`, fone `39964.43` na bancada | HID por componente. Ler na conexão, tempo curto de cache. Tratar permissão e timeout localizados, mostrar último valor apenas se rotulado. Sem atualização |
