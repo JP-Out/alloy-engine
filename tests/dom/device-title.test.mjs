@@ -1,8 +1,9 @@
-// REF-034: o cabeçalho das visões dos periféricos mostra o nome de exibição
-// global (o mesmo da Home e das Configurações), por um componente único e
-// independente de modelo, sem nomes de modelo escritos nas telas. Ao renomear,
-// o cabeçalho acompanha sem recarregar. O truncamento é só de CSS (uma linha,
-// reticências na largura do bloco): o texto completo fica no DOM.
+// REF-034: por decisão do usuário (17/12/2026), os cabeçalhos das visões
+// (Controles e Equalizador) mostram só o título, sem o nome do periférico nem
+// nomes de modelo. O nome fica só sobre a prévia do teclado, onde vem do nome
+// de exibição global (o mesmo da Home e das Configurações) e acompanha a
+// renomeação sem recarregar; o truncamento é só de CSS e o texto completo fica
+// no DOM.
 // Roda em processo próprio (veja o script `test`): registra globais de DOM.
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -100,17 +101,27 @@ const controls = (device) =>
     onBattery: async () => true,
   });
 
-test("Controles: o nome do cabeçalho é o nome de exibição e acompanha a troca", () =>
+test("Controles: o cabeçalho tem só o título, sem o nome do periférico", () =>
   mount(controls(astro), async (container, render) => {
     const heading = () => container.querySelector(".astro-heading");
-    assert.deepEqual(titles(heading()), [astro.displayName]);
-    assert.equal(heading().querySelector("h1").textContent, "Controles");
+    const read = () => ({
+      titles: titles(heading()),
+      title: heading().querySelector("h1").textContent,
+      blocks: heading().firstElementChild.childElementCount,
+      status: !!heading().querySelector(".astro-heading-status"),
+    });
+    const expected = {
+      titles: [],
+      title: "Controles",
+      blocks: 1,
+      status: true,
+    };
+    assert.deepEqual(read(), expected);
+    assert.doesNotMatch(heading().textContent, /ASTRO/);
 
     await render(controls({ ...astro, displayName: long }));
-    // Texto completo no DOM; o título, o estado e a bateria continuam.
-    assert.deepEqual(titles(heading()), [long]);
-    assert.equal(heading().querySelector("h1").textContent, "Controles");
-    assert.ok(heading().querySelector(".astro-heading-status"));
+    assert.deepEqual(read(), expected);
+    assert.doesNotMatch(heading().textContent, /Headset sem fio/);
   }));
 
 test("Iluminação: o nome sobre a prévia vem do dispositivo, não do modelo", () => {
@@ -133,46 +144,35 @@ test("Iluminação: o nome sobre a prévia vem do dispositivo, não do modelo", 
   });
 });
 
-test("Equalizador: o subtítulo é o nome de exibição, sem modelo nem variante", async () => {
+test("Equalizador: o cabeçalho tem só o título, sem nome, modelo nem variante", async () => {
   const library = new EqualizerLibrary({
     list: async () => [],
     edit: () => assert.fail("nada é gravado"),
   });
-  const equalizer = (device) =>
+  await mount(
     createElement(EqualizerPage, {
       library,
       heading: { current: null },
       demo: false,
-      device,
+      device: { ...astro, displayName: "Fone da sala" },
       active: true,
-    });
-  await mount(
-    equalizer({ ...astro, displayName: "Fone da sala" }),
-    async (container, render) => {
-      const heading = () => container.querySelector(".eq-heading");
-      assert.deepEqual(titles(heading()), ["Fone da sala"]);
-      assert.doesNotMatch(heading().textContent, /Gen 4|ASTRO A50/);
-
-      // Sem dispositivo resolvido, não sobra linha nem nome presumido.
-      await render(equalizer(undefined));
-      assert.equal(heading().querySelectorAll("p").length, 0);
+    }),
+    async (container) => {
+      const heading = container.querySelector(".eq-heading");
+      assert.equal(heading.childElementCount, 1);
+      assert.equal(heading.textContent, "Equalizador");
+      assert.doesNotMatch(container.textContent, /Fone da sala|Gen 4/);
     },
     (command) => (command === "calculate_eq_response" ? [] : null),
   );
 });
 
-test("o nome trunca na largura do título, sem limite fixo nem crescer até o estado", async () => {
-  const css = (path) =>
-    readFile(new URL(`../../src/${path}`, import.meta.url), "utf8");
-  const rule = (text, selector) =>
-    text.match(
-      new RegExp(
-        `\\n${selector.replace(/[.*+?^${}()|[\]\\>]/g, "\\$&")} \\{([^}]*)\\}`,
-      ),
-    )?.[1] ?? "";
-  // O nome não contribui para a largura do bloco (só o título da visão) e
-  // ocupa 100% dela, numa linha com reticências.
-  const title = rule(await css("styles/alloy.css"), ".device-title");
+test("o nome da prévia trunca numa linha, sem limite fixo", async () => {
+  const css = await readFile(
+    new URL("../../src/styles/alloy.css", import.meta.url),
+    "utf8",
+  );
+  const title = css.match(/\n\.device-title \{([^}]*)\}/)?.[1] ?? "";
   for (const declaration of [
     "inline-size: 0;",
     "min-inline-size: 100%;",
@@ -182,22 +182,16 @@ test("o nome trunca na largura do título, sem limite fixo nem crescer até o es
   ])
     assert.ok(title.includes(declaration), declaration);
   assert.doesNotMatch(title, /max-inline-size|max-width|ch\b/);
-  // O bloco do nome e do título não cresce até o estado e a bateria.
-  const astro = await css("features/astro/astro.css");
-  assert.doesNotMatch(
-    astro,
-    /\.astro-heading > [^{]*\{[^}]*flex(-grow)?: *[1-9]/,
-  );
 });
 
-test("renomear nas Configurações atualiza o cabeçalho de Controles sem recarregar", async () => {
+test("renomear o teclado nas Configurações atualiza o nome da prévia sem recarregar", async () => {
   let stored = null;
   const snapshot = () => ({
     ...settings,
     revision: stored ? 2 : 1,
     devices: [
       {
-        id: astro.id,
+        id: vata.id,
         scope: "device",
         customName: stored,
         lastAccess: null,
@@ -206,7 +200,7 @@ test("renomear nas Configurações atualiza o cabeçalho de Controles sem recarr
       },
     ],
   });
-  const current = { ...inventory, devices: [astro] };
+  const current = { ...inventory, devices: [vata] };
   const responses = {
     get_settings: snapshot,
     rename_device: ({ request: { name } }) => {
@@ -227,15 +221,15 @@ test("renomear nas Configurações atualiza o cabeçalho de Controles sem recarr
         await settle();
       };
       const card = () =>
-        document.querySelector(`[data-device-id="${astro.id}"]`);
+        document.querySelector(`[data-device-id="${vata.id}"]`);
       const header = () =>
-        document.querySelector(".astro-heading .device-title")?.textContent;
+        document.querySelector(".vata-identity .device-title")?.textContent;
       assert.equal(
         card().querySelector(".device-card-name").textContent,
-        astro.displayName,
+        vata.displayName,
       );
-      await click(`[data-device-id="${astro.id}"]`);
-      assert.equal(header(), astro.displayName, "igual ao cartão da Home");
+      await click(`[data-device-id="${vata.id}"]`);
+      assert.equal(header(), vata.displayName, "igual ao cartão da Home");
 
       await click('[aria-label="Configurações do dispositivo"]');
       await click('[aria-label="Editar nome"]');
@@ -244,7 +238,7 @@ test("renomear nas Configurações atualiza o cabeçalho de Controles sem recarr
         Object.getOwnPropertyDescriptor(
           window.HTMLInputElement.prototype,
           "value",
-        ).set.call(input, "Fone da sala");
+        ).set.call(input, "Teclado da mesa");
         input.dispatchEvent(new window.Event("input", { bubbles: true }));
       });
       await act(async () =>
@@ -255,14 +249,14 @@ test("renomear nas Configurações atualiza o cabeçalho de Controles sem recarr
           ),
       );
       await settle();
-      assert.equal(stored, "Fone da sala");
+      assert.equal(stored, "Teclado da mesa");
 
-      await click('[aria-label="Controles"]');
-      assert.equal(header(), "Fone da sala");
+      await click('[aria-label="Iluminação"]');
+      assert.equal(header(), "Teclado da mesa");
       await click('[aria-label="Voltar à Home"]');
       assert.equal(
         card().querySelector(".device-card-name").textContent,
-        "Fone da sala",
+        "Teclado da mesa",
       );
     },
     (command, args) => responses[command]?.(args) ?? null,

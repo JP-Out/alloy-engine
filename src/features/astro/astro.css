@@ -42,12 +42,6 @@
   overflow-wrap: anywhere;
 }
 
-.astro-eyebrow {
-  color: var(--astro-value);
-  font-size: 13px;
-  line-height: 18px;
-}
-
 .astro-heading-status {
   flex-wrap: wrap;
   gap: 12px;
