@@ -892,7 +892,7 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
 ### REF-040 — Padronizar os controles deslizantes de nível em escala percentual normalizada
 
 - **Data:** 13/12/2026
-- **Status:** Pendente
+- **Status:** Protótipo no Figma — aguardando aprovação visual (17/12/2026). [Quadro REF-040](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=689-8906). Mesmo `SliderControl` com trilho por níveis: 0% é o menor nível do contexto e 100% o maior, nos domínios 1–5, 1–25 e de dois pontos; marcas nos níveis legais; brilho e velocidade da Iluminação em porcentagem. Decisões pendentes: só porcentagem (proposto) ou também o nível nativo; leitor de tela com o nível ("50%, nível 3 de 5").
 - **Área:** Componentes compartilhados / Controle deslizante (SliderControl) / Brilho e velocidade do teclado; demais controles de nível de periféricos
 - **Categoria:** Prototipação e Design System (com mudança de lógica de apresentação e de mapeamento)
 - **Comportamento atual:** Os controles deslizantes de brilho e de velocidade do teclado funcionam em pontos nativos do dispositivo, hoje de 1 a 5 (e, em alguns casos, de 0 a 5), com posições discretas definidas pelo domínio do teclado. Leitura inicial do código e da especificação: o controle recebe o máximo e a lista de níveis permitidos do teclado e ajusta o gesto ao nível legal mais próximo; a especificação (DEVICE_UI_SPEC.md) define a variante Stepped, com posições legais explícitas e marcas conforme o domínio, e valores exibidos na unidade do domínio.
