@@ -1,0 +1,130 @@
+// REF-024: na Home, a foto de um periférico desconectado aparece esmaecida
+// (opacidade do Device Card State=Disconnected do Figma), na grade e na lista.
+// O efeito some ao reconectar, sem remontar a tela, e não alcança conectados,
+// conexão desconhecida, o nome, o estado textual nem o nome acessível.
+// Roda em processo próprio (veja o script `test`): registra globais de DOM.
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { after, before, test } from "node:test";
+import {
+  act,
+  clearMocks,
+  createAppServer,
+  createElement,
+  createRoot,
+  document,
+  inventory,
+  mockIPC,
+  settings,
+  settle,
+  vata,
+  window,
+} from "./support.mjs";
+
+const astro = {
+  ...vata,
+  id: "astro-1",
+  model: "astro_a50_gen4_pc_xbox",
+  displayName: "ASTRO A50",
+  connection: "disconnected",
+  headset: "disconnected",
+  transport: "wireless",
+};
+const lost = { ...vata, id: "vata-2", connection: "unknown" };
+const offline = { ...inventory, devices: [astro, vata, lost] };
+const online = {
+  ...offline,
+  revision: 2,
+  devices: [
+    { ...astro, connection: "connected", headset: "connected" },
+    vata,
+    lost,
+  ],
+};
+
+let current = offline;
+const responses = {
+  get_settings: () => settings,
+  list_inventory: () => current,
+  refresh_inventory: () => current,
+  watch_inventory: () => current,
+  get_home_view_preference: () => ({ view: "grid", revision: 0 }),
+  set_home_view_preference: ({ request }) => ({
+    view: request.view,
+    revision: 1,
+  }),
+  save_session_route: () => [],
+};
+
+let server;
+let App;
+let selector;
+
+before(async () => {
+  const css = await readFile(
+    new URL("../../src/features/home/home.css", import.meta.url),
+    "utf8",
+  );
+  // A regra precedida do comentário que cita a REF-024.
+  const rule = css.match(
+    /\/\*(?:(?!\*\/)[\s\S])*?REF-024(?:(?!\*\/)[\s\S])*\*\/\s*([^{]+)\{\s*opacity: 0\.38;\s*\}/,
+  );
+  assert.ok(rule, "a regra da imagem desconectada existe em home.css");
+  selector = rule[1].replace(/\s+/g, " ").trim();
+  server = await createAppServer();
+  ({ App } = await server.ssrLoadModule("/src/app.tsx"));
+});
+
+after(async () => {
+  clearMocks();
+  await server?.close();
+  window.close();
+});
+
+const byLabel = (label) => document.querySelector(`[aria-label="${label}"]`);
+const card = (id) => document.querySelector(`[data-device-id="${id}"]`);
+/** Cartões cuja foto a regra da REF-024 esmaece. */
+const faded = () =>
+  [...document.querySelectorAll(selector)].map(
+    (image) => image.closest("[data-device-id]").dataset.deviceId,
+  );
+/** Nome acessível e descrição do cartão, lidos pelos atributos ARIA. */
+const described = (id) =>
+  ["aria-labelledby", "aria-describedby"].map(
+    (attribute) =>
+      document.getElementById(card(id).getAttribute(attribute))?.textContent,
+  );
+
+test("foto esmaecida só no desconectado, na grade e na lista, até reconectar", async () => {
+  current = offline;
+  mockIPC((command, args) => responses[command]?.(args) ?? null);
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  await act(async () => root.render(createElement(App)));
+  await settle();
+  try {
+    for (const view of ["Mostrar grade", "Mostrar lista"]) {
+      await act(async () => byLabel(view).click());
+      await settle();
+      assert.equal(byLabel(view).getAttribute("aria-pressed"), "true", view);
+      assert.deepEqual(faded(), [astro.id], view);
+      // O efeito fica só na imagem: o cartão continua acionável e o texto
+      // de estado e o nome acessível não mudam.
+      assert.deepEqual(described(astro.id), ["ASTRO A50", "Desconectado"]);
+      assert.equal(card(astro.id).tagName, "BUTTON");
+    }
+
+    const before = card(astro.id);
+    current = online;
+    await act(async () => byLabel("Buscar dispositivos").click());
+    await settle();
+    assert.equal(card(astro.id), before, "o cartão não é recriado");
+    assert.deepEqual(faded(), [], "a foto volta ao normal ao reconectar");
+    assert.equal(described(astro.id)[1], "Sem fio");
+  } finally {
+    await act(async () => root.unmount());
+    container.remove();
+    clearMocks();
+  }
+});

@@ -116,7 +116,12 @@ export function DeviceCard({ device, onOpen, reorder }: DeviceCardProps) {
           <DeviceStatus device={device} />
         </span>
       </span>
-      <span className="device-card-media">
+      <span
+        className="device-card-media"
+        data-disconnected={
+          device.connection === "disconnected" ? "" : undefined
+        }
+      >
         {visual ? (
           <img src={visual.source} alt="" draggable={false} decoding="async" />
         ) : (

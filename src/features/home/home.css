@@ -154,6 +154,13 @@
   block-size: 100%;
 }
 
+/* REF-024: periférico desconectado com a foto esmaecida, como no Device Card
+   do Figma (State=Disconnected, opacidade 38% na imagem). Vale para qualquer
+   imagem, inclusive as transparentes, sem arquivo alternativo. */
+.device-card-media[data-disconnected] img {
+  opacity: 0.38;
+}
+
 .home-inventory[data-view="grid"] .device-card-media {
   flex: 1;
 }
