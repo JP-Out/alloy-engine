@@ -800,7 +800,7 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
 ### REF-015 — Redesenhar o controle de ativação da medição do microfone
 
 - **Data:** 12/12/2026
-- **Status:** Pendente
+- **Status:** Protótipo no Figma — aguardando aprovação visual (17/12/2026). [Quadro REF-015](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=687-7275). O botão Ativar medição vira o interruptor "Nível de entrada" no próprio medidor (estados Desligado, Ligado e Indisponível), com "Microfone em uso pelo medidor" quando ligado. Decisão pendente: interruptor (proposto) ou botão de ícone alternável.
 - **Área:** ASTRO A50 / Microfone / Nível de entrada
 - **Categoria:** Prototipação e Design System
 - **Comportamento atual:** O botão `Ativar medição` do nível de entrada do microfone é visualmente discreto, tornando difícil perceber que a medição pode ser ativada por esse controle.
