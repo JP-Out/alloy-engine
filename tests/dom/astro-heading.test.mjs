@@ -24,7 +24,7 @@ const astro = {
   ...vata,
   id: "astro-1",
   model: "astro_a50_gen4_pc_xbox",
-  displayName: "ASTRO A50",
+  displayName: "ASTRO A50 Wireless Gen 4 PC/Xbox",
   headset: "connected",
   transport: "wireless",
 };
@@ -92,12 +92,19 @@ test("o cabeçalho de Controles não mostra a variante do hardware", async () =>
 });
 
 test("o bloco abaixo da imagem nas Configurações não tem texto fixo de modelo", async () => {
-  const identity = await render(
-    true,
-    (container) => container.querySelector(".astro-device")?.textContent,
-  );
-  assert.ok(identity !== undefined, "o bloco existe");
-  assert.doesNotMatch(identity, /ASTRO Gaming|Gen 4|PC\/Xbox|A00085|A00087/);
+  const identity = await render(true, (container) => {
+    const block = container.querySelector(".astro-device");
+    if (!block) return undefined;
+    const name = block.querySelector(".device-local-name span")?.textContent;
+    // O nome pode conter termos de modelo e variante (o nome padrão contém);
+    // o texto fixo é o que sobra fora do componente de nome.
+    const rest = block.cloneNode(true);
+    rest.querySelector(".device-local-name")?.remove();
+    return { name, rest: rest.textContent };
+  });
+  assert.ok(identity, "o bloco existe");
+  assert.equal(identity.name, astro.displayName);
+  assert.equal(identity.rest, "");
 });
 
 test("sem as linhas de texto, o bloco não reserva espaço abaixo do nome", async () => {
