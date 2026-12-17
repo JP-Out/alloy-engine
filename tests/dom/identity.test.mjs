@@ -1,8 +1,8 @@
 // REF-020: sem identidade persistente (toda unidade real hoje, pois A50 e VATA
 // não informam um identificador único), o nome e as preferências individuais
-// não são editáveis. As Configurações mostram o nome sem o lápis, os valores
-// herdados como informação e o motivo; com identidade, os controles seguem
-// editáveis.
+// não são editáveis. As Configurações mostram o nome sem o lápis e o motivo; as
+// preferências continuam como seletores, desabilitados enquanto bloqueados.
+// Layout e formato só se liberam em "Personalizar".
 // Roda em processo próprio (veja o script `test`): registra globais de DOM.
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
@@ -97,20 +97,6 @@ const vataSettings = (persistentIdentity) =>
     onKeyboard: async () => true,
   });
 
-/** Rótulo → valor das linhas somente leitura de um card. */
-function rows(container, title) {
-  const card = [...container.querySelectorAll("section.astro-card")].find(
-    (element) => element.querySelector("h2")?.textContent === title,
-  );
-  assert.ok(card, `card ${title}`);
-  return Object.fromEntries(
-    [...card.querySelectorAll("dl .astro-row")].map((row) => [
-      row.querySelector("dt").textContent,
-      row.querySelector("dd").textContent,
-    ]),
-  );
-}
-
 /** Lápis do nome: `null` sem ele; senão, se está habilitado (dados simples). */
 function pencil(container) {
   const element = container.querySelector('[aria-label="Editar nome"]');
@@ -124,23 +110,33 @@ const selects = (container) =>
     disabled: element.disabled,
   }));
 
-test("A50 sem identidade: nome sem lápis, motivo e política de bateria herdada", async () => {
+const removed = [
+  "Layout e formato seguem o padrão global.",
+  "Define só o desenho da prévia.",
+];
+
+const keyboard = (representation, locked) => [
+  { label: "Representação do teclado", disabled: representation },
+  { label: "Layout", disabled: locked },
+  { label: "Formato", disabled: locked },
+];
+
+const battery = (state) =>
+  state.selects.filter(({ label }) => label === "Notificações de bateria");
+
+test("A50 sem identidade: nome sem lápis, motivo e política de bateria bloqueada", async () => {
   const state = await render(astroSettings(false), (container) => ({
     pencil: pencil(container),
     name: container.querySelector(".device-local-name")?.textContent,
     text: container.textContent,
     selects: selects(container),
-    battery: rows(container, "Bateria")["Notificações de bateria"],
   }));
   assert.equal(state.pencil, null, "nenhum lápis desabilitado");
   assert.equal(state.name, "ASTRO A50");
   assert.ok(state.text.includes(reason), "o motivo aparece junto ao nome");
-  assert.deepEqual(
-    state.selects.filter(({ label }) => label === "Notificações de bateria"),
-    [],
-    "a política herdada não aparece como seletor travado",
-  );
-  assert.equal(state.battery, "Usar padrão global");
+  assert.deepEqual(battery(state), [
+    { label: "Notificações de bateria", disabled: true },
+  ]);
 });
 
 test("A50 com identidade: lápis e política de bateria editáveis", async () => {
@@ -151,19 +147,17 @@ test("A50 com identidade: lápis e política de bateria editáveis", async () =>
   }));
   assert.deepEqual(state.pencil, { disabled: false }, "lápis habilitado");
   assert.ok(!state.text.includes(reason));
-  assert.deepEqual(
-    state.selects.filter(({ label }) => label === "Notificações de bateria"),
-    [{ label: "Notificações de bateria", disabled: false }],
-  );
+  assert.deepEqual(battery(state), [
+    { label: "Notificações de bateria", disabled: false },
+  ]);
 });
 
-test("VATA sem identidade: nome sem lápis e representação herdada como informação", async () => {
+test("VATA sem identidade: nome sem lápis e preferências como seletores bloqueados", async () => {
   const state = await render(vataSettings(false), (container) => ({
     pencil: pencil(container),
     name: container.querySelector(".device-local-name")?.textContent,
     text: container.textContent,
     selects: selects(container),
-    preferences: rows(container, "Preferências"),
   }));
   assert.equal(state.pencil, null, "nenhum lápis desabilitado");
   assert.equal(state.name, "Redragon VATA PRO");
@@ -172,34 +166,23 @@ test("VATA sem identidade: nome sem lápis e representação herdada como inform
     1,
     "o motivo aparece uma única vez",
   );
-  assert.deepEqual(state.selects, [], "nenhum seletor travado");
-  assert.deepEqual(state.preferences, {
-    "Representação do teclado": "Usar padrão global",
-    Layout: "ABNT2",
-    Formato: "Full Size",
-  });
+  assert.deepEqual(state.selects, keyboard(true, true));
+  for (const text of removed) assert.ok(!state.text.includes(text), text);
 });
 
-test("VATA com identidade no padrão global: representação editável, layout e formato herdados", async () => {
+test("VATA com identidade no padrão global: só a representação fica liberada", async () => {
   const state = await render(vataSettings(true), (container) => ({
     pencil: pencil(container),
     text: container.textContent,
     selects: selects(container),
-    preferences: rows(container, "Preferências"),
   }));
   assert.deepEqual(state.pencil, { disabled: false }, "lápis habilitado");
   assert.ok(!state.text.includes(reason));
-  assert.deepEqual(state.selects, [
-    { label: "Representação do teclado", disabled: false },
-  ]);
-  assert.deepEqual(state.preferences, {
-    Layout: "ABNT2",
-    Formato: "Full Size",
-  });
-  assert.ok(state.text.includes("Layout e formato seguem o padrão global."));
+  assert.deepEqual(state.selects, keyboard(false, true));
+  for (const text of removed) assert.ok(!state.text.includes(text), text);
 });
 
-test("VATA com identidade personalizada: layout e formato voltam a ser seletores", async () => {
+test("VATA com identidade personalizada: layout e formato liberados", async () => {
   const element = createElement(VataSettings, {
     ...common,
     device: { ...vata, persistentIdentity: true },
@@ -213,18 +196,8 @@ test("VATA com identidade personalizada: layout e formato voltam a ser seletores
     },
     onKeyboard: async () => true,
   });
-  const state = await render(element, (container) => ({
-    text: container.textContent,
-    selects: selects(container),
-    preferences: rows(container, "Preferências"),
-  }));
-  assert.deepEqual(state.selects, [
-    { label: "Representação do teclado", disabled: false },
-    { label: "Layout", disabled: false },
-    { label: "Formato", disabled: false },
-  ]);
-  assert.deepEqual(state.preferences, {});
-  assert.ok(!state.text.includes("Layout e formato seguem o padrão global."));
+  const selected = await render(element, (container) => selects(container));
+  assert.deepEqual(selected, keyboard(false, false));
 });
 
 test("o motivo é traduzido em inglês", async () => {

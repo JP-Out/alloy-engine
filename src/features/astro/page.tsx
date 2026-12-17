@@ -600,24 +600,6 @@ function BatteryPolicy({
   const t = useText();
   const choiceId = useId();
   const limitId = useId();
-  const suspension = suspended && (
-    <p className="astro-capability">
-      {t("O envio está suspenso pela preferência global.")}
-    </p>
-  );
-  // Sem identidade persistente não há exceção individual: a política herdada
-  // aparece como informação, não como um seletor que não pode ser usado.
-  if (!allowed)
-    return (
-      <>
-        <DeviceInformation>
-          <Field title="Notificações de bateria">
-            {t(batteryPolicies[preference.mode])}
-          </Field>
-        </DeviceInformation>
-        {suspension}
-      </>
-    );
   return (
     <>
       <div className="astro-row">
@@ -629,6 +611,7 @@ function BatteryPolicy({
           labelId={`${choiceId}-label`}
           value={preference.mode}
           options={batteryPolicies}
+          disabled={!allowed}
           busy={busy}
           onChange={(mode) => {
             if (mode === "custom") void onBattery({ mode, threshold });
@@ -646,7 +629,7 @@ function BatteryPolicy({
             id={limitId}
             labelledBy={`${limitId}-label`}
             align="end"
-            disabled={busy}
+            disabled={!allowed || busy}
             value={String(preference.threshold)}
             options={limits.map((limit) => ({
               value: String(limit),
@@ -659,7 +642,11 @@ function BatteryPolicy({
           />
         </div>
       )}
-      {suspension}
+      {suspended && (
+        <p className="astro-capability">
+          {t("O envio está suspenso pela preferência global.")}
+        </p>
+      )}
     </>
   );
 }

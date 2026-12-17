@@ -347,8 +347,6 @@ const english = {
   "Identificação inconclusiva": "Unconfirmed identity",
   "Sem permissão de acesso": "Access permission missing",
   "Base USB conectada": "USB base connected",
-  "Layout e formato seguem o padrão global.":
-    "Layout and format follow the global default.",
   "Nome e preferências individuais indisponíveis: a unidade não informa um identificador único.":
     "Name and individual preferences unavailable: the unit reports no unique identifier.",
   "Carregando dispositivos…": "Loading devices…",
@@ -544,8 +542,6 @@ const english = {
   "Revisão USB": "USB revision",
   Formato: "Format",
   Layout: "Layout",
-  "Define só o desenho da prévia. Não altera o teclado, o layout do sistema nem as configurações do firmware.":
-    "Only sets how the preview is drawn. It does not change the keyboard, the system layout or the firmware settings.",
   "O teclado não respondeu à leitura.":
     "The keyboard did not answer the reading.",
   "O teclado foi desconectado durante a leitura.":
