@@ -163,11 +163,14 @@
   max-inline-size: min(55%, 300px);
 }
 
-/* Campos de texto dos diálogos (nome do dispositivo, renomear slot). */
+/* Campos de texto dos diálogos (nome do dispositivo, renomear slot, nome do
+   preset). Ocupam a largura da coluna e um texto longo rola dentro do campo:
+   com a largura pelo conteúdo, o campo crescia com o texto, alargava a janela
+   e escondia os botões. */
 .settings-association-select {
   appearance: auto;
-  field-sizing: content;
-  max-inline-size: 100%;
+  inline-size: 100%;
+  min-inline-size: 0;
   block-size: 40px;
   border: 1px solid var(--alloy-card-outline-hover);
   border-radius: 8px;

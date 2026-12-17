@@ -4,6 +4,7 @@
 // não mudam. Roda em processo próprio (veja o script `test`): registra globais
 // de DOM.
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { after, before, test } from "node:test";
 import {
   act,
@@ -190,4 +191,20 @@ test("a sugestão segue o idioma da interface", async () => {
   } finally {
     await unmount();
   }
+});
+
+// Trabalho extra registrado na REF-031: um nome longo rola dentro do campo,
+// sem alargar a janela (o campo media o texto com `field-sizing: content`).
+test("o campo de nome ocupa a coluna e não cresce com o texto", async () => {
+  const css = (
+    await readFile(
+      new URL("../../src/features/settings/settings.css", import.meta.url),
+      "utf8",
+    )
+  ).replace(/\/\*[\s\S]*?\*\//g, "");
+  const rule = css.match(/\.settings-association-select\s*\{([^}]*)\}/)?.[1];
+  assert.ok(rule, "a regra do campo existe");
+  assert.doesNotMatch(rule, /field-sizing: content/);
+  assert.match(rule, /inline-size: 100%;/);
+  assert.match(rule, /min-inline-size: 0;/);
 });
