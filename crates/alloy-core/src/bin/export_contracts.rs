@@ -103,6 +103,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         BatteryPreference::decl(&config),
         KeyboardPreference::decl(&config),
         SessionRoute::decl(&config),
+        PreferenceScope::decl(&config),
         LocalDevicePreference::decl(&config),
         SettingsSnapshot::decl(&config),
         SettingsUpdate::decl(&config),

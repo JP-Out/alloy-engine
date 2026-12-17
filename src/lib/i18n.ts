@@ -271,8 +271,8 @@ const english = {
   "Preferências restauradas.": "Preferences restored.",
   "O arquivo contém as preferências globais.":
     "The file contains global preferences.",
-  "Isso restaura as preferências globais. Histórico, registros e preferências individuais de demonstração são preservados.":
-    "This restores global preferences. History, logs, and individual demo preferences are preserved.",
+  "Isso restaura as preferências globais e remove nomes e preferências salvos por modelo. Histórico, registros e preferências individuais de demonstração são preservados.":
+    "This restores global preferences and removes names and preferences saved per model. History, logs, and individual demo preferences are preserved.",
   "O arquivo de configurações inclui os nomes personalizados fornecidos por você.":
     "The settings file includes custom names you entered.",
   "Isso restaura as preferências globais e remove nomes personalizados, exceções locais e a ordem personalizada. Histórico e registros são preservados.":
@@ -347,8 +347,8 @@ const english = {
   "Identificação inconclusiva": "Unconfirmed identity",
   "Sem permissão de acesso": "Access permission missing",
   "Base USB conectada": "USB base connected",
-  "As preferências individuais exigem uma identidade verificável.":
-    "A verifiable identity is required for device preferences.",
+  "Nome e preferências indisponíveis: a unidade não foi reconhecida.":
+    "Name and preferences unavailable: the unit was not recognized.",
   "Carregando dispositivos…": "Loading devices…",
   "Dispositivos desconectados estão ocultos.":
     "Disconnected devices are hidden.",
@@ -397,8 +397,6 @@ const english = {
     "Permission to access the device is missing.",
   "A identidade da conexão ainda não foi confirmada.":
     "The connection identity is not confirmed.",
-  "A unidade não possui identidade persistente verificável.":
-    "This unit has no verified persistent identity.",
   "A operação ainda aguarda validação.":
     "This operation is awaiting validation.",
   "Firmware não validado para esta operação.":
@@ -544,8 +542,6 @@ const english = {
   "Revisão USB": "USB revision",
   Formato: "Format",
   Layout: "Layout",
-  "Define só o desenho da prévia. Não altera o teclado, o layout do sistema nem as configurações do firmware.":
-    "Only sets how the preview is drawn. It does not change the keyboard, the system layout or the firmware settings.",
   "O teclado não respondeu à leitura.":
     "The keyboard did not answer the reading.",
   "O teclado foi desconectado durante a leitura.":

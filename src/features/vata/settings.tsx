@@ -1,4 +1,3 @@
-import { Pencil } from "lucide-react";
 import { useId, type RefObject } from "react";
 import type {
   DeviceSnapshot,
@@ -13,8 +12,9 @@ import { AstroCard } from "../astro/controls";
 import { DeviceInformation } from "../astro/page";
 import { deviceVisuals } from "../home/device-card";
 import { Choice } from "../settings/controls";
-import { DeviceName } from "../settings/device-name";
+import { DeviceName, IdentityRequired } from "../settings/device-name";
 import { choices } from "../settings/options";
+import { personalizable } from "../settings/preferences";
 import { useVataState } from "./client";
 import {
   detectedKeyboard,
@@ -91,7 +91,7 @@ export function VataSettings({
     ),
   ) as Record<string, Text>;
   const custom = preference.mode === "custom";
-  const allowed = device.persistentIdentity;
+  const allowed = personalizable(device, preferences);
 
   function choose(mode: string) {
     if (mode === "global") void onKeyboard({ mode: "global" });
@@ -120,32 +120,15 @@ export function VataSettings({
           height={166}
           alt=""
         />
-        {allowed ? (
-          <DeviceName
-            original={originalName}
-            custom={preferences?.customName}
-            busy={preferencesBusy}
-            error={preferencesError}
-            onSave={onRename}
-          />
-        ) : (
-          <div className="device-local-name">
-            <span>{device.displayName}</span>
-            <button
-              type="button"
-              className="size-9 alloy-button"
-              disabled
-              aria-label={t("Editar nome")}
-            >
-              <Pencil size={18} aria-hidden />
-            </button>
-          </div>
-        )}
-        {!allowed && (
-          <p className="astro-capability">
-            {t("A unidade não possui identidade persistente verificável.")}
-          </p>
-        )}
+        <DeviceName
+          editable={allowed}
+          original={originalName}
+          custom={preferences?.customName}
+          busy={preferencesBusy}
+          error={preferencesError}
+          onSave={onRename}
+        />
+        {!allowed && <IdentityRequired className="astro-capability" />}
       </header>
       <div className="astro-grid vata-settings-grid">
         <AstroCard title="Identificação">
@@ -157,6 +140,9 @@ export function VataSettings({
           <p className="astro-capability">{t(identitySummary(identity))}</p>
         </AstroCard>
         <AstroCard title="Preferências">
+          {/* Sempre seletores: bloqueados mostram o valor efetivo. A
+              representação exige identidade persistente; layout e formato
+              só se liberam em "Personalizar". */}
           <div className="astro-row">
             <label htmlFor={modeId} id={`${modeId}-label`}>
               {t("Representação do teclado")}
@@ -212,23 +198,10 @@ export function VataSettings({
               )}
             </p>
           )}
-          <p className="astro-capability">
-            {t(
-              "Define só o desenho da prévia. Não altera o teclado, o layout do sistema nem as configurações do firmware.",
-            )}
-          </p>
-          {!allowed ? (
-            <p className="astro-capability">
-              {t(
-                "As preferências individuais exigem uma identidade verificável.",
-              )}
+          {allowed && preferencesError && (
+            <p role="alert" className="astro-capability">
+              {t(preferencesError)}
             </p>
-          ) : (
-            preferencesError && (
-              <p role="alert" className="astro-capability">
-                {t(preferencesError)}
-              </p>
-            )
           )}
         </AstroCard>
       </div>

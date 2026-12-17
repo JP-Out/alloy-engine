@@ -1,11 +1,11 @@
 use std::collections::HashSet;
 
 use alloy_core::{
-    CommandError, DeviceId, ErrorCode,
+    CommandError, DeviceId, DeviceModel, ErrorCode,
     settings::{
-        DiagnosticEntry, GlobalSettings, ImportAssociation, LocalDevicePreference,
-        PortableException, SessionRoute, SettingsSnapshot, SettingsUpdate, preview_import,
-        validated_name,
+        DiagnosticEntry, GlobalSettings, ImportAssociation, LocalDevicePreference, ModelPreference,
+        PortableException, PreferenceOwner, PreferenceScope, SessionRoute, SettingsSnapshot,
+        SettingsUpdate, preview_import, validated_name,
     },
 };
 use rusqlite::{Connection, Transaction, TransactionBehavior, params};
@@ -85,6 +85,103 @@ fn prepare_device(connection: &Connection, id: &DeviceId) -> Result<(), CommandE
     Ok(())
 }
 
+/// Colunas das preferências de apresentação; nomes fixos, nunca do usuário.
+#[derive(Clone, Copy)]
+enum Column {
+    Name,
+    Battery,
+    Keyboard,
+}
+
+impl Column {
+    fn sql(self) -> &'static str {
+        match self {
+            Self::Name => "custom_display_name",
+            Self::Battery => "battery_json",
+            Self::Keyboard => "keyboard_json",
+        }
+    }
+}
+
+/// Chave do modelo na tabela: o mesmo identificador do catálogo usado no IPC.
+fn model_key(model: DeviceModel) -> Result<String, CommandError> {
+    match serde_json::to_value(model) {
+        Ok(Value::String(key)) if model != DeviceModel::Unknown => Ok(key),
+        _ => Err(ErrorCode::InvalidValue.into()),
+    }
+}
+
+/// Grava uma preferência no dono resolvido: unidade com identidade
+/// persistente (`device_preferences`) ou modelo (`model_preferences`).
+fn write_preference(
+    transaction: &Transaction<'_>,
+    owner: &PreferenceOwner,
+    column: Column,
+    value: Option<String>,
+) -> Result<(), CommandError> {
+    match owner {
+        PreferenceOwner::Unit(id) => {
+            prepare_device(transaction, id)?;
+            transaction.execute(
+                &format!(
+                    "UPDATE device_preferences SET {} = ?1 WHERE id = ?2",
+                    column.sql()
+                ),
+                (value, id.as_str()),
+            )
+        }
+        PreferenceOwner::Model(model) => {
+            let key = model_key(*model)?;
+            transaction
+                .execute(
+                    "INSERT OR IGNORE INTO model_preferences(model) VALUES (?1)",
+                    [&key],
+                )
+                .map_err(storage_error)?;
+            transaction.execute(
+                &format!(
+                    "UPDATE model_preferences SET {} = ?1 WHERE model = ?2",
+                    column.sql()
+                ),
+                (value, key),
+            )
+        }
+    }
+    .map_err(storage_error)?;
+    Ok(())
+}
+
+/// Preferências por modelo. Uma chave fora do catálogo atual é ignorada, sem
+/// invalidar as demais preferências.
+fn get_models(connection: &Connection) -> Result<Vec<ModelPreference>, CommandError> {
+    let mut statement = connection
+        .prepare(
+            "SELECT model, custom_display_name, battery_json, keyboard_json
+        FROM model_preferences ORDER BY model",
+        )
+        .map_err(storage_error)?;
+    let mut rows = statement.query([]).map_err(storage_error)?;
+    let mut models = Vec::new();
+    while let Some(row) = rows.next().map_err(storage_error)? {
+        let key: String = row.get(0).map_err(storage_error)?;
+        let Ok(model) = serde_json::from_value::<DeviceModel>(Value::String(key)) else {
+            continue;
+        };
+        if model == DeviceModel::Unknown {
+            continue;
+        }
+        let battery: String = row.get(2).map_err(storage_error)?;
+        let keyboard: String = row.get(3).map_err(storage_error)?;
+        models.push(ModelPreference {
+            model,
+            custom_name: row.get(1).map_err(storage_error)?,
+            battery: from_json(&battery)?,
+            keyboard: from_json(&keyboard)?,
+        });
+    }
+    Ok(models)
+}
+
 fn get_devices(connection: &Connection) -> Result<Vec<LocalDevicePreference>, CommandError> {
     let mut statement = connection
         .prepare(
@@ -101,6 +198,7 @@ fn get_devices(connection: &Connection) -> Result<Vec<LocalDevicePreference>, Co
         let keyboard: Option<String> = row.get(3).map_err(storage_error)?;
         devices.push(LocalDevicePreference {
             id: id_from_database(&id)?,
+            scope: PreferenceScope::Unit,
             custom_name: row.get(1).map_err(storage_error)?,
             battery: battery
                 .as_deref()
@@ -146,6 +244,7 @@ fn snapshot(connection: &Connection) -> Result<SettingsSnapshot, CommandError> {
         session_route,
         custom_order,
         devices: get_devices(connection)?,
+        models: get_models(connection)?,
     })
 }
 
@@ -208,7 +307,7 @@ impl PreferenceStore {
 
     pub fn rename_device(
         &mut self,
-        id: &DeviceId,
+        owner: impl Into<PreferenceOwner>,
         name: Option<&str>,
         revision: u32,
     ) -> Result<SettingsSnapshot, CommandError> {
@@ -218,13 +317,7 @@ impl PreferenceStore {
             .transaction_with_behavior(TransactionBehavior::Immediate)
             .map_err(storage_error)?;
         let global = check_revision(&transaction, revision)?;
-        prepare_device(&transaction, id)?;
-        transaction
-            .execute(
-                "UPDATE device_preferences SET custom_display_name = ?1 WHERE id = ?2",
-                (name, id.as_str()),
-            )
-            .map_err(storage_error)?;
+        write_preference(&transaction, &owner.into(), Column::Name, name)?;
         write_global(&transaction, &global, revision)?;
         let result = snapshot(&transaction)?;
         transaction.commit().map_err(storage_error)?;
@@ -233,7 +326,7 @@ impl PreferenceStore {
 
     pub fn set_device_battery(
         &mut self,
-        id: &DeviceId,
+        owner: impl Into<PreferenceOwner>,
         battery: alloy_core::settings::BatteryPreference,
         revision: u32,
     ) -> Result<SettingsSnapshot, CommandError> {
@@ -245,13 +338,12 @@ impl PreferenceStore {
             .transaction_with_behavior(TransactionBehavior::Immediate)
             .map_err(storage_error)?;
         let global = check_revision(&transaction, revision)?;
-        prepare_device(&transaction, id)?;
-        transaction
-            .execute(
-                "UPDATE device_preferences SET battery_json = ?1 WHERE id = ?2",
-                (json!(battery).to_string(), id.as_str()),
-            )
-            .map_err(storage_error)?;
+        write_preference(
+            &transaction,
+            &owner.into(),
+            Column::Battery,
+            Some(json!(battery).to_string()),
+        )?;
         write_global(&transaction, &global, revision)?;
         let result = snapshot(&transaction)?;
         transaction.commit().map_err(storage_error)?;
@@ -260,7 +352,7 @@ impl PreferenceStore {
 
     pub fn set_device_keyboard(
         &mut self,
-        id: &DeviceId,
+        owner: impl Into<PreferenceOwner>,
         keyboard: alloy_core::settings::KeyboardPreference,
         revision: u32,
     ) -> Result<SettingsSnapshot, CommandError> {
@@ -269,13 +361,12 @@ impl PreferenceStore {
             .transaction_with_behavior(TransactionBehavior::Immediate)
             .map_err(storage_error)?;
         let global = check_revision(&transaction, revision)?;
-        prepare_device(&transaction, id)?;
-        transaction
-            .execute(
-                "UPDATE device_preferences SET keyboard_json = ?1 WHERE id = ?2",
-                (json!(keyboard).to_string(), id.as_str()),
-            )
-            .map_err(storage_error)?;
+        write_preference(
+            &transaction,
+            &owner.into(),
+            Column::Keyboard,
+            Some(json!(keyboard).to_string()),
+        )?;
         write_global(&transaction, &global, revision)?;
         let result = snapshot(&transaction)?;
         transaction.commit().map_err(storage_error)?;
@@ -424,10 +515,13 @@ impl PreferenceStore {
         Ok(result)
     }
 
+    /// `identities` lista as unidades cujas exceções saem; `models` remove
+    /// também as preferências por modelo (só a restauração do modo real).
     pub fn reset_settings(
         &mut self,
         revision: u32,
         identities: &[&str],
+        models: bool,
     ) -> Result<SettingsSnapshot, CommandError> {
         let transaction = self
             .0
@@ -440,6 +534,11 @@ impl PreferenceStore {
                 .map_err(storage_error)?;
             transaction
                 .execute("DELETE FROM home_custom_order WHERE id = ?1", [id])
+                .map_err(storage_error)?;
+        }
+        if models {
+            transaction
+                .execute("DELETE FROM model_preferences", [])
                 .map_err(storage_error)?;
         }
         write_global(&transaction, &GlobalSettings::default(), revision)?;
@@ -749,7 +848,7 @@ mod tests {
         );
 
         let restored = store
-            .reset_settings(3, crate::simulation::IDENTITIES)
+            .reset_settings(3, crate::simulation::IDENTITIES, false)
             .unwrap();
         assert_eq!(restored.settings, GlobalSettings::default());
         assert_eq!(restored.devices[0].id, a);
@@ -791,7 +890,7 @@ mod tests {
         let settings = store.rename_device(&id, Some("Demo"), 0).unwrap();
         let real = store.export_settings(|_| false).unwrap();
         assert_eq!(real["exceptions"], json!([]));
-        store.reset_settings(settings.revision, &[]).unwrap();
+        store.reset_settings(settings.revision, &[], true).unwrap();
         drop(store);
         let reopened = PreferenceStore::open(directory.path()).unwrap();
         assert_eq!(
@@ -799,6 +898,162 @@ mod tests {
                 .custom_name
                 .as_deref(),
             Some("Demo")
+        );
+    }
+
+    // REF-020: preferências por modelo para unidades sem identificador único.
+    fn model_owner(model: DeviceModel) -> PreferenceOwner {
+        PreferenceOwner::Model(model)
+    }
+
+    #[test]
+    fn model_preferences_are_independent_from_units_and_survive_reopening() {
+        use alloy_core::settings::{KeyboardFormat, KeyboardLayout};
+        let temp = tempfile::tempdir().unwrap();
+        let (astro, _) = fixtures();
+        let custom = KeyboardPreference::Custom {
+            layout: KeyboardLayout::Abnt2,
+            format: KeyboardFormat::FullSize,
+        };
+        {
+            let mut store = PreferenceStore::open(temp.path()).unwrap();
+            store.rename_device(&astro, Some("Demo"), 0).unwrap();
+            let named = store
+                .rename_device(
+                    model_owner(DeviceModel::AstroA50Gen4PcXbox),
+                    Some("  Fone do João "),
+                    1,
+                )
+                .unwrap();
+            assert_eq!(named.devices.len(), 1, "o modelo não cria identidade");
+            assert_eq!(named.devices[0].custom_name.as_deref(), Some("Demo"));
+            store
+                .set_device_battery(
+                    model_owner(DeviceModel::AstroA50Gen4PcXbox),
+                    BatteryPreference::Custom(25),
+                    2,
+                )
+                .unwrap();
+            store
+                .set_device_keyboard(model_owner(DeviceModel::RedragonVataProAbnt2), custom, 3)
+                .unwrap();
+            assert_eq!(
+                store
+                    .rename_device(model_owner(DeviceModel::Unknown), Some("X"), 4)
+                    .unwrap_err()
+                    .code,
+                ErrorCode::InvalidValue
+            );
+            assert_eq!(
+                store
+                    .rename_device(model_owner(DeviceModel::AstroA50Gen4PcXbox), Some("Y"), 3)
+                    .unwrap_err()
+                    .code,
+                ErrorCode::StaleRevision
+            );
+        }
+        let reopened = PreferenceStore::open(temp.path())
+            .unwrap()
+            .settings()
+            .unwrap();
+        assert_eq!(
+            reopened.models,
+            vec![
+                ModelPreference {
+                    model: DeviceModel::AstroA50Gen4PcXbox,
+                    custom_name: Some("Fone do João".into()),
+                    battery: BatteryPreference::Custom(25),
+                    keyboard: KeyboardPreference::Global,
+                },
+                ModelPreference {
+                    model: DeviceModel::RedragonVataProAbnt2,
+                    custom_name: None,
+                    battery: BatteryPreference::Global,
+                    keyboard: custom,
+                },
+            ]
+        );
+        assert_eq!(reopened.devices[0].custom_name.as_deref(), Some("Demo"));
+    }
+
+    #[test]
+    fn restoring_model_name_and_unknown_keys_keep_other_preferences() {
+        let temp = tempfile::tempdir().unwrap();
+        let mut store = PreferenceStore::open(temp.path()).unwrap();
+        let astro = model_owner(DeviceModel::AstroA50Gen4PcXbox);
+        store.rename_device(astro.clone(), Some("Fone"), 0).unwrap();
+        store
+            .set_device_battery(astro.clone(), BatteryPreference::Disabled, 1)
+            .unwrap();
+        let restored = store.rename_device(astro, None, 2).unwrap();
+        assert_eq!(restored.models[0].custom_name, None);
+        assert_eq!(restored.models[0].battery, BatteryPreference::Disabled);
+        store
+            .0
+            .execute(
+                "INSERT INTO model_preferences(model, custom_display_name) VALUES ('modelo_futuro', 'X')",
+                [],
+            )
+            .unwrap();
+        assert_eq!(store.settings().unwrap().models.len(), 1);
+    }
+
+    #[test]
+    fn each_mode_restores_only_its_own_preferences() {
+        let temp = tempfile::tempdir().unwrap();
+        let mut store = PreferenceStore::open(temp.path()).unwrap();
+        let (astro, _) = fixtures();
+        store.rename_device(&astro, Some("Demo"), 0).unwrap();
+        let named = store
+            .rename_device(
+                model_owner(DeviceModel::AstroA50Gen4PcXbox),
+                Some("Real"),
+                1,
+            )
+            .unwrap();
+        let simulated = store
+            .reset_settings(named.revision, crate::simulation::IDENTITIES, false)
+            .unwrap();
+        assert_eq!(simulated.devices[0].custom_name, None);
+        assert_eq!(simulated.models[0].custom_name.as_deref(), Some("Real"));
+        store
+            .rename_device(&astro, Some("Demo"), simulated.revision)
+            .unwrap();
+        let real = store
+            .reset_settings(simulated.revision + 1, &[], true)
+            .unwrap();
+        assert!(real.models.is_empty());
+        assert_eq!(real.devices[0].custom_name.as_deref(), Some("Demo"));
+    }
+
+    #[test]
+    fn migration_to_model_preferences_preserves_existing_unit_preferences() {
+        let temp = tempfile::tempdir().unwrap();
+        let (astro, _) = fixtures();
+        {
+            let mut store = PreferenceStore::open(temp.path()).unwrap();
+            store.rename_device(&astro, Some("Antes"), 0).unwrap();
+            store
+                .0
+                .execute_batch("DROP TABLE model_preferences; PRAGMA user_version = 4;")
+                .unwrap();
+        }
+        let mut store = PreferenceStore::open(temp.path()).unwrap();
+        let settings = store.settings().unwrap();
+        assert_eq!(settings.devices[0].custom_name.as_deref(), Some("Antes"));
+        assert!(settings.models.is_empty());
+        store
+            .rename_device(
+                model_owner(DeviceModel::AstroA50Gen4PcXbox),
+                Some("Depois"),
+                1,
+            )
+            .unwrap();
+        assert!(
+            std::fs::read_dir(temp.path().join("backups"))
+                .unwrap()
+                .any(|entry| entry.unwrap().file_name().to_string_lossy().contains("v4")),
+            "cópia de segurança antes da migração"
         );
     }
 }

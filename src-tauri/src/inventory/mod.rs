@@ -3,6 +3,7 @@ pub mod astro;
 mod audio_control;
 #[cfg(target_os = "linux")]
 use alloy_core::astro::audio::{BalanceSession, RouteReading, peak};
+use alloy_core::settings::PreferenceOwner;
 #[cfg(target_os = "linux")]
 use audio_control::{AudioControl, AudioGates};
 #[cfg(target_os = "linux")]
@@ -644,6 +645,31 @@ impl Inventory {
         }
         // The current physical catalog has no verified per-unit identifier.
         None
+    }
+
+    /// Dono das preferências de apresentação de um dispositivo (REF-020).
+    /// Unidade presente no inventário segue `PreferenceOwner::of`, que exige
+    /// reconhecimento válido; a unidade só vale com identidade verificada e o
+    /// modelo só no modo real. Identidade conhecida ausente do inventário
+    /// (desconectada) continua editável. Não cria identidade física.
+    pub fn preference_owner(&self, id: &DeviceId) -> Option<(DeviceModel, PreferenceOwner)> {
+        let present = {
+            let state = self.state.lock().unwrap();
+            state
+                .snapshot
+                .devices
+                .iter()
+                .find(|device| &device.id == id)
+                .cloned()
+        };
+        let Some(device) = present else {
+            return self.persistent_model(id).map(|model| (model, id.into()));
+        };
+        match PreferenceOwner::of(&device)? {
+            PreferenceOwner::Unit(_) => self.persistent_model(id).map(|model| (model, id.into())),
+            owner if self.source() != InventorySource::Simulation => Some((device.model, owner)),
+            PreferenceOwner::Model(_) => None,
+        }
     }
 
     pub fn source(&self) -> InventorySource {

@@ -5,7 +5,55 @@ import { useText, type Text } from "../../lib/i18n";
 import { SettingsDialog } from "./controls";
 import { nameForSave, type DeviceNameDraft } from "./name";
 
+/**
+ * Nome de exibição do dispositivo. `editable` vem de `personalizable`: a
+ * unidade tem identidade persistente ou o modelo reconhecido guarda as
+ * preferências. Sem isso, mostra só o nome original, sem o lápis, e a tela
+ * informa o motivo com `IdentityRequired`.
+ */
 export function DeviceName({
+  editable,
+  original,
+  custom,
+  busy,
+  error,
+  onSave,
+}: {
+  editable: boolean;
+  original: string;
+  custom: string | undefined | null;
+  busy: boolean;
+  error: Text | null;
+  onSave: (name: string | null) => Promise<boolean>;
+}) {
+  if (!editable)
+    return (
+      <div className="device-local-name">
+        <span className="font-semibold">{original}</span>
+      </div>
+    );
+  return (
+    <EditableName
+      original={original}
+      custom={custom}
+      busy={busy}
+      error={error}
+      onSave={onSave}
+    />
+  );
+}
+
+/** Motivo, junto ao nome, de o nome e as preferências não serem editáveis. */
+export function IdentityRequired({ className }: { className: string }) {
+  const t = useText();
+  return (
+    <p className={className}>
+      {t("Nome e preferências indisponíveis: a unidade não foi reconhecida.")}
+    </p>
+  );
+}
+
+function EditableName({
   original,
   custom,
   busy,

@@ -54,7 +54,11 @@ import {
   type ReloadState,
 } from "./features/navigation/reload";
 import { guardSilentKeys, quietFocus } from "./lib/quiet-focus";
-import { DeviceName } from "./features/settings/device-name";
+import { DeviceName, IdentityRequired } from "./features/settings/device-name";
+import {
+  effectiveDevices,
+  personalizable,
+} from "./features/settings/preferences";
 import { isDemoInventory } from "./features/vata/model";
 import { VataLighting } from "./features/vata/page";
 import { VataSettings } from "./features/vata/settings";
@@ -194,15 +198,38 @@ function AppContent({
   const preferences = store.snapshot?.devices;
   const inventoryDevices = inventory.snapshot?.devices;
   const original = useMemo(() => inventoryDevices ?? [], [inventoryDevices]);
-  const devices = useMemo(() => {
-    const names = new Map(
-      preferences?.map(({ id, customName }) => [id, customName]),
-    );
-    return original.map((device) => {
-      const name = names.get(device.id);
-      return name ? { ...device, displayName: name } : device;
+  const devices = useMemo(
+    () => effectiveDevices(original, preferences),
+    [original, preferences],
+  );
+  // REF-020: a reconexão, a troca de porta ou uma descoberta tardia geram
+  // outro ID de sessão. Quando mudam as unidades reconhecidas sem identidade
+  // persistente (ID ou modelo), as configurações são relidas para projetar as
+  // preferências por modelo. Uma falha libera nova tentativa na próxima
+  // atualização do inventário, sem repetição automática contínua.
+  const units =
+    inventory.snapshot?.source === "system"
+      ? original
+          .filter(
+            ({ recognition, persistentIdentity }) =>
+              recognition === "recognized" && !persistentIdentity,
+          )
+          .map(({ id, model }) => `${id}:${model}`)
+          .join("|")
+      : null;
+  const settingsLoaded = store.snapshot !== null;
+  const projectedUnits = useRef<string | null>(null);
+  const { refresh: refreshSettings } = store;
+  useEffect(() => {
+    if (units === null || !settingsLoaded) return;
+    if (projectedUnits.current === units) return;
+    projectedUnits.current = units;
+    if (!units) return;
+    void refreshSettings().then((ok) => {
+      if (!ok && projectedUnits.current === units)
+        projectedUnits.current = null;
     });
-  }, [original, preferences]);
+  }, [units, settingsLoaded, inventory.snapshot, refreshSettings]);
   const initialRoute = useMemo(
     () =>
       prefs?.restoreView
@@ -619,6 +646,7 @@ function AppContent({
                 ...(preferences ?? []),
                 ...recentConnections.map((id, index) => ({
                   id,
+                  scope: "unit" as const,
                   customName: null,
                   battery: { mode: "global" as const },
                   keyboard: { mode: "global" as const },
@@ -740,9 +768,13 @@ function AppContent({
                   {route.view === "settings" && device ? (
                     <div className="device-identity">
                       <img src={deviceVisuals[route.model].source} alt="" />
-                      {device.persistentIdentity ? (
+                      {personalizable(
+                        device,
+                        preferences?.find(({ id }) => id === device.id),
+                      ) ? (
                         <DeviceName
                           key={device.id}
+                          editable
                           original={
                             original.find(({ id }) => id === device.id)
                               ?.displayName ?? device.displayName
@@ -762,11 +794,7 @@ function AppContent({
                       ) : (
                         <>
                           <h2 className="text-strong">{device.displayName}</h2>
-                          <p className="text-muted">
-                            {t(
-                              "As preferências individuais exigem uma identidade verificável.",
-                            )}
-                          </p>
+                          <IdentityRequired className="text-muted" />
                         </>
                       )}
                     </div>

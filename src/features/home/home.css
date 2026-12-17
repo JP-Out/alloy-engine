@@ -119,11 +119,15 @@
   min-inline-size: 0;
 }
 
+/* Nome longo fica numa linha, com reticências (só na Home); o nome completo
+   continua no nome acessível do cartão e nas Configurações do dispositivo. */
 .device-card-name {
+  overflow: hidden;
   font-size: 18px;
   font-weight: 600;
   line-height: 24px;
-  overflow-wrap: anywhere;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .device-status {

@@ -1,4 +1,4 @@
-import { Pencil, Radio } from "lucide-react";
+import { Radio } from "lucide-react";
 import { useId, type ReactNode, type RefObject } from "react";
 import type {
   AstroAudioRoute,
@@ -14,7 +14,8 @@ import { useText, type Text } from "../../lib/i18n";
 import { deviceVisuals } from "../home/device-card";
 import { Select } from "../../components/ui/select";
 import { Choice, Switch } from "../settings/controls";
-import { DeviceName } from "../settings/device-name";
+import { DeviceName, IdentityRequired } from "../settings/device-name";
+import { personalizable } from "../settings/preferences";
 import { useAstro, useAstroMeter } from "./client";
 import { PhysicalSafetyNotice } from "./safety";
 import { physicalAllowed } from "./safety-state";
@@ -460,6 +461,7 @@ function AstroSettings({
   const t = useText();
   const { snapshot, apply, cancel, interactionRevision } = controller;
   const preference = preferences?.battery ?? { mode: "global" as const };
+  const allowed = personalizable(device, preferences);
   const state = snapshot?.headset ?? "unknown";
   const unavailable = t("Não disponível");
   const alerts = snapshot?.alertsAccess;
@@ -483,34 +485,17 @@ function AstroSettings({
           height={125}
           alt=""
         />
-        {device.persistentIdentity ? (
-          <DeviceName
-            original={originalName}
-            custom={preferences?.customName}
-            busy={preferencesBusy}
-            error={preferencesError}
-            onSave={onRename}
-          />
-        ) : (
-          <div className="device-local-name">
-            <span>{device.displayName}</span>
-            <button
-              type="button"
-              className="size-9 alloy-button"
-              disabled
-              aria-label={t("Editar nome")}
-            >
-              <Pencil size={18} aria-hidden />
-            </button>
-          </div>
-        )}
+        <DeviceName
+          editable={allowed}
+          original={originalName}
+          custom={preferences?.customName}
+          busy={preferencesBusy}
+          error={preferencesError}
+          onSave={onRename}
+        />
         <p>ASTRO Gaming · Gen 4 · PC/Xbox</p>
         <p className="astro-caption">Headset A00085 · Base A00087</p>
-        {!device.persistentIdentity && (
-          <p className="astro-capability">
-            {t("A unidade não possui identidade persistente verificável.")}
-          </p>
-        )}
+        {!allowed && <IdentityRequired className="astro-capability" />}
       </header>
       <div className="astro-grid">
         <div className="astro-column">
@@ -585,7 +570,7 @@ function AstroSettings({
           <hr />
           <BatteryPolicy
             preference={preference}
-            allowed={device.persistentIdentity}
+            allowed={allowed}
             busy={preferencesBusy}
             threshold={global?.batteryThreshold ?? 20}
             suspended={global?.alertBattery === false}
@@ -657,16 +642,10 @@ function BatteryPolicy({
           />
         </div>
       )}
-      {!allowed ? (
+      {suspended && (
         <p className="astro-capability">
-          {t("As preferências individuais exigem uma identidade verificável.")}
+          {t("O envio está suspenso pela preferência global.")}
         </p>
-      ) : (
-        suspended && (
-          <p className="astro-capability">
-            {t("O envio está suspenso pela preferência global.")}
-          </p>
-        )
       )}
     </>
   );

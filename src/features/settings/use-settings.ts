@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type {
   DesktopInfo,
   GlobalSettings,
@@ -20,16 +20,57 @@ export function useSettings() {
   const [error, setError] = useState<Text | null>(null);
   const [attempt, setAttempt] = useState(0);
   const writing = useRef(false);
+  // Ordem de disparo das leituras e da última resposta aceita: uma resposta
+  // disparada antes da que já está na tela é descartada (REF-020).
+  const dispatched = useRef(0);
+  const accepted = useRef(0);
+  // Termina quando não há gravação em andamento.
+  const written = useRef<Promise<void>>(Promise.resolve());
   const language = snapshot?.settings.language;
   const controls = snapshot?.settings.windowControls;
   const close = snapshot?.settings.closeAction;
 
+  /** Aceita a resposta da leitura `order`; sem ordem, conta como a mais nova. */
+  const accept = useCallback(
+    (data: SettingsSnapshot, order = ++dispatched.current) => {
+      if (order < accepted.current) return;
+      accepted.current = order;
+      setSnapshot(data);
+    },
+    [],
+  );
+
+  /**
+   * Relê em segundo plano, sem estado de carregamento. O backend projeta as
+   * preferências por modelo no ID de sessão de cada unidade (REF-020); quando
+   * o inventário muda, a projeção precisa acompanhar. A releitura espera a
+   * gravação em andamento e repete a leitura se outra começar no meio; só a
+   * resposta disparada por último prevalece. Resolve `false` se a leitura
+   * falhar, para quem chamou poder tentar de novo.
+   */
+  const refresh = useCallback(async () => {
+    for (;;) {
+      await written.current;
+      const order = ++dispatched.current;
+      let data: SettingsSnapshot;
+      try {
+        data = await loadSettings();
+      } catch {
+        return false;
+      }
+      if (writing.current) continue;
+      accept(data, order);
+      return true;
+    }
+  }, [accept]);
+
   useEffect(() => {
     let active = true;
+    const order = ++dispatched.current;
     loadSettings()
       .then(
         (data) => {
-          if (active) setSnapshot(data);
+          if (active) accept(data, order);
         },
         (reason: unknown) => {
           if (active) setError(errorText(reason));
@@ -41,7 +82,7 @@ export function useSettings() {
     return () => {
       active = false;
     };
-  }, [attempt]);
+  }, [attempt, accept]);
 
   useEffect(() => {
     if (!language || !controls || !close) return;
@@ -76,17 +117,21 @@ export function useSettings() {
   ) {
     if (!snapshot || writing.current) return false;
     writing.current = true;
+    let finish = () => {};
+    written.current = new Promise((resolve) => {
+      finish = resolve;
+    });
     setPending(true);
     setError(null);
     try {
-      setSnapshot(await operation(snapshot.revision));
+      accept(await operation(snapshot.revision));
       return true;
     } catch (reason) {
       if (isStaleRevision(reason)) {
         if (onConflict) onConflict();
         else setError(errorText(reason));
         try {
-          setSnapshot(await loadSettings());
+          accept(await loadSettings());
         } catch (refreshError) {
           setError(errorText(refreshError));
         }
@@ -96,6 +141,7 @@ export function useSettings() {
       return false;
     } finally {
       writing.current = false;
+      finish();
       setPending(false);
     }
   }
@@ -132,6 +178,7 @@ export function useSettings() {
     pending,
     error,
     reload,
+    refresh,
     change,
     write,
     updateAccess,

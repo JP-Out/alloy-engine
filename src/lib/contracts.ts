@@ -88,7 +88,12 @@ export type GlobalSettings = { theme: Theme, language: Language, autostart: bool
 export type BatteryPreference = { "mode": "global" } | { "mode": "custom", "threshold": number } | { "mode": "disabled" };
 export type KeyboardPreference = { "mode": "global" } | { "mode": "custom", layout: KeyboardLayout, format: KeyboardFormat, };
 export type SessionRoute = { "kind": "home" } | { "kind": "device", id: DeviceId, view: DevicePage, };
-export type LocalDevicePreference = { id: DeviceId, customName: string | null, lastAccess: number | null, battery: BatteryPreference, keyboard: KeyboardPreference, };
+export type PreferenceScope = "unit" | "model";
+export type LocalDevicePreference = { id: DeviceId, 
+/**
+ * Onde a preferência está guardada: na unidade ou no modelo.
+ */
+scope: PreferenceScope, customName: string | null, lastAccess: number | null, battery: BatteryPreference, keyboard: KeyboardPreference, };
 export type SettingsSnapshot = { settings: GlobalSettings, revision: number, devices: Array<LocalDevicePreference>, customOrder: Array<DeviceId>, sessionRoute: SessionRoute | null, };
 export type SettingsUpdate = { expectedRevision: number, patch: Partial<GlobalSettings>, };
 export type PortableException = { reference: string, customName?: string | null, battery?: BatteryPreference, keyboard?: KeyboardPreference, };

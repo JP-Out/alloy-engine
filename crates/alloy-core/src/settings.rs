@@ -3,7 +3,9 @@ use serde_json::{Map, Value, json};
 use ts_rs::TS;
 use unicode_segmentation::UnicodeSegmentation;
 
-use crate::{CommandError, DeviceId, ErrorCode, HomeView, Theme};
+use crate::{
+    CommandError, DeviceId, DeviceModel, DeviceSnapshot, ErrorCode, HomeView, Recognition, Theme,
+};
 
 macro_rules! options {
     ($name:ident { $default:ident $(, $other:ident)* }) => {
@@ -239,11 +241,86 @@ pub enum SessionRoute {
 #[serde(rename_all = "camelCase")]
 pub struct LocalDevicePreference {
     pub id: DeviceId,
+    /// Onde a preferência está guardada: na unidade ou no modelo.
+    pub scope: PreferenceScope,
     pub custom_name: Option<String>,
     #[ts(type = "number | null")]
     pub last_access: Option<u64>,
     pub battery: BatteryPreference,
     pub keyboard: KeyboardPreference,
+}
+
+/// Escopo das preferências de apresentação (nome, bateria, teclado). Unidade
+/// com identidade persistente guarda as suas; unidade de modelo reconhecido que
+/// não informa identificador único usa as do modelo, sem presumir identidade
+/// física. Unidades idênticas sem identificador compartilham as do modelo.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum PreferenceScope {
+    #[default]
+    Unit,
+    Model,
+}
+
+/// Dono resolvido das preferências de um dispositivo.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PreferenceOwner {
+    Unit(DeviceId),
+    Model(DeviceModel),
+}
+
+impl PreferenceOwner {
+    /// Ponto único de decisão. Sem reconhecimento válido de um modelo do
+    /// catálogo, nenhuma preferência, mesmo com identidade persistente; com
+    /// ele, identidade persistente → unidade, sem identidade → modelo.
+    pub fn of(device: &DeviceSnapshot) -> Option<Self> {
+        if !device.model.supports_preferences(false, false)
+            || device.recognition != Recognition::Recognized
+        {
+            return None;
+        }
+        Some(if device.persistent_identity {
+            Self::Unit(device.id.clone())
+        } else {
+            Self::Model(device.model)
+        })
+    }
+}
+
+impl From<&DeviceId> for PreferenceOwner {
+    fn from(id: &DeviceId) -> Self {
+        Self::Unit(id.clone())
+    }
+}
+
+/// Preferências guardadas por modelo (migração 005).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ModelPreference {
+    pub model: DeviceModel,
+    pub custom_name: Option<String>,
+    pub battery: BatteryPreference,
+    pub keyboard: KeyboardPreference,
+}
+
+/// Publica as preferências de modelo com o ID de sessão de cada unidade sem
+/// identidade persistente, para a interface procurar sempre pelo ID do
+/// inventário. Reconexão ou troca de porta geram outro ID de sessão, mas o
+/// modelo é o mesmo, então a preferência volta sem confirmação.
+pub fn project_model_preferences(snapshot: &mut SettingsSnapshot, devices: &[DeviceSnapshot]) {
+    for device in devices {
+        let Some(PreferenceOwner::Model(model)) = PreferenceOwner::of(device) else {
+            continue;
+        };
+        let stored = snapshot.models.iter().find(|item| item.model == model);
+        snapshot.devices.push(LocalDevicePreference {
+            id: device.id.clone(),
+            scope: PreferenceScope::Model,
+            custom_name: stored.and_then(|item| item.custom_name.clone()),
+            last_access: None,
+            battery: stored.map(|item| item.battery).unwrap_or_default(),
+            keyboard: stored.map(|item| item.keyboard).unwrap_or_default(),
+        });
+    }
 }
 
 #[derive(Debug, Clone, Serialize, TS)]
@@ -254,6 +331,11 @@ pub struct SettingsSnapshot {
     pub devices: Vec<LocalDevicePreference>,
     pub custom_order: Vec<DeviceId>,
     pub session_route: Option<SessionRoute>,
+    /// Preferências por modelo, só no backend: a interface as recebe
+    /// projetadas em `devices` (veja `project_model_preferences`).
+    #[serde(skip)]
+    #[ts(skip)]
+    pub models: Vec<ModelPreference>,
 }
 
 #[derive(Debug, Deserialize, TS)]
