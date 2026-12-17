@@ -568,4 +568,119 @@ mod tests {
         assert_ne!(admitted[0].id, first.id);
         assert!(!admitted[0].persistent_identity);
     }
+
+    // REF-020: sem identificador único, as preferências seguem o modelo. O ID
+    // de sessão muda na reconexão e na troca de porta; a preferência, não.
+    fn named(devices: &[DeviceSnapshot]) -> Vec<(DeviceId, Option<String>)> {
+        use crate::settings::{ModelPreference, SettingsSnapshot, project_model_preferences};
+        let mut snapshot = SettingsSnapshot {
+            settings: Default::default(),
+            revision: 0,
+            devices: Vec::new(),
+            custom_order: Vec::new(),
+            session_route: None,
+            models: vec![ModelPreference {
+                model: DeviceModel::AstroA50Gen4PcXbox,
+                custom_name: Some("Fone do João".into()),
+                battery: Default::default(),
+                keyboard: Default::default(),
+            }],
+        };
+        project_model_preferences(&mut snapshot, devices);
+        snapshot
+            .devices
+            .into_iter()
+            .map(|item| (item.id, item.custom_name))
+            .collect()
+    }
+
+    #[test]
+    fn model_preferences_follow_reconnection_and_port_changes_without_identity() {
+        use crate::settings::{PreferenceOwner, PreferenceScope};
+        let mut supervisor = Supervisor::new("test".into());
+        let events = BTreeSet::new();
+        let first = supervisor
+            .reconcile(scan(vec![device("usb-1-1", "a")]), &events, true)
+            .remove(0);
+        assert_eq!(
+            PreferenceOwner::of(&first),
+            Some(PreferenceOwner::Model(DeviceModel::AstroA50Gen4PcXbox))
+        );
+        assert_eq!(
+            named(std::slice::from_ref(&first)),
+            vec![(first.id.clone(), Some("Fone do João".into()))]
+        );
+
+        // Remoção e reconexão em outra porta: outro ID de sessão, mesmo modelo.
+        supervisor.reconcile(scan(Vec::new()), &events, true);
+        let moved: Vec<_> = supervisor
+            .reconcile(scan(vec![device("usb-2-3", "b")]), &events, true)
+            .into_iter()
+            .filter(|item| item.connection == ConnectionState::Connected)
+            .collect();
+        assert_eq!(moved.len(), 1);
+        assert_ne!(moved[0].id, first.id);
+        assert!(
+            !moved[0].persistent_identity,
+            "nenhuma identidade é presumida"
+        );
+        assert_eq!(
+            named(&moved),
+            vec![(moved[0].id.clone(), Some("Fone do João".into()))]
+        );
+        let mut snapshot = crate::settings::SettingsSnapshot {
+            settings: Default::default(),
+            revision: 0,
+            devices: Vec::new(),
+            custom_order: Vec::new(),
+            session_route: None,
+            models: Vec::new(),
+        };
+        crate::settings::project_model_preferences(&mut snapshot, &moved);
+        assert_eq!(snapshot.devices[0].scope, PreferenceScope::Model);
+    }
+
+    #[test]
+    fn identical_units_share_model_preferences() {
+        let mut supervisor = Supervisor::new("test".into());
+        let devices = supervisor.reconcile(
+            scan(vec![device("usb-1", "1"), device("usb-2", "2")]),
+            &BTreeSet::new(),
+            true,
+        );
+        assert_ne!(devices[0].id, devices[1].id);
+        let names = named(&devices);
+        assert_eq!(names.len(), 2);
+        assert!(
+            names
+                .iter()
+                .all(|(_, name)| name.as_deref() == Some("Fone do João"))
+        );
+    }
+
+    #[test]
+    fn preferences_need_a_recognized_catalog_model() {
+        use crate::settings::PreferenceOwner;
+        let mut supervisor = Supervisor::new("test".into());
+        let mut inconclusive = device("usb-1", "1");
+        inconclusive.recognition = Recognition::Inconclusive;
+        let mut unknown = device("usb-2", "2");
+        unknown.model = DeviceModel::Unknown;
+        let devices =
+            supervisor.reconcile(scan(vec![inconclusive, unknown]), &BTreeSet::new(), true);
+        assert!(
+            devices
+                .iter()
+                .all(|item| PreferenceOwner::of(item).is_none())
+        );
+        assert!(named(&devices).is_empty());
+        let mut persistent = devices[0].clone();
+        persistent.persistent_identity = true;
+        persistent.recognition = Recognition::Recognized;
+        persistent.model = DeviceModel::RedragonVataProAbnt2;
+        assert_eq!(
+            PreferenceOwner::of(&persistent),
+            Some(PreferenceOwner::Unit(persistent.id.clone()))
+        );
+    }
 }

@@ -271,8 +271,8 @@ const english = {
   "Preferências restauradas.": "Preferences restored.",
   "O arquivo contém as preferências globais.":
     "The file contains global preferences.",
-  "Isso restaura as preferências globais. Histórico, registros e preferências individuais de demonstração são preservados.":
-    "This restores global preferences. History, logs, and individual demo preferences are preserved.",
+  "Isso restaura as preferências globais e remove nomes e preferências salvos por modelo. Histórico, registros e preferências individuais de demonstração são preservados.":
+    "This restores global preferences and removes names and preferences saved per model. History, logs, and individual demo preferences are preserved.",
   "O arquivo de configurações inclui os nomes personalizados fornecidos por você.":
     "The settings file includes custom names you entered.",
   "Isso restaura as preferências globais e remove nomes personalizados, exceções locais e a ordem personalizada. Histórico e registros são preservados.":
@@ -347,8 +347,8 @@ const english = {
   "Identificação inconclusiva": "Unconfirmed identity",
   "Sem permissão de acesso": "Access permission missing",
   "Base USB conectada": "USB base connected",
-  "Nome e preferências individuais indisponíveis: a unidade não informa um identificador único.":
-    "Name and individual preferences unavailable: the unit reports no unique identifier.",
+  "Nome e preferências indisponíveis: a unidade não foi reconhecida.":
+    "Name and preferences unavailable: the unit was not recognized.",
   "Carregando dispositivos…": "Loading devices…",
   "Dispositivos desconectados estão ocultos.":
     "Disconnected devices are hidden.",

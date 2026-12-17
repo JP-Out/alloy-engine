@@ -210,7 +210,7 @@ A política de avisos fica no card **Bateria**, abaixo da telemetria e separada 
 | Controle | Domínio e estado inicial | Aplicação, falhas e persistência |
 | --- | --- | --- |
 | Volume dos alertas / `SliderControl` da família Áudio | Hardware, inteiro 0–100%, ativo e salvo. GET `7A`; amostra `35/35` | Durante o gesto mostrar rascunho; no fim `setAlertVolume(value)` em HID `76`, releitura ativo/salvo. Mudança documentada e restaurada `35→34→35`. Sem tocar alerta de teste no slider. Ao reconectar reler. Aplicação volátil; gravar só pela ação global depois do gate |
-| Notificações de bateria / `SelectControl` | Usar padrão global, Personalizar ou Desativar. O modo inicial usa o padrão global | Persistir opção por identidade estável, inclusive com fone desconectado. Notificações globais desligadas suspendem o envio e preservam a exceção. O volume dos alertas nativos continua independente |
+| Notificações de bateria / `SelectControl` | Usar padrão global, Personalizar ou Desativar. O modo inicial usa o padrão global | Persistir opção por identidade estável ou, sem identificador único, pelo modelo, inclusive com fone desconectado. Notificações globais desligadas suspendem o envio e preservam a exceção. O volume dos alertas nativos continua independente |
 | Limiar individual / `SelectControl` | Exibido em Personalizar. 5%–50% em passos de 5%, inicialmente o limiar global efetivo, originalmente 20% | Gravar após a seleção e reavaliar a partir da próxima amostra válida. Falha mantém o ajuste anterior. O controle atua no armazenamento local do Alloy |
 
 Aplicar as regras de amostra, estado de carga, rearme e entrega da [política de bateria do Alloy](APP_SETTINGS.md#política-de-bateria-baixa). No A50, exigir telemetria válida do fone, inclusive com base presente. Testar fone desligado com percentual antigo, carga na base, reconexão breve, retomada da sessão e rejeição pelo serviço de notificações.
@@ -251,7 +251,7 @@ A entrega desta etapa delimita Controles e Configurações. Equalizador, bibliot
 | Ganhos Game/Chat/microfone e mute | Três objetos correlacionados pela API nativa PipeWire; dois canais por saída, um na fonte | Leitura observacional real. Escritas do sistema bloqueadas até os gates próprios |
 | Balanço e valores nativos modificáveis | Fórmula linear, intenções, confirmação simulada e restauração seletiva verificadas em fixtures | Edição simulada. Balanço segue Experimental; nenhuma escrita real liberada |
 | Captura para medidor e envio de notificação | Cálculo de pico e política de episódio verificados com entradas sintéticas | Medidor neutro. Captura e emissão permanecem bloqueadas |
-| Preferências e renomeação | Herança, revisão e persistência local pela migração 003 | Disponíveis para identidades de demonstração verificadas. Unidades reais sem identidade persistente não recebem exceções |
+| Preferências e renomeação | Herança, revisão e persistência local pelas migrações 003 e 005 | Identidades de demonstração guardam por unidade. A unidade real, sem identificador único, guarda nome, bateria e representação por modelo |
 
 A autorização já executada cobriu só o acesso temporário e uma rodada GET. A associação de áudio tem vida própria e mantém seus parâmetros de leitura quando o acesso HID está ausente. Sem evidência inicial que sustente uma associação, a interface orienta reabrir o Alloy depois de o áudio estar disponível, sem reiniciar o PipeWire ou o WirePlumber. [Autorizações e bancada](TESTING.md#etapa-05--astro-a50-gen-4)
 
@@ -268,7 +268,7 @@ A autorização já executada cobriu só o acesso temporário e uma rodada GET. 
 | Ganho e mute do microfone | Gate D confirmou 100 → 99 → 100% e mute desligado → ligado → desligado, na bancada e no Alloy | Escrita por opt-in explícito por execução |
 | Balanço | Gate E confirmou −1 → 0 → +1 → 0 na bancada e no Alloy. Ganhos e mutes originais restaurados | Experimental. Escrita por opt-in explícito por execução |
 | Medidor | Gate I confirmou a fonte física exclusiva, negociação, nível na interface e encerramento ao abrir Configurações | Captura por opt-in explícito por execução e ativação na interface. Publica somente nível e clipping |
-| Avisos de bateria e exceções individuais | Política e rearme testados com dados sintéticos. Unidade sem identidade persistente | Emissão e exceções para a unidade real bloqueadas |
+| Avisos de bateria e exceções individuais | Política e rearme testados com dados sintéticos. A política da unidade real é guardada por modelo | Emissão para a unidade real bloqueada até as notificações do sistema (REF-026) |
 
 O modo simulado mantém a própria autoridade e não acessa as integrações físicas. Sidetone, Noise Gate e alertas exigem `ALLOY_ASTRO_HID_NATIVE=enabled`, opt-in de leitura e ACL aplicável. `ALLOY_ASTRO_AUDIO_WRITE=enabled` habilita os cinco controles PipeWire validados. Cada escrita exige um gesto e uma releitura na instância verificada. `ALLOY_ASTRO_METER=enabled` disponibiliza o botão Ativar medição sem iniciar captura. A carga de preferências e a reconexão não reaplicam ajustes. [Como os ensaios foram executados](TESTING.md#etapa-051--integração-física-do-astro)
 

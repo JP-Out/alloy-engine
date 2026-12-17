@@ -9,6 +9,7 @@ Modelo lógico proposto para SQLite. Definir migrações concretas e constraints
 | `app_preferences` | singleton, versão/revisão, preferências de APP_SETTINGS | Defaults centralizados; valores solicitados e efetivos distintos |
 | `device_identity` | ID opaco, vínculo local verificado, categoria, modelo, última presença | Não persistir identidade individual ambígua; nenhum ID efêmero como chave |
 | `device_preferences` | FK device, nome personalizado opcional, modo de representação, par visual, modo de bateria, limiar | Exceção individual por identidade inequívoca; herança conforme APP_SETTINGS |
+| `model_preferences` | Modelo do catálogo (chave), nome personalizado opcional, modo de bateria, representação do teclado | Preferências de apresentação de unidades reconhecidas sem identificador único (migração 005); não é identidade física |
 | `device_access` | FK device, último acesso intencional | Não atualizar em polling, reconexão, abas internas ou restauração |
 | `home_custom_order` | FK device, posição única | Atualizar lista atomicamente; preservar posições de itens ocultos |
 | `window_session` | singleton, rota, identidade opcional, grade/lista, contexto válido | Não persistir modal nem intenção de hardware; fallback à Home |
@@ -40,7 +41,7 @@ Os registros guardam até 256 eventos dos últimos 30 dias. O conteúdo usa marc
 
 ## Nome de exibição do dispositivo
 
-Adicionar `custom_display_name` como texto anulável em `device_preferences`. Registros antigos iniciam com `NULL`, e o nome efetivo é o personalizado ou o original do dispositivo. O ID local estável, fabricante, modelo, nome original e identificadores de transporte permanecem independentes. A renomeação não altera firmware, Bluetooth nem a identificação no SO. Duas unidades podem usar o mesmo nome. Na reconexão, reaplicar a preferência apenas após reconhecer inequivocamente a identidade.
+Adicionar `custom_display_name` como texto anulável em `device_preferences`. Registros antigos iniciam com `NULL`, e o nome efetivo é o personalizado ou o original do dispositivo. O ID local estável, fabricante, modelo, nome original e identificadores de transporte permanecem independentes. A renomeação não altera firmware, Bluetooth nem a identificação no SO. Duas unidades podem usar o mesmo nome. Na reconexão, reaplicar a preferência apenas após reconhecer inequivocamente a identidade; sem identificador único, o nome vale para o modelo reconhecido ([preferências por modelo](#preferências-por-modelo-migração-005)).
 
 O núcleo Rust e a UI validam a mesma regra. Aparar espaços Unicode externos e exigir de 1 a 64 grafemas estendidos (caracteres percebidos pelo usuário, por exemplo uma letra com acento combinado). Preservar espaços internos e os caracteres digitados. Tratar o nome como texto de uma linha. Na janela modal, Restaurar nome original preenche o rascunho. Confirmar a restauração grava `NULL`. Cancelar ou pressionar Escape conserva o valor anterior. Gravar por ID e revisão numa transação local e publicar o nome efetivo apenas após commit. Falha ou revisão em conflito conserva o nome confirmado e permite nova tentativa. A mesma atualização alimenta todas as exibições, sem reenumerar o dispositivo.
 
@@ -54,11 +55,19 @@ Restaurar preferências globais e exceções descritas na confirmação; preserv
 
 ## Identidades reais na Etapa 04
 
-A migração 003 permanece vigente. A coluna `device_identity.id` só recebe identidades de demonstração autorizadas nesta etapa. Os IDs opacos reais representam sessões de conexão e vivem na memória. As unidades verificadas em bancada não oferecem serial USB. Um vínculo físico persistente requer evidência individual e uma migração aditiva própria. Ordem personalizada, alias, restauração de rota e associação de importação exigem essa autoridade. Último acesso às conexões temporárias funciona na sessão. A Home pode mostrar as últimas conexões reconhecidas após remoção, sem fundi-las com uma reconexão por identidade presumida.
+A migração 003 permanece vigente. A coluna `device_identity.id` só recebe identidades de demonstração autorizadas nesta etapa. Os IDs opacos reais representam sessões de conexão e vivem na memória. As unidades verificadas em bancada não oferecem serial USB. Um vínculo físico persistente requer evidência individual e uma migração aditiva própria. Ordem personalizada, restauração de rota e associação de importação exigem essa autoridade; o nome e as preferências de apresentação dessas unidades usam o [escopo por modelo](#preferências-por-modelo-migração-005). Último acesso às conexões temporárias funciona na sessão. A Home pode mostrar as últimas conexões reconhecidas após remoção, sem fundi-las com uma reconexão por identidade presumida.
 
 A geração de conexão se refere ao USB e é usada pela publicação do áudio. O campo `hidGeneration` identifica o contexto HID e muda em alterações de acesso ou reenumeração da interface. Após perda de continuidade, o ID temporário só é preservado se a mesma instância USB for revalidada. Em remoção confirmada seguida de nova conexão, o ID anterior fica restrito ao histórico da sessão.
 
 Preferências globais são compartilhadas entre os modos. No modo real, o IPC oculta as exceções simuladas, a exportação não as inclui e a restauração do escopo real as preserva. Valores globais continuam sendo gravados na mesma transação, com as revisões existentes. O formato portátil permanece na versão 1 e sem IDs de inventário. O DTO de inventário passa para v3.
+
+## Preferências por modelo (migração 005)
+
+O modelo híbrido separa a identidade física das preferências de apresentação. Uma unidade com identidade persistente guarda nome, representação do teclado e política de bateria em `device_preferences`. Uma unidade de modelo reconhecido do catálogo que não informa identificador único usa `model_preferences`, com a chave do modelo (o mesmo identificador do IPC, por exemplo `astro_a50_gen4_pc_xbox`). A migração 005 é aditiva e preserva os dados existentes, com a cópia de segurança habitual antes de migrar.
+
+A decisão fica num ponto único do núcleo (`PreferenceOwner::of`): identidade persistente → unidade; reconhecida sem identidade → modelo; modelo desconhecido ou reconhecimento inconclusivo → nenhuma preferência. Nada disso altera `persistent_identity`, inventa serial ou usa porta USB, caminho, barramento ou hidraw como chave. O ID de inventário continua temporário; reconexão, troca de porta e reinício geram outro ID de sessão, e a preferência volta pelo modelo, sem confirmação manual.
+
+O backend projeta as preferências de modelo no snapshot de configurações com o ID de sessão de cada unidade e `scope: "model"`; a interface continua a procurar pelo ID do inventário. Unidades idênticas conectadas juntas compartilham as preferências do modelo; a interface as diferencia com numeração temporária, na ordem de conexão da sessão. A gravação compara a revisão global como as demais. Ordem personalizada, último acesso, restauração de rota e associação de importação continuam exigindo identidade persistente. As preferências por modelo não entram no JSON portátil v1. A restauração do modo real as remove; a da demonstração as preserva.
 
 ## Privacidade
 

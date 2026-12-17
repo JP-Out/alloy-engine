@@ -6,10 +6,10 @@ import { SettingsDialog } from "./controls";
 import { nameForSave, type DeviceNameDraft } from "./name";
 
 /**
- * Nome de exibição do dispositivo. Sem identidade persistente (`editable`
- * falso), mostra só o nome original, sem o lápis: o nome e as preferências
- * individuais ficariam presos a uma conexão, não à unidade. A tela informa o
- * motivo com `IdentityRequired`.
+ * Nome de exibição do dispositivo. `editable` vem de `personalizable`: a
+ * unidade tem identidade persistente ou o modelo reconhecido guarda as
+ * preferências. Sem isso, mostra só o nome original, sem o lápis, e a tela
+ * informa o motivo com `IdentityRequired`.
  */
 export function DeviceName({
   editable,
@@ -48,9 +48,7 @@ export function IdentityRequired({ className }: { className: string }) {
   const t = useText();
   return (
     <p className={className}>
-      {t(
-        "Nome e preferências individuais indisponíveis: a unidade não informa um identificador único.",
-      )}
+      {t("Nome e preferências indisponíveis: a unidade não foi reconhecida.")}
     </p>
   );
 }

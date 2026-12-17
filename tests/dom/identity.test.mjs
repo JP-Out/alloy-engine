@@ -1,7 +1,7 @@
-// REF-020: sem identidade persistente (toda unidade real hoje, pois A50 e VATA
-// não informam um identificador único), o nome e as preferências individuais
-// não são editáveis. As Configurações mostram o nome sem o lápis e o motivo; as
-// preferências continuam como seletores, desabilitados enquanto bloqueados.
+// REF-020: nome e preferências se editam com identidade persistente (unidade)
+// ou com preferência resolvida pelo modelo (unidade real sem identificador
+// único). Sem nenhum dos dois (unidade não reconhecida), o nome aparece sem o
+// lápis, com o motivo, e as preferências ficam como seletores desabilitados.
 // Layout e formato só se liberam em "Personalizar".
 // Roda em processo próprio (veja o script `test`): registra globais de DOM.
 import assert from "node:assert/strict";
@@ -29,7 +29,7 @@ const astro = {
 };
 
 const reason =
-  "Nome e preferências individuais indisponíveis: a unidade não informa um identificador único.";
+  "Nome e preferências indisponíveis: a unidade não foi reconhecida.";
 
 let server;
 let AstroPage;
@@ -79,21 +79,33 @@ const common = {
   onRename: async () => true,
 };
 
-const astroSettings = (persistentIdentity) =>
+/** Preferência resolvida pelo modelo, como o backend projeta no modo real. */
+const byModel = (id, customName = null) => ({
+  id,
+  scope: "model",
+  customName,
+  lastAccess: null,
+  battery: { mode: "global" },
+  keyboard: { mode: "global" },
+});
+
+const astroSettings = (persistentIdentity, preferences) =>
   createElement(AstroPage, {
     ...common,
     settings: true,
     visible: false,
     device: { ...astro, persistentIdentity },
     originalName: astro.displayName,
+    preferences,
     onBattery: async () => true,
   });
 
-const vataSettings = (persistentIdentity) =>
+const vataSettings = (persistentIdentity, preferences) =>
   createElement(VataSettings, {
     ...common,
     device: { ...vata, persistentIdentity },
     originalName: vata.displayName,
+    preferences,
     onKeyboard: async () => true,
   });
 
@@ -124,7 +136,7 @@ const keyboard = (representation, locked) => [
 const battery = (state) =>
   state.selects.filter(({ label }) => label === "Notificações de bateria");
 
-test("A50 sem identidade: nome sem lápis, motivo e política de bateria bloqueada", async () => {
+test("A50 não reconhecido: nome sem lápis, motivo e política de bateria bloqueada", async () => {
   const state = await render(astroSettings(false), (container) => ({
     pencil: pencil(container),
     name: container.querySelector(".device-local-name")?.textContent,
@@ -152,7 +164,7 @@ test("A50 com identidade: lápis e política de bateria editáveis", async () =>
   ]);
 });
 
-test("VATA sem identidade: nome sem lápis e preferências como seletores bloqueados", async () => {
+test("VATA não reconhecido: nome sem lápis e preferências como seletores bloqueados", async () => {
   const state = await render(vataSettings(false), (container) => ({
     pencil: pencil(container),
     name: container.querySelector(".device-local-name")?.textContent,
@@ -208,8 +220,40 @@ test("o motivo é traduzido em inglês", async () => {
   );
   assert.ok(
     text.includes(
-      "Name and individual preferences unavailable: the unit reports no unique identifier.",
+      "Name and preferences unavailable: the unit was not recognized.",
     ),
   );
   assert.ok(!text.includes(reason));
+});
+
+test("A50 real sem identificador: nome do modelo, lápis e bateria liberados", async () => {
+  const state = await render(
+    astroSettings(false, byModel(astro.id, "Fone do João")),
+    (container) => ({
+      pencil: pencil(container),
+      name: container.querySelector(".device-local-name span")?.textContent,
+      text: container.textContent,
+      selects: selects(container),
+    }),
+  );
+  assert.deepEqual(state.pencil, { disabled: false }, "lápis habilitado");
+  assert.equal(state.name, "Fone do João");
+  assert.ok(!state.text.includes(reason));
+  assert.deepEqual(battery(state), [
+    { label: "Notificações de bateria", disabled: false },
+  ]);
+});
+
+test("VATA real sem identificador: representação liberada pelo modelo", async () => {
+  const state = await render(
+    vataSettings(false, byModel(vata.id)),
+    (container) => ({
+      pencil: pencil(container),
+      text: container.textContent,
+      selects: selects(container),
+    }),
+  );
+  assert.deepEqual(state.pencil, { disabled: false }, "lápis habilitado");
+  assert.ok(!state.text.includes(reason));
+  assert.deepEqual(state.selects, keyboard(false, true));
 });

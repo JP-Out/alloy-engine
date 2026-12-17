@@ -12,7 +12,8 @@ use alloy_core::{
     CommandError, DeviceId, DeviceModel, ErrorCode, InventorySource, decode_request,
     settings::{
         DesktopInfo, DiagnosticEntry, IMPORT_LIMIT, ImportAssociation, LocalDevicePreference,
-        PendingImport, SessionRoute, SettingsSnapshot, SettingsUpdate, preview_import,
+        PendingImport, PreferenceOwner, SessionRoute, SettingsSnapshot, SettingsUpdate,
+        preview_import, project_model_preferences,
     },
 };
 use serde::Deserialize;
@@ -54,6 +55,9 @@ fn scoped_snapshot(inventory: &Inventory, mut snapshot: SettingsSnapshot) -> Set
     snapshot
         .devices
         .retain(|device| inventory.persistent_model(&device.id).is_some());
+    if inventory.source() != InventorySource::Simulation {
+        project_model_preferences(&mut snapshot, &inventory.snapshot().devices);
+    }
     snapshot
         .custom_order
         .retain(|id| inventory.persistent_model(id).is_some());
@@ -70,6 +74,23 @@ pub async fn get_settings(app: tauri::AppHandle) -> Result<SettingsSnapshot, Com
         Ok(scoped_snapshot(
             &app.state::<Inventory>(),
             store.settings()?,
+        ))
+    })
+    .await
+}
+
+/// Executa uma gravação local e devolve o snapshot no escopo do inventário
+/// atual, com as preferências de modelo já projetadas.
+async fn with_settings_snapshot(
+    app: tauri::AppHandle,
+    operation: impl FnOnce(&mut PreferenceStore) -> Result<SettingsSnapshot, CommandError>
+    + Send
+    + 'static,
+) -> Result<SettingsSnapshot, CommandError> {
+    with_store(app.clone(), move |store| {
+        Ok(scoped_snapshot(
+            &app.state::<Inventory>(),
+            operation(store)?,
         ))
     })
     .await
@@ -118,25 +139,29 @@ pub async fn update_settings(
     with_settings_update(window, |store| store.update_settings(update)).await
 }
 
+/// Dono das preferências do dispositivo, se o modelo aceita as pedidas.
+fn preference_owner(
+    inventory: &Inventory,
+    id: &DeviceId,
+    battery: bool,
+    keyboard: bool,
+) -> Result<PreferenceOwner, CommandError> {
+    inventory
+        .preference_owner(id)
+        .filter(|(model, _)| model.supports_preferences(battery, keyboard))
+        .map(|(_, owner)| owner)
+        .ok_or(ErrorCode::InvalidValue.into())
+}
+
 #[tauri::command]
 pub async fn rename_device(
     app: tauri::AppHandle,
     request: Value,
 ) -> Result<SettingsSnapshot, CommandError> {
     let request: RenameRequest = decode_request(request)?;
-    if app
-        .state::<Inventory>()
-        .persistent_model(&request.id)
-        .is_none()
-    {
-        return Err(ErrorCode::InvalidValue.into());
-    }
-    with_store(app, move |store| {
-        store.rename_device(
-            &request.id,
-            request.name.as_deref(),
-            request.expected_revision,
-        )
+    let owner = preference_owner(&app.state::<Inventory>(), &request.id, false, false)?;
+    with_settings_snapshot(app, move |store| {
+        store.rename_device(owner, request.name.as_deref(), request.expected_revision)
     })
     .await
 }
@@ -148,15 +173,9 @@ pub async fn set_device_battery(
     battery: alloy_core::settings::BatteryPreference,
     expected_revision: u32,
 ) -> Result<SettingsSnapshot, CommandError> {
-    if !app
-        .state::<Inventory>()
-        .persistent_model(&id)
-        .is_some_and(|model| model.supports_preferences(true, false))
-    {
-        return Err(ErrorCode::InvalidValue.into());
-    }
-    with_store(app, move |store| {
-        store.set_device_battery(&id, battery, expected_revision)
+    let owner = preference_owner(&app.state::<Inventory>(), &id, true, false)?;
+    with_settings_snapshot(app, move |store| {
+        store.set_device_battery(owner, battery, expected_revision)
     })
     .await
 }
@@ -168,15 +187,9 @@ pub async fn set_device_keyboard(
     keyboard: alloy_core::settings::KeyboardPreference,
     expected_revision: u32,
 ) -> Result<SettingsSnapshot, CommandError> {
-    if !app
-        .state::<Inventory>()
-        .persistent_model(&id)
-        .is_some_and(|model| model.supports_preferences(false, true))
-    {
-        return Err(ErrorCode::InvalidValue.into());
-    }
-    with_store(app, move |store| {
-        store.set_device_keyboard(&id, keyboard, expected_revision)
+    let owner = preference_owner(&app.state::<Inventory>(), &id, false, true)?;
+    with_settings_snapshot(app, move |store| {
+        store.set_device_keyboard(owner, keyboard, expected_revision)
     })
     .await
 }
@@ -247,13 +260,16 @@ pub async fn reset_settings(
     if !confirmed {
         return Err(ErrorCode::InvalidValue.into());
     }
-    let identities = if window.state::<Inventory>().source() == InventorySource::Simulation {
+    let simulation = window.state::<Inventory>().source() == InventorySource::Simulation;
+    // Cada modo restaura só o que é seu: a demonstração, as identidades
+    // simuladas; o modo real, as preferências por modelo.
+    let identities = if simulation {
         crate::simulation::IDENTITIES
     } else {
         &[]
     };
     with_settings_update(window, move |store| {
-        let result = store.reset_settings(expected_revision, identities)?;
+        let result = store.reset_settings(expected_revision, identities, !simulation)?;
         let _ = store.record("info", "settings", "settings_reset");
         Ok(result)
     })
@@ -524,7 +540,7 @@ mod tests {
 
         let (_, changed) = confirm_settings_update(
             &policy,
-            store.reset_settings(imported.revision, crate::simulation::IDENTITIES),
+            store.reset_settings(imported.revision, crate::simulation::IDENTITIES, false),
         )
         .unwrap();
         assert!(changed && !policy.allows_hide(|| true));

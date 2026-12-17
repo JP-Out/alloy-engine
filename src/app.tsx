@@ -55,6 +55,10 @@ import {
 } from "./features/navigation/reload";
 import { guardSilentKeys, quietFocus } from "./lib/quiet-focus";
 import { DeviceName, IdentityRequired } from "./features/settings/device-name";
+import {
+  effectiveDevices,
+  personalizable,
+} from "./features/settings/preferences";
 import { isDemoInventory } from "./features/vata/model";
 import { VataLighting } from "./features/vata/page";
 import { VataSettings } from "./features/vata/settings";
@@ -194,15 +198,10 @@ function AppContent({
   const preferences = store.snapshot?.devices;
   const inventoryDevices = inventory.snapshot?.devices;
   const original = useMemo(() => inventoryDevices ?? [], [inventoryDevices]);
-  const devices = useMemo(() => {
-    const names = new Map(
-      preferences?.map(({ id, customName }) => [id, customName]),
-    );
-    return original.map((device) => {
-      const name = names.get(device.id);
-      return name ? { ...device, displayName: name } : device;
-    });
-  }, [original, preferences]);
+  const devices = useMemo(
+    () => effectiveDevices(original, preferences),
+    [original, preferences],
+  );
   const initialRoute = useMemo(
     () =>
       prefs?.restoreView
@@ -619,6 +618,7 @@ function AppContent({
                 ...(preferences ?? []),
                 ...recentConnections.map((id, index) => ({
                   id,
+                  scope: "unit" as const,
                   customName: null,
                   battery: { mode: "global" as const },
                   keyboard: { mode: "global" as const },
@@ -740,7 +740,10 @@ function AppContent({
                   {route.view === "settings" && device ? (
                     <div className="device-identity">
                       <img src={deviceVisuals[route.model].source} alt="" />
-                      {device.persistentIdentity ? (
+                      {personalizable(
+                        device,
+                        preferences?.find(({ id }) => id === device.id),
+                      ) ? (
                         <DeviceName
                           key={device.id}
                           editable

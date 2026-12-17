@@ -646,6 +646,28 @@ impl Inventory {
         None
     }
 
+    /// Dono das preferências de apresentação de um dispositivo (REF-020):
+    /// identidade persistente → a unidade; no modo real, modelo reconhecido
+    /// sem identificador único → o modelo. Não cria identidade física.
+    pub fn preference_owner(
+        &self,
+        id: &DeviceId,
+    ) -> Option<(DeviceModel, alloy_core::settings::PreferenceOwner)> {
+        if let Some(model) = self.persistent_model(id) {
+            return Some((model, id.into()));
+        }
+        if self.source() == InventorySource::Simulation {
+            return None;
+        }
+        let state = self.state.lock().unwrap();
+        let device = state
+            .snapshot
+            .devices
+            .iter()
+            .find(|device| &device.id == id)?;
+        alloy_core::settings::PreferenceOwner::of(device).map(|owner| (device.model, owner))
+    }
+
     pub fn source(&self) -> InventorySource {
         self.state.lock().unwrap().snapshot.source
     }

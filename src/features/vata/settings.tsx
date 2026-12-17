@@ -14,6 +14,7 @@ import { deviceVisuals } from "../home/device-card";
 import { Choice } from "../settings/controls";
 import { DeviceName, IdentityRequired } from "../settings/device-name";
 import { choices } from "../settings/options";
+import { personalizable } from "../settings/preferences";
 import { useVataState } from "./client";
 import {
   detectedKeyboard,
@@ -90,7 +91,7 @@ export function VataSettings({
     ),
   ) as Record<string, Text>;
   const custom = preference.mode === "custom";
-  const allowed = device.persistentIdentity;
+  const allowed = personalizable(device, preferences);
 
   function choose(mode: string) {
     if (mode === "global") void onKeyboard({ mode: "global" });

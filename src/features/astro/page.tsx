@@ -15,6 +15,7 @@ import { deviceVisuals } from "../home/device-card";
 import { Select } from "../../components/ui/select";
 import { Choice, Switch } from "../settings/controls";
 import { DeviceName, IdentityRequired } from "../settings/device-name";
+import { personalizable } from "../settings/preferences";
 import { useAstro, useAstroMeter } from "./client";
 import { PhysicalSafetyNotice } from "./safety";
 import { physicalAllowed } from "./safety-state";
@@ -460,6 +461,7 @@ function AstroSettings({
   const t = useText();
   const { snapshot, apply, cancel, interactionRevision } = controller;
   const preference = preferences?.battery ?? { mode: "global" as const };
+  const allowed = personalizable(device, preferences);
   const state = snapshot?.headset ?? "unknown";
   const unavailable = t("Não disponível");
   const alerts = snapshot?.alertsAccess;
@@ -484,7 +486,7 @@ function AstroSettings({
           alt=""
         />
         <DeviceName
-          editable={device.persistentIdentity}
+          editable={allowed}
           original={originalName}
           custom={preferences?.customName}
           busy={preferencesBusy}
@@ -493,9 +495,7 @@ function AstroSettings({
         />
         <p>ASTRO Gaming · Gen 4 · PC/Xbox</p>
         <p className="astro-caption">Headset A00085 · Base A00087</p>
-        {!device.persistentIdentity && (
-          <IdentityRequired className="astro-capability" />
-        )}
+        {!allowed && <IdentityRequired className="astro-capability" />}
       </header>
       <div className="astro-grid">
         <div className="astro-column">
@@ -570,7 +570,7 @@ function AstroSettings({
           <hr />
           <BatteryPolicy
             preference={preference}
-            allowed={device.persistentIdentity}
+            allowed={allowed}
             busy={preferencesBusy}
             threshold={global?.batteryThreshold ?? 20}
             suspended={global?.alertBattery === false}
