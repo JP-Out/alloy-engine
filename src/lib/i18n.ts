@@ -347,6 +347,8 @@ const english = {
   "Identificação inconclusiva": "Unconfirmed identity",
   "Sem permissão de acesso": "Access permission missing",
   "Base USB conectada": "USB base connected",
+  "Layout e formato seguem o padrão global.":
+    "Layout and format follow the global default.",
   "Nome e preferências individuais indisponíveis: a unidade não informa um identificador único.":
     "Name and individual preferences unavailable: the unit reports no unique identifier.",
   "Carregando dispositivos…": "Loading devices…",

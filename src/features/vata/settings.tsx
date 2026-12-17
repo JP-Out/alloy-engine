@@ -139,21 +139,23 @@ export function VataSettings({
           <p className="astro-capability">{t(identitySummary(identity))}</p>
         </AstroCard>
         <AstroCard title="Preferências">
-          {allowed ? (
+          {allowed && (
+            <div className="astro-row">
+              <label htmlFor={modeId} id={`${modeId}-label`}>
+                {t("Representação do teclado")}
+              </label>
+              <Choice
+                id={modeId}
+                labelId={`${modeId}-label`}
+                value={preference.mode}
+                options={modes}
+                busy={preferencesBusy}
+                onChange={choose}
+              />
+            </div>
+          )}
+          {allowed && custom ? (
             <>
-              <div className="astro-row">
-                <label htmlFor={modeId} id={`${modeId}-label`}>
-                  {t("Representação do teclado")}
-                </label>
-                <Choice
-                  id={modeId}
-                  labelId={`${modeId}-label`}
-                  value={preference.mode}
-                  options={modes}
-                  busy={preferencesBusy}
-                  onChange={choose}
-                />
-              </div>
               <div className="astro-row">
                 <label htmlFor={layoutId} id={`${layoutId}-label`}>
                   {t("Layout")}
@@ -163,7 +165,6 @@ export function VataSettings({
                   labelId={`${layoutId}-label`}
                   value={effective.layout}
                   options={layouts}
-                  disabled={!custom}
                   busy={preferencesBusy}
                   onChange={(layout) =>
                     layout in choices.keyboardLayout &&
@@ -180,7 +181,6 @@ export function VataSettings({
                   labelId={`${formatId}-label`}
                   value={effective.format}
                   options={formats}
-                  disabled={!custom}
                   busy={preferencesBusy}
                   onChange={(format) =>
                     format in choices.keyboardFormat &&
@@ -190,22 +190,31 @@ export function VataSettings({
               </div>
             </>
           ) : (
-            // Sem identidade persistente não há exceção individual: os valores
-            // herdados aparecem como informação, não como seletores travados.
-            <DeviceInformation>
-              <Row
-                title="Representação do teclado"
-                value={t(modes[preference.mode])}
-              />
-              <Row
-                title="Layout"
-                value={t(choices.keyboardLayout[effective.layout])}
-              />
-              <Row
-                title="Formato"
-                value={t(choices.keyboardFormat[effective.format])}
-              />
-            </DeviceInformation>
+            // Valores herdados (padrão global ou unidade sem identidade
+            // persistente) aparecem como informação, não como seletores travados.
+            <>
+              <DeviceInformation>
+                {!allowed && (
+                  <Row
+                    title="Representação do teclado"
+                    value={t(modes[preference.mode])}
+                  />
+                )}
+                <Row
+                  title="Layout"
+                  value={t(choices.keyboardLayout[effective.layout])}
+                />
+                <Row
+                  title="Formato"
+                  value={t(choices.keyboardFormat[effective.format])}
+                />
+              </DeviceInformation>
+              {allowed && (
+                <p className="astro-capability">
+                  {t("Layout e formato seguem o padrão global.")}
+                </p>
+              )}
+            </>
           )}
           {view.limited && (
             <p role="status" className="astro-capability">

@@ -180,19 +180,51 @@ test("VATA sem identidade: nome sem lápis e representação herdada como inform
   });
 });
 
-test("VATA com identidade: representação editável; layout e formato seguem a herança", async () => {
+test("VATA com identidade no padrão global: representação editável, layout e formato herdados", async () => {
   const state = await render(vataSettings(true), (container) => ({
     pencil: pencil(container),
     text: container.textContent,
     selects: selects(container),
+    preferences: rows(container, "Preferências"),
   }));
   assert.deepEqual(state.pencil, { disabled: false }, "lápis habilitado");
   assert.ok(!state.text.includes(reason));
   assert.deepEqual(state.selects, [
     { label: "Representação do teclado", disabled: false },
-    { label: "Layout", disabled: true },
-    { label: "Formato", disabled: true },
   ]);
+  assert.deepEqual(state.preferences, {
+    Layout: "ABNT2",
+    Formato: "Full Size",
+  });
+  assert.ok(state.text.includes("Layout e formato seguem o padrão global."));
+});
+
+test("VATA com identidade personalizada: layout e formato voltam a ser seletores", async () => {
+  const element = createElement(VataSettings, {
+    ...common,
+    device: { ...vata, persistentIdentity: true },
+    originalName: vata.displayName,
+    preferences: {
+      id: vata.id,
+      customName: null,
+      lastAccess: null,
+      battery: { mode: "global" },
+      keyboard: { mode: "custom", layout: "abnt2", format: "full_size" },
+    },
+    onKeyboard: async () => true,
+  });
+  const state = await render(element, (container) => ({
+    text: container.textContent,
+    selects: selects(container),
+    preferences: rows(container, "Preferências"),
+  }));
+  assert.deepEqual(state.selects, [
+    { label: "Representação do teclado", disabled: false },
+    { label: "Layout", disabled: false },
+    { label: "Formato", disabled: false },
+  ]);
+  assert.deepEqual(state.preferences, {});
+  assert.ok(!state.text.includes("Layout e formato seguem o padrão global."));
 });
 
 test("o motivo é traduzido em inglês", async () => {
