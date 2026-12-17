@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Evitar textos explicativos sobre o funcionamento interno da interface (tooltips e notas do tipo "como isso funciona"): manter apenas mensagens curtas que informem um fato ou um estado úteis ao usuário. Manter tudo padronizado: usar somente as cores, os tamanhos e os espaçamentos já definidos no Design System (quadro Foundations do Figma: https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65), sem inventar valores novos; se faltar um valor, defini-lo primeiro no Figma a partir dos tokens existentes. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 25 referências pendentes — 2 de interface, 12 de lógica e 11 de prototipação.
+**Resumo:** 26 referências pendentes — 3 de interface, 12 de lógica e 11 de prototipação.
 
 ## Ordem de execução
 
@@ -366,6 +366,22 @@ Ajustes de aparência, layout e padronização de componentes com referência vi
 - **Dependências e referências:** REF-037 (o Corrida das Sombras é um dos efeitos sem modelo visual e com controles bloqueados) e REF-035 (cabeçalho e prévia da iluminação, que previa preservar a ajuda contextual; esse trecho fica superado por esta referência). A criação de modelos visuais de prévia para os efeitos que não os têm exigiria protótipo no Figma e não faz parte desta referência.
 - **Justificativa:** Reduzir textos explicativos desnecessários e deixar a interface mais limpa, mantendo apenas mensagens com informação útil.
 - **Evidência:** Os dois textos foram colados pelo usuário na conversa, e o usuário declarou o tooltip desnecessário; leitura do código e da especificação em 13/12/2026. Sem captura específica.
+
+### REF-046 — Padronizar o topo das Configurações dos periféricos em um elemento único
+
+- **Data:** 17/12/2026
+- **Status:** Implementada — aguardando revisão DuoForge (17/12/2026): o componente `DeviceIdentity` (imagem, nome com o lápis e motivo sem reconhecimento) substitui os blocos próprios do ASTRO (`.astro-device`) e do VATA (`.vata-device`) e o da tela genérica; tamanhos e espaçamentos vêm só de `.device-identity`, o intervalo da página do teclado passou de 20 para 24 px e a margem das telas de periférico deixou de ser exclusiva do ASTRO. Medido no WebKitGTK, nos dois temas, a 1024 e 560 px: título na mesma posição, 24 px até a imagem, 4 px até o nome e 24 px até os cartões nas duas telas. PR próprio, empilhado sobre o da REF-044 (#50). Figma não alterado nesta etapa.
+- **Área:** Configurações do dispositivo (ASTRO A50, Redragon VATA PRO e tela genérica)
+- **Categoria:** Interface e consistência visual
+- **Comportamento atual:** No preview de 17/12/2026, o usuário notou que o título e o bloco de identidade das Configurações do headset tinham medidas diferentes das do teclado. Cada tela tinha regras próprias: margem superior e lateral só no ASTRO (título em 84 px × 91 px no teclado), intervalo de página de 24 px no ASTRO e 20 px no teclado, 3 px × 4 px entre imagem e nome e um `padding-block-end` de 24 px só no teclado (44 px do nome aos cartões).
+- **Comportamento desejado:** Um elemento padrão para o topo das Configurações de qualquer periférico, com o mesmo título, os mesmos tamanhos e os mesmos espaçamentos, sem ajuste individual por tela.
+- **Critérios de aceite:**
+  - Headset, teclado e tela genérica usam o mesmo componente e a mesma regra de CSS, sem regra própria de bloco por periférico.
+  - Título "Configurações" na mesma posição e no mesmo tamanho nas duas telas; nome com o mesmo tamanho; espaços iguais (título → imagem, imagem → nome, nome → cartões).
+  - Só o tamanho da imagem varia, pela categoria visual do modelo já usada na Home.
+  - Dois temas, sem estouro horizontal em janela estreita.
+- **Dependências e referências:** REF-044 (sem as linhas de texto abaixo da imagem); DEVICE_UI_SPEC.md (Configurações).
+- **Evidência:** Captura do usuário no preview; medições no WebKitGTK antes e depois (fora do Git).
 
 ## Lógica e comportamento funcional
 
