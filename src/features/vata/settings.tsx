@@ -1,4 +1,3 @@
-import { Pencil } from "lucide-react";
 import { useId, type RefObject } from "react";
 import type {
   DeviceSnapshot,
@@ -13,7 +12,7 @@ import { AstroCard } from "../astro/controls";
 import { DeviceInformation } from "../astro/page";
 import { deviceVisuals } from "../home/device-card";
 import { Choice } from "../settings/controls";
-import { DeviceName } from "../settings/device-name";
+import { DeviceName, IdentityRequired } from "../settings/device-name";
 import { choices } from "../settings/options";
 import { useVataState } from "./client";
 import {
@@ -120,32 +119,15 @@ export function VataSettings({
           height={166}
           alt=""
         />
-        {allowed ? (
-          <DeviceName
-            original={originalName}
-            custom={preferences?.customName}
-            busy={preferencesBusy}
-            error={preferencesError}
-            onSave={onRename}
-          />
-        ) : (
-          <div className="device-local-name">
-            <span>{device.displayName}</span>
-            <button
-              type="button"
-              className="size-9 alloy-button"
-              disabled
-              aria-label={t("Editar nome")}
-            >
-              <Pencil size={18} aria-hidden />
-            </button>
-          </div>
-        )}
-        {!allowed && (
-          <p className="astro-capability">
-            {t("A unidade não possui identidade persistente verificável.")}
-          </p>
-        )}
+        <DeviceName
+          editable={allowed}
+          original={originalName}
+          custom={preferences?.customName}
+          busy={preferencesBusy}
+          error={preferencesError}
+          onSave={onRename}
+        />
+        {!allowed && <IdentityRequired className="astro-capability" />}
       </header>
       <div className="astro-grid vata-settings-grid">
         <AstroCard title="Identificação">
@@ -157,54 +139,74 @@ export function VataSettings({
           <p className="astro-capability">{t(identitySummary(identity))}</p>
         </AstroCard>
         <AstroCard title="Preferências">
-          <div className="astro-row">
-            <label htmlFor={modeId} id={`${modeId}-label`}>
-              {t("Representação do teclado")}
-            </label>
-            <Choice
-              id={modeId}
-              labelId={`${modeId}-label`}
-              value={preference.mode}
-              options={modes}
-              disabled={!allowed}
-              busy={preferencesBusy}
-              onChange={choose}
-            />
-          </div>
-          <div className="astro-row">
-            <label htmlFor={layoutId} id={`${layoutId}-label`}>
-              {t("Layout")}
-            </label>
-            <Choice
-              id={layoutId}
-              labelId={`${layoutId}-label`}
-              value={effective.layout}
-              options={layouts}
-              disabled={!allowed || !custom}
-              busy={preferencesBusy}
-              onChange={(layout) =>
-                layout in choices.keyboardLayout &&
-                pair(layout as KeyboardLayout, effective.format)
-              }
-            />
-          </div>
-          <div className="astro-row">
-            <label htmlFor={formatId} id={`${formatId}-label`}>
-              {t("Formato")}
-            </label>
-            <Choice
-              id={formatId}
-              labelId={`${formatId}-label`}
-              value={effective.format}
-              options={formats}
-              disabled={!allowed || !custom}
-              busy={preferencesBusy}
-              onChange={(format) =>
-                format in choices.keyboardFormat &&
-                pair(effective.layout, format as KeyboardFormat)
-              }
-            />
-          </div>
+          {allowed ? (
+            <>
+              <div className="astro-row">
+                <label htmlFor={modeId} id={`${modeId}-label`}>
+                  {t("Representação do teclado")}
+                </label>
+                <Choice
+                  id={modeId}
+                  labelId={`${modeId}-label`}
+                  value={preference.mode}
+                  options={modes}
+                  busy={preferencesBusy}
+                  onChange={choose}
+                />
+              </div>
+              <div className="astro-row">
+                <label htmlFor={layoutId} id={`${layoutId}-label`}>
+                  {t("Layout")}
+                </label>
+                <Choice
+                  id={layoutId}
+                  labelId={`${layoutId}-label`}
+                  value={effective.layout}
+                  options={layouts}
+                  disabled={!custom}
+                  busy={preferencesBusy}
+                  onChange={(layout) =>
+                    layout in choices.keyboardLayout &&
+                    pair(layout as KeyboardLayout, effective.format)
+                  }
+                />
+              </div>
+              <div className="astro-row">
+                <label htmlFor={formatId} id={`${formatId}-label`}>
+                  {t("Formato")}
+                </label>
+                <Choice
+                  id={formatId}
+                  labelId={`${formatId}-label`}
+                  value={effective.format}
+                  options={formats}
+                  disabled={!custom}
+                  busy={preferencesBusy}
+                  onChange={(format) =>
+                    format in choices.keyboardFormat &&
+                    pair(effective.layout, format as KeyboardFormat)
+                  }
+                />
+              </div>
+            </>
+          ) : (
+            // Sem identidade persistente não há exceção individual: os valores
+            // herdados aparecem como informação, não como seletores travados.
+            <DeviceInformation>
+              <Row
+                title="Representação do teclado"
+                value={t(modes[preference.mode])}
+              />
+              <Row
+                title="Layout"
+                value={t(choices.keyboardLayout[effective.layout])}
+              />
+              <Row
+                title="Formato"
+                value={t(choices.keyboardFormat[effective.format])}
+              />
+            </DeviceInformation>
+          )}
           {view.limited && (
             <p role="status" className="astro-capability">
               {t(
@@ -217,18 +219,10 @@ export function VataSettings({
               "Define só o desenho da prévia. Não altera o teclado, o layout do sistema nem as configurações do firmware.",
             )}
           </p>
-          {!allowed ? (
-            <p className="astro-capability">
-              {t(
-                "As preferências individuais exigem uma identidade verificável.",
-              )}
+          {allowed && preferencesError && (
+            <p role="alert" className="astro-capability">
+              {t(preferencesError)}
             </p>
-          ) : (
-            preferencesError && (
-              <p role="alert" className="astro-capability">
-                {t(preferencesError)}
-              </p>
-            )
           )}
         </AstroCard>
       </div>

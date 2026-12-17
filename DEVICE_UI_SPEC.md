@@ -18,7 +18,7 @@ Nas Configurações, abaixo da imagem, apresentar o nome de exibição com a aç
 
 Aceitar Unicode e espaços internos, aparar espaços externos, rejeitar vazio ou mais de 64 caracteres visíveis e indicar a correção no campo. Nomes iguais são válidos para unidades diferentes. Manter o último nome confirmado durante o salvamento. Em falha, informar junto ao campo, manter o rascunho e permitir tentar novamente ou cancelar. Após confirmação do SQLite, atualizar imediatamente o nome na Home, nas telas do dispositivo, em seletores e referências visuais e no texto de novas notificações. Os dados técnicos continuam disponíveis no card de identificação.
 
-A edição é local e vale para dispositivos atuais e futuros com identidade estável, inclusive desconectados quando reconhecidos. Se a identidade estiver ambígua, apresentar o nome original e indicar a indisponibilidade da personalização. A operação tem o [contrato de persistência e portabilidade](DATA_MODEL.md#nome-de-exibição-do-dispositivo).
+A edição é local e vale para dispositivos atuais e futuros com identidade estável, inclusive desconectados quando reconhecidos. Se a identidade estiver ambígua, apresentar o nome original e indicar a indisponibilidade da personalização. Sem identidade persistente, o lápis não aparece: uma frase curta junto ao nome informa que nome e preferências individuais estão indisponíveis porque a unidade não informa um identificador único, e as preferências individuais (representação do teclado, notificações de bateria) aparecem como valores herdados, somente leitura, em vez de seletores desabilitados. A operação tem o [contrato de persistência e portabilidade](DATA_MODEL.md#nome-de-exibição-do-dispositivo).
 
 ## Composição e responsividade
 

@@ -54,7 +54,7 @@ import {
   type ReloadState,
 } from "./features/navigation/reload";
 import { guardSilentKeys, quietFocus } from "./lib/quiet-focus";
-import { DeviceName } from "./features/settings/device-name";
+import { DeviceName, IdentityRequired } from "./features/settings/device-name";
 import { isDemoInventory } from "./features/vata/model";
 import { VataLighting } from "./features/vata/page";
 import { VataSettings } from "./features/vata/settings";
@@ -743,6 +743,7 @@ function AppContent({
                       {device.persistentIdentity ? (
                         <DeviceName
                           key={device.id}
+                          editable
                           original={
                             original.find(({ id }) => id === device.id)
                               ?.displayName ?? device.displayName
@@ -762,11 +763,7 @@ function AppContent({
                       ) : (
                         <>
                           <h2 className="text-strong">{device.displayName}</h2>
-                          <p className="text-muted">
-                            {t(
-                              "As preferências individuais exigem uma identidade verificável.",
-                            )}
-                          </p>
+                          <IdentityRequired className="text-muted" />
                         </>
                       )}
                     </div>

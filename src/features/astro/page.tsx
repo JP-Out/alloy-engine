@@ -1,4 +1,4 @@
-import { Pencil, Radio } from "lucide-react";
+import { Radio } from "lucide-react";
 import { useId, type ReactNode, type RefObject } from "react";
 import type {
   AstroAudioRoute,
@@ -14,7 +14,7 @@ import { useText, type Text } from "../../lib/i18n";
 import { deviceVisuals } from "../home/device-card";
 import { Select } from "../../components/ui/select";
 import { Choice, Switch } from "../settings/controls";
-import { DeviceName } from "../settings/device-name";
+import { DeviceName, IdentityRequired } from "../settings/device-name";
 import { useAstro, useAstroMeter } from "./client";
 import { PhysicalSafetyNotice } from "./safety";
 import { physicalAllowed } from "./safety-state";
@@ -483,33 +483,18 @@ function AstroSettings({
           height={125}
           alt=""
         />
-        {device.persistentIdentity ? (
-          <DeviceName
-            original={originalName}
-            custom={preferences?.customName}
-            busy={preferencesBusy}
-            error={preferencesError}
-            onSave={onRename}
-          />
-        ) : (
-          <div className="device-local-name">
-            <span>{device.displayName}</span>
-            <button
-              type="button"
-              className="size-9 alloy-button"
-              disabled
-              aria-label={t("Editar nome")}
-            >
-              <Pencil size={18} aria-hidden />
-            </button>
-          </div>
-        )}
+        <DeviceName
+          editable={device.persistentIdentity}
+          original={originalName}
+          custom={preferences?.customName}
+          busy={preferencesBusy}
+          error={preferencesError}
+          onSave={onRename}
+        />
         <p>ASTRO Gaming · Gen 4 · PC/Xbox</p>
         <p className="astro-caption">Headset A00085 · Base A00087</p>
         {!device.persistentIdentity && (
-          <p className="astro-capability">
-            {t("A unidade não possui identidade persistente verificável.")}
-          </p>
+          <IdentityRequired className="astro-capability" />
         )}
       </header>
       <div className="astro-grid">
@@ -615,6 +600,24 @@ function BatteryPolicy({
   const t = useText();
   const choiceId = useId();
   const limitId = useId();
+  const suspension = suspended && (
+    <p className="astro-capability">
+      {t("O envio está suspenso pela preferência global.")}
+    </p>
+  );
+  // Sem identidade persistente não há exceção individual: a política herdada
+  // aparece como informação, não como um seletor que não pode ser usado.
+  if (!allowed)
+    return (
+      <>
+        <DeviceInformation>
+          <Field title="Notificações de bateria">
+            {t(batteryPolicies[preference.mode])}
+          </Field>
+        </DeviceInformation>
+        {suspension}
+      </>
+    );
   return (
     <>
       <div className="astro-row">
@@ -626,7 +629,6 @@ function BatteryPolicy({
           labelId={`${choiceId}-label`}
           value={preference.mode}
           options={batteryPolicies}
-          disabled={!allowed}
           busy={busy}
           onChange={(mode) => {
             if (mode === "custom") void onBattery({ mode, threshold });
@@ -644,7 +646,7 @@ function BatteryPolicy({
             id={limitId}
             labelledBy={`${limitId}-label`}
             align="end"
-            disabled={!allowed || busy}
+            disabled={busy}
             value={String(preference.threshold)}
             options={limits.map((limit) => ({
               value: String(limit),
@@ -657,17 +659,7 @@ function BatteryPolicy({
           />
         </div>
       )}
-      {!allowed ? (
-        <p className="astro-capability">
-          {t("As preferências individuais exigem uma identidade verificável.")}
-        </p>
-      ) : (
-        suspended && (
-          <p className="astro-capability">
-            {t("O envio está suspenso pela preferência global.")}
-          </p>
-        )
-      )}
+      {suspension}
     </>
   );
 }

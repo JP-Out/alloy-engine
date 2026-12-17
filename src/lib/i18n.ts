@@ -347,8 +347,8 @@ const english = {
   "Identificação inconclusiva": "Unconfirmed identity",
   "Sem permissão de acesso": "Access permission missing",
   "Base USB conectada": "USB base connected",
-  "As preferências individuais exigem uma identidade verificável.":
-    "A verifiable identity is required for device preferences.",
+  "Nome e preferências individuais indisponíveis: a unidade não informa um identificador único.":
+    "Name and individual preferences unavailable: the unit reports no unique identifier.",
   "Carregando dispositivos…": "Loading devices…",
   "Dispositivos desconectados estão ocultos.":
     "Disconnected devices are hidden.",
@@ -397,8 +397,6 @@ const english = {
     "Permission to access the device is missing.",
   "A identidade da conexão ainda não foi confirmada.":
     "The connection identity is not confirmed.",
-  "A unidade não possui identidade persistente verificável.":
-    "This unit has no verified persistent identity.",
   "A operação ainda aguarda validação.":
     "This operation is awaiting validation.",
   "Firmware não validado para esta operação.":
