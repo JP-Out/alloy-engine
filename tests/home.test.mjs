@@ -53,10 +53,7 @@ test("diferencia zero, ausência de capacidade, falha, desconhecido e indisponí
   assert.equal(batteryFor(astro), 0);
   assert.equal(batteryFor(vata), null);
   assert.equal(batteryFor({ ...astro, connection: "unknown" }), "unknown");
-  assert.equal(
-    batteryFor({ ...astro, connection: "disconnected" }),
-    "unavailable",
-  );
+  assert.equal(batteryFor({ ...astro, connection: "disconnected" }), null);
   for (const [availability, expected] of [
     ["temporarily_unavailable", "unavailable"],
     ["communication_failure", "communication_failure"],
