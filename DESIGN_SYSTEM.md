@@ -68,7 +68,7 @@ Amostras Dark e Light no Figma (referência interna) · [Arquitetura da prévia]
 
 ## Identidade visual 03B
 
-**03B** é o nome oficial do símbolo aprovado, não uma nova família tipográfica nem o nome do produto. Usar a matriz vetorial aprovada na página `Brand Identity`, sem redesenhar, simplificar ou substituir por explorações históricas. A assinatura do cabeçalho combina o símbolo com ALLOY ENGINE; manter ENGINE em azul Alloy e usar versões de contraste adequadas aos temas. O símbolo isolado é a origem do ícone do aplicativo, bandeja, tarefas e atalhos. Conferir silhueta, espaço negativo e contraste em 16, 24, 32 e 48 px; usar alinhamento óptico e espaçamento estáveis. A decisão visual não estabelece exclusividade jurídica; validar licença e anterioridade antes de distribuição pública.
+**03B** é o nome oficial do símbolo aprovado, não uma nova família tipográfica nem o nome do produto. Usar a matriz vetorial aprovada na página `Brand Identity`, sem redesenhar, simplificar ou substituir por explorações históricas. A assinatura do cabeçalho combina o símbolo com ALLOY ENGINE; manter ENGINE em azul Alloy e usar versões de contraste adequadas aos temas. O símbolo isolado é a origem do ícone do aplicativo, bandeja, tarefas e atalhos. Na bandeja, o símbolo leva margem transparente de 1/18 da largura em cada borda (`src-tauri/icons/tray.png`), para ter o tamanho óptico dos ícones vizinhos: 16 px num host de 18 px. Conferir silhueta, espaço negativo e contraste em 16, 24, 32 e 48 px; usar alinhamento óptico e espaçamento estáveis. A decisão visual não estabelece exclusividade jurídica; validar licença e anterioridade antes de distribuição pública.
 
 ## Equalização e seletores de áudio
 

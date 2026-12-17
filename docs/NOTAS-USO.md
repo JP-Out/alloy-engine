@@ -212,7 +212,7 @@ Ajustes de aparência, layout e padronização de componentes com referência vi
 ### REF-021 — Reduzir levemente o ícone do Alloy Engine na bandeja do sistema
 
 - **Data:** 12/12/2026
-- **Status:** Pendente
+- **Status:** Implementada — aguardando revisão DuoForge (17/12/2026). A bandeja faz parte do produto (política "Minimizar para a bandeja", APP_SETTINGS.md). Causa: a bandeja usava o ícone da janela (`icon.png`, 192 px), em que o 03B ocupa o quadro inteiro, e o host o desenhava 1–2 px maior que os vizinhos, que têm margem transparente (o CopyQ deixa 1/16 de cada lado). A bandeja passou a usar `src-tauri/icons/tray.png`: o vetor 03B original (`src/assets/alloy-03b.svg`, sem redesenho) com margem de 1/18 de cada lado (viewBox `-1.5 -1.5 27 27`, 144 px). No Waybar da sessão de referência (`icon-size` 18), o símbolo passa de 18 para 16 px, igual ao Steam e ao WhatsApp; ícone da janela, do lançador e do pacote sem alteração. Teste: `tray_icon_keeps_the_symbol_inside_a_transparent_margin` (margem de 8 px no quadro de 144) e a validação completa do AGENTS.md. Conferência real: binário Dev em simulação (`present`), item SNI registrado com o PNG novo e captura do Waybar com o 03B em 16×16 px; o painel tem só tema escuro, e a cor do símbolo não mudou. DESIGN_SYSTEM.md registra a margem.
 - **Área:** Bandeja do sistema / ícone do Alloy Engine
 - **Categoria:** Interface e consistência visual
 - **Comportamento atual:** Em um teste com o aplicativo na bandeja do sistema, o ícone do Alloy Engine apareceu ligeiramente maior que os demais ícones da bandeja, que são um pouco menores. Na versão atual o aplicativo não aparece na bandeja; a observação vem do teste anterior.

@@ -154,6 +154,15 @@ fn item_registered() -> bool {
         })
 }
 
+/// Tray icon: the 03B symbol (`src/assets/alloy-03b.svg`, unchanged) with a
+/// transparent margin of 1/18 on each side (viewBox `-1.5 -1.5 27 27`,
+/// rendered at 144 px). The window icon fills its whole canvas, so the tray
+/// host drew it 1–2 px larger than its neighbours (REF-021); at the 18 px of
+/// the reference Waybar the symbol now takes 16 px.
+fn tray_icon() -> tauri::image::Image<'static> {
+    tauri::include_image!("icons/tray.png")
+}
+
 fn enable_tray(window: &WebviewWindow, use_english: bool) -> tauri::Result<()> {
     use tauri::{
         menu::{Menu, MenuItem},
@@ -185,7 +194,7 @@ fn enable_tray(window: &WebviewWindow, use_english: bool) -> tauri::Result<()> {
         TRAY_ENGLISH.set(Some(use_english));
         return Ok(());
     }
-    let mut builder = TrayIconBuilder::with_id(tray_id())
+    let builder = TrayIconBuilder::with_id(tray_id())
         .menu(&menu)
         .title(crate::channel::current().name)
         .on_menu_event(|app, event| match event.id.as_ref() {
@@ -193,10 +202,7 @@ fn enable_tray(window: &WebviewWindow, use_english: bool) -> tauri::Result<()> {
             "alloy-quit" => app.exit(0),
             _ => {}
         });
-    if let Some(icon) = window.app_handle().default_window_icon() {
-        builder = builder.icon(icon.clone());
-    }
-    builder.build(window)?;
+    builder.icon(tray_icon()).build(window)?;
     TRAY_ENGLISH.set(Some(use_english));
     Ok(())
 }
@@ -353,6 +359,23 @@ pub(super) async fn choose_file(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn tray_icon_keeps_the_symbol_inside_a_transparent_margin() {
+        let icon = tray_icon();
+        let (width, height) = (icon.width() as usize, icon.height() as usize);
+        assert_eq!((width, height), (144, 144));
+        let opaque = |x: usize, y: usize| icon.rgba()[(y * width + x) * 4 + 3] > 0;
+        let (mut left, mut top, mut right, mut bottom) = (width, height, 0, 0);
+        for y in 0..height {
+            for x in (0..width).filter(|&x| opaque(x, y)) {
+                (left, top) = (left.min(x), top.min(y));
+                (right, bottom) = (right.max(x + 1), bottom.max(y + 1));
+            }
+        }
+        // 1/18 of the canvas on each side: 1 px at the 18 px reference size.
+        assert_eq!((left, top, right, bottom), (8, 8, 136, 136));
+    }
 
     #[test]
     fn unexpected_watcher_responses_are_unavailable() {
