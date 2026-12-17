@@ -55,7 +55,10 @@ async function styles() {
 test("a linha do preset separa o nome do botão de opções com 8 px", async () => {
   const body = await styles();
   const row = body(".eq-preset-row");
-  assert.match(row, /column-gap: 8px;/);
+  // O afastamento é recuo do botão do nome, que continua clicável nele; a
+  // linha não tem vão entre os botões.
+  assert.doesNotMatch(row, /gap/);
+  assert.match(body(".eq-preset-name"), /padding-inline-end: 8px;/);
   // O botão aparece e some só pela opacidade: nada de display ou visibility,
   // que tirariam o espaço dele e moveriam a marca.
   const trigger = body(".eq-preset-row .eq-menu-trigger");
