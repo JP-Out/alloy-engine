@@ -14,6 +14,7 @@ import { useText, type Text } from "../../lib/i18n";
 import { deviceVisuals } from "../home/device-card";
 import { Select } from "../../components/ui/select";
 import { Choice, Switch } from "../settings/controls";
+import { DeviceTitle } from "../navigation/device-title";
 import { DeviceName, IdentityRequired } from "../settings/device-name";
 import { personalizable } from "../settings/preferences";
 import { useAstro, useAstroMeter } from "./client";
@@ -81,9 +82,7 @@ export function AstroPage(props: AstroProps) {
       ) : (
         <div className="astro-heading">
           <div>
-            <p className="astro-eyebrow">
-              {props.preferences?.customName ?? "ASTRO A50 Wireless"}
-            </p>
+            <DeviceTitle device={device} className="astro-eyebrow" />
             <h1 ref={heading} tabIndex={-1} className="text-view font-semibold">
               {t(title)}
             </h1>

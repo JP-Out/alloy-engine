@@ -42,6 +42,12 @@
   overflow-wrap: anywhere;
 }
 
+/* O bloco do nome e do título ocupa o espaço até o estado e a bateria, para o
+   nome do dispositivo (REF-034) truncar ali, e não na largura do título. */
+.astro-heading > div:first-child {
+  flex: 1 1 auto;
+}
+
 .astro-eyebrow {
   color: var(--astro-value);
   font-size: 13px;

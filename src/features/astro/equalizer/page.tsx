@@ -15,6 +15,7 @@ import type {
   EqPreset,
 } from "../../../lib/contracts";
 import { errorText, useText, type Text } from "../../../lib/i18n";
+import { DeviceTitle } from "../../navigation/device-title";
 import { SettingsDialog } from "../../settings/controls";
 import {
   createEqPreset,
@@ -369,7 +370,7 @@ export function EqualizerPage({
         <h1 ref={heading} tabIndex={-1} className="text-view font-semibold">
           {t("Equalizador")}
         </h1>
-        <p>ASTRO A50 Wireless · Gen 4</p>
+        {device && <DeviceTitle device={device} />}
       </header>
       <div className="eq-columns">
         <section

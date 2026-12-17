@@ -250,6 +250,18 @@ h1[tabindex="-1"]:focus {
   flex: none;
 }
 
+/* REF-034: nome de exibição do periférico nos cabeçalhos das visões. Fica
+   numa linha e termina em reticências na largura disponível do bloco; não
+   contribui para a largura dele, que segue o título da visão (em qualquer
+   idioma), o indicador de estado e a janela. */
+.device-title {
+  inline-size: 0;
+  min-inline-size: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .alloy-select-value {
   min-inline-size: 0;
   overflow: hidden;

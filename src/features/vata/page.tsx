@@ -7,6 +7,7 @@ import {
   type LocalDevicePreference,
 } from "../../lib/contracts";
 import { useText, type Text } from "../../lib/i18n";
+import { DeviceTitle } from "../navigation/device-title";
 import { Switch } from "../settings/controls";
 import {
   ColorEditor,
@@ -38,8 +39,6 @@ import {
   writeView,
 } from "./model";
 import { KeyboardPreview } from "./preview";
-
-export const PRODUCT_NAME = "Redragon VATA PRO";
 
 export interface VataProps {
   device: DeviceSnapshot;
@@ -123,8 +122,8 @@ export function VataLighting({
       <h1 ref={heading} tabIndex={-1} className="text-view font-semibold">
         {t("Iluminação")}
       </h1>
-      <section className="vata-identity" aria-label={PRODUCT_NAME}>
-        <p className="vata-product">{PRODUCT_NAME}</p>
+      <section className="vata-identity" aria-label={device.displayName}>
+        <DeviceTitle device={device} className="vata-product" />
         <KeyboardPreview
           geometry={keyboard.geometry}
           emission={view.emission}
