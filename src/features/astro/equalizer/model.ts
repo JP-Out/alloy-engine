@@ -114,6 +114,23 @@ const fits = (name: string) =>
   encoder.encode(name).length <= NAME_BYTES &&
   Array.from(graphemes.segment(name)).length <= NAME_LIMIT;
 
+// Nome de cópia com o prefixo, a base e o sufixo, cortando o fim da base até
+// caber nos limites (se nada dela couber, fica só o prefixo e o sufixo).
+function fitted(prefix: string, base: string, suffix: string) {
+  const parts = Array.from(graphemes.segment(base), ({ segment }) => segment);
+  const build = (keep: number) =>
+    [prefix, trimmed(parts.slice(0, keep).join(""))].filter(Boolean).join(" ") +
+    suffix;
+  let keep = parts.length;
+  let name = build(keep);
+  while (keep > 0 && !fits(name)) name = build(--keep);
+  return name;
+}
+
+// Numeração que esta função gera no fim do nome: " (2)" ou maior, ou só "(2)"
+// quando a base é vazia.
+const numbered = /^(?:(.*?)\p{White_Space}+)?\(([2-9]|[1-9]\d+)\)$/su;
+
 // REF-031: nome sugerido ao duplicar. "Cópia de X" e, se já existir, "Cópia de
 // X (2)", "(3)"…; duplicar uma cópia não acumula o prefixo (o de qualquer
 // idioma) nem o número. Os nomes são comparados sem diferenciar maiúsculas, e
@@ -125,40 +142,47 @@ export function copyName(
   taken: Iterable<string>,
 ) {
   const fold = (name: string) => trimmed(name).toLocaleLowerCase();
-  const used = new Set(Array.from(taken, fold));
+  const names = Array.from(taken, trimmed);
+  const used = new Set(names.map(fold));
+  // Prefixo (de qualquer idioma) seguido do nome, ou só o prefixo (sugestão de
+  // um nome que não coube nos limites).
+  const copyOf = (name: string) => {
+    const lower = name.toLocaleLowerCase();
+    const found = [prefix, ...copyPrefixes].find((item) => {
+      const start = item.toLocaleLowerCase();
+      return lower === start || lower.startsWith(`${start} `);
+    });
+    return found && { prefix: found, rest: trimmed(name.slice(found.length)) };
+  };
   let base = trimmed(source);
-  // Prefixo seguido do nome, ou só o prefixo (sugestão de um nome que não
-  // coube nos limites).
-  const lower = base.toLocaleLowerCase();
-  const copied = [prefix, ...copyPrefixes].find((item) => {
-    const start = item.toLocaleLowerCase();
-    return lower === start || lower.startsWith(`${start} `);
-  });
-  if (copied) {
-    const rest = trimmed(base.slice(copied.length));
-    // Só a numeração que esta função gera (espaço e "(2)" ou maior) sai do
-    // fim: "Rock(2024)" mantém o número. O número sozinho sai quando o
-    // prefixo isolado já existe ("Cópia de (2)" é a cópia seguinte de "Cópia
-    // de"); senão, "Cópia de (2)" é a cópia de um preset chamado "(2)".
-    const count = "\\(([2-9]|[1-9]\\d+)\\)$";
-    if (new RegExp(`^${count}`, "u").test(rest))
-      base = used.has(fold(copied)) ? "" : rest;
-    else
-      base =
-        trimmed(
-          rest.replace(new RegExp(`\\p{White_Space}${count}`, "u"), ""),
-        ) || rest;
+  let first = 1;
+  const copy = copyOf(base);
+  if (copy) {
+    base = copy.rest;
+    // O número final só é a numeração gerada quando outra cópia existente
+    // é da mesma série, isto é, quando esta função geraria exatamente este
+    // nome a partir dela; senão ele faz parte do nome ("Rock (2024)", ou um
+    // preset chamado "(2)"). A base da série pode ter sido cortada para caber.
+    const match = numbered.exec(copy.rest);
+    const own = fold(source);
+    const series =
+      match &&
+      names.some((name) => {
+        const other = name && fold(name) !== own ? copyOf(name) : undefined;
+        if (!other || fold(other.prefix) !== fold(copy.prefix)) return false;
+        const plain = numbered.exec(other.rest)?.[1] ?? other.rest;
+        const generated = fitted(copy.prefix, plain, ` (${match[2]})`);
+        return fold(generated) === own;
+      });
+    if (match && series) {
+      base = trimmed(match[1] ?? "");
+      // A série continua na numeração: o nome sem número já é dela (ou é a
+      // versão sem corte de uma base cortada).
+      if (fold(copy.prefix) === fold(prefix)) first = 2;
+    }
   }
-  const parts = Array.from(graphemes.segment(base), ({ segment }) => segment);
-  for (let copy = 1; ; copy += 1) {
-    const suffix = copy === 1 ? "" : ` (${copy})`;
-    const build = (keep: number) =>
-      [prefix, trimmed(parts.slice(0, keep).join(""))]
-        .filter(Boolean)
-        .join(" ") + suffix;
-    let keep = parts.length;
-    let name = build(keep);
-    while (keep > 0 && !fits(name)) name = build(--keep);
+  for (let count = first; ; count += 1) {
+    const name = fitted(prefix, base, count === 1 ? "" : ` (${count})`);
     if (!used.has(fold(name))) return name;
   }
 }

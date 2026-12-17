@@ -467,6 +467,31 @@ test("copyName sugere Cópia de, numera as cópias seguintes e não acumula pref
     copyName("Cópia de Rock (1)", "Cópia de", []),
     "Cópia de Rock (1)",
   );
+  // Com espaço também: sem outra cópia da mesma série, o número é do nome.
+  const spaced = ["Rock (2024)", "Cópia de Rock (2024)"];
+  assert.equal(copyName(spaced[0], "Cópia de", [spaced[0]]), spaced[1]);
+  assert.equal(copyName(spaced[1], "Cópia de", spaced), `${spaced[1]} (2)`);
+  assert.equal(
+    copyName(spaced[1], "Cópia de", [...spaced, `${spaced[1]} (2)`]),
+    `${spaced[1]} (3)`,
+  );
+  // A série continua mesmo sem a primeira cópia, e em outro idioma começa
+  // de novo.
+  assert.equal(
+    copyName("Cópia de Rock (2)", "Cópia de", [
+      "Rock",
+      "Cópia de Rock (2)",
+      "Cópia de Rock (3)",
+    ]),
+    "Cópia de Rock (4)",
+  );
+  assert.equal(
+    copyName("Copy of Rock (2)", "Cópia de", [
+      "Copy of Rock",
+      "Copy of Rock (2)",
+    ]),
+    "Cópia de Rock",
+  );
   // O número só é tratado como sufixo de cópia quando há o prefixo.
   assert.equal(copyName("Rock (2)", "Cópia de", []), "Cópia de Rock (2)");
   // Inglês, e o prefixo do outro idioma também não acumula.
@@ -523,6 +548,13 @@ test("copyName sugere Cópia de, numera as cópias seguintes e não acumula pref
       `${prefix}: duplicar a cópia não repete o prefixo`,
     );
   }
+  // Duplicações seguidas de um nome longo mantêm a numeração da série, com
+  // a base cortada.
+  const series = [long, first, second];
+  const third = `Cópia de ${"a".repeat(51)} (3)`;
+  assert.equal(copyName(second, "Cópia de", series), third);
+  assert.equal(copyName(first, "Cópia de", series), third);
+  assert.equal(copyName(long, "Cópia de", series), third);
   // O corte não deixa espaço antes do número.
   assert.equal(
     copyName(`${"b".repeat(50)} xxxx`, "Cópia de", [
