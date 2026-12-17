@@ -11,10 +11,9 @@ import type {
   LocalDevicePreference,
 } from "../../lib/contracts";
 import { useText, type Text } from "../../lib/i18n";
-import { deviceVisuals } from "../home/device-card";
 import { Select } from "../../components/ui/select";
 import { Choice, Switch } from "../settings/controls";
-import { DeviceName, IdentityRequired } from "../settings/device-name";
+import { DeviceSettingsTop } from "../settings/device-name";
 import { personalizable } from "../settings/preferences";
 import { useAstro, useAstroMeter } from "./client";
 import { PhysicalSafetyNotice } from "./safety";
@@ -73,11 +72,18 @@ export function AstroPage(props: AstroProps) {
   const snapshot = controller.snapshot;
   const title = settings ? "Configurações" : "Controles";
   return (
-    <div className="astro-page">
+    <div className={settings ? "astro-page device-settings" : "astro-page"}>
       {settings ? (
-        <h1 ref={heading} tabIndex={-1} className="text-view font-semibold">
-          {t(title)}
-        </h1>
+        <DeviceSettingsTop
+          heading={heading}
+          model="astro_a50_gen4_pc_xbox"
+          editable={personalizable(device, props.preferences)}
+          original={props.originalName}
+          custom={props.preferences?.customName}
+          busy={props.preferencesBusy}
+          error={props.preferencesError}
+          onSave={props.onRename}
+        />
       ) : (
         <div className="astro-heading">
           <div>
@@ -447,12 +453,9 @@ function Field({ title, children }: { title: Text; children: ReactNode }) {
 function AstroSettings({
   controller,
   device,
-  originalName,
   preferences,
   global,
   preferencesBusy,
-  preferencesError,
-  onRename,
   onBattery,
 }: AstroProps & { controller: Controller }) {
   const t = useText();
@@ -475,23 +478,6 @@ function AstroSettings({
         : t("Conexão desconhecida");
   return (
     <>
-      <header className="astro-device">
-        <img
-          src={deviceVisuals.astro_a50_gen4_pc_xbox.source}
-          width={125}
-          height={125}
-          alt=""
-        />
-        <DeviceName
-          editable={allowed}
-          original={originalName}
-          custom={preferences?.customName}
-          busy={preferencesBusy}
-          error={preferencesError}
-          onSave={onRename}
-        />
-        {!allowed && <IdentityRequired className="astro-capability" />}
-      </header>
       <div className="astro-grid">
         <div className="astro-column">
           <AstroCard title="Identificação">

@@ -16,7 +16,6 @@ import { listEqPresets, editEqPreset } from "./features/astro/equalizer-ipc";
 import { AstroPage } from "./features/astro/page";
 import { setAstroActivity } from "./features/astro/client";
 import { Home } from "./features/home/home";
-import { deviceVisuals } from "./features/home/device-card";
 import {
   useHomeInventory,
   useHomeViewPreference,
@@ -54,7 +53,7 @@ import {
   type ReloadState,
 } from "./features/navigation/reload";
 import { guardSilentKeys, quietFocus } from "./lib/quiet-focus";
-import { DeviceName, IdentityRequired } from "./features/settings/device-name";
+import { DeviceSettingsTop } from "./features/settings/device-name";
 import {
   effectiveDevices,
   personalizable,
@@ -675,14 +674,7 @@ function AppContent({
             onHome={returnHome}
             onView={chooseDeviceView}
           >
-            <main
-              ref={routeContent}
-              className={
-                device?.model === "astro_a50_gen4_pc_xbox"
-                  ? "device-scroll astro-scroll"
-                  : "device-scroll"
-              }
-            >
+            <main ref={routeContent} className="device-scroll">
               {route.view === "equalizer" ? (
                 <EqualizerPage
                   library={equalizer}
@@ -757,51 +749,51 @@ function AppContent({
                   />
                 )
               ) : (
-                <div className="device-content">
-                  <h1
-                    ref={heading}
-                    tabIndex={-1}
-                    className="text-view font-semibold"
-                  >
-                    {t(deviceViewLabels[route.view])}
-                  </h1>
+                <div
+                  className={
+                    route.view === "settings" && device
+                      ? "device-content device-settings"
+                      : "device-content"
+                  }
+                >
                   {route.view === "settings" && device ? (
-                    <div className="device-identity">
-                      <img src={deviceVisuals[route.model].source} alt="" />
-                      {personalizable(
+                    <DeviceSettingsTop
+                      heading={heading}
+                      key={device.id}
+                      model={route.model}
+                      editable={personalizable(
                         device,
                         preferences?.find(({ id }) => id === device.id),
-                      ) ? (
-                        <DeviceName
-                          key={device.id}
-                          editable
-                          original={
-                            original.find(({ id }) => id === device.id)
-                              ?.displayName ?? device.displayName
-                          }
-                          custom={
-                            preferences?.find(({ id }) => id === device.id)
-                              ?.customName
-                          }
-                          busy={store.pending || !store.snapshot}
-                          error={store.error}
-                          onSave={(name) =>
-                            store.write((revision) =>
-                              renameDevice(device.id, name, revision),
-                            )
-                          }
-                        />
-                      ) : (
-                        <>
-                          <h2 className="text-strong">{device.displayName}</h2>
-                          <IdentityRequired className="text-muted" />
-                        </>
                       )}
-                    </div>
+                      original={
+                        original.find(({ id }) => id === device.id)
+                          ?.displayName ?? device.displayName
+                      }
+                      custom={
+                        preferences?.find(({ id }) => id === device.id)
+                          ?.customName
+                      }
+                      busy={store.pending || !store.snapshot}
+                      error={store.error}
+                      onSave={(name) =>
+                        store.write((revision) =>
+                          renameDevice(device.id, name, revision),
+                        )
+                      }
+                    />
                   ) : (
-                    <p className="mt-1 text-muted">
-                      {device?.displayName ?? route.displayName}
-                    </p>
+                    <>
+                      <h1
+                        ref={heading}
+                        tabIndex={-1}
+                        className="text-view font-semibold"
+                      >
+                        {t(deviceViewLabels[route.view])}
+                      </h1>
+                      <p className="mt-1 text-muted">
+                        {device?.displayName ?? route.displayName}
+                      </p>
+                    </>
                   )}
                   {(!device || device.connection !== "connected") && (
                     <p className="mt-2 text-muted" role="status">

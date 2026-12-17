@@ -367,6 +367,22 @@ Ajustes de aparência, layout e padronização de componentes com referência vi
 - **Justificativa:** Reduzir textos explicativos desnecessários e deixar a interface mais limpa, mantendo apenas mensagens com informação útil.
 - **Evidência:** Os dois textos foram colados pelo usuário na conversa, e o usuário declarou o tooltip desnecessário; leitura do código e da especificação em 13/12/2026. Sem captura específica.
 
+### REF-046 — Padronizar o topo das Configurações dos periféricos em um elemento único
+
+- **Data:** 17/12/2026
+- **Status:** Concluída (17/12/2026, merge do PR #51 autorizado pelo usuário): revisão DuoForge 2/5 aprovada em `5af0518` (a 1/5 pediu incluir o título no elemento padrão, corrigido em `673330c`; revisão estática, contexto complementar parcial, tela genérica verificada só no código); testes DOM, WebKitGTK nos dois temas a 1024 e 560 px e teste do usuário no `npm run preview`. o componente `DeviceSettingsTop` (título "Configurações" com o foco da navegação, imagem, nome com o lápis e motivo sem reconhecimento) substitui os títulos e blocos próprios do ASTRO (`.astro-device`), do VATA (`.vata-device`, `.vata-settings h1`) e da tela genérica; tamanhos e espaçamentos vêm só de `.device-settings-top`, `.device-identity` e da regra comum das páginas de Configurações (`.device-scroll > .device-settings`, 24 px até os cartões), e a margem das telas de periférico deixou de ser exclusiva do ASTRO. Nas Configurações do headset, as mensagens de estado (indisponível, carregando, erro) passaram a vir abaixo do nome, antes dos cartões. Revisão DuoForge 1/5 (`93ba430`): 1 obrigatória (o título ainda era de cada tela), corrigida. Medido no WebKitGTK, nos dois temas, a 1024 e 560 px: título na mesma posição, 24 px até a imagem, 4 px até o nome e 24 px até os cartões nas duas telas. PR próprio, empilhado sobre o da REF-044 (#50). Figma não alterado nesta etapa.
+- **Área:** Configurações do dispositivo (ASTRO A50, Redragon VATA PRO e tela genérica)
+- **Categoria:** Interface e consistência visual
+- **Comportamento atual:** No preview de 17/12/2026, o usuário notou que o título e o bloco de identidade das Configurações do headset tinham medidas diferentes das do teclado. Cada tela tinha regras próprias: margem superior e lateral só no ASTRO (título em 84 px × 91 px no teclado), intervalo de página de 24 px no ASTRO e 20 px no teclado, 3 px × 4 px entre imagem e nome e um `padding-block-end` de 24 px só no teclado (44 px do nome aos cartões).
+- **Comportamento desejado:** Um elemento padrão para o topo das Configurações de qualquer periférico, com o mesmo título, os mesmos tamanhos e os mesmos espaçamentos, sem ajuste individual por tela.
+- **Critérios de aceite:**
+  - Headset, teclado e tela genérica usam o mesmo componente e a mesma regra de CSS, sem regra própria de bloco por periférico.
+  - Título "Configurações" na mesma posição e no mesmo tamanho nas duas telas; nome com o mesmo tamanho; espaços iguais (título → imagem, imagem → nome, nome → cartões).
+  - Só o tamanho da imagem varia, pela categoria visual do modelo já usada na Home.
+  - Dois temas, sem estouro horizontal em janela estreita.
+- **Dependências e referências:** REF-044 (sem as linhas de texto abaixo da imagem); DEVICE_UI_SPEC.md (Configurações).
+- **Evidência:** Captura do usuário no preview; medições no WebKitGTK antes e depois (fora do Git).
+
 ## Lógica e comportamento funcional
 
 Ajustes de regras, estados, navegação e interação. Inclui, futuramente, regras de funcionamento de controles, reset, volume e outros componentes; esses exemplos não são novas pendências.

@@ -5,7 +5,6 @@
 // leitura do dispositivo.
 // Roda em processo próprio (veja o script `test`): registra globais de DOM.
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
 import { after, before, test } from "node:test";
 import {
   act,
@@ -93,7 +92,7 @@ test("o cabeçalho de Controles não mostra a variante do hardware", async () =>
 
 test("o bloco abaixo da imagem nas Configurações não tem texto fixo de modelo", async () => {
   const identity = await render(true, (container) => {
-    const block = container.querySelector(".astro-device");
+    const block = container.querySelector(".device-identity");
     if (!block) return undefined;
     const name = block.querySelector(".device-local-name span")?.textContent;
     // O nome pode conter termos de modelo e variante (o nome padrão contém);
@@ -105,15 +104,4 @@ test("o bloco abaixo da imagem nas Configurações não tem texto fixo de modelo
   assert.ok(identity, "o bloco existe");
   assert.equal(identity.name, astro.displayName);
   assert.equal(identity.rest, "");
-});
-
-test("sem as linhas de texto, o bloco não reserva espaço abaixo do nome", async () => {
-  // O espaço até os cartões é só o intervalo da página (`.astro-page`).
-  const css = await readFile(
-    new URL("../../src/features/astro/astro.css", import.meta.url),
-    "utf8",
-  );
-  const block = css.match(/\n\.astro-device \{([^}]*)\}/)?.[1] ?? "";
-  assert.ok(block.includes("display: grid;"), "a regra do bloco existe");
-  assert.doesNotMatch(block, /padding|margin/);
 });
