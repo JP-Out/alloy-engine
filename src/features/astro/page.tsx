@@ -11,10 +11,9 @@ import type {
   LocalDevicePreference,
 } from "../../lib/contracts";
 import { useText, type Text } from "../../lib/i18n";
-import { deviceVisuals } from "../home/device-card";
 import { Select } from "../../components/ui/select";
 import { Choice, Switch } from "../settings/controls";
-import { DeviceName, IdentityRequired } from "../settings/device-name";
+import { DeviceIdentity } from "../settings/device-name";
 import { personalizable } from "../settings/preferences";
 import { useAstro, useAstroMeter } from "./client";
 import { PhysicalSafetyNotice } from "./safety";
@@ -475,23 +474,15 @@ function AstroSettings({
         : t("Conexão desconhecida");
   return (
     <>
-      <header className="astro-device">
-        <img
-          src={deviceVisuals.astro_a50_gen4_pc_xbox.source}
-          width={125}
-          height={125}
-          alt=""
-        />
-        <DeviceName
-          editable={allowed}
-          original={originalName}
-          custom={preferences?.customName}
-          busy={preferencesBusy}
-          error={preferencesError}
-          onSave={onRename}
-        />
-        {!allowed && <IdentityRequired className="astro-capability" />}
-      </header>
+      <DeviceIdentity
+        model="astro_a50_gen4_pc_xbox"
+        editable={allowed}
+        original={originalName}
+        custom={preferences?.customName}
+        busy={preferencesBusy}
+        error={preferencesError}
+        onSave={onRename}
+      />
       <div className="astro-grid">
         <div className="astro-column">
           <AstroCard title="Identificação">

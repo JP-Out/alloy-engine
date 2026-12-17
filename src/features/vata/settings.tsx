@@ -10,9 +10,8 @@ import type {
 import { useText, type Text } from "../../lib/i18n";
 import { AstroCard } from "../astro/controls";
 import { DeviceInformation } from "../astro/page";
-import { deviceVisuals } from "../home/device-card";
 import { Choice } from "../settings/controls";
-import { DeviceName, IdentityRequired } from "../settings/device-name";
+import { DeviceIdentity } from "../settings/device-name";
 import { choices } from "../settings/options";
 import { personalizable } from "../settings/preferences";
 import { useVataState } from "./client";
@@ -113,23 +112,15 @@ export function VataSettings({
       <h1 ref={heading} tabIndex={-1} className="text-view font-semibold">
         {t("Configurações")}
       </h1>
-      <header className="vata-device">
-        <img
-          src={deviceVisuals.redragon_vata_pro_abnt2.source}
-          width={418}
-          height={166}
-          alt=""
-        />
-        <DeviceName
-          editable={allowed}
-          original={originalName}
-          custom={preferences?.customName}
-          busy={preferencesBusy}
-          error={preferencesError}
-          onSave={onRename}
-        />
-        {!allowed && <IdentityRequired className="astro-capability" />}
-      </header>
+      <DeviceIdentity
+        model="redragon_vata_pro_abnt2"
+        editable={allowed}
+        original={originalName}
+        custom={preferences?.customName}
+        busy={preferencesBusy}
+        error={preferencesError}
+        onSave={onRename}
+      />
       <div className="astro-grid vata-settings-grid">
         <AstroCard title="Identificação">
           <DeviceInformation>

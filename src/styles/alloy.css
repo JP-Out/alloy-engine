@@ -351,9 +351,11 @@ h1[tabindex="-1"]:focus {
   border-inline-end: 1px solid var(--alloy-outline);
 }
 
+/* REF-046: a mesma margem em todas as telas de periférico (era só do ASTRO,
+   48 px a 1440 px como no Figma); o título de cada visão fica no mesmo lugar. */
 .device-scroll {
   min-inline-size: 0;
-  padding: clamp(16px, 3vw, 32px);
+  padding: 24px clamp(20px, 3.34vw, 48px) clamp(16px, 3vw, 32px);
 }
 
 .device-content {

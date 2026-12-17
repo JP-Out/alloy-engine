@@ -366,17 +366,37 @@
   display: none;
 }
 
+/* REF-046: identidade no topo das Configurações, igual para todo periférico:
+   imagem, nome e, sem reconhecimento, o motivo. A distância até o título e
+   até os cartões é só o intervalo da página. */
 .device-identity {
-  max-inline-size: min(100%, 360px);
-  margin-block: 16px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  justify-self: stretch;
+  gap: 4px;
+  text-align: center;
+  overflow-wrap: anywhere;
+  color: var(--alloy-muted);
 }
 
 .device-identity img {
   display: block;
-  inline-size: min(100%, 200px);
-  block-size: 112px;
-  margin-inline: auto;
+  max-inline-size: 100%;
   object-fit: contain;
+}
+
+/* Imagem larga (teclado): altura fixa, como antes; a largura cede à janela. */
+.device-identity[data-size="wide"] img {
+  block-size: 166px;
+}
+
+.device-identity .device-local-name {
+  max-inline-size: 100%;
+  color: var(--alloy-text);
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 30px;
 }
 
 .device-local-name {

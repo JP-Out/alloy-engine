@@ -602,36 +602,11 @@
 .vata-settings {
   container-type: inline-size;
   justify-items: center;
-  gap: 20px;
+  gap: 24px;
 }
 
 .vata-settings h1 {
   justify-self: start;
-}
-
-.vata-device {
-  display: grid;
-  justify-items: center;
-  gap: 4px;
-  color: var(--alloy-muted);
-  padding-block-end: 24px;
-  text-align: center;
-  overflow-wrap: anywhere;
-}
-
-.vata-device img {
-  object-fit: contain;
-  display: block;
-  inline-size: min(418px, 100%);
-  block-size: 166px;
-}
-
-.vata-device .device-local-name {
-  color: var(--alloy-text);
-  font-size: 22px;
-  line-height: 30px;
-  font-weight: 600;
-  max-inline-size: 100%;
 }
 
 .vata-settings-grid {

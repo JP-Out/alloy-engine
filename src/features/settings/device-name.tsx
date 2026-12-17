@@ -1,7 +1,9 @@
 import { Pencil, RotateCcw } from "lucide-react";
 import { useId, useRef, useState, type FormEvent } from "react";
 import { Button } from "../../components/ui/button";
+import type { DeviceModel } from "../../lib/contracts";
 import { useText, type Text } from "../../lib/i18n";
+import { deviceVisuals } from "../home/device-card";
 import { SettingsDialog } from "./controls";
 import { nameForSave, type DeviceNameDraft } from "./name";
 
@@ -40,6 +42,53 @@ export function DeviceName({
       error={error}
       onSave={onSave}
     />
+  );
+}
+
+/** Tamanho da imagem nas Configurações, pela categoria visual do modelo. */
+const identityImage = {
+  compact: { width: 125, height: 125 },
+  wide: { width: 418, height: 166 },
+} as const;
+
+/**
+ * REF-046: identidade no topo das Configurações de qualquer periférico, o
+ * mesmo elemento para todos: a imagem do modelo, o nome com o lápis e, sem
+ * reconhecimento, o motivo. Espaçamentos e tamanhos vêm só de
+ * `.device-identity`; a imagem segue a categoria visual do modelo
+ * (`deviceVisuals`), sem ajuste por tela.
+ */
+export function DeviceIdentity({
+  model,
+  editable,
+  original,
+  custom,
+  busy,
+  error,
+  onSave,
+}: {
+  model: Exclude<DeviceModel, "unknown">;
+  editable: boolean;
+  original: string;
+  custom: string | undefined | null;
+  busy: boolean;
+  error: Text | null;
+  onSave: (name: string | null) => Promise<boolean>;
+}) {
+  const visual = deviceVisuals[model];
+  return (
+    <header className="device-identity" data-size={visual.width}>
+      <img src={visual.source} {...identityImage[visual.width]} alt="" />
+      <DeviceName
+        editable={editable}
+        original={original}
+        custom={custom}
+        busy={busy}
+        error={error}
+        onSave={onSave}
+      />
+      {!editable && <IdentityRequired className="astro-capability" />}
+    </header>
   );
 }
 
