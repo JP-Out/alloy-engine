@@ -351,19 +351,8 @@ export function VataLighting({
           {t(written.text)}
         </p>
       )}
-      {reading && (
-        <p className="vata-note astro-caption">
-          {write.enabled
-            ? t(
-                "As alterações são gravadas no teclado e podem continuar valendo depois de desconectá-lo.",
-              )
-            : t(
-                "Somente leitura nesta versão. A alteração da iluminação ainda não está disponível.",
-              )}{" "}
-          {t(
-            "Prévia calculada a partir da leitura. Não reproduz a animação nem o estado instantâneo do teclado.",
-          )}
-        </p>
+      {reading && !write.enabled && (
+        <p className="vata-note astro-caption">{t("Somente leitura")}</p>
       )}
       {editingColor && (!reading || write.color) && (
         <ColorEditor

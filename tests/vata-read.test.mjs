@@ -84,7 +84,17 @@ test("o estado aceso só vem da leitura e brilho zero sem validação é desconh
     }),
   );
   assert.equal(unknown.toggle, "unknown");
-  assert.deepEqual(unknown.emission, { kind: "unknown" });
+  // A falta de modelo do Passagem Dupla independe do estado do interruptor.
+  assert.deepEqual(unknown.emission, { kind: "unavailable" });
+  const solid = readingView(
+    snapshot({
+      effect: { kind: "known", id: 6 },
+      brightness: { value: { kind: "level", value: 0 }, read: "confirmed" },
+      color: { value: { r: 0, g: 0, b: 255, flag: 0 }, read: "confirmed" },
+      lit: "unknown",
+    }),
+  );
+  assert.deepEqual(solid.emission, { kind: "unknown" });
 });
 
 test("cor só desenha o Sólido quando lida e a direção bruta sem par fica sem segmento", () => {
@@ -103,7 +113,9 @@ test("cor só desenha o Sólido quando lida e a direção bruta sem par fica sem
   const noColor = readingView(
     snapshot({ effect: { kind: "known", id: 6 }, speed: null, lit: "unknown" }),
   );
-  assert.deepEqual(noColor.emission, { kind: "unavailable" });
+  assert.deepEqual(noColor.emission, { kind: "unknown" });
+  const palette = readingView(snapshot({ effect: { kind: "known", id: 17 } }));
+  assert.deepEqual(palette.emission, { kind: "unknown" });
   const shadows = readingView(
     snapshot({
       effect: { kind: "known", id: 12 },
@@ -114,6 +126,15 @@ test("cor só desenha o Sólido quando lida e a direção bruta sem par fica sem
       lit: "unknown",
     }),
   );
+  assert.deepEqual(shadows.emission, { kind: "unavailable" });
+  const zero = snapshot({
+    effect: { kind: "known", id: 12 },
+    brightness: { value: { kind: "level", value: 0 }, read: "confirmed" },
+    lit: "unknown",
+  });
+  assert.deepEqual(readingView(zero).emission, { kind: "unavailable" });
+  zero.reading.lit = "off";
+  assert.deepEqual(readingView(zero).emission, { kind: "off" });
   assert.equal(shadows.shows.direction, true);
   assert.equal(shadows.raw.direction, 0x7f);
 });

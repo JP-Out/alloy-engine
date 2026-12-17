@@ -349,7 +349,7 @@ Ajustes de aparência, layout e padronização de componentes com referência vi
 ### REF-038 — Remover o tooltip explicativo da prévia do teclado e manter apenas o aviso de ausência de modelo visual
 
 - **Data:** 13/12/2026
-- **Status:** Pendente
+- **Status:** Implementada — aguardando revisão DuoForge (17/12/2026). [Prévia e textos aprovados](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=675-71183). Removidos o tooltip e os três textos citados. Aviso curto só para efeito sem modelo e “Somente leitura” quando aplicável. Demais avisos preservados. Testes e validação em Chromium e WebKitGTK com IPC simulado, nos dois temas e idiomas, sem hardware.
 - **Área:** Teclado / Iluminação / Prévia do teclado (ícone de ajuda abaixo da prévia)
 - **Categoria:** Interface e consistência visual
 - **Comportamento atual:** Abaixo da prévia do teclado, ao lado da indicação de layout e formato, há um ícone de ajuda cujo texto varia conforme o estado da prévia: "Prévia calculada a partir dos parâmetros. Não mostra o estado instantâneo do teclado nem confirma o comportamento físico."; "Sem modelo visual para este efeito. O layout permanece neutro."; e, sem leitura, "Sem leitura do teclado nesta versão. O layout permanece neutro.". Leitura inicial do código: apenas os efeitos Spectrum, Sólido e Paleta têm modelo visual de prévia; os demais, entre eles o Corrida das Sombras, aparecem sem modelo visual, com o layout neutro. Além disso, em modo de leitura, a página exibe uma nota fixa que repete "Prévia calculada a partir da leitura. Não reproduz a animação nem o estado instantâneo do teclado" e outras explicações sobre gravação e somente leitura.

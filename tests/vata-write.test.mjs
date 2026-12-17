@@ -192,8 +192,7 @@ test("rascunho, pendente e confirmado são distintos", () => {
       last: { kind: "confirmed", intent: { kind: "brightness", value: 4 } },
     }),
   );
-  assert.equal(done.tone, "confirmed");
-  assert.match(done.text, /releitura/);
+  assert.equal(done, null);
   const simulated = writeStatus(
     state(
       {
