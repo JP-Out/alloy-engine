@@ -33,7 +33,7 @@ A fundação implementa o cabeçalho de 60 px com a matriz original 03B exportad
 
 ## Grade e lista da Home
 
-A Home usa o mesmo card semântico nos dois modos. O título da área usa Bai Jamjuree 24/32, os nomes usam 18/24 e conexão e bateria usam 12/16. A grade dá mais largura ao teclado quando há espaço suficiente. A lista mantém 100 px de altura mínima e reserva até 104 × 74 px para a miniatura. As imagens são contidas proporcionalmente. Superfície, borda, foco e estados interativos mudam pelo tema e estado do controle, com a mesma geometria. Um periférico desconectado (exibido só com a preferência ativa) mostra a foto com opacidade de 38%, como no `Device Card` e no `Device List Item` com `State=Disconnected`; o efeito vale para qualquer imagem, sem arquivo alternativo, e não altera o nome, o estado textual, o hover, o foco nem a ação do card.
+A Home usa o mesmo card semântico nos dois modos. O título da área usa Bai Jamjuree 24/32, os nomes usam 18/24 e conexão e bateria usam 12/16. A grade dá mais largura ao teclado quando há espaço suficiente. A lista mantém 100 px de altura mínima e reserva até 104 × 74 px para a miniatura. As imagens são contidas proporcionalmente. Superfície, borda, foco e estados interativos mudam pelo tema e estado do controle, com a mesma geometria. Um periférico desconectado (exibido só com a preferência ativa) mostra a foto com opacidade de 38% e só o indicador de conexão Desconectado, sem bateria, como no `Device Card` e no `Device List Item` com `State=Disconnected`; o efeito vale para qualquer imagem, sem arquivo alternativo, e não altera o nome, o hover, o foco nem a ação do card.
 
 ## Nome editável do dispositivo
 

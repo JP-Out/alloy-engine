@@ -1,5 +1,6 @@
 // REF-024: na Home, a foto de um periférico desconectado aparece esmaecida
 // (opacidade do Device Card State=Disconnected do Figma), na grade e na lista.
+// Sem bateria no desconectado: só o estado de conexão, como no Figma.
 // O efeito some ao reconectar, sem remontar a tela, e não alcança conectados,
 // conexão desconhecida, o nome, o estado textual nem o nome acessível.
 // Roda em processo próprio (veja o script `test`): registra globais de DOM.
@@ -29,6 +30,18 @@ const astro = {
   connection: "disconnected",
   headset: "disconnected",
   transport: "wireless",
+  capabilities: [
+    {
+      id: "battery",
+      origin: "hardware",
+      evidence: "simulation",
+      freshness: "missing",
+      availability: "disconnected",
+      canRead: false,
+      canWrite: false,
+      value: null,
+    },
+  ],
 };
 const lost = { ...vata, id: "vata-2", connection: "unknown" };
 const offline = { ...inventory, devices: [astro, vata, lost] };
@@ -36,7 +49,20 @@ const online = {
   ...offline,
   revision: 2,
   devices: [
-    { ...astro, connection: "connected", headset: "connected" },
+    {
+      ...astro,
+      connection: "connected",
+      headset: "connected",
+      capabilities: [
+        {
+          ...astro.capabilities[0],
+          freshness: "current",
+          availability: "available",
+          canRead: true,
+          value: { kind: "battery_percent", value: 80 },
+        },
+      ],
+    },
     vata,
     lost,
   ],
@@ -109,8 +135,7 @@ test("foto esmaecida só no desconectado, na grade e na lista, até reconectar",
       await settle();
       assert.equal(byLabel(view).getAttribute("aria-pressed"), "true", view);
       assert.deepEqual(faded(), [astro.id], view);
-      // O efeito fica só na imagem: o cartão continua acionável e o texto
-      // de estado e o nome acessível não mudam.
+      // O cartão continua acionável e descreve só a conexão, sem a bateria.
       assert.deepEqual(described(astro.id), ["ASTRO A50", "Desconectado"]);
       assert.equal(card(astro.id).tagName, "BUTTON");
     }
@@ -121,7 +146,7 @@ test("foto esmaecida só no desconectado, na grade e na lista, até reconectar",
     await settle();
     assert.equal(card(astro.id), before, "o cartão não é recriado");
     assert.deepEqual(faded(), [], "a foto volta ao normal ao reconectar");
-    assert.equal(described(astro.id)[1], "Sem fio");
+    assert.equal(described(astro.id)[1], "Sem fioBateria 80%");
   } finally {
     await act(async () => root.unmount());
     container.remove();

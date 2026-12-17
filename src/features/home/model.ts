@@ -85,7 +85,8 @@ export function moveDevice(
 export function batteryFor(device: DeviceSnapshot) {
   const battery = device.capabilities.find(({ id }) => id === "battery");
   if (!battery) return null;
-  if (device.connection === "disconnected") return "unavailable";
+  // REF-024: desconectado mostra só o estado de conexão, como no Figma.
+  if (device.connection === "disconnected") return null;
   if (battery.availability === "communication_failure")
     return "communication_failure";
   if (

@@ -20,7 +20,7 @@ A autorização das fotos do protótipo ainda precisa de confirmação. As duas 
 | Nenhum dispositivo visível | Mensagem clara; se filtros ocultam conhecidos, indicar e oferecer acesso às preferências; caso contrário orientar conexão ou busca |
 | Conectado | Card com dados válidos; leitura parcial mostra indisponibilidade por campo |
 | Base A50 presente, fone off | Distinguir base e fone; bateria antiga identificada como histórica, não atual |
-| Desconectado conhecido | Visível somente com preferência; último valor rotulado com idade quando útil |
+| Desconectado conhecido | Visível somente com preferência; o card mostra só a conexão (Desconectado) e a foto esmaecida, sem bateria nem último valor (REF-024, decisão do usuário em 16/12/2026) |
 | Identificado sem suporte | Visível somente se preferência e classe relevante; não oferecer escrita |
 | Permissão insuficiente | Estado próprio, instrução específica de recuperação, não confundir com incompatível |
 | Falha de descoberta | Manter inventário conhecido com indicação de estado; oferecer nova busca sem escrita |
