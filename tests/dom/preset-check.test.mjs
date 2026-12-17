@@ -61,6 +61,11 @@ test("a linha do preset separa o nome do botão de opções com 8 px", async () 
   const trigger = body(".eq-preset-row .eq-menu-trigger");
   assert.match(trigger, /opacity: 0;/);
   assert.doesNotMatch(trigger, /display|visibility/);
+  // Ajuste da REF-032: no preset aplicado o botão fica sempre visível.
+  assert.match(
+    body('.eq-preset-row[data-selected="true"] .eq-menu-trigger'),
+    /opacity: 1;/,
+  );
   const hover = body(".eq-preset-row:hover .eq-menu-trigger");
   assert.match(hover, /opacity: 1;/);
   assert.doesNotMatch(hover, /display|visibility|margin|inline-size/);

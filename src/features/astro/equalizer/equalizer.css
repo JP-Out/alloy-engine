@@ -557,8 +557,11 @@
   opacity: 0;
 }
 
+/* No preset aplicado o botão fica sempre visível ao lado da marca (ajuste da
+   REF-032), para a marca não parecer deslocada quando o cursor sai. */
 .eq-preset-row:hover .eq-menu-trigger,
 .eq-preset-row:focus-within .eq-menu-trigger,
+.eq-preset-row[data-selected="true"] .eq-menu-trigger,
 .eq-preset-row .eq-menu-trigger[data-state="open"] {
   opacity: 1;
 }
