@@ -761,7 +761,7 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
 ### REF-009 — Prototipar o menu de contexto personalizado do Alloy Engine
 
 - **Data:** 11/12/2026
-- **Status:** Pendente
+- **Status:** Protótipo no Figma — aguardando aprovação visual (17/12/2026). [Quadro REF-009](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=681-3690). Componente "Menu de contexto" com os tipos Geral (Voltar, Recarregar), Geral sem retorno (Voltar desabilitado) e Texto selecionado (Copiar), nos dois temas; posição a 4 px do cursor, virando para a esquerda ou para cima e mantendo 8 px das bordas; teclado (tecla Menu, Shift+F10, setas, Home/End, Enter/Espaço, Esc). O item reaproveita `EQ · Ação contextual`, que ganhou as variantes Pressionado, Foco e Desabilitado. Decisão pendente: campos editáveis mantêm o menu de edição do sistema (proposto) ou recebem menu próprio.
 - **Área:** Componentes compartilhados / toda a interface
 - **Categoria:** Prototipação e Design System
 - **Comportamento atual:** Ao clicar com o botão direito na interface, aparece um menu de contexto cuja aparência é semelhante à do GTK padrão. A origem técnica desse menu ainda precisa ser confirmada.
