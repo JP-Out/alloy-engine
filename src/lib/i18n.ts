@@ -509,8 +509,6 @@ const english = {
     "Lighting readout is not available in this version yet.",
   "Estado da iluminação desconhecido": "Lighting state unknown",
   "Estado desconhecido": "Unknown state",
-  "Sem leitura do teclado nesta versão. O layout permanece neutro.":
-    "The keyboard is not read in this version. The layout stays neutral.",
   "Formato: #RRGGBB.": "Format: #RRGGBB.",
   "A prévia ainda não desenha o par escolhido e usa ABNT2 Full Size.":
     "The preview cannot draw the chosen pair yet and uses ABNT2 Full Size.",
@@ -532,11 +530,7 @@ const english = {
   Apagada: "Off",
   "Sem modelo visual": "No visual model",
   Ligada: "On",
-  "Sobre a prévia do teclado": "About the keyboard preview",
-  "Sem modelo visual para este efeito. O layout permanece neutro.":
-    "No visual model for this effect. The layout stays neutral.",
-  "Prévia calculada a partir dos parâmetros. Não mostra o estado instantâneo do teclado nem confirma o comportamento físico.":
-    "Preview calculated from the parameters. It does not show the keyboard’s instantaneous state or confirm its physical behavior.",
+  "Sem modelo visual para este efeito": "No visual model for this effect",
   Fabricante: "Manufacturer",
   Modelo: "Model",
   "Revisão USB": "USB revision",
@@ -592,10 +586,7 @@ const english = {
   "Leitura em validação": "Reading under validation",
   "Valor bruto": "Raw value",
   "Fora do domínio documentado": "Outside the documented range",
-  "Somente leitura nesta versão. A alteração da iluminação ainda não está disponível.":
-    "Read-only in this version. Changing the lighting is not available yet.",
-  "Prévia calculada a partir da leitura. Não reproduz a animação nem o estado instantâneo do teclado.":
-    "Preview calculated from the reading. It does not reproduce the animation or the keyboard’s instantaneous state.",
+  "Somente leitura": "Read-only",
   "Uma alteração não foi confirmada. Leitura e alteração ficam bloqueadas até reconectar o teclado.":
     "A change was not confirmed. Reading and changes are blocked until the keyboard is reconnected.",
   "O estado atual do teclado não pôde ser lido. Nada foi enviado.":
@@ -660,10 +651,6 @@ const english = {
   "Aplicando a alteração no teclado…": "Applying the change to the keyboard…",
   "Alteração simulada e confirmada pelo transporte falso (Dev). O teclado não foi alterado.":
     "Change simulated and confirmed by the fake transport (Dev). The keyboard was not changed.",
-  "Alteração confirmada pela releitura do teclado.":
-    "Change confirmed by reading the keyboard back.",
-  "As alterações são gravadas no teclado e podem continuar valendo depois de desconectá-lo.":
-    "Changes are written to the keyboard and may persist after it is disconnected.",
   "Níveis liberados": "Released levels",
 } as const;
 

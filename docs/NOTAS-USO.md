@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Evitar textos explicativos sobre o funcionamento interno da interface (tooltips e notas do tipo "como isso funciona"): manter apenas mensagens curtas que informem um fato ou um estado úteis ao usuário. Manter tudo padronizado: usar somente as cores, os tamanhos e os espaçamentos já definidos no Design System (quadro Foundations do Figma: https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65), sem inventar valores novos; se faltar um valor, defini-lo primeiro no Figma a partir dos tokens existentes. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 24 referências pendentes — 2 de interface, 11 de lógica e 11 de prototipação.
+**Resumo:** 23 referências pendentes — 1 de interface, 11 de lógica e 11 de prototipação.
 
 ## Ordem de execução
 
@@ -32,7 +32,7 @@ Plano para executar as referências em ondas. Cada onda pode ser pedida de uma v
 
 ### Onda 1 — Ajustes isolados (sem Figma novo e sem dispositivo físico)
 
-Exceção: a REF-038 exige atualizar o Figma e a especificação e obter aprovação antes de remover os textos; só saem os textos citados pelo usuário, e os demais permanecem até a decisão correspondente.
+**Concluída em 17/12/2026 no PR #52.** As 20 referências foram integradas. A REF-038 teve aprovação visual e de textos antes da implementação.
 
 | Ordem | REF | O que é | Depende de |
 |---|---|---|---|
@@ -349,7 +349,9 @@ Ajustes de aparência, layout e padronização de componentes com referência vi
 ### REF-038 — Remover o tooltip explicativo da prévia do teclado e manter apenas o aviso de ausência de modelo visual
 
 - **Data:** 13/12/2026
-- **Status:** Pendente
+- **Status:** Concluída (17/12/2026, PR #52). [Prévia e textos aprovados](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=675-71183). Removidos o tooltip, o ícone de ajuda e os três textos citados. Aviso curto apenas para efeito sem modelo e “Somente leitura” quando aplicável. Demais avisos e acessibilidade preservados.
+- **Validação:** 216 testes do frontend e 345 testes Rust passaram, com 15 ignorados. Build e verificações locais aprovados. Inspeção em Chromium e WebKitGTK com IPC simulado, nos dois temas e idiomas, sem acesso físico. Sem pendências manuais para esta referência.
+- **Revisão e integração (17/12/2026):** O usuário revisou a implementação de `c9d6347` fora do DuoForge e autorizou o merge. O DuoForge não concluiu uma revisão. O usuário dispensou os checks remotos deste PR por falta de cota do CI. Os commits seguintes alteraram apenas a documentação.
 - **Área:** Teclado / Iluminação / Prévia do teclado (ícone de ajuda abaixo da prévia)
 - **Categoria:** Interface e consistência visual
 - **Comportamento atual:** Abaixo da prévia do teclado, ao lado da indicação de layout e formato, há um ícone de ajuda cujo texto varia conforme o estado da prévia: "Prévia calculada a partir dos parâmetros. Não mostra o estado instantâneo do teclado nem confirma o comportamento físico."; "Sem modelo visual para este efeito. O layout permanece neutro."; e, sem leitura, "Sem leitura do teclado nesta versão. O layout permanece neutro.". Leitura inicial do código: apenas os efeitos Spectrum, Sólido e Paleta têm modelo visual de prévia; os demais, entre eles o Corrida das Sombras, aparecem sem modelo visual, com o layout neutro. Além disso, em modo de leitura, a página exibe uma nota fixa que repete "Prévia calculada a partir da leitura. Não reproduz a animação nem o estado instantâneo do teclado" e outras explicações sobre gravação e somente leitura.

@@ -1,11 +1,10 @@
-import { useMemo, type CSSProperties } from "react";
+import { useId, useMemo, type CSSProperties } from "react";
 import type {
   KeyGeometry,
   KeyRect,
   KeyboardGeometry,
 } from "../../lib/contracts";
 import { useText, type Text } from "../../lib/i18n";
-import { Help } from "../astro/controls";
 import { emissionTones, type Rgb } from "./color";
 import { spectrumColor, type Emission } from "./model";
 
@@ -134,10 +133,6 @@ const statusLabel = {
   spectrum: "Ligada",
 } as const satisfies Record<Emission["kind"], Text>;
 
-/**
- * Prévia universal. A emissão é calculada a partir dos parâmetros, nunca lida do
- * teclado, e a ajuda contextual diz isso sem legenda permanente.
- */
 export function KeyboardPreview({
   geometry,
   emission,
@@ -161,16 +156,20 @@ export function KeyboardPreview({
       }),
     [geometry, emission],
   );
-  const description = `${t("Prévia calculada do teclado")} ${layoutName} · ${t(statusLabel[emission.kind])}`;
+  const descriptionId = useId();
   return (
     <figure className="vata-preview" data-emission={emission.kind}>
       <svg
         role="img"
-        aria-label={description}
+        aria-label={t("Prévia calculada do teclado")}
+        aria-describedby={descriptionId}
         viewBox={`0 0 ${width} ${height}`}
         width={width}
         height={height}
       >
+        <desc id={descriptionId}>
+          {layoutName} · {t(statusLabel[emission.kind])}
+        </desc>
         <rect
           className="vata-frame"
           x={0.5}
@@ -186,17 +185,9 @@ export function KeyboardPreview({
         </g>
       </svg>
       <figcaption className="vata-preview-caption">
-        <span>{layoutName}</span>
-        <Help
-          label="Sobre a prévia do teclado"
-          text={
-            emission.kind === "unknown"
-              ? "Sem leitura do teclado nesta versão. O layout permanece neutro."
-              : emission.kind === "unavailable"
-                ? "Sem modelo visual para este efeito. O layout permanece neutro."
-                : "Prévia calculada a partir dos parâmetros. Não mostra o estado instantâneo do teclado nem confirma o comportamento físico."
-          }
-        />
+        {layoutName}
+        {emission.kind === "unavailable" &&
+          ` · ${t("Sem modelo visual para este efeito")}`}
       </figcaption>
     </figure>
   );

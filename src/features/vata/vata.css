@@ -111,25 +111,10 @@
 }
 
 .vata-preview-caption {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  min-block-size: 16px;
-  color: var(--alloy-muted);
-  font-size: 13px;
-  line-height: 16px;
-}
-
-.vata-preview-caption .astro-help button {
-  inline-size: 20px;
-  block-size: 20px;
-  margin-block: -2px;
-}
-
-.vata-preview-caption .astro-help [role="tooltip"] {
-  inset: auto auto 100% 50%;
-  transform: translateX(-50%);
   text-align: center;
+  color: var(--alloy-muted);
+  font-size: 12px;
+  line-height: 16px;
 }
 
 /* Cartão de controles */

@@ -158,7 +158,7 @@ export const catalog = VATA_EFFECTS;
  */
 export type Emission =
   | { kind: "off" }
-  /** Sem leitura do teclado: nada é afirmado sobre o estado. */
+  /** Leitura ausente ou incompleta para o modelo visual. */
   | { kind: "unknown" }
   | { kind: "unavailable" }
   | { kind: "uniform"; color: Rgb }
@@ -340,18 +340,19 @@ export function readingView(snapshot: VataLightingSnapshot) {
   const preview = fields.kind === "known" ? fields.effect.preview : null;
   // A prévia só usa parâmetros lidos. Brilho zero sem equivalência validada,
   // brilho fora do domínio, cor não lida ou paleta (não lida) não são desenhados.
-  const emission: Emission =
-    reading.lit === "off"
-      ? { kind: "off" }
-      : brightness === null || (brightness === 0 && reading.lit === "unknown")
-        ? { kind: "unknown" }
-        : !known
-          ? { kind: "unavailable" }
-          : preview === "spectrum"
-            ? { kind: "spectrum" }
-            : preview === "solid" && color
-              ? { kind: "uniform", color: draft.color }
-              : { kind: "unavailable" };
+  let emission: Emission = { kind: "unknown" };
+  if (reading.lit === "off") {
+    emission = { kind: "off" };
+  } else if (!known || preview === null || preview === "unavailable") {
+    emission = { kind: "unavailable" };
+  } else if (
+    brightness !== null &&
+    (brightness > 0 || reading.lit !== "unknown")
+  ) {
+    if (preview === "spectrum") emission = { kind: "spectrum" };
+    if (preview === "solid" && color)
+      emission = { kind: "uniform", color: draft.color };
+  }
   return {
     draft,
     known,
@@ -613,10 +614,9 @@ export function writeStatus(
     state.read.snapshot.origin === "bench_fixture";
   switch (last.kind) {
     case "confirmed":
+      if (!simulated) return null;
       return {
-        text: simulated
-          ? "Alteração simulada e confirmada pelo transporte falso (Dev). O teclado não foi alterado."
-          : "Alteração confirmada pela releitura do teclado.",
+        text: "Alteração simulada e confirmada pelo transporte falso (Dev). O teclado não foi alterado.",
         tone: "confirmed",
       };
     case "refused":
