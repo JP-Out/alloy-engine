@@ -144,4 +144,14 @@ Na pasta desta sonda, `python -B -m unittest` executou 14 testes simulados, sem 
 
 ## D38 · preparação do monitor de suspensão
 
-O monitor complementa D32–D33 com contagem de inatividade desde o último evento do mouse, avisos de desktop e resumo local. O serviço SwayNotificationCenter respondeu à consulta de disponibilidade. Passaram 22 testes offline no diretório, sendo oito do monitor. Cobertura simulada de reinício do prazo, perda e retorno, vínculo divergente, interrupção da entrada, ausência de retorno, resumo e formato do registro. [Procedimento](PROTOCOL.md#monitor-de-suspensão-e-retorno). A validação física deste monitor depende de LIGHTSPEED isolado.
+O monitor complementa D32–D33 com contagem de inatividade desde o último evento do mouse, avisos de desktop e resumo local. O serviço SwayNotificationCenter respondeu à consulta de disponibilidade. Passaram 22 testes offline no diretório, sendo oito do monitor. Cobertura simulada de reinício do prazo, perda e retorno, vínculo divergente, interrupção da entrada, ausência de retorno, resumo e formato do registro. [Procedimento](PROTOCOL.md#monitor-de-suspensão-e-retorno). Validação em LIGHTSPEED isolado em D39.
+
+## D39 · 18/12/2026 · monitor no LIGHTSPEED
+
+A primeira execução parou antes de GET por falta de acesso à interface 02 após a reconexão. Confirmado c54d isolado. ACLs temporárias para 02 (HID++ rw) e o nó evdev da 00 (leitura), sem acesso à 01. Monitor executado como usuário comum. Identidade 40b8 / 40b8c0a00000 confirmada nas duas pontas.
+
+- Aviso de prazo após 330,45 s sem atividade, zero reinícios do contador. Nenhuma notificação 41 de perda do enlace.
+- Aos 342,71 s sem atividade, duas notificações 1d4b de pedido de reconfiguração, observadas cerca de 10 ms antes da entrada evdev. A sonda não reaplicou configurações.
+- Movimento após 342,72 s. GET confirmou o mesmo estado inicial e final, onboard, slot 1, 800/800 DPI, LOD 2, 8000 Hz configurados e 50% de bateria.
+
+Os pedidos próximos ao movimento são compatíveis com retomada. Não demonstram o instante de entrada em sono ou a causa da reconfiguração. Resumo local conferido. ACLs originais restauradas e verificadas.
