@@ -19,12 +19,14 @@ A documentação do projeto foi consultada pelo MCP do Notion. O plano prevê UI
 ### Identificação, protocolos e integrações
 
 - O DEX por cabo é `046d:c0a0`. Pelo receptor, distinguir **o receptor listado no barramento** do **mouse pareado**. Há relatórios do DEX com `046d:c54d` no Solaar e no PeriHub e com `046d:c547` no logi-cli. O receptor compartilhado não identifica o modelo. Validar WPID `40b8` e Model ID `40b8c0a00000`. O SUPERLIGHT 2 comum usa `c09b`/`40a9` e serve apenas como comparação. A base da comunicação são coleções USB HID de entrada e coleções proprietárias HID++ para configuração. Um relato do receptor `c54d` mostra interface 2, página `ff00`, usos 1 e 2. O DEX anuncia HID++ 4.2 usando a família de comandos HID++ 2.0, com índices de recursos descobertos dinamicamente. [M1] [M3] [M4] [M5] [M6]
-- Evidência específica de firmware: relatório Solaar com **MPM 37.01.B0005**, bootloader **BL2 38.01.B0005** e receptor principal **07.02.B0011**. PeriHub leu feature table e perfis com **MPM 37.03.0007**, **BL2 38.01.0005**, em Windows pelo `c54d`. Essas versões são de unidades públicas. A revisão e os firmwares da unidade do usuário permanecem pendentes. [M3] [M4]
+- Evidência específica de firmware: relatório Solaar com **MPM 37.01.B0005**, bootloader **BL2 38.01.B0005** e receptor principal **07.02.B0011**. PeriHub leu feature table e perfis com **MPM 37.03.0007**, **BL2 38.01.0005**, em Windows pelo `c54d`. Essas versões são de unidades públicas. A unidade local apresentou MPM 37.03.0007, BL2 38.03.0007 e receptor 07.02.B0011. [M3] [M4]
 - **Solaar** é a referência Linux mais direta para a sondagem, telemetria e ajustes ao vivo. O ajuste `dpi_extended` manda X, Y e LOD juntos. No DEX, o mantenedor confirmou que valores inválidos de LOD podiam impedir toda a escrita. A correção do PR #2840 teve retorno positivo no modelo exato. Conferir versão e código atuais antes de utilizar o CLI. Um relato independente de macOS conseguiu ler o DEX, mas viu erro no setter ao vivo e usou o setor de perfil como alternativa. Isso delimita a garantia por firmware/modo. Evitar fallback automático para flash. [M2] [M6] [M7] [M9]
 - **libratbag/Piper** não é a base do MVP para este modelo. No Arch com ratbagd 0.18, a detecção do cabo falhou sem entrada correspondente. Adicionar a entrada permitiu enumerar recursos, porém o driver rejeitou o layout onboard `0x07`. Os PRs #1676 e #1806 tratam a família, ainda estavam abertos na consulta e não estabelecem distribuição estável com DEX suportado. PeriHub tem leitura do DEX e setor decodificado, mas isso não valida gravar o perfil no alvo. [M4] [M5] [M8]
 - Para a integração Linux, o processo do usuário precisa de permissão no `hidraw` pertinente, de preferência por regras de dispositivo e ACL do assento. O kernel mantém a entrada normal. Um backend Rust pode usar hidapi/udev sem depender de ratbagd. O Solaar serve à bancada e pode reativar configurações do seu próprio cache em eventos. Se estiver em uso, evitar um segundo escritor concorrente. Leitura sob demanda e configurações residentes no hardware dispensam um serviço próprio. Reaplicação no host e alertas com a janela fechada precisam de processo na sessão do usuário. [M9] [L1]
 
 ### Matriz
+
+Referência histórica de fontes externas. Para o estado dos gates e os domínios medidos nesta unidade, consultar a [matriz local do DEX](LOGITECH_DEX.md).
 
 | Funcionalidade | Leitura | Escrita | Viabilidade | Validação | Implementação | Persistência | Limitações | Fontes | Prioridade |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -45,7 +47,7 @@ A documentação do projeto foi consultada pelo MCP do Notion. O plano prevê UI
 
 ### Retomada do DEX · bancada
 
-[Resultados locais](LOGITECH_DEX.md) em 18/12/2026. Cabo c0a0 e receptor c54d presentes juntos em D01. Cabo isolado em D02. A matriz anterior resume fontes externas. D03–D04 confirmaram identidade, carga, faixas, taxas e cinco perfis. No cabo em onboard, D05–D08 retornaram erro 05 para DPI/LOD e 02 para taxa. Valores intactos. O rádio repetiu as rejeições em onboard. Em host temporário no LIGHTSPEED, X/Y, LOD e taxa aceitaram um passo, com releitura e restauração. Modo e perfil originais confirmados ao final. A investigação autorizada em AGENTS.md mantém a suspensão de UI e produto.
+[Resultados locais](LOGITECH_DEX.md) em 18/12/2026. Cabo c0a0 e receptor c54d presentes juntos em D01. Cabo isolado em D02. A matriz anterior resume fontes externas. D03–D04 confirmaram identidade, carga, faixas, taxas e cinco perfis. No cabo em onboard, D05–D08 retornaram erro 05 para DPI/LOD e 02 para taxa. Valores intactos. O rádio repetiu as rejeições em onboard. Em host temporário pelo cabo e LIGHTSPEED, X/Y, LOD e taxa aceitaram um passo, com releitura e restauração. Modo e perfil originais confirmados ao final. Movimento no evdev em onboard com médias de 993 quadros/s no cabo e 4.707 no rádio. A investigação autorizada em AGENTS.md mantém a suspensão de UI e produto.
 
 ### Plano de bancada
 
@@ -184,7 +186,7 @@ lxsudo /usr/bin/python3 -I -B "$PWD/diagnosticos/hid_probe.py" status
 
 ### Escopo das telas individuais e gates de liberação
 
-Decisão de produto posterior à investigação: a interface e a implementação do DEX estão suspensas até chegada e investigação da unidade física. A matriz acima registra evidência histórica, não autorização para desenvolver ou escrever no mouse. O [plano de implementação](IMPLEMENTATION_PLAN.md) rege o escopo corrente. Os demais periféricos conservam seus gates específicos.
+Decisão de produto posterior à investigação: a interface e a implementação do DEX continuam suspensas até aprovação do escopo. A matriz acima registra evidência histórica, não autorização para desenvolver ou escrever no mouse. O [plano de implementação](IMPLEMENTATION_PLAN.md) rege o escopo corrente. Os demais periféricos conservam seus gates específicos.
 
 | Prototipar agora | Depende de validação extra | Manter fora por enquanto |
 | --- | --- | --- |

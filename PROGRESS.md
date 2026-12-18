@@ -142,4 +142,4 @@ Comandos e resultados de validação em [README.md](README.md) e [TESTING.md](TE
 
 ## DEX-INVESTIGACAO · 18/12/2026
 
-[Cabo D01–D08](diagnosticos/logitech-dex/RESULTADOS.md) com identidade e leituras validadas. Em onboard, DPI/LOD e taxa rejeitados, originais preservados. ACL removida. D09 confirmou vínculo e firmware do receptor com mouse desligado. D10–D20 confirmaram leituras por rádio, rejeições em onboard e escrita reversível de X/Y, LOD e taxa em host. Retorno ao onboard verificado. D22 mediu mediana de 125 µs no evdev, sem comprovar 8 kHz sustentados. D23 confirmou o estado onboard após desligar e religar. [Matriz](LOGITECH_DEX.md) preliminar. Interface e produto suspensos.
+[Bancada D01–D31](diagnosticos/logitech-dex/RESULTADOS.md). Cabo e LIGHTSPEED confirmaram leituras, rejeição dos ajustes em onboard e escrita reversível de X/Y, LOD e taxa em host. Perfil 1 preservado e ACLs encerradas. Movimento medido a 993 e 4.707 quadros/s, respectivamente. Estado onboard conferido após ciclo e troca de transporte. [Matriz e pendências](LOGITECH_DEX.md). Interface e produto suspensos.

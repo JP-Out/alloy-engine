@@ -10,16 +10,16 @@ C = cabo c0a0 revisão 3703, MPM 37.03.0007, BL2 38.03.0007, onboard, slot 1. R 
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Identidade e versões | WPID 40b8, modelo 40b8c0a00000 e versões acima | firmware excluído | — | dispositivo | C D01–D03, R D10 | leitura validada | P0 |
 | Receptor e vínculo | Slot 1 WPID 40b8, firmware 07.02.B0011, bootloader 02.11 | pareamento excluído | — | vínculo legível com mouse desligado | R D09 | leitura validada | P0 |
-| Bateria | 18% em carga por C e 50% em descarga por R | — | — | sessão | C D03, R D10 | leitura validada | P0 |
+| Bateria | 18% e 51% em carga por C, 50% e 51% em descarga por R | — | — | sessão | C D03/D24, R D10/D23 | leitura validada | P0 |
 | X e Y onboard | 800/800 DPI, 957 valores por eixo | 2202.6 conjunto | não, erro 05 nos dois eixos | sessão ou slot a verificar | C D03–D06, R D10–D12 | leitura validada | P0 |
 | LOD onboard | código 2, sem unidade física confirmada. 0/1/2 candidatos Solaar | 2202.6 conjunto | não, erro 05 | sessão ou slot a verificar | C D03–D04, D07, R D10/D13 | leitura validada | P1 |
 | Taxa onboard por cabo | 125/250/500/1000 Hz, atual 1000 | 8061.3 | não, erro 02 | sessão ou slot a verificar | C D03–D04, D08 | leitura validada | P0 |
-| Movimento no kernel | mediana 125 µs, média 4.707 quadros/s em 5 s com 8.000 Hz configurados | — | — | sessão | R D22, cabo pendente | leitura validada | P0 |
+| Movimento no kernel | C 1000 Hz, mediana 1000 µs e média 993 quadros/s. R 8000 Hz, mediana 125 µs e média 4707 quadros/s | — | — | sessão | R D22, C D31 | leitura validada | P0 |
 | Taxa onboard por rádio | 125/250/500/1000/2000/4000/8000 Hz, atual 8000 | 8061.3 | não, erro 02 | slot 1 indica 8000 Hz | R D10/D14 | leitura validada | P0 |
-| Modo temporário | 01 onboard e 02 host | 8100.1 | sim, ida e volta | sessão, ciclo pendente | R D15/D20 | escrita reversível validada | P0 |
-| X e Y em host | mesmos domínios, eixo independente no passo testado | 2202.6 | sim, 800 → 805 → 800 DPI em cada eixo | sessão, persistência pendente | R D16–D17 | escrita reversível validada | P0 |
-| LOD em host | códigos 1 e 2, 0 pendente | 2202.6 | sim, 2 → 1 → 2 | sessão, persistência pendente | R D18 | escrita reversível validada | P1 |
-| Taxa em host | opções do rádio | 8061.3 | sim, 8000 → 4000 → 8000 Hz | sessão, persistência pendente | R D19 | escrita reversível validada | P0 |
+| Modo temporário | 01 onboard e 02 host | 8100.1 | sim, ida e volta | sessão, ciclo pendente | R D15/D20, C D25/D30 | escrita reversível validada | P0 |
+| X e Y em host | mesmos domínios, eixo independente no passo testado | 2202.6 | sim, 800 → 805 → 800 DPI em cada eixo | sessão, persistência pendente | R D16–D17, C D26–D27 | escrita reversível validada | P0 |
+| LOD em host | códigos 1 e 2, 0 pendente | 2202.6 | sim, 2 → 1 → 2 | sessão, persistência pendente | R D18, C D28 | escrita reversível validada | P1 |
+| Taxa em host | opções por transporte | 8061.3 | C 1000 → 500 → 1000 Hz, R 8000 → 4000 → 8000 Hz | sessão, persistência pendente | R D19, C D29 | escrita reversível validada | P0 |
 | Slot ativo | 1 de 5 | seleção excluída | — | slot 1 após troca e após ciclo isolado | C D03–D04, R D10/D23 | leitura validada | P2 |
 | Perfis | 5 slots, 1 habilitado, 5 níveis por slot | excluída | — | memória formato 7, gravação não testada | C D04, R D10 | leitura validada | P2 |
 | Botões | 5 registros primários e 5 alternativos por perfil, cliques pendentes | remapeamento excluído | — | slot | C D04, R D10 | leitura validada | P2 |
@@ -41,10 +41,14 @@ Em D23, após desligar e religar sem trocar o receptor, voltaram os valores onbo
 | 20.000–32.000 | 125 |
 | 32.000–44.000 | 200 |
 
-As faixas compartilham os extremos. A medição de movimento não comprova 8.000 Hz sustentados. A independência foi confirmada por leitura no rádio em host. Os níveis salvos são um subconjunto do domínio.
+As faixas compartilham os extremos. A medição de movimento não comprova 8.000 Hz sustentados. A independência foi confirmada por leitura nos dois transportes em host. Os níveis salvos são um subconjunto do domínio.
 
 ## Recorte para o Figma
 
+A aprovação do escopo de interface continua pendente. A evidência para essa decisão é a seguinte.
+
 | Prototipar agora | Depende de validação | Fora |
 | --- | --- | --- |
-| Nenhuma tela aprovada. Há dados para planejar a apresentação de identidade, carga, DPI, taxa configurada e perfil em leitura | Aprovação do escopo e da troca explícita de modo, ajustes host, estados offline, LOD físico, taxa entregue e persistência | Firmware, flash, macros, remapeamento, pareamento e controle de LED sem evidência |
+| Nenhuma tela autorizada. Dados disponíveis para planejar identidade, transporte, bateria, carga, firmware e estado sem acesso | Distinguir receptor conectado, mouse respondendo e última leitura. Confirmar sono e despertar | Tratar presença do receptor como presença do DEX |
+| Há dados para representar valores atuais e perfil em leitura | Aprovar mudança explícita de modo. Em host, X e Y independentes com passo variável, LOD e taxa por transporte. Confirmar efeito físico e persistência antes de prometer esses resultados | Edição direta em onboard, troca implícita de modo ou fallback para flash |
+| Há dados para distinguir taxa configurada de movimento medido | Validar demais taxas, código 0 e rótulos de LOD | Promessa de 8 kHz sustentados, controle de LED sem evidência, firmware, macros, remapeamento e pareamento |

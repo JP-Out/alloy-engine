@@ -90,3 +90,24 @@ A mediana é compatível com o período nominal de 8 kHz. A média inclui os int
 Responsável confirmou desligamento por cerca de 10 s e religamento, mantendo o receptor conectado. Sem configurador conhecido visível na triagem e sem outro processo visível no nó HID++ por fuser. Somente GET. Mesmo vínculo, modelo, firmwares, modo onboard 01, slot 1, 800/800 DPI, LOD 2 e 8000 Hz pelo seletor 01 de D10/D20. Bateria agora em 51% e descarga. Os seis CRCs passaram. Níveis, taxas, flags de habilitação e mapas lidos coincidiram com D10. A comparação entre ciclos é dos campos decodificados, não de setores completos.
 
 O estado onboard de referência reapareceu após esse ciclo sem reaplicação pela sonda. Os ajustes host de D16–D19 já tinham sido restaurados antes de desligar. A sobrevivência de uma alteração temporária e a persistência de gravação em memória seguem pendentes.
+
+## D24 · 18/12/2026 · retorno ao cabo com o mouse ligado
+
+O responsável retirou o receptor e conectou o cabo. Os nós do receptor e suas ACLs temporárias desapareceram. Apenas c0a0 revisão 3703, mesmos descritores de D01. Sem configurador conhecido ou outro processo visível no hidraw. ACL temporária rw apenas na interface 02. O GET confirmou o modelo e as versões de D03. Bateria 51% agora em carga. Mesmos X/Y, LOD, modo e slot de D23. A máscara ativa passou de 007f para 000f e a taxa do transporte de 8000 para 1000 Hz, em acordo com os dois campos do perfil 1. Domínios, diretório e seis CRCs validados.
+
+## D25–D30 · 18/12/2026 · host temporário pelo cabo
+
+Ensaio autorizado com `ensaio.py cabo --host-temporario`. Triagem repetida. Referência (800, 800, 2, 3) confirmada no onboard e na entrada do host. Cada ajuste começou com GET, recebeu ACK e teve duas leituras separadas por pelo menos 350 ms. Cada restauração recebeu ACK e GET da referência antes de continuar.
+
+| Ensaio | Pedido | Leituras | Restauração | Efeito físico |
+| --- | --- | --- | --- | --- |
+| D25 modo | 01 → 02 | ACK, modo 02 | D30 | ajustes aceitos |
+| D26 X | 800 → 805 DPI | (805, 800, 2, 3) duas vezes | referência | deslocamento pendente |
+| D27 Y | 800 → 805 DPI | (800, 805, 2, 3) duas vezes | referência | deslocamento pendente |
+| D28 LOD | 2 → 1 | (800, 800, 1, 3) duas vezes | referência | altura pendente |
+| D29 taxa | 1000 → 500 Hz | (800, 800, 2, 2) duas vezes | referência | medição a 500 Hz pendente |
+| D30 modo | 02 → 01 | ACK, modo 01 e slot 1 | referência e setor 1 idêntico byte a byte | perfil preservado |
+
+## D31 · 18/12/2026 · movimento pelo cabo
+
+ACL de leitura temporária no nó evdev da interface 00. Comando `movimento.py cabo`. Onboard, slot 1, 1000 Hz, identidade e estado conferidos antes e depois. Em 5 s foram observados 4.967 intervalos, média 993 quadros/s. Percentis p10/p50/p90/p99 de 999/1000/1001/1007 µs. Contagens acumuladas até 150/300/600/1200 µs de 0/0/0/4934. Zero SYN_DROPPED. CPU do processo 0,0523 s, cerca de 1,05% de um núcleo na janela. As duas ACLs do cabo foram restauradas e verificadas pelo host.
