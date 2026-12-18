@@ -89,11 +89,15 @@ class Consulta:
 
 
 def localizar_cabo():
+    return localizar("c0a0", "3703", "PRO X 2 DEX")
+
+
+def localizar(pid, revisao, produto):
     candidatos = [u for u in hid.USB.iterdir() if hid.usb_id(u) in hid.DEX]
-    exigir(len(candidatos) == 1, "Isole o cabo do DEX")
+    exigir(len(candidatos) == 1, "Isole um transporte do DEX")
     usb = candidatos[0]
-    exigir(hid.usb_id(usb) == ("046d", "c0a0") and hid.attr(usb, "bcdDevice") == "3703"
-           and hid.attr(usb, "product") == "PRO X 2 DEX", "USB divergente")
+    exigir(hid.usb_id(usb) == ("046d", pid) and hid.attr(usb, "bcdDevice") == revisao
+           and hid.attr(usb, "product") == produto, "USB divergente")
     raw, = [r for i in hid.interfaces(usb) if hid.attr(i, "bInterfaceNumber") == "02"
             for r in hid.hid_interfaces(i)]
     info = hid.raw_info(raw)

@@ -54,3 +54,15 @@ Sem 1300, 8070, 8071 ou 1b04. Sem evidência de LED programável. A ausência n�
 - 8061.0 com seletor 00/01 retornou 000f/007f, respectivamente. 8061.1 retornou 000f no cabo. 8061.2 retornou índice 3.
 - 8100.0 começa em `01 07 01 05 01 05 10 00 ff 0a 04`. 8100.5 recebe setor e deslocamento de 16 bits big-endian. Ler 16 bytes por vez, último bloco em 239, conferir sobreposição e CRC-16/CCITT inicial ffff nos primeiros 253 bytes contra sufixo big-endian. Diretório no setor 0, registros de 4 bytes com setor e habilitação. [Layout 7 do PeriHub](https://github.com/hex-dump/perihub/blob/b03e825ea879c365713d19bc9943790c49446224/crates/perihub-core/src/hidpp/profile.rs) conferido nos setores 1–5. Bytes 0–3 indicam índices rádio, cabo, padrão e shift. A partir de 4 há cinco triplas X/Y little-endian e LOD de um byte. Mapas primário e alternativo em 48 e 112, quatro bytes por botão. Não publicar nomes ou setores completos.
 - `ensaio.py` restringe os pedidos ao estado D03, com uma solicitação por vez. Resposta de erro longa contém destino, ff, índice, função com software ID e código. Validar sempre pelo GET. Preservar código sem deduzir a causa. Nenhum comando de alteração 8100.
+
+## Receptor isolado · D09
+
+O script `receptor.py` usa apenas GET HID++ 1.0 no destino ff. Pedido curto 10 ff 83 b5 20 00 00, resposta longa 11 com eco e WPID nos bytes 3–4 do payload que começa no seletor 20. O seletor corresponde ao slot de enlace 1, independente do perfil onboard. Registro curto 10 ff 81 f1 com subregistro 01 (versão), 02 (build) ou 04 (bootloader) e dois zeros. Exigir eco do seletor e tamanho previsto. Referências [registro de vínculo](https://github.com/pwr-Solaar/Solaar/blob/master/lib/logitech_receiver/receiver.py) e [firmware](https://github.com/pwr-Solaar/Solaar/blob/master/lib/logitech_receiver/hidpp10.py) do Solaar. Não enviar comandos de pareamento ou ativação de notificações.
+
+## DEX via LIGHTSPEED · D10–D20
+
+Com `receptor.py --mouse`, consultar primeiro o vínculo e depois endereçar o relatório longo ao slot 01. Mesmas 32 entradas da tabela de cabo, salvo índice 15 que passa a 1500/00/00. O sufixo da entidade MPM é 01 40 b8 f2 08 98 f7 00. 1004.1 começa em 32 04 00 00.
+
+Em 8061.2 o primeiro parâmetro escolhe 00 cabo ou 01 rádio inclusive com o receptor ativo. Em 8061.3 enviar apenas o índice para a conexão atual. Ver [formato do OpenLogi](https://openlogi.org/hidpp/features/x8061-extended-report-rate) e D10/D19. O intervalo nominal não constitui uma medição.
+
+O ensaio manual `ensaio.py radio` assume onboard. O argumento opcional `--host-temporario` requer autorização específica. Somente nessa variante há mudança de modo 8100.1 com 02 e retorno com 01. Confirmar com 8100.2, conferir slot por 8100.4 em onboard e comparar o setor 1 antes/depois. Não usar 8100.3 nem qualquer gravação de setor. Nenhuma alternância implícita em caso de rejeição.

@@ -56,3 +56,45 @@ class TestCiclo(unittest.TestCase):
         with self.assertRaises(TimeoutError):
             ciclos(None, lambda: None, (800, 800, 2, 3), [805])
         self.assertEqual(enviar.call_count, 1)
+
+
+class TestHost(unittest.TestCase):
+    @patch("ensaio.time.sleep")
+    @patch("ensaio.estado", return_value=(800, 800, 2, 6))
+    @patch("ensaio.enviar", return_value="erro simulado")
+    def test_volta_onboard(self, enviar, estado, pausa):
+        from unittest.mock import Mock, call
+        from ensaio import testar_host
+        q = Mock()
+        q.get.return_value = bytes([2])
+        testar_host(q, Mock(), [[800, 805], [800, 805]], 6)
+        self.assertEqual(enviar.call_args_list[0], call(q, "modo", 2))
+        self.assertEqual(enviar.call_args_list[-1], call(q, "modo", 1))
+        self.assertEqual(enviar.call_count, 6)
+
+
+class TestRadio(unittest.TestCase):
+    @patch("sonda.hid.exchange")
+    def test_vinculo_divergente(self, troca):
+        from receptor import vinculo
+        troca.return_value = bytes.fromhex("11ff83b520000040a9") + bytes(11)
+        with self.assertRaisesRegex(RuntimeError, "WPID"):
+            vinculo(None)
+        self.assertEqual(troca.call_count, 1)
+
+    def test_seletor_da_taxa(self):
+        from unittest.mock import Mock
+        from ensaio import estado
+        for destino, seletor, indice in [(1, 1, 6), (255, 0, 3)]:
+            q = Mock(alvo=destino)
+            q.get.side_effect = [bytes.fromhex("00032003200320032002"), bytes([indice])]
+            self.assertEqual(estado(q), (800, 800, 2, indice))
+            q.get.assert_called_with(0x8061, 2, bytes([seletor]))
+
+    def test_dpi_dividido(self):
+        from unittest.mock import Mock
+        from detalhes import lista
+        q = Mock()
+        q.get.side_effect = [bytes.fromhex("000000006400650066006700680069e0"),
+                             bytes.fromhex("00000102006d0000") + bytes(8)]
+        self.assertEqual(lista(q, 0), [100, 101, 102, 103, 104, 105, 107, 109])

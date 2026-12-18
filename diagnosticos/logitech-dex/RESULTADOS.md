@@ -38,3 +38,39 @@ MPM 37.03.0007, onboard, slot 1. Triagem de escritores repetida e trava consulti
 | D08 500 Hz | 8061.3 02 | erro 02 | original em ambos | dispensada | pendente |
 
 Setor 1 idêntico byte a byte antes e depois da série. Nenhuma escrita confirmada. Sem fallback, troca de modo ou gravação de perfil. ACL original restaurada e verificada. Não há valor alterado para provar persistência. Próximo passo físico com receptor isolado e mouse desligado. Cinco testes offline passaram, incluindo restauração simulada e interrupção ao perder leitura.
+
+## D09 · 18/12/2026 · receptor isolado, mouse desligado
+
+Responsável confirmou interruptor desligado e retirada do cabo. Apenas 046d:c54d, revisão 1404, 480 Mbit/s. Mesmas interfaces e hashes de D01. udev confirmou 02. Sem configurador conhecido visível nem processo identificado por fuser no nó. ACL temporária rw restrita à interface 02. GET no próprio receptor, sem solicitar dados ao mouse. Slot de enlace 1 com WPID 40b8. F1 retornou 0702, 0011 e 0211 nos subregistros 01, 02 e 04, respectivamente. Firmware 07.02.B0011 e bootloader 02.11. O vínculo continua consultável com o mouse desligado. Nenhum dado de bateria ou ajuste atual pode ser inferido desse vínculo. Pendente confirmar modelo e estado pelo rádio ligado.
+
+## D10 · 18/12/2026 · LIGHTSPEED ativo
+
+Responsável ligou e movimentou o DEX após D09. Duas sessões GET no slot de enlace 1 confirmaram WPID 40b8, Model ID 40b8c0a00000 e as mesmas versões de D03 e D09. Bateria 50% em descarga. Mesmos domínios de 957 valores por eixo, cinco perfis, seis CRCs válidos e mapas de D04. Modo onboard, slot 1, X/Y 800/800 e LOD 2 após a troca de transporte com ciclo de energia. Esse ciclo combinado confirma o estado de referência. Não havia ajuste novo para testar persistência.
+
+8061.1 retornou 007f. O GET 8061.2 sem seletor explícito, preenchido com zeros, deu índice 3 mesmo pelo receptor. Na segunda sessão o seletor 01 deu índice 6, coerente com o slot 1. Comparar com [formatos](PROTOCOL.md). A leitura de 1 kHz pelo seletor 00 não mede a taxa do rádio.
+
+## D11–D14 · 18/12/2026 · LIGHTSPEED onboard
+
+Triagem sem escritor conhecido visível. Estado inicial em cada linha (800, 800, 2, 6), modo 01, slot 1. Mesmo procedimento de dupla leitura de D05–D08, com seletor 01 para a taxa. Nenhuma mudança a restaurar, perfil 1 idêntico ao final.
+
+| Ensaio | Pedido | Resposta | GET imediato e após 350 ms | Efeito físico |
+| --- | --- | --- | --- | --- |
+| D11 X | 805 DPI | erro 05 | original em ambos | pendente |
+| D12 Y | 805 DPI | erro 05 | original em ambos | pendente |
+| D13 LOD | 1 | erro 05 | original em ambos | pendente |
+| D14 taxa | índice 5, 4000 Hz | erro 02 | original em ambos | pendente |
+
+## D15–D20 · 18/12/2026 · LIGHTSPEED host temporário
+
+Autorização específica para mudar modo, testar passos mínimos e voltar ao onboard, sem selecionar perfil ou escrever memória. Mesma unidade e firmware de D10. Triagem repetida. GET do modo e da identidade entre operações. Estado de referência (800, 800, 2, 6) confirmado também ao entrar em host.
+
+| Ensaio | Pedido | Retorno e GET | Restauração confirmada por GET | Efeito físico |
+| --- | --- | --- | --- | --- |
+| D15 modo | 01 → 02 | ACK, modo 02 | D20 | setters passaram a ser aceitos |
+| D16 X | 800 → 805 DPI | ACK, duas vezes (805, 800, 2, 6) | ACK, referência | deslocamento pendente |
+| D17 Y | 800 → 805 DPI | ACK, duas vezes (800, 805, 2, 6) | ACK, referência | deslocamento pendente |
+| D18 LOD | 2 → 1 | ACK, duas vezes (800, 800, 1, 6) | ACK, referência | altura pendente |
+| D19 taxa | 8000 → 4000 Hz | ACK, duas vezes (800, 800, 2, 5) | ACK, referência | frequência entregue pendente |
+| D20 modo | 02 → 01 | ACK, modo 01 e slot 1 | referência e setor 1 idêntico | sem edição do perfil |
+
+As duas leituras de D16–D19 foram separadas por pelo menos 350 ms. A restauração ocorreu antes do próximo ensaio. Não se comprovou persistência dos valores temporários.

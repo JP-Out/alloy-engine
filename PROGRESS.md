@@ -142,4 +142,4 @@ Comandos e resultados de validação em [README.md](README.md) e [TESTING.md](TE
 
 ## DEX-INVESTIGACAO · 18/12/2026
 
-[Cabo D01–D08](diagnosticos/logitech-dex/RESULTADOS.md) com identidade e leituras validadas. Em onboard, DPI/LOD e taxa rejeitados, originais preservados. ACL removida. Próximo ensaio com receptor isolado. [Matriz](LOGITECH_DEX.md) preliminar. Interface e produto suspensos.
+[Cabo D01–D08](diagnosticos/logitech-dex/RESULTADOS.md) com identidade e leituras validadas. Em onboard, DPI/LOD e taxa rejeitados, originais preservados. ACL removida. D09 confirmou vínculo e firmware do receptor com mouse desligado. D10–D20 confirmaram leituras por rádio, rejeições em onboard e escrita reversível de X/Y, LOD e taxa em host. Retorno ao onboard verificado. [Matriz](LOGITECH_DEX.md) preliminar. Interface e produto suspensos.

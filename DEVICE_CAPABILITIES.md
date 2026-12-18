@@ -45,7 +45,7 @@ A documentação do projeto foi consultada pelo MCP do Notion. O plano prevê UI
 
 ### Retomada do DEX · bancada
 
-[Resultados locais](LOGITECH_DEX.md) em 18/12/2026. Cabo c0a0 e receptor c54d presentes juntos em D01. Cabo isolado em D02. A matriz anterior resume fontes externas. D03–D04 confirmaram identidade, carga, faixas, taxas e cinco perfis. No cabo em onboard, D05–D08 retornaram erro 05 para DPI/LOD e 02 para taxa. Valores intactos. LIGHTSPEED pendente. A investigação autorizada em AGENTS.md mantém a suspensão de UI e produto.
+[Resultados locais](LOGITECH_DEX.md) em 18/12/2026. Cabo c0a0 e receptor c54d presentes juntos em D01. Cabo isolado em D02. A matriz anterior resume fontes externas. D03–D04 confirmaram identidade, carga, faixas, taxas e cinco perfis. No cabo em onboard, D05–D08 retornaram erro 05 para DPI/LOD e 02 para taxa. Valores intactos. O rádio repetiu as rejeições em onboard. Em host temporário no LIGHTSPEED, X/Y, LOD e taxa aceitaram um passo, com releitura e restauração. Modo e perfil originais confirmados ao final. A investigação autorizada em AGENTS.md mantém a suspensão de UI e produto.
 
 ### Plano de bancada
 
