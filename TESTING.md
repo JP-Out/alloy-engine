@@ -557,6 +557,66 @@ O ensaio enviou dois relatórios `0x61` ao todo, um por autorização. Em cada g
 
 As ACLs temporárias das duas primeiras instâncias expiraram com a reenumeração. A ACL da última instância foi restaurada explicitamente e coincidiu com a original, assim como as ACLs das duas interfaces VATA. A abertura do HID 06 voltou a ser negada ao usuário comum.
 
+### Bancada das REFs 013 e 017 (18/12/2026)
+
+Ensaio autorizado pelo usuário para decidir o fluxo da memória antes da validação visual dos protótipos. A gravação persistente teve autorização própria, com o slot em uso como destino e o mesmo risco residual aceito no Gate 6B.2. Unidade A50 Gen 4 PC/Xbox em modo PC, base `40372.43`, fone `39964.43`, slot 03 (Bass++) em uso, Alloy fechado, regra udev do pacote e usuário comum. Executor `authorized_astro_ref_013_017`, teste ignorado com um modo por etapa. Cada modo lê duas vezes os seis bancos do EQ e os dez pares nativos antes de agir, confere cada escrita por releitura, não repete envios e só libera os relatórios da própria etapa. Backups, candidatos, marcadores de envio e gravações de áudio ficam no diretório privado de evidências, fora do Git.
+
+Estado inicial: EQ dos três slots com ativo igual ao gravado. Sidetone (ativo 100%, gravado 0%) e alertas (ativo 30%, gravado 35%) estavam alterados sem gravar, como o Alloy faz ao ajustar esses controles.
+
+| Etapa | Operação | Resultado |
+| --- | --- | --- |
+| A · Escrita no slot em uso | Banda 1 do slot 03 (*low shelf* de 95 Hz) de +3 para −3 dB e de volta, duas vezes, 12 s cada | Eco e releitura confirmaram o banco ativo alterado, o gravado intacto e o slot 03 em uso. Estado final igual ao inicial. O usuário não percebeu diferença (ver canais). |
+| Escuta com reativação | Todas as bandas do slot 03 em −7 dB; ativar o 02 e voltar; escrever os originais; reativar | Confirmado por releitura. Percepção inconclusiva pelo mesmo motivo. |
+| Medição acústica | As mesmas fases, com ruído rosa no canal **Jogo** e captação pelo microfone do headset junto à concha. O sidetone fica em 0% durante as fases e volta ao valor ativo | Tabela abaixo. Estado final igual ao inicial. |
+| B · Ativação com edição pendente | Banda 1 do slot 01 de −1 para −7 dB sem gravar; ativar o 01; voltar ao 03; restaurar | A edição continuou no banco ativo do 01 depois de ativá-lo e depois de voltar ao 03, com o gravado intacto. Estado final igual ao inicial. |
+| C · Gravação | Banda 3 do slot 03 em uso de −1 para 0 dB; sidetone e alertas pendentes mantidos como sonda; um `0x61` | Eco em 1,936 s. O slot em uso foi gravado. O sidetone (gravado 0 → 100%) e os alertas (35 → 30%) também. Nenhum outro campo legível mudou. |
+| Ciclo de energia 1 | O usuário desligou o fone, reconectou a base e atestou a mesma base e o mesmo fone | Estado idêntico ao registrado após a gravação. |
+| E · Restauração | Banda 3 de volta a −1 dB; sidetone e alertas ativos nos valores gravados originais; um `0x61`; ativos de volta a 100% e 30% | Eco em 1,938 s. Estado idêntico ao backup. |
+| Ciclo de energia 2 | Mesmo procedimento | Bancos gravados, slot em uso e pares nativos gravados iguais ao backup. Sidetone e alertas ativos voltaram ao gravado (0% e 35%). |
+| Escuta do usuário | Script temporário de alternância de perfis no slot em uso, sem gravar, e perfil "telefone" (−7, −7, +7, +7, −7 dB) escrito sem gravar no slot 01, comparado pelo botão físico de EQ | Com a música no canal Bate-papo, o usuário não percebeu nenhuma troca. Com a música movida para o canal Jogo, percebeu na hora as trocas do script e o perfil telefone ao chegar ao slot 01 pelo botão. O slot 01 foi restaurado e os três slots foram conferidos contra o backup. Os modos temporários foram removidos depois. |
+
+Medição acústica: ruído rosa a −20 dBFS RMS no canal Jogo, captação mono de 16 kHz, nível por oitava relativo à fase original, com a mediana dos quadros, que descarta um ruído de manuseio isolado na fase 3.
+
+| Fase | Total | 63 Hz | 125 Hz | 250 Hz | 500 Hz | 1 kHz | 2 kHz | 4 kHz |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Original (Bass++) | 0,0 | 0,0 | 0,0 | 0,0 | 0,0 | 0,0 | 0,0 | 0,0 |
+| −7 dB em todas, sem reativar | −10,9 | −2,7 | −8,8 | −13,4 | −18,1 | −13,4 | −8,4 | −1,4 |
+| Slot 02 ativo (controle positivo) | +1,4 | +3,6 | +3,0 | +0,4 | −1,1 | +0,8 | +3,5 | +7,0 |
+| De volta ao 03 editado | −10,5 | −3,2 | −8,3 | −12,8 | −17,4 | −13,3 | −8,0 | −1,1 |
+| Originais escritos, sem reativar | −0,4 | +1,8 | −0,9 | −0,2 | −0,3 | −0,1 | −0,2 | −0,4 |
+| Slot 03 reativado | +0,6 | +3,3 | +0,1 | +0,8 | +0,7 | +1,0 | +0,9 | +2,1 |
+
+Comprovado nesta unidade e firmware:
+
+1. A escrita volátil de ganhos no slot em uso é aceita e muda o som na hora, sem reativar. Escrever os valores originais desfaz a mudança na hora.
+2. Ativar um slot preserva as edições não gravadas do banco ativo, pelo comando do Alloy (releitura) e pelo botão físico (escuta).
+3. `SAVE_VALUES` grava o slot em uso, e a gravação persiste após o ciclo de energia.
+4. `SAVE_VALUES` é global também na prática: grava os ajustes nativos pendentes (sidetone e alertas) junto com o EQ.
+5. Ajustes nativos não gravados voltam ao valor gravado num ciclo de energia.
+6. O EQ atua no canal Jogo.
+
+Não comprovado:
+
+- Que o EQ não atua no canal Bate-papo. A evidência é a percepção do usuário, sem medição acústica nesse canal.
+- O efeito de `SAVE_VALUES` sobre edições pendentes de outro slot. O preflight do Alloy e esta bancada nunca enviaram o comando com outro slot pendente. Pelo comportamento global, é provável que também sejam gravadas.
+- O efeito em campos sem leitura: Dolby, brilho e desligamento automático.
+- Se edições do EQ não gravadas sobrevivem a um ciclo de energia.
+- A latência e a taxa de escrita aceitáveis durante o arrasto contínuo de uma banda.
+
+O ensaio enviou dois `0x61`, um por autorização, e não altera as travas do aplicativo. O produto continua recusando escrita e gravação no slot em uso e gravação com ajuste nativo pendente até a implementação aprovada das REFs 013 e 017.
+
+Reprodução, cada modo com autorização própria, sem outro configurador ativo e com o Alloy fechado:
+
+```sh
+# Comum: ALLOY_ASTRO_EQ_ORIGINAL_SLOT=<slot em uso>; ALLOY_ASTRO_REF_RECORD=<diretório privado> nas etapas C a E.
+ALLOY_ASTRO_REF_BENCH=approved-inuse-gain ALLOY_ASTRO_EQ_ORIGINAL_SLOT=3 \
+  cargo test --locked -p alloy-engine authorized_astro_ref_013_017 -- --ignored --nocapture
+# Outros modos: approved-inuse-listen (ALLOY_ASTRO_REF_LISTEN=write|reactivate e ALLOY_ASTRO_EQ_SLOT de passagem),
+# approved-activate-edited (ALLOY_ASTRO_EQ_SLOT fora de uso), approved-save-scope, approved-save-check
+# (ALLOY_ASTRO_REF_CHECK_LABEL) e approved-save-restore.
+diagnosticos/astro_eq_acustica/medir.sh <diretório privado> 3 2 game   # canal: game ou chat
+```
+
 ### Integração da gravação persistente no Alloy
 
 **Gravar no headset** usa o worker HID existente, o preflight do Gate 6A, os registros duráveis e a combinação de firmware do Gate 6B.2. O transporte só aceita `SAVE_VALUES` com o gate `eq_save`, ativado por `ALLOY_ASTRO_EQ_SAVE=enabled` junto de `ALLOY_ASTRO_EQ_WRITE=enabled`. O relatório recebe prazo próprio de 3,5 s, e os demais continuam com 1,2 s. Não há nova investigação de firmware: campos sem leitura continuam fora da cobertura e aparecem como risco residual na confirmação.
