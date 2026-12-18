@@ -1002,11 +1002,13 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
 ### REF-048 — Prototipar a tela do mouse Logitech DEX com apenas os controles efetivos, sem expor o modo host
 
 - **Data:** 18/12/2026
-- **Status:** Pendente (prototipação). Investigação de bancada concluída no PR #54, ainda aberto; a matriz está em `LOGITECH_DEX.md` da branch `bench/dex-investigacao`. Nenhum protótipo, código ou integração do DEX existe.
+- **Status:** Protótipo em revisão, com aprovação visual pendente. Investigação de bancada concluída no PR #54, ainda aberto; a matriz está em `LOGITECH_DEX.md` da branch `bench/dex-investigacao`.
 - **Área:** Mouse (Logitech G PRO X SUPERLIGHT 2 DEX) / tela de controles e Configurações
-- **Categoria:** Prototipação e Design System (nova tela e novos controles ainda não prototipados; exige aprovação no Figma antes de implementar)
+- **Categoria:** Prototipação e Design System (exige aprovação no Figma antes de implementar)
 - **Comportamento atual:** O DEX está suspenso para interface e código de produto. A bancada mostrou que DPI X/Y, LOD e taxa de relatórios só aceitam escrita no modo host, que é temporário: o mouse voltou ao modo onboard após cerca de 342 s sem uso, ao desligar e religar e, conforme o transporte, na troca de conexão. No modo onboard, os três ajustes foram recusados.
 - **Comportamento desejado (decisão do usuário em 18/12/2026):** A tela mostra o que o mouse consegue controlar, sem seletor de modo onboard/host e sem aviso sobre ajuste temporário. O modo host é tratado pelo aplicativo, por baixo da interface. O usuário descartou expor esse mecanismo.
+- **Estado da conexão (REF-035/036).** Em Controles, seguir o mesmo padrão do ASTRO A50 nos dois temas, com o ícone e o estado à direita no `DeviceHeader`. Exibir **Mouse conectado** quando o mouse responder, tanto pelo receptor quanto pelo cabo, e **Mouse desconectado** quando a desconexão for confirmada. O receptor USB pode continuar conectado mesmo com o mouse desligado. Se apenas o receptor for detectado e o mouse não responder, exibir **Sem resposta** até confirmar o estado. Exibir o nível da bateria apenas com leitura atual válida.
+  - Em Configurações, mostrar **Receptor USB** ou **Cabo USB** em Identificação › Conexão. O cartão Bateria informa a carga, o carregamento e o estado do mouse. Seguir o A50 e evitar repetir esses dados no cabeçalho dessa tela.
 - **Escopo da tela (conforme a matriz de bancada):**
   - Entram: identidade e firmware; bateria e carregamento; DPI de 100 a 44.000, com X e Y independentes e passo variável por faixa; LOD; taxa de relatórios (125 a 1.000 Hz no cabo, até 8.000 Hz pelo receptor, conforme o transporte).
   - Somente leitura: os cinco perfis onboard e o slot ativo.
@@ -1014,7 +1016,6 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
 - **Pontos de decisão (a definir com o usuário e no Figma):**
   - Rótulos do LOD: a bancada leu os códigos 1 e 2 e não confirmou a unidade; o código 0 está pendente.
   - Como a tela representa a taxa configurada e o movimento medido, já que 8.000 Hz sustentados não foram comprovados.
-  - Como distinguir receptor conectado, mouse respondendo e última leitura.
   - Estado exibido quando o mouse volta ao modo onboard e o ajuste ainda não foi reaplicado.
   - P/N da unidade, pendente.
 - **Diretrizes:** Usar apenas cores, tamanhos e espaçamentos do Foundations, reutilizando os componentes existentes (slider, seletor, bateria, identificação). Sem texto explicativo; manter só mensagens curtas que informem um fato útil.
