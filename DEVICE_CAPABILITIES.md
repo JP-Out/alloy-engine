@@ -6,7 +6,7 @@
 
 | Dispositivo | Identificação | O que já tem evidência para prototipar | O que ainda condiciona a implementação |
 | --- | --- | --- | --- |
-| Logitech G PRO X SUPERLIGHT 2 DEX | USB direto `046d:c0a0`, WPID `40b8`, Model ID `40b8c0a00000`. Unidade ainda indisponível. | Bateria, DPI e taxa de relatórios, com a disponibilidade determinada pelo dispositivo e pelo transporte. | Repetir os testes de escrita na unidade real. Validar modo host/onboard, firmware dos dois lados do enlace e taxa efetivamente entregue. |
+| Logitech G PRO X SUPERLIGHT 2 DEX | USB direto `046d:c0a0`, WPID `40b8`, Model ID `40b8c0a00000`. Confirmados por cabo em D03. | Bateria, DPI e taxa de relatórios, com a disponibilidade determinada pelo dispositivo e pelo transporte. | Repetir os testes de escrita na unidade real. Validar modo host/onboard, firmware dos dois lados do enlace e taxa efetivamente entregue. |
 | Redragon VATA PRO | Etiqueta `K580RGB-PRO`. USB `0c45:5004`, fabricante USB `SONiX`, produto `USB DEVICE`, `bcdDevice 1.05`. | Leitura e escrita reversível de seleção, brilho, velocidade, direção e cor global nos modos ensaiados. Cor individual do Esc confirmada em Customizável. Seleção de Sólido persistiu após reconexão. | Faltam faixas efetivas por modo, confirmação visual do sentido, persistência de campos individuais, mapa físico completo e controle independente das laterais. |
 | ASTRO A50 Wireless Gen 4 · PC/Xbox | Base `A00087`, P/N `881-000381`, USB `9886:002c`. Firmware da base `40372.43`, do fone `39964.43`. | Bateria e estado, EQ de cinco bandas, ganho de microfone e volume Game/Chat do sistema. O volume de alertas ativo foi alterado e restaurado em bancada. | Validar separadamente a escrita dos demais controles HID e a persistência após aplicar um preset. Reservar a gravação em memória para um teste próprio. |
 
@@ -43,7 +43,11 @@ A documentação do projeto foi consultada pelo MCP do Notion. O plano prevê UI
 | Diagnóstico de atividade, temporizadores e modos extras | Identificadores de features e campos em perfis | Não verificada | **Potencialmente suportada** | DEX expõe `2250`, `2251`, `8090`, `80e0` e campos lidos de temporização. | Sondagem HID++ somente em funções semânticas verificadas | A validar | Presença de uma feature ou de um campo não comprova a interpretação, acesso nem efeito. Contadores não são necessários ao MVP. | [M3] [M4] | P2 |
 | Atualização de firmware pelo Alloy | Versão, sim | Fora do escopo | **Não verificada** para escrita Linux | Identificação por HID++ e atualização pelo produto oficial têm caminhos distintos. | Leitura HID++ `0003` | Hardware | Dispositivo, bootloader e receiver têm versões distintas. Nenhum teste de atualização nesta investigação. | [M1] [M3] | Fora |
 
-### Plano pendente quando o DEX chegar
+### Retomada do DEX · bancada
+
+[Resultados locais](LOGITECH_DEX.md) em 18/12/2026. Cabo c0a0 e receptor c54d presentes juntos em D01. Cabo isolado em D02. A matriz anterior resume fontes externas. D03–D04 confirmaram identidade, carga, faixas, taxas e cinco perfis. No cabo em onboard, D05–D08 retornaram erro 05 para DPI/LOD e 02 para taxa. Valores intactos. LIGHTSPEED pendente. A investigação autorizada em AGENTS.md mantém a suspensão de UI e produto.
+
+### Plano de bancada
 
 1. Registrar P/N da unidade, `bcdDevice`, USB direto, receiver, interfaces, WPID, Model ID e firmwares da aplicação, do bootloader e do receptor. Em cabo de dados, retirar o receptor da bancada para evitar dupla enumeração. Em LIGHTSPEED, testar receptor sozinho, depois mouse ativo, desligado e religado.
 2. Sondar features por transporte, com um único gerenciador e sem reaplicação de configurações salvas. Ler `1004`, `2202`, `8061`, `8100` e a lista de taxas. Registrar disponibilidade por transporte. Em seguida, medir o estado de carga por cabo, suspensão e desconexão.
@@ -122,7 +126,7 @@ O configurador oferece valores discretos de 0 a 25 para brilho e velocidade. A u
 
 | Teste | Execução e evidência | Resultado |
 | --- | --- | --- |
-| Inventário e identificação | `lsusb`, `lsusb -t/-v`, udev/sysfs e `hid_probe.py inventory`. Leitura de descritores sem capturar eventos. | VATA PRO e A50 presentes. Nenhum DEX identificado. `bcdDevice` do VATA é `1.05`. O Astro é UAC1 mais HID vendor. |
+| Inventário e identificação | `lsusb`, `lsusb -t/-v`, udev/sysfs e `hid_probe.py inventory`. Leitura de descritores sem capturar eventos. | VATA PRO e A50 presentes. Naquela coleta, nenhum DEX identificado. Ver D01 para a retomada. `bcdDevice` do VATA é `1.05`. O Astro é UAC1 mais HID vendor. |
 | Acesso e drivers | Inventário fora do sandbox confirmou nós de controle com modo `0600`, `root:root`. As leituras HID usaram lxsudo pontualmente. | A ALSA/PipeWire é acessível pela sessão do usuário. A sonda HID requer permissão adicional. Nenhuma regra udev foi instalada. |
 | Astro antes e depois de reconectar | Ao verificar a edição, a numeração USB da base mudou de `3` para `7`, na mesma porta, com o mesmo VID/PID. O primeiro teste PipeWire saiu ao perder Chat. Após retornar, a operação HID respondeu e a saída Chat voltou a ser encontrada. | Redescoberta funcionou. Um segundo teste de escrita PipeWire parou por stream ativo, sem alterar volumes. Persistência do volume do host após power-cycle não foi exercitada. |
 | Astro desligado e depois ligado | Leitura HID inicial: fone off/fora da base, bateria 99, base `40372.43`. Ligado: 99%, fone `39964.43`, slot 2 `REFERENCE+`, ganhos ativos e salvos `[7, 2, 1, 3, 2]`. Centros `[80, 122, 4048, 5489, 8696]` Hz. | Estado e telemetria confirmados. O GET `83` para ID interno do fone retornou `HID_ERROR_SLAVE_TIMEOUT`. A leitura de versão por major/minor separados funcionou. |
@@ -185,7 +189,7 @@ Decisão de produto posterior à investigação: a interface e a implementação
 | Prototipar agora | Depende de validação extra | Manter fora por enquanto |
 | --- | --- | --- |
 | Componentes comuns de identidade, conexão, bateria com estado de carga/offline, valor atual e mensagens de permissão. Numérico/slider, seletor por opções do aparelho, estado ativo/salvo e feedback de leitura/escrita. | Indicador de sincronização só nos recursos que definem leitura ativa/salva. Uma seleção de opções ausentes no firmware deve permanecer indisponível. | Painel global de perfis, navegação lateral e ações rápidas da Home seguem a decisão de MVP. |
-| **DEX:** nenhuma tela ou integração nesta etapa. Preservar a pesquisa existente. | Após a chegada, executar o plano da seção 1, atualizar a matriz e só então definir interface e implementação. | Todo desenvolvimento específico do DEX até a decisão de retomada. |
+| **DEX:** nenhuma tela ou integração nesta etapa. Preservar a pesquisa existente. | Concluir a bancada da seção 1 e aprovar o escopo antes de prototipar. | Todo desenvolvimento específico do DEX até a decisão de retomada. |
 | **VATA PRO:** efeito e brilho, velocidade no Spectrum, cor global das teclas no Sólido, direção condicional em Corrida das Sombras e identificação de Customizável com editor indisponível. O ensaio do Esc permanece evidência técnica, não autorização para liberar edição. | Caracterizar faixas e resposta visual da direção. Validar os demais índices ABNT2, a persistência da paleta e os controles dos outros efeitos. | Controle independente das bordas, animador de áudio, remapeamento, firmware e seletor de polling. |
 | **A50:** bateria, disponibilidade do fone, EQ de cinco bandas, volume Game/Chat do Linux e nível do microfone identificados por origem. | Editar e gravar EQ, sidetone, gate, mic EQ, balanço inicial e mixer Stream. O controle de alertas ao vivo já confirmou leitura/escrita. | Volume mestre de hardware via HID, suporte automático à variante A50 X/Gen 5 e atualização de firmware. |
 

@@ -1,0 +1,56 @@
+# DEX · identificação e protocolo de bancada
+
+[Ensaios](RESULTADOS.md) · [Matriz](../../LOGITECH_DEX.md)
+
+## USB observado em 18/12/2026
+
+| Transporte | VID:PID e produto | bcdDevice bruto | Barramento |
+| --- | --- | --- | --- |
+| Cabo | 046d:c0a0 PRO X 2 DEX | 3703 | 12 Mbit/s |
+| Receptor candidato | 046d:c54d USB Receiver | 1404 | 480 Mbit/s |
+
+Nos dois, endpoints IN de 64 bytes, bInterval 1. Isso descreve o barramento. A taxa entregue pelo sensor exige medição independente.
+
+| Interface / endpoint | Coleção e relatórios (IDs hex, tamanhos em bytes incluindo ID se presente) |
+| --- | --- |
+| 00 / 81 | Mouse 0001:02, IN sem ID de 13 |
+| 01 / 82 | Teclado 0001:06 ID 01 IN 9 no cabo e 17 no receptor, OUT 2. Consumer 000c:01 ID 03 IN 5. Sistema 0001:80 ID 04 IN 2 |
+| 02 / 83 | ff00:01 ID 10 IN/OUT 7 e ff00:02 ID 11 IN/OUT 20 |
+
+SHA-256 do descritor 02 em ambos `d0eeed76ea11ef958a199263e9be1a5399e7365c45d5c2726d1e6778140912ee`. Redescobrir o nó a cada conexão. O descritor compartilhado não identifica o mouse. Exigir WPID 40b8 e Model ID 40b8c0a00000. Nenhuma feature local consultada até D02.
+
+## Roteiro GET · referência externa
+
+`python -B sonda.py inventario` usa sysfs. Com cabo isolado, permissão e autorização, `python -B sonda.py cabo` envia relatório longo 11, destino ff, índice, função no nibble alto e software ID b, 16 bytes de parâmetros com zeros. Uma solicitação por vez. Aceitar somente resposta correlacionada. Erro ff, timeout, mudança de identidade ou resposta truncada interrompem a sequência. Manter saídas privadas fora do repositório. Não imprimir o identificador unitário.
+
+| Recurso candidato | Função e interpretação a verificar |
+| --- | --- |
+| 0000, 0001 | Raiz 0 com ID big-endian, depois contagem 0 e índice 1 da tabela. Preservar flags e versões |
+| 0003 | 0 conta entidades e informa máscara no byte 6 e modelo em 7–12. 1 por entidade, tipo no nibble baixo, prefixo e versão |
+| 1004 | 0 capacidades, 1 percentual, nível e carga |
+| 2202 | 0 sensores, 1 flags Y/LOD, 2 lista por sensor/eixo/página. Após 3 bytes, palavras big-endian, e000 mascara o marcador de passo, zero termina. 5 lê X em 1–2, Y em 5–6, LOD em 9. Setter 6 candidato com sensor, X e Y de 16 bits e LOD de 8 bits |
+| 8061 | 1 máscara big-endian, 2 índice atual. Setter 3 candidato. Bit i de 0 a 6 corresponde a 8000/2^i µs se anunciado |
+| 8100 | 0 metadados, 2 modo, 4 perfil, 5 leitura por setor e deslocamento. Sem mudança de modo ou de memória |
+
+Fontes consultadas em 18/12/2026. [Solaar](https://github.com/pwr-Solaar/Solaar/blob/master/lib/logitech_receiver/hidpp20.py) e [validadores](https://github.com/pwr-Solaar/Solaar/blob/master/lib/logitech_receiver/settings_templates.py) para os formatos. [Falha de LOD](https://github.com/pwr-Solaar/Solaar/issues/2836) e [correção](https://github.com/pwr-Solaar/Solaar/pull/2840) exigem preservar os três campos. [PeriHub](https://github.com/hex-dump/perihub/issues/32) leu formato 7 no DEX. [logi-cli](https://github.com/meech-io/logi-cli) relata rejeição do ajuste ao vivo. Proibido recorrer ao setor. [Solaar #2904](https://github.com/pwr-Solaar/Solaar/issues/2904) distingue configuração de taxa e medição.
+
+## Tabela real · cabo D03
+
+32 entradas após a raiz. Cada linha segue a ordem de índice decimal indicada. Tuplas em hexadecimal `ID/flags/versão`. Não extrapolar semântica de entradas privadas. A unidade anuncia 00c3 na posição 15, onde o relato PeriHub traz 1500.
+
+```text
+01–08  0001/00/02 0003/00/07 0005/00/05 1d4b/00/00 0020/00/00 1004/00/05 2250/00/01 2251/00/00
+09–16  2202/00/00 8090/00/03 80e0/00/00 8061/00/00 8100/00/00 8110/00/00 00c3/00/01 1801/70/00
+17–24  1802/70/00 1803/70/01 1806/70/08 1817/70/00 1805/60/00 1830/70/00 1875/70/00 1861/70/01
+25–32  1890/68/09 18a1/70/00 1e00/40/00 1e02/60/00 1e22/70/01 1602/00/00 1eb0/70/00 18b1/70/00
+```
+
+Sem 1300, 8070, 8071 ou 1b04. Sem evidência de LED programável. A ausência não exclui sinalização autônoma.
+
+## Formatos conferidos · D03–D04
+
+- 0003.0 máscara 0c, WPID 40b8 e USB c0a0. Em 0003.1 entidades 0 e 1, bytes após prefixo e versão permanecem opacos (00 ab 36 f2 08 98 f7 00 e 01 c0 a0 f2 08 98 f7 00).
+- 1004.0 começa em `0f 0f 02`. Em 1004.1, primeira amostra `12 02 01 01`. 2202.0 indica um sensor. 2202.1 começa em `00 05 0f`. O sensor 0 aceita consultas de ambos os eixos. 2202.2 ecoa sensor/eixo/página e retorna 13 bytes por página, inclusive palavras partidas. Concatenar antes de decodificar. Em 2202.5, bytes 3–4 e 7–8 registram os padrões X e Y.
+- 8061.0 com seletor 00/01 retornou 000f/007f, respectivamente. 8061.1 retornou 000f no cabo. 8061.2 retornou índice 3.
+- 8100.0 começa em `01 07 01 05 01 05 10 00 ff 0a 04`. 8100.5 recebe setor e deslocamento de 16 bits big-endian. Ler 16 bytes por vez, último bloco em 239, conferir sobreposição e CRC-16/CCITT inicial ffff nos primeiros 253 bytes contra sufixo big-endian. Diretório no setor 0, registros de 4 bytes com setor e habilitação. [Layout 7 do PeriHub](https://github.com/hex-dump/perihub/blob/b03e825ea879c365713d19bc9943790c49446224/crates/perihub-core/src/hidpp/profile.rs) conferido nos setores 1–5. Bytes 0–3 indicam índices rádio, cabo, padrão e shift. A partir de 4 há cinco triplas X/Y little-endian e LOD de um byte. Mapas primário e alternativo em 48 e 112, quatro bytes por botão. Não publicar nomes ou setores completos.
+- `ensaio.py` restringe os pedidos ao estado D03, com uma solicitação por vez. Resposta de erro longa contém destino, ff, índice, função com software ID e código. Validar sempre pelo GET. Preservar código sem deduzir a causa. Nenhum comando de alteração 8100.

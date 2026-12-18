@@ -139,3 +139,7 @@ Comandos e resultados de validação em [README.md](README.md) e [TESTING.md](TE
 - **Stable v0.2.0 · publicada.** Tag anotada `v0.2.0` no merge `8d4ed4f`. Pacote `alloy-engine-0.2.0-1-x86_64.pkg.tar.zst` (4.354.654 bytes, SHA256 `6da397c9201b60d62a1fe8989ffc4d5bc7e171123c924979edd9bae091e6c79b`) compilado do checkout limpo da tag. As duas compilações em chroot têm payload idêntico, e em relação ao candidato validado só muda o commit embutido no binário. Instalado por `pacman -U` e publicado no GitHub Releases (repositório privado, Latest) com o `SHA256SUMS`, conferido no download. [Registro](TESTING.md#release-v020-12122026)
 - **Sobre (13/12/2026).** A Stable instalada mostra `0.2.0 · 8d4ed4f` na linha *Versão do Alloy Engine*, conferida pelo responsável. Nenhuma verificação pendente na 07.6.
 - Sequência seguinte: Etapa 08 (integração e qualidade geral), com autorização própria.
+
+## DEX-INVESTIGACAO · 18/12/2026
+
+[Cabo D01–D08](diagnosticos/logitech-dex/RESULTADOS.md) com identidade e leituras validadas. Em onboard, DPI/LOD e taxa rejeitados, originais preservados. ACL removida. Próximo ensaio com receptor isolado. [Matriz](LOGITECH_DEX.md) preliminar. Interface e produto suspensos.

@@ -148,7 +148,7 @@ Registrar por operação e combinação de SKU/revisão/firmware/transporte/modo
 | --- | --- |
 | A50 | Volume/mute e mic do sistema por rota correta; balanço Game/Chat e conflitos externos; sidetone e gate; medidor sem captura indevida; alertas ativos vs persistentes; ativação/edição de EQ e gravação SAVE_VALUES com escopo total; estado vazio inequívoco antes de expor Vazio. Ver ASTRO_A50. |
 | VATA PRO | Verificar fingerprint antes de abrir escrita; validar efeito/campo/domínio, direção física, brilho 0/restauração por modo e regiões, persistência por campo, flags de cor e paleta Surmount. Preservar Customizável sem editor. Ver REDRAGON_VATA_PRO e plano de iluminação. |
-| DEX | Suspenso. Não escrever, desenvolver adaptador ou desenhar UI. Retomar plano de investigação de DEVICE_CAPABILITIES quando a unidade chegar. |
+| DEX | [Gates por operação](LOGITECH_DEX.md) e [ensaios](diagnosticos/logitech-dex/RESULTADOS.md). Cabo onboard com leitura validada de identidade, bateria, DPI, LOD bruto, taxa configurada, modo, slot e perfis. D05–D08 rejeitados. Pendentes rádio, efeito físico, ciclos, restauração de ajuste aceito e persistência. A exceção de AGENTS.md cobre apenas a bancada autorizada. Produto e UI suspensos. |
 
 No ensaio físico, isolar outros escritores, registrar originais e interromper ao perder identidade, permissão ou leitura confiável. Fazer alteração mínima e reversível, observar, reler e restaurar quando seguro. Gravação persistente exige autorização separada, backup verificável e procedimento de recuperação. Não testar firmware. Preservar evidência histórica sem inventar resultado.
 
