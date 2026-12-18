@@ -767,3 +767,869 @@ fn authorized_astro_eq_reversible_trial() {
     );
     println!("Alteração volátil e restauração confirmadas nos dois bancos.");
 }
+
+// REF-013/017 (18/12/2026, TESTING.md). Each mode is a separate authorization:
+// A `approved-inuse-gain`: volatile cut on the slot in use, twice, for listening.
+// `approved-inuse-listen`: every band at -7 dB on the slot in use, with
+//   (`reactivate`) or without (`write`) a pass through another slot.
+// `approved-inuse-measure`: the same phases with timestamps, sidetone at 0,
+//   for diagnosticos/astro_eq_acustica/medir.sh.
+// B `approved-activate-edited`: activates a slot holding an unsaved edit and back.
+// C `approved-save-scope`: one SAVE_VALUES with the destination pending; native
+//   pairs already pending are the probe for the scope of the command.
+// D `approved-save-check`: GET only, after a power cycle.
+// E `approved-save-restore`: volatile restore and, when needed, one SAVE_VALUES.
+
+fn ref_state(
+    memory: &EqMemory,
+    native: &alloy_core::astro::equalizer::save_preflight::KnownNativeBanks,
+) -> serde_json::Value {
+    let payloads: Vec<_> = memory
+        .slots
+        .iter()
+        .map(|slot| {
+            [Bank::Active, Bank::Saved].map(|bank| {
+                slot.unverified_name_payload(bank)
+                    .map(|bytes| bytes.iter().map(|b| format!("{b:02x}")).collect::<String>())
+            })
+        })
+        .collect();
+    serde_json::json!({ "eq": memory, "payloads": payloads, "native": native })
+}
+
+fn ref_diff(path: &str, a: &serde_json::Value, b: &serde_json::Value, out: &mut Vec<String>) {
+    use serde_json::Value::{Array, Null, Object};
+    match (a, b) {
+        (Object(x), Object(y)) => {
+            for key in x.keys().chain(y.keys().filter(|key| !x.contains_key(*key))) {
+                let (p, q) = (x.get(key).unwrap_or(&Null), y.get(key).unwrap_or(&Null));
+                ref_diff(&format!("{path}/{key}"), p, q, out);
+            }
+        }
+        (Array(x), Array(y)) if x.len() == y.len() => {
+            for (index, (p, q)) in x.iter().zip(y).enumerate() {
+                ref_diff(&format!("{path}/{index}"), p, q, out);
+            }
+        }
+        _ if a != b => out.push(format!("{path}: {a} → {b}")),
+        _ => {}
+    }
+}
+
+fn ref_diffs(a: &serde_json::Value, b: &serde_json::Value) -> Vec<String> {
+    let mut out = Vec::new();
+    ref_diff("", a, b, &mut out);
+    out
+}
+
+fn ref_only_active(diffs: &[String]) -> bool {
+    diffs.iter().all(|diff| {
+        diff.split(':')
+            .next()
+            .is_some_and(|path| path.split('/').any(|segment| segment == "active"))
+    })
+}
+
+fn ref_record_dir() -> std::path::PathBuf {
+    use std::os::unix::fs::{DirBuilderExt, MetadataExt};
+    let dir = std::path::PathBuf::from(
+        std::env::var("ALLOY_ASTRO_REF_RECORD").expect("diretório privado obrigatório"),
+    );
+    std::fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(&dir)
+        .expect("criar o diretório privado");
+    let meta = std::fs::metadata(&dir).expect("metadados do diretório privado");
+    assert_eq!(
+        meta.mode() & 0o077,
+        0,
+        "diretório privado acessível a outros"
+    );
+    assert_eq!(meta.uid(), rustix::process::geteuid().as_raw());
+    dir
+}
+
+fn ref_write(dir: &std::path::Path, name: &str, value: &serde_json::Value) {
+    let mut file = OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .open(dir.join(name))
+        .expect("registro privado já existe; não repetir a etapa");
+    file.write_all(serde_json::to_string_pretty(value).unwrap().as_bytes())
+        .expect("gravar registro privado");
+    file.sync_all().expect("sincronizar registro privado");
+    File::open(dir)
+        .and_then(|d| d.sync_all())
+        .expect("sincronizar o diretório");
+}
+
+fn ref_load(dir: &std::path::Path, name: &str) -> Option<serde_json::Value> {
+    let text = std::fs::read_to_string(dir.join(name)).ok()?;
+    Some(serde_json::from_str(&text).expect("registro privado legível"))
+}
+
+fn ref_notify(message: &str) {
+    println!("{message}");
+    <std::io::Stdout as std::io::Write>::flush(&mut std::io::stdout()).ok();
+    let _ = std::process::Command::new("notify-send")
+        .args([
+            "-a",
+            "Alloy · bancada",
+            "-t",
+            "5000",
+            "Bancada ASTRO",
+            message,
+        ])
+        .status();
+}
+
+#[test]
+#[ignore = "REF-013/017: escrita e gravação reais no ASTRO; cada modo exige autorização específica"]
+fn authorized_astro_ref_013_017() {
+    use std::cell::{Cell, RefCell};
+
+    use super::a50_memory::{read_firmware, validated};
+    use alloy_core::astro::{
+        equalizer::{
+            EqBands,
+            memory::{
+                EqMemoryIntent, EqReply, EqSlotValues, await_active_slot, read_memory,
+                verify_volatile,
+            },
+        },
+        transport::read_known_native,
+    };
+
+    let mode = std::env::var("ALLOY_ASTRO_REF_BENCH").expect("modo específico obrigatório");
+    assert!(
+        [
+            "approved-inuse-gain",
+            "approved-inuse-listen",
+            "approved-inuse-measure",
+            "approved-activate-edited",
+            "approved-save-scope",
+            "approved-save-check",
+            "approved-save-restore",
+        ]
+        .contains(&mode.as_str()),
+        "modo desconhecido"
+    );
+    let slot_env = |name: &str| -> u8 {
+        let value: u8 = std::env::var(name)
+            .unwrap_or_else(|_| panic!("{name} obrigatório"))
+            .parse()
+            .expect("slot de 1 a 3");
+        assert!((1..=3).contains(&value));
+        value
+    };
+    let original_slot = slot_env("ALLOY_ASTRO_EQ_ORIGINAL_SLOT");
+    let target = match mode.as_str() {
+        "approved-inuse-gain" | "approved-save-check" => original_slot,
+        _ => slot_env("ALLOY_ASTRO_EQ_SLOT"),
+    };
+    let save = matches!(
+        mode.as_str(),
+        "approved-save-scope" | "approved-save-restore"
+    );
+    let gates = Gates {
+        eq_volatile_bench: mode != "approved-save-check",
+        eq_activate_bench: matches!(
+            mode.as_str(),
+            "approved-activate-edited" | "approved-inuse-listen" | "approved-inuse-measure"
+        ),
+        sidetone: mode == "approved-inuse-measure" || save,
+        eq_save: save,
+        alerts: save,
+        ..Gates::READ_ONLY
+    };
+    let gate = mode.clone();
+    let written = if matches!(
+        mode.as_str(),
+        "approved-inuse-listen" | "approved-inuse-measure"
+    ) {
+        original_slot
+    } else {
+        target
+    };
+    let (context, session) = open(gates, move |request| match request {
+        None => true,
+        Some(Request::Equalizer(report)) if !report.modifies() => true,
+        Some(
+            Request::BaseMajor
+            | Request::BaseMinor
+            | Request::HeadsetMajor
+            | Request::HeadsetMinor
+            | Request::Status
+            | Request::Sidetone
+            | Request::NoiseGate
+            | Request::AlertVolume(_)
+            | Request::Slider(_)
+            | Request::DefaultBalance(_)
+            | Request::MicEq(_),
+        ) => true,
+        Some(Request::Equalizer(EqReport::SetGains(n, _))) => {
+            n == written && gate != "approved-save-check"
+        }
+        Some(Request::Equalizer(EqReport::Activate(n))) => {
+            matches!(
+                gate.as_str(),
+                "approved-activate-edited" | "approved-inuse-listen" | "approved-inuse-measure"
+            ) && (n == target || n == original_slot)
+        }
+        Some(Request::Equalizer(EqReport::Save)) => save,
+        Some(Request::SetAlerts(_)) => gate == "approved-save-restore",
+        Some(Request::SetSidetone(_)) => {
+            matches!(
+                gate.as_str(),
+                "approved-inuse-measure" | "approved-save-restore"
+            )
+        }
+        _ => false,
+    });
+    let session = RefCell::new(session);
+    let query = |request| {
+        session
+            .borrow_mut()
+            .transact(&context, gates, request, Instant::now(), Instant::now)
+    };
+    let read = || read_memory(&mut |request| query(request));
+    let native = || read_known_native(&mut |request| query(request));
+    let current = Cell::new(original_slot);
+    let send = |report| -> Result<(), OperationError> {
+        if query(Request::Equalizer(report))? != Reply::Equalizer(EqReply::Echo) {
+            return Err(OperationError::Malformed);
+        }
+        if let EqReport::Activate(next) = report {
+            await_active_slot(
+                current.get(),
+                next,
+                || match query(Request::Equalizer(EqReport::ActiveSlot))? {
+                    Reply::Equalizer(EqReply::Slot(n)) => Ok(n),
+                    _ => Err(OperationError::Malformed),
+                },
+                || thread::sleep(Duration::from_millis(100)),
+            )
+            .map_err(|error| {
+                eprintln!("Confirmação do slot após envio interrompida: {error:?}");
+                OperationError::Partial
+            })?;
+            current.set(next);
+        }
+        Ok(())
+    };
+    let stable = || {
+        let (eq, pairs) = (
+            read().expect("leitura do EQ"),
+            native().expect("pares nativos"),
+        );
+        assert_eq!(
+            read().expect("segunda leitura do EQ"),
+            eq,
+            "leituras divergentes"
+        );
+        assert_eq!(
+            native().expect("segunda leitura nativa"),
+            pairs,
+            "pares nativos divergentes"
+        );
+        (eq, pairs)
+    };
+    let set_alerts = |from: alloy_core::astro::NativePercent, to: u8| match session
+        .borrow_mut()
+        .confirm_native_change(
+            &context,
+            gates,
+            NativeChange::Alerts(to),
+            Some(NativeState::Alerts(from)),
+            Instant::now,
+        ) {
+        Ok(NativeResult::Confirmed(_)) => {}
+        result => panic!("alerta inconclusivo ou divergente; não repetir: {result:?}"),
+    };
+    let set_sidetone = |from: alloy_core::astro::NativePercent, to: u8| match session
+        .borrow_mut()
+        .confirm_native_change(
+            &context,
+            gates,
+            NativeChange::Sidetone(to),
+            Some(NativeState::Sidetone(from)),
+            Instant::now,
+        ) {
+        Ok(NativeResult::Confirmed(_)) => {}
+        result => panic!("sidetone inconclusivo ou divergente; não repetir: {result:?}"),
+    };
+    let firmware_ok = || {
+        let firmware = read_firmware(&query).expect("firmware da base e do fone");
+        assert!(
+            validated(firmware),
+            "firmware fora da evidência: {firmware:?}"
+        );
+        firmware
+    };
+    let cut = |source: &EqSlotValues| {
+        let mut bands = *source.bands.as_array();
+        let index = bands
+            .iter()
+            .position(|band| band.gain_db >= -1)
+            .expect("nenhuma banda admite corte de 6 dB");
+        let from = bands[index].gain_db;
+        bands[index].gain_db = from - 6;
+        let values = EqSlotValues {
+            name: source.name.clone(),
+            bands: EqBands::try_from(bands).expect("corte dentro dos limites"),
+        };
+        (index + 1, from, values)
+    };
+
+    let (first, first_native) = stable();
+    assert_eq!(
+        first.active_slot, original_slot,
+        "slot em uso difere do autorizado"
+    );
+    let first_state = ref_state(&first, &first_native);
+    println!("Estado inicial (privado): {first_state}");
+    // Every writing mode needs a clean EQ; native pairs may be pending.
+    let eq_clean = || {
+        assert!(
+            first.slots.iter().all(EqSlotBanks::active_matches_saved),
+            "EQ com alterações não gravadas; cancelar"
+        );
+    };
+
+    match mode.as_str() {
+        "approved-inuse-gain" => {
+            eq_clean();
+            let index = usize::from(original_slot - 1);
+            let source = first.slots[index].active.clone();
+            let (band, from, values) = cut(&source);
+            let hold = Duration::from_secs(
+                std::env::var("ALLOY_ASTRO_REF_HOLD_SECS")
+                    .ok()
+                    .and_then(|value| value.parse().ok())
+                    .unwrap_or(12u64)
+                    .clamp(5, 60),
+            );
+            let started = Instant::now();
+            let mut state = first.clone();
+            for round in 1..=2 {
+                state = verify_volatile(
+                    &state,
+                    &EqMemoryIntent::Apply {
+                        slot: original_slot,
+                        values: values.clone(),
+                    },
+                    read,
+                    send,
+                )
+                .expect("corte inconclusivo; interromper e inspecionar, sem repetir o SET");
+                assert_eq!(state.active_slot, original_slot);
+                assert_eq!(state.slots[index].saved, first.slots[index].saved);
+                ref_notify(&format!(
+                    "[{:5.1} s] Rodada {round}: CORTE na banda {band} do slot {original_slot} em uso ({from} → {} dB).",
+                    started.elapsed().as_secs_f32(),
+                    from - 6
+                ));
+                thread::sleep(hold);
+                state = verify_volatile(
+                    &state,
+                    &EqMemoryIntent::Apply {
+                        slot: original_slot,
+                        values: source.clone(),
+                    },
+                    read,
+                    send,
+                )
+                .expect("restauração inconclusiva; interromper e inspecionar, sem repetir o SET");
+                assert_eq!(state, first, "restauração divergiu do backup");
+                ref_notify(&format!(
+                    "[{:5.1} s] Rodada {round}: ORIGINAL restaurado ({from} dB).",
+                    started.elapsed().as_secs_f32()
+                ));
+                if round == 1 {
+                    thread::sleep(hold);
+                }
+            }
+            assert_eq!(
+                stable(),
+                (first.clone(), first_native.clone()),
+                "estado final divergiu"
+            );
+            println!("Escrita volátil no slot em uso confirmada e restaurada.");
+        }
+        "approved-inuse-listen" => {
+            // Every band to -7 dB on the slot in use. `write`: no reactivation.
+            // `reactivate`: through the other slot and back, then the original.
+            eq_clean();
+            assert_ne!(target, original_slot, "o slot de passagem deve ser outro");
+            let variant = std::env::var("ALLOY_ASTRO_REF_LISTEN").expect("write ou reactivate");
+            let index = usize::from(original_slot - 1);
+            let source = first.slots[index].active.clone();
+            let mut bands = *source.bands.as_array();
+            for band in &mut bands {
+                band.gain_db = -7;
+            }
+            let muffled = EqSlotValues {
+                name: source.name.clone(),
+                bands: EqBands::try_from(bands).expect("ganho dentro dos limites"),
+            };
+            let started = Instant::now();
+            let say = |phase: &str| {
+                ref_notify(&format!(
+                    "[{:5.1} s] {phase}",
+                    started.elapsed().as_secs_f32()
+                ));
+            };
+            let mut state = verify_volatile(
+                &first,
+                &EqMemoryIntent::Apply {
+                    slot: original_slot,
+                    values: muffled.clone(),
+                },
+                read,
+                send,
+            )
+            .expect("escrita inconclusiva; interromper e inspecionar, sem repetir o SET");
+            say("Fase 1: todas as bandas do slot em uso em -7 dB (sem reativar).");
+            thread::sleep(Duration::from_secs(15));
+            if variant == "reactivate" {
+                send(EqReport::Activate(target)).expect("ativação inconclusiva; interromper");
+                say(&format!("Fase 2: slot {target} ativo."));
+                thread::sleep(Duration::from_secs(8));
+                send(EqReport::Activate(original_slot)).expect("retorno inconclusivo; interromper");
+                let (back, _) = stable();
+                assert_eq!(back, state, "edição não preservada ao voltar");
+                say(&format!(
+                    "Fase 3: de volta ao slot {original_slot} editado."
+                ));
+                thread::sleep(Duration::from_secs(15));
+                state = back;
+            }
+            let restored = verify_volatile(
+                &state,
+                &EqMemoryIntent::Apply {
+                    slot: original_slot,
+                    values: source,
+                },
+                read,
+                send,
+            )
+            .expect("restauração inconclusiva; interromper e inspecionar, sem repetir o SET");
+            assert_eq!(restored, first, "restauração divergiu do backup");
+            say(if variant == "reactivate" {
+                "Fase 4: valores originais escritos no slot em uso (sem reativar)."
+            } else {
+                "Fase 2: valores originais escritos no slot em uso."
+            });
+            thread::sleep(Duration::from_secs(12));
+            if variant == "reactivate" {
+                send(EqReport::Activate(target)).expect("ativação inconclusiva; interromper");
+                send(EqReport::Activate(original_slot)).expect("retorno inconclusivo; interromper");
+                say(&format!(
+                    "Fase 5: slot {original_slot} reativado com os valores originais."
+                ));
+            }
+            assert_eq!(
+                stable(),
+                (first.clone(), first_native.clone()),
+                "estado final divergiu"
+            );
+            println!("Escuta concluída; estado igual ao inicial.");
+        }
+        "approved-inuse-measure" => {
+            // Acoustic loop through the headset microphone. Sidetone stays at 0
+            // during the phases, then returns to its active value.
+            eq_clean();
+            assert_ne!(target, original_slot, "o slot de passagem deve ser outro");
+            let index = usize::from(original_slot - 1);
+            let source = first.slots[index].active.clone();
+            let mut bands = *source.bands.as_array();
+            for band in &mut bands {
+                band.gain_db = -7;
+            }
+            let muffled = EqSlotValues {
+                name: source.name.clone(),
+                bands: EqBands::try_from(bands).expect("ganho dentro dos limites"),
+            };
+            let phase = Duration::from_secs(7);
+            let mark = |label: &str| {
+                let now = std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .unwrap()
+                    .as_millis();
+                println!("MARCA {now} {label}");
+                <std::io::Stdout as std::io::Write>::flush(&mut std::io::stdout()).ok();
+            };
+            let sidetone = first_native.sidetone;
+            if sidetone.active != 0 {
+                set_sidetone(sidetone, 0);
+            }
+            thread::sleep(Duration::from_secs(1));
+            mark("P0 original");
+            thread::sleep(phase);
+            let edited = verify_volatile(
+                &first,
+                &EqMemoryIntent::Apply {
+                    slot: original_slot,
+                    values: muffled,
+                },
+                read,
+                send,
+            )
+            .expect("escrita inconclusiva; interromper e inspecionar, sem repetir o SET");
+            mark("P1 -7 dB sem reativar");
+            thread::sleep(phase);
+            send(EqReport::Activate(target)).expect("ativação inconclusiva; interromper");
+            mark("P2 slot de passagem");
+            thread::sleep(phase);
+            send(EqReport::Activate(original_slot)).expect("retorno inconclusivo; interromper");
+            let (back, _) = stable();
+            assert_eq!(back, edited, "edição não preservada ao voltar");
+            mark("P3 editado reativado");
+            thread::sleep(phase);
+            let restored = verify_volatile(
+                &back,
+                &EqMemoryIntent::Apply {
+                    slot: original_slot,
+                    values: source,
+                },
+                read,
+                send,
+            )
+            .expect("restauração inconclusiva; interromper e inspecionar, sem repetir o SET");
+            assert_eq!(restored, first, "restauração divergiu do backup");
+            mark("P4 original sem reativar");
+            thread::sleep(phase);
+            send(EqReport::Activate(target)).expect("ativação inconclusiva; interromper");
+            send(EqReport::Activate(original_slot)).expect("retorno inconclusivo; interromper");
+            mark("P5 original reativado");
+            thread::sleep(phase);
+            mark("FIM");
+            if sidetone.active != 0 {
+                set_sidetone(
+                    alloy_core::astro::NativePercent {
+                        active: 0,
+                        saved: sidetone.saved,
+                    },
+                    sidetone.active,
+                );
+            }
+            assert_eq!(
+                stable(),
+                (first.clone(), first_native.clone()),
+                "estado final divergiu"
+            );
+            println!("Medição concluída; estado igual ao inicial.");
+        }
+        "approved-activate-edited" => {
+            eq_clean();
+            assert_ne!(target, original_slot, "escolher um slot fora de uso");
+            let index = usize::from(target - 1);
+            let source = first.slots[index].active.clone();
+            let (band, from, values) = cut(&source);
+            let edited = verify_volatile(
+                &first,
+                &EqMemoryIntent::Apply {
+                    slot: target,
+                    values: values.clone(),
+                },
+                read,
+                send,
+            )
+            .expect("edição inconclusiva; interromper e inspecionar, sem repetir o SET");
+            println!(
+                "Slot {target} editado sem gravar: banda {band} {from} → {} dB.",
+                from - 6
+            );
+            send(EqReport::Activate(target)).expect("ativação inconclusiva; interromper");
+            let (activated, _) = stable();
+            println!(
+                "Após ativar o slot {target}: em uso {}; edição no banco ativo: {}; gravado intacto: {}; diferenças: {:?}",
+                activated.active_slot,
+                activated.slots[index].active == values,
+                activated.slots[index].saved == first.slots[index].saved,
+                ref_diffs(
+                    &ref_state(&edited, &first_native),
+                    &ref_state(&activated, &first_native)
+                )
+            );
+            send(EqReport::Activate(original_slot)).expect("retorno inconclusivo; interromper");
+            let (back, _) = stable();
+            println!(
+                "Após voltar ao slot {original_slot}: em uso {}; edição no slot {target}: {}; diferenças: {:?}",
+                back.active_slot,
+                back.slots[index].active == values,
+                ref_diffs(
+                    &ref_state(&edited, &first_native),
+                    &ref_state(&back, &first_native)
+                )
+            );
+            let restored = if back == first {
+                back
+            } else {
+                verify_volatile(
+                    &back,
+                    &EqMemoryIntent::Apply {
+                        slot: target,
+                        values: source,
+                    },
+                    read,
+                    send,
+                )
+                .expect("restauração inconclusiva; interromper e inspecionar, sem repetir o SET")
+            };
+            assert_eq!(restored, first, "estado final divergiu do backup");
+            assert_eq!(native().expect("pares nativos finais"), first_native);
+            println!("Ativação com edição pendente medida e restaurada.");
+        }
+        "approved-save-scope" => {
+            // Band 3 of the destination +1 dB. Native pairs already pending stay
+            // as they are: they are the probe for the scope of SAVE_VALUES.
+            let dir = ref_record_dir();
+            assert!(
+                ref_load(&dir, "1-backup.json").is_none(),
+                "ensaio já iniciado; não repetir"
+            );
+            eq_clean();
+            let firmware = firmware_ok();
+            let index = usize::from(target - 1);
+            let source = first.slots[index].active.clone();
+            let mut bands = *source.bands.as_array();
+            let from = bands[2].gain_db;
+            let to = if from == 7 { 6 } else { from + 1 };
+            bands[2].gain_db = to;
+            let values = EqSlotValues {
+                name: source.name.clone(),
+                bands: EqBands::try_from(bands).expect("ganho dentro dos limites"),
+            };
+            ref_write(
+                &dir,
+                "1-backup.json",
+                &serde_json::json!({
+                    "estado": first_state, "firmware": format!("{firmware:?}"),
+                    "slot": target, "slotEmUso": original_slot, "banda": 3,
+                    "ganhoOriginal": from, "ganhoEnsaio": to,
+                }),
+            );
+            let edited = verify_volatile(
+                &first,
+                &EqMemoryIntent::Apply {
+                    slot: target,
+                    values,
+                },
+                read,
+                send,
+            )
+            .expect("edição inconclusiva; interromper e inspecionar, sem repetir o SET");
+            let (candidate, candidate_native) = stable();
+            assert_eq!(candidate, edited, "EQ do candidato divergiu");
+            assert_eq!(
+                candidate_native, first_native,
+                "pares nativos mudaram na preparação"
+            );
+            let candidate_state = ref_state(&candidate, &candidate_native);
+            ref_write(&dir, "2-candidato.json", &candidate_state);
+            firmware_ok();
+            assert_eq!(
+                stable(),
+                (candidate.clone(), candidate_native.clone()),
+                "releitura final mudou"
+            );
+            ref_write(
+                &dir,
+                "3-envio-pendente.json",
+                &serde_json::json!({ "comando": "0x61" }),
+            );
+            let started = Instant::now();
+            let reply = query(Request::Equalizer(EqReport::Save));
+            let elapsed = started.elapsed().as_millis();
+            ref_write(
+                &dir,
+                "4-resposta.json",
+                &serde_json::json!({ "resposta": format!("{reply:?}"), "ms": elapsed }),
+            );
+            println!("SAVE_VALUES: {reply:?} em {elapsed} ms");
+            assert_eq!(
+                reply,
+                Ok(Reply::Equalizer(EqReply::Echo)),
+                "resultado indeterminado; não repetir"
+            );
+            let after = (
+                read().expect("EQ após gravar"),
+                native().expect("nativos após gravar"),
+            );
+            let again = (
+                read().expect("EQ após gravar"),
+                native().expect("nativos após gravar"),
+            );
+            let after_state = ref_state(&after.0, &after.1);
+            ref_write(&dir, "5-apos-gravar.json", &after_state);
+            assert_eq!(after, again, "releituras após gravar divergiram");
+            println!(
+                "Slot {target} (em uso: {}) banda 3: ativo {} / gravado {}; antes {to} / {from}.",
+                target == original_slot,
+                after.0.slots[index].active.bands.as_array()[2].gain_db,
+                after.0.slots[index].saved.bands.as_array()[2].gain_db
+            );
+            for (name, before, now) in [
+                ("Sidetone", first_native.sidetone, after.1.sidetone),
+                ("Alertas", first_native.alerts, after.1.alerts),
+            ] {
+                println!(
+                    "{name}: ativo {} / gravado {}; antes {} / {}.",
+                    now.active, now.saved, before.active, before.saved
+                );
+            }
+            println!(
+                "Diferenças em relação ao candidato: {:?}",
+                ref_diffs(&candidate_state, &after_state)
+            );
+        }
+        "approved-save-check" => {
+            let dir = ref_record_dir();
+            let firmware = read_firmware(&query).expect("firmware da base e do fone");
+            println!("Firmware: {firmware:?}; validado: {}", validated(firmware));
+            let label =
+                std::env::var("ALLOY_ASTRO_REF_CHECK_LABEL").expect("rótulo da verificação");
+            ref_write(&dir, &format!("verificacao-{label}.json"), &first_state);
+            for (name, file) in [
+                ("backup", "1-backup.json"),
+                ("após gravar", "5-apos-gravar.json"),
+                ("após restaurar", "8-apos-restaurar.json"),
+            ] {
+                if let Some(record) = ref_load(&dir, file) {
+                    let reference = record.get("estado").cloned().unwrap_or(record);
+                    println!(
+                        "Comparação com {name}: {:?}",
+                        ref_diffs(&reference, &first_state)
+                    );
+                }
+            }
+        }
+        "approved-save-restore" => {
+            // Back to the backup: saved banks first (one SAVE_VALUES only if
+            // needed, with native actives equal to the saved backup values),
+            // then the native actives that were pending before the bench.
+            use alloy_core::astro::equalizer::save_preflight::KnownNativeBanks;
+            let dir = ref_record_dir();
+            assert!(
+                ref_load(&dir, "8-apos-restaurar.json").is_none(),
+                "restauração já feita"
+            );
+            let plan = ref_load(&dir, "1-backup.json").expect("backup do ensaio");
+            let post = ref_load(&dir, "5-apos-gravar.json").expect("estado após gravar");
+            assert_eq!(
+                plan["slot"].as_u64(),
+                Some(u64::from(target)),
+                "slot difere do ensaio"
+            );
+            let since = ref_diffs(&post, &first_state);
+            assert!(
+                ref_only_active(&since),
+                "banco gravado ou slot em uso mudou desde a gravação; inspecionar: {since:?}"
+            );
+            firmware_ok();
+            let backup = plan["estado"].clone();
+            let backup_native: KnownNativeBanks =
+                serde_json::from_value(backup["native"].clone()).expect("pares nativos do backup");
+            let index = usize::from(target - 1);
+            let gain = i8::try_from(plan["ganhoOriginal"].as_i64().unwrap()).unwrap();
+            let source = first.slots[index].active.clone();
+            let mut bands = *source.bands.as_array();
+            bands[2].gain_db = gain;
+            let values = EqSlotValues {
+                name: source.name.clone(),
+                bands: EqBands::try_from(bands).expect("ganho dentro dos limites"),
+            };
+            if values != source {
+                verify_volatile(
+                    &first,
+                    &EqMemoryIntent::Apply {
+                        slot: target,
+                        values,
+                    },
+                    read,
+                    send,
+                )
+                .expect("restauração inconclusiva; interromper e inspecionar, sem repetir o SET");
+            }
+            let native_save = first_native.sidetone.saved != backup_native.sidetone.saved
+                || first_native.alerts.saved != backup_native.alerts.saved;
+            if native_save {
+                if first_native.sidetone.active != backup_native.sidetone.saved {
+                    set_sidetone(first_native.sidetone, backup_native.sidetone.saved);
+                }
+                if first_native.alerts.active != backup_native.alerts.saved {
+                    set_alerts(first_native.alerts, backup_native.alerts.saved);
+                }
+            }
+            let (candidate, candidate_native) = stable();
+            let candidate_state = ref_state(&candidate, &candidate_native);
+            let eq_diffs: Vec<_> = ref_diffs(&backup, &candidate_state)
+                .into_iter()
+                .filter(|diff| diff.starts_with("/eq/") || diff.starts_with("/payloads/"))
+                .collect();
+            let (active_left, saved_left): (Vec<_>, Vec<_>) = eq_diffs
+                .into_iter()
+                .partition(|diff| ref_only_active(std::slice::from_ref(diff)));
+            assert!(
+                active_left.is_empty(),
+                "banco ativo ainda difere: {active_left:?}"
+            );
+            println!(
+                "Gravado do EQ diferente do backup: {saved_left:?}; nativos a regravar: {native_save}"
+            );
+            if native_save || !saved_left.is_empty() {
+                ref_write(&dir, "6-candidato-restauracao.json", &candidate_state);
+                firmware_ok();
+                assert_eq!(
+                    stable(),
+                    (candidate.clone(), candidate_native.clone()),
+                    "releitura final mudou"
+                );
+                ref_write(
+                    &dir,
+                    "7-envio-pendente.json",
+                    &serde_json::json!({ "comando": "0x61" }),
+                );
+                let started = Instant::now();
+                let reply = query(Request::Equalizer(EqReport::Save));
+                println!(
+                    "SAVE_VALUES: {reply:?} em {} ms",
+                    started.elapsed().as_millis()
+                );
+                assert_eq!(
+                    reply,
+                    Ok(Reply::Equalizer(EqReply::Echo)),
+                    "resultado indeterminado; não repetir"
+                );
+                let (saved, saved_native) = stable();
+                let saved_state = ref_state(&saved, &saved_native);
+                ref_write(&dir, "7b-apos-gravar-restauracao.json", &saved_state);
+                let left: Vec<_> = ref_diffs(&backup, &saved_state)
+                    .into_iter()
+                    .filter(|diff| !ref_only_active(std::slice::from_ref(diff)))
+                    .collect();
+                assert!(
+                    left.is_empty(),
+                    "gravado após restaurar difere do backup: {left:?}"
+                );
+            }
+            let (_, now) = stable();
+            if now.sidetone.active != backup_native.sidetone.active {
+                set_sidetone(now.sidetone, backup_native.sidetone.active);
+            }
+            if now.alerts.active != backup_native.alerts.active {
+                set_alerts(now.alerts, backup_native.alerts.active);
+            }
+            let (end, end_native) = stable();
+            let end_state = ref_state(&end, &end_native);
+            ref_write(&dir, "8-apos-restaurar.json", &end_state);
+            let left = ref_diffs(&backup, &end_state);
+            assert!(left.is_empty(), "estado final difere do backup: {left:?}");
+            println!("Restauração concluída; estado igual ao backup.");
+        }
+        _ => unreachable!("modo filtrado"),
+    }
+}
