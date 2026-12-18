@@ -141,3 +141,7 @@ O nó do receptor desapareceu. ACL temporária do cabo removida e permissões or
 ## Validação offline
 
 Na pasta desta sonda, `python -B -m unittest` executou 14 testes simulados, sem abrir interfaces físicas. Incluem separação dos seletores de taxa, lista de DPI dividida entre páginas, rejeição de identidade divergente, restauração e ausência de reaplicação após retorno espontâneo. As simulações não promovem gates físicos.
+
+## D38 · preparação do monitor de suspensão
+
+O monitor complementa D32–D33 com contagem de inatividade desde o último evento do mouse, avisos de desktop e resumo local. O serviço SwayNotificationCenter respondeu à consulta de disponibilidade. Passaram 22 testes offline no diretório, sendo oito do monitor. Cobertura simulada de reinício do prazo, perda e retorno, vínculo divergente, interrupção da entrada, ausência de retorno, resumo e formato do registro. [Procedimento](PROTOCOL.md#monitor-de-suspensão-e-retorno). A validação física deste monitor depende de LIGHTSPEED isolado.
