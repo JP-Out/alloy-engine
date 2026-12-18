@@ -129,3 +129,15 @@ Após confirmação do movimento pelo responsável, apenas GET. A assinatura loc
 D34 partiu da mesma assinatura local e do estado original em onboard. Em host, 800/800, LOD 2 e índice 6 confirmados antes do pedido. Novo passo de X para 805 com ACK e duas leituras (805, 800, 2, 6). Sem espera programada, o responsável confirmou o ciclo de desligar por 10 s, religar e movimentar com receptor conectado.
 
 D35 apenas GET. Mesma assinatura de unidade e setor 1. Retorno ao modo 01 onboard, slot 1 e duas leituras (800, 800, 2, 6). Nenhuma restauração necessária. O modo host e o ajuste de X não sobreviveram a esse ciclo. Não inferir a durabilidade separada de Y, LOD ou taxa nem a capacidade de gravar perfis.
+
+## D36–D37 · 18/12/2026 · marcador do rádio para o cabo
+
+D36 partiu do estado original de D35. Identidade e assinatura conferidas. Pelo LIGHTSPEED, transição 01 → 02 com ACK e GET. Após confirmar 800/800, LOD 2 e índice 6, o pedido de X 805 recebeu ACK e duas leituras (805, 800, 2, 6). O responsável confirmou a retirada do receptor e a conexão do cabo com o interruptor ligado.
+
+D37 apenas GET pelo c0a0 revisão 3703, interface 02. Nenhum escritor conhecido visível na triagem. Assinatura da unidade e do setor 1 igual à obtida no rádio. Modo 01 onboard, slot 1, duas leituras (800, 800, 2, 3). O marcador de X e o modo host deixaram de estar ativos. A taxa de 1000 Hz corresponde ao campo cabeado do perfil. O teste inclui a perda do enlace durante a troca e não identifica em que instante o estado mudou. A taxa não foi alterada em host neste ensaio. Nenhum valor precisou ser reaplicado.
+
+O nó do receptor desapareceu. ACL temporária do cabo removida e permissões originais verificadas. Sem regra persistente, alteração de perfil, pareamento ou gravação de setor.
+
+## Validação offline
+
+Na pasta desta sonda, `python -B -m unittest` executou 14 testes simulados, sem abrir interfaces físicas. Incluem separação dos seletores de taxa, lista de DPI dividida entre páginas, rejeição de identidade divergente, restauração e ausência de reaplicação após retorno espontâneo. As simulações não promovem gates físicos.

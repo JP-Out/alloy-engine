@@ -4,7 +4,7 @@
 
 ## Matriz de bancada · 18/12/2026
 
-C = cabo c0a0 revisão 3703, MPM 37.03.0007, BL2 38.03.0007, onboard, slot 1. R = receptor c54d revisão 1404. R com firmware 07.02.B0011, slot de enlace 1. Mesmo DEX em ambos. P/N pendente. Nada liberado para produto. Escrita reversível indica retorno positivo, dupla leitura e restauração confirmada. Efeitos físicos de sensor e persistência de ajustes continuam pendentes. Um erro seguido do valor original mantém o gate em leitura.
+C = cabo c0a0 revisão 3703, MPM 37.03.0007, BL2 38.03.0007, onboard, slot 1. R = receptor c54d revisão 1404. R com firmware 07.02.B0011, slot de enlace 1. Mesmo DEX em ambos. P/N pendente. Nada liberado para produto. Escrita reversível indica retorno positivo, dupla leitura e restauração confirmada. O deslocamento físico e a altura de corte não foram medidos. A persistência foi ensaiada com o modo e o eixo X. Um erro seguido do valor original mantém o gate em leitura.
 
 | Capacidade | Leitura e domínio | Comando de escrita identificado | Escrita confirmada por leitura | Persistência | Transporte e evidência | Gate | Prioridade |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -16,8 +16,8 @@ C = cabo c0a0 revisão 3703, MPM 37.03.0007, BL2 38.03.0007, onboard, slot 1. R 
 | Taxa onboard por cabo | 125/250/500/1000 Hz, atual 1000 | 8061.3 | não, erro 02 | sessão ou slot a verificar | C D03–D04, D08 | leitura validada | P0 |
 | Movimento no kernel | C 1000 Hz, mediana 1000 µs e média 993 quadros/s. R 8000 Hz, mediana 125 µs e média 4707 quadros/s | — | — | sessão | R D22, C D31 | leitura validada | P0 |
 | Taxa onboard por rádio | 125/250/500/1000/2000/4000/8000 Hz, atual 8000 | 8061.3 | não, erro 02 | slot 1 indica 8000 Hz | R D10/D14 | leitura validada | P0 |
-| Modo temporário | 01 onboard e 02 host | 8100.1 | sim, ida e volta | sessão, volta ao onboard em D35 | R D15/D20, C D25/D30 | escrita reversível validada | P0 |
-| X e Y em host | mesmos domínios, eixo independente no passo testado | 2202.6 | sim, 800 → 805 → 800 DPI em cada eixo | sessão, X voltou a 800 em D35, Y pendente | R D16–D17, C D26–D27 | escrita reversível validada | P0 |
+| Modo temporário | 01 onboard e 02 host | 8100.1 | sim, ida e volta | sessão, volta ao onboard em D33/D35/D37 | R D15/D20, C D25/D30 | escrita reversível validada | P0 |
+| X e Y em host | mesmos domínios, eixo independente no passo testado | 2202.6 | sim, 800 → 805 → 800 DPI em cada eixo | sessão, X voltou a 800 em D33/D35/D37, Y pendente | R D16–D17, C D26–D27 | escrita reversível validada | P0 |
 | LOD em host | códigos 1 e 2, 0 pendente | 2202.6 | sim, 2 → 1 → 2 | sessão, persistência pendente | R D18, C D28 | escrita reversível validada | P1 |
 | Taxa em host | opções por transporte | 8061.3 | C 1000 → 500 → 1000 Hz, R 8000 → 4000 → 8000 Hz | sessão, persistência pendente | R D19, C D29 | escrita reversível validada | P0 |
 | Slot ativo | 1 de 5 | seleção excluída | — | slot 1 após troca e após ciclo isolado | C D03–D04, R D10/D23 | leitura validada | P2 |
@@ -25,7 +25,16 @@ C = cabo c0a0 revisão 3703, MPM 37.03.0007, BL2 38.03.0007, onboard, slot 1. R 
 | Botões | 5 registros primários e 5 alternativos por perfil, cliques pendentes | remapeamento excluído | — | slot | C D04, R D10 | leitura validada | P2 |
 | LED físico e RGB | nenhum controle público identificado | desconhecido | — | desconhecida | C D03, R D10 | investigação | P2 |
 
-Em D23, após desligar e religar sem trocar o receptor, voltaram os valores onboard de referência (slot 1, 800/800 DPI, LOD 2, 8000 Hz). Os ajustes host já estavam restaurados. Em D32–D33, após 315 s sem consultas e movimento confirmado, o DEX voltou de host para onboard e X de 805 para 800 DPI. A suspensão não foi confirmada diretamente. O setor 1 permaneceu intacto. Em D34–D35, um novo marcador de 805 DPI também deixou de estar ativo após desligar e religar. O DEX voltou ao onboard com 800 DPI.
+Em D23, após desligar e religar sem trocar o receptor, voltaram os valores onboard de referência (slot 1, 800/800 DPI, LOD 2, 8000 Hz). Os ajustes host já estavam restaurados. Em D32–D33, após 315 s sem consultas e movimento confirmado, o DEX voltou de host para onboard e X de 805 para 800 DPI. A suspensão não foi confirmada diretamente. O setor 1 permaneceu intacto. Em D34–D35, um novo marcador de 805 DPI também deixou de estar ativo após desligar e religar. O DEX voltou ao onboard com 800 DPI. Em D36–D37, o mesmo ocorreu ao retirar o receptor e conectar o cabo com o interruptor ligado. Nenhuma dessas observações comprova gravação persistente.
+
+## Comando, leitura e efeito
+
+| Ajuste em host | O que o GET comprovou | Efeito observado ou pendente |
+| --- | --- | --- |
+| Modo | 01 → 02 → 01 nos dois transportes | Os mesmos pedidos antes rejeitados passaram a funcionar em host. O setor 1 permaneceu intacto |
+| DPI | Um eixo passou de 800 para 805 sem alterar o outro nem o LOD | Deslocamento por distância física pendente |
+| LOD | 2 → 1 com X/Y preservados | Altura de corte em milímetros e significado dos códigos pendentes |
+| Taxa | Um passo e retorno por transporte | D22 e D31 mediram movimento em onboard nas taxas originais. Não mediram os passos temporários de 4000 e 500 Hz |
 
 ## Domínio anunciado nos dois eixos
 
