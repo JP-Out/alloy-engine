@@ -14,7 +14,7 @@ C = cabo c0a0 revisão 3703, MPM 37.03.0007, BL2 38.03.0007, onboard, slot 1. R 
 | X e Y onboard | 800/800 DPI, 957 valores por eixo | 2202.6 conjunto | não, erro 05 nos dois eixos | sessão ou slot a verificar | C D03–D06, R D10–D12 | leitura validada | P0 |
 | LOD onboard | código 2, sem unidade física confirmada. 0/1/2 candidatos Solaar | 2202.6 conjunto | não, erro 05 | sessão ou slot a verificar | C D03–D04, D07, R D10/D13 | leitura validada | P1 |
 | Taxa onboard por cabo | 125/250/500/1000 Hz, atual 1000 | 8061.3 | não, erro 02 | sessão ou slot a verificar | C D03–D04, D08 | leitura validada | P0 |
-| Taxa efetiva | intervalos em µs pendentes | — | — | sessão | C/R sem medição | investigação | P0 |
+| Movimento no kernel | mediana 125 µs, média 4.707 quadros/s em 5 s com 8.000 Hz configurados | — | — | sessão | R D22, cabo pendente | leitura validada | P0 |
 | Taxa onboard por rádio | 125/250/500/1000/2000/4000/8000 Hz, atual 8000 | 8061.3 | não, erro 02 | slot 1 indica 8000 Hz | R D10/D14 | leitura validada | P0 |
 | Modo temporário | 01 onboard e 02 host | 8100.1 | sim, ida e volta | sessão, ciclo pendente | R D15/D20 | escrita reversível validada | P0 |
 | X e Y em host | mesmos domínios, eixo independente no passo testado | 2202.6 | sim, 800 → 805 → 800 DPI em cada eixo | sessão, persistência pendente | R D16–D17 | escrita reversível validada | P0 |
@@ -39,7 +39,7 @@ C = cabo c0a0 revisão 3703, MPM 37.03.0007, BL2 38.03.0007, onboard, slot 1. R 
 | 20.000–32.000 | 125 |
 | 32.000–44.000 | 200 |
 
-As faixas compartilham os extremos. A independência foi confirmada por leitura no rádio em host. Os níveis salvos são um subconjunto do domínio.
+As faixas compartilham os extremos. A medição de movimento não comprova 8.000 Hz sustentados. A independência foi confirmada por leitura no rádio em host. Os níveis salvos são um subconjunto do domínio.
 
 ## Recorte para o Figma
 

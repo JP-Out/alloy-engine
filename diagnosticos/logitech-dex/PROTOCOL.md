@@ -66,3 +66,7 @@ Com `receptor.py --mouse`, consultar primeiro o vínculo e depois endereçar o r
 Em 8061.2 o primeiro parâmetro escolhe 00 cabo ou 01 rádio inclusive com o receptor ativo. Em 8061.3 enviar apenas o índice para a conexão atual. Ver [formato do OpenLogi](https://openlogi.org/hidpp/features/x8061-extended-report-rate) e D10/D19. O intervalo nominal não constitui uma medição.
 
 O ensaio manual `ensaio.py radio` assume onboard. O argumento opcional `--host-temporario` requer autorização específica. Somente nessa variante há mudança de modo 8100.1 com 02 e retorno com 01. Confirmar com 8100.2, conferir slot por 8100.4 em onboard e comparar o setor 1 antes/depois. Não usar 8100.3 nem qualquer gravação de setor. Nenhuma alternância implícita em caso de rejeição.
+
+## Medição de movimento
+
+`movimento.py radio` ou `movimento.py cabo` exige a interface 00 do mesmo USB, nó evdev com X/Y relativos e HID++ na interface 02. Em onboard no slot 1, conferir identidade e índice configurado antes e após a amostra. Aguardar até 60 s pelo primeiro movimento e agregar 5 s de intervalos entre SYN_REPORT com REL_X ou REL_Y. Sem grab, sem gravação de eventos individuais. Relatar percentis em µs, média, SYN_DROPPED e tempo de CPU do processo. Lacunas de movimento reduzem a média. SYN_DROPPED indica perdas na fila evdev e não mede perdas no rádio.

@@ -74,3 +74,13 @@ Autorização específica para mudar modo, testar passos mínimos e voltar ao on
 | D20 modo | 02 → 01 | ACK, modo 01 e slot 1 | referência e setor 1 idêntico | sem edição do perfil |
 
 As duas leituras de D16–D19 foram separadas por pelo menos 350 ms. A restauração ocorreu antes do próximo ensaio. Não se comprovou persistência dos valores temporários.
+
+## D21 · 18/12/2026 · movimento no kernel, primeira tentativa
+
+Interface 00 do receptor isolado, acesso temporário de leitura ao nó evdev do mouse. Identidade HID++, modo onboard, slot 1 e índice 6 confirmados antes da janela. A espera de 60 s terminou sem movimento suficiente para formar uma amostra. Nenhuma estimativa de taxa, perdas ou CPU. Repetir com movimento sustentado coordenado com o responsável.
+
+## D22 · 18/12/2026 · movimento coordenado pelo LIGHTSPEED
+
+Repetição de D21 com o responsável pronto para o movimento. DEX via c54d, onboard, slot 1, taxa configurada 8000 Hz, identidade e estado conferidos antes e depois. Em 5 s de amostragem após o primeiro movimento, 23.534 intervalos entre quadros com X ou Y. Média 4.707 quadros/s. Percentis p10/p50/p90/p99 de 125/125/375/626 µs. Contagens acumuladas até 150/300/600/1200 µs de 13.769/20.134/23.192/23.465. Zero SYN_DROPPED, CPU do processo 0,1897 s (cerca de 3,8% de um núcleo na janela).
+
+A mediana é compatível com o período nominal de 8 kHz. A média inclui os intervalos mais longos. O ensaio mede movimento visível no evdev, sem demonstrar 8 kHz sustentados, contar pacotes USB sem movimento ou determinar perdas de rádio. Nenhuma alteração de configuração durante a medição.
