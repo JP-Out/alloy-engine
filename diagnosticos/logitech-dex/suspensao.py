@@ -1,4 +1,4 @@
-"""Monitor manual de inatividade do DEX. GET apenas antes e após a janela."""
+"""DEX. monitorar usa GET. serie altera X temporariamente em host e restaura."""
 import argparse
 from contextlib import ExitStack
 from datetime import datetime, timezone
@@ -7,10 +7,12 @@ import json
 import os
 from pathlib import Path
 import select
+import signal
 import subprocess
 import sys
 import time
 
+from acesso import acesso_temporario, identificar_evento
 from movimento import EVENTO
 from receptor import localizar_receptor, vinculo
 from sonda import Consulta, exigir, hid
@@ -35,14 +37,6 @@ def avisar(log, texto):
         log("aviso_apenas_terminal")
 
 
-def identificar_evento(alvo):
-    usb = next(i for i in alvo[1].parents if (i / "idVendor").exists())
-    iface, = [i for i in usb.glob("*:*") if hid.attr(i, "bInterfaceNumber") == "00"]
-    evento, = [e for e in Path("/sys/class/input").glob("event*") if iface in e.resolve().parents]
-    exigir(int(hid.attr(evento / "device", "capabilities/rel"), 16) & 3 == 3, "Sem X/Y")
-    return evento, evento.resolve(), os.makedev(*map(int, hid.attr(evento, "dev").split(":")))
-
-
 def sinal(r, indice):
     if r[:3] == b"\x10\x01\x40":
         raise RuntimeError("Vínculo alterado")
@@ -59,7 +53,9 @@ def atividade(bloco):
     exigir(bloco and len(bloco) % EVENTO.size == 0, "Entrada interrompida")
     ativo = False
     for _, _, tipo, codigo, _ in EVENTO.iter_unpack(bloco):
-        exigir((tipo, codigo) != (0, 3), "Fila evdev perdeu eventos")
+        if (tipo, codigo) == (0, 3):
+            from serie import PerdaEvdev
+            raise PerdaEvdev("Fila evdev perdeu eventos")
         ativo |= tipo in (1, 2)
     return ativo
 
@@ -127,8 +123,7 @@ def observar(fd, entrada, indice, espera, log, conferir):
             return False
 
 
-def monitorar(espera, log):
-    alvo = localizar_receptor()
+def monitorar(alvo, espera, log, prazos=()):
     evento = identificar_evento(alvo)
     node = Path("/dev/input") / evento[0].name
     exigir(subprocess.run(["fuser", "/dev/" + alvo[0].name]).returncode == 1, "HID++ ocupado")
@@ -136,27 +131,38 @@ def monitorar(espera, log):
         fd = hid.open_hid(alvo[0])
         pilha.callback(os.close, fd)
         fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        entrada = os.open(node, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW)
-        pilha.callback(os.close, entrada)
 
         def conferir():
             exigir(localizar_receptor() == alvo and identificar_evento(alvo) == evento,
                    "Reenumeração")
-            exigir(os.fstat(entrada).st_rdev == evento[2] and os.access(node, os.R_OK),
+            exigir(node.stat().st_rdev == evento[2] and os.access(node, os.R_OK),
                    "Nó de atividade indisponível")
+
+        def aguardar(prazo):
+            # Fila nova para não carregar movimento da etapa anterior.
+            entrada = os.open(node, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW)
+            try:
+                exigir(os.fstat(entrada).st_rdev == evento[2], "Evento mudou")
+                return observar(fd, entrada, indice, prazo, log, conferir)
+            finally:
+                os.close(entrada)
 
         conferir()
         identidade, indice, antes = retrato(fd)
-        log("inicio", espera_s=espera, **antes)
-        avisar(log, "Monitor ativo. Deixe o DEX parado até o próximo aviso.")
-        if not observar(fd, entrada, indice, espera, log, conferir):
-            avisar(log, "Ensaio inconclusivo. Monitor encerrado.")
-            return
+        log("inicio", espera_s=prazos or espera, **antes)
+        if prazos:
+            from serie import comparar
+
+            comparar(fd, identidade, aguardar, log, avisar, conferir, prazos)
+        else:
+            avisar(log, "Monitor ativo. Deixe o DEX parado até o próximo aviso.")
+            if not aguardar(espera):
+                return False
         conferir()
         outra, novo_indice, depois = retrato(fd)
         exigir((outra, novo_indice) == (identidade, indice), "DEX divergente")
         log("retorno_confirmado", **depois)
-        avisar(log, "DEX respondeu. Comparação salva. Monitor encerrado.")
+        return True
 
 
 def interpretar(linhas):
@@ -178,6 +184,21 @@ def interpretar(linhas):
     return resultado + " " + (", ".join(mudancas) if mudancas else "Leituras iguais.")
 
 
+def etapas(linhas):
+    tempo = None
+    for linha in linhas:
+        if linha["evento"] == "referencia":
+            tempo = None
+        elif linha["evento"] == "atividade_apos_aviso":
+            tempo = linha["inativo_s"]
+        elif linha["evento"] == "comparacao":
+            if not linha["atividade"] or tempo is None:
+                yield f'{linha["prazo"]} s · amostra inconclusiva'
+                continue
+            modo = {1: "onboard", 2: "host"}[linha["modo"]]
+            yield f'{linha["prazo"]} s · inatividade {tempo} s · {modo} · X {linha["x"]} DPI'
+
+
 def resumo():
     ultimo = max(PASTA.glob("suspensao-*.jsonl"), default=None)
     exigir(ultimo, "Nenhum ensaio registrado")
@@ -187,20 +208,45 @@ def resumo():
     for linha in linhas:
         print(linha)
     print(interpretar(linhas))
+    for etapa in etapas(linhas):
+        print(etapa)
+
+
+def interromper(*_):
+    raise KeyboardInterrupt
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("acao", choices=["monitorar", "resumo"])
-    parser.add_argument("--espera", type=int, default=330)
+    parser.add_argument("acao", choices=["monitorar", "serie", "resumo"])
+    parser.add_argument("--espera", type=int, help="monitorar, padrão de 330 segundos")
+    parser.add_argument("--a-partir", type=int, choices=[30, 60, 120, 300])
     args = parser.parse_args()
+    if args.espera is not None and args.acao != "monitorar":
+        parser.error("--espera exige monitorar")
+    if args.espera is None:
+        args.espera = 330
+    if args.a_partir and args.acao != "serie":
+        parser.error("--a-partir exige serie")
+    prazos = tuple(t for t in (30, 60, 120, 300) if t >= (args.a_partir or 30))
     if args.acao == "resumo":
         resumo()
         return
-    exigir(os.geteuid() != 0 and 60 <= args.espera <= 3600, "Use usuário comum e 60–3600 s")
+    exigir(os.geteuid() != 0 and 30 <= args.espera <= 3600, "Use usuário comum e 30–3600 s")
+    for sig in (signal.SIGTERM, signal.SIGHUP):
+        signal.signal(sig, interromper)
     PASTA.mkdir(mode=0o700, parents=True, exist_ok=True)
     exigir(not PASTA.is_symlink() and PASTA.stat().st_uid == os.getuid()
            and not PASTA.stat().st_mode & 0o077, "Diretório local não privado")
+    with (PASTA / "monitor.lock").open("a") as trava:
+        try:
+            fcntl.flock(trava, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            sys.exit("Outro monitor está ativo.")
+        executar(args, prazos)
+
+
+def executar(args, prazos):
     caminho = PASTA / f"suspensao-{time.time_ns()}.jsonl"
     inicio = time.monotonic()
     with os.fdopen(os.open(caminho, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as arq:
@@ -209,8 +255,14 @@ def main():
 
         print(caminho, flush=True)
         try:
-            monitorar(args.espera, log)
-        except (OSError, RuntimeError, ValueError, KeyboardInterrupt) as erro:
+            processos = subprocess.run(
+                ["/usr/bin/pgrep", "-xi", "solaar|piper|ratbagd|perihub|logi-cli|openrgb"],
+                stdout=subprocess.DEVNULL)
+            exigir(processos.returncode == 1, "Verifique configuradores concorrentes")
+            with acesso_temporario(log) as alvo:
+                ok = monitorar(alvo, args.espera, log, prazos if args.acao == "serie" else ())
+            avisar(log, "Comparação salva. Monitor encerrado." if ok else "Monitor inconclusivo.")
+        except (OSError, RuntimeError, ValueError, subprocess.SubprocessError, KeyboardInterrupt) as erro:
             log("interrompido", motivo=type(erro).__name__)
             avisar(log, "Monitor interrompido. Consulte o terminal.")
             sys.exit(str(erro) or "Cancelado")

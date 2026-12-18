@@ -92,7 +92,7 @@ def localizar_cabo():
     return localizar("c0a0", "3703", "PRO X 2 DEX")
 
 
-def localizar(pid, revisao, produto):
+def localizar(pid, revisao, produto, *, requer_acesso=True):
     candidatos = [u for u in hid.USB.iterdir() if hid.usb_id(u) in hid.DEX]
     exigir(len(candidatos) == 1, "Isole um transporte do DEX")
     usb = candidatos[0]
@@ -103,7 +103,7 @@ def localizar(pid, revisao, produto):
     info = hid.raw_info(raw)
     exigir(info["descriptor_sha256"] ==
            "d0eeed76ea11ef958a199263e9be1a5399e7365c45d5c2726d1e6778140912ee", "Descritor divergente")
-    exigir(info["rw_for_process"], "Sem acesso à interface 02")
+    exigir(not requer_acesso or info["rw_for_process"], "Sem acesso à interface 02")
     return raw, raw.resolve(), hid.attr(usb, "devnum")
 
 

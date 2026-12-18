@@ -27,6 +27,10 @@ C = cabo c0a0 revisão 3703, MPM 37.03.0007, BL2 38.03.0007, onboard, slot 1. R 
 
 Em D23, após desligar e religar sem trocar o receptor, voltaram os valores onboard de referência (slot 1, 800/800 DPI, LOD 2, 8000 Hz). Os ajustes host já estavam restaurados. Em D32–D33, após 315 s sem consultas e movimento confirmado, o DEX voltou de host para onboard e X de 805 para 800 DPI. A suspensão não foi confirmada diretamente. O setor 1 permaneceu intacto. Em D34–D35, um novo marcador de 805 DPI também deixou de estar ativo após desligar e religar. O DEX voltou ao onboard com 800 DPI. Em D36–D37, o mesmo ocorreu ao retirar o receptor e conectar o cabo com o interruptor ligado. Nenhuma dessas observações comprova gravação persistente.
 
+## Inatividade em host pelo LIGHTSPEED
+
+Em [D40](diagnosticos/logitech-dex/RESULTADOS.md#d40--18122026--série-de-inatividade-com-marcador-x), o marcador X 805 permaneceu ativo após 34,18, 64,64 e 133,85 s. Após 342,07 s, o primeiro movimento coincidiu com um pedido de reconfiguração e a leitura indicou onboard, X 800. Sem confirmação direta de sono nem limiar exato. Para o futuro protótipo, distinguir os valores atuais de ajustes anteriores. Não presumir que o modo host continua ativo após o retorno.
+
 ## Comando, leitura e efeito
 
 | Ajuste em host | O que o GET comprovou | Efeito observado ou pendente |

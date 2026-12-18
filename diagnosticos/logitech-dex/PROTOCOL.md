@@ -87,8 +87,25 @@ Para separar troca de transporte de desligamento, iniciar outro `marcar-ciclo` n
 
 O ponto de entrada é `python -B suspensao.py monitorar` nesta pasta. Execução única em primeiro plano, usuário comum, sem serviço ou inicialização automática. Para consultar depois, `python -B suspensao.py resumo` lê o registro local mais recente sem abrir o dispositivo.
 
-1. Usar o receptor sozinho e o DEX ligado. Isolar escritores, verificar a interface 02 HID++ do c54d (rw para as solicitações GET) e o nó evdev de mouse da interface 00 (somente leitura). Não dar acesso ao teclado. Se necessárias, conceder ACLs temporárias específicas conforme autorização da bancada e restaurá-las ao final. O monitor não modifica permissões.
-2. O monitor confere vínculo, WPID, modelo, descritor e nó de movimento. Após o primeiro aviso do desktop, deixar o mouse parado. Movimento, roda ou botão reinicia a contagem. O padrão é 330 s desde a última atividade observada. O argumento opcional `--espera` aceita 60 a 3600 segundos. O tempo de relógio do computador suspenso invalida a amostra.
+1. Usar o receptor sozinho e o DEX ligado. Isolar escritores, verificar a interface 02 HID++ do c54d (rw para as solicitações GET) e o nó evdev de mouse da interface 00 (somente leitura). Não dar acesso ao teclado. O monitor prepara as ACLs temporárias conforme descrito abaixo.
+2. O monitor confere vínculo, WPID, modelo, descritor e nó de movimento. Após o primeiro aviso do desktop, deixar o mouse parado. Movimento, roda ou botão reinicia a contagem. O padrão é 330 s desde a última atividade observada. O argumento opcional `--espera` aceita 30 a 3600 segundos. O tempo de relógio do computador suspenso invalida a amostra.
 3. Durante a espera não enviar GET nem ativar flags no receptor. Observar passivamente o relatório curto 41 do slot 1, com WPID b8 40 no fio e bit 6 no byte 4. O bit indica indisponibilidade do enlace, que pode ter outras causas além do sono. Acompanhar também o evento 0 de 1d4b, sem atender pedidos de reconfiguração. Referência de interpretação em [Solaar, notifications.py](https://github.com/pwr-Solaar/Solaar/blob/master/lib/logitech_receiver/notifications.py).
 4. Ao receber o aviso de perda de enlace ou de prazo sem confirmação, movimentar o DEX em até três minutos. A retomada de atividade dispara novo GET e comparação de identidade e estado. Sem movimento o processo encerra inconclusivo. O limite para obter uma janela de inatividade é o prazo configurado mais 15 minutos. Ctrl+C interrompe. Se o desktop não aceitar o aviso, consultar o terminal.
 5. A pasta privada `~/.local/state/alloy-engine/diagnosticos/dex/` recebe um arquivo JSONL por execução, modo 0600. Guarda tempo UTC, segundos monotônicos, leituras sem identificadores individuais, avisos de enlace e duração de inatividade. Não guarda eventos de entrada individuais, coordenadas, teclas, relatórios brutos ou números de série. Não versionar esses registros. O resumo indica mudanças, perda sinalizada ou ausência de confirmação. Mesmo a combinação de perda e retorno não determina a causa da desconexão.
+
+## Permissões e série de inatividade
+
+Executar no diretório deste diagnóstico, como usuário comum. As opções são independentes.
+
+| Comando | Finalidade |
+| --- | --- |
+| `python -B suspensao.py monitorar` | Observar o estado atual sem mudar modo nem DPI. Para outro prazo, acrescentar por exemplo `--espera 120` |
+| `python -B suspensao.py serie` | Com autorização específica para host temporário, observar X a 805 DPI após 30, 60, 120 e 300 s de inatividade, restaurando cada etapa |
+| `python -B suspensao.py serie --a-partir 60` | Iniciar uma nova execução a partir de 60 s, exigindo o estado original. Também aceita 30, 120 e 300 |
+| `python -B suspensao.py resumo` | Consultar a última execução sem abrir o mouse nem solicitar privilégios |
+
+Com o receptor c54d isolado, `acesso.py` confere revisão, descritor, associação sysfs, tipo, proprietário e números dos nós. Se faltar acesso em nós com ACL simples, pede pelo lxsudo um único setfacl com entrada do UID atual para cada nó necessário. Permissão rw para a interface 02 e r para o mouse da 00. Não inclui a interface 01. No término, inclusive cancelamento normal, outra chamada ao lxsudo remove as entradas criadas e a máscara correspondente. Confere a ACL anterior. Permissões já suficientes permanecem intocadas. Não se instala regra udev.
+
+Se o nó for substituído ou terceiros modificarem a ACL, não remover permissões às cegas. Cancelar a senha de limpeza, encerrar à força ou perder a sessão pode deixar uma ACL até a desconexão. Verificar permissões e estado do DEX antes de reiniciar. Uma interrupção de leitura HID++, identidade ou acesso exige parar e investigar. Não tentar reaplicar o estado sem confirmação.
+
+Na série, o aviso de início pede repouso. Ao aviso de prazo, fazer um movimento breve e parar. Cada janela usa uma nova abertura evdev para não herdar a fila da etapa anterior. A duração registrada inclui a reação ao aviso. O script só compara o marcador após a atividade, sem consultar o sensor durante a janela. A etapa verifica o setor 1, modo, slot e estado completo antes e depois. Uma perda de fila invalida a janela. Se o canal HID++ independente continuar íntegro, o script confere a unidade e restaura o marcador antes de interromper. Os resultados não datam a entrada em suspensão.

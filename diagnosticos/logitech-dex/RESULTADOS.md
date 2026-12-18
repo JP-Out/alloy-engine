@@ -155,3 +155,20 @@ A primeira execução parou antes de GET por falta de acesso à interface 02 ap�
 - Movimento após 342,72 s. GET confirmou o mesmo estado inicial e final, onboard, slot 1, 800/800 DPI, LOD 2, 8000 Hz configurados e 50% de bateria.
 
 Os pedidos próximos ao movimento são compatíveis com retomada. Não demonstram o instante de entrada em sono ou a causa da reconfiguração. Resumo local conferido. ACLs originais restauradas e verificadas.
+
+## D40 · 18/12/2026 · série de inatividade com marcador X
+
+Mesmo DEX do D39 pelo receptor c54d. Estado inicial onboard, perfil 1, X/Y 800, LOD 2, taxa configurada 8000 Hz e bateria 50%. A seleção automática indicou somente HID++ 02 e evdev 00. Na execução assistida os comandos de ACL receberam aprovações separadas. Cada etapa partiu da referência e confirmou modo host e X 805 com ACK e duas leituras. O tempo até o primeiro movimento inclui a reação ao aviso.
+
+A primeira etapa de 30 s foi válida. Ao abrir a espera de 60 s, uma perda na fila evdev invalidou aquela tentativa. A série parou. Por GET separado, identidade e setor conferidos, modo 02 e X 805 ainda ativos. Restauração de X 800 e onboard, slot 1 confirmado. Correção para abrir uma fila de atividade nova em cada janela e retomada em 60 s.
+
+| Prazo | Inatividade até o movimento | GET após movimento | Pedido de reconfiguração 1d4b | Estado final |
+| --- | --- | --- | --- | --- |
+| 30 s | 34,18 s | host, X 805 | nenhum observado | X 800 e onboard restaurados |
+| 60 s | 64,64 s | host, X 805 | nenhum observado | X 800 e onboard restaurados |
+| 120 s | 133,85 s | host, X 805 | nenhum observado | X 800 e onboard restaurados |
+| 300 s | 342,07 s | onboard, X 800 | um, cerca de 2 ms antes do movimento observado | já original, sem reaplicação |
+
+Nenhum reinício do contador nas quatro amostras válidas. Nenhuma notificação 41 de queda do enlace. Os prazos são momentos de aviso. A verificação só ocorreu após a reação do responsável. Os dados são compatíveis com a perda do estado host em repouso prolongado, sem provar o instante de entrada em sono ou um limiar exato de 300 s. Não inferir que um pedido 1d4b autoriza reaplicar ajustes.
+
+Identidade, slot 1, setor 1, X/Y 800, LOD 2 e taxa 8000 Hz conferidos ao fim. Bateria 50%. As ACLs voltaram ao estado inicial. A seleção dos nós e os comandos de concessão e remoção foram validados no host em etapas separadas. A execução integrada dos dois diálogos pelo próprio monitor foi simulada. Total de 31 testes offline da bancada, incluindo cancelamento, ACL alterada por terceiros, reenumeração, retorno espontâneo e resumo por etapa.

@@ -85,3 +85,16 @@ class TestSuspensao(unittest.TestCase):
         linhas[2]["x"] = 805
         self.assertIn("Causa indeterminada", s.interpretar(linhas))
         self.assertIn("800 → 805", s.interpretar(linhas))
+
+    def test_resumo_da_serie(self):
+        linhas = [
+            dict(evento="referencia"),
+            dict(evento="atividade_apos_aviso", inativo_s=34.18),
+            dict(evento="comparacao", prazo=30, atividade=True, modo=2, x=805),
+            dict(evento="referencia"),
+            dict(evento="comparacao", prazo=60, atividade=False, modo=1, x=800),
+        ]
+        self.assertEqual(list(s.etapas(linhas)), [
+            "30 s · inatividade 34.18 s · host · X 805 DPI",
+            "60 s · amostra inconclusiva",
+        ])

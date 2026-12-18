@@ -6,8 +6,8 @@ import subprocess
 from sonda import Consulta, exigir, hid, localizar
 
 
-def localizar_receptor():
-    return localizar("c54d", "1404", "USB Receiver")
+def localizar_receptor(*, requer_acesso=True):
+    return localizar("c54d", "1404", "USB Receiver", requer_acesso=requer_acesso)
 
 
 def registro(fd, comando, reg, sub):
