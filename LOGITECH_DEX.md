@@ -20,10 +20,12 @@ C = cabo c0a0 revisão 3703, MPM 37.03.0007, BL2 38.03.0007, onboard, slot 1. R 
 | X e Y em host | mesmos domínios, eixo independente no passo testado | 2202.6 | sim, 800 → 805 → 800 DPI em cada eixo | sessão, persistência pendente | R D16–D17 | escrita reversível validada | P0 |
 | LOD em host | códigos 1 e 2, 0 pendente | 2202.6 | sim, 2 → 1 → 2 | sessão, persistência pendente | R D18 | escrita reversível validada | P1 |
 | Taxa em host | opções do rádio | 8061.3 | sim, 8000 → 4000 → 8000 Hz | sessão, persistência pendente | R D19 | escrita reversível validada | P0 |
-| Slot ativo | 1 de 5 | seleção excluída | — | mesmo slot após troca com ciclo | C D03–D04, R D10 | leitura validada | P2 |
+| Slot ativo | 1 de 5 | seleção excluída | — | slot 1 após troca e após ciclo isolado | C D03–D04, R D10/D23 | leitura validada | P2 |
 | Perfis | 5 slots, 1 habilitado, 5 níveis por slot | excluída | — | memória formato 7, gravação não testada | C D04, R D10 | leitura validada | P2 |
 | Botões | 5 registros primários e 5 alternativos por perfil, cliques pendentes | remapeamento excluído | — | slot | C D04, R D10 | leitura validada | P2 |
 | LED físico e RGB | nenhum controle público identificado | desconhecido | — | desconhecida | C D03, R D10 | investigação | P2 |
+
+Em D23, após desligar e religar sem trocar o receptor, voltaram os valores onboard de referência (slot 1, 800/800 DPI, LOD 2, 8000 Hz). Os ajustes host já estavam restaurados. A persistência de alterações continua pendente.
 
 ## Domínio anunciado nos dois eixos
 

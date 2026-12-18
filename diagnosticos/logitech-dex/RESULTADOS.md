@@ -84,3 +84,9 @@ Interface 00 do receptor isolado, acesso temporário de leitura ao nó evdev do 
 Repetição de D21 com o responsável pronto para o movimento. DEX via c54d, onboard, slot 1, taxa configurada 8000 Hz, identidade e estado conferidos antes e depois. Em 5 s de amostragem após o primeiro movimento, 23.534 intervalos entre quadros com X ou Y. Média 4.707 quadros/s. Percentis p10/p50/p90/p99 de 125/125/375/626 µs. Contagens acumuladas até 150/300/600/1200 µs de 13.769/20.134/23.192/23.465. Zero SYN_DROPPED, CPU do processo 0,1897 s (cerca de 3,8% de um núcleo na janela).
 
 A mediana é compatível com o período nominal de 8 kHz. A média inclui os intervalos mais longos. O ensaio mede movimento visível no evdev, sem demonstrar 8 kHz sustentados, contar pacotes USB sem movimento ou determinar perdas de rádio. Nenhuma alteração de configuração durante a medição.
+
+## D23 · 18/12/2026 · ciclo de energia sem trocar transporte
+
+Responsável confirmou desligamento por cerca de 10 s e religamento, mantendo o receptor conectado. Sem configurador conhecido visível na triagem e sem outro processo visível no nó HID++ por fuser. Somente GET. Mesmo vínculo, modelo, firmwares, modo onboard 01, slot 1, 800/800 DPI, LOD 2 e 8000 Hz pelo seletor 01 de D10/D20. Bateria agora em 51% e descarga. Os seis CRCs passaram. Níveis, taxas, flags de habilitação e mapas lidos coincidiram com D10. A comparação entre ciclos é dos campos decodificados, não de setores completos.
+
+O estado onboard de referência reapareceu após esse ciclo sem reaplicação pela sonda. Os ajustes host de D16–D19 já tinham sido restaurados antes de desligar. A sobrevivência de uma alteração temporária e a persistência de gravação em memória seguem pendentes.
