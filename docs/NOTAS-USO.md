@@ -58,11 +58,13 @@ Plano para executar as referências em ondas. Cada onda pode ser pedida de uma v
 
 Prototipar com os componentes e tokens do Foundations, nos dois temas, e entregar todos juntos para aprovação. Nada desta onda é implementado antes do aceite do usuário.
 
+**Decisões do usuário de 18/12/2026 aplicadas.** Aprovadas: REF-002, REF-014, REF-015, REF-040 e REF-043 conforme a proposta; REF-009, REF-026, REF-035/036 e REF-042 com ajustes. A REF-013/017 foi reformulada e aguarda validação visual do protótipo revisado.
+
 | Ordem | REF | O que prototipar | Destrava |
 |---|---|---|---|
 | 1 | REF-035, REF-036 | Cabeçalho global das visões (escopo a reavaliar: pela decisão de 17/12/2026 na REF-034, nenhuma visão mostra o nome do periférico acima ou abaixo do título) | Implementação na Onda 4, após a REF-034 |
 | 2 | REF-009 | Menu de contexto próprio | REF-013, REF-019 |
-| 3 | REF-013, REF-017 | Ações dos slots em menu de contexto e inspeção de memória simplificada | — |
+| 3 | REF-013, REF-017 | Ações dos slots em menu de contexto e memória simplificada (reformulada em 18/12/2026) | — |
 | 4 | REF-002 | Tooltip padrão do Alloy Engine | — |
 | 5 | REF-014 | Ícone de Importar preset | — |
 | 6 | REF-015 | Controle de medição do microfone | — |
@@ -101,7 +103,7 @@ Prototipar com os componentes e tokens do Foundations, nos dois temas, e entrega
 | 2 | REF-035, REF-036 | Cabeçalhos globais, sem o nome do periférico (decisão de 17/12/2026, REF-034) | REF-034, aprovação da Onda 2 |
 | 3 | REF-044 | Corrigir os textos fixos encontrados | Onda 3a |
 | 4 | REF-009, REF-019 | Menu de contexto e bloqueio do menu do navegador sobre imagens | Onda 2 |
-| 5 | REF-013, REF-017 | Slots e inspeção de memória | REF-009 |
+| 5 | REF-013, REF-017 | Menu dos slots e memória simplificada | Validação visual do protótipo revisado em 18/12/2026 |
 | 6 | REF-002, REF-014, REF-015 | Tooltip, ícone de importar e microfone | Onda 2 |
 | 7 | REF-026 | Notificações do sistema | Onda 2 |
 | 8 | REF-040 | Controle deslizante percentual | Onda 2, REF-039 |
