@@ -1018,13 +1018,14 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
   - Estado exibido quando o mouse volta ao modo onboard e o ajuste ainda não foi reaplicado.
   - P/N da unidade, pendente.
 - **Diretrizes:** Usar apenas cores, tamanhos e espaçamentos do Foundations, reutilizando os componentes existentes (slider, seletor, bateria, identificação). Sem texto explicativo; manter só mensagens curtas que informem um fato útil.
-- **Conflito a resolver antes de implementar:** Manter o ajuste exige reaplicá-lo quando o mouse voltar ao onboard, e o AGENTS.md proíbe reaplicar configurações físicas na conexão, na inicialização e no encerramento. A confiabilidade dessa reaplicação não foi testada. Decidir a regra (por exemplo, reaplicar só a configuração que o usuário definiu na sessão, com releitura) e registrar a exceção antes da implementação.
+- **Alternativa a investigar (18/12/2026):** o ASTRO já grava o EQ na memória do headset (`SAVE_VALUES`, Gates 6A a 7), liberado só depois de bancada, backup e recuperação. Para o DEX, a gravação do perfil onboard (setor 1, formato 7, HID++ `8100`) nunca foi testada: a matriz registra "gravação não testada" e a regra atual exclui escrita de setor e perfil onboard. Se uma gravação reversível passar pelos gates (backup integral só com GET, ensaio de um campo, releitura, restauração e conferência após ciclo de energia), o ajuste ficaria salvo no próprio mouse, como no G Hub, e a tela não dependeria de reaplicação. Exige autorização específica do usuário por ensaio. A decisão entre gravar no perfil e reaplicar no modo host fica pendente do resultado dessa investigação.
+- **Conflito a resolver antes de implementar (caminho sem gravação no mouse):** Manter o ajuste exige reaplicá-lo quando o mouse voltar ao onboard, e o AGENTS.md proíbe reaplicar configurações físicas na conexão, na inicialização e no encerramento. A confiabilidade dessa reaplicação não foi testada. Decidir a regra (por exemplo, reaplicar só a configuração que o usuário definiu na sessão, com releitura) e registrar a exceção antes da implementação.
 - **Critérios de aceite:**
   - O protótipo foi aprovado no Figma, nos dois temas, antes de qualquer código.
   - A tela não tem seletor de modo nem aviso de ajuste temporário, e só oferece controles que a matriz comprova.
   - Nenhum controle de RGB, macro, remapeamento, pareamento ou firmware aparece.
   - Os valores exibidos distinguem o atual lido de qualquer ajuste anterior.
-  - A regra de reaplicação foi decidida e documentada antes da implementação.
+  - A decisão entre gravar no perfil onboard e reaplicar no modo host foi tomada com base na investigação, e a regra escolhida foi documentada antes da implementação.
 - **Dependências e referências:** PR #54 (matriz `LOGITECH_DEX.md`), DEVICE_CAPABILITIES.md (seção 1), IMPLEMENTATION_PLAN.md ("Retomada do mouse"), AGENTS.md (regra de reaplicação), REF-038 (mensagens curtas, sem texto explicativo).
 - **Justificativa:** Mostrar ao usuário somente o que o mouse realmente controla, sem expor detalhes de funcionamento do protocolo.
 - **Evidência:** Decisão do usuário por voz em 18/12/2026; matriz de bancada do PR #54.
