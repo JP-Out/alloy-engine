@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Evitar textos explicativos sobre o funcionamento interno da interface (tooltips e notas do tipo "como isso funciona"): manter apenas mensagens curtas que informem um fato ou um estado úteis ao usuário. Manter tudo padronizado: usar somente as cores, os tamanhos e os espaçamentos já definidos no Design System (quadro Foundations do Figma: https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65), sem inventar valores novos; se faltar um valor, defini-lo primeiro no Figma a partir dos tokens existentes. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 24 referências pendentes — 1 de interface, 12 de lógica e 11 de prototipação.
+**Resumo:** 25 referências pendentes — 1 de interface, 12 de lógica e 12 de prototipação.
 
 ## Ordem de execução
 
@@ -117,6 +117,7 @@ Prototipar com os componentes e tokens do Foundations, nos dois temas, e entrega
 | 2 | REF-042 | Prévia animada, efeito por efeito | REF-041, Onda 2 |
 | 3 | REF-043 | Tecla pressionada acende e esmaece na prévia | Onda 2 |
 | 4 | REF-025 | Novos layouts e formatos de teclado | Onda 3a |
+| 5 | REF-048 | Tela do mouse Logitech DEX: prototipar só o que ele controla | PR #54 integrado, aprovação no Figma |
 
 ## Interface e consistência visual
 
@@ -997,3 +998,33 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
   - Funciona nos dois temas e respeita o movimento reduzido.
 - **Justificativa:** Dar retorno visual do uso do teclado na prévia, como um detalhe de refinamento, deixando ao usuário a escolha de manter ou não.
 - **Evidência:** Observação do usuário durante o uso (relato por voz em 13/12/2026), leitura de RGB_EFFECT_PREVIEW.md e do código; sem captura específica.
+
+### REF-048 — Prototipar a tela do mouse Logitech DEX com apenas os controles efetivos, sem expor o modo host
+
+- **Data:** 18/12/2026
+- **Status:** Pendente (prototipação). Investigação de bancada concluída no PR #54, ainda aberto; a matriz está em `LOGITECH_DEX.md` da branch `bench/dex-investigacao`. Nenhum protótipo, código ou integração do DEX existe.
+- **Área:** Mouse (Logitech G PRO X SUPERLIGHT 2 DEX) / tela de controles e Configurações
+- **Categoria:** Prototipação e Design System (nova tela e novos controles ainda não prototipados; exige aprovação no Figma antes de implementar)
+- **Comportamento atual:** O DEX está suspenso para interface e código de produto. A bancada mostrou que DPI X/Y, LOD e taxa de relatórios só aceitam escrita no modo host, que é temporário: o mouse voltou ao modo onboard após cerca de 342 s sem uso, ao desligar e religar e, conforme o transporte, na troca de conexão. No modo onboard, os três ajustes foram recusados.
+- **Comportamento desejado (decisão do usuário em 18/12/2026):** A tela mostra o que o mouse consegue controlar, sem seletor de modo onboard/host e sem aviso sobre ajuste temporário. O modo host é tratado pelo aplicativo, por baixo da interface. O usuário descartou expor esse mecanismo.
+- **Escopo da tela (conforme a matriz de bancada):**
+  - Entram: identidade e firmware; bateria e carregamento; DPI de 100 a 44.000, com X e Y independentes e passo variável por faixa; LOD; taxa de relatórios (125 a 1.000 Hz no cabo, até 8.000 Hz pelo receptor, conforme o transporte).
+  - Somente leitura: os cinco perfis onboard e o slot ativo.
+  - Fora: RGB e LED, macros, remapeamento, pareamento, firmware e escrita em flash.
+- **Pontos de decisão (a definir com o usuário e no Figma):**
+  - Rótulos do LOD: a bancada leu os códigos 1 e 2 e não confirmou a unidade; o código 0 está pendente.
+  - Como a tela representa a taxa configurada e o movimento medido, já que 8.000 Hz sustentados não foram comprovados.
+  - Como distinguir receptor conectado, mouse respondendo e última leitura.
+  - Estado exibido quando o mouse volta ao modo onboard e o ajuste ainda não foi reaplicado.
+  - P/N da unidade, pendente.
+- **Diretrizes:** Usar apenas cores, tamanhos e espaçamentos do Foundations, reutilizando os componentes existentes (slider, seletor, bateria, identificação). Sem texto explicativo; manter só mensagens curtas que informem um fato útil.
+- **Conflito a resolver antes de implementar:** Manter o ajuste exige reaplicá-lo quando o mouse voltar ao onboard, e o AGENTS.md proíbe reaplicar configurações físicas na conexão, na inicialização e no encerramento. A confiabilidade dessa reaplicação não foi testada. Decidir a regra (por exemplo, reaplicar só a configuração que o usuário definiu na sessão, com releitura) e registrar a exceção antes da implementação.
+- **Critérios de aceite:**
+  - O protótipo foi aprovado no Figma, nos dois temas, antes de qualquer código.
+  - A tela não tem seletor de modo nem aviso de ajuste temporário, e só oferece controles que a matriz comprova.
+  - Nenhum controle de RGB, macro, remapeamento, pareamento ou firmware aparece.
+  - Os valores exibidos distinguem o atual lido de qualquer ajuste anterior.
+  - A regra de reaplicação foi decidida e documentada antes da implementação.
+- **Dependências e referências:** PR #54 (matriz `LOGITECH_DEX.md`), DEVICE_CAPABILITIES.md (seção 1), IMPLEMENTATION_PLAN.md ("Retomada do mouse"), AGENTS.md (regra de reaplicação), REF-038 (mensagens curtas, sem texto explicativo).
+- **Justificativa:** Mostrar ao usuário somente o que o mouse realmente controla, sem expor detalhes de funcionamento do protocolo.
+- **Evidência:** Decisão do usuário por voz em 18/12/2026; matriz de bancada do PR #54.
