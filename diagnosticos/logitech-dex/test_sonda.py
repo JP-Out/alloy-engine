@@ -98,3 +98,85 @@ class TestRadio(unittest.TestCase):
         q.get.side_effect = [bytes.fromhex("000000006400650066006700680069e0"),
                              bytes.fromhex("00000102006d0000") + bytes(8)]
         self.assertEqual(lista(q, 0), [100, 101, 102, 103, 104, 105, 107, 109])
+
+
+class TestPersistencia(unittest.TestCase):
+    def simular(self, modo, inicial, acao="restaurar", troca_unidade=False):
+        import hashlib
+        import tempfile
+        from contextlib import ExitStack
+        from pathlib import Path
+        from unittest.mock import Mock
+        import persistencia as p
+
+        q = Mock()
+        q.identidade.return_value = b"unidade"
+        respostas = {
+            (3, 0): b"unidade",
+            (3, 1): bytes.fromhex("004d504d37030007"),
+            (0x8100, 0): bytes.fromhex("0107010501051000ff"),
+            (0x8100, 4): b"\x00\x01",
+        }
+        atual = inicial
+        comandos = []
+
+        def get(recurso, fn=0, dados=b""):
+            if (recurso, fn) == (0x8100, 2):
+                return bytes([modo])
+            return respostas[recurso, fn]
+
+        def enviar(q, campo, alvo):
+            nonlocal modo, atual
+            comandos.append((campo, alvo))
+            if campo == "modo":
+                modo = alvo
+            else:
+                atual = alvo
+            return "ACK simulado"
+
+        q.get.side_effect = get
+        with tempfile.TemporaryDirectory(dir="/tmp") as pasta, ExitStack() as pilha:
+            pasta = Path(pasta)
+            chave = b"outra" if troca_unidade else b"unidade"
+            (pasta / "dex.sha256").write_bytes(hashlib.sha256(chave + b"perfil").digest())
+            for nome, retorno in [
+                ("os.geteuid", 1000), ("localizar_receptor", (Path("simulado"),)),
+                ("localizar_cabo", (Path("simulado"),)), ("subprocess.run", Mock(returncode=1)), ("hid.open_hid", -1),
+                ("fcntl.flock", None), ("vinculo", None), ("os.close", None),
+                ("Consulta", q), ("setor", b"perfil"), ("time.sleep", None),
+            ]:
+                pilha.enter_context(patch("persistencia." + nome, return_value=retorno))
+            pilha.enter_context(patch("persistencia.registro", side_effect=[
+                bytes.fromhex("010702"), bytes.fromhex("020011")]))
+            pilha.enter_context(patch("persistencia.estado", side_effect=lambda q: atual))
+            pilha.enter_context(patch("persistencia.enviar", side_effect=enviar))
+            if troca_unidade:
+                with self.assertRaisesRegex(RuntimeError, "Unidade"):
+                    p.executar(acao, pasta)
+            else:
+                p.executar(acao, pasta)
+        return comandos
+
+    def test_leitura_isolada(self):
+        from persistencia import MARCA
+        self.assertEqual(self.simular(2, MARCA, "ler"), [])
+
+    def test_sem_reaplicacao(self):
+        from persistencia import BASE
+        self.assertEqual(self.simular(1, BASE), [])
+        self.assertEqual(self.simular(2, BASE), [("modo", 1)])
+
+    def test_restaurar_marcador(self):
+        from persistencia import BASE, MARCA
+        self.assertEqual(self.simular(2, MARCA), [(0, BASE), ("modo", 1)])
+
+    def test_bloqueia_outra_unidade(self):
+        from persistencia import MARCA
+        self.assertEqual(self.simular(2, MARCA, troca_unidade=True), [])
+
+    def test_transporte_cabo(self):
+        base = (800, 800, 2, 3)
+        marca = (805, 800, 2, 3)
+        self.assertEqual(self.simular(2, marca, "ler-cabo"), [])
+        self.assertEqual(self.simular(1, base, "restaurar-cabo"), [])
+        self.assertEqual(self.simular(2, marca, "restaurar-cabo"), [(0, base), ("modo", 1)])

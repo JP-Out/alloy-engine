@@ -64,5 +64,7 @@ def detalhes(q):
         print("entrada", i+1, numero, ativo)
         exigir(numero == i+1 and ativo in (0, 1), "Diretório divergente")
         p = setor(q, numero)
+        if numero == 1:
+            print("temporizadores brutos", struct.unpack_from("<HH", p, 44))
         print("perfil", numero, list(p[:4]), list(struct.iter_unpack("<HHB", p[4:29])),
               "botões", p[48:68].hex(" ", 4), p[112:132].hex(" ", 4))

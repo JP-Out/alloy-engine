@@ -142,4 +142,4 @@ Comandos e resultados de validação em [README.md](README.md) e [TESTING.md](TE
 
 ## DEX-INVESTIGACAO · 18/12/2026
 
-[Bancada D01–D31](diagnosticos/logitech-dex/RESULTADOS.md). Cabo e LIGHTSPEED confirmaram leituras, rejeição dos ajustes em onboard e escrita reversível de X/Y, LOD e taxa em host. Perfil 1 preservado e ACLs encerradas. Movimento medido a 993 e 4.707 quadros/s, respectivamente. Estado onboard conferido após ciclo e troca de transporte. [Matriz e pendências](LOGITECH_DEX.md). Interface e produto suspensos.
+[Bancada D01–D31](diagnosticos/logitech-dex/RESULTADOS.md). Cabo e LIGHTSPEED confirmaram leituras, rejeição dos ajustes em onboard e escrita reversível de X/Y, LOD e taxa em host. Perfil 1 preservado. Movimento medido a 993 e 4.707 quadros/s, respectivamente. D32–D35 registraram retorno ao onboard e perda do passo de X após inatividade e desligamento. Sono efetivo não confirmado. [Matriz e pendências](LOGITECH_DEX.md). Interface e produto suspensos.

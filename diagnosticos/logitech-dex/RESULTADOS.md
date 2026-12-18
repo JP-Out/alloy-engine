@@ -111,3 +111,21 @@ Ensaio autorizado com `ensaio.py cabo --host-temporario`. Triagem repetida. Refe
 ## D31 · 18/12/2026 · movimento pelo cabo
 
 ACL de leitura temporária no nó evdev da interface 00. Comando `movimento.py cabo`. Onboard, slot 1, 1000 Hz, identidade e estado conferidos antes e depois. Em 5 s foram observados 4.967 intervalos, média 993 quadros/s. Percentis p10/p50/p90/p99 de 999/1000/1001/1007 µs. Contagens acumuladas até 150/300/600/1200 µs de 0/0/0/4934. Zero SYN_DROPPED. CPU do processo 0,0523 s, cerca de 1,05% de um núcleo na janela. As duas ACLs do cabo foram restauradas e verificadas pelo host.
+
+## D32 · 18/12/2026 · marcador para inatividade e ciclo de energia
+
+Receptor isolado c54d revisão 1404, ACL temporária na 02. Revalidados WPID 40b8, Model ID 40b8c0a00000 e versões de D10. Sem escritor conhecido visível na triagem. Bateria 51% em descarga. Perfil 1 com valores brutos 60 e 300 nos offsets 44 e 46. Diretório e perfis com CRC válido. Sem alteração de temporizador.
+
+Em onboard, slot 1 e referência (800, 800, 2, 6) confirmados. Host aceito com ACK e GET 02, mesma referência. 2202.6 para X 805 recebeu ACK, seguido de duas leituras (805, 800, 2, 6). Iniciada janela de observação passiva.
+
+A janela de 315 s terminou sem notificação curta 41 do slot 1 observada pela sonda. Não foram ativadas notificações. A ausência desse evento não determina se o DEX entrou em suspensão. Aguardar movimento confirmado antes do próximo GET.
+
+## D33 · 18/12/2026 · leitura após movimento
+
+Após confirmação do movimento pelo responsável, apenas GET. A assinatura local da identidade e do setor 1 coincidiu com D32. Modo 01 onboard, slot 1, duas leituras (800, 800, 2, 6). O marcador X 805 e o modo host deixaram de estar ativos. Estado original já presente, sem reaplicação pela sonda. Não há prova do instante ou da causa da transição, nem de suspensão efetiva. Não extrapolar para os demais campos, que não foram alterados neste teste.
+
+## D34–D35 · 18/12/2026 · desligamento com X alterado
+
+D34 partiu da mesma assinatura local e do estado original em onboard. Em host, 800/800, LOD 2 e índice 6 confirmados antes do pedido. Novo passo de X para 805 com ACK e duas leituras (805, 800, 2, 6). Sem espera programada, o responsável confirmou o ciclo de desligar por 10 s, religar e movimentar com receptor conectado.
+
+D35 apenas GET. Mesma assinatura de unidade e setor 1. Retorno ao modo 01 onboard, slot 1 e duas leituras (800, 800, 2, 6). Nenhuma restauração necessária. O modo host e o ajuste de X não sobreviveram a esse ciclo. Não inferir a durabilidade separada de Y, LOD ou taxa nem a capacidade de gravar perfis.
