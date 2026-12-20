@@ -226,3 +226,9 @@ O responsável confirmou o primeiro ciclo com interrupção da alimentação USB
 Uma única transação de volta com os 255 bytes originais do setor 2 de D41. Todas as 18 respostas correlacionadas, sem repetição. Duas leituras integrais imediatas idênticas a D41, incluindo diretório, CRCs e campos desconhecidos. Contexto ativo preservado. Diário da volta confirmado. Nenhuma ativação do perfil 2.
 
 O indicador passou de 87% em D47 para 61% em D48, estado 01 em ambas as etapas. Ambos atenderam ao critério de carga do executor. A oscilação também ocorreu na porta 1-2 e não quantifica a descarga física nem identifica a causa.
+
+## D49 · 20/12/2026 · restauração após segundo ciclo
+
+O responsável confirmou o segundo ciclo físico. Mesmo DEX em nova instância na porta 1-2, cabo isolado, carga indicada de 60% em estado 01. ACL da volta expirada. Nova ACL apenas para a conferência GET. As duas leituras integrais reproduziram D41 byte a byte, SHA-256 `af75893fd1258bc9e3795d3384106ad38f9c6bebabeb50ddc6f6d746d0afcd97`. Diretório, cinco perfis e contexto ativo originais. Diário final confirmado, sem transação modificadora nesta fase. ACL removida e permissões originais conferidas nas três interfaces. Usuário comum novamente sem acesso rw à interface 02.
+
+**Resultado 6B.2** — persistência e restauração validadas para o primeiro X armazenado no setor 2 desabilitado, por cabo, nesta unidade e firmware. Dez leituras integrais em cinco pares, duas transações no total, sem repetição. Não houve teste de ativação, inatividade do perfil modificado, gravação por rádio, alteração de Y, LOD ou taxas, escrita no setor 1 ou interrupção durante gravação. Ensaio encerrado e autorização consumida.

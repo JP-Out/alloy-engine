@@ -1,6 +1,6 @@
 # DEX-PERFIL · persistência nativa
 
-Escopo de bancada do DEX 40b8c0a00000, aplicação MPM 37.03.0007, BL2 38.03.0007. [Ensaios anteriores](RESULTADOS.md) e [protocolo](PROTOCOL.md). Produto bloqueado. A única exceção de escrita de memória é o ensaio individual autorizado ao final deste documento. A autorização de host temporário do PR #54 não cobre esta etapa.
+Escopo de bancada do DEX 40b8c0a00000, aplicação MPM 37.03.0007, BL2 38.03.0007. [Ensaios anteriores](RESULTADOS.md) e [protocolo](PROTOCOL.md). Produto bloqueado. O ensaio individual de escrita foi encerrado. A autorização foi consumida. A autorização de host temporário do PR #54 não cobre esta etapa.
 
 ## Gate 6A · investigação sem escrita
 
@@ -75,3 +75,7 @@ Mesmo um ensaio positivo provaria somente retenção e restauração do campo X 
 O responsável aceitou o risco residual e autorizou o ensaio proposto, incluindo uma ida e uma restauração exata do setor 2. A autorização se restringe à unidade de D41 e não é reutilizável. O [executor de bancada](ensaio_perfil.py) tem três fases manuais, em instâncias USB distintas. Na ida, valida D41 e guarda uma referência cabeada antes de transmitir o candidato. Na volta, exige o candidato completo em duas leituras após o primeiro ciclo e só então permite a restauração. A fase final só consulta o aparelho. A presença de um diário incompleto bloqueia prosseguimento e repetição.
 
 Antes de cada fase, confirmar a ação física com o responsável, validar a interface isolada e a ACL específica, garantir alimentação estável, manter o equipamento em repouso e inibir a suspensão do computador. Os registros e backups adicionais ficam no diretório privado de perfis do usuário. A correlação de cada resposta usa tamanho, relatório longo, destino, índice e função com software ID. Um ACK não substitui as leituras integrais. Prazo de cinco segundos por relatório modificador. Não limpar registros de quarentena para liberar um novo envio.
+
+## Fechamento 6B.2 · 20/12/2026
+
+[D47–D49](RESULTADOS.md#d47--20122026--ida-física-do-setor-2) confirmaram duas transações pelo cabo. O primeiro X armazenado no perfil 2 desabilitado passou de 800 para 805 DPI e voltou a 800. Cada imagem sobreviveu ao respectivo ciclo de energia. A última leitura dupla reproduziu integralmente D41. O controle da memória mostrou-se viável neste caso. O perfil ativo permaneceu intacto. Continuam pendentes o efeito em uso, a retenção após inatividade e a segurança de uma edição do perfil 1. Nenhum novo envio está autorizado.

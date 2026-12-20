@@ -112,4 +112,4 @@ Na série, o aviso de início pede repouso. Ao aviso de prazo, fazer um moviment
 
 ## Perfis onboard · investigação de memória
 
-[Formato 7, comparação das fontes e proposta 6B.2](PERFIL.md). A sonda de backup usa somente GET. [D41 e D42](RESULTADOS.md#d41--backup-nativo-do-diretório-e-dos-cinco-perfis) distinguem backup físico e simulação offline. A autorização física restringe-se ao ensaio individual do setor 2 descrito em PERFIL.md.
+[Formato 7, comparação das fontes e proposta 6B.2](PERFIL.md). A sonda de backup usa somente GET. [D41 e D42](RESULTADOS.md#d41--backup-nativo-do-diretório-e-dos-cinco-perfis) distinguem backup físico e simulação offline. D47–D49 confirmaram a sequência 8100.6/7/8 e a restauração no setor 2 desabilitado pelo cabo. A autorização individual foi consumida.
