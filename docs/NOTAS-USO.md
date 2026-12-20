@@ -1059,7 +1059,7 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
 - **Data:** 20/12/2026
 - **Status:** Pendente (prototipação). Ajuste do protótipo da REF-048 nos quadros "Logitech DEX · Controles", Escuro e Claro; exige aprovação no Figma antes de implementar.
 - **Área:** Mouse (Logitech G PRO X SUPERLIGHT 2 DEX) / Controles
-- **Categoria:** Prototipação e Design System (estrutura da tela, sem nova função nem nova interação)
+- **Categoria:** Prototipação e Design System (estrutura da tela e botão Salvar no mouse, reutilizando componente existente)
 - **Comportamento atual:** O protótipo empilha o cartão Sensibilidade e sensor sobre o cartão Perfis. Ao expandir o Ajuste avançado de DPI, o cartão Perfis é deslocado, e a área entre os dois fica vazia quando o ajuste está recolhido. O cartão Perfis só mostra o perfil em uso, sem controle associado.
 - **Comportamento desejado (decisão do usuário em 20/12/2026):**
   - Duas colunas com a grade dos cartões de Configurações e do A50. Esquerda: cartão **Sensibilidade**, com o slider de DPI e o Ajuste avançado de DPI (X e Y). Direita: cartão **Sensor**, com LOD e Taxa de relatórios, uma linha cada.
@@ -1073,12 +1073,16 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
   - Usar só cores, tamanhos e espaçamentos do Foundations e componentes existentes.
 - **Valores que a interface pode oferecer:** apenas os validados em bancada (matriz de `LOGITECH_DEX.md`), conforme a conexão ativa. O passo do DPI varia por faixa e não foi validado em todas. A unidade do LOD é desconhecida, então os rótulos ficam numéricos.
 - **Estados indisponíveis:** sem resposta do mouse, receptor ausente e falta de permissão no hidraw usam o estado desabilitado dos componentes existentes e o estado de capacidade do Alloy, sem texto explicativo novo.
-- **Fora desta etapa:** o botão e os estados de **Salvar no mouse** (Não gravado, Gravando, Gravado, Falha) ainda não existem em nenhum quadro e exigem aprovação própria. A troca de perfil, a faixa de perfis e os níveis de DPI estão na REF-051.
+- **Salvar no mouse (decisão do usuário em 20/12/2026):** o ajuste de DPI, LOD e taxa vale ao vivo na hora, e o botão **Salvar no mouse** grava no perfil ativo da memória do mouse. A gravação não é automática. Reutilizar o botão "Gravar no headset" e os estados dele (Não gravado, Gravando, Gravado, Falha), com o mesmo componente e a mesma posição relativa. Sem texto explicativo e sem aviso de ajuste temporário.
+  - Alternativa registrada e não adotada: gravar sozinho após alguns segundos sem mexer no slider. Evitaria o botão, mas exigiria definir o intervalo e um ensaio do comportamento. Cada gravação reescreve o setor do perfil na memória flash, que tem número limitado de ciclos, então regravar a cada movimento do slider está fora de cogitação.
+  - Pendente de definição na implementação: o que o estado Não gravado indica quando o mouse volta ao modo onboard sem o ajuste ter sido salvo, e o comportamento quando a gravação falha (restaurar o valor anterior conforme o backup do setor).
+- **Fora desta etapa:** a troca de perfil, a faixa de perfis e os níveis de DPI estão na REF-051.
 - **Critérios de aceite:**
   - Os dois temas têm a mesma estrutura e o mesmo conteúdo.
   - Expandir o Ajuste avançado não desloca nenhum outro cartão.
   - Nenhum valor, cor ou espaçamento fora do Foundations.
   - Nenhum controle que a matriz não comprove.
+  - O botão Salvar no mouse reutiliza o componente e os estados do headset, sem componente novo.
 - **Dependências e referências:** REF-048, REF-049, `LOGITECH_DEX.md`, quadros do A50 (Controles) e do VATA PRO.
 - **Justificativa:** O cartão Perfis ocupava espaço sem oferecer controle, e a pilha vertical quebrava o layout quando o DPI expandia.
 - **Evidência:** Decisão do usuário por voz em 20/12/2026.
