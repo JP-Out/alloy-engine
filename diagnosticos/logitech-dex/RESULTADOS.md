@@ -310,3 +310,11 @@ Após a pausa, receptor retirado, cabo c0a0 isolado e nova autorização de ACL.
 O responsável confirmou a mesma sequência de D61, interruptor desligado, cabo fora por 10 s, mesma porta e receptor ausente. Nova instância e ACL temporária apenas para GET. Bateria 60%. Duas leituras integrais idênticas a D59, SHA-256 `af75893fd1258bc9e3795d3384106ad38f9c6bebabeb50ddc6f6d746d0afcd97`. Diretório, cinco perfis, seis CRCs e campos opacos originais. Perfil 1 ativo em onboard, X e Y atuais e padrões 800, LOD 2 e cabo em 1000 Hz. ACL removida e permissões originais conferidas nas três interfaces.
 
 Ensaios encerrados. Quatro autorizações individuais consumidas em D50–D65, uma ida e uma restauração por campo. Não houve escrita de memória pelo receptor. A persistência de Y, LOD e taxa cabeada foi verificada apenas nos bytes do perfil 2 inativo. Não houve medição de distância física nem ensaio de recuperação após interrupção de energia durante uma transação.
+
+## D66 · 20/12/2026 · DEX-PERFIL-3, níveis e referência de Y
+
+Cabo c0a0 isolado, revisão 3703 e mesma identidade e firmware de D41. GET duplo após ACL específica. Novo backup privado de 1530 bytes, SHA-256 `af75893fd1258bc9e3795d3384106ad38f9c6bebabeb50ddc6f6d746d0afcd97`, seis CRCs válidos. Perfil ativo 1, índice inicial 0, shift 0. Níveis 0–4 em 800, 1200, 1600, 2400 e 3200 DPI nos dois eixos, LOD 2 em todos. 2202.5 confirmou o primeiro par. Taxa 8061.2 índice 3 e byte 1 igual a 3.
+
+## D67 · 20/12/2026 · Y ativo, ida
+
+Autorização específica após D66. 53 testes Python aprovados. Carga 73%. Antes, dupla integral idêntica a D66. Depois, duas leituras iguais ao candidato `71225874c205e73c14f8e1a85a5f092e384a1562d76b22db33bbd6e6e196970b`. Apenas offsets 261, 508 e 509 (byte 6 do setor 1 e CRC). 2202.5 registrou Y atual e padrão 800 → 805 imediatamente. X 800, LOD 2, byte 1 e 8061.2 em 3 (1000 Hz).

@@ -64,11 +64,39 @@ def coletar(d41, campo):
         print(*perfil)
 
 
+ATIVOS = {
+    "ativo-y": (6, 800, 805, 2),
+    "ativo-lod": (8, 2, 1, 1),
+    "ativo-taxa": (1, 3, 2, 1),
+    "ativo-nivel": (9, 1200, 1210, 2),
+    "ativo-indice": (2, 0, 1, 1),
+    "ativo-radio": (4, 800, 805, 2),
+}
+
+
+def imagem_ativa(original, campo):
+    import binascii
+    validar(original)
+    offset, de, para, tamanho = ATIVOS[campo]
+    i = 255 + offset
+    exigir(original[i:i+tamanho] == de.to_bytes(tamanho, "little"), "Original inesperado")
+    imagem = bytearray(original)
+    imagem[i:i+tamanho] = para.to_bytes(tamanho, "little")
+    imagem[508:510] = binascii.crc_hqx(imagem[255:508], 0xffff).to_bytes(2, "big")
+    validar(imagem)
+    delta = [k for k in range(1530) if original[k] != imagem[k]]
+    exigir(delta == [i, 508, 509], "Delta fora do campo e CRC")
+    exigir(imagem[256] == (2 if campo == "ativo-taxa" else 3), "Taxa armazenada divergente")
+    return bytes(imagem)
+
+
 CAMPOS = {"y": (6, 32, 37), "lod": (8, 2, 1), "cabo": (1, 3, 2)}
 
 
 def pasta_campo(campo):
-    exigir(campo in (*CAMPOS, "ativo"), "Campo inválido")
+    exigir(campo in (*CAMPOS, "ativo", *ATIVOS), "Campo inválido")
+    if campo in ATIVOS:
+        return PASTA / ("perfil3-" + campo)
     return PASTA / ("perfil1-x" if campo == "ativo" else "perfil2-" + campo)
 
 
@@ -107,6 +135,8 @@ def referencia_nova(d41, campo):
            and tuple(map(bytes.fromhex, m["contexto"])) == e.CONTEXTO
            and m["setores"] == [sha(original[i:i+255]) for i in range(0, 1530, 255)],
            "Backup cabeado divergente")
+    if campo in ATIVOS:
+        return original, imagem_ativa(original, campo), unidade
     if campo == "ativo":
         from ativo import candidato_x
         return original, candidato_x(original), unidade
@@ -116,6 +146,6 @@ def referencia_nova(d41, campo):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("d41", type=Path)
-    parser.add_argument("campo", choices=(*CAMPOS, "ativo"))
+    parser.add_argument("campo", choices=(*CAMPOS, "ativo", *ATIVOS))
     args = parser.parse_args()
     coletar(args.d41, args.campo)

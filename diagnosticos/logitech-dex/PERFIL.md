@@ -101,3 +101,22 @@ Usar dois ciclos com a mesma sequência física e a mesma porta, um após a ida 
 ### Fechamento DEX-PERFIL-2
 
 [D50–D65](RESULTADOS.md#d50--20122026--dex-perfil-2-mapa-e-backup-de-y) encerram as quatro autorizações específicas. Y, LOD e taxa cabeada persistiram no perfil 2 desabilitado. O primeiro X do perfil 1 ativo mudou no sensor imediatamente e após ciclo. A leitura pelo rádio confirmou a mesma imagem e, após a inatividade, o retorno de X temporário 810 para 805 armazenado. O ciclo final confirmou restauração integral. Nenhum envio adicional está autorizado. A [matriz](../../LOGITECH_DEX.md) distingue armazenamento, aplicação e limites de uso.
+
+## DEX-PERFIL-3 · plano do perfil ativo
+
+Em cada ensaio, referência nova dos seis setores por duas leituras integrais idênticas no cabo antes da autorização. Revalidar os 1530 bytes, CRCs, FW e unidade antes de alterar. Conferir antes e depois de cada transação e após cada ciclo. Comparar o setor lido com a imagem candidata exata. Registrar também 2202.5 (X e Y atuais e padrões, LOD) e 8061.2 para distinguir memória, aplicação imediata e aplicação ao ligar. Estado estável ainda no valor anterior significa ausência de aplicação naquela janela. Leituras discordantes entre si ou mudança fora do campo interrompem o ensaio. Nenhuma ativação ou reaplicação para obter efeito.
+
+| Ensaio | Único campo além do CRC | Conferência |
+| --- | --- | --- |
+| Y | byte 6, 800 → 805 | X 800, LOD 2, cabo 1000 Hz |
+| LOD | byte 8, 2 → 1 | 800/800, cabo 1000 Hz |
+| Cabo | byte 1, 3 → 2 | 8061.2 1000 → 500 Hz, rádio e níveis intactos |
+| Nível 1 | X nos bytes 9–10, 1200 → 1210 | passo 10, índice 0 mantido, sensor continua em 800/800 |
+| Índice inicial | byte 2, 0 → 1 | nível 1 original em 1200/1200, shift 0 |
+| Rádio | byte 4, X 800 → 805 | taxa 8000 Hz pelo receptor, 1000 Hz ao voltar ao cabo |
+
+### Critérios para LIGHTSPEED definidos antes do envio
+
+Último ensaio, uma ida via c54d e restauração exclusiva pelo cabo. Exigir retorno do setor 1 já demonstrado em D64–D65, novo backup integral e isolado no cabo e dupla independente pelo rádio. Conferir vínculo 1 WPID 40b8, Model ID e assinatura de D41, firmware de ambos, memória, perfil e taxa. Usar o mouse próximo ao receptor, sem concorrentes. Critério conservador desta bancada para o rádio de pelo menos 50% em duas consultas estáveis de bateria em descarga, sem alerta de carga baixa. A porcentagem não mede reserva elétrica real. Sem confirmação, não iniciar.
+
+Um pacote por vez, com destino 1. Abortar na primeira resposta ausente em 5 s, curta, sem correlação, erro, ACK parcial, evento inesperado no canal, perda de identidade ou acesso, leitura instável, CRC inválido ou delta imprevisto. Não retransmitir, completar transação truncada ou tentar restauração pelo rádio. Avisar e preservar o diário privado. Se o estado da transação for indeterminado, manter alimentação e quarentena até poder estabelecer encerramento e comunicação confiável. Com troca física confirmada para o cabo, verificar a mesma unidade em duas leituras GET. Original exato dispensa escrita. Candidato exato permite uma única restauração do setor 1 pelo backup aprovado. Outro estado exige isolar a divergência e confirmar integridade dos demais setores antes de recuperar. CRC inválido persistente, dados instáveis ou falha de identificação impedem restauração cega. Não tocar em diretório ou outros setores. Confirmar o retorno integral e telemetria em duas leituras imediatas e após ciclo. O backup não garante recuperação se o dispositivo deixar de responder.
