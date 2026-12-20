@@ -334,3 +334,19 @@ Autorização individual após D69. Indicador 100%. Uma ida precedida por dupla 
 ## D71 · 20/12/2026 · partida e volta de LOD
 
 Nova instância após ciclo confirmado e ACL renovada, indicador 60%. Dupla igual a D70 com LOD 1 em 2202.5. Uma restauração pelo backup D69. Duas leituras completas idênticas a D69 com LOD 2, 800/800 DPI e 1000 Hz. O indicador variou de 100 para 60% entre instâncias. O critério de bateria do rádio será avaliado no próprio receptor.
+
+## D72 · 20/12/2026 · LOD restaurado e referência de taxa
+
+Segundo ciclo confirmado. Carga 60%. Duas leituras idênticas a D69, com LOD 2 em 2202.5. Backup novo e separado da taxa confirmado por duas passagens independentes, SHA-256 de D66 e seis CRCs válidos. Taxa cabeada ativa 1000 Hz.
+
+## D73 · 20/12/2026 · taxa cabeada ativa, ida
+
+Autorização individual após D72. Carga 61%. Dupla prévia igual a D72. Dupla posterior igual ao candidato `3078e067c44e80fa4e7c627ba60f8757b883bbca61829a97ad422327c75e3773`. Apenas offsets 256, 508 e 509. Byte 1 do perfil 1 e 8061.2 seletor 00 passaram de 3 para 2 (1000 → 500 Hz). 2202.5 manteve 800/800 e LOD 2. O byte 0 de rádio, índice inicial e cinco níveis ficaram intactos. A verificação é da configuração efetiva, sem contagem de pacotes de movimento.
+
+## D74 · 20/12/2026 · partida e volta da taxa
+
+Primeiro ciclo confirmado, nova instância e ACL renovada. Indicador 60%. Duas leituras integrais iguais a D73 com 8061.2 ativo em 2 (500 Hz). Uma restauração pelo backup D72. Dupla imediata igual a D72 com índice 3 (1000 Hz), 800/800 DPI e LOD 2.
+
+## D75 · 20/12/2026 · taxa restaurada e referência do nível 1
+
+Segundo ciclo confirmado, indicador 60%. Duas leituras integrais iguais a D72 com taxa ativa 1000 Hz. Backup independente do nível 1 confirmado por duas passagens, seis CRCs válidos e mesmo hash de D66. Índice inicial 0. Segundo nível em X/Y 1200, LOD 2, passo anunciado de 10 DPI.
