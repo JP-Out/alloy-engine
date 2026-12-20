@@ -22,3 +22,21 @@ class Campos(unittest.TestCase):
         base = test_backup_perfil.Simulacao().referencia()
         with self.assertRaises(RuntimeError):
             m.candidato(base[:516]+b"x"+base[517:], "y")
+
+    def test_perfil_ativo(self):
+        import ativo
+        import binascii
+        import struct
+        base = bytearray(test_backup_perfil.Simulacao().referencia())
+        base[255:510] = base[510:765]
+        base[255] = 6
+        base[508:510] = binascii.crc_hqx(base[255:508], 0xffff).to_bytes(2, "big")
+        alterada = ativo.candidato_x(bytes(base))
+        self.assertEqual(alterada[:255]+base[255:510]+alterada[510:], base)
+        self.assertEqual(alterada[259:264], bytes.fromhex("2503200302"))
+        for x in (800, 805):
+            for padrao in (800, 805):
+                sensor = struct.pack(">BHHHHB6x", 0, x, padrao, 800, 800, 2)
+                self.assertEqual(ativo.observar_sensor(sensor), (x, padrao))
+        with self.assertRaises(RuntimeError):
+            ativo.observar_sensor(bytes(16))

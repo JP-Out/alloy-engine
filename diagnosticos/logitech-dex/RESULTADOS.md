@@ -258,3 +258,15 @@ Primeiro ciclo físico confirmado, nova instância c0a0 sem receptor, ACL renova
 ## D53 · 20/12/2026 · Y restaurado e referência independente de LOD
 
 Segundo ciclo confirmado pelo responsável. Nova instância no cabo, ACL anterior expirada e nova ACL para a interface 02. Carga 60%. Duas leituras GET reproduziram D50 integralmente. Retenção e restauração do campo de Y confirmadas no perfil 2 inativo. Em sessão GET separada, backup novo para LOD com duas leituras idênticas, seis CRCs válidos, mesmo SHA-256 de D50. 2202.5 em 800/800, LOD 2, 8061.2 em 3.
+
+## D54 · 20/12/2026 · LOD do nível 0, setor 2 desabilitado
+
+Após autorização individual, 62% em carga, duas leituras prévias iguais à referência de D53. Uma ida no cabo. Duas leituras imediatas reproduziram a imagem proposta, SHA-256 `da1d83846092786b68c03fb46beb5df7358c5d25917d8088cee32cfaf3aab0ba`. Código 2 → 1, offsets globais 518, 763 e 764. Byte 1 em 3, eixos 800/800 preservados e 1000 Hz ativos. Sem medição física de altura.
+
+## D55 · 20/12/2026 · retenção e volta de LOD
+
+Ciclo confirmado, nova instância no cabo e ACL renovada. Carga 60%. Duas leituras completas reproduziram D54, com LOD 1 no primeiro nível do perfil 2. Uma restauração pelo backup de D53. Duas leituras imediatas reproduziram os 1530 bytes originais. 18 respostas correlacionadas por transação, nenhuma repetição. Taxa cabeada armazenada e ativa em 1000 Hz. Perfil 1 inalterado.
+
+## D56 · 20/12/2026 · LOD restaurado e referência da taxa
+
+Segundo ciclo confirmado. Nova instância, ACL renovada, carga 60%. Dupla GET igual a D53 em todos os bytes. LOD restaurado em 2. Novo backup independente da taxa confirmado em duas leituras, seis CRCs válidos e SHA-256 igual a D50. Slot 1 ativo e setor 2 com índice de cabo 3.
