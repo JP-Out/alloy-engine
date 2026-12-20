@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Evitar textos explicativos sobre o funcionamento interno da interface (tooltips e notas do tipo "como isso funciona"): manter apenas mensagens curtas que informem um fato ou um estado úteis ao usuário. Manter tudo padronizado: usar somente as cores, os tamanhos e os espaçamentos já definidos no Design System (quadro Foundations do Figma: https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65), sem inventar valores novos; se faltar um valor, defini-lo primeiro no Figma a partir dos tokens existentes. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 26 referências pendentes — 1 de interface, 12 de lógica e 13 de prototipação.
+**Resumo:** 28 referências pendentes — 1 de interface, 12 de lógica e 15 de prototipação.
 
 ## Ordem de execução
 
@@ -119,6 +119,8 @@ Prototipar com os componentes e tokens do Foundations, nos dois temas, e entrega
 | 4 | REF-025 | Novos layouts e formatos de teclado | Onda 3a |
 | 5 | REF-048 | Tela do mouse Logitech DEX: prototipar só o que ele controla | PR #54 integrado, aprovação no Figma |
 | 6 | REF-049 | Não exibir o P/N do periférico na interface | Aplicar a todas as telas de Identificação |
+| 7 | REF-050 | Controles do mouse em dois cards, sem card de Perfis | Aprovação no Figma |
+| 8 | REF-051 | Perfis do mouse: faixa de perfis e níveis de DPI (ideia futura) | Ensaio de troca de perfil e de nível |
 
 ## Interface e consistência visual
 
@@ -1016,7 +1018,7 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
   - Em Configurações, mostrar **Receptor USB** ou **Cabo USB** em Identificação › Conexão. O cartão Bateria informa a carga, o carregamento e o estado do mouse. Seguir o A50 e evitar repetir esses dados no cabeçalho dessa tela.
 - **Escopo da tela (conforme a matriz de bancada):**
   - Entram: identidade e firmware; bateria e carregamento; DPI de 100 a 44.000, com X e Y independentes e passo variável por faixa; LOD; taxa de relatórios (125 a 1.000 Hz no cabo, até 8.000 Hz pelo receptor, conforme o transporte).
-  - Somente leitura: os cinco perfis onboard e o slot ativo.
+  - Perfis onboard: fora do protótipo (decisão de 20/12/2026, REF-050). Faixa de perfis e níveis de DPI editáveis ficam como ideia futura na REF-051.
   - Fora: RGB e LED, macros, remapeamento, pareamento, firmware e escrita em flash.
 - **Pontos de decisão (a definir com o usuário e no Figma):**
   - Rótulos do LOD: a bancada leu os códigos 1 e 2 e não confirmou a unidade; o código 0 está pendente.
@@ -1050,4 +1052,52 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
   - Nenhum P/N fixo no código do aplicativo.
 - **Dependências e referências:** REF-048, REF-036 (nome e identificação globais), LOGITECH_DEX.md.
 - **Justificativa:** Um valor fixo por modelo quebra o princípio de sistema global e fica errado nas outras variantes de cor ou região.
+- **Evidência:** Decisão do usuário por voz em 20/12/2026.
+
+### REF-050 — Tela de Controles do mouse em dois cards, sem card de Perfis
+
+- **Data:** 20/12/2026
+- **Status:** Pendente (prototipação). Ajuste do protótipo da REF-048 nos quadros "Logitech DEX · Controles", Escuro e Claro; exige aprovação no Figma antes de implementar.
+- **Área:** Mouse (Logitech G PRO X SUPERLIGHT 2 DEX) / Controles
+- **Categoria:** Prototipação e Design System (estrutura da tela, sem nova função nem nova interação)
+- **Comportamento atual:** O protótipo empilha o cartão Sensibilidade e sensor sobre o cartão Perfis. Ao expandir o Ajuste avançado de DPI, o cartão Perfis é deslocado, e a área entre os dois fica vazia quando o ajuste está recolhido. O cartão Perfis só mostra o perfil em uso, sem controle associado.
+- **Comportamento desejado (decisão do usuário em 20/12/2026):**
+  - Duas colunas com a grade dos cartões de Configurações e do A50. Esquerda: cartão **Sensibilidade**, com o slider de DPI e o Ajuste avançado de DPI (X e Y). Direita: cartão **Sensor**, com LOD e Taxa de relatórios, uma linha cada.
+  - Expandir o Ajuste avançado aumenta só o cartão da esquerda; nada é deslocado.
+  - Sem cartão Perfis, sem linha de níveis de DPI e sem indicador de somente leitura.
+  - Cabeçalho de estado conforme a REF-048.
+- **Padronização pendente no mesmo ajuste:**
+  - Tema Claro: incluir a linha Firmware do receptor em Identificação, igual ao Escuro.
+  - Conferir os textos ocultos dos ícones de ajuda: só mensagem curta com fato útil.
+  - Confirmar o formato da Revisão USB.
+  - Usar só cores, tamanhos e espaçamentos do Foundations e componentes existentes.
+- **Valores que a interface pode oferecer:** apenas os validados em bancada (matriz de `LOGITECH_DEX.md`), conforme a conexão ativa. O passo do DPI varia por faixa e não foi validado em todas. A unidade do LOD é desconhecida, então os rótulos ficam numéricos.
+- **Estados indisponíveis:** sem resposta do mouse, receptor ausente e falta de permissão no hidraw usam o estado desabilitado dos componentes existentes e o estado de capacidade do Alloy, sem texto explicativo novo.
+- **Fora desta etapa:** o botão e os estados de **Salvar no mouse** (Não gravado, Gravando, Gravado, Falha) ainda não existem em nenhum quadro e exigem aprovação própria. A troca de perfil, a faixa de perfis e os níveis de DPI estão na REF-051.
+- **Critérios de aceite:**
+  - Os dois temas têm a mesma estrutura e o mesmo conteúdo.
+  - Expandir o Ajuste avançado não desloca nenhum outro cartão.
+  - Nenhum valor, cor ou espaçamento fora do Foundations.
+  - Nenhum controle que a matriz não comprove.
+- **Dependências e referências:** REF-048, REF-049, `LOGITECH_DEX.md`, quadros do A50 (Controles) e do VATA PRO.
+- **Justificativa:** O cartão Perfis ocupava espaço sem oferecer controle, e a pilha vertical quebrava o layout quando o DPI expandia.
+- **Evidência:** Decisão do usuário por voz em 20/12/2026.
+
+### REF-051 — Perfis do mouse: faixa de perfis e níveis de DPI editáveis (ideia futura)
+
+- **Data:** 20/12/2026
+- **Status:** Ideia registrada, não aprovada. Nenhum quadro, ensaio ou código a altera hoje.
+- **Área:** Mouse (Logitech G PRO X SUPERLIGHT 2 DEX) / Controles
+- **Categoria:** Prototipação e Design System (nova função; exige ensaio de bancada antes do protótipo)
+- **Comportamento desejado (ideia do usuário em 20/12/2026):**
+  - Faixa fixa de perfis (1 a 5) no topo dos Controles, com o ativo marcado. Selecionar um perfil faz os cartões abaixo mostrarem os valores dele, e o Salvar no mouse grava no perfil selecionado. O perfil abrange DPI, LOD, taxa e, no futuro, botões.
+  - Cinco níveis de DPI por perfil, editáveis e alternáveis por clique na própria interface, sem botão físico.
+- **Pontos de decisão:**
+  - A troca do perfil ativo não foi testada e a seleção de slot consta como excluída no projeto. Seria preciso um ensaio só de leitura para confirmar o comando e a reversibilidade.
+  - Só o perfil 1 está habilitado hoje. Os outros quatro usam valores de fábrica.
+  - A edição dos níveis 2 a 4 não foi provada. O nível 1 persistiu sem ser aplicado.
+  - Alternar o nível por clique seria um ajuste ao vivo em modo host e volta ao nível inicial após cerca de 5 a 7 minutos parado, a menos que seja salvo.
+- **Critérios de aceite:** definir depois do ensaio.
+- **Dependências e referências:** REF-048, REF-050, `LOGITECH_DEX.md` (matriz de persistência), AGENTS.md (autorização de gravação em memória do dispositivo).
+- **Justificativa:** O perfil é o contexto de toda a configuração do mouse. A ideia só vale se a troca for comprovada, então fica registrada e fora do protótipo atual.
 - **Evidência:** Decisão do usuário por voz em 20/12/2026.
