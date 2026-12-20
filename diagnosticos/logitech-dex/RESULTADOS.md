@@ -232,3 +232,21 @@ O indicador passou de 87% em D47 para 61% em D48, estado 01 em ambas as etapas. 
 O responsável confirmou o segundo ciclo físico. Mesmo DEX em nova instância na porta 1-2, cabo isolado, carga indicada de 60% em estado 01. ACL da volta expirada. Nova ACL apenas para a conferência GET. As duas leituras integrais reproduziram D41 byte a byte, SHA-256 `af75893fd1258bc9e3795d3384106ad38f9c6bebabeb50ddc6f6d746d0afcd97`. Diretório, cinco perfis e contexto ativo originais. Diário final confirmado, sem transação modificadora nesta fase. ACL removida e permissões originais conferidas nas três interfaces. Usuário comum novamente sem acesso rw à interface 02.
 
 **Resultado 6B.2** — persistência e restauração validadas para o primeiro X armazenado no setor 2 desabilitado, por cabo, nesta unidade e firmware. Dez leituras integrais em cinco pares, duas transações no total, sem repetição. Não houve teste de ativação, inatividade do perfil modificado, gravação por rádio, alteração de Y, LOD ou taxas, escrita no setor 1 ou interrupção durante gravação. Ensaio encerrado e autorização consumida.
+
+## D50 · 20/12/2026 · DEX-PERFIL-2, mapa e backup de Y
+
+Cabo c0a0 isolado, mesma unidade e firmware de D41, interface 02 com ACL temporária. Duas passagens GET por diretório e cinco perfis concordantes, seis CRCs válidos. Novo backup privado de 1530 bytes, SHA-256 `af75893fd1258bc9e3795d3384106ad38f9c6bebabeb50ddc6f6d746d0afcd97`. O mapa abaixo vale para os cinco perfis. Offsets decimais dentro de cada setor, eixos u16 little-endian, LOD bruto.
+
+| Índice | X · bytes | Y · bytes | LOD · byte | DPI X/Y | LOD |
+| --- | --- | --- | --- | --- | --- |
+| 0 | 4–5 | 6–7 | 8 | 800/800 | 2 |
+| 1 | 9–10 | 11–12 | 13 | 1200/1200 | 2 |
+| 2 | 14–15 | 16–17 | 18 | 1600/1600 | 2 |
+| 3 | 19–20 | 21–22 | 23 | 2400/2400 | 2 |
+| 4 | 24–25 | 26–27 | 28 | 3200/3200 | 2 |
+
+Byte 0 rádio (6 no perfil 1, 3 nos demais), byte 1 cabo (3 em todos), byte 2 inicial e 3 shift (ambos 0). No slot ativo 1 em onboard, 2202.5 atual em big-endian (X 1–2, Y 5–6, LOD 9) deu 800/800 e 2. 8061.2 seletor 00 deu 3, 1000 Hz. D35 no rádio e D49 no cabo após ciclo coincidem com o nível 0. D34 tinha X 805 temporário. Os níveis distintos identificam o par de partida. Igualdade entre eixos, índices e LOD impede demonstrar por leitura isolada a função causal de cada byte. Em particular, byte 1 não foi usado como índice de DPI.
+
+## D51 · 20/12/2026 · Y do nível 0, setor 2 desabilitado
+
+Autorização individual após D50. Simulação e 48 testes Python aprovados. Nova dupla integral igual ao backup antes da ida, bateria 79% em carga. Uma transação pelo cabo, duas leituras imediatas idênticas à imagem proposta, SHA-256 `dab68c18c5d32594701874c929458ff945b61cd18ff1b4485a4e1ab50be23f5f`. Y 800 → 805 DPI. Somente offsets globais 516, 763 e 764 (byte 6 e CRC). Byte 1 preservado em 3, taxa ativa 1000 Hz, perfil 1 ativo 800/800 LOD 2. Sem ativação do perfil 2.

@@ -79,3 +79,15 @@ Antes de cada fase, confirmar a ação física com o responsável, validar a int
 ## Fechamento 6B.2 · 20/12/2026
 
 [D47–D49](RESULTADOS.md#d47--20122026--ida-física-do-setor-2) confirmaram duas transações pelo cabo. O primeiro X armazenado no perfil 2 desabilitado passou de 800 para 805 DPI e voltou a 800. Cada imagem sobreviveu ao respectivo ciclo de energia. A última leitura dupla reproduziu integralmente D41. O controle da memória mostrou-se viável neste caso. O perfil ativo permaneceu intacto. Continuam pendentes o efeito em uso, a retenção após inatividade e a segurança de uma edição do perfil 1. Nenhum novo envio está autorizado.
+
+## DEX-PERFIL-2 · sequência de ensaios independentes
+
+[Mapa e backup D50](RESULTADOS.md#d50--20122026--dex-perfil-2-mapa-e-backup-de-y). Antes de cada campo, `mapa_perfil.py` exige D41, a mesma unidade e duas leituras cabeadas idênticas. Guarda uma referência privada nova por campo. `campo_perfil.py` usa o executor com diário próprio, uma transação de ida, outra de volta e conferência final GET em três instâncias distintas. Cada ensaio depende de autorização individual após o respectivo backup. Sem automatizar o próximo campo.
+
+| Campo no setor 2 | Única alteração além do CRC | Invariantes |
+| --- | --- | --- |
+| Y inicial | byte 6, 800 → 805 DPI em 6–7 | X 800, LOD 2, byte 1 = 3 |
+| LOD inicial | byte 8, 2 → 1 | 800/800, byte 1 = 3 |
+| Taxa do cabo | byte 1, índice 3 → 2 (1000 → 500 Hz) | byte 0 = 3, índices 0/0 e cinco níveis intactos |
+
+Comparar todos os bytes de 0–5 e conferir 8061.2 no cabo após cada transação. Com perfil 2 inativo, o perfil 1 deve continuar em 1000 Hz mesmo ao testar o byte 1 do setor 2. A restauração sempre usa o setor original do novo backup. Divergência interrompe o executor sem retransmissão. Avisar o responsável e avaliar a recuperação pelo backup somente com identidade, canal e encerramento da transação comprovados. Não enviar dados às cegas em quarentena.

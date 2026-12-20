@@ -50,7 +50,7 @@ def referencia(pasta):
 
 
 @contextmanager
-def diario(raiz, fase, instancia, unidade):
+def diario(raiz, fase, instancia, unidade, campo="x"):
     """A existência de uma fase sem conclusão bloqueia inclusive após queda do processo."""
     raiz.mkdir(mode=0o700, exist_ok=True)
     privado(raiz, True)
@@ -79,7 +79,7 @@ def diario(raiz, fase, instancia, unidade):
             os.fsync(arq.fileno())
 
         try:
-            log("inicio", autorizacao="DEX-PERFIL setor 2 ida e restauracao D41", referencia=D41)
+            log("inicio", autorizacao=f"DEX setor 2 {campo} ida e restauracao", campo=campo, referencia=D41)
             yield log
             log("confirmada")
         except BaseException as erro:
@@ -115,10 +115,10 @@ def leitura(q, unidade, esperado, conferir):
     return imagem, unidade, fw, controle
 
 
-def dupla(q, unidade, esperado, conferir, log, etapa):
+def dupla(q, unidade, esperado, conferir, log, etapa, raiz):
     a = leitura(q, unidade, esperado, conferir)
     b = leitura(q, unidade, esperado, conferir)
-    pasta = gravar_local(PASTA / "ensaio-setor2" / "leituras", a, b)
+    pasta = gravar_local(raiz / "leituras", a, b)
     log(etapa, backup=pasta.name, sha256=sha(a[0]))
     print(etapa, "duas leituras integrais iguais", sha(a[0]), flush=True)
 
@@ -167,9 +167,20 @@ def livre(no, aberto=False):
         exigir(uso.returncode == 1 and not uso.stdout and not uso.stderr, "Interface ocupada")
 
 
-def executar(fase, pasta):
+def executar(fase, pasta, campo="x"):
     exigir(os.geteuid() != 0, "Use usuário comum")
-    original, candidato, unidade = referencia(pasta)
+    raiz = PASTA / "ensaio-setor2"
+    if campo == "x":
+        def carregar():
+            return referencia(pasta)
+    else:
+        from mapa_perfil import CAMPOS, referencia_nova
+        exigir(campo in CAMPOS, "Campo inválido")
+        raiz = PASTA / ("perfil2-" + campo) / "diario"
+
+        def carregar():
+            return referencia_nova(pasta, campo)
+    original, candidato, unidade = carregar()
     alvo = localizar_cabo()
     no = Path("/dev") / alvo[0].name
     livre(no)
@@ -182,7 +193,7 @@ def executar(fase, pasta):
             exigir(localizar_cabo() == alvo and os.path.samestat(os.fstat(fd), no.stat()),
                    "Instância ou acesso mudou")
 
-        with diario(PASTA / "ensaio-setor2", fase, instancia, unidade) as log:
+        with diario(raiz, fase, instancia, unidade, campo) as log:
             conferir()
             q = Consulta(fd, 255)
             exigir(sha(q.identidade()) == unidade, "Unidade diferente de D41")
@@ -195,16 +206,16 @@ def executar(fase, pasta):
             log("bateria", percentual=bateria[0], estado=bateria[2])
             print("Bateria", bateria[0], "estado", bateria[2], flush=True)
             antes = candidato if fase == "volta" else original
-            dupla(q, unidade, antes, conferir, log, "antes")
+            dupla(q, unidade, antes, conferir, log, "antes", raiz)
             if fase != "final":
                 depois = candidato if fase == "ida" else original
-                exigir(referencia(pasta) == (original, candidato, unidade), "Backup mudou")
+                exigir(carregar() == (original, candidato, unidade), "Backup mudou")
                 livre(no, aberto=True)
                 contexto(q)
                 exigir(sha(q.get(3)) == unidade, "Identidade mudou")
                 log("transacao", origem=sha(antes), destino=sha(depois))
                 transmitir(fd, q.indices[0x8100], depois, conferir, log)
-                dupla(q, unidade, depois, conferir, log, "depois")
+                dupla(q, unidade, depois, conferir, log, "depois", raiz)
             conferir()
     finally:
         os.close(fd)
