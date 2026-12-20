@@ -370,3 +370,7 @@ Autorização individual após D78, carga 61%. Dupla inicial idêntica a D78. Um
 ## D80 · 20/12/2026 · índice após ciclo e restauração
 
 Ciclo confirmado, nova instância e ACL, carga 60%. Dupla integral igual a D79. Índice 1 persistiu. 2202.5 mostrou novamente X/Y atuais 800/800 e padrões 1200/1200. A partida não adotou o par de 1200 neste ensaio. A causa e o papel de outros estados internos não foram determinados. Restauração única pelo backup D78. Dupla idêntica ao original, 800/800 tanto atuais quanto padrões, LOD 2 e 1000 Hz. Isto limita a inferência de D50 e D61 sobre a partida.
+
+## D81 · 20/12/2026 · índice restaurado e backup para LIGHTSPEED
+
+Segundo ciclo físico confirmado. ACL renovada para GET. Carga indicada no cabo 60%. Dupla integral idêntica a D78, índice 0, X/Y 800/800 atuais e padrões. Novo backup privado em sessão independente por duas passagens concordantes sobre os seis setores, SHA-256 de D66. A recuperação do perfil 1 pelo cabo foi demonstrada em D64–D65 e repetida por campo em D68–D81. Simulação do candidato de rádio idêntica a D60, exceto o destino HID++ 1 nos relatórios de envio. Validação offline com 55 testes Python, incluindo interrupções nas 18 posições do envio pelo rádio.
