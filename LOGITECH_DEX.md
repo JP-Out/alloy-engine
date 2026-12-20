@@ -23,7 +23,7 @@ C = cabo c0a0 revisão 3703, MPM 37.03.0007, BL2 38.03.0007, onboard, slot 1. R 
 | Slot ativo | 1 de 5 | seleção excluída | — | slot 1 após troca e após ciclo isolado | C D03–D04, R D10/D23 | leitura validada | P2 |
 | Perfis | 5 slots, 1 habilitado, 5 níveis por slot | edição geral bloqueada | ensaio específico abaixo | memória formato 7 | C D04, R D10 | leitura validada | P2 |
 | Primeiro X do perfil 2 desabilitado | 800 e 805 DPI testados | 8100.6/7/8, setor inteiro | 800 → 805 → 800, leitura dupla por etapa | 805 e depois 800 restaurado, cada qual após ciclo, sem ativação | C D47–D49 | persistência validada apenas nos bytes do ensaio | P2 |
-| Primeiro Y do perfil 2 desabilitado | 800 e 805 DPI | 8100.6/7/8 | 805 confirmado, byte 1 intacto | ciclo pendente | C D50–D51 | investigação | P2 |
+| Primeiro Y do perfil 2 desabilitado | 800 e 805 DPI | 8100.6/7/8 | 800 → 805 → 800, byte 1 intacto | ambas as imagens após ciclo | C D50–D53 | persistência validada nos bytes | P2 |
 | LOD do perfil 2 desabilitado | byte 8, código 2 | 8100.6/7/8 proposto | pendente | pendente | C D50 | leitura validada | P2 |
 | Taxa cabeada do perfil 2 desabilitado | byte 1, índice 3 (1000 Hz) | 8100.6/7/8 proposto | pendente | pendente | C D50 | leitura validada | P2 |
 | Perfil 1 ativo, nível inicial | índice 0, 800/800, LOD 2 | escrita de setor pendente | pendente | partida original observada, alteração pendente | C D49–D50, R D35 | leitura validada | P0 |

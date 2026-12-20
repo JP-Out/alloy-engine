@@ -250,3 +250,11 @@ Byte 0 rádio (6 no perfil 1, 3 nos demais), byte 1 cabo (3 em todos), byte 2 in
 ## D51 · 20/12/2026 · Y do nível 0, setor 2 desabilitado
 
 Autorização individual após D50. Simulação e 48 testes Python aprovados. Nova dupla integral igual ao backup antes da ida, bateria 79% em carga. Uma transação pelo cabo, duas leituras imediatas idênticas à imagem proposta, SHA-256 `dab68c18c5d32594701874c929458ff945b61cd18ff1b4485a4e1ab50be23f5f`. Y 800 → 805 DPI. Somente offsets globais 516, 763 e 764 (byte 6 e CRC). Byte 1 preservado em 3, taxa ativa 1000 Hz, perfil 1 ativo 800/800 LOD 2. Sem ativação do perfil 2.
+
+## D52 · 20/12/2026 · retenção e volta de Y
+
+Primeiro ciclo físico confirmado, nova instância c0a0 sem receptor, ACL renovada. Carga 60%. Duas leituras completas idênticas a D51 antes da restauração. Y armazenado em 805. Restauração única com os 255 bytes originais de D50, seguida por duas leituras idênticas aos 1530 bytes de D50. Ida e volta com 18 respostas correlacionadas cada, sem repetição. Taxa do perfil 2 inalterada e perfil 1 ativo em 1000 Hz em todas as conferências.
+
+## D53 · 20/12/2026 · Y restaurado e referência independente de LOD
+
+Segundo ciclo confirmado pelo responsável. Nova instância no cabo, ACL anterior expirada e nova ACL para a interface 02. Carga 60%. Duas leituras GET reproduziram D50 integralmente. Retenção e restauração do campo de Y confirmadas no perfil 2 inativo. Em sessão GET separada, backup novo para LOD com duas leituras idênticas, seis CRCs válidos, mesmo SHA-256 de D50. 2202.5 em 800/800, LOD 2, 8061.2 em 3.
