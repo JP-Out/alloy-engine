@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Evitar textos explicativos sobre o funcionamento interno da interface (tooltips e notas do tipo "como isso funciona"): manter apenas mensagens curtas que informem um fato ou um estado úteis ao usuário. Manter tudo padronizado: usar somente as cores, os tamanhos e os espaçamentos já definidos no Design System (quadro Foundations do Figma: https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65), sem inventar valores novos; se faltar um valor, defini-lo primeiro no Figma a partir dos tokens existentes. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 24 referências pendentes — 1 de interface, 12 de lógica e 11 de prototipação.
+**Resumo:** 28 referências pendentes — 1 de interface, 12 de lógica e 15 de prototipação.
 
 ## Ordem de execução
 
@@ -117,6 +117,10 @@ Prototipar com os componentes e tokens do Foundations, nos dois temas, e entrega
 | 2 | REF-042 | Prévia animada, efeito por efeito | REF-041, Onda 2 |
 | 3 | REF-043 | Tecla pressionada acende e esmaece na prévia | Onda 2 |
 | 4 | REF-025 | Novos layouts e formatos de teclado | Onda 3a |
+| 5 | REF-048 | Tela do mouse Logitech DEX: prototipar só o que ele controla | PR #54 integrado, aprovação no Figma |
+| 6 | REF-049 | Não exibir o P/N do periférico na interface | Aplicar a todas as telas de Identificação |
+| 7 | REF-050 | Controles do mouse em dois cards, sem card de Perfis | Aprovação no Figma |
+| 8 | REF-051 | Perfis do mouse: faixa de perfis e níveis de DPI (ideia futura) | Ensaio de troca de perfil e de nível |
 
 ## Interface e consistência visual
 
@@ -997,3 +1001,107 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
   - Funciona nos dois temas e respeita o movimento reduzido.
 - **Justificativa:** Dar retorno visual do uso do teclado na prévia, como um detalhe de refinamento, deixando ao usuário a escolha de manter ou não.
 - **Evidência:** Observação do usuário durante o uso (relato por voz em 13/12/2026), leitura de RGB_EFFECT_PREVIEW.md e do código; sem captura específica.
+
+### REF-048 — Prototipar a tela do mouse Logitech DEX com apenas os controles efetivos, sem expor o modo host
+
+- **Data:** 18/12/2026
+- **Status:** Protótipo em revisão, com aprovação visual pendente. Investigação de bancada concluída no PR #54, ainda aberto; a matriz está em `LOGITECH_DEX.md` da branch `bench/dex-investigacao`.
+- **Área:** Mouse (Logitech G PRO X SUPERLIGHT 2 DEX) / tela de controles e Configurações
+- **Categoria:** Prototipação e Design System (exige aprovação no Figma antes de implementar)
+- **Comportamento atual:** O DEX está suspenso para interface e código de produto. A bancada mostrou que DPI X/Y, LOD e taxa de relatórios só aceitam escrita no modo host, que é temporário: o mouse voltou ao modo onboard após cerca de 342 s sem uso, ao desligar e religar e, conforme o transporte, na troca de conexão. No modo onboard, os três ajustes foram recusados.
+- **Comportamento desejado (decisão do usuário em 18/12/2026):** A tela mostra o que o mouse consegue controlar, sem seletor de modo onboard/host e sem aviso sobre ajuste temporário. O modo host é tratado pelo aplicativo, por baixo da interface. O usuário descartou expor esse mecanismo.
+- **Estado da conexão (REF-035/036).** Nos dois temas, seguir o padrão do ASTRO A50 no `DeviceHeader` de Controles. Mostrar à direita o ícone Lucide da biblioteca e o estado do mouse conforme o transporte da leitura atual.
+  - **Cabo USB** — ícone `usb` e **Mouse conectado** quando o mouse responde pelo cabo.
+  - **Receptor USB** — ícone `radio` e **Mouse conectado** quando o mouse responde pelo receptor.
+  - **Sem sinal** — ícone de desconexão `unlink`. Exibir **Mouse desconectado** se a desconexão estiver confirmada ou **Sem resposta** se apenas o receptor estiver presente e o estado do mouse for incerto. Ocultar a bateria sem leitura atual válida.
+  - Se o cabo e o receptor estiverem conectados ao mesmo tempo, usar o transporte que fornece a leitura confirmada do mouse. A presença do receptor por si só não indica conexão do mouse.
+  - Em Configurações, mostrar **Receptor USB** ou **Cabo USB** em Identificação › Conexão. O cartão Bateria informa a carga, o carregamento e o estado do mouse. Seguir o A50 e evitar repetir esses dados no cabeçalho dessa tela.
+- **Escopo da tela (conforme a matriz de bancada):**
+  - Entram: identidade e firmware; bateria e carregamento; DPI de 100 a 44.000, com X e Y independentes e passo variável por faixa; LOD; taxa de relatórios (125 a 1.000 Hz no cabo, até 8.000 Hz pelo receptor, conforme o transporte).
+  - Perfis onboard: fora do protótipo (decisão de 20/12/2026, REF-050). Faixa de perfis e níveis de DPI editáveis ficam como ideia futura na REF-051.
+  - Fora: RGB e LED, macros, remapeamento, pareamento, firmware e escrita em flash.
+- **Pontos de decisão (a definir com o usuário e no Figma):**
+  - Rótulos do LOD: a bancada leu os códigos 1 e 2 e não confirmou a unidade; o código 0 está pendente.
+  - Como a tela representa a taxa configurada e o movimento medido, já que 8.000 Hz sustentados não foram comprovados.
+  - Estado exibido quando o mouse volta ao modo onboard e o ajuste ainda não foi reaplicado.
+  - P/N da unidade: 810-010257 (etiqueta), registrado só na documentação de bancada; nunca na interface (ver REF-049).
+- **Diretrizes:** Usar apenas cores, tamanhos e espaçamentos do Foundations, reutilizando os componentes existentes (slider, seletor, bateria, identificação). Sem texto explicativo; manter só mensagens curtas que informem um fato útil.
+- **Resultado da investigação de gravação (19/12/2026, PR #58, ainda aberto):** a gravação persistente no perfil onboard do DEX funcionou pelo Linux, sem software do fabricante. Um único ensaio, no perfil 2 (desabilitado), alterou o DPI de X de 800 para 805, manteve o valor após desligar e ligar e restaurou os 800 DPI; depois da restauração e de um segundo desligamento, os 1.530 bytes ficaram idênticos ao backup. As permissões temporárias foram removidas. Ainda não validados: gravação no perfil ativo, LOD, taxa de relatórios, DPI de Y e o comportamento após inatividade. A gravação continua bloqueada para o aplicativo até essas validações e exige autorização por ensaio. Se forem aprovadas, a tela deixa de depender da reaplicação em modo host e passa a ter uma ação explícita de gravar no mouse, nos moldes de "Gravar no headset" (aplicar, reler e gravar), que ainda não existe no protótipo e exige novo quadro e aprovação.
+- **Conflito a resolver antes de implementar (apenas se a gravação no perfil não for liberada):** Manter o ajuste exige reaplicá-lo quando o mouse voltar ao onboard, e o AGENTS.md proíbe reaplicar configurações físicas na conexão, na inicialização e no encerramento. A confiabilidade dessa reaplicação não foi testada. Decidir a regra (por exemplo, reaplicar só a configuração que o usuário definiu na sessão, com releitura) e registrar a exceção antes da implementação.
+- **Critérios de aceite:**
+  - O protótipo foi aprovado no Figma, nos dois temas, antes de qualquer código.
+  - A tela não tem seletor de modo nem aviso de ajuste temporário, e só oferece controles que a matriz comprova.
+  - Nenhum controle de RGB, macro, remapeamento, pareamento ou firmware aparece.
+  - Os valores exibidos distinguem o atual lido de qualquer ajuste anterior.
+  - A decisão entre gravar no perfil onboard e reaplicar no modo host foi tomada com base nas validações pendentes do PR #58, e a regra escolhida foi documentada antes da implementação.
+- **Dependências e referências:** PR #54 (matriz `LOGITECH_DEX.md`), DEVICE_CAPABILITIES.md (seção 1), IMPLEMENTATION_PLAN.md ("Retomada do mouse"), AGENTS.md (regra de reaplicação), REF-038 (mensagens curtas, sem texto explicativo).
+- **Justificativa:** Mostrar ao usuário somente o que o mouse realmente controla, sem expor detalhes de funcionamento do protocolo.
+- **Evidência:** Decisão do usuário por voz em 18/12/2026; matriz de bancada do PR #54.
+
+### REF-049 — Não exibir o P/N (código de peça) do periférico na interface
+
+- **Data:** 20/12/2026
+- **Status:** Pendente (prototipação). Diretriz para todas as telas de Identificação e Propriedades; nenhum quadro ou código a altera hoje.
+- **Área:** Todos os periféricos / Configurações / Identificação
+- **Categoria:** Prototipação e Design System (decisão de conteúdo das telas de propriedades)
+- **Comportamento desejado (decisão do usuário em 20/12/2026):** O P/N (código de peça da etiqueta) não aparece como texto fixo na tela de propriedades nem em outro ponto da interface. Ele pode constar na documentação de bancada para registrar a unidade testada, como o P/N 810-010257 do DEX em LOGITECH_DEX.md.
+- **Diretrizes:** A identificação mostrada ao usuário vem de dado lido do aparelho (modelo, conexão, ID USB, revisão, firmware). Nada de constante por modelo no código ou na interface (global e agnóstico de hardware).
+- **Critérios de aceite:**
+  - Nenhuma tela de Identificação exibe P/N, em nenhum periférico.
+  - O protótipo do DEX (REF-048) não inclui P/N.
+  - Nenhum P/N fixo no código do aplicativo.
+- **Dependências e referências:** REF-048, REF-036 (nome e identificação globais), LOGITECH_DEX.md.
+- **Justificativa:** Um valor fixo por modelo quebra o princípio de sistema global e fica errado nas outras variantes de cor ou região.
+- **Evidência:** Decisão do usuário por voz em 20/12/2026.
+
+### REF-050 — Tela de Controles do mouse em dois cards, sem card de Perfis
+
+- **Data:** 20/12/2026
+- **Status:** Pendente (prototipação). Ajuste do protótipo da REF-048 nos quadros "Logitech DEX · Controles", Escuro e Claro; exige aprovação no Figma antes de implementar.
+- **Área:** Mouse (Logitech G PRO X SUPERLIGHT 2 DEX) / Controles
+- **Categoria:** Prototipação e Design System (estrutura da tela e botão Gravar no mouse, reutilizando componente existente)
+- **Comportamento atual:** O protótipo empilha o cartão Sensibilidade e sensor sobre o cartão Perfis. Ao expandir o Ajuste avançado de DPI, o cartão Perfis é deslocado, e a área entre os dois fica vazia quando o ajuste está recolhido. O cartão Perfis só mostra o perfil em uso, sem controle associado.
+- **Comportamento desejado (decisão do usuário em 20/12/2026):**
+  - Duas colunas com a grade dos cartões de Configurações e do A50. Esquerda: cartão **Sensibilidade**, com o slider de DPI e o Ajuste avançado de DPI (X e Y). Direita: cartão **Sensor**, com LOD e Taxa de relatórios, uma linha cada.
+  - Expandir o Ajuste avançado aumenta só o cartão da esquerda; nada é deslocado.
+  - Sem cartão Perfis, sem linha de níveis de DPI e sem indicador de somente leitura.
+  - Cabeçalho de estado conforme a REF-048.
+- **Padronização pendente no mesmo ajuste:**
+  - Tema Claro: incluir a linha Firmware do receptor em Identificação, igual ao Escuro.
+  - Conferir os textos ocultos dos ícones de ajuda: só mensagem curta com fato útil.
+  - Confirmar o formato da Revisão USB.
+  - Usar só cores, tamanhos e espaçamentos do Foundations e componentes existentes.
+- **Valores que a interface pode oferecer:** apenas os validados em bancada (matriz de `LOGITECH_DEX.md`), conforme a conexão ativa. O passo do DPI varia por faixa e não foi validado em todas. A unidade do LOD é desconhecida, então os rótulos ficam numéricos.
+- **Estados indisponíveis:** sem resposta do mouse, receptor ausente e falta de permissão no hidraw usam o estado desabilitado dos componentes existentes e o estado de capacidade do Alloy, sem texto explicativo novo.
+- **Gravar no mouse (decisão do usuário em 20/12/2026):** o ajuste de DPI, LOD e taxa vale ao vivo na hora, e o botão **Gravar no mouse** grava no perfil ativo da memória do mouse. A gravação não é automática. Reutilizar o botão "Gravar no headset" e os estados dele (Não gravado, Gravando, Gravado, Falha), com o mesmo componente e a mesma posição relativa. Sem texto explicativo e sem aviso de ajuste temporário.
+  - Alternativa registrada e não adotada: gravar sozinho após alguns segundos sem mexer no slider. Evitaria o botão, mas exigiria definir o intervalo e um ensaio do comportamento. Cada gravação reescreve o setor do perfil na memória flash, que tem número limitado de ciclos, então regravar a cada movimento do slider está fora de cogitação.
+  - Pendente de definição na implementação: o que o estado Não gravado indica quando o mouse volta ao modo onboard sem o ajuste ter sido salvo, e o comportamento quando a gravação falha (restaurar o valor anterior conforme o backup do setor).
+- **Fora desta etapa:** a troca de perfil, a faixa de perfis e os níveis de DPI estão na REF-051.
+- **Critérios de aceite:**
+  - Os dois temas têm a mesma estrutura e o mesmo conteúdo.
+  - Expandir o Ajuste avançado não desloca nenhum outro cartão.
+  - Nenhum valor, cor ou espaçamento fora do Foundations.
+  - Nenhum controle que a matriz não comprove.
+  - O botão Gravar no mouse reutiliza o componente e os estados do headset, sem componente novo.
+- **Dependências e referências:** REF-048, REF-049, `LOGITECH_DEX.md`, quadros do A50 (Controles) e do VATA PRO.
+- **Justificativa:** O cartão Perfis ocupava espaço sem oferecer controle, e a pilha vertical quebrava o layout quando o DPI expandia.
+- **Evidência:** Decisão do usuário por voz em 20/12/2026.
+
+### REF-051 — Perfis do mouse: faixa de perfis e níveis de DPI editáveis (ideia futura)
+
+- **Data:** 20/12/2026
+- **Status:** Ideia registrada, não aprovada. Nenhum quadro, ensaio ou código a altera hoje.
+- **Área:** Mouse (Logitech G PRO X SUPERLIGHT 2 DEX) / Controles
+- **Categoria:** Prototipação e Design System (nova função; exige ensaio de bancada antes do protótipo)
+- **Comportamento desejado (ideia do usuário em 20/12/2026):**
+  - Faixa fixa de perfis (1 a 5) no topo dos Controles, com o ativo marcado. Selecionar um perfil faz os cartões abaixo mostrarem os valores dele, e o Gravar no mouse grava no perfil selecionado. O perfil abrange DPI, LOD, taxa e, no futuro, botões.
+  - Cinco níveis de DPI por perfil, editáveis e alternáveis por clique na própria interface, sem botão físico.
+- **Pontos de decisão:**
+  - A troca do perfil ativo não foi testada e a seleção de slot consta como excluída no projeto. Seria preciso um ensaio só de leitura para confirmar o comando e a reversibilidade.
+  - Só o perfil 1 está habilitado hoje. Os outros quatro usam valores de fábrica.
+  - A edição dos níveis 2 a 4 não foi provada. O nível 1 persistiu sem ser aplicado.
+  - Alternar o nível por clique seria um ajuste ao vivo em modo host e volta ao nível inicial após cerca de 5 a 7 minutos parado, a menos que seja salvo.
+- **Critérios de aceite:** definir depois do ensaio.
+- **Dependências e referências:** REF-048, REF-050, `LOGITECH_DEX.md` (matriz de persistência), AGENTS.md (autorização de gravação em memória do dispositivo).
+- **Justificativa:** O perfil é o contexto de toda a configuração do mouse. A ideia só vale se a troca for comprovada, então fica registrada e fora do protótipo atual.
+- **Evidência:** Decisão do usuário por voz em 20/12/2026.
