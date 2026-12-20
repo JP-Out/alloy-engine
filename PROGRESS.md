@@ -156,3 +156,7 @@ Comandos e resultados de validação em [README.md](README.md) e [TESTING.md](TE
 ## DEX-PERFIL-3 · 20/12/2026
 
 [D66–D86](diagnosticos/logitech-dex/RESULTADOS.md#d66--20122026--dex-perfil-3-níveis-e-referência-de-y) concluídos. Y, LOD e taxa ativos pelo cabo. X gravado, retido e aplicado via LIGHTSPEED. Nível 1 persistiu. Índice 1 mudou o padrão sem alterar o DPI atual na partida. Restauração e ACLs conferidas. [Matriz por transporte](LOGITECH_DEX.md). Produto suspenso.
+
+## DEX · lotes LIGHTSPEED · 20/12/2026
+
+[D87–D94](diagnosticos/logitech-dex/RESULTADOS.md#d87--20122026--lote-a-referências) confirmaram gravação, retenção e aplicação de Y, LOD e taxas pelo receptor em dois ciclos. Restaurações imediatas pelo cabo idênticas ao backup. ACLs encerradas. Pendente conferência final após ciclo natural. [Matriz](LOGITECH_DEX.md). Produto suspenso.

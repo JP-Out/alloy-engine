@@ -416,3 +416,25 @@ O índice do cabo só mudou na terceira etapa. Aplicação de 500 Hz requer conf
 ## D89 · 20/12/2026 · retenção conjunta do lote A
 
 O responsável confirmou desligamento por 10 s pelo interruptor, cabo sem alimentação e receptor mantido. Vínculo e identidade revalidados. Dupla integral igual à última linha de D88. Y 805 atual e padrão, LOD 1, rádio 8000 Hz e índice cabeado 2 preservados. A retenção dos três campos foi observada em conjunto. A janela não isola a retenção das imagens intermediárias.
+
+## D90 · 20/12/2026 · aplicação dos 500 Hz no cabo e volta do lote A
+
+Com o mouse ligado, retirada do receptor e retorno ao c0a0. ACL da instância anterior expirada e acesso renovado somente na interface 02. Duas leituras iguais à última imagem de D88, 2202.5 em X 800, Y 805 e LOD 1, 8061.2 seletor 00 em 2 (500 Hz). A configuração do cabo gravada pelo receptor foi aplicada quando esse transporte ficou ativo. Uma restauração do setor 1 pelo backup D87 com 18 respostas. Dupla imediata reproduziu D87 integralmente com 800/800, LOD 2 e 1000 Hz.
+
+## D91 · 20/12/2026 · referência independente do lote B
+
+Nova sessão GET no cabo antes de trocar para o rádio. Duas leituras integrais idênticas à referência D87, seis CRCs válidos e 1530 bytes originais. Índice do rádio 6 e cabo 3. Não houve ciclo isolado da restauração de A.
+
+## D92 · 20/12/2026 · taxa sem fio pelo LIGHTSPEED, lote B
+
+Receptor c54d isolado, vínculo 1 WPID 40b8, unidade e firmware conferidos. Dupla inicial e nova dupla antes da escrita reproduziram D91, 8061.2 seletor 01 em 6 (8000 Hz) e bateria estável em 100%. Uma transação de 18 respostas, sem repetição. A dupla posterior coincidiu com a imagem prevista, SHA-256 `bda71bed5756239767a759ced0b2a085e1d1b523d25c71f968af844240761648`. Apenas offsets 255, 508 e 509 mudaram. O byte 0 do perfil 1 e o índice ativo em 8061.2 passaram de 6 para 5 (4000 Hz). O byte 1 do cabo permaneceu em 3. X/Y 800 e LOD 2 preservados.
+
+## D93 · 20/12/2026 · retenção da taxa sem fio
+
+O responsável confirmou o segundo ciclo dos lotes, pelo interruptor por 10 s e sem alimentação pelo cabo, mantendo o receptor. Após religar, dupla integral pelo enlace 1 igual a D92. 8061.2 seletor 01 em 5 (4000 Hz), X/Y 800 e LOD 2. O byte 0 do perfil ativo controla a taxa configurada do rádio no passo ensaiado. Sem medição de quadros por segundo em movimento.
+
+## D94 · 20/12/2026 · restauração do lote B
+
+Receptor retirado, DEX ligado pelo cabo c0a0 isolado, acesso específico na interface 02. Duas leituras integrais antes da volta reproduziram D92. No cabo, a taxa ativa continuava em 1000 Hz. Uma restauração pelo backup de D91, 18 respostas correlacionadas. Dupla imediata após a volta idêntica aos 1530 bytes originais, SHA-256 `af75893fd1258bc9e3795d3384106ad38f9c6bebabeb50ddc6f6d746d0afcd97`. X/Y atuais e padrões 800, LOD 2, byte 0 em 6 (8000 Hz de rádio armazenados), byte 1 em 3 (1000 Hz no cabo). ACL temporária removida e permissões das três interfaces conferidas.
+
+O diário e as imagens privadas das duas sequências foram auditados. Foram quatro transações de ida pelo rádio e duas de restauração pelo cabo, 108 respostas correlacionadas e nenhum reenvio. Os dois ciclos físicos confirmaram a retenção dos ajustes de teste. As restaurações tiveram conferência imediata. A confirmação do estado final após um próximo ciclo natural e a leitura de 8000 Hz novamente ativos pelo receptor ficam pendentes. As autorizações de escrita foram consumidas.

@@ -127,3 +127,9 @@ Para o mapa e as ressalvas sobre índices, ver [D50](RESULTADOS.md#d50--20122026
 Em D66–D81, comparações isoladas no setor 1 mostraram correspondência do byte 6 com Y, 8 com LOD e 1 com o índice da taxa cabeada. O byte 2 alterou o padrão de 2202.5 sem alterar o DPI corrente mesmo após um ciclo. O nível 1 começa em 9 e aceitou X 1210 sem trocar o nível em uso. A leitura dos níveis seguintes não prova a aplicação desses níveis.
 
 D82–D84 usaram o c54d, enlace 1 confirmado. O [executor de rádio](setor_radio.py) utiliza relatório longo 11, destino 01, índice de 8100 redescoberto e conferido em 0d, software ID b. A abertura 6 envia setor 1, offset 0 e comprimento 255 em u16 big-endian. Seguem 16 relatórios da função 7, último com 15 bytes úteis e um zero de preenchimento, e a função 8. Mesma imagem X 805 de D60, CRC incluído. Resposta, dupla leitura integral, 2202.5 e ciclo confirmados separadamente. Restauração pelo cabo com destino ff em D85. [Critérios de parada e recuperação](PERFIL.md#critérios-para-lightspeed-definidos-antes-do-envio).
+
+### Gravação em lotes via receptor
+
+D87–D93 ampliam a evidência de escrita via 8100 no enlace 1. No formato 7 deste DEX, byte 0 é o índice do rádio e byte 1 é o índice do cabo. As alterações pelo receptor foram independentes. No lote A, 8061.2 com seletor 01 manteve 8000 Hz após gravar índice 2 no byte 1. Ao conectar o cabo, o seletor 00 mostrou 500 Hz. No B, mudar só o byte 0 de 6 para 5 e corrigir o CRC resultou em 4000 Hz no rádio, imediatamente e após ciclo, com o byte 1 em 3. Não se testou alterar o byte 0 por cabo. Não deduzir que o transporte-alvo precisa estar ativo para toda gravação.
+
+O [roteiro de lotes](PERFIL.md#dex--dois-lotes-pelo-lightspeed) compara o perfil inteiro e o estado do transporte ativo. A conferência da taxa pelo protocolo é independente de medir a cadência física sob movimento.

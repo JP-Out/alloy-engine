@@ -33,6 +33,9 @@ C = cabo c0a0 revisão 3703, MPM 37.03.0007, BL2 38.03.0007, onboard, slot 1. R 
 | Nível 1, X no perfil ativo | 1200 e 1210 DPI | 8100.6/7/8 cabo | 1200 → 1210 → 1200 | persistiu sem selecionar o nível | C D75–D78 | persistência validada nos bytes | P1 |
 | Índice de DPI padrão | 0 e 1 testados | 8100.6/7/8 cabo | índice 0 → 1 → 0, padrões 800 → 1200 → 800 | padrão persistiu, atuais em 800 após ciclo | C D78–D81 | persistência validada para o padrão | P1 |
 | X do perfil 1 pelo receptor | 800 e 805 DPI | 8100.6/7/8, destino 01 | X atual e padrão 805, imagem integral confirmada | aplicado após ciclo do interruptor | R D82–D84 | persistência validada | P0 |
+| Y e LOD ativos via receptor | 805 DPI e código 1 | 8100.6/7/8, destino 01 | 2202.5 após cada escrita | aplicados após ciclo conjunto e no cabo | R D87–D89, C D90 | persistência validada | P0 |
+| Taxa do cabo gravada pelo receptor | 1000 → 500 Hz | 8100.6/7/8, destino 01 | índice 2 persistiu, 8061.2 confirmou 500 Hz no cabo | aplicada ao trocar para cabo | R D88–D89, C D90 | persistência validada | P0 |
+| Taxa sem fio do perfil 1 pelo receptor | 8000 e 4000 Hz | 8100.6/7/8, destino 01 | byte 0 e 8061.2 seletor 01 de 6 para 5 | 4000 Hz ao ligar, byte 1 intacto | R D91–D93 | persistência validada | P0 |
 | Botões | 5 registros primários e 5 alternativos por perfil, cliques pendentes | remapeamento excluído | — | slot | C D04, R D10 | leitura validada | P2 |
 | LED físico e RGB | nenhum controle público identificado | desconhecido | — | desconhecida | C D03, R D10 | investigação | P2 |
 
@@ -80,16 +83,16 @@ Cada coluna identifica o transporte usado para gravar o setor 1 ativo. “Aplica
 | Capacidade | Cabo | LIGHTSPEED |
 | --- | --- | --- |
 | X do nível 0, 800 → 805 DPI | Grava, persiste e aplica | Grava, persiste e aplica |
-| Y do nível 0, 800 → 805 DPI | Grava, persiste e aplica | Não testado |
-| LOD do nível 0, 2 → 1 | Grava, persiste e aplica | Não testado |
-| Taxa cabeada, 1000 → 500 Hz | Grava, persiste e aplica | Não testado |
-| Taxa do rádio | Não testado | Não testado |
+| Y do nível 0, 800 → 805 DPI | Grava, persiste e aplica | Grava, persiste e aplica |
+| LOD do nível 0, 2 → 1 | Grava, persiste e aplica | Grava, persiste e aplica |
+| Taxa cabeada, 1000 → 500 Hz | Grava, persiste e aplica | Grava, persiste e aplica no cabo |
+| Taxa do rádio, 8000 → 4000 Hz | Não testado | Grava, persiste e aplica |
 | X do nível 1, 1200 → 1210 DPI | Grava e persiste. Aplicação não testada com o nível selecionado | Não testado |
 | Índice padrão 0 → 1 | Grava e persiste, sem aplicar 1200 como DPI atual | Não testado |
 | Níveis 2–4 | Apenas leitura | Apenas leitura |
 | Firmware, macros, remapeamento, pareamento e reset de memória | Proibido | Proibido |
 
-O setor 2 desabilitado reteve X, Y, LOD e taxa cabeada em ensaios separados pelo cabo. A alteração de X em host é temporária e deixou de valer em D63. Uma leitura bem-sucedida via LIGHTSPEED não demonstra escrita por esse transporte. A evidência específica de escrita pelo rádio é D83–D84.
+O setor 2 desabilitado reteve X, Y, LOD e taxa cabeada em ensaios separados pelo cabo. A alteração de X em host é temporária e deixou de valer em D63. Uma leitura bem-sucedida via LIGHTSPEED não demonstra escrita por esse transporte. D83–D84 demonstraram escrita de X pelo rádio. D87–D90 demonstraram Y, LOD e taxa cabeada, com retenção em um ciclo conjunto. D91–D93 confirmaram a taxa sem fio em ciclo separado. D94 confirmou o retorno dos 1530 bytes originais pelo cabo, com 8000 Hz armazenados. A leitura após novo ciclo natural continua pendente. Cada resultado vale para o perfil e o passo testados.
 
 ## Recorte para o Figma
 
