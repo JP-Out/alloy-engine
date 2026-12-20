@@ -4,7 +4,7 @@
 
 ## Matriz de bancada · 18/12/2026
 
-C = cabo c0a0 revisão 3703, MPM 37.03.0007, BL2 38.03.0007, onboard, slot 1. R = receptor c54d revisão 1404. R com firmware 07.02.B0011, slot de enlace 1. Mesmo DEX em ambos. P/N pendente. Nada liberado para produto. Escrita reversível indica retorno positivo, dupla leitura e restauração confirmada. O deslocamento físico e a altura de corte não foram medidos. A persistência foi ensaiada com o modo e o eixo X. Um erro seguido do valor original mantém o gate em leitura.
+C = cabo c0a0 revisão 3703, MPM 37.03.0007, BL2 38.03.0007, onboard, slot 1. R = receptor c54d revisão 1404. R com firmware 07.02.B0011, slot de enlace 1. Mesmo DEX em ambos. P/N pendente. Nada liberado para produto. Escrita reversível indica retorno positivo, dupla leitura e restauração confirmada. O deslocamento físico e a altura de corte não foram medidos. Um erro seguido do valor original mantém o gate em leitura. As linhas “em host” descrevem o ajuste temporário de sessão por 2202.6 e 8061.3, que nunca persiste. A persistência no mouse vem só da gravação do perfil por 8100.6/7/8, nas linhas de perfil abaixo (D47–D95).
 
 | Capacidade | Leitura e domínio | Comando de escrita identificado | Escrita confirmada por leitura | Persistência | Transporte e evidência | Gate | Prioridade |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -17,9 +17,9 @@ C = cabo c0a0 revisão 3703, MPM 37.03.0007, BL2 38.03.0007, onboard, slot 1. R 
 | Movimento no kernel | C 1000 Hz, mediana 1000 µs e média 993 quadros/s. R 8000 Hz, mediana 125 µs e média 4707 quadros/s | — | — | sessão | R D22, C D31 | leitura validada | P0 |
 | Taxa onboard por rádio | 125/250/500/1000/2000/4000/8000 Hz, atual 8000 | 8061.3 | não, erro 02 | slot 1 indica 8000 Hz | R D10/D14 | leitura validada | P0 |
 | Modo temporário | 01 onboard e 02 host | 8100.1 | sim, ida e volta | sessão, volta ao onboard em D33/D35/D37 | R D15/D20, C D25/D30 | escrita reversível validada | P0 |
-| X e Y em host | mesmos domínios, eixo independente no passo testado | 2202.6 | sim, 800 → 805 → 800 DPI em cada eixo | sessão, X voltou a 800 em D33/D35/D37 e a 805 em D63, Y pendente | R D16–D17/D63, C D26–D27 | escrita reversível validada | P0 |
-| LOD em host | códigos 1 e 2, 0 pendente | 2202.6 | sim, 2 → 1 → 2 | sessão, persistência pendente | R D18, C D28 | escrita reversível validada | P1 |
-| Taxa em host | opções por transporte | 8061.3 | C 1000 → 500 → 1000 Hz, R 8000 → 4000 → 8000 Hz | sessão, persistência pendente | R D19, C D29 | escrita reversível validada | P0 |
+| X e Y em host (temporário) | mesmos domínios, eixo independente no passo testado | 2202.6 | sim, 800 → 805 → 800 DPI em cada eixo | não persiste: ao voltar ao onboard, X retomou o valor gravado em D33/D35/D37/D63. Retorno de Y não observado. Gravado: ver X/Y ativos | R D16–D17/D63, C D26–D27 | escrita reversível validada | P0 |
+| LOD em host (temporário) | códigos 1 e 2, 0 pendente | 2202.6 | sim, 2 → 1 → 2 | não persiste, ajuste de sessão. Gravado: ver LOD ativo (C D69–D72, R D87–D89) | R D18, C D28 | escrita reversível validada | P1 |
+| Taxa em host (temporário) | opções por transporte | 8061.3 | C 1000 → 500 → 1000 Hz, R 8000 → 4000 → 8000 Hz | não persiste, ajuste de sessão. Gravado: ver taxa ativa (C D72–D75, R D88–D93) | R D19, C D29 | escrita reversível validada | P0 |
 | Slot ativo | 1 de 5 | seleção excluída | — | slot 1 após troca e após ciclo isolado | C D03–D04, R D10/D23 | leitura validada | P2 |
 | Perfis | 5 slots, 1 habilitado, 5 níveis por slot | edição geral bloqueada | ensaio específico abaixo | memória formato 7 | C D04, R D10 | leitura validada | P2 |
 | Primeiro X do perfil 2 desabilitado | 800 e 805 DPI testados | 8100.6/7/8, setor inteiro | 800 → 805 → 800, leitura dupla por etapa | 805 e depois 800 restaurado, cada qual após ciclo, sem ativação | C D47–D49 | persistência validada apenas nos bytes do ensaio | P2 |
@@ -96,10 +96,11 @@ O setor 2 desabilitado reteve X, Y, LOD e taxa cabeada em ensaios separados pelo
 
 ## Recorte para o Figma
 
-A aprovação do escopo de interface continua pendente. A evidência para essa decisão é a seguinte.
+A evidência sustenta prototipar “Salvar no mouse” no perfil 1 ativo, pelo cabo e pelo LIGHTSPEED. A implementação no app (rota, adapter e comandos de produto) continua dependendo de aprovação de escopo.
 
 | Prototipar agora | Depende de validação | Fora |
 | --- | --- | --- |
-| Nenhuma tela autorizada. Dados disponíveis para planejar identidade, transporte, bateria, carga, firmware e estado sem acesso | Distinguir receptor conectado, mouse respondendo e última leitura. Confirmar sono e despertar | Tratar presença do receptor como presença do DEX |
-| Há dados para representar valores atuais e perfil em leitura | Aprovar mudança explícita de modo. Em host, X e Y independentes com passo variável, LOD e taxa por transporte. Confirmar efeito físico e persistência antes de prometer esses resultados | Edição direta em onboard, troca implícita de modo ou fallback para flash |
-| Há dados para distinguir taxa configurada de movimento medido | Validar demais taxas, código 0 e rótulos de LOD | Promessa de 8 kHz sustentados, controle de LED sem evidência, firmware, macros, remapeamento e pareamento |
+| Identidade, transporte (cabo ou receptor), bateria, carga, firmware e estado sem acesso | Distinguir receptor conectado, mouse respondendo e última leitura. Confirmar sono e despertar | Tratar presença do receptor como presença do DEX |
+| “Salvar no mouse” para DPI X e Y independentes, LOD e taxa por transporte (cabo e rádio), pelos dois transportes. O valor salvo é aplicado na hora e mantido ao religar (D60–D95) | Valores além do passo ensaiado em cada campo (805 DPI, LOD 1, 500 Hz e 4000 Hz). Taxa do rádio gravada pelo cabo. Recuperação de falha durante a gravação. Ajuste temporário em host como prévia, com mudança explícita de modo | Edição direta em onboard por 2202.6, troca implícita de modo, fallback para flash e edição de perfis 2–5 |
+| Separar DPI atual de DPI padrão e taxa configurada de movimento medido | Escolher o DPI padrão como DPI de partida (D78–D81 persistiu sem aplicar). Ativar o nível 1 editado. Níveis 2–4 seguem só em leitura | Prometer que mudar o padrão muda o DPI ao ligar |
+| — | Validar demais taxas, código 0 e rótulos de LOD. Medir deslocamento físico e altura de corte | Promessa de 8 kHz sustentados, controle de LED sem evidência, firmware, macros, remapeamento e pareamento |

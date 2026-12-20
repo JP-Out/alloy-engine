@@ -90,7 +90,8 @@ class Ensaio(unittest.TestCase):
             e.leitura(q, e.sha(b"id"), self.base, Mock())
         self.assertEqual(setor.call_count, 2)
 
-    def test_d41_simulado_ida_ciclo_volta_ciclo(self):
+    @patch("ensaio_perfil.os.geteuid", return_value=1000)
+    def test_d41_simulado_ida_ciclo_volta_ciclo(self, _euid):
         from contextlib import ExitStack
         import json
         q = Mock()

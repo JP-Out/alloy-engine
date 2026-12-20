@@ -32,7 +32,15 @@ class Lotes(unittest.TestCase):
         b = self.preparar("lote-b")
         self.assertEqual(l.valores(l.esperado(b[-1][1], True)), (800, 800, 800, 800, 2, 5))
 
-    def test_desvio_interrompe(self):
+    def test_root_recusado_antes_de_enviar(self):
+        with patch.object(l.os, "geteuid", return_value=0), \
+                patch.object(l.e, "transmitir") as enviar:
+            with self.assertRaisesRegex(RuntimeError, "usuário comum"):
+                l.executar(None, "lote-a", "ida")
+        enviar.assert_not_called()
+
+    @patch("lote_radio.os.geteuid", return_value=1000)
+    def test_desvio_interrompe(self, _euid):
         for falha in range(4):
             with tempfile.TemporaryDirectory() as tmp, ExitStack() as pilha:
                 q = Mock()
