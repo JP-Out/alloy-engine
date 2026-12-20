@@ -27,7 +27,7 @@ def conferir_backup(pasta, esperado):
     return imagem
 
 
-def simular(imagem):
+def preparar(imagem):
     validar(imagem)
     original = imagem[INICIO:FIM]
     exigir(all(imagem[i:i+TAMANHO] == original for i in range(FIM, len(imagem), TAMANHO)),
@@ -40,7 +40,13 @@ def simular(imagem):
     validar(candidato)
     delta = [i for i, (a, b) in enumerate(zip(imagem, candidato)) if a != b]
     exigir(delta == [INICIO+4, FIM-2, FIM-1], "Delta inesperado")
-    candidato[INICIO:FIM] = original
+    return bytes(candidato), delta
+
+
+def simular(imagem):
+    alterada, delta = preparar(imagem)
+    candidato = bytearray(alterada)
+    candidato[INICIO:FIM] = imagem[INICIO:FIM]
     exigir(candidato == imagem, "Restauração simulada divergente")
     return delta
 

@@ -1,6 +1,6 @@
 # DEX-PERFIL · persistência nativa
 
-Escopo de bancada do DEX 40b8c0a00000, aplicação MPM 37.03.0007, BL2 38.03.0007. [Ensaios anteriores](RESULTADOS.md) e [protocolo](PROTOCOL.md). Produto e escrita de memória bloqueados. A autorização de host temporário do PR #54 não cobre esta etapa.
+Escopo de bancada do DEX 40b8c0a00000, aplicação MPM 37.03.0007, BL2 38.03.0007. [Ensaios anteriores](RESULTADOS.md) e [protocolo](PROTOCOL.md). Produto bloqueado. A única exceção de escrita de memória é o ensaio individual autorizado ao final deste documento. A autorização de host temporário do PR #54 não cobre esta etapa.
 
 ## Gate 6A · investigação sem escrita
 
@@ -43,7 +43,7 @@ Offsets decimais a partir de zero. A preservação proposta é cópia exata da i
 
 O arquivo privado `setores.bin` concatena os setores 0 a 5 na ordem numérica, sem cabeçalho. O setor n ocupa [255n, 255n + 255), em bytes. O manifesto local contém hashes individualizados, identidade resumida e contexto. Os dois arquivos são criados sem sobrescrever, com modo 0600 em pasta 0700, sincronizados e relidos. Registrar os hashes independentemente do manifesto. O backup cobre todo o diretório e todos os perfis de usuário referenciados. Não constitui imagem dos 16 setores anunciados, da ROM, de áreas internas ou de macros. Não existe recuperação demonstrada para essas áreas.
 
-## Gate 6B.2 · proposta única, bloqueada até consentimento
+## Gate 6B.2 · escopo do ensaio único
 
 **Pergunta do ensaio.** O firmware desta unidade aceita substituir e restaurar os 255 bytes de um perfil desabilitado, mantendo o diretório e os demais perfis byte a byte e retendo a imagem após perda de alimentação externa e ciclo do interruptor?
 
@@ -69,3 +69,9 @@ A simulação [simular_perfil.py](simular_perfil.py) recebe a pasta privada e o 
 ### Critério de decisão
 
 Mesmo um ensaio positivo provaria somente retenção e restauração do campo X no setor inativo desta unidade. Não promover a escrita do slot 1, edição de taxas ou LOD, aplicação durante uso, resistência a inatividade, segurança contra falta de energia ou gravação no produto. Qualquer outro campo, ativação ou novo ensaio exige decisão própria.
+
+## Gate 6B.2 · preparação da execução autorizada
+
+O responsável aceitou o risco residual e autorizou o ensaio proposto, incluindo uma ida e uma restauração exata do setor 2. A autorização se restringe à unidade de D41 e não é reutilizável. O [executor de bancada](ensaio_perfil.py) tem três fases manuais, em instâncias USB distintas. Na ida, valida D41 e guarda uma referência cabeada antes de transmitir o candidato. Na volta, exige o candidato completo em duas leituras após o primeiro ciclo e só então permite a restauração. A fase final só consulta o aparelho. A presença de um diário incompleto bloqueia prosseguimento e repetição.
+
+Antes de cada fase, confirmar a ação física com o responsável, validar a interface isolada e a ACL específica, garantir alimentação estável, manter o equipamento em repouso e inibir a suspensão do computador. Os registros e backups adicionais ficam no diretório privado de perfis do usuário. A correlação de cada resposta usa tamanho, relatório longo, destino, índice e função com software ID. Um ACK não substitui as leituras integrais. Prazo de cinco segundos por relatório modificador. Não limpar registros de quarentena para liberar um novo envio.

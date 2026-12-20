@@ -187,3 +187,7 @@ Duas leituras completas idênticas. Cada passagem cobriu o diretório e cinco se
 ## D42 · simulação offline da proposta 6B.2
 
 19/12/2026. Reabertura privada de D41, confirmação do SHA-256 integral, hashes por setor, seis CRCs e igualdade byte a byte dos perfis 2–5. Na cópia em RAM, alterar X inicial do perfil 2 de 800 para 805 modificou apenas os offsets 514, 763 e 764 do arquivo, um byte de dados e dois de CRC. Reposição integral do setor 2 reproduziu exatamente os 1530 bytes. Nenhum pacote enviado. **Gravação física, retenção e restauração no mouse pendentes de autorização e ensaio.**
+
+## D43 · 19/12/2026 · preparação offline da fase física
+
+Ensaio de ida e restauração autorizado pelo responsável. D41 passou pela verificação offline. Os 46 testes simulados da bancada passaram, incluindo ciclo completo com armazenamento fictício, validação dos 18 relatórios de cada direção, bloqueio de repetição e falhas em cada posição (timeout, erro HID++, resposta curta e correlação inválida). A preparação física encontrou c0a0 e c54d simultaneamente. Aguardando isolamento do cabo. Nesta preparação não houve abertura HID, alteração de ACL ou gravação física.
