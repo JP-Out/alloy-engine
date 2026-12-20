@@ -382,3 +382,17 @@ Após troca confirmada, receptor c54d isolado, ACL temporária somente na interf
 ## D83 · 20/12/2026 · primeira ida de setor pelo LIGHTSPEED
 
 Autorização específica de uma ida pelo receptor e uma restauração pelo cabo. Nova dupla integral pelo enlace 1 idêntica a D81. Bateria 100% em duas consultas. O receptor c54d foi o único transporte USB. Uma transação 8100.6/7/8, destino 01, setor 1 e 18 respostas correlacionadas sem repetição. Dupla imediata igual ao candidato D60, SHA-256 `4e9861299c917a9bf153f65b2e1254b12c904fe8d2e7bf884386cbed8459b41a`. Apenas offsets 259, 508 e 509, X 800 → 805 e CRC. 2202.5 passou a X atual e padrão 805, Y 800 e LOD 2. 8061.2 seletor 01 permaneceu em 6 (8000 Hz), byte 1 do setor em 3.
+
+## D84 · 20/12/2026 · retenção da escrita pelo rádio
+
+Receptor ainda conectado, cabo sem alimentação. O responsável confirmou um ciclo de 10 s do interruptor. A ACL da ida foi removida e conferida durante a pausa. Após nova autorização de ACL, consulta exclusivamente GET. Vínculo 1, unidade e firmware confirmados. Dupla integral após o ciclo idêntica a D83. X atual e padrão 805 em 2202.5, Y 800, LOD 2 e 8000 Hz. O perfil 1 foi gravado, reteve e aplicou o X pelo LIGHTSPEED. Sem envio de restauração pelo receptor.
+
+## D85 · 20/12/2026 · restauração pelo cabo após gravação via LIGHTSPEED
+
+Receptor removido. Nova instância c0a0 na mesma porta, sem ACL remanescente. Nova autorização de acesso à interface 02. Carga indicada 100%. Duas leituras pelo cabo confirmaram os mesmos 1530 bytes de D83, X atual e padrão 805, Y 800, LOD 2 e taxa do cabo 1000 Hz. Uma transação de restauração com os 255 bytes originais do setor 1 de D81. Duas leituras imediatas reproduziram D81 com 800/800 atuais e padrões, LOD 2 e 1000 Hz. Não houve restauração via LIGHTSPEED.
+
+## D86 · 20/12/2026 · restauração final após ciclo
+
+O responsável confirmou desligamento com interrupção de alimentação pela ponta do computador, preservando a conexão USB-C no mouse. Nova instância do cabo, sem receptor, ACL renovada para GET. Bateria indicada 60%. Duas leituras completas iguais a D81, SHA-256 `af75893fd1258bc9e3795d3384106ad38f9c6bebabeb50ddc6f6d746d0afcd97`. Diretório, cinco perfis, campos desconhecidos e seis CRCs íntegros. Perfil 1 ativo em onboard, 800/800 DPI atuais e padrões, LOD 2 e taxa 1000 Hz. ACL removida, três interfaces com permissões originais e HID++ sem acesso do usuário comum.
+
+Em D66–D86, seis ensaios individuais, uma ida e uma volta cada, 18 respostas correlacionadas por transação, sem repetição. O ensaio sem fio confirmou apenas X no nível 0. A restauração cabeada foi comprovada a partir de imagem íntegra. Nenhum teste de corrupção ou recuperação de transação interrompida. Autorizações consumidas.

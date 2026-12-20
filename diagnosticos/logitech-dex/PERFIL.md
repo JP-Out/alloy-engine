@@ -124,3 +124,7 @@ Um pacote por vez, com destino 1. Abortar na primeira resposta ausente em 5 s, c
 ### Manuseio do cabo e quantidade de ciclos
 
 Para poupar a porta USB-C, manter a ponta do mouse encaixada e interromper a alimentação pela ponta do computador. Confirmar a saída do c0a0 no inventário USB e a presença isolada do c54d para o ensaio por rádio. Para verificar retenção por rádio, manter o receptor conectado e desligar o mouse pelo interruptor por 10 s, sem alimentação pelo cabo. Revalidar o vínculo e os seis setores após religar. Para restaurar, retirar o receptor e reconectar o cabo no computador. O ciclo de confirmação da restauração usa interruptor e desconexão pela ponta do computador por 10 s. Conferir em conjunto todos os campos, CRCs e telemetria em cada janela. Não misturar alterações de campos distintos na mesma transação.
+
+### Fechamento DEX-PERFIL-3
+
+[D66–D86](RESULTADOS.md#d66--20122026--dex-perfil-3-níveis-e-referência-de-y) encerram os seis ensaios. O byte 2 alterou o padrão e não o par efetivamente usado na partida. A escrita via LIGHTSPEED foi demonstrada para X do nível 0 e a volta foi exclusivamente pelo cabo. A última dupla após ciclo reproduziu os 1530 bytes originais. Nenhuma autorização de gravação em aberto.

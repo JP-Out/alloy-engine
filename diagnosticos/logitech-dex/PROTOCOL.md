@@ -121,3 +121,9 @@ Para o mapa e as ressalvas sobre índices, ver [D50](RESULTADOS.md#d50--20122026
 - `mapa_perfil.py` cria uma referência privada de duas leituras do cabo por campo. A imagem inteira deve reproduzir D41 antes de cada ensaio.
 - `campo_perfil.py` seleciona Y, LOD ou taxa do setor 2. `ativo.py` restringe a edição ao X do setor 1. Ambos usam transações 6/7/8, sem reenvio. O ensaio do setor 1 separa a conferência de partida da volta para permitir leitura por rádio entre elas.
 - `radio_ativo.py` confere as imagens de memória exclusivamente por GET. As únicas mudanças permitidas pelo rádio nesse ensaio são a transição reversível host/onboard e um passo de X em host. A janela passiva reutiliza o monitor de inatividade. Duração medida até o primeiro movimento após aviso. O retorno é lido antes de qualquer restauração explícita de modo.
+
+### DEX-PERFIL-3
+
+Em D66–D81, comparações isoladas no setor 1 mostraram correspondência do byte 6 com Y, 8 com LOD e 1 com o índice da taxa cabeada. O byte 2 alterou o padrão de 2202.5 sem alterar o DPI corrente mesmo após um ciclo. O nível 1 começa em 9 e aceitou X 1210 sem trocar o nível em uso. A leitura dos níveis seguintes não prova a aplicação desses níveis.
+
+D82–D84 usaram o c54d, enlace 1 confirmado. O [executor de rádio](setor_radio.py) utiliza relatório longo 11, destino 01, índice de 8100 redescoberto e conferido em 0d, software ID b. A abertura 6 envia setor 1, offset 0 e comprimento 255 em u16 big-endian. Seguem 16 relatórios da função 7, último com 15 bytes úteis e um zero de preenchimento, e a função 8. Mesma imagem X 805 de D60, CRC incluído. Resposta, dupla leitura integral, 2202.5 e ciclo confirmados separadamente. Restauração pelo cabo com destino ff em D85. [Critérios de parada e recuperação](PERFIL.md#critérios-para-lightspeed-definidos-antes-do-envio).

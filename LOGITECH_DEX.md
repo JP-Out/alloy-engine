@@ -32,7 +32,7 @@ C = cabo c0a0 revisão 3703, MPM 37.03.0007, BL2 38.03.0007, onboard, slot 1. R 
 | Taxa ativa do perfil 1 | índices 3 e 2 | 8100.6/7/8 cabo | 1000 → 500 → 1000 Hz em 8061.2 | aplicada ao ligar | C D72–D75 | persistência validada | P0 |
 | Nível 1, X no perfil ativo | 1200 e 1210 DPI | 8100.6/7/8 cabo | 1200 → 1210 → 1200 | persistiu sem selecionar o nível | C D75–D78 | persistência validada nos bytes | P1 |
 | Índice de DPI padrão | 0 e 1 testados | 8100.6/7/8 cabo | índice 0 → 1 → 0, padrões 800 → 1200 → 800 | padrão persistiu, atuais em 800 após ciclo | C D78–D81 | persistência validada para o padrão | P1 |
-| X do perfil 1 pelo receptor | 800 e 805 DPI | 8100.6/7/8, destino 01 | X atual e padrão 805, imagem integral confirmada | ciclo pendente | R D82–D83 | investigação | P0 |
+| X do perfil 1 pelo receptor | 800 e 805 DPI | 8100.6/7/8, destino 01 | X atual e padrão 805, imagem integral confirmada | aplicado após ciclo do interruptor | R D82–D84 | persistência validada | P0 |
 | Botões | 5 registros primários e 5 alternativos por perfil, cliques pendentes | remapeamento excluído | — | slot | C D04, R D10 | leitura validada | P2 |
 | LED físico e RGB | nenhum controle público identificado | desconhecido | — | desconhecida | C D03, R D10 | investigação | P2 |
 
@@ -75,17 +75,21 @@ As faixas compartilham os extremos. A medição de movimento não comprova 8.000
 
 ### Evidência para planejar “Salvar no mouse”
 
-| Capacidade | Resultado | Limite |
+Cada coluna identifica o transporte usado para gravar o setor 1 ativo. “Aplicado” significa confirmado no relatório de estado após desligar e ligar. A medição física de deslocamento e altura continua pendente.
+
+| Capacidade | Cabo | LIGHTSPEED |
 | --- | --- | --- |
-| X no nível 0 do perfil 1 ativo | Grava e persiste | Sensor e memória concordaram após partida, rádio e inatividade. Escrita via cabo. |
-| X, Y, LOD e taxa cabeada no perfil 2 | Grava e persiste | Apenas armazenamento no perfil desabilitado, sem testar aplicação. |
-| X temporário em host | Grava e não persiste | Ajuste ao vivo. O modo onboard recuperou o X salvo sem intervenção do app. |
-| Y e LOD no nível 0 ativo via cabo | Grava e persiste e é aplicado | Estado 2202.5 após gravação e ao ligar. |
-| Taxa cabeada no perfil 1 | Grava e persiste e é aplicada | 8061.2 confirmou 500 Hz na partida. |
-| Nível 1, X 1210 no cabo | Grava e persiste | Não selecionado. Aplicação desse valor pendente. |
-| Índice 1 no cabo | Grava mas não é aplicado como DPI atual | Padrão 1200 e atual 800, inclusive após ciclo. |
-| Taxa de rádio no perfil ativo, gravação dos níveis 2–4 e demais campos via receptor | Não testado | Não extrapolar a partir do setor 2 ou da leitura pelo rádio. |
-| Firmware, macros, remapeamento, pareamento e reset de memória | Proibido | Fora do escopo autorizado. |
+| X do nível 0, 800 → 805 DPI | Grava, persiste e aplica | Grava, persiste e aplica |
+| Y do nível 0, 800 → 805 DPI | Grava, persiste e aplica | Não testado |
+| LOD do nível 0, 2 → 1 | Grava, persiste e aplica | Não testado |
+| Taxa cabeada, 1000 → 500 Hz | Grava, persiste e aplica | Não testado |
+| Taxa do rádio | Não testado | Não testado |
+| X do nível 1, 1200 → 1210 DPI | Grava e persiste. Aplicação não testada com o nível selecionado | Não testado |
+| Índice padrão 0 → 1 | Grava e persiste, sem aplicar 1200 como DPI atual | Não testado |
+| Níveis 2–4 | Apenas leitura | Apenas leitura |
+| Firmware, macros, remapeamento, pareamento e reset de memória | Proibido | Proibido |
+
+O setor 2 desabilitado reteve X, Y, LOD e taxa cabeada em ensaios separados pelo cabo. A alteração de X em host é temporária e deixou de valer em D63. Uma leitura bem-sucedida via LIGHTSPEED não demonstra escrita por esse transporte. A evidência específica de escrita pelo rádio é D83–D84.
 
 ## Recorte para o Figma
 

@@ -152,3 +152,7 @@ Comandos e resultados de validação em [README.md](README.md) e [TESTING.md](TE
 ## DEX-PERFIL-2 · 20/12/2026
 
 [D50–D65](diagnosticos/logitech-dex/RESULTADOS.md#d50--20122026--dex-perfil-2-mapa-e-backup-de-y) concluídos. Y, LOD e taxa cabeada persistiram no setor 2 inativo. X do perfil 1 persistiu após ciclo, troca para rádio e inatividade. Restauração integral confirmada após segundo ciclo. ACLs encerradas. [Matriz e limites](LOGITECH_DEX.md). Produto suspenso.
+
+## DEX-PERFIL-3 · 20/12/2026
+
+[D66–D86](diagnosticos/logitech-dex/RESULTADOS.md#d66--20122026--dex-perfil-3-níveis-e-referência-de-y) concluídos. Y, LOD e taxa ativos pelo cabo. X gravado, retido e aplicado via LIGHTSPEED. Nível 1 persistiu. Índice 1 mudou o padrão sem alterar o DPI atual na partida. Restauração e ACLs conferidas. [Matriz por transporte](LOGITECH_DEX.md). Produto suspenso.
