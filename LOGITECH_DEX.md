@@ -32,6 +32,7 @@ C = cabo c0a0 revisão 3703, MPM 37.03.0007, BL2 38.03.0007, onboard, slot 1. R 
 | Taxa ativa do perfil 1 | índices 3 e 2 | 8100.6/7/8 cabo | 1000 → 500 → 1000 Hz em 8061.2 | aplicada ao ligar | C D72–D75 | persistência validada | P0 |
 | Nível 1, X no perfil ativo | 1200 e 1210 DPI | 8100.6/7/8 cabo | 1200 → 1210 → 1200 | persistiu sem selecionar o nível | C D75–D78 | persistência validada nos bytes | P1 |
 | Índice de DPI padrão | 0 e 1 testados | 8100.6/7/8 cabo | índice 0 → 1 → 0, padrões 800 → 1200 → 800 | padrão persistiu, atuais em 800 após ciclo | C D78–D81 | persistência validada para o padrão | P1 |
+| X do perfil 1 pelo receptor | 800 e 805 DPI | 8100.6/7/8, destino 01 | X atual e padrão 805, imagem integral confirmada | ciclo pendente | R D82–D83 | investigação | P0 |
 | Botões | 5 registros primários e 5 alternativos por perfil, cliques pendentes | remapeamento excluído | — | slot | C D04, R D10 | leitura validada | P2 |
 | LED físico e RGB | nenhum controle público identificado | desconhecido | — | desconhecida | C D03, R D10 | investigação | P2 |
 
@@ -83,7 +84,7 @@ As faixas compartilham os extremos. A medição de movimento não comprova 8.000
 | Taxa cabeada no perfil 1 | Grava e persiste e é aplicada | 8061.2 confirmou 500 Hz na partida. |
 | Nível 1, X 1210 no cabo | Grava e persiste | Não selecionado. Aplicação desse valor pendente. |
 | Índice 1 no cabo | Grava mas não é aplicado como DPI atual | Padrão 1200 e atual 800, inclusive após ciclo. |
-| Taxa de rádio no perfil ativo, gravação dos níveis 2–4 e gravação via receptor | Não testado | Não extrapolar a partir do setor 2 ou da leitura pelo rádio. |
+| Taxa de rádio no perfil ativo, gravação dos níveis 2–4 e demais campos via receptor | Não testado | Não extrapolar a partir do setor 2 ou da leitura pelo rádio. |
 | Firmware, macros, remapeamento, pareamento e reset de memória | Proibido | Fora do escopo autorizado. |
 
 ## Recorte para o Figma

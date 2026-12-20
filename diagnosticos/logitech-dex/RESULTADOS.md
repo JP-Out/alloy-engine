@@ -374,3 +374,11 @@ Ciclo confirmado, nova instância e ACL, carga 60%. Dupla integral igual a D79. 
 ## D81 · 20/12/2026 · índice restaurado e backup para LIGHTSPEED
 
 Segundo ciclo físico confirmado. ACL renovada para GET. Carga indicada no cabo 60%. Dupla integral idêntica a D78, índice 0, X/Y 800/800 atuais e padrões. Novo backup privado em sessão independente por duas passagens concordantes sobre os seis setores, SHA-256 de D66. A recuperação do perfil 1 pelo cabo foi demonstrada em D64–D65 e repetida por campo em D68–D81. Simulação do candidato de rádio idêntica a D60, exceto o destino HID++ 1 nos relatórios de envio. Validação offline com 55 testes Python, incluindo interrupções nas 18 posições do envio pelo rádio.
+
+## D82 · 20/12/2026 · referência pelo LIGHTSPEED
+
+Após troca confirmada, receptor c54d isolado, ACL temporária somente na interface 02, WPID 40b8 no enlace 1. Modelo, assinatura da unidade e firmware do mouse e receptor conferidos. Duas leituras completas e independentes pelo rádio reproduziram o backup cabeado D81, seis CRCs válidos. Estado onboard 1, X/Y 800 atuais e padrões, LOD 2, seletor de rádio em 6 (8000 Hz). Duas consultas 1004.1 concordantes em 100%, nível 8 e estado de descarga. O critério do ensaio é a indicação estável do aparelho. Não há medição de energia disponível. Sem gravação nesta fase.
+
+## D83 · 20/12/2026 · primeira ida de setor pelo LIGHTSPEED
+
+Autorização específica de uma ida pelo receptor e uma restauração pelo cabo. Nova dupla integral pelo enlace 1 idêntica a D81. Bateria 100% em duas consultas. O receptor c54d foi o único transporte USB. Uma transação 8100.6/7/8, destino 01, setor 1 e 18 respostas correlacionadas sem repetição. Dupla imediata igual ao candidato D60, SHA-256 `4e9861299c917a9bf153f65b2e1254b12c904fe8d2e7bf884386cbed8459b41a`. Apenas offsets 259, 508 e 509, X 800 → 805 e CRC. 2202.5 passou a X atual e padrão 805, Y 800 e LOD 2. 8061.2 seletor 01 permaneceu em 6 (8000 Hz), byte 1 do setor em 3.
