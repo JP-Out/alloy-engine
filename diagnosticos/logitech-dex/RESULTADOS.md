@@ -218,3 +218,11 @@ D46 começou às 23h54min27s e terminou às 00h14min27s (São Paulo). O indicado
 Com autorização específica, cabo isolado na porta 1-2, carga 87% em estado 01, ACL temporária na interface 02 e suspensão do computador inibida. Duas leituras integrais pelo cabo reproduziram D41, obtido pelo receptor. Uma transação 8100.6/7/8 para o setor 2 desabilitado, com 18 respostas correlacionadas e nenhuma repetição. Diário da ida confirmado.
 
 Duas leituras integrais imediatas coincidiram com o candidato de D42, SHA-256 `6ce68ae0c2350067c67a1a1a46afdfd2ec640359389b664e4b90df8f56db7925`. Na imagem de 1530 bytes mudaram somente os offsets 514 (primeiro X, 800 → 805 DPI) e 763–764 (CRC). Diretório e demais setores intactos. Perfil 1 ativo em onboard, 800/800 DPI, LOD 2 e 1000 Hz pelo cabo. Escrita confirmada por leitura imediata. O setor 2 permaneceu desabilitado, sem ensaio do efeito no sensor. Retenção e restauração dependem das etapas seguintes.
+
+## D48 · 20/12/2026 · retenção após ciclo e restauração
+
+O responsável confirmou o primeiro ciclo com interrupção da alimentação USB e do interruptor. Nova instância na mesma porta, receptor ausente, ACL anterior expirada. Acesso temporário renovado na interface 02. Duas leituras dos seis setores reproduziram integralmente o candidato D47 antes de qualquer restauração. O X de 805 DPI permaneceu no setor 2 sem reaplicação pelo app.
+
+Uma única transação de volta com os 255 bytes originais do setor 2 de D41. Todas as 18 respostas correlacionadas, sem repetição. Duas leituras integrais imediatas idênticas a D41, incluindo diretório, CRCs e campos desconhecidos. Contexto ativo preservado. Diário da volta confirmado. Nenhuma ativação do perfil 2.
+
+O indicador passou de 87% em D47 para 61% em D48, estado 01 em ambas as etapas. Ambos atenderam ao critério de carga do executor. A oscilação também ocorreu na porta 1-2 e não quantifica a descarga física nem identifica a causa.

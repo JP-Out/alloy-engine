@@ -21,7 +21,8 @@ C = cabo c0a0 revisão 3703, MPM 37.03.0007, BL2 38.03.0007, onboard, slot 1. R 
 | LOD em host | códigos 1 e 2, 0 pendente | 2202.6 | sim, 2 → 1 → 2 | sessão, persistência pendente | R D18, C D28 | escrita reversível validada | P1 |
 | Taxa em host | opções por transporte | 8061.3 | C 1000 → 500 → 1000 Hz, R 8000 → 4000 → 8000 Hz | sessão, persistência pendente | R D19, C D29 | escrita reversível validada | P0 |
 | Slot ativo | 1 de 5 | seleção excluída | — | slot 1 após troca e após ciclo isolado | C D03–D04, R D10/D23 | leitura validada | P2 |
-| Perfis | 5 slots, 1 habilitado, 5 níveis por slot | excluída | — | memória formato 7, gravação não testada | C D04, R D10 | leitura validada | P2 |
+| Perfis | 5 slots, 1 habilitado, 5 níveis por slot | edição geral bloqueada | ensaio específico abaixo | memória formato 7 | C D04, R D10 | leitura validada | P2 |
+| Primeiro X do perfil 2 desabilitado | 800 e 805 DPI testados | 8100.6/7/8, setor inteiro | 800 → 805 → 800, leitura dupla por etapa | 805 após desligar e religar, sem ativação | C D47–D48 | persistência validada apenas nos bytes do ensaio | P2 |
 | Botões | 5 registros primários e 5 alternativos por perfil, cliques pendentes | remapeamento excluído | — | slot | C D04, R D10 | leitura validada | P2 |
 | LED físico e RGB | nenhum controle público identificado | desconhecido | — | desconhecida | C D03, R D10 | investigação | P2 |
 
@@ -58,7 +59,7 @@ As faixas compartilham os extremos. A medição de movimento não comprova 8.000
 
 ## Persistência no mouse · DEX-PERFIL
 
-[Gate 6A e plano 6B.2](diagnosticos/logitech-dex/PERFIL.md) · [D41 e D42](diagnosticos/logitech-dex/RESULTADOS.md#d41--backup-nativo-do-diretório-e-dos-cinco-perfis). Backup do diretório e dos cinco perfis validado por duas leituras. Em D47, duas leituras imediatas confirmaram X 800 → 805 DPI no setor 2 desabilitado, com mudança apenas no campo e CRC. O perfil 1 ativo ficou intacto. A escrita física permanece em **investigação**. Manter perfis somente em leitura e ajustes host como temporários. Não oferecer “Salvar no mouse” ou prometer retenção sem reaplicação.
+[Gate 6A e plano 6B.2](diagnosticos/logitech-dex/PERFIL.md) · [D41 e D42](diagnosticos/logitech-dex/RESULTADOS.md#d41--backup-nativo-do-diretório-e-dos-cinco-perfis). Backup do diretório e dos cinco perfis validado por duas leituras. Em D47, duas leituras imediatas confirmaram X 800 → 805 DPI no setor 2 desabilitado, com mudança apenas no campo e CRC. O perfil 1 ativo ficou intacto. D48 confirmou a retenção após o ciclo e o retorno imediato ao backup. A edição do perfil ativo permanece em **investigação**. Manter perfis somente em leitura e ajustes host como temporários. Não oferecer “Salvar no mouse” ou prometer retenção sem reaplicação.
 
 ## Recorte para o Figma
 

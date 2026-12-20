@@ -4,7 +4,7 @@ Escopo de bancada do DEX 40b8c0a00000, aplicação MPM 37.03.0007, BL2 38.03.000
 
 ## Gate 6A · investigação sem escrita
 
-A leitura local confirma setores íntegros e valores coerentes com a telemetria. Há uma transação pública candidata para substituir um setor. A aceitação, o momento em que o firmware altera a memória, a atomicidade, o desgaste, a retenção e a recuperação de escrita parcial continuam desconhecidos. O resultado de SAVE_VALUES do ASTRO não transfere nenhuma garantia ao DEX.
+A leitura local confirma setores íntegros e valores coerentes com a telemetria. Há uma transação pública candidata para substituir um setor. D47–D48 confirmaram depois a aceitação e a retenção apenas no setor 2 desabilitado. O momento em que o firmware altera a memória, a atomicidade, o desgaste e a recuperação de escrita parcial continuam desconhecidos. O resultado de SAVE_VALUES do ASTRO não transfere nenhuma garantia ao DEX.
 
 ### Escopo de 8100
 
