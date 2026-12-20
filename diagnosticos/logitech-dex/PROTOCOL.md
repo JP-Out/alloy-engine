@@ -113,3 +113,11 @@ Na série, o aviso de início pede repouso. Ao aviso de prazo, fazer um moviment
 ## Perfis onboard · investigação de memória
 
 [Formato 7, comparação das fontes e proposta 6B.2](PERFIL.md). A sonda de backup usa somente GET. [D41 e D42](RESULTADOS.md#d41--backup-nativo-do-diretório-e-dos-cinco-perfis) distinguem backup físico e simulação offline. D47–D49 confirmaram a sequência 8100.6/7/8 e a restauração no setor 2 desabilitado pelo cabo. A autorização individual foi consumida.
+
+### DEX-PERFIL-2
+
+Para o mapa e as ressalvas sobre índices, ver [D50](RESULTADOS.md#d50--20122026--dex-perfil-2-mapa-e-backup-de-y). O byte 1 de cada perfil é tratado como índice de taxa cabeada e preservado em edição de DPI. Não usar como seletor de estágio. No perfil 1, D60–D62 correlacionaram a alteração exclusiva do primeiro X (bytes 4–5, little-endian) com a mudança dos dois campos X de 2202.5 (atual e padrão, big-endian). O índice 0 corresponde ao nível observado na partida. Não houve escrita no índice.
+
+- `mapa_perfil.py` cria uma referência privada de duas leituras do cabo por campo. A imagem inteira deve reproduzir D41 antes de cada ensaio.
+- `campo_perfil.py` seleciona Y, LOD ou taxa do setor 2. `ativo.py` restringe a edição ao X do setor 1. Ambos usam transações 6/7/8, sem reenvio. O ensaio do setor 1 separa a conferência de partida da volta para permitir leitura por rádio entre elas.
+- `radio_ativo.py` confere as imagens de memória exclusivamente por GET. As únicas mudanças permitidas pelo rádio nesse ensaio são a transição reversível host/onboard e um passo de X em host. A janela passiva reutiliza o monitor de inatividade. Duração medida até o primeiro movimento após aviso. O retorno é lido antes de qualquer restauração explícita de modo.

@@ -286,3 +286,11 @@ Segundo ciclo físico, instância nova e ACL renovada. Bateria 60%. Duas leitura
 ## D60 · 20/12/2026 · X do nível inicial do perfil 1 ativo
 
 Autorização individual para uma ida e restauração pelo cabo, incluindo verificação no receptor e marcador host temporário. 50 testes Python aprovados antes do envio. Carga 62%. Duas leituras de referência idênticas a D59. Uma transação no setor 1. Dupla imediata igual à proposta, SHA-256 `4e9861299c917a9bf153f65b2e1254b12c904fe8d2e7bf884386cbed8459b41a`. Somente offsets 259, 508 e 509. 2202.5 mudou X atual e padrão de 800 para 805 sem selecionar perfil nem reaplicar. Y atual e padrão 800, LOD 2 e 1000 Hz inalterados. Efeito confirmado na telemetria. Deslocamento físico não medido.
+
+## D61 · 20/12/2026 · partida do perfil 1
+
+Primeiro ciclo confirmado com interruptor desligado e cabo removido por 10 s, mesma porta e receptor ausente. Nova instância, ACL renovada para GET, carga 60%. Dupla integral igual a D60. Slot 1 onboard, X atual e padrão 805, Y atual e padrão 800, LOD 2, 1000 Hz. A alteração isolada no primeiro X aparece em 2202.5 ao ligar. Nenhuma reaplicação.
+
+## D62 · 20/12/2026 · leitura de retenção pelo receptor
+
+Com o mouse ligado, retirada do cabo e conexão do c54d isolado. ACL temporária na interface 02 e leitura do evento do mouse, sem registro de trajetórias. Vínculo 1 WPID 40b8, modelo, assinatura de unidade, firmware de mouse e receptor conferidos. Duas leituras nativas dos seis setores pelo rádio idênticas ao candidato D60, CRCs válidos. Onboard, perfil 1 ativo, X atual e padrão 805, Y 800, LOD 2, 8000 Hz. A imagem gravada no cabo foi lida pelo receptor sem reaplicar o ajuste. Nenhum comando de escrita de setor via LIGHTSPEED.

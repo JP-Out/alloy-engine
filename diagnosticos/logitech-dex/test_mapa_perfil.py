@@ -61,3 +61,35 @@ class Campos(unittest.TestCase):
                 with self.assertRaises(RuntimeError), e.diario(
                         raiz, nome, "x", "id", "ativo", fases):
                     self.fail()
+
+    def test_radio_ativo(self):
+        from unittest.mock import Mock, patch
+        import radio_ativo as r
+        imagem = test_backup_perfil.Simulacao().referencia()
+        for espontaneo in (False, True):
+            q = Mock()
+            situacao = [1, r.ONBOARD]
+            q.get.side_effect = lambda f, fn=0: {0: b"u", 2: bytes([situacao[0]]),
+                                                4: b"\0\1"}[fn]
+
+            def enviar(_, campo, valor):
+                if campo == "modo":
+                    situacao[0] = valor
+                else:
+                    situacao[1] = valor
+                return "ACK"
+
+            def aguardar():
+                self.assertEqual(situacao, [2, (810, 800, 2, 6)])
+                if espontaneo:
+                    situacao[:] = [1, r.ONBOARD]
+                return True
+
+            with patch.object(r, "lista", return_value=[795, 800, 805, 810]), \
+                    patch.object(r, "estado", side_effect=lambda _: situacao[1]), \
+                    patch.object(r, "setor", return_value=imagem[255:510]), \
+                    patch.object(r, "avisar"), patch.object(r.time, "sleep"), \
+                    patch.object(r, "enviar", side_effect=enviar) as pedidos:
+                r.teste(q, imagem, e.sha(b"u"), Mock(), aguardar, Mock())
+                self.assertEqual(pedidos.call_count, 2 if espontaneo else 4)
+                self.assertEqual(situacao, [1, r.ONBOARD])

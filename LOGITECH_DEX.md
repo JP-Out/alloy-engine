@@ -26,7 +26,7 @@ C = cabo c0a0 revisão 3703, MPM 37.03.0007, BL2 38.03.0007, onboard, slot 1. R 
 | Primeiro Y do perfil 2 desabilitado | 800 e 805 DPI | 8100.6/7/8 | 800 → 805 → 800, byte 1 intacto | ambas as imagens após ciclo | C D50–D53 | persistência validada nos bytes | P2 |
 | LOD do perfil 2 desabilitado | byte 8, códigos 1 e 2 | 8100.6/7/8 | 2 → 1 → 2, taxa intacta | ambas as imagens após ciclo | C D53–D56 | persistência validada nos bytes | P2 |
 | Taxa cabeada do perfil 2 desabilitado | byte 1, índices 3 e 2 | 8100.6/7/8 | 1000 → 500 → 1000 Hz nominais | ambas as imagens após ciclo | C D56–D59 | persistência validada nos bytes | P2 |
-| Perfil 1 ativo, nível inicial | índice 0, 800/800, LOD 2 | escrita de setor pendente | pendente | partida original observada, alteração pendente | C D49–D50, R D35 | leitura validada | P0 |
+| Perfil 1 ativo, nível inicial | índice 0, Y 800, LOD 2 | 8100.6/7/8 via cabo | X 800 → 805 em 2202.5 atual e padrão | 805 após ciclo e troca para rádio | C D59–D61, R D62 | persistência validada para X | P0 |
 | Botões | 5 registros primários e 5 alternativos por perfil, cliques pendentes | remapeamento excluído | — | slot | C D04, R D10 | leitura validada | P2 |
 | LED físico e RGB | nenhum controle público identificado | desconhecido | — | desconhecida | C D03, R D10 | investigação | P2 |
 
@@ -65,7 +65,7 @@ As faixas compartilham os extremos. A medição de movimento não comprova 8.000
 
 [Mapa dos cinco níveis em D50](diagnosticos/logitech-dex/RESULTADOS.md#d50--20122026--dex-perfil-2-mapa-e-backup-de-y). O índice inicial observado é 0. Após desligar e ligar, 2202.5 refletiu o primeiro nível em onboard nos dois transportes. O índice de shift também vale 0. A leitura não isola qual índice o firmware consultou. Os ensaios no setor 2 avaliam bytes armazenados, sem ativar o perfil.
 
-[Gate 6A e plano 6B.2](diagnosticos/logitech-dex/PERFIL.md) · [D41 e D42](diagnosticos/logitech-dex/RESULTADOS.md#d41--backup-nativo-do-diretório-e-dos-cinco-perfis). Backup do diretório e dos cinco perfis validado por duas leituras. Em D47, duas leituras imediatas confirmaram X 800 → 805 DPI no setor 2 desabilitado, com mudança apenas no campo e CRC. O perfil 1 ativo ficou intacto. D48 confirmou a retenção após o ciclo e o retorno imediato ao backup. D49 confirmou a restauração integral após o segundo ciclo. A edição do perfil ativo permanece em **investigação**. Manter perfis somente em leitura e ajustes host como temporários. Não oferecer “Salvar no mouse” ou prometer retenção sem reaplicação.
+[Gate 6A e plano 6B.2](diagnosticos/logitech-dex/PERFIL.md) · [D41 e D42](diagnosticos/logitech-dex/RESULTADOS.md#d41--backup-nativo-do-diretório-e-dos-cinco-perfis). Backup do diretório e dos cinco perfis validado por duas leituras. Em D47, duas leituras imediatas confirmaram X 800 → 805 DPI no setor 2 desabilitado, com mudança apenas no campo e CRC. O perfil 1 ativo ficou intacto. D48 confirmou a retenção após o ciclo e o retorno imediato ao backup. D49 confirmou a restauração integral após o segundo ciclo. D60–D62 demonstraram mudança imediata do X atual e padrão no perfil ativo, partida e troca de transporte. A edição geral de perfis permanece em **investigação**. Manter perfis somente em leitura e ajustes host como temporários. Não oferecer “Salvar no mouse” ou prometer retenção sem reaplicação.
 
 ## Recorte para o Figma
 
