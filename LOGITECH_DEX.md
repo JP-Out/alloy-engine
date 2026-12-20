@@ -58,7 +58,7 @@ As faixas compartilham os extremos. A medição de movimento não comprova 8.000
 
 ## Persistência no mouse · DEX-PERFIL
 
-[Gate 6A e plano 6B.2](diagnosticos/logitech-dex/PERFIL.md) · [D41 e D42](diagnosticos/logitech-dex/RESULTADOS.md#d41--backup-nativo-do-diretório-e-dos-cinco-perfis). Backup do diretório e dos cinco perfis validado por duas leituras. O formato permite preparar em memória uma imagem que preserva os outros campos. A escrita física permanece em **investigação**. Manter perfis somente em leitura e ajustes host como temporários. Não oferecer “Salvar no mouse” ou prometer retenção sem reaplicação.
+[Gate 6A e plano 6B.2](diagnosticos/logitech-dex/PERFIL.md) · [D41 e D42](diagnosticos/logitech-dex/RESULTADOS.md#d41--backup-nativo-do-diretório-e-dos-cinco-perfis). Backup do diretório e dos cinco perfis validado por duas leituras. Em D47, duas leituras imediatas confirmaram X 800 → 805 DPI no setor 2 desabilitado, com mudança apenas no campo e CRC. O perfil 1 ativo ficou intacto. A escrita física permanece em **investigação**. Manter perfis somente em leitura e ajustes host como temporários. Não oferecer “Salvar no mouse” ou prometer retenção sem reaplicação.
 
 ## Recorte para o Figma
 

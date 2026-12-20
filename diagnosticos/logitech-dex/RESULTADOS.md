@@ -191,3 +191,30 @@ Duas leituras completas idênticas. Cada passagem cobriu o diretório e cinco se
 ## D43 · 19/12/2026 · preparação offline da fase física
 
 Ensaio de ida e restauração autorizado pelo responsável. D41 passou pela verificação offline. Os 46 testes simulados da bancada passaram, incluindo ciclo completo com armazenamento fictício, validação dos 18 relatórios de cada direção, bloqueio de repetição e falhas em cada posição (timeout, erro HID++, resposta curta e correlação inválida). A preparação física encontrou c0a0 e c54d simultaneamente. Aguardando isolamento do cabo. Nesta preparação não houve abertura HID, alteração de ACL ou gravação física.
+
+## D44 · 19/12/2026 · preparação pelo cabo, carga insuficiente para iniciar
+
+Cabo c0a0 revisão 3703 isolado. Interface 02 confirmada e ACL temporária autorizada. Antes de abrir a fase de ida, GET confirmou identidade de D41, 8100 no índice 13, onboard e slot 1, X/Y 800, LOD 2 e índice 3. Bateria indicada em 11%, estado 01. O monitor independente fez 11 consultas de carga entre 22h59 e 23h19 (horário local), todas com 11% e 01. Sem segunda leitura disponível em power_supply para esta conexão. O percentual pode estar desatualizado. Não há evidência suficiente para concluir defeito de carga.
+
+O mínimo de 30% é uma margem de bancada definida no executor, não uma especificação do fabricante. Monitor encerrado antes de solicitar nova enumeração para conferir a carga. Nenhuma transação de setor iniciada, nenhum relatório modificador enviado. Autorização da ida ainda não consumida.
+
+## D45 · 19/12/2026 · reconexão do cabo
+
+A primeira ACL expirou com a desconexão. Reenumerado o mesmo c0a0 na interface 02, receptor ausente e nova ACL temporária autorizada. Identidade e contexto de D41 no cabo confirmados. Duas consultas de bateria ainda indicaram 11%, estado 01. GET 1004.0 iniciou com 0f 0f 02 e 1004.1 com 0b 01 01 01. O USB estava ativo. Os 500 mA do descritor não medem corrente real de carga. A ida permanece bloqueada antes do primeiro envio. Solicitado um ciclo completo do interruptor.
+
+## D46 · 19–20/12/2026 · comparação de portas, exclusivamente GET
+
+O responsável mudou a ponta do computador, mantendo o DEX ligado pelo mesmo cabo e sem receptor. A última amostra na porta 3-3 (AMD Matisse) às 23h52min56s ainda mostrava 11% em carga. A instância da porta 1-2 (AMD A320) apareceu com o mesmo modelo e revisão e sem a ACL anterior. Nova autorização temporária somente para GET de bateria na interface 02. Identidade conferida contra D41 em cada abertura.
+
+| Porta e controlador | Série de 20 minutos, uma amostra a cada 2 min | Estado |
+| --- | --- | --- |
+| 3-3 · AMD Matisse, D44 | 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11% | 01 em todas |
+| 1-2 · AMD A320, D46 | 53, 59, 63, 66, 69, 72, 75, 78, 81, 83, 85% | 01 em todas |
+
+D46 começou às 23h54min27s e terminou às 00h14min27s (São Paulo). O indicador avançou 32 pontos percentuais. O salto de 11 para 53 entre leituras separadas por 91 segundos sugere indicação anterior desatualizada. A troca também reenumerou o aparelho. Não foi possível isolar a causa ou medir corrente, tensão ou potência. Os contadores de sobrecorrente consultados eram zero. Nenhum comando de gravação. ACL temporária removida e acesso de leitura novamente negado.
+
+## D47 · 20/12/2026 · ida física do setor 2
+
+Com autorização específica, cabo isolado na porta 1-2, carga 87% em estado 01, ACL temporária na interface 02 e suspensão do computador inibida. Duas leituras integrais pelo cabo reproduziram D41, obtido pelo receptor. Uma transação 8100.6/7/8 para o setor 2 desabilitado, com 18 respostas correlacionadas e nenhuma repetição. Diário da ida confirmado.
+
+Duas leituras integrais imediatas coincidiram com o candidato de D42, SHA-256 `6ce68ae0c2350067c67a1a1a46afdfd2ec640359389b664e4b90df8f56db7925`. Na imagem de 1530 bytes mudaram somente os offsets 514 (primeiro X, 800 → 805 DPI) e 763–764 (CRC). Diretório e demais setores intactos. Perfil 1 ativo em onboard, 800/800 DPI, LOD 2 e 1000 Hz pelo cabo. Escrita confirmada por leitura imediata. O setor 2 permaneceu desabilitado, sem ensaio do efeito no sensor. Retenção e restauração dependem das etapas seguintes.

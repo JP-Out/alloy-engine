@@ -146,4 +146,4 @@ Comandos e resultados de validação em [README.md](README.md) e [TESTING.md](TE
 
 ## DEX-PERFIL · 19/12/2026
 
-[6A–6B.1](diagnosticos/logitech-dex/PERFIL.md) com backup GET dos seis setores de diretório e perfis validado em duas leituras. D42 simulou X 800 → 805 no setor 2 desabilitado e restauração integral em RAM. 6B.2 autorizado para uma ida e uma restauração. Executor validado em simulação, aguardando isolamento do cabo. Produto suspenso.
+[6A–6B.1](diagnosticos/logitech-dex/PERFIL.md) com backup GET dos seis setores de diretório e perfis validado em duas leituras. D42 simulou X 800 → 805 no setor 2 desabilitado e restauração integral em RAM. 6B.2 autorizado para uma ida e uma restauração. D47 confirmou por duas leituras a ida no cabo após a comparação das portas USB. Pendentes o ciclo, a restauração e a segunda conferência após desligamento. Produto suspenso.
