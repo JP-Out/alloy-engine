@@ -1,0 +1,174 @@
+# DEX · registro de bancada
+
+## D00 · 18/12/2026 · preparação offline
+
+Revisão de fontes no [protocolo](PROTOCOL.md). Simulação com `python -B -m unittest` nesta pasta passou nos três casos de correlação, bloqueio de setters e interrupção por modelo divergente. Sem validação física de comandos.
+
+## D01 · 18/12/2026 · inventário passivo
+
+Usuário comum. `lsusb -d 046d:`, sysfs via `sonda.py inventario`, propriedades de udev e ACL. Cabo c0a0 e receptor c54d presentes juntos. Interfaces e revisões no protocolo. P/N pendente. A enumeração confirma o modelo por cabo. Associação do receptor, WPID e Model ID pendentes.
+
+Sem acesso efetivo de leitura e escrita nas duas interfaces 02. O envio de GET via hidraw requer ambos. Parada antes da abertura. Nenhuma alteração, restauração inaplicável. Triagem por nome de processo sem Solaar, ratbagd, Piper, PeriHub ou OpenRGB visíveis. Revalidar exclusividade antes de ensaiar.
+
+Próximo ensaio depende de retirar o receptor, preservar o cabo e conceder ACL temporária apenas na 02 do c0a0. Reidentificar antes de abrir. Não capturar teclado ou movimento no inventário.
+
+## D02 · 18/12/2026 · cabo isolado
+
+Após a retirada do receptor pelo responsável, lsusb mostrou apenas o DEX entre os dispositivos Logitech. udev confirmou c0a0, revisão 3703 e interface 02. O hash do descritor permaneceu igual ao de D01. A ACL ainda permite leitura e escrita apenas ao proprietário e o usuário da sonda continua sem acesso. Parada antes de GET, sem alterar o dispositivo. Falta a ACL temporária.
+
+## D03 · 18/12/2026 · GET pelo cabo
+
+Após autorização para o agente administrar a ACL temporária, acesso rw apenas na interface 02 para o usuário da bancada. Sem processo visível no nó via fuser nem configuradores conhecidos na triagem. A visibilidade de processos de terceiros é limitada. Sonda como usuário comum. Identidade confirmada antes e depois. WPID 40b8, modelo 40b8c0a00000, máscara 0c, MPM 37.03.0007 e BL2 38.03.0007. P/N físico pendente. [32 entradas e formatos](PROTOCOL.md).
+
+Primeira leitura de 18% em carga. X e Y atuais e padrão 800 DPI, LOD 2, índice de taxa 3 (1.000 Hz), onboard 01, slot 0001.
+
+## D04 · 18/12/2026 · domínios e memória em leitura
+
+Segunda sessão GET, mesmos valores do sensor, modo, slot e taxa. 957 valores por eixo, [faixas e passos](../../LOGITECH_DEX.md). Máscara do cabo 000f e indicação para rádio 007f consultada pelo cabo. CRC válido nos seis setores lidos. Perfil 1 habilitado, 2–5 desabilitados. Todos têm cinco níveis simétricos 800, 1200, 1600, 2400 e 3200, LOD 2 em cada, índices inicial e shift 0. Taxa cabeada 1 kHz em todos. Rádio com índice 6 no primeiro e 3 nos demais. Mapa primário 80010001, 80010002, 80010004, 80010008, 80010010 em ordem de registro, alternativos ffffffff. Não houve ensaio dos cliques.
+
+## D05–D08 · 18/12/2026 · comandos ao vivo por cabo
+
+MPM 37.03.0007, onboard, slot 1. Triagem de escritores repetida e trava consultiva. Original comum (X, Y, LOD, índice de taxa) = (800, 800, 2, 3). Cada linha começou com GET próprio, seguiu com um pedido e duas leituras separadas por pelo menos 350 ms, com conferência de identidade, modo e slot.
+
+| Ensaio | Pedido e parâmetros hex | Resposta | GET imediato e posterior | Restauração | Efeito físico |
+| --- | --- | --- | --- | --- | --- |
+| D05 X 805 | 2202.6 00 0325 0320 02 | erro 05 | original em ambos | dispensada | pendente |
+| D06 Y 805 | 2202.6 00 0320 0325 02 | erro 05 | original em ambos | dispensada | pendente |
+| D07 LOD 1 | 2202.6 00 0320 0320 01 | erro 05 | original em ambos | dispensada | pendente |
+| D08 500 Hz | 8061.3 02 | erro 02 | original em ambos | dispensada | pendente |
+
+Setor 1 idêntico byte a byte antes e depois da série. Nenhuma escrita confirmada. Sem fallback, troca de modo ou gravação de perfil. ACL original restaurada e verificada. Não há valor alterado para provar persistência. Próximo passo físico com receptor isolado e mouse desligado. Cinco testes offline passaram, incluindo restauração simulada e interrupção ao perder leitura.
+
+## D09 · 18/12/2026 · receptor isolado, mouse desligado
+
+Responsável confirmou interruptor desligado e retirada do cabo. Apenas 046d:c54d, revisão 1404, 480 Mbit/s. Mesmas interfaces e hashes de D01. udev confirmou 02. Sem configurador conhecido visível nem processo identificado por fuser no nó. ACL temporária rw restrita à interface 02. GET no próprio receptor, sem solicitar dados ao mouse. Slot de enlace 1 com WPID 40b8. F1 retornou 0702, 0011 e 0211 nos subregistros 01, 02 e 04, respectivamente. Firmware 07.02.B0011 e bootloader 02.11. O vínculo continua consultável com o mouse desligado. Nenhum dado de bateria ou ajuste atual pode ser inferido desse vínculo. Pendente confirmar modelo e estado pelo rádio ligado.
+
+## D10 · 18/12/2026 · LIGHTSPEED ativo
+
+Responsável ligou e movimentou o DEX após D09. Duas sessões GET no slot de enlace 1 confirmaram WPID 40b8, Model ID 40b8c0a00000 e as mesmas versões de D03 e D09. Bateria 50% em descarga. Mesmos domínios de 957 valores por eixo, cinco perfis, seis CRCs válidos e mapas de D04. Modo onboard, slot 1, X/Y 800/800 e LOD 2 após a troca de transporte com ciclo de energia. Esse ciclo combinado confirma o estado de referência. Não havia ajuste novo para testar persistência.
+
+8061.1 retornou 007f. O GET 8061.2 sem seletor explícito, preenchido com zeros, deu índice 3 mesmo pelo receptor. Na segunda sessão o seletor 01 deu índice 6, coerente com o slot 1. Comparar com [formatos](PROTOCOL.md). A leitura de 1 kHz pelo seletor 00 não mede a taxa do rádio.
+
+## D11–D14 · 18/12/2026 · LIGHTSPEED onboard
+
+Triagem sem escritor conhecido visível. Estado inicial em cada linha (800, 800, 2, 6), modo 01, slot 1. Mesmo procedimento de dupla leitura de D05–D08, com seletor 01 para a taxa. Nenhuma mudança a restaurar, perfil 1 idêntico ao final.
+
+| Ensaio | Pedido | Resposta | GET imediato e após 350 ms | Efeito físico |
+| --- | --- | --- | --- | --- |
+| D11 X | 805 DPI | erro 05 | original em ambos | pendente |
+| D12 Y | 805 DPI | erro 05 | original em ambos | pendente |
+| D13 LOD | 1 | erro 05 | original em ambos | pendente |
+| D14 taxa | índice 5, 4000 Hz | erro 02 | original em ambos | pendente |
+
+## D15–D20 · 18/12/2026 · LIGHTSPEED host temporário
+
+Autorização específica para mudar modo, testar passos mínimos e voltar ao onboard, sem selecionar perfil ou escrever memória. Mesma unidade e firmware de D10. Triagem repetida. GET do modo e da identidade entre operações. Estado de referência (800, 800, 2, 6) confirmado também ao entrar em host.
+
+| Ensaio | Pedido | Retorno e GET | Restauração confirmada por GET | Efeito físico |
+| --- | --- | --- | --- | --- |
+| D15 modo | 01 → 02 | ACK, modo 02 | D20 | setters passaram a ser aceitos |
+| D16 X | 800 → 805 DPI | ACK, duas vezes (805, 800, 2, 6) | ACK, referência | deslocamento pendente |
+| D17 Y | 800 → 805 DPI | ACK, duas vezes (800, 805, 2, 6) | ACK, referência | deslocamento pendente |
+| D18 LOD | 2 → 1 | ACK, duas vezes (800, 800, 1, 6) | ACK, referência | altura pendente |
+| D19 taxa | 8000 → 4000 Hz | ACK, duas vezes (800, 800, 2, 5) | ACK, referência | frequência entregue pendente |
+| D20 modo | 02 → 01 | ACK, modo 01 e slot 1 | referência e setor 1 idêntico | sem edição do perfil |
+
+As duas leituras de D16–D19 foram separadas por pelo menos 350 ms. A restauração ocorreu antes do próximo ensaio. Não se comprovou persistência dos valores temporários.
+
+## D21 · 18/12/2026 · movimento no kernel, primeira tentativa
+
+Interface 00 do receptor isolado, acesso temporário de leitura ao nó evdev do mouse. Identidade HID++, modo onboard, slot 1 e índice 6 confirmados antes da janela. A espera de 60 s terminou sem movimento suficiente para formar uma amostra. Nenhuma estimativa de taxa, perdas ou CPU. Repetir com movimento sustentado coordenado com o responsável.
+
+## D22 · 18/12/2026 · movimento coordenado pelo LIGHTSPEED
+
+Repetição de D21 com o responsável pronto para o movimento. DEX via c54d, onboard, slot 1, taxa configurada 8000 Hz, identidade e estado conferidos antes e depois. Em 5 s de amostragem após o primeiro movimento, 23.534 intervalos entre quadros com X ou Y. Média 4.707 quadros/s. Percentis p10/p50/p90/p99 de 125/125/375/626 µs. Contagens acumuladas até 150/300/600/1200 µs de 13.769/20.134/23.192/23.465. Zero SYN_DROPPED, CPU do processo 0,1897 s (cerca de 3,8% de um núcleo na janela).
+
+A mediana é compatível com o período nominal de 8 kHz. A média inclui os intervalos mais longos. O ensaio mede movimento visível no evdev, sem demonstrar 8 kHz sustentados, contar pacotes USB sem movimento ou determinar perdas de rádio. Nenhuma alteração de configuração durante a medição.
+
+## D23 · 18/12/2026 · ciclo de energia sem trocar transporte
+
+Responsável confirmou desligamento por cerca de 10 s e religamento, mantendo o receptor conectado. Sem configurador conhecido visível na triagem e sem outro processo visível no nó HID++ por fuser. Somente GET. Mesmo vínculo, modelo, firmwares, modo onboard 01, slot 1, 800/800 DPI, LOD 2 e 8000 Hz pelo seletor 01 de D10/D20. Bateria agora em 51% e descarga. Os seis CRCs passaram. Níveis, taxas, flags de habilitação e mapas lidos coincidiram com D10. A comparação entre ciclos é dos campos decodificados, não de setores completos.
+
+O estado onboard de referência reapareceu após esse ciclo sem reaplicação pela sonda. Os ajustes host de D16–D19 já tinham sido restaurados antes de desligar. A sobrevivência de uma alteração temporária e a persistência de gravação em memória seguem pendentes.
+
+## D24 · 18/12/2026 · retorno ao cabo com o mouse ligado
+
+O responsável retirou o receptor e conectou o cabo. Os nós do receptor e suas ACLs temporárias desapareceram. Apenas c0a0 revisão 3703, mesmos descritores de D01. Sem configurador conhecido ou outro processo visível no hidraw. ACL temporária rw apenas na interface 02. O GET confirmou o modelo e as versões de D03. Bateria 51% agora em carga. Mesmos X/Y, LOD, modo e slot de D23. A máscara ativa passou de 007f para 000f e a taxa do transporte de 8000 para 1000 Hz, em acordo com os dois campos do perfil 1. Domínios, diretório e seis CRCs validados.
+
+## D25–D30 · 18/12/2026 · host temporário pelo cabo
+
+Ensaio autorizado com `ensaio.py cabo --host-temporario`. Triagem repetida. Referência (800, 800, 2, 3) confirmada no onboard e na entrada do host. Cada ajuste começou com GET, recebeu ACK e teve duas leituras separadas por pelo menos 350 ms. Cada restauração recebeu ACK e GET da referência antes de continuar.
+
+| Ensaio | Pedido | Leituras | Restauração | Efeito físico |
+| --- | --- | --- | --- | --- |
+| D25 modo | 01 → 02 | ACK, modo 02 | D30 | ajustes aceitos |
+| D26 X | 800 → 805 DPI | (805, 800, 2, 3) duas vezes | referência | deslocamento pendente |
+| D27 Y | 800 → 805 DPI | (800, 805, 2, 3) duas vezes | referência | deslocamento pendente |
+| D28 LOD | 2 → 1 | (800, 800, 1, 3) duas vezes | referência | altura pendente |
+| D29 taxa | 1000 → 500 Hz | (800, 800, 2, 2) duas vezes | referência | medição a 500 Hz pendente |
+| D30 modo | 02 → 01 | ACK, modo 01 e slot 1 | referência e setor 1 idêntico byte a byte | perfil preservado |
+
+## D31 · 18/12/2026 · movimento pelo cabo
+
+ACL de leitura temporária no nó evdev da interface 00. Comando `movimento.py cabo`. Onboard, slot 1, 1000 Hz, identidade e estado conferidos antes e depois. Em 5 s foram observados 4.967 intervalos, média 993 quadros/s. Percentis p10/p50/p90/p99 de 999/1000/1001/1007 µs. Contagens acumuladas até 150/300/600/1200 µs de 0/0/0/4934. Zero SYN_DROPPED. CPU do processo 0,0523 s, cerca de 1,05% de um núcleo na janela. As duas ACLs do cabo foram restauradas e verificadas pelo host.
+
+## D32 · 18/12/2026 · marcador para inatividade e ciclo de energia
+
+Receptor isolado c54d revisão 1404, ACL temporária na 02. Revalidados WPID 40b8, Model ID 40b8c0a00000 e versões de D10. Sem escritor conhecido visível na triagem. Bateria 51% em descarga. Perfil 1 com valores brutos 60 e 300 nos offsets 44 e 46. Diretório e perfis com CRC válido. Sem alteração de temporizador.
+
+Em onboard, slot 1 e referência (800, 800, 2, 6) confirmados. Host aceito com ACK e GET 02, mesma referência. 2202.6 para X 805 recebeu ACK, seguido de duas leituras (805, 800, 2, 6). Iniciada janela de observação passiva.
+
+A janela de 315 s terminou sem notificação curta 41 do slot 1 observada pela sonda. Não foram ativadas notificações. A ausência desse evento não determina se o DEX entrou em suspensão. Aguardar movimento confirmado antes do próximo GET.
+
+## D33 · 18/12/2026 · leitura após movimento
+
+Após confirmação do movimento pelo responsável, apenas GET. A assinatura local da identidade e do setor 1 coincidiu com D32. Modo 01 onboard, slot 1, duas leituras (800, 800, 2, 6). O marcador X 805 e o modo host deixaram de estar ativos. Estado original já presente, sem reaplicação pela sonda. Não há prova do instante ou da causa da transição, nem de suspensão efetiva. Não extrapolar para os demais campos, que não foram alterados neste teste.
+
+## D34–D35 · 18/12/2026 · desligamento com X alterado
+
+D34 partiu da mesma assinatura local e do estado original em onboard. Em host, 800/800, LOD 2 e índice 6 confirmados antes do pedido. Novo passo de X para 805 com ACK e duas leituras (805, 800, 2, 6). Sem espera programada, o responsável confirmou o ciclo de desligar por 10 s, religar e movimentar com receptor conectado.
+
+D35 apenas GET. Mesma assinatura de unidade e setor 1. Retorno ao modo 01 onboard, slot 1 e duas leituras (800, 800, 2, 6). Nenhuma restauração necessária. O modo host e o ajuste de X não sobreviveram a esse ciclo. Não inferir a durabilidade separada de Y, LOD ou taxa nem a capacidade de gravar perfis.
+
+## D36–D37 · 18/12/2026 · marcador do rádio para o cabo
+
+D36 partiu do estado original de D35. Identidade e assinatura conferidas. Pelo LIGHTSPEED, transição 01 → 02 com ACK e GET. Após confirmar 800/800, LOD 2 e índice 6, o pedido de X 805 recebeu ACK e duas leituras (805, 800, 2, 6). O responsável confirmou a retirada do receptor e a conexão do cabo com o interruptor ligado.
+
+D37 apenas GET pelo c0a0 revisão 3703, interface 02. Nenhum escritor conhecido visível na triagem. Assinatura da unidade e do setor 1 igual à obtida no rádio. Modo 01 onboard, slot 1, duas leituras (800, 800, 2, 3). O marcador de X e o modo host deixaram de estar ativos. A taxa de 1000 Hz corresponde ao campo cabeado do perfil. O teste inclui a perda do enlace durante a troca e não identifica em que instante o estado mudou. A taxa não foi alterada em host neste ensaio. Nenhum valor precisou ser reaplicado.
+
+O nó do receptor desapareceu. ACL temporária do cabo removida e permissões originais verificadas. Sem regra persistente, alteração de perfil, pareamento ou gravação de setor.
+
+## Validação offline
+
+Na pasta desta sonda, `python -B -m unittest` executou 14 testes simulados, sem abrir interfaces físicas. Incluem separação dos seletores de taxa, lista de DPI dividida entre páginas, rejeição de identidade divergente, restauração e ausência de reaplicação após retorno espontâneo. As simulações não promovem gates físicos.
+
+## D38 · preparação do monitor de suspensão
+
+O monitor complementa D32–D33 com contagem de inatividade desde o último evento do mouse, avisos de desktop e resumo local. O serviço SwayNotificationCenter respondeu à consulta de disponibilidade. Passaram 22 testes offline no diretório, sendo oito do monitor. Cobertura simulada de reinício do prazo, perda e retorno, vínculo divergente, interrupção da entrada, ausência de retorno, resumo e formato do registro. [Procedimento](PROTOCOL.md#monitor-de-suspensão-e-retorno). Validação em LIGHTSPEED isolado em D39.
+
+## D39 · 18/12/2026 · monitor no LIGHTSPEED
+
+A primeira execução parou antes de GET por falta de acesso à interface 02 após a reconexão. Confirmado c54d isolado. ACLs temporárias para 02 (HID++ rw) e o nó evdev da 00 (leitura), sem acesso à 01. Monitor executado como usuário comum. Identidade 40b8 / 40b8c0a00000 confirmada nas duas pontas.
+
+- Aviso de prazo após 330,45 s sem atividade, zero reinícios do contador. Nenhuma notificação 41 de perda do enlace.
+- Aos 342,71 s sem atividade, duas notificações 1d4b de pedido de reconfiguração, observadas cerca de 10 ms antes da entrada evdev. A sonda não reaplicou configurações.
+- Movimento após 342,72 s. GET confirmou o mesmo estado inicial e final, onboard, slot 1, 800/800 DPI, LOD 2, 8000 Hz configurados e 50% de bateria.
+
+Os pedidos próximos ao movimento são compatíveis com retomada. Não demonstram o instante de entrada em sono ou a causa da reconfiguração. Resumo local conferido. ACLs originais restauradas e verificadas.
+
+## D40 · 18/12/2026 · série de inatividade com marcador X
+
+Mesmo DEX do D39 pelo receptor c54d. Estado inicial onboard, perfil 1, X/Y 800, LOD 2, taxa configurada 8000 Hz e bateria 50%. A seleção automática indicou somente HID++ 02 e evdev 00. Na execução assistida os comandos de ACL receberam aprovações separadas. Cada etapa partiu da referência e confirmou modo host e X 805 com ACK e duas leituras. O tempo até o primeiro movimento inclui a reação ao aviso.
+
+A primeira etapa de 30 s foi válida. Ao abrir a espera de 60 s, uma perda na fila evdev invalidou aquela tentativa. A série parou. Por GET separado, identidade e setor conferidos, modo 02 e X 805 ainda ativos. Restauração de X 800 e onboard, slot 1 confirmado. Correção para abrir uma fila de atividade nova em cada janela e retomada em 60 s.
+
+| Prazo | Inatividade até o movimento | GET após movimento | Pedido de reconfiguração 1d4b | Estado final |
+| --- | --- | --- | --- | --- |
+| 30 s | 34,18 s | host, X 805 | nenhum observado | X 800 e onboard restaurados |
+| 60 s | 64,64 s | host, X 805 | nenhum observado | X 800 e onboard restaurados |
+| 120 s | 133,85 s | host, X 805 | nenhum observado | X 800 e onboard restaurados |
+| 300 s | 342,07 s | onboard, X 800 | um, cerca de 2 ms antes do movimento observado | já original, sem reaplicação |
+
+Nenhum reinício do contador nas quatro amostras válidas. Nenhuma notificação 41 de queda do enlace. Os prazos são momentos de aviso. A verificação só ocorreu após a reação do responsável. Os dados são compatíveis com a perda do estado host em repouso prolongado, sem provar o instante de entrada em sono ou um limiar exato de 300 s. Não inferir que um pedido 1d4b autoriza reaplicar ajustes.
+
+Identidade, slot 1, setor 1, X/Y 800, LOD 2 e taxa 8000 Hz conferidos ao fim. Bateria 50%. As ACLs voltaram ao estado inicial. A seleção dos nós e os comandos de concessão e remoção foram validados no host em etapas separadas. A execução integrada dos dois diálogos pelo próprio monitor foi simulada. Total de 31 testes offline da bancada, incluindo cancelamento, ACL alterada por terceiros, reenumeração, retorno espontâneo e resumo por etapa.
