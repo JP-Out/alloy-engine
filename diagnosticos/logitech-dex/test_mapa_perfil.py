@@ -40,3 +40,24 @@ class Campos(unittest.TestCase):
                 self.assertEqual(ativo.observar_sensor(sensor), (x, padrao))
         with self.assertRaises(RuntimeError):
             ativo.observar_sensor(bytes(16))
+        for imagem in (base, alterada):
+            pacotes = e.pacotes(13, imagem, ativo=True)
+            self.assertEqual(pacotes[0][4:10], bytes.fromhex("0001000000ff"))
+            self.assertEqual(b"".join(p[4:] for p in pacotes[1:-1]), imagem[255:510]+b"\0")
+
+    def test_ciclos_ativo(self):
+        from pathlib import Path
+        import tempfile
+        fases = ("ida", "ciclo", "volta", "final")
+        with tempfile.TemporaryDirectory() as temp:
+            raiz = Path(temp)
+            for nome, usb in zip(fases, ("a", "b", "b", "c")):
+                if nome in ("ciclo", "final"):
+                    with self.assertRaises(RuntimeError), e.diario(
+                            raiz, nome, "a", "id", "ativo", fases):
+                        self.fail()
+                with e.diario(raiz, nome, usb, "id", "ativo", fases):
+                    pass
+                with self.assertRaises(RuntimeError), e.diario(
+                        raiz, nome, "x", "id", "ativo", fases):
+                    self.fail()

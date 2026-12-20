@@ -29,7 +29,7 @@ def mapa(imagem, controle):
 def coletar(d41, campo):
     exigir(os.geteuid() != 0, "Use usuário comum")
     original, _, unidade = e.referencia(d41)
-    raiz = PASTA / ("perfil2-" + campo)
+    raiz = pasta_campo(campo)
     exigir(not raiz.exists(), "Já existe referência ou ensaio para o campo")
     alvo = localizar_cabo()
     no = Path("/dev") / alvo[0].name
@@ -64,15 +64,12 @@ def coletar(d41, campo):
         print(*perfil)
 
 
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("d41", type=Path)
-    parser.add_argument("campo", choices=("y", "lod", "cabo"))
-    args = parser.parse_args()
-    coletar(args.d41, args.campo)
-
-
 CAMPOS = {"y": (6, 32, 37), "lod": (8, 2, 1), "cabo": (1, 3, 2)}
+
+
+def pasta_campo(campo):
+    exigir(campo in (*CAMPOS, "ativo"), "Campo inválido")
+    return PASTA / ("perfil1-x" if campo == "ativo" else "perfil2-" + campo)
 
 
 def candidato(imagem, campo):
@@ -94,7 +91,7 @@ def candidato(imagem, campo):
 def referencia_nova(d41, campo):
     import json
     base, _, unidade = e.referencia(d41)
-    raiz = PASTA / ("perfil2-" + campo)
+    raiz = pasta_campo(campo)
     e.privado(raiz, True)
     pastas = list(raiz.glob("dex-6b1-*"))
     exigir(len(pastas) == 1, "Referência ausente ou ambígua")
@@ -110,4 +107,15 @@ def referencia_nova(d41, campo):
            and tuple(map(bytes.fromhex, m["contexto"])) == e.CONTEXTO
            and m["setores"] == [sha(original[i:i+255]) for i in range(0, 1530, 255)],
            "Backup cabeado divergente")
+    if campo == "ativo":
+        from ativo import candidato_x
+        return original, candidato_x(original), unidade
     return original, candidato(original, campo), unidade
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("d41", type=Path)
+    parser.add_argument("campo", choices=(*CAMPOS, "ativo"))
+    args = parser.parse_args()
+    coletar(args.d41, args.campo)

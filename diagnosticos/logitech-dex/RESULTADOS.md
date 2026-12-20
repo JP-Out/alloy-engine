@@ -270,3 +270,19 @@ Ciclo confirmado, nova instância no cabo e ACL renovada. Carga 60%. Duas leitur
 ## D56 · 20/12/2026 · LOD restaurado e referência da taxa
 
 Segundo ciclo confirmado. Nova instância, ACL renovada, carga 60%. Dupla GET igual a D53 em todos os bytes. LOD restaurado em 2. Novo backup independente da taxa confirmado em duas leituras, seis CRCs válidos e SHA-256 igual a D50. Slot 1 ativo e setor 2 com índice de cabo 3.
+
+## D57 · 20/12/2026 · taxa cabeada do setor 2 desabilitado
+
+Após autorização individual e duas leituras iguais ao backup de D56, carga 61%. Uma ida pelo cabo. Duas leituras completas iguais à imagem proposta, SHA-256 `93de2001dc01f592dffc6cef37687ee65e9ce1305a817b09317024e3e8800f23`. Byte 1 do setor 2 passou de 3 para 2 (índice nominal de 500 Hz). Apenas os offsets globais 511, 763 e 764 mudaram. Rádio, índice inicial e cinco níveis intactos. 8061.2 ativo continuou em 3 (1000 Hz), slot 1.
+
+## D58 · 20/12/2026 · retenção e volta da taxa
+
+Ciclo confirmado, c0a0 reenumerado e ACL renovada. Carga 60%. Dupla integral idêntica a D57, byte 1 do setor 2 em 2 e taxa ativa do perfil 1 em 1000 Hz. Uma restauração dos 255 bytes originais. Dupla integral igual ao backup D56 e taxa armazenada de volta ao índice 3. 18 respostas por transação, sem repetição.
+
+## D59 · 20/12/2026 · taxa restaurada e referência do slot ativo
+
+Segundo ciclo físico, instância nova e ACL renovada. Bateria 60%. Duas leituras finais idênticas aos 1530 bytes de D56. Índice de cabo 3 em todos os perfis. Sem medir o efeito físico do índice 2 inativo. Autorização da taxa consumida. Uma nova dupla GET em sessão independente confirmou os seis CRCs e o SHA-256 de D50 para o backup privado do perfil ativo, com 2202.5 em 800/800, LOD 2, cabo 1000 Hz.
+
+## D60 · 20/12/2026 · X do nível inicial do perfil 1 ativo
+
+Autorização individual para uma ida e restauração pelo cabo, incluindo verificação no receptor e marcador host temporário. 50 testes Python aprovados antes do envio. Carga 62%. Duas leituras de referência idênticas a D59. Uma transação no setor 1. Dupla imediata igual à proposta, SHA-256 `4e9861299c917a9bf153f65b2e1254b12c904fe8d2e7bf884386cbed8459b41a`. Somente offsets 259, 508 e 509. 2202.5 mudou X atual e padrão de 800 para 805 sem selecionar perfil nem reaplicar. Y atual e padrão 800, LOD 2 e 1000 Hz inalterados. Efeito confirmado na telemetria. Deslocamento físico não medido.

@@ -50,13 +50,13 @@ def referencia(pasta):
 
 
 @contextmanager
-def diario(raiz, fase, instancia, unidade, campo="x"):
+def diario(raiz, fase, instancia, unidade, campo="x", fases=FASES):
     """A existência de uma fase sem conclusão bloqueia inclusive após queda do processo."""
     raiz.mkdir(mode=0o700, exist_ok=True)
     privado(raiz, True)
     sincronizar(raiz.parent)
-    pos = FASES.index(fase)
-    for i, nome in enumerate(FASES):
+    pos = fases.index(fase)
+    for i, nome in enumerate(fases):
         caminho = raiz / (nome + ".jsonl")
         if i >= pos:
             exigir(not caminho.exists(), "Fase já iniciada. Não repetir")
@@ -65,7 +65,8 @@ def diario(raiz, fase, instancia, unidade, campo="x"):
         ultimo = json.loads(caminho.read_text().splitlines()[-1])
         exigir(ultimo["evento"] == "confirmada" and ultimo["unidade"] == unidade
                and ultimo["fase"] == nome, "Quarentena ou etapa incompleta")
-        exigir(ultimo["instancia"] != instancia, "Ciclo físico não demonstrado")
+        if not (campo == "ativo" and nome == "ciclo" and fase == "volta"):
+            exigir(ultimo["instancia"] != instancia, "Ciclo físico não demonstrado")
     caminho = raiz / (fase + ".jsonl")
     fd = os.open(caminho, os.O_WRONLY | os.O_EXCL | os.O_CREAT | os.O_NOFOLLOW, 0o600)
     with os.fdopen(fd, "w") as arq:
@@ -79,7 +80,7 @@ def diario(raiz, fase, instancia, unidade, campo="x"):
             os.fsync(arq.fileno())
 
         try:
-            log("inicio", autorizacao=f"DEX setor 2 {campo} ida e restauracao", campo=campo, referencia=D41)
+            log("inicio", autorizacao=f"DEX {campo} ida e restauracao", campo=campo, referencia=D41)
             yield log
             log("confirmada")
         except BaseException as erro:
@@ -123,11 +124,11 @@ def dupla(q, unidade, esperado, conferir, log, etapa, raiz):
     print(etapa, "duas leituras integrais iguais", sha(a[0]), flush=True)
 
 
-def pacotes(indice, imagem):
+def pacotes(indice, imagem, *, ativo=False):
     exigir(indice == 13, "Índice 8100 inesperado")
     validar(imagem)
-    dados = imagem[INICIO:FIM]
-    partes = [(6, bytes.fromhex("0002000000ff"))]
+    dados = imagem[255:510] if ativo else imagem[INICIO:FIM]
+    partes = [(6, bytes.fromhex("0001000000ff" if ativo else "0002000000ff"))]
     partes += [(7, dados[i:i+16]) for i in range(0, 255, 16)]
     partes.append((8, b""))
     return [bytes([0x11, 255, indice, fn * 16 + 11]) + p.ljust(16, b"\0")
@@ -141,8 +142,8 @@ def troca(fd, pacote):
     return os.read(fd, 64)
 
 
-def transmitir(fd, indice, imagem, conferir, log):
-    for i, pacote in enumerate(pacotes(indice, imagem), 1):
+def transmitir(fd, indice, imagem, conferir, log, *, ativo=False):
+    for i, pacote in enumerate(pacotes(indice, imagem, ativo=ativo), 1):
         log("pendente", numero=i, funcao=pacote[3] >> 4, hash=sha(pacote))
         conferir()
         inicio = time.monotonic()
