@@ -350,3 +350,23 @@ Primeiro ciclo confirmado, nova instância e ACL renovada. Indicador 60%. Duas l
 ## D75 · 20/12/2026 · taxa restaurada e referência do nível 1
 
 Segundo ciclo confirmado, indicador 60%. Duas leituras integrais iguais a D72 com taxa ativa 1000 Hz. Backup independente do nível 1 confirmado por duas passagens, seis CRCs válidos e mesmo hash de D66. Índice inicial 0. Segundo nível em X/Y 1200, LOD 2, passo anunciado de 10 DPI.
+
+## D76 · 20/12/2026 · X do nível 1 no perfil 1
+
+Autorização individual após D75. Carga 61%. Dupla inicial igual a D75. Uma ida, duas leituras iguais ao candidato `f6b0ae9b42af28947c6846165dafc340768a762bb385eca16b43ecf1d894c17a`. X 1200 → 1210 no segundo nível. Apenas offsets 264, 508 e 509. Índice inicial 0 e shift 0 intactos. 2202.5 continuou em 800/800 atuais e padrões, LOD 2, taxa armazenada e 8061.2 em 3.
+
+## D77 · 20/12/2026 · retenção e volta do nível 1
+
+Após ciclo confirmado, nova instância e ACL, indicador 60%. Dupla idêntica a D76, inclusive X 1210 no nível 1. 2202.5 permaneceu em 800/800 atuais e padrões no nível inicial 0. Não houve seleção do nível editado. Uma restauração pelo backup D75, dupla integral idêntica ao original, sem mudança do sensor ou da taxa.
+
+## D78 · 20/12/2026 · nível restaurado e referência do índice
+
+No segundo ciclo, o primeiro inventário passivo encontrou o cabo ausente. Nenhum HID foi aberto nessa condição. Após reencaixe confirmado pelo responsável, c0a0 isolado novamente na mesma porta e ACL renovada. Carga 60%. Dupla integral igual a D75, X do nível 1 novamente 1200. Novo backup duplo do índice inicial com hash de D66, níveis intactos e seis CRCs válidos.
+
+## D79 · 20/12/2026 · índice inicial 0 → 1
+
+Autorização individual após D78, carga 61%. Dupla inicial idêntica a D78. Uma ida com diferença exclusiva nos offsets 257, 508 e 509 (byte 2 do setor 1 e CRC). Duas leituras integrais iguais ao candidato `a238f13f34f168bda2a0e53dd55c4a5b3b30ed0c873c749729170fb84446ef90`. 2202.5 repetiu X/Y atuais em 800/800 e padrões em 1200/1200. O índice mudou os padrões sem efeito imediato nos eixos em uso. Ambos os retratos permaneceram estáveis. LOD 2, 1000 Hz, cinco níveis e shift 0 preservados.
+
+## D80 · 20/12/2026 · índice após ciclo e restauração
+
+Ciclo confirmado, nova instância e ACL, carga 60%. Dupla integral igual a D79. Índice 1 persistiu. 2202.5 mostrou novamente X/Y atuais 800/800 e padrões 1200/1200. A partida não adotou o par de 1200 neste ensaio. A causa e o papel de outros estados internos não foram determinados. Restauração única pelo backup D78. Dupla idêntica ao original, 800/800 tanto atuais quanto padrões, LOD 2 e 1000 Hz. Isto limita a inferência de D50 e D61 sobre a partida.

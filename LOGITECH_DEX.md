@@ -30,6 +30,8 @@ C = cabo c0a0 revisão 3703, MPM 37.03.0007, BL2 38.03.0007, onboard, slot 1. R 
 | Y ativo no nível 0 | 800 e 805 DPI | 8100.6/7/8 cabo | 800 → 805 → 800 em 2202.5 atual e padrão | aplicado ao ligar, byte 1 intacto | C D66–D69 | persistência validada | P0 |
 | LOD ativo no nível 0 | códigos 2 e 1 | 8100.6/7/8 cabo | 2 → 1 → 2 em 2202.5 | aplicado ao ligar | C D69–D72 | persistência validada | P1 |
 | Taxa ativa do perfil 1 | índices 3 e 2 | 8100.6/7/8 cabo | 1000 → 500 → 1000 Hz em 8061.2 | aplicada ao ligar | C D72–D75 | persistência validada | P0 |
+| Nível 1, X no perfil ativo | 1200 e 1210 DPI | 8100.6/7/8 cabo | 1200 → 1210 → 1200 | persistiu sem selecionar o nível | C D75–D78 | persistência validada nos bytes | P1 |
+| Índice de DPI padrão | 0 e 1 testados | 8100.6/7/8 cabo | índice 0 → 1 → 0, padrões 800 → 1200 → 800 | padrão persistiu, atuais em 800 após ciclo | C D78–D80 | persistência validada para o padrão | P1 |
 | Botões | 5 registros primários e 5 alternativos por perfil, cliques pendentes | remapeamento excluído | — | slot | C D04, R D10 | leitura validada | P2 |
 | LED físico e RGB | nenhum controle público identificado | desconhecido | — | desconhecida | C D03, R D10 | investigação | P2 |
 
@@ -66,7 +68,7 @@ As faixas compartilham os extremos. A medição de movimento não comprova 8.000
 
 ## Persistência no mouse · DEX-PERFIL
 
-[Mapa dos cinco níveis em D50](diagnosticos/logitech-dex/RESULTADOS.md#d50--20122026--dex-perfil-2-mapa-e-backup-de-y). O índice inicial observado é 0. Após desligar e ligar, 2202.5 refletiu o primeiro nível em onboard nos dois transportes. O índice de shift também vale 0. A leitura não isola qual índice o firmware consultou. Os ensaios no setor 2 avaliam bytes armazenados, sem ativar o perfil.
+[Mapa dos cinco níveis em D50](diagnosticos/logitech-dex/RESULTADOS.md#d50--20122026--dex-perfil-2-mapa-e-backup-de-y). D79–D80 isolaram o byte 2 do perfil 1. A mudança 0 → 1 persistiu e selecionou o segundo par como padrão em 2202.5. O DPI atual permaneceu em 800/800 imediatamente e ao ligar. Distinguir nível padrão do nível em uso. O byte 3 permaneceu em 0. Os ensaios no setor 2 avaliam bytes armazenados, sem ativar o perfil.
 
 [Gate 6A e plano 6B.2](diagnosticos/logitech-dex/PERFIL.md) · [D41 e D42](diagnosticos/logitech-dex/RESULTADOS.md#d41--backup-nativo-do-diretório-e-dos-cinco-perfis). Backup do diretório e dos cinco perfis validado por duas leituras. Em D47, duas leituras imediatas confirmaram X 800 → 805 DPI no setor 2 desabilitado, com mudança apenas no campo e CRC. O perfil 1 ativo ficou intacto. D48 confirmou a retenção após o ciclo e o retorno imediato ao backup. D49 confirmou a restauração integral após o segundo ciclo. D60–D62 demonstraram mudança imediata do X atual e padrão no perfil ativo, partida e troca de transporte. D63 confirmou o retorno automático de 810 em host para 805 gravados após 412,93 s sem atividade. O aviso aos 342,55 s não determina o instante da mudança. D64–D65 confirmaram a restauração dos 1530 bytes e a partida em 800 DPI. A edição geral de perfis permanece em **investigação**. Manter perfis somente em leitura e ajustes host como temporários. Não oferecer “Salvar no mouse” ou prometer retenção sem reaplicação.
 
@@ -79,7 +81,9 @@ As faixas compartilham os extremos. A medição de movimento não comprova 8.000
 | X temporário em host | Grava e não persiste | Ajuste ao vivo. O modo onboard recuperou o X salvo sem intervenção do app. |
 | Y e LOD no nível 0 ativo via cabo | Grava e persiste e é aplicado | Estado 2202.5 após gravação e ao ligar. |
 | Taxa cabeada no perfil 1 | Grava e persiste e é aplicada | 8061.2 confirmou 500 Hz na partida. |
-| Taxa de rádio no perfil ativo, níveis 1–4, edição do índice inicial e gravação via receptor | Não testado | Não extrapolar a partir do setor 2 ou da leitura pelo rádio. |
+| Nível 1, X 1210 no cabo | Grava e persiste | Não selecionado. Aplicação desse valor pendente. |
+| Índice 1 no cabo | Grava mas não é aplicado como DPI atual | Padrão 1200 e atual 800, inclusive após ciclo. |
+| Taxa de rádio no perfil ativo, gravação dos níveis 2–4 e gravação via receptor | Não testado | Não extrapolar a partir do setor 2 ou da leitura pelo rádio. |
 | Firmware, macros, remapeamento, pareamento e reset de memória | Proibido | Fora do escopo autorizado. |
 
 ## Recorte para o Figma
