@@ -27,6 +27,8 @@ C = cabo c0a0 revisão 3703, MPM 37.03.0007, BL2 38.03.0007, onboard, slot 1. R 
 | LOD do perfil 2 desabilitado | byte 8, códigos 1 e 2 | 8100.6/7/8 | 2 → 1 → 2, taxa intacta | ambas as imagens após ciclo | C D53–D56 | persistência validada nos bytes | P2 |
 | Taxa cabeada do perfil 2 desabilitado | byte 1, índices 3 e 2 | 8100.6/7/8 | 1000 → 500 → 1000 Hz nominais | ambas as imagens após ciclo | C D56–D59 | persistência validada nos bytes | P2 |
 | Perfil 1 ativo, nível inicial | índice 0, Y 800, LOD 2 | 8100.6/7/8 via cabo | X 800 → 805 → 800 em 2202.5 atual e padrão | 805 após ciclo, troca para rádio e inatividade | C D59–D61/D64–D65, R D62–D63 | persistência validada para X | P0 |
+| Y ativo no nível 0 | 800 e 805 DPI | 8100.6/7/8 cabo | 800 → 805 → 800 em 2202.5 atual e padrão | aplicado ao ligar, byte 1 intacto | C D66–D69 | persistência validada | P0 |
+| LOD ativo no nível 0 | códigos 2 e 1 | 8100.6/7/8 cabo | 2 → 1 → 2 em 2202.5 | aplicado ao ligar | C D69–D71 | persistência validada | P1 |
 | Botões | 5 registros primários e 5 alternativos por perfil, cliques pendentes | remapeamento excluído | — | slot | C D04, R D10 | leitura validada | P2 |
 | LED físico e RGB | nenhum controle público identificado | desconhecido | — | desconhecida | C D03, R D10 | investigação | P2 |
 
@@ -74,7 +76,8 @@ As faixas compartilham os extremos. A medição de movimento não comprova 8.000
 | X no nível 0 do perfil 1 ativo | Grava e persiste | Sensor e memória concordaram após partida, rádio e inatividade. Escrita via cabo. |
 | X, Y, LOD e taxa cabeada no perfil 2 | Grava e persiste | Apenas armazenamento no perfil desabilitado, sem testar aplicação. |
 | X temporário em host | Grava e não persiste | Ajuste ao vivo. O modo onboard recuperou o X salvo sem intervenção do app. |
-| Y, LOD e taxas no perfil ativo, níveis 1–4, edição do índice inicial e gravação via receptor | Não testado | Não extrapolar a partir do setor 2 ou da leitura pelo rádio. |
+| Y e LOD no nível 0 ativo via cabo | Grava e persiste e é aplicado | Estado 2202.5 após gravação e ao ligar. |
+| Taxas no perfil ativo, níveis 1–4, edição do índice inicial e gravação via receptor | Não testado | Não extrapolar a partir do setor 2 ou da leitura pelo rádio. |
 | Firmware, macros, remapeamento, pareamento e reset de memória | Proibido | Fora do escopo autorizado. |
 
 ## Recorte para o Figma

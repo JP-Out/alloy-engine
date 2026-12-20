@@ -98,6 +98,8 @@ def executar(d41, fase, campo="ativo"):
     from mapa_perfil import referencia_nova, pasta_campo
 
     exigir(os.geteuid() != 0, "Use usuário comum")
+    if campo == "ativo-radio":
+        exigir(fase in ("volta", "final"), "Somente restauração cabeada após o rádio")
     original, candidato, unidade = referencia_nova(d41, campo)
     raiz = pasta_campo(campo) / "diario"
     alvo = e.localizar_cabo()
@@ -151,7 +153,7 @@ if __name__ == "__main__":
     parser.add_argument("d41", type=Path)
     parser.add_argument("fase", choices=("ida", "ciclo", "volta", "final"))
     parser.add_argument("--campo", choices=("ativo", "ativo-y", "ativo-lod", "ativo-taxa",
-                                            "ativo-nivel", "ativo-indice"), default="ativo")
+                                            "ativo-nivel", "ativo-indice", "ativo-radio"), default="ativo")
     parser.add_argument("--confirmacao", required=True)
     args = parser.parse_args()
     prefixo = "perfil1-x" if args.campo == "ativo" else args.campo

@@ -35,3 +35,38 @@ class Perfil3(unittest.TestCase):
                 ativo.validar_estado(c, "ativo-"+nome, True)
             with self.assertRaises(RuntimeError):
                 ativo.validar_estado(c, "ativo-nivel", False)
+
+    def test_bateria_radio(self):
+        import setor_radio as r
+        from unittest.mock import Mock, patch
+        with patch.object(r.time, "sleep"):
+            q = Mock()
+            q.get.return_value = bytes([50, 4, 0, 0])
+            self.assertEqual(r.carga(q), 50)
+            for dados in ([49, 4, 0, 0], [60, 2, 0, 0], [70, 4, 1, 1]):
+                q.get.return_value = bytes(dados)
+                with self.assertRaises(RuntimeError):
+                    r.carga(q)
+            q.get.side_effect = [bytes([60, 4, 0, 0]), bytes([61, 4, 0, 0])]
+            with self.assertRaises(RuntimeError):
+                r.carga(q)
+
+    def test_radio_restrito(self):
+        from unittest.mock import Mock, patch
+        base = test_backup_perfil.Simulacao().referencia()
+        with self.assertRaises(RuntimeError):
+            e.pacotes(13, base, ativo=True, radio=True)
+        with self.assertRaises(RuntimeError):
+            ativo.executar(None, "ida", "ativo-radio")
+        with patch.object(e, "sha", return_value="4e9861299c917a9bf153f65b2e1254b12c904fe8d2e7bf884386cbed8459b41a"):
+            pacotes = e.pacotes(13, base, ativo=True, radio=True)
+            self.assertEqual(len(pacotes), 18)
+            self.assertTrue(all(p[1] == 1 for p in pacotes))
+            self.assertEqual(pacotes[0][4:10].hex(), "0001000000ff")
+            for n in range(18):
+                for falha in (TimeoutError(), bytes(4), bytes.fromhex("1101ff0d6b05"), bytes(20)):
+                    respostas = [p[:4]+bytes(16) for p in pacotes[:n]]+[falha]
+                    with patch.object(e, "troca", side_effect=respostas) as troca:
+                        with self.assertRaises((TimeoutError, RuntimeError)):
+                            e.transmitir(None, 13, base, Mock(), Mock(), ativo=True, radio=True)
+                        self.assertEqual(troca.call_count, n+1)

@@ -124,14 +124,17 @@ def dupla(q, unidade, esperado, conferir, log, etapa, raiz):
     print(etapa, "duas leituras integrais iguais", sha(a[0]), flush=True)
 
 
-def pacotes(indice, imagem, *, ativo=False):
+def pacotes(indice, imagem, *, ativo=False, radio=False):
+    if radio:
+        exigir(ativo and sha(imagem) == "4e9861299c917a9bf153f65b2e1254b12c904fe8d2e7bf884386cbed8459b41a",
+               "Somente X 805 do perfil 1 via rádio")
     exigir(indice == 13, "Índice 8100 inesperado")
     validar(imagem)
     dados = imagem[255:510] if ativo else imagem[INICIO:FIM]
     partes = [(6, bytes.fromhex("0001000000ff" if ativo else "0002000000ff"))]
     partes += [(7, dados[i:i+16]) for i in range(0, 255, 16)]
     partes.append((8, b""))
-    return [bytes([0x11, 255, indice, fn * 16 + 11]) + p.ljust(16, b"\0")
+    return [bytes([0x11, 1 if radio else 255, indice, fn * 16 + 11]) + p.ljust(16, b"\0")
             for fn, p in partes]
 
 
@@ -142,13 +145,13 @@ def troca(fd, pacote):
     return os.read(fd, 64)
 
 
-def transmitir(fd, indice, imagem, conferir, log, *, ativo=False):
-    for i, pacote in enumerate(pacotes(indice, imagem, ativo=ativo), 1):
+def transmitir(fd, indice, imagem, conferir, log, *, ativo=False, radio=False):
+    for i, pacote in enumerate(pacotes(indice, imagem, ativo=ativo, radio=radio), 1):
         log("pendente", numero=i, funcao=pacote[3] >> 4, hash=sha(pacote))
         conferir()
         inicio = time.monotonic()
         r = troca(fd, pacote)
-        if len(r) >= 6 and r[1:5] == b"\xff\xff" + pacote[2:4]:
+        if len(r) >= 6 and r[1:5] == pacote[1:2] + b"\xff" + pacote[2:4]:
             log("erro_hidpp", numero=i, codigo=r[5])
             raise RuntimeError(f"Relatório {i} recusado, erro HID++ {r[5]:02x}")
         exigir(len(r) == 20 and r[:4] == pacote[:4], f"Resposta {i} divergente")

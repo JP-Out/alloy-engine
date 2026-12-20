@@ -318,3 +318,19 @@ Cabo c0a0 isolado, revisão 3703 e mesma identidade e firmware de D41. GET duplo
 ## D67 · 20/12/2026 · Y ativo, ida
 
 Autorização específica após D66. 53 testes Python aprovados. Carga 73%. Antes, dupla integral idêntica a D66. Depois, duas leituras iguais ao candidato `71225874c205e73c14f8e1a85a5f092e384a1562d76b22db33bbd6e6e196970b`. Apenas offsets 261, 508 e 509 (byte 6 do setor 1 e CRC). 2202.5 registrou Y atual e padrão 800 → 805 imediatamente. X 800, LOD 2, byte 1 e 8061.2 em 3 (1000 Hz).
+
+## D68 · 20/12/2026 · partida e volta de Y
+
+Ciclo físico confirmado, nova instância e ACL na interface 02. Carga 61%. Dupla igual a D67. 2202.5 manteve X 800 e Y 805 atuais e padrões, LOD 2. Restauração única do setor 1 pelo backup D66. Dupla imediata reproduziu os 1530 bytes de D66 e X/Y 800. Taxa armazenada e 8061.2 em 3 antes e depois.
+
+## D69 · 20/12/2026 · Y restaurado e referência de LOD
+
+Segundo ciclo confirmado, ACL renovada. Dupla GET igual a D66 e Y 800 atual e padrão. Novo backup independente de LOD com duas leituras integrais concordantes, seis CRCs válidos, mesmo hash de D66. O indicador de carga passou de 61% a 100% entre enumerações. Não estimar energia por essa variação.
+
+## D70 · 20/12/2026 · LOD ativo, ida
+
+Autorização individual após D69. Indicador 100%. Uma ida precedida por dupla igual a D69. Dupla posterior idêntica ao candidato `6dc53c49e74ef77f4b2962a6f3095293e4afbcb276739c9a620262fdf600eebd`. Apenas offsets 263, 508 e 509. Estado 2202.5 byte 9 passou de 2 para 1. Ambos os eixos em 800 e taxa 1000 Hz mantidos. A leitura confirma o código em uso, sem medir distância de corte.
+
+## D71 · 20/12/2026 · partida e volta de LOD
+
+Nova instância após ciclo confirmado e ACL renovada, indicador 60%. Dupla igual a D70 com LOD 1 em 2202.5. Uma restauração pelo backup D69. Duas leituras completas idênticas a D69 com LOD 2, 800/800 DPI e 1000 Hz. O indicador variou de 100 para 60% entre instâncias. O critério de bateria do rádio será avaliado no próprio receptor.
