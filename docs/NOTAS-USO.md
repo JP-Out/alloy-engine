@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Evitar textos explicativos sobre o funcionamento interno da interface (tooltips e notas do tipo "como isso funciona"): manter apenas mensagens curtas que informem um fato ou um estado úteis ao usuário. Manter tudo padronizado: usar somente as cores, os tamanhos e os espaçamentos já definidos no Design System (quadro Foundations do Figma: https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65), sem inventar valores novos; se faltar um valor, defini-lo primeiro no Figma a partir dos tokens existentes. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 25 referências pendentes — 1 de interface, 12 de lógica e 12 de prototipação.
+**Resumo:** 26 referências pendentes — 1 de interface, 12 de lógica e 13 de prototipação.
 
 ## Ordem de execução
 
@@ -118,6 +118,7 @@ Prototipar com os componentes e tokens do Foundations, nos dois temas, e entrega
 | 3 | REF-043 | Tecla pressionada acende e esmaece na prévia | Onda 2 |
 | 4 | REF-025 | Novos layouts e formatos de teclado | Onda 3a |
 | 5 | REF-048 | Tela do mouse Logitech DEX: prototipar só o que ele controla | PR #54 integrado, aprovação no Figma |
+| 6 | REF-049 | Não exibir o P/N do periférico na interface | Aplicar a todas as telas de Identificação |
 
 ## Interface e consistência visual
 
@@ -1021,7 +1022,7 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
   - Rótulos do LOD: a bancada leu os códigos 1 e 2 e não confirmou a unidade; o código 0 está pendente.
   - Como a tela representa a taxa configurada e o movimento medido, já que 8.000 Hz sustentados não foram comprovados.
   - Estado exibido quando o mouse volta ao modo onboard e o ajuste ainda não foi reaplicado.
-  - P/N da unidade, pendente.
+  - P/N da unidade: 810010257 (etiqueta), registrado só na documentação de bancada; nunca na interface (ver REF-049).
 - **Diretrizes:** Usar apenas cores, tamanhos e espaçamentos do Foundations, reutilizando os componentes existentes (slider, seletor, bateria, identificação). Sem texto explicativo; manter só mensagens curtas que informem um fato útil.
 - **Resultado da investigação de gravação (19/12/2026, PR #58, ainda aberto):** a gravação persistente no perfil onboard do DEX funcionou pelo Linux, sem software do fabricante. Um único ensaio, no perfil 2 (desabilitado), alterou o DPI de X de 800 para 805, manteve o valor após desligar e ligar e restaurou os 800 DPI; depois da restauração e de um segundo desligamento, os 1.530 bytes ficaram idênticos ao backup. As permissões temporárias foram removidas. Ainda não validados: gravação no perfil ativo, LOD, taxa de relatórios, DPI de Y e o comportamento após inatividade. A gravação continua bloqueada para o aplicativo até essas validações e exige autorização por ensaio. Se forem aprovadas, a tela deixa de depender da reaplicação em modo host e passa a ter uma ação explícita de gravar no mouse, nos moldes de "Gravar no headset" (aplicar, reler e gravar), que ainda não existe no protótipo e exige novo quadro e aprovação.
 - **Conflito a resolver antes de implementar (apenas se a gravação no perfil não for liberada):** Manter o ajuste exige reaplicá-lo quando o mouse voltar ao onboard, e o AGENTS.md proíbe reaplicar configurações físicas na conexão, na inicialização e no encerramento. A confiabilidade dessa reaplicação não foi testada. Decidir a regra (por exemplo, reaplicar só a configuração que o usuário definiu na sessão, com releitura) e registrar a exceção antes da implementação.
@@ -1034,3 +1035,19 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
 - **Dependências e referências:** PR #54 (matriz `LOGITECH_DEX.md`), DEVICE_CAPABILITIES.md (seção 1), IMPLEMENTATION_PLAN.md ("Retomada do mouse"), AGENTS.md (regra de reaplicação), REF-038 (mensagens curtas, sem texto explicativo).
 - **Justificativa:** Mostrar ao usuário somente o que o mouse realmente controla, sem expor detalhes de funcionamento do protocolo.
 - **Evidência:** Decisão do usuário por voz em 18/12/2026; matriz de bancada do PR #54.
+
+### REF-049 — Não exibir o P/N (código de peça) do periférico na interface
+
+- **Data:** 20/12/2026
+- **Status:** Pendente (prototipação). Diretriz para todas as telas de Identificação e Propriedades; nenhum quadro ou código a altera hoje.
+- **Área:** Todos os periféricos / Configurações / Identificação
+- **Categoria:** Prototipação e Design System (decisão de conteúdo das telas de propriedades)
+- **Comportamento desejado (decisão do usuário em 20/12/2026):** O P/N (código de peça da etiqueta) não aparece como texto fixo na tela de propriedades nem em outro ponto da interface. Ele pode constar na documentação de bancada para registrar a unidade testada, como o P/N 810010257 do DEX em LOGITECH_DEX.md.
+- **Diretrizes:** A identificação mostrada ao usuário vem de dado lido do aparelho (modelo, conexão, ID USB, revisão, firmware). Nada de constante por modelo no código ou na interface (global e agnóstico de hardware).
+- **Critérios de aceite:**
+  - Nenhuma tela de Identificação exibe P/N, em nenhum periférico.
+  - O protótipo do DEX (REF-048) não inclui P/N.
+  - Nenhum P/N fixo no código do aplicativo.
+- **Dependências e referências:** REF-048, REF-036 (nome e identificação globais), LOGITECH_DEX.md.
+- **Justificativa:** Um valor fixo por modelo quebra o princípio de sistema global e fica errado nas outras variantes de cor ou região.
+- **Evidência:** Decisão do usuário por voz em 20/12/2026.
