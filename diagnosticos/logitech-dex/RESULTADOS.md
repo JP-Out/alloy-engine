@@ -6,7 +6,7 @@ Revisão de fontes no [protocolo](PROTOCOL.md). Simulação com `python -B -m un
 
 ## D01 · 18/12/2026 · inventário passivo
 
-Usuário comum. `lsusb -d 046d:`, sysfs via `sonda.py inventario`, propriedades de udev e ACL. Cabo c0a0 e receptor c54d presentes juntos. Interfaces e revisões no protocolo. P/N 810010257 (etiqueta, informado depois pelo responsável). A enumeração confirma o modelo por cabo. Associação do receptor, WPID e Model ID pendentes.
+Usuário comum. `lsusb -d 046d:`, sysfs via `sonda.py inventario`, propriedades de udev e ACL. Cabo c0a0 e receptor c54d presentes juntos. Interfaces e revisões no protocolo. P/N 810-010257 (etiqueta, informado depois pelo responsável). A enumeração confirma o modelo por cabo. Associação do receptor, WPID e Model ID pendentes.
 
 Sem acesso efetivo de leitura e escrita nas duas interfaces 02. O envio de GET via hidraw requer ambos. Parada antes da abertura. Nenhuma alteração, restauração inaplicável. Triagem por nome de processo sem Solaar, ratbagd, Piper, PeriHub ou OpenRGB visíveis. Revalidar exclusividade antes de ensaiar.
 

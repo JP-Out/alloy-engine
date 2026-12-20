@@ -4,7 +4,7 @@
 
 ## Matriz de bancada · 18/12/2026
 
-C = cabo c0a0 revisão 3703, MPM 37.03.0007, BL2 38.03.0007, onboard, slot 1. R = receptor c54d revisão 1404. R com firmware 07.02.B0011, slot de enlace 1. Mesmo DEX em ambos. P/N 810010257 (etiqueta, informado pelo responsável). Nada liberado para produto. Escrita reversível indica retorno positivo, dupla leitura e restauração confirmada. O deslocamento físico e a altura de corte não foram medidos. Um erro seguido do valor original mantém o gate em leitura. As linhas “em host” descrevem o ajuste temporário de sessão por 2202.6 e 8061.3, que nunca persiste. A persistência no mouse vem só da gravação do perfil por 8100.6/7/8, nas linhas de perfil abaixo (D47–D95).
+C = cabo c0a0 revisão 3703, MPM 37.03.0007, BL2 38.03.0007, onboard, slot 1. R = receptor c54d revisão 1404. R com firmware 07.02.B0011, slot de enlace 1. Mesmo DEX em ambos. P/N 810-010257 (etiqueta, informado pelo responsável). Nada liberado para produto. Escrita reversível indica retorno positivo, dupla leitura e restauração confirmada. O deslocamento físico e a altura de corte não foram medidos. Um erro seguido do valor original mantém o gate em leitura. As linhas “em host” descrevem o ajuste temporário de sessão por 2202.6 e 8061.3, que nunca persiste. A persistência no mouse vem só da gravação do perfil por 8100.6/7/8, nas linhas de perfil abaixo (D47–D95).
 
 | Capacidade | Leitura e domínio | Comando de escrita identificado | Escrita confirmada por leitura | Persistência | Transporte e evidência | Gate | Prioridade |
 | --- | --- | --- | --- | --- | --- | --- | --- |
