@@ -92,7 +92,7 @@ Cada coluna identifica o transporte usado para gravar o setor 1 ativo. “Aplica
 | Níveis 2–4 | Apenas leitura | Apenas leitura |
 | Firmware, macros, remapeamento, pareamento e reset de memória | Proibido | Proibido |
 
-O setor 2 desabilitado reteve X, Y, LOD e taxa cabeada em ensaios separados pelo cabo. A alteração de X em host é temporária e deixou de valer em D63. Uma leitura bem-sucedida via LIGHTSPEED não demonstra escrita por esse transporte. D83–D84 demonstraram escrita de X pelo rádio. D87–D90 demonstraram Y, LOD e taxa cabeada, com retenção em um ciclo conjunto. D91–D93 confirmaram a taxa sem fio em ciclo separado. D94 confirmou o retorno dos 1530 bytes originais pelo cabo, com 8000 Hz armazenados. A leitura após novo ciclo natural continua pendente. Cada resultado vale para o perfil e o passo testados.
+O setor 2 desabilitado reteve X, Y, LOD e taxa cabeada em ensaios separados pelo cabo. A alteração de X em host é temporária e deixou de valer em D63. Uma leitura bem-sucedida via LIGHTSPEED não demonstra escrita por esse transporte. D83–D84 demonstraram escrita de X pelo rádio. D87–D90 demonstraram Y, LOD e taxa cabeada, com retenção em um ciclo conjunto. D91–D93 confirmaram a taxa sem fio em ciclo separado. D94 confirmou o retorno dos 1530 bytes originais pelo cabo, com 8000 Hz armazenados. D95 confirmou, por GET pelo receptor após novo ciclo do interruptor, os 1530 bytes originais e 8000 Hz ativos. Cada resultado vale para o perfil e o passo testados.
 
 ## Recorte para o Figma
 
