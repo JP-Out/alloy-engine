@@ -93,7 +93,12 @@ def imagem_ativa(original, campo):
 CAMPOS = {"y": (6, 32, 37), "lod": (8, 2, 1), "cabo": (1, 3, 2)}
 
 
+LOTES = ("lote-a", "lote-b")
+
+
 def pasta_campo(campo):
+    if campo in LOTES:
+        return PASTA / ("perfil-" + campo)
     exigir(campo in (*CAMPOS, "ativo", *ATIVOS), "Campo inválido")
     if campo in ATIVOS:
         return PASTA / ("perfil3-" + campo)
@@ -116,7 +121,7 @@ def candidato(imagem, campo):
     return bytes(dados)
 
 
-def referencia_nova(d41, campo):
+def backup_novo(d41, campo):
     import json
     base, _, unidade = e.referencia(d41)
     raiz = pasta_campo(campo)
@@ -135,6 +140,11 @@ def referencia_nova(d41, campo):
            and tuple(map(bytes.fromhex, m["contexto"])) == e.CONTEXTO
            and m["setores"] == [sha(original[i:i+255]) for i in range(0, 1530, 255)],
            "Backup cabeado divergente")
+    return original, unidade
+
+
+def referencia_nova(d41, campo):
+    original, unidade = backup_novo(d41, campo)
     if campo in ATIVOS:
         return original, imagem_ativa(original, campo), unidade
     if campo == "ativo":
@@ -146,6 +156,6 @@ def referencia_nova(d41, campo):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("d41", type=Path)
-    parser.add_argument("campo", choices=(*CAMPOS, "ativo", *ATIVOS))
+    parser.add_argument("campo", choices=(*CAMPOS, "ativo", *ATIVOS, *LOTES))
     args = parser.parse_args()
     coletar(args.d41, args.campo)

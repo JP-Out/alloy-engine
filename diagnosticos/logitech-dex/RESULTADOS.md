@@ -396,3 +396,23 @@ Receptor removido. Nova instância c0a0 na mesma porta, sem ACL remanescente. No
 O responsável confirmou desligamento com interrupção de alimentação pela ponta do computador, preservando a conexão USB-C no mouse. Nova instância do cabo, sem receptor, ACL renovada para GET. Bateria indicada 60%. Duas leituras completas iguais a D81, SHA-256 `af75893fd1258bc9e3795d3384106ad38f9c6bebabeb50ddc6f6d746d0afcd97`. Diretório, cinco perfis, campos desconhecidos e seis CRCs íntegros. Perfil 1 ativo em onboard, 800/800 DPI atuais e padrões, LOD 2 e taxa 1000 Hz. ACL removida, três interfaces com permissões originais e HID++ sem acesso do usuário comum.
 
 Em D66–D86, seis ensaios individuais, uma ida e uma volta cada, 18 respostas correlacionadas por transação, sem repetição. O ensaio sem fio confirmou apenas X no nível 0. A restauração cabeada foi comprovada a partir de imagem íntegra. Nenhum teste de corrupção ou recuperação de transação interrompida. Autorizações consumidas.
+
+## D87 · 20/12/2026 · lote A, referências
+
+O responsável autorizou a sequência em dois lotes descrita antes da execução, com uma autorização para os campos enumerados e as respectivas restaurações pelo cabo. Mantido o controle de ACL por conexão e a confirmação de cada ação física. Novo backup privado por duas leituras no c0a0, SHA-256 `af75893fd1258bc9e3795d3384106ad38f9c6bebabeb50ddc6f6d746d0afcd97`. Seis CRCs válidos. Receptor c54d isolado, vínculo 1 WPID 40b8, modelo, unidade e firmware confirmados. Dupla independente pelo rádio idêntica ao cabo e bateria 100% em duas consultas. X/Y atuais e padrões 800, LOD 2, rádio 8000 Hz e índice de cabo 3.
+
+## D88 · 20/12/2026 · lote A, três gravações pelo rádio
+
+57 testes Python aprovados. Após nova dupla de referência, três transações 8100.6/7/8 sobre o setor 1 ativo. Bateria 100% estável antes de cada envio, 54 respostas correlacionadas sem reenvio. Após cada campo, duas passagens completas reproduziram a respectiva imagem cumulativa. Em cada linha, além do offset indicado, mudaram apenas 508–509 (CRC). X atual e padrão 800 e 8061.2 ativo 8000 Hz em todas.
+
+| Campo | Offset global e mudança | 2202.5 Y atual/padrão e LOD | SHA-256 da imagem integral |
+| --- | --- | --- | --- |
+| Y | 261, 800 → 805 | 805/805, 2 | `71225874c205e73c14f8e1a85a5f092e384a1562d76b22db33bbd6e6e196970b` |
+| LOD | 263, 2 → 1 | 805/805, 1 | `19f5c4da950af80187f883f115e3e6f40d023b5c2b9fd4157ce4bb1866b4f9a2` |
+| Taxa do cabo | 256, índice 3 → 2 | 805/805, 1 | `42e8d9face1b3ac5485fbec8ecffd9f23bff4ea29d12299e8f93c24d14151c72` |
+
+O índice do cabo só mudou na terceira etapa. Aplicação de 500 Hz requer conferir 8061.2 no cabo antes da restauração.
+
+## D89 · 20/12/2026 · retenção conjunta do lote A
+
+O responsável confirmou desligamento por 10 s pelo interruptor, cabo sem alimentação e receptor mantido. Vínculo e identidade revalidados. Dupla integral igual à última linha de D88. Y 805 atual e padrão, LOD 1, rádio 8000 Hz e índice cabeado 2 preservados. A retenção dos três campos foi observada em conjunto. A janela não isola a retenção das imagens intermediárias.

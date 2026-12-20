@@ -128,3 +128,11 @@ Para poupar a porta USB-C, manter a ponta do mouse encaixada e interromper a ali
 ### Fechamento DEX-PERFIL-3
 
 [D66–D86](RESULTADOS.md#d66--20122026--dex-perfil-3-níveis-e-referência-de-y) encerram os seis ensaios. O byte 2 alterou o padrão e não o par efetivamente usado na partida. A escrita via LIGHTSPEED foi demonstrada para X do nível 0 e a volta foi exclusivamente pelo cabo. A última dupla após ciclo reproduziu os 1530 bytes originais. Nenhuma autorização de gravação em aberto.
+
+## DEX · dois lotes pelo LIGHTSPEED
+
+A sequência autorizada após D86 restringe-se a um lote A com três substituições cumulativas do perfil 1 (Y, LOD e índice de cabo), um lote B isolado para o índice de rádio e uma volta pelo cabo por lote. [Executor](lote_radio.py) e [simulações](test_lote_radio.py). Cada lote parte de um novo backup cabeado privado, duplo e idêntico à referência. O B exige confirmação da volta do A. Registram-se confirmação física e permissão por conexão. O cabo pode permanecer encaixado no mouse sem alimentação.
+
+Cada ida valida o enlace, firmware, identidade, perfil, seis setores e CRCs em duas passagens pelo rádio. Exige antes de cada transação duas leituras de bateria estáveis em descarga, pelo menos 50%, além de exclusividade, contexto esperado, identidade e backup revalidados. Um relatório por vez. Exigir confirmação correlacionada dos 18 relatórios e nova dupla integral antes de prosseguir. Mudam apenas o campo escolhido e o CRC em cada etapa. Ausência de resposta, ACK incompleto, perda de acesso, divergência de dispositivo, CRC, imagem ou estado bloqueiam o restante do lote. Preservar o diário, avisar e não repetir. Recuperação somente pelo cabo em estado confiável conforme o protocolo de quarentena. Nunca sobrescrever às cegas uma transação indeterminada.
+
+A retenção é aferida em um ciclo pelo interruptor por lote. No A, a taxa do cabo é conferida com o transporte ativo na volta antes de restaurar. No B, 8061.2 seletor 01 mede a configuração do rádio. Comparar com o backup após a volta. Uma conferência imediata da restauração não demonstra sua retenção após novo ciclo. A fase final GET pode aproveitar uma reinicialização natural em nova instância do cabo. Não atribuir ao A um ciclo isolado se houver outra escrita entre a restauração e a conferência.

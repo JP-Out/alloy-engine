@@ -124,10 +124,19 @@ def dupla(q, unidade, esperado, conferir, log, etapa, raiz):
     print(etapa, "duas leituras integrais iguais", sha(a[0]), flush=True)
 
 
+IMAGENS_RADIO = {
+    "4e9861299c917a9bf153f65b2e1254b12c904fe8d2e7bf884386cbed8459b41a",
+    "71225874c205e73c14f8e1a85a5f092e384a1562d76b22db33bbd6e6e196970b",
+    "19f5c4da950af80187f883f115e3e6f40d023b5c2b9fd4157ce4bb1866b4f9a2",
+    "42e8d9face1b3ac5485fbec8ecffd9f23bff4ea29d12299e8f93c24d14151c72",
+    "bda71bed5756239767a759ced0b2a085e1d1b523d25c71f968af844240761648",
+}
+
+
 def pacotes(indice, imagem, *, ativo=False, radio=False):
     if radio:
-        exigir(ativo and sha(imagem) == "4e9861299c917a9bf153f65b2e1254b12c904fe8d2e7bf884386cbed8459b41a",
-               "Somente X 805 do perfil 1 via rádio")
+        exigir(ativo and sha(imagem) in IMAGENS_RADIO,
+               "Imagem fora dos ensaios de rádio do perfil 1")
     exigir(indice == 13, "Índice 8100 inesperado")
     validar(imagem)
     dados = imagem[255:510] if ativo else imagem[INICIO:FIM]
