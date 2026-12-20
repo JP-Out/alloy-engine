@@ -17,7 +17,7 @@ C = cabo c0a0 revisão 3703, MPM 37.03.0007, BL2 38.03.0007, onboard, slot 1. R 
 | Movimento no kernel | C 1000 Hz, mediana 1000 µs e média 993 quadros/s. R 8000 Hz, mediana 125 µs e média 4707 quadros/s | — | — | sessão | R D22, C D31 | leitura validada | P0 |
 | Taxa onboard por rádio | 125/250/500/1000/2000/4000/8000 Hz, atual 8000 | 8061.3 | não, erro 02 | slot 1 indica 8000 Hz | R D10/D14 | leitura validada | P0 |
 | Modo temporário | 01 onboard e 02 host | 8100.1 | sim, ida e volta | sessão, volta ao onboard em D33/D35/D37 | R D15/D20, C D25/D30 | escrita reversível validada | P0 |
-| X e Y em host | mesmos domínios, eixo independente no passo testado | 2202.6 | sim, 800 → 805 → 800 DPI em cada eixo | sessão, X voltou a 800 em D33/D35/D37, Y pendente | R D16–D17, C D26–D27 | escrita reversível validada | P0 |
+| X e Y em host | mesmos domínios, eixo independente no passo testado | 2202.6 | sim, 800 → 805 → 800 DPI em cada eixo | sessão, X voltou a 800 em D33/D35/D37 e a 805 em D63, Y pendente | R D16–D17/D63, C D26–D27 | escrita reversível validada | P0 |
 | LOD em host | códigos 1 e 2, 0 pendente | 2202.6 | sim, 2 → 1 → 2 | sessão, persistência pendente | R D18, C D28 | escrita reversível validada | P1 |
 | Taxa em host | opções por transporte | 8061.3 | C 1000 → 500 → 1000 Hz, R 8000 → 4000 → 8000 Hz | sessão, persistência pendente | R D19, C D29 | escrita reversível validada | P0 |
 | Slot ativo | 1 de 5 | seleção excluída | — | slot 1 após troca e após ciclo isolado | C D03–D04, R D10/D23 | leitura validada | P2 |
@@ -26,7 +26,7 @@ C = cabo c0a0 revisão 3703, MPM 37.03.0007, BL2 38.03.0007, onboard, slot 1. R 
 | Primeiro Y do perfil 2 desabilitado | 800 e 805 DPI | 8100.6/7/8 | 800 → 805 → 800, byte 1 intacto | ambas as imagens após ciclo | C D50–D53 | persistência validada nos bytes | P2 |
 | LOD do perfil 2 desabilitado | byte 8, códigos 1 e 2 | 8100.6/7/8 | 2 → 1 → 2, taxa intacta | ambas as imagens após ciclo | C D53–D56 | persistência validada nos bytes | P2 |
 | Taxa cabeada do perfil 2 desabilitado | byte 1, índices 3 e 2 | 8100.6/7/8 | 1000 → 500 → 1000 Hz nominais | ambas as imagens após ciclo | C D56–D59 | persistência validada nos bytes | P2 |
-| Perfil 1 ativo, nível inicial | índice 0, Y 800, LOD 2 | 8100.6/7/8 via cabo | X 800 → 805 em 2202.5 atual e padrão | 805 após ciclo e troca para rádio | C D59–D61, R D62 | persistência validada para X | P0 |
+| Perfil 1 ativo, nível inicial | índice 0, Y 800, LOD 2 | 8100.6/7/8 via cabo | X 800 → 805 → 800 em 2202.5 atual e padrão | 805 após ciclo, troca para rádio e inatividade | C D59–D61/D64–D65, R D62–D63 | persistência validada para X | P0 |
 | Botões | 5 registros primários e 5 alternativos por perfil, cliques pendentes | remapeamento excluído | — | slot | C D04, R D10 | leitura validada | P2 |
 | LED físico e RGB | nenhum controle público identificado | desconhecido | — | desconhecida | C D03, R D10 | investigação | P2 |
 
@@ -65,7 +65,17 @@ As faixas compartilham os extremos. A medição de movimento não comprova 8.000
 
 [Mapa dos cinco níveis em D50](diagnosticos/logitech-dex/RESULTADOS.md#d50--20122026--dex-perfil-2-mapa-e-backup-de-y). O índice inicial observado é 0. Após desligar e ligar, 2202.5 refletiu o primeiro nível em onboard nos dois transportes. O índice de shift também vale 0. A leitura não isola qual índice o firmware consultou. Os ensaios no setor 2 avaliam bytes armazenados, sem ativar o perfil.
 
-[Gate 6A e plano 6B.2](diagnosticos/logitech-dex/PERFIL.md) · [D41 e D42](diagnosticos/logitech-dex/RESULTADOS.md#d41--backup-nativo-do-diretório-e-dos-cinco-perfis). Backup do diretório e dos cinco perfis validado por duas leituras. Em D47, duas leituras imediatas confirmaram X 800 → 805 DPI no setor 2 desabilitado, com mudança apenas no campo e CRC. O perfil 1 ativo ficou intacto. D48 confirmou a retenção após o ciclo e o retorno imediato ao backup. D49 confirmou a restauração integral após o segundo ciclo. D60–D62 demonstraram mudança imediata do X atual e padrão no perfil ativo, partida e troca de transporte. A edição geral de perfis permanece em **investigação**. Manter perfis somente em leitura e ajustes host como temporários. Não oferecer “Salvar no mouse” ou prometer retenção sem reaplicação.
+[Gate 6A e plano 6B.2](diagnosticos/logitech-dex/PERFIL.md) · [D41 e D42](diagnosticos/logitech-dex/RESULTADOS.md#d41--backup-nativo-do-diretório-e-dos-cinco-perfis). Backup do diretório e dos cinco perfis validado por duas leituras. Em D47, duas leituras imediatas confirmaram X 800 → 805 DPI no setor 2 desabilitado, com mudança apenas no campo e CRC. O perfil 1 ativo ficou intacto. D48 confirmou a retenção após o ciclo e o retorno imediato ao backup. D49 confirmou a restauração integral após o segundo ciclo. D60–D62 demonstraram mudança imediata do X atual e padrão no perfil ativo, partida e troca de transporte. D63 confirmou o retorno automático de 810 em host para 805 gravados após 412,93 s sem atividade. O aviso aos 342,55 s não determina o instante da mudança. D64–D65 confirmaram a restauração dos 1530 bytes e a partida em 800 DPI. A edição geral de perfis permanece em **investigação**. Manter perfis somente em leitura e ajustes host como temporários. Não oferecer “Salvar no mouse” ou prometer retenção sem reaplicação.
+
+### Evidência para planejar “Salvar no mouse”
+
+| Capacidade | Resultado | Limite |
+| --- | --- | --- |
+| X no nível 0 do perfil 1 ativo | Grava e persiste | Sensor e memória concordaram após partida, rádio e inatividade. Escrita via cabo. |
+| X, Y, LOD e taxa cabeada no perfil 2 | Grava e persiste | Apenas armazenamento no perfil desabilitado, sem testar aplicação. |
+| X temporário em host | Grava e não persiste | Ajuste ao vivo. O modo onboard recuperou o X salvo sem intervenção do app. |
+| Y, LOD e taxas no perfil ativo, níveis 1–4, edição do índice inicial e gravação via receptor | Não testado | Não extrapolar a partir do setor 2 ou da leitura pelo rádio. |
+| Firmware, macros, remapeamento, pareamento e reset de memória | Proibido | Fora do escopo autorizado. |
 
 ## Recorte para o Figma
 

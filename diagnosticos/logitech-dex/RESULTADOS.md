@@ -294,3 +294,19 @@ Primeiro ciclo confirmado com interruptor desligado e cabo removido por 10 s, me
 ## D62 · 20/12/2026 · leitura de retenção pelo receptor
 
 Com o mouse ligado, retirada do cabo e conexão do c54d isolado. ACL temporária na interface 02 e leitura do evento do mouse, sem registro de trajetórias. Vínculo 1 WPID 40b8, modelo, assinatura de unidade, firmware de mouse e receptor conferidos. Duas leituras nativas dos seis setores pelo rádio idênticas ao candidato D60, CRCs válidos. Onboard, perfil 1 ativo, X atual e padrão 805, Y 800, LOD 2, 8000 Hz. A imagem gravada no cabo foi lida pelo receptor sem reaplicar o ajuste. Nenhum comando de escrita de setor via LIGHTSPEED.
+
+## D63 · 20/12/2026 · inatividade com perfil 1 alterado
+
+Pelo receptor de D62, X original de 805 DPI no modo host. Marcador de um passo para 810 confirmado em duas consultas. Janela passiva sem GET nem atividade até o aviso aos 342,55 s. Primeiro movimento aos 412,93 s, sem reinícios do contador. Dois pedidos de reconfiguração próximos ao movimento. Antes de qualquer restauração explícita, GET confirmou modo 01 onboard, perfil 1, X 805, Y 800, LOD 2 e taxa de 8000 Hz. Não foi necessário reenviar modo ou DPI. Duas leituras integrais idênticas a D60. O ajuste temporário de X deixou de valer e a imagem gravada permaneceu intacta. O tempo exato da transição e o sono interno continuam indeterminados.
+
+O comando de remoção das duas ACLs terminou com sucesso. O limite de uso da revisão automática interrompeu a conferência local. Na retomada, o receptor já havia reenumerado. HID++ e evento do mouse estavam sem ACLs adicionais. Não houve outro envio de setor durante a pausa.
+
+## D64 · 20/12/2026 · retorno ao cabo e restauração do perfil ativo
+
+Após a pausa, receptor retirado, cabo c0a0 isolado e nova autorização de ACL. Carga 60%. Identidade de D59, dois GET integrais iguais a D60 e X atual/padrão 805. Uma transação de restauração dos 255 bytes originais do setor 1 pelo backup D59. Ida e volta com 18 respostas correlacionadas cada. Dupla imediata igual aos 1530 bytes de D59. X atual/padrão voltou a 800, Y 800, LOD 2 e taxa 1000 Hz. Sem seleção de perfil ou reaplicação.
+
+## D65 · 20/12/2026 · perfil ativo restaurado após segundo ciclo
+
+O responsável confirmou a mesma sequência de D61, interruptor desligado, cabo fora por 10 s, mesma porta e receptor ausente. Nova instância e ACL temporária apenas para GET. Bateria 60%. Duas leituras integrais idênticas a D59, SHA-256 `af75893fd1258bc9e3795d3384106ad38f9c6bebabeb50ddc6f6d746d0afcd97`. Diretório, cinco perfis, seis CRCs e campos opacos originais. Perfil 1 ativo em onboard, X e Y atuais e padrões 800, LOD 2 e cabo em 1000 Hz. ACL removida e permissões originais conferidas nas três interfaces.
+
+Ensaios encerrados. Quatro autorizações individuais consumidas em D50–D65, uma ida e uma restauração por campo. Não houve escrita de memória pelo receptor. A persistência de Y, LOD e taxa cabeada foi verificada apenas nos bytes do perfil 2 inativo. Não houve medição de distância física nem ensaio de recuperação após interrupção de energia durante uma transação.

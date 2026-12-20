@@ -144,6 +144,11 @@ Comandos e resultados de validação em [README.md](README.md) e [TESTING.md](TE
 
 [Bancada D01–D37](diagnosticos/logitech-dex/RESULTADOS.md). Cabo e LIGHTSPEED confirmaram leituras, rejeição dos ajustes em onboard e escrita reversível de X/Y, LOD e taxa em host. Perfil 1 preservado. Movimento medido a 993 e 4.707 quadros/s, respectivamente. D32–D37 registraram retorno ao onboard e perda do passo de X após inatividade, desligamento e troca do rádio para o cabo. ACLs temporárias encerradas. D39–D40 registraram pedidos de reconfiguração após repouso prolongado. X 805 permaneceu aos 133,85 s e voltou a 800 aos 342,07 s em ensaios distintos. Sono sem confirmação direta. [Matriz e pendências](LOGITECH_DEX.md). Interface e produto suspensos.
 
-## DEX-PERFIL · 19/12/2026
+## DEX-PERFIL · 19–20/12/2026
 
 [6A–6B.1](diagnosticos/logitech-dex/PERFIL.md) com backup GET dos seis setores de diretório e perfis validado em duas leituras. D42 simulou X 800 → 805 no setor 2 desabilitado e restauração integral em RAM. 6B.2 autorizado para uma ida e uma restauração. D47 confirmou por duas leituras a ida no cabo após a comparação das portas USB. D48 confirmou a retenção e a restauração imediata. D49 confirmou os 1530 bytes originais após novo ciclo. 6B.2 encerrado apenas para o X armazenado no perfil 2 desabilitado. Produto suspenso.
+
+
+## DEX-PERFIL-2 · 20/12/2026
+
+[D50–D65](diagnosticos/logitech-dex/RESULTADOS.md#d50--20122026--dex-perfil-2-mapa-e-backup-de-y) concluídos. Y, LOD e taxa cabeada persistiram no setor 2 inativo. X do perfil 1 persistiu após ciclo, troca para rádio e inatividade. Restauração integral confirmada após segundo ciclo. ACLs encerradas. [Matriz e limites](LOGITECH_DEX.md). Produto suspenso.
