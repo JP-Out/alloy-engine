@@ -172,3 +172,18 @@ A primeira etapa de 30 s foi válida. Ao abrir a espera de 60 s, uma perda na fi
 Nenhum reinício do contador nas quatro amostras válidas. Nenhuma notificação 41 de queda do enlace. Os prazos são momentos de aviso. A verificação só ocorreu após a reação do responsável. Os dados são compatíveis com a perda do estado host em repouso prolongado, sem provar o instante de entrada em sono ou um limiar exato de 300 s. Não inferir que um pedido 1d4b autoriza reaplicar ajustes.
 
 Identidade, slot 1, setor 1, X/Y 800, LOD 2 e taxa 8000 Hz conferidos ao fim. Bateria 50%. As ACLs voltaram ao estado inicial. A seleção dos nós e os comandos de concessão e remoção foram validados no host em etapas separadas. A execução integrada dos dois diálogos pelo próprio monitor foi simulada. Total de 31 testes offline da bancada, incluindo cancelamento, ACL alterada por terceiros, reenumeração, retorno espontâneo e resumo por etapa.
+
+## D41 · backup nativo do diretório e dos cinco perfis
+
+18/12/2026, [Gate 6B.1](PERFIL.md). Receptor c54d revisão 1404, firmware 07.02.B0011, bootloader 02.11. Slot de enlace 1, WPID 40b8, modelo 40b8c0a00000, MPM 37.03.0007 e BL2 38.03.0007. ACL temporária autorizada somente na 02. Nenhum configurador conhecido ou outro processo visível no nó. Sonda como usuário comum, exclusivamente GET, sem mudanças de modo, perfil ou memória. A ACL voltou ao estado original e a leitura do nó pelo usuário voltou a ser negada.
+
+Duas leituras completas idênticas. Cada passagem cobriu o diretório e cinco setores de perfil de 255 bytes com sobreposição e CRC conferidos. Modo onboard, slot 1, X/Y 800/800, LOD 2, rádio 8000 Hz. Slot 1 habilitado, 2–5 desabilitados. Backup privado relido e validado contra o manifesto. Nenhum conteúdo nativo, nome de perfil ou identificador unitário versionado.
+
+| Escopo em ordem de setor | Bytes | SHA-256 |
+| --- | ---: | --- |
+| Arquivo integral 0–5 | 1530 | `af75893fd1258bc9e3795d3384106ad38f9c6bebabeb50ddc6f6d746d0afcd97` |
+| Somente perfis 1–5 | 1275 | `3523809072e3d3a2724fbe084225b2ea21e64bf7fefc9a3d969b491e72669918` |
+
+## D42 · simulação offline da proposta 6B.2
+
+19/12/2026. Reabertura privada de D41, confirmação do SHA-256 integral, hashes por setor, seis CRCs e igualdade byte a byte dos perfis 2–5. Na cópia em RAM, alterar X inicial do perfil 2 de 800 para 805 modificou apenas os offsets 514, 763 e 764 do arquivo, um byte de dados e dois de CRC. Reposição integral do setor 2 reproduziu exatamente os 1530 bytes. Nenhum pacote enviado. **Gravação física, retenção e restauração no mouse pendentes de autorização e ensaio.**

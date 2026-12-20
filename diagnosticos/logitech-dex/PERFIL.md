@@ -1,0 +1,71 @@
+# DEX-PERFIL · persistência nativa
+
+Escopo de bancada do DEX 40b8c0a00000, aplicação MPM 37.03.0007, BL2 38.03.0007. [Ensaios anteriores](RESULTADOS.md) e [protocolo](PROTOCOL.md). Produto e escrita de memória bloqueados. A autorização de host temporário do PR #54 não cobre esta etapa.
+
+## Gate 6A · investigação sem escrita
+
+A leitura local confirma setores íntegros e valores coerentes com a telemetria. Há uma transação pública candidata para substituir um setor. A aceitação, o momento em que o firmware altera a memória, a atomicidade, o desgaste, a retenção e a recuperação de escrita parcial continuam desconhecidos. O resultado de SAVE_VALUES do ASTRO não transfere nenhuma garantia ao DEX.
+
+### Escopo de 8100
+
+- GET 0 descreve memória 1, formato de perfil 7, formato de macro 1, cinco perfis de usuário, um de fábrica anunciado, cinco botões e 16 setores de 255 bytes. GET 2 e 4 consultam modo e perfil em uso. Esses controles pertencem ao dispositivo. O índice do perfil ativo é separado do nível de DPI e do slot de enlace do receptor.
+- O setor 0 é o diretório compartilhado. Cada entrada tem endereço de setor em dois bytes big-endian, habilitação e um byte preservado. No DEX observado, 1 habilitado, 2–5 desabilitados. Desabilitado não significa vazio. Cada setor 1–5 contém um perfil independente na leitura. A abrangência física de uma gravação ainda não foi medida.
+- GET 5 lê blocos de 16 bytes. Setor e offset são inteiros de 16 bits big-endian. Para 255 bytes, ler 0, 16, …, 224 e 239. O byte 239 sobreposto deve coincidir. O CRC cobre os bytes 0–252, inclusive opacos. CRC-16/IBM-3740 (CCITT-FALSE), polinômio 1021 hex, inicial ffff, sem reflexão, XOR final 0000, resultado big-endian em 253–254. Vetor ASCII 123456789 → 29b1 hex.
+- A sequência candidata das referências abre o setor com função 6 (setor, offset zero e comprimento 255, todos u16 big-endian), transmite em ordem pela função 7 (15 blocos de 16 e 15 bytes úteis no último relatório, preenchimento zero fora do tamanho) e finaliza com 8. Uma transação de 18 relatórios por imagem, cada qual com resposta correlacionada. É substituição integral mesmo para um único campo. Tratar o primeiro envio como potencialmente destrutivo. Não há prova de cancelamento seguro antes da finalização.
+- Nenhuma função acima autoriza alterar modo, selecionar ou habilitar perfil, editar o diretório ou regravar os demais setores. Permanecem desconhecidos os efeitos internos sobre cópias, índices, perfil em RAM e outras áreas não lidas. Não usar escrita global, fallback, reset ou serialização que reconstrua campos.
+
+### Mapa do setor de perfil
+
+Offsets decimais a partir de zero. A preservação proposta é cópia exata da imagem lida, inclusive campos ausentes da interface. Não se atribui função a bytes desconhecidos.
+
+| Bytes | Interpretação e força da evidência |
+| --- | --- |
+| 0, 1 | Índices de taxa de rádio e cabo. Perfil 1 contém 6 e 3, coerentes com 8000 e 1000 Hz nos GET por transporte. Perfis 2–5 contêm 3 e 3. Correspondência observada, sem prova de escrita. |
+| 2, 3 | Índices de nível padrão e shift segundo PeriHub e #1676. Ambos zero na coleta anterior, significado não isolado fisicamente. |
+| 4–28 | Cinco níveis, início 4 + 5i para i de 0 a 4. X e Y u16 little-endian, seguidos de um código LOD. Leituras coerentes com 800, 1200, 1600, 2400 e 3200 DPI, LOD 2. Não inferir rótulos nem milímetros. |
+| 29–43 | Opacos. Referências propõem BHOP no byte 37. Sem comprovação local. |
+| 44–47 | Dois u16 little-endian. Valores 60 e 300 no perfil 1, significado temporal proposto, sem prova de unidades ou causalidade. |
+| 48–111, 112–159 | Áreas de vínculos primários e alternativos propostas. Cinco registros de quatro bytes observados em cada início. Preservar integralmente, sem interpretar ou executar ações. |
+| 160–207 | Área candidata de nome UTF-16LE. Não decodificar, normalizar ou publicar. |
+| 208–252 | Opacos. Há hipóteses de blocos de LED e reserva, sem controle de LED comprovado. |
+| 253–254 | CRC do setor, validado localmente em D04 e D10. |
+
+### Comparação das fontes públicas
+
+- [Solaar, OnboardProfiles](https://github.com/pwr-Solaar/Solaar/blob/e7304c4c451cc9bb4f206a914844525e67856a28/lib/logitech_receiver/hidpp20.py) descreve leitura e escrita por setor. O carregador observado recusa formatos acima de 5 e a rotina global pode escrever o diretório e múltiplos perfis. Não usar como editor de formato 7.
+- [PeriHub, leitura de formato 7](https://github.com/hex-dump/perihub/blob/b03e825ea879c365713d19bc9943790c49446224/crates/perihub-core/src/hidpp/profile.rs), [transação genérica](https://github.com/hex-dump/perihub/blob/b03e825ea879c365713d19bc9943790c49446224/crates/perihub-core/src/hidpp/mod.rs) e [relato do DEX](https://github.com/hex-dump/perihub/issues/32). Interpretador de leitura coerente com a unidade. A função genérica de escrita não demonstra suporte de gravação no DEX.
+- [logi-cli, Features.swift](https://github.com/meech-io/logi-cli/blob/986f62cce5b46f08bd6eb6d561622430787fadb0/Sources/logi/Features.swift) e [relato em macOS](https://github.com/meech-io/logi-cli). Confirma a hipótese de transação e CRC. O editor de DPI usa o byte 1 como estágio, escreve ambos os eixos e pode preencher LOD. O byte 1 coincide com a taxa cabeada local. Não reproduzir esse editor.
+- [libratbag #1676](https://github.com/libratbag/libratbag/pull/1676/files) em 30ffb47 propõe X/Y/LOD a partir de 4, duas taxas e campos opacos. Não transferir enumeração de LOD ou reconstrução do setor. [#1806](https://github.com/libratbag/libratbag/pull/1806/files) em f35c425 sugere LOD antes de X, força host para a família e admite preenchimento ff em falha de leitura. O endereço de X coincide, mas os demais pressupostos não estabelecem o layout nem a gravabilidade deste DEX. Ambos os PRs estavam abertos na consulta. Nenhuma dessas fontes substitui um ensaio nesta unidade.
+
+## Gate 6B.1 · backup nativo validado
+
+[Registro D41](RESULTADOS.md#d41--backup-nativo-do-diretório-e-dos-cinco-perfis). A sonda [backup_perfil.py](backup_perfil.py) abre a interface 02 como usuário comum para transmitir somente consultas. Confere o receptor, o vínculo e a versão das entidades, valida a instância e compara o identificador de unidade em memória. Duas passagens completas na mesma abertura, com 96 leituras de bloco por passagem. Compara os 1.530 bytes, os firmwares, a identidade e o contexto (descritor, modo, slot, sensor e taxa). A trava é consultiva. A triagem de processos não exclui escritores invisíveis.
+
+O arquivo privado `setores.bin` concatena os setores 0 a 5 na ordem numérica, sem cabeçalho. O setor n ocupa [255n, 255n + 255), em bytes. O manifesto local contém hashes individualizados, identidade resumida e contexto. Os dois arquivos são criados sem sobrescrever, com modo 0600 em pasta 0700, sincronizados e relidos. Registrar os hashes independentemente do manifesto. O backup cobre todo o diretório e todos os perfis de usuário referenciados. Não constitui imagem dos 16 setores anunciados, da ROM, de áreas internas ou de macros. Não existe recuperação demonstrada para essas áreas.
+
+## Gate 6B.2 · proposta única, bloqueada até consentimento
+
+**Pergunta do ensaio.** O firmware desta unidade aceita substituir e restaurar os 255 bytes de um perfil desabilitado, mantendo o diretório e os demais perfis byte a byte e retendo a imagem após perda de alimentação externa e ciclo do interruptor?
+
+**Alvo.** Setor 2 desabilitado, primeiro nível, somente X de 800 para 805 DPI. Os setores 2–5 coincidem integralmente. Preferir o 2 ao único ativo (1) reduz o impacto esperado de um perfil inválido. Um defeito no diretório, no firmware ou na alimentação ainda pode comprometer o mouse inteiro. Nunca habilitar o setor, mudar de modo ou trocar de alvo caso seja recusado.
+
+| Campo | Referência | Candidato em RAM | Restauração |
+| --- | --- | --- | --- |
+| X, bytes 4–5 do setor 2 | 20 03 hex | 25 03 hex | 20 03 hex |
+| CRC, bytes 253–254 | original | recalculado | original do backup |
+| Todo o restante | original | idêntico, inclusive Y 800, LOD 2, taxas 3/3, botões e opacos | idêntico |
+
+A simulação [simular_perfil.py](simular_perfil.py) recebe a pasta privada e o SHA-256 integral de D41. Valida e compara a imagem candidata somente em RAM. Os únicos offsets alterados na concatenação são 514, 763 e 764. A volta copia a fatia original [510, 765) do backup, sem reconstruir o perfil. Essa simulação não abre o HID, não publica uma imagem candidata e não prova reversibilidade física.
+
+### Sequência condicionada a autorização
+
+1. Registrar autorização específica para **uma ida no setor 2 e uma restauração exata desse setor**, separadamente identificadas. Nunca interpretar autorização de ida como autorização implícita de retorno. Pausar antes de cada troca física e ajuste de ACL. Usar cabo de dados c0a0 isolado, alimentação estável, bateria carregada e conexão direta. Não depender do rádio durante a gravação. Sem suspensão do computador, comandos concorrentes ou movimento durante o lote. Aguardar confirmação da mesma unidade após cada reenumeração.
+2. Antes de qualquer envio modificador, validar offline o executor de bancada restrito às duas imagens, inclusive falhas injetadas em cada etapa. Reabrir e validar D41. Redescobrir revisão 3703, descritor, modelo e identidade da unidade, MPM, BL2 e 8100. Confirmar perfil 1 ativo em onboard, sensor 800/800, LOD 2 e taxa cabeada de 1000 Hz (seletor 00, índice 3, diferente do índice 6 do rádio). Duas novas leituras GET pelo cabo devem coincidir com D41 nos seis setores e entre si no contexto cabeado. Salvar e sincronizar essa referência contemporânea. A sonda de D41 é exclusiva do receptor. A coleta cabeada e o executor físico não fazem parte da etapa A–C.
+3. Gerar em RAM a partir da referência apenas o candidato acima. Conferir CRC e lista exata de diferenças. Persistir fora do Git um diário com identidade privada, autorização, hashes, instância, fase e marca de envio pendente sincronizada antes de cada relatório modificador. Exigir exclusividade, nó contínuo, um relatório em voo, resposta no formato e correlação esperados e prazo finito, sem retransmissão. Usar a transação 6/7/8 de 6A só para o setor 2. Não executar nenhuma função modificadora de modo ou de seleção.
+4. Após a ida exigir duas leituras integrais iguais ao candidato e contexto ativo inalterado. Aguardar confirmação física para o ciclo. Para evitar alimentação pelo cabo, desligar o interruptor, desconectar a alimentação USB, aguardar 10 s e reconectar e ligar como combinado com o responsável. Reconfirmar identidade com o responsável, renovar acesso se autorizado e comparar duas leituras com o candidato completo. Sem ação do app. A comparação de bytes no perfil inativo não demonstra que o sensor os aplicaria.
+5. Só com correspondência total e autorização de volta, revalidar o candidato ainda presente. Transmitir uma única vez a imagem **original** do setor 2 retirada do backup verificado. Duas leituras imediatas e outras duas após um segundo ciclo físico confirmado devem reproduzir os seis setores, CRCs, hash integral e contexto cabeado originais. Verificar ACLs finais. Encerrar o diário apenas ao confirmar a restauração, mantendo evidência.
+6. **Parada e quarentena.** Em qualquer divergência, erro, timeout, perda de permissão, mudança de instância inesperada, energia instável ou interrupção, parar imediatamente, registrar o último envio possível e avisar o responsável. Se houver envio potencial, considerar a gravação indeterminada. Não reenviar, completar um fluxo truncado, restaurar automaticamente, trocar de slot, resetar ou ciclar energia por conta própria. Preservar a alimentação e o diário. Bloquear novas escritas na unidade inclusive após reconexão. Uma inspeção GET de recuperação depende de orientação explícita, com duas leituras completas, comparação por byte e classificação em original, candidato exato ou outro estado. Original íntegro dispensa escrita. Candidato exato permite propor apenas o retorno autorizado à imagem original. Outro estado ou leitura impossível mantém a quarentena e exige avaliação independente antes de qualquer intervenção. O backup não garante recuperação de uma unidade que deixe de responder.
+
+### Critério de decisão
+
+Mesmo um ensaio positivo provaria somente retenção e restauração do campo X no setor inativo desta unidade. Não promover a escrita do slot 1, edição de taxas ou LOD, aplicação durante uso, resistência a inatividade, segurança contra falta de energia ou gravação no produto. Qualquer outro campo, ativação ou novo ensaio exige decisão própria.

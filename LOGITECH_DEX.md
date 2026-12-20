@@ -56,6 +56,10 @@ Em [D40](diagnosticos/logitech-dex/RESULTADOS.md#d40--18122026--série-de-inativ
 
 As faixas compartilham os extremos. A medição de movimento não comprova 8.000 Hz sustentados. A independência foi confirmada por leitura nos dois transportes em host. Os níveis salvos são um subconjunto do domínio.
 
+## Persistência no mouse · DEX-PERFIL
+
+[Gate 6A e plano 6B.2](diagnosticos/logitech-dex/PERFIL.md) · [D41 e D42](diagnosticos/logitech-dex/RESULTADOS.md#d41--backup-nativo-do-diretório-e-dos-cinco-perfis). Backup do diretório e dos cinco perfis validado por duas leituras. O formato permite preparar em memória uma imagem que preserva os outros campos. A escrita física permanece em **investigação**. Manter perfis somente em leitura e ajustes host como temporários. Não oferecer “Salvar no mouse” ou prometer retenção sem reaplicação.
+
 ## Recorte para o Figma
 
 A aprovação do escopo de interface continua pendente. A evidência para essa decisão é a seguinte.

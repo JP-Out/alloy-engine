@@ -109,3 +109,7 @@ Com o receptor c54d isolado, `acesso.py` confere revisão, descritor, associaç�
 Se o nó for substituído ou terceiros modificarem a ACL, não remover permissões às cegas. Cancelar a senha de limpeza, encerrar à força ou perder a sessão pode deixar uma ACL até a desconexão. Verificar permissões e estado do DEX antes de reiniciar. Uma interrupção de leitura HID++, identidade ou acesso exige parar e investigar. Não tentar reaplicar o estado sem confirmação.
 
 Na série, o aviso de início pede repouso. Ao aviso de prazo, fazer um movimento breve e parar. Cada janela usa uma nova abertura evdev para não herdar a fila da etapa anterior. A duração registrada inclui a reação ao aviso. O script só compara o marcador após a atividade, sem consultar o sensor durante a janela. A etapa verifica o setor 1, modo, slot e estado completo antes e depois. Uma perda de fila invalida a janela. Se o canal HID++ independente continuar íntegro, o script confere a unidade e restaura o marcador antes de interromper. Os resultados não datam a entrada em suspensão.
+
+## Perfis onboard · investigação de memória
+
+[Formato 7, comparação das fontes e proposta 6B.2](PERFIL.md). A sonda de backup usa somente GET. [D41 e D42](RESULTADOS.md#d41--backup-nativo-do-diretório-e-dos-cinco-perfis) distinguem backup físico e simulação offline. O início da gravação por setor continua bloqueado.
