@@ -191,6 +191,7 @@ pub(super) fn physical_snapshot(
         confirmed_operation_id: None,
         headset: reading.map_or(HeadsetState::Unknown, |reading| reading.headset),
         usb_port: None,
+        usb_id: None,
         base_firmware: reading.and_then(|value| value.base_firmware.clone()),
         headset_firmware: reading.and_then(|value| value.headset_firmware.clone()),
         battery: reading.and_then(|value| value.battery),
@@ -259,6 +260,12 @@ impl DemoAstro {
         snapshot.sidetone_access = snapshot.hid_access;
         snapshot.alerts_access = snapshot.hid_access;
         snapshot.noise_gate_access = snapshot.hid_access;
+        // A sessão física também é simulada, como as leituras: a porta e o ID
+        // USB só aparecem com ela, como no modo real (REF-044).
+        if simulated_hid {
+            snapshot.usb_port = Some("1-4".to_owned());
+            snapshot.usb_id = Some(super::catalog::Candidate::Astro.usb_id());
+        }
         snapshot.base_firmware = simulated_hid.then(|| firmware("40372.43"));
         snapshot.headset_firmware = powered.then(|| firmware("39964.43"));
         if simulated_hid {
@@ -643,8 +650,14 @@ mod tests {
         );
         assert!(denied.battery.is_none());
         assert_eq!(denied.routes.len(), 3);
+        // REF-044: porta e ID USB acompanham a sessão física simulada.
+        let on = fixture(DemoScenario::On).snapshot;
+        assert_eq!(on.usb_port.as_deref(), Some("1-4"));
+        assert_eq!(on.usb_id.as_deref(), Some("9886:002c"));
+        assert!(denied.usb_port.is_none() && denied.usb_id.is_none());
         let disconnected = fixture(DemoScenario::Disconnected).snapshot;
         assert!(disconnected.routes.is_empty());
+        assert!(disconnected.usb_port.is_none() && disconnected.usb_id.is_none());
         assert_eq!(disconnected.audio_availability, Availability::Disconnected);
         for (scenario, expected) in [
             (DemoScenario::NoGame, AudioRole::GamePlayback),

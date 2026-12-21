@@ -471,7 +471,7 @@ const english = {
   "Valor salvo": "Saved value",
   "O modo ativo difere do modo salvo.":
     "The active mode differs from the saved mode.",
-  "Conectada · Modo PC": "Connected · PC mode",
+  Conectada: "Connected",
   Identificação: "Identification",
   "Firmware do headset": "Headset firmware",
   "Firmware da base": "Base station firmware",
@@ -479,7 +479,6 @@ const english = {
   "USB na base · Rádio no headset": "USB base station · Wireless headset",
   "Porta USB": "USB port",
   "ID USB": "USB ID",
-  "Número de série do headset": "Headset serial number",
   Preferências: "Preferences",
   "Volume dos alertas": "Alert volume",
   "Ajusta os alertas nativos do headset.":
@@ -519,11 +518,9 @@ const english = {
   "Estado da iluminação desconhecido": "Lighting state unknown",
   "Estado desconhecido": "Unknown state",
   "Formato: #RRGGBB.": "Format: #RRGGBB.",
-  "A prévia ainda não desenha o par escolhido e usa ABNT2 Full Size.":
-    "The preview cannot draw the chosen pair yet and uses ABNT2 Full Size.",
+  "A prévia ainda não desenha o par escolhido e usa":
+    "The preview cannot draw the chosen pair yet and uses",
   Indisponível: "Unavailable",
-  "Fabricante, modelo e layout vêm do catálogo do Alloy. ID e revisão USB só aparecem quando lidos do dispositivo.":
-    "Manufacturer, model and layout come from the Alloy catalog. USB ID and revision only appear when read from the device.",
   Brilho: "Brightness",
   Velocidade: "Speed",
   "Sentido físico em validação": "Physical direction under validation",
@@ -583,8 +580,6 @@ const english = {
   "Lendo a iluminação…": "Reading the lighting…",
   "Leitura simulada com a evidência de bancada (Dev). Não é o estado do teclado.":
     "Reading simulated from bench evidence (Dev). It is not the keyboard state.",
-  "Unidade verificada pela revisão USB, pela interface 01 e pelo descritor da coleção de fabricante ff1c:0092.":
-    "Unit verified by USB revision, interface 01 and the descriptor of vendor collection ff1c:0092.",
   "Mais de uma unidade compatível conectada, sem atributo que as distinga.":
     "More than one compatible unit is connected, with no attribute that tells them apart.",
   "Dados da última conexão verificada.":

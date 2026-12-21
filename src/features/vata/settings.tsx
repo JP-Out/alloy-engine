@@ -71,6 +71,7 @@ export function VataSettings({
   const identity =
     useVataState(device.id, device.generation, true, false).state?.identity ??
     null;
+  const summary = identitySummary(identity);
   const modeId = useId();
   const layoutId = useId();
   const formatId = useId();
@@ -126,7 +127,7 @@ export function VataSettings({
               <Row key={row.title} title={row.title} value={row.value} />
             ))}
           </DeviceInformation>
-          <p className="astro-capability">{t(identitySummary(identity))}</p>
+          {summary && <p className="astro-capability">{t(summary)}</p>}
         </AstroCard>
         <AstroCard title="Preferências">
           {/* Sempre seletores: bloqueados mostram o valor efetivo. A
@@ -182,9 +183,7 @@ export function VataSettings({
           </div>
           {view.limited && (
             <p role="status" className="astro-capability">
-              {t(
-                "A prévia ainda não desenha o par escolhido e usa ABNT2 Full Size.",
-              )}
+              {`${t("A prévia ainda não desenha o par escolhido e usa")} ${view.name}.`}
             </p>
           )}
           {allowed && preferencesError && (

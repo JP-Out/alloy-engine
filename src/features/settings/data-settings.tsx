@@ -377,7 +377,7 @@ export function DataSettings({
                       {t("Representação do teclado")} ·{" "}
                       {exception.keyboard.mode === "global"
                         ? t("Usar padrão global")
-                        : "ABNT2 · Full Size"}
+                        : `${t(choices.keyboardLayout[exception.keyboard.layout])} · ${t(choices.keyboardFormat[exception.keyboard.format])}`}
                     </p>
                   )}
                   <div className="settings-association-field">

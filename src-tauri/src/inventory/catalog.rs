@@ -9,13 +9,26 @@ pub enum Candidate {
     Vata,
 }
 
+/// ID USB (fabricante, produto) que identifica cada candidato.
+const ASTRO_USB: (u16, u16) = (0x9886, 0x002c);
+const VATA_USB: (u16, u16) = (identity::VENDOR_ID, identity::PRODUCT_ID);
+
 impl Candidate {
     pub fn from_usb(vendor: u16, product: u16) -> Option<Self> {
         match (vendor, product) {
-            (0x9886, 0x002c) => Some(Self::Astro),
-            (0x0c45, 0x5004) => Some(Self::Vata),
+            ASTRO_USB => Some(Self::Astro),
+            VATA_USB => Some(Self::Vata),
             _ => None,
         }
+    }
+
+    /// ID USB exibido na Identificação (`vvvv:pppp`), o mesmo da detecção.
+    pub fn usb_id(self) -> String {
+        let (vendor, product) = match self {
+            Self::Astro => ASTRO_USB,
+            Self::Vata => VATA_USB,
+        };
+        format!("{vendor:04x}:{product:04x}")
     }
 
     pub fn config_interface(self) -> u8 {
@@ -108,6 +121,20 @@ mod tests {
             input: true,
             output: true,
         }])
+    }
+
+    #[test]
+    fn the_displayed_usb_id_is_the_one_that_recognized_the_candidate() {
+        // REF-044: a Identificação mostra o ID da detecção, não um texto da tela.
+        for candidate in [Candidate::Astro, Candidate::Vata] {
+            let id = candidate.usb_id();
+            let (vendor, product) = id.split_once(':').unwrap();
+            let vendor = u16::from_str_radix(vendor, 16).unwrap();
+            let product = u16::from_str_radix(product, 16).unwrap();
+            assert!(Candidate::from_usb(vendor, product) == Some(candidate));
+        }
+        assert_eq!(Candidate::Astro.usb_id(), "9886:002c");
+        assert_eq!(Candidate::Vata.usb_id(), "0c45:5004");
     }
 
     #[test]

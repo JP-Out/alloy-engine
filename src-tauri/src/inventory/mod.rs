@@ -1148,6 +1148,11 @@ impl Published {
                 .iter()
                 .find(|(key, generation, _)| *key == device.id && *generation == device.generation)
                 .map(|(_, _, port)| port.clone());
+            // O ID USB acompanha a sessão física, como a porta (REF-044).
+            next.usb_id = next
+                .usb_port
+                .as_ref()
+                .map(|_| catalog::Candidate::Astro.usb_id());
         }
         if next.source == InventorySource::System {
             next.physical_safety = self.physical_safety(&next.id, next.generation);

@@ -273,7 +273,7 @@ impl VataBoard {
             );
             let identity = VataIdentity {
                 verdict,
-                usb_id: format!("{:04x}:{:04x}", identity::VENDOR_ID, identity::PRODUCT_ID),
+                usb_id: super::catalog::Candidate::Vata.usb_id(),
                 revision: observation.revision.map(identity::format_revision),
                 interface: observation.interface,
                 collection: observation.collection.then(|| {
