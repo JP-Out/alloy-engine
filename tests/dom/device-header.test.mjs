@@ -134,7 +134,7 @@ test("Controles usa o cabeçalho global, com estado e sem o nome", () =>
     (container) => {
       const read = header(container);
       assert.deepEqual(pick(read), shape("Controles"));
-      assert.deepEqual(read.status, [{ text: "Sem resposta", icon: true }]);
+      assert.deepEqual(read.status, [{ text: "Conectado", icon: true }]);
       assert.doesNotMatch(read.text, /Fone da sala|ASTRO|Gen 4/);
     },
   ));
@@ -144,7 +144,7 @@ test("Controles usa o cabeçalho global, com estado e sem o nome", () =>
  * comandos IPC do ASTRO foram `watch_astro` e `unwatch_astro` e devolve o
  * cabeçalho lido.
  */
-async function equalizer(battery) {
+async function equalizer(battery, headset = "docked") {
   const library = new EqualizerLibrary({
     list: async () => [],
     edit: () => assert.fail("nada é gravado"),
@@ -171,7 +171,7 @@ async function equalizer(battery) {
         hidGeneration: 1,
         revision: 1,
         confirmedOperationId: null,
-        headset: "docked",
+        headset,
         battery,
       };
     },
@@ -292,5 +292,62 @@ test("REF-055: a carga só aparece com confirmação atual", async () => {
       status[0].text,
       freshness === "current" ? "Carregando" : "Conectado",
     );
+  }
+});
+
+test("REF-055: a posição não substitui a leitura de energia", async () => {
+  const battery = {
+    percent: 73,
+    power: "charging",
+    freshness: "current",
+    observedAtMs: 0,
+  };
+  for (const [headset, label] of [
+    ["on", "Carregando"],
+    ["off", "Desligado"],
+    ["unknown", "Sem resposta"],
+  ]) {
+    const { status } = await equalizer(battery, headset);
+    assert.equal(status[0].text, label);
+  }
+});
+
+test("REF-055: Controles usa o inventário enquanto aguarda watch_astro", async () => {
+  for (const [headset, freshness, label] of [
+    ["connected", "current", "Carregando"],
+    ["connected", "stale", "Conectado"],
+    ["disconnected", "current", "Desligado"],
+    ["unknown", "current", "Sem resposta"],
+  ]) {
+    const device = {
+      ...astro,
+      headset,
+      batteryPower: "charging",
+      capabilities: [
+        {
+          id: "battery",
+          freshness,
+          availability: "available",
+          canRead: true,
+          value: { kind: "battery_percent", value: 73 },
+        },
+      ],
+    };
+    const { promise, resolve } = Promise.withResolvers();
+    try {
+      await mount(
+        createElement(AstroPage, {
+          device,
+          settings: false,
+          visible: false,
+          heading: { current: null },
+          originalName: astro.displayName,
+        }),
+        (container) => assert.equal(header(container).status[0].text, label),
+        (command) => (command === "watch_astro" ? promise : null),
+      );
+    } finally {
+      resolve(null);
+    }
   }
 });

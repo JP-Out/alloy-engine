@@ -13,7 +13,7 @@ import { useText } from "../../lib/i18n";
 import type { DeviceModel, DeviceSnapshot } from "../../lib/contracts";
 import headsetImage from "../../assets/headset-demo.webp";
 import keyboardImage from "../../assets/keyboard-demo.webp";
-import { deviceStatus } from "../device-status";
+import { inventoryStatus } from "../device-status";
 import { batteryFor } from "./model";
 
 export const deviceVisuals = {
@@ -30,11 +30,7 @@ function DeviceStatus({ device }: { device: DeviceSnapshot }) {
   const wired = device.transport === "usb";
   const isConnected = device.connection === "connected";
   const ConnectionIcon = isConnected ? (wired ? UsbIcon : Radio) : Unplug;
-  const status = deviceStatus(
-    device.connection,
-    device.headset,
-    typeof battery === "number" && device.batteryPower === "charging",
-  );
+  const status = inventoryStatus(device, battery);
   const BatteryIcon =
     typeof battery !== "number" || battery === 0
       ? Battery

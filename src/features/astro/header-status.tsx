@@ -2,7 +2,7 @@ import { Radio } from "lucide-react";
 import type { ReactNode } from "react";
 import type { AstroSnapshot, DeviceSnapshot } from "../../lib/contracts";
 import { useText, type Text } from "../../lib/i18n";
-import { deviceStatus } from "../device-status";
+import { deviceStatus, inventoryStatus } from "../device-status";
 import { DeviceHeaderItem } from "../navigation/device-header";
 import { useAstro } from "./client";
 import { BatteryIndicator } from "./controls";
@@ -27,18 +27,18 @@ export function AstroHeaderStatus({
   device: DeviceSnapshot;
 }) {
   const t = useText();
-  const headset = snapshot?.headset ?? "unknown";
-  const general = deviceStatus(
-    device.connection,
-    headset === "off"
-      ? "disconnected"
-      : headset === "unknown"
-        ? "unknown"
-        : "connected",
-    headset === "docked" &&
-      snapshot?.battery?.freshness === "current" &&
-      snapshot.battery.power === "charging",
-  );
+  const general = snapshot
+    ? deviceStatus(
+        device.connection,
+        snapshot.headset === "off"
+          ? "disconnected"
+          : snapshot.headset === "unknown"
+            ? "unknown"
+            : "connected",
+        snapshot.battery?.freshness === "current" &&
+          snapshot.battery.power === "charging",
+      )
+    : inventoryStatus(device);
   return (
     <>
       <DeviceHeaderItem>
