@@ -661,6 +661,16 @@ fn scope(activity: &AstroActivity, context: &Context) -> ReadScope {
         {
             ReadScope::Device
         }
+        // REF-053: the Equalizer header shows the headset state and battery, so
+        // they keep being read there, at the sparse Home rhythm (status and
+        // battery only, no settings or firmware). Memory operations run on the
+        // same worker and handle, one at a time, and block other reads while
+        // active.
+        AstroActivity::Equalizer { id, generation }
+            if id == &context.device && generation == &context.usb_generation =>
+        {
+            ReadScope::Home
+        }
         _ => ReadScope::Hidden,
     }
 }
@@ -1842,6 +1852,26 @@ mod view_tests {
     }
 
     const READ: Request = Request::Equalizer(EqReport::ActiveSlot);
+
+    #[test]
+    fn the_equalizer_of_this_unit_keeps_status_and_battery_at_the_home_rhythm() {
+        let target = target();
+        let id = target.context.device.clone();
+        let equalizer = |id, generation| AstroActivity::Equalizer { id, generation };
+        assert_eq!(
+            scope(&equalizer(id.clone(), 1), &target.context),
+            ReadScope::Home
+        );
+        // Another unit or another USB generation is not this view.
+        assert_eq!(scope(&equalizer(id, 2), &target.context), ReadScope::Hidden);
+        assert_eq!(
+            scope(
+                &equalizer(DeviceId::from_verified_key("outro").unwrap(), 1),
+                &target.context
+            ),
+            ReadScope::Hidden
+        );
+    }
 
     #[test]
     fn without_an_explicit_operation_every_modifying_report_is_refused() {
