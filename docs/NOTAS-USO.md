@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Evitar textos explicativos sobre o funcionamento interno da interface (tooltips e notas do tipo "como isso funciona"): manter apenas mensagens curtas que informem um fato ou um estado úteis ao usuário. Manter tudo padronizado: usar somente as cores, os tamanhos e os espaçamentos já definidos no Design System (quadro Foundations do Figma: https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65), sem inventar valores novos; se faltar um valor, defini-lo primeiro no Figma a partir dos tokens existentes. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 25 referências pendentes — 2 de interface, 10 de lógica e 13 de prototipação.
+**Resumo:** 24 referências pendentes — 2 de interface, 10 de lógica e 12 de prototipação.
 
 ## Ordem de execução
 
@@ -1145,7 +1145,7 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
 ### REF-054 — Configurações do teclado no Figma com os cartões lado a lado
 
 - **Data:** 21/12/2026
-- **Status:** Prototipada — aguardando merge (21/12/2026, branch `docs/ref-054-figma-teclado`). Só o Figma muda; o código já tem a grade lado a lado.
+- **Status:** Concluída (21/12/2026, merge do PR #68 autorizado pelo usuário). Só o Figma muda; o código já tem a grade lado a lado.
 - **Área:** Teclado (Redragon VATA PRO) / Configurações do dispositivo
 - **Categoria:** Prototipação e Design System (correspondência entre protótipo e implementação)
 - **Comportamento anterior:** No Figma, os cartões Identificação e Preferências ficavam empilhados, cada um com 640 de largura e centralizados. A implementação usa a grade de duas colunas das Configurações (`.astro-grid`): Identificação à esquerda e Preferências à direita, alinhados pelo topo.
