@@ -132,6 +132,12 @@ const english = {
   "Substituir as bandas da revisão": "Replace the bands in revision",
   "pelos valores do seu rascunho?": "with the values from your draft?",
   "Resposta calculada · Canal Game": "Calculated response · Game channel",
+  "Menu de contexto": "Context menu",
+  Recarregar: "Reload",
+  Copiar: "Copy",
+  Recortar: "Cut",
+  Colar: "Paste",
+  "Selecionar tudo": "Select all",
   "A saída padrão do sistema é o canal Chat do headset. O equalizador atua no canal Game.":
     "The system default output is the headset Chat channel. The equalizer acts on the Game channel.",
   "Não foi possível calcular a curva.": "Could not calculate the response.",

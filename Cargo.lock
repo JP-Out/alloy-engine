@@ -61,6 +61,7 @@ dependencies = [
  "tempfile",
  "udev",
  "uuid",
+ "webkit2gtk",
 ]
 
 [[package]]

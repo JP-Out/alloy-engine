@@ -31,6 +31,7 @@ import {
   type DeviceView,
   type Route,
 } from "./features/navigation/routes";
+import { ContextMenu } from "./features/navigation/context-menu";
 import { useEscapeBack } from "./features/navigation/escape";
 import {
   pushScreen,
@@ -534,13 +535,14 @@ function AppContent({
     show(target.screen);
   }
 
-  useEscapeBack(
-    settingsOpen
-      ? escapeSettings
-      : currentRoute.kind === "device"
-        ? escapeHome
-        : null,
-  );
+  // A seta de retorno, Esc e o Voltar do menu de contexto (REF-009) fazem a
+  // mesma ação; nula quando não há nível anterior (Home).
+  const back = settingsOpen
+    ? escapeSettings
+    : currentRoute.kind === "device"
+      ? escapeHome
+      : null;
+  useEscapeBack(back);
   useHistoryButtons(walk);
   useReloadKey();
   useReloadMemory(() => ({
@@ -583,6 +585,7 @@ function AppContent({
 
   return (
     <div className="alloy-window bg-background text-foreground">
+      <ContextMenu back={back} />
       <Header
         channel={channel}
         effectiveTheme={effectiveTheme}

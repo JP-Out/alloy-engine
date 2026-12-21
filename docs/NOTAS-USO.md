@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Evitar textos explicativos sobre o funcionamento interno da interface (tooltips e notas do tipo "como isso funciona"): manter apenas mensagens curtas que informem um fato ou um estado úteis ao usuário. Manter tudo padronizado: usar somente as cores, os tamanhos e os espaçamentos já definidos no Design System (quadro Foundations do Figma: https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65), sem inventar valores novos; se faltar um valor, defini-lo primeiro no Figma a partir dos tokens existentes. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 27 referências pendentes — 2 de interface, 12 de lógica e 13 de prototipação.
+**Resumo:** 25 referências pendentes — 2 de interface, 11 de lógica e 12 de prototipação.
 
 ## Ordem de execução
 
@@ -34,25 +34,25 @@ Plano para executar as referências em ondas. Cada onda pode ser pedida de uma v
 
 **Concluída em 17/12/2026 no PR #52.** As 20 referências foram integradas. A REF-038 teve aprovação visual e de textos antes da implementação.
 
-| Ordem | REF | O que é | Depende de |
-|---|---|---|---|
-| 1 | REF-004 | Esc volta à Home | — |
-| 2 | REF-008 | Esc não ativa o destaque de foco | REF-004 |
-| 3 | REF-010 | Botões laterais do mouse navegam no histórico | REF-004 |
-| 4 | REF-011 | Recarregar sem voltar à Home | — |
-| 5 | REF-003 | Ícone azul em botão selecionado e destaque da lista aberta | — |
-| 6 | REF-030 | Hover dos botões de confirmação dos diálogos | — |
-| 7 | REF-005 | Menus suspensos no padrão do Noise Gate | — |
-| 8 | REF-006, REF-007 | Barra de rolagem e seção ativa das Configurações | — |
-| 9 | REF-001 | Remover tooltip redundante dos cartões | — |
-| 10 | REF-038 | Remover o tooltip e os textos citados pelo usuário na iluminação | Atualizar o Figma e o DEVICE_UI_SPEC.md e obter aprovação antes de implementar |
-| 11 | REF-033 | Remover "Gen 4 · PC/Xbox" do cabeçalho | — |
-| 12 | REF-027 | Ícone USB igual ao do Figma | — |
-| 13 | REF-028, REF-029 | Tamanho do Desfazer/Restaurar e Desfazer some após Restaurar | REF-028 antes da REF-029 |
-| 14 | REF-031, REF-032 | Nome "Cópia de" e espaçamento do check do preset | — |
-| 15 | REF-022 | Painéis do teclado lado a lado | — |
-| 16 | REF-024 | Camada cinza no periférico desconectado | — |
-| 17 | REF-021 | Ícone da bandeja um pouco menor | — |
+| Ordem | REF              | O que é                                                          | Depende de                                                                     |
+| ----- | ---------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| 1     | REF-004          | Esc volta à Home                                                 | —                                                                              |
+| 2     | REF-008          | Esc não ativa o destaque de foco                                 | REF-004                                                                        |
+| 3     | REF-010          | Botões laterais do mouse navegam no histórico                    | REF-004                                                                        |
+| 4     | REF-011          | Recarregar sem voltar à Home                                     | —                                                                              |
+| 5     | REF-003          | Ícone azul em botão selecionado e destaque da lista aberta       | —                                                                              |
+| 6     | REF-030          | Hover dos botões de confirmação dos diálogos                     | —                                                                              |
+| 7     | REF-005          | Menus suspensos no padrão do Noise Gate                          | —                                                                              |
+| 8     | REF-006, REF-007 | Barra de rolagem e seção ativa das Configurações                 | —                                                                              |
+| 9     | REF-001          | Remover tooltip redundante dos cartões                           | —                                                                              |
+| 10    | REF-038          | Remover o tooltip e os textos citados pelo usuário na iluminação | Atualizar o Figma e o DEVICE_UI_SPEC.md e obter aprovação antes de implementar |
+| 11    | REF-033          | Remover "Gen 4 · PC/Xbox" do cabeçalho                           | —                                                                              |
+| 12    | REF-027          | Ícone USB igual ao do Figma                                      | —                                                                              |
+| 13    | REF-028, REF-029 | Tamanho do Desfazer/Restaurar e Desfazer some após Restaurar     | REF-028 antes da REF-029                                                       |
+| 14    | REF-031, REF-032 | Nome "Cópia de" e espaçamento do check do preset                 | —                                                                              |
+| 15    | REF-022          | Painéis do teclado lado a lado                                   | —                                                                              |
+| 16    | REF-024          | Camada cinza no periférico desconectado                          | —                                                                              |
+| 17    | REF-021          | Ícone da bandeja um pouco menor                                  | —                                                                              |
 
 ### Onda 2 — Protótipos no Figma (parar para aprovação)
 
@@ -60,69 +60,69 @@ Prototipar com os componentes e tokens do Foundations, nos dois temas, e entrega
 
 **Decisões do usuário de 18/12/2026 aplicadas.** Aprovadas: REF-002, REF-014, REF-015, REF-040 e REF-043 conforme a proposta; REF-009, REF-026, REF-035/036 e REF-042 com ajustes. A REF-013/017 foi revista com a bancada física de 18/12/2026 (edição em tempo real e gravação no slot em uso) e teve o protótipo aprovado no mesmo dia, com o botão renomeado para "Gravar slot NN".
 
-| Ordem | REF | O que prototipar | Destrava |
-|---|---|---|---|
-| 1 | REF-035, REF-036 | Cabeçalho global das visões: título à esquerda, estado de conexão e bateria à direita, sem o nome do periférico (escopo revisto pela decisão de 17/12/2026 na REF-034 e aprovado com ajustes em 18/12/2026) | Implementação na Onda 4, após a REF-034 |
-| 2 | REF-009 | Menu de contexto próprio | REF-013, REF-019 |
-| 3 | REF-013, REF-017 | Ações dos slots em menu de contexto e memória simplificada (revista com a bancada física em 18/12/2026) | — |
-| 4 | REF-002 | Tooltip padrão do Alloy Engine | — |
-| 5 | REF-014 | Ícone de Importar preset | — |
-| 6 | REF-015 | Controle de medição do microfone | — |
-| 7 | REF-026 | Notificações do sistema | — |
-| 8 | REF-040 | Controle deslizante em escala percentual | — |
-| 9 | REF-043 | Tecla pressionada na prévia e opção nas Preferências | — |
-| 10 | REF-042 | Prévia animada (só o comportamento visual; a implementação fica na Onda 5) | — |
+| Ordem | REF              | O que prototipar                                                                                                                                                                                            | Destrava                                |
+| ----- | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| 1     | REF-035, REF-036 | Cabeçalho global das visões: título à esquerda, estado de conexão e bateria à direita, sem o nome do periférico (escopo revisto pela decisão de 17/12/2026 na REF-034 e aprovado com ajustes em 18/12/2026) | Implementação na Onda 4, após a REF-034 |
+| 2     | REF-009          | Menu de contexto próprio                                                                                                                                                                                    | REF-013, REF-019                        |
+| 3     | REF-013, REF-017 | Ações dos slots em menu de contexto e memória simplificada (revista com a bancada física em 18/12/2026)                                                                                                     | —                                       |
+| 4     | REF-002          | Tooltip padrão do Alloy Engine                                                                                                                                                                              | —                                       |
+| 5     | REF-014          | Ícone de Importar preset                                                                                                                                                                                    | —                                       |
+| 6     | REF-015          | Controle de medição do microfone                                                                                                                                                                            | —                                       |
+| 7     | REF-026          | Notificações do sistema                                                                                                                                                                                     | —                                       |
+| 8     | REF-040          | Controle deslizante em escala percentual                                                                                                                                                                    | —                                       |
+| 9     | REF-043          | Tecla pressionada na prévia e opção nas Preferências                                                                                                                                                        | —                                       |
+| 10    | REF-042          | Prévia animada (só o comportamento visual; a implementação fica na Onda 5)                                                                                                                                  | —                                       |
 
 ### Onda 3 — Investigações
 
 **3a. Só software (sem dispositivo físico):**
 
-| Ordem | REF | O que investigar | Destrava |
-|---|---|---|---|
-| 1 | REF-020 | Edição do nome dos periféricos e seletores travados do teclado | REF-034 (Onda 4) |
-| 2 | REF-044 | Textos fixos vs. dados lidos nas telas de Identificação e Preferências | correções na Onda 4 |
-| 3 | REF-023 | Opção "Sempre exibir" da decoração da janela | — |
-| 4 | REF-025 | Quais layouts e formatos de teclado oferecer | implementação na Onda 5 |
-| 5 | REF-045 | Imagem do teclado ausente em uma sessão | — |
+| Ordem | REF     | O que investigar                                                       | Destrava                |
+| ----- | ------- | ---------------------------------------------------------------------- | ----------------------- |
+| 1     | REF-020 | Edição do nome dos periféricos e seletores travados do teclado         | REF-034 (Onda 4)        |
+| 2     | REF-044 | Textos fixos vs. dados lidos nas telas de Identificação e Preferências | correções na Onda 4     |
+| 3     | REF-023 | Opção "Sempre exibir" da decoração da janela                           | —                       |
+| 4     | REF-025 | Quais layouts e formatos de teclado oferecer                           | implementação na Onda 5 |
+| 5     | REF-045 | Imagem do teclado ausente em uma sessão                                | —                       |
 
 **3b. Com dispositivo físico (parar para autorização antes de cada teste ou gravação):**
 
-| Ordem | REF | O que investigar | Destrava |
-|---|---|---|---|
-| 1 | REF-012 | Carregar as memórias do headset ao abrir o equalizador | REF-016 |
-| 2 | REF-016 | Conflito de memória ao ativar slots | — |
-| 3 | REF-018 | Balanço Game/Chat | — |
-| 4 | REF-039 | Brilho mínimo 1 e apagar pelo interruptor | REF-040 |
-| 5 | REF-037 | Corrida das Sombras: estado desconhecido e controles bloqueados | REF-041 |
-| 6 | REF-047 | Canais de áudio e equalização: medição acústica do canal Bate-papo | decisão sobre como comunicar a limitação |
+| Ordem | REF     | O que investigar                                                   | Destrava                                 |
+| ----- | ------- | ------------------------------------------------------------------ | ---------------------------------------- |
+| 1     | REF-012 | Carregar as memórias do headset ao abrir o equalizador             | REF-016                                  |
+| 2     | REF-016 | Conflito de memória ao ativar slots                                | —                                        |
+| 3     | REF-018 | Balanço Game/Chat                                                  | —                                        |
+| 4     | REF-039 | Brilho mínimo 1 e apagar pelo interruptor                          | REF-040                                  |
+| 5     | REF-037 | Corrida das Sombras: estado desconhecido e controles bloqueados    | REF-041                                  |
+| 6     | REF-047 | Canais de áudio e equalização: medição acústica do canal Bate-papo | decisão sobre como comunicar a limitação |
 
 ### Onda 4 — Implementar o que foi aprovado e investigado
 
-| Ordem | REF | O que é | Depende de |
-|---|---|---|---|
-| 1 | REF-034 | Fonte compartilhada do nome de exibição dinâmico; cabeçalhos das visões sem o nome (decisão de 17/12/2026) | REF-020 (Onda 3a) |
-| 2 | REF-035, REF-036 | Cabeçalhos globais, sem o nome do periférico (decisão de 17/12/2026, REF-034) | REF-034, aprovação da Onda 2 |
-| 3 | REF-044 | Corrigir os textos fixos encontrados | Onda 3a |
-| 4 | REF-009, REF-019 | Menu de contexto e bloqueio do menu do navegador sobre imagens | Onda 2 |
-| 5 | REF-013, REF-017 | Menu dos slots, memória simplificada, edição em tempo real e gravação no slot em uso | Onda 2 (aprovada em 18/12/2026) |
-| 6 | REF-002, REF-014, REF-015 | Tooltip, ícone de importar e microfone | Onda 2 |
-| 7 | REF-026 | Notificações do sistema | Onda 2 |
-| 8 | REF-040 | Controle deslizante percentual | Onda 2, REF-039 |
-| 9 | REF-052 | Equalizador em janela estreita (360 px) | protótipo da variante estreita aprovado |
-| 10 | REF-053 | Estado e bateria do headset lidos também no Equalizador | REF-035/036 |
+| Ordem | REF                       | O que é                                                                                                    | Depende de                              |
+| ----- | ------------------------- | ---------------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| 1     | REF-034                   | Fonte compartilhada do nome de exibição dinâmico; cabeçalhos das visões sem o nome (decisão de 17/12/2026) | REF-020 (Onda 3a)                       |
+| 2     | REF-035, REF-036          | Cabeçalhos globais, sem o nome do periférico (decisão de 17/12/2026, REF-034)                              | REF-034, aprovação da Onda 2            |
+| 3     | REF-044                   | Corrigir os textos fixos encontrados                                                                       | Onda 3a                                 |
+| 4     | REF-009, REF-019          | Menu de contexto e bloqueio do menu do navegador sobre imagens                                             | Onda 2                                  |
+| 5     | REF-013, REF-017          | Menu dos slots, memória simplificada, edição em tempo real e gravação no slot em uso                       | Onda 2 (aprovada em 18/12/2026)         |
+| 6     | REF-002, REF-014, REF-015 | Tooltip, ícone de importar e microfone                                                                     | Onda 2                                  |
+| 7     | REF-026                   | Notificações do sistema                                                                                    | Onda 2                                  |
+| 8     | REF-040                   | Controle deslizante percentual                                                                             | Onda 2, REF-039                         |
+| 9     | REF-052                   | Equalizador em janela estreita (360 px)                                                                    | protótipo da variante estreita aprovado |
+| 10    | REF-053                   | Estado e bateria do headset lidos também no Equalizador                                                    | REF-035/036                             |
 
 ### Onda 5 — Funcionalidades futuras (graduais)
 
-| Ordem | REF | O que é | Depende de |
-|---|---|---|---|
-| 1 | REF-041 | Novos efeitos de iluminação, um efeito validado por vez | REF-037, bancada |
-| 2 | REF-042 | Prévia animada, efeito por efeito | REF-041, Onda 2 |
-| 3 | REF-043 | Tecla pressionada acende e esmaece na prévia | Onda 2 |
-| 4 | REF-025 | Novos layouts e formatos de teclado | Onda 3a |
-| 5 | REF-048 | Tela do mouse Logitech DEX: prototipar só o que ele controla | PR #54 integrado, aprovação no Figma |
-| 6 | REF-049 | Não exibir o P/N do periférico na interface | Aplicar a todas as telas de Identificação |
-| 7 | REF-050 | Controles do mouse em dois cards, sem card de Perfis | Aprovação no Figma |
-| 8 | REF-051 | Perfis do mouse: faixa de perfis e níveis de DPI (ideia futura) | Ensaio de troca de perfil e de nível |
+| Ordem | REF     | O que é                                                         | Depende de                                |
+| ----- | ------- | --------------------------------------------------------------- | ----------------------------------------- |
+| 1     | REF-041 | Novos efeitos de iluminação, um efeito validado por vez         | REF-037, bancada                          |
+| 2     | REF-042 | Prévia animada, efeito por efeito                               | REF-041, Onda 2                           |
+| 3     | REF-043 | Tecla pressionada acende e esmaece na prévia                    | Onda 2                                    |
+| 4     | REF-025 | Novos layouts e formatos de teclado                             | Onda 3a                                   |
+| 5     | REF-048 | Tela do mouse Logitech DEX: prototipar só o que ele controla    | PR #54 integrado, aprovação no Figma      |
+| 6     | REF-049 | Não exibir o P/N do periférico na interface                     | Aplicar a todas as telas de Identificação |
+| 7     | REF-050 | Controles do mouse em dois cards, sem card de Perfis            | Aprovação no Figma                        |
+| 8     | REF-051 | Perfis do mouse: faixa de perfis e níveis de DPI (ideia futura) | Ensaio de troca de perfil e de nível      |
 
 ## Interface e consistência visual
 
@@ -550,7 +550,7 @@ Ajustes de regras, estados, navegação e interação. Inclui, futuramente, regr
 ### REF-019 — Impedir menus de navegador sobre imagens dos periféricos
 
 - **Data:** 12/12/2026
-- **Status:** Pendente
+- **Status:** Concluída (21/12/2026, merge do PR #66, com a REF-009). Revisão DuoForge aprovada na 2/5 (`d1114b8`) e validação no app real aprovada pelo usuário. Causa confirmada: o menu era o padrão do WebKitGTK, que aparece em qualquer `contextmenu` não cancelado. Agora nenhuma imagem (nem outro ponto da interface) recebe o menu do navegador: sobre imagens aparece o menu Geral do Alloy (Voltar e Recarregar), sem ações de imagem; o clique primário nos cartões, o menu do preset e o Copiar do texto selecionado continuam funcionando. Teste: imagem do cartão no App (`tests/dom/context-menu.test.mjs`). Validada no app real pelo usuário.
 - **Área:** Home / imagens dos dispositivos; demais imagens da interface
 - **Categoria:** Lógica e comportamento funcional
 - **Comportamento atual:** Ao clicar com o botão direito sobre a imagem de um periférico na Home, aparecem opções típicas de navegador, como abrir imagem em nova guia, salvar imagem, copiar imagem e copiar endereço da imagem. Essas ações não fazem parte da experiência esperada do aplicativo desktop.
@@ -817,7 +817,7 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
 ### REF-009 — Prototipar o menu de contexto personalizado do Alloy Engine
 
 - **Data:** 11/12/2026
-- **Status:** Protótipo aprovado com ajustes em 18/12/2026. Achado da revisão de 18/12/2026 corrigido em 21/12/2026: o componente `EQ · Menu contextual de preset` (página 02, `241:4075`) passou a usar instâncias de `Menu · Ação` (Excluir na variante Destrutiva), com recuo de 5 px, raio de 8 px, itens de 36 px sem intervalo, ícones de 16 px, texto 16/24 e largura pelo conteúdo com mínimo de 174 px, como o `.eq-menu`; saíram os retângulos de realce e o divisor, que o menu implementado não tem. As 10 instâncias herdam a mudança. Diferença restante: o `.eq-menu` tem sombra e o arquivo não tem estilo de efeito para ela. [Quadro REF-009](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=681-3690). Componente "Menu de contexto" com os tipos Geral (Voltar, Recarregar), Geral sem retorno (Voltar desabilitado), Texto selecionado (Copiar) e Campo editável (Recortar, Copiar, Colar, Selecionar tudo), nos dois temas. Decisões: o menu do Alloy substitui o do WebKitGTK também nos campos editáveis, preservando a edição de texto (Recortar e Copiar desabilitados sem seleção; Desfazer e Refazer continuam no teclado). A largura deixa de ser fixa (230 px) e acompanha o item mais longo (recuos, ícone, intervalo e texto), sem outro valor fixo; só a área da janela a limita (8 px de margem), e nesse caso o rótulo quebra linha dentro do menu. O menu segue o menu de presets já implementado (`.eq-menu`: texto 16/24, ícone de 16 px, item de 36 px, recuo 10, intervalo 10, raio 5; menu com recuo 5 e raio 8), pelo novo item `Menu · Ação`, com os estados normal, hover, pressionado, foco e desabilitado. Posição junto ao cursor e dentro da janela, teclado e precedência mantidos. Pronta para implementação na Onda 4, com a REF-019.
+- **Status:** Concluída (21/12/2026, merge do PR #66, com a REF-019). `src/features/navigation/context-menu.tsx`: um ouvinte de `contextmenu` na janela impede o menu do WebKitGTK e abre o menu do Alloy, salvo quando um controle já tratou o evento (menu do preset). Tipos: Campo editável sobre `input`, `textarea` ou `contenteditable` editáveis (as ações voltam ao campo com a seleção do momento da abertura e usam `execCommand`, que preserva o Desfazer do campo; Selecionar tudo usa `select()`); Texto selecionado quando o clique cai sobre a seleção do documento (ou pela tecla Menu); Geral no restante, com o mesmo `back` da seta e do Esc (`app.tsx`) e `location.reload()`, que passa pela memória da REF-011. Posição, teclado e fechamento conforme o quadro; novo token `--alloy-text-disabled` (Text Disabled do Figma). Para o Colar funcionar, a janela principal liga `javascript-can-access-clipboard` do WebKitGTK (`platform/linux.rs`, dependência direta `webkit2gtk` 3.1, a mesma do wry). Testes: `tests/dom/context-menu.test.mjs` (posição, tipos, imagens, precedência, seleção restaurada, teclado, clique fora e o Voltar no App), cada um falhando com a mutação correspondente; WebKitGTK offscreen com IPC simulado nos dois temas, em inglês e a 360 px: medidas iguais às do protótipo. DESIGN_SYSTEM.md e ARCHITECTURE.md atualizados. Ajustes do primeiro teste no app real (21/12/2026): o menu abria com o primeiro item focado (contorno de foco, sobretudo na Home) e o foco no menu escondia a seleção de texto até ele fechar; agora o menu nunca recebe o foco (itens com `tabIndex=-1`, `mousedown` cancelado, teclado lido na captura da janela), e o destaque do hover também é o das setas, que já abre no primeiro item pela tecla Menu. Prioridade alta: num `<dialog>` modal o menu ficava atrás da camada superior e inerte; agora é renderizado dentro do diálogo aberto, como as listas do `Select`, e o Esc fecha só o menu. Validação dos ajustes no app real aprovada pelo usuário em 21/12/2026. Revisão DuoForge 1/5 (`d00d0d4`): um obrigatório corrigido — uma imagem dentro de uma seleção de texto abria só Copiar; o alvo de imagem (`img`, `picture`) agora força o menu Geral. Não impeditivo também corrigido: o ponteiro sobre um item desabilitado mantinha o destaque anterior, que o Enter executaria; os itens desabilitados não recebem o ponteiro (`pointer-events: none`) e o menu limpa o destaque. Revisão DuoForge aprovada na 2/5 (`d1114b8`, 21/12/2026), sem regressões (revisão estática). Histórico: protótipo aprovado com ajustes em 18/12/2026. Achado da revisão de 18/12/2026 corrigido em 21/12/2026: o componente `EQ · Menu contextual de preset` (página 02, `241:4075`) passou a usar instâncias de `Menu · Ação` (Excluir na variante Destrutiva), com recuo de 5 px, raio de 8 px, itens de 36 px sem intervalo, ícones de 16 px, texto 16/24 e largura pelo conteúdo com mínimo de 174 px, como o `.eq-menu`; saíram os retângulos de realce e o divisor, que o menu implementado não tem. As 10 instâncias herdam a mudança. Diferença restante: o `.eq-menu` tem sombra e o arquivo não tem estilo de efeito para ela. [Quadro REF-009](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=681-3690). Componente "Menu de contexto" com os tipos Geral (Voltar, Recarregar), Geral sem retorno (Voltar desabilitado), Texto selecionado (Copiar) e Campo editável (Recortar, Copiar, Colar, Selecionar tudo), nos dois temas. Decisões: o menu do Alloy substitui o do WebKitGTK também nos campos editáveis, preservando a edição de texto (Recortar e Copiar desabilitados sem seleção; Desfazer e Refazer continuam no teclado). A largura deixa de ser fixa (230 px) e acompanha o item mais longo (recuos, ícone, intervalo e texto), sem outro valor fixo; só a área da janela a limita (8 px de margem), e nesse caso o rótulo quebra linha dentro do menu. O menu segue o menu de presets já implementado (`.eq-menu`: texto 16/24, ícone de 16 px, item de 36 px, recuo 10, intervalo 10, raio 5; menu com recuo 5 e raio 8), pelo novo item `Menu · Ação`, com os estados normal, hover, pressionado, foco e desabilitado. Posição junto ao cursor e dentro da janela, teclado e precedência mantidos. Pronta para implementação na Onda 4, com a REF-019.
 - **Área:** Componentes compartilhados / toda a interface
 - **Categoria:** Prototipação e Design System
 - **Comportamento atual:** Ao clicar com o botão direito na interface, aparece um menu de contexto cuja aparência é semelhante à do GTK padrão. A origem técnica desse menu ainda precisa ser confirmada.
@@ -882,7 +882,7 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
 - **Categoria:** Prototipação e Design System
 - **Decisão posterior (18/12/2026):** o usuário considerou a proposta de 17/12/2026 complexa demais e pediu o fluxo selecionar, editar, gravar, ativar e renomear, sem alternância Atual | Gravado, sem configuração temporária como segunda memória e com uma só indicação discreta de alterações não gravadas.
 - **Investigação (18/12/2026) — prévia sonora sem gravar:** comprovado: a escrita volátil das bandas (ganho, frequência e Q12) e a ativação de slot funcionam e foram restauradas por releitura (Gates 3 e 4), sempre com o slot escrito fora de uso; a interface só aplica bandas a um slot fora de uso e o `check_save` recusa o slot em uso como destino. Como o headset toca o slot em uso, ouvir uma edição exigiria escrever no slot em uso, o que nunca foi ensaiado nem liberado, ou ativar o slot editado, o que o colocaria em uso e impediria gravá-lo e continuar a aplicar as edições. Não comprovado: escrita volátil no slot em uso, sua audibilidade e a volta ao valor gravado sem novo `SAVE_VALUES`. Decisão: sem prévia sonora e sem ação temporária; o fluxo fica selecionar, editar e gravar, e o slot em uso só recebe gravação depois de ativar outro. Próximo passo, só com autorização de bancada (DEVICE_CAPABILITIES.md e TESTING.md): ensaio de escrita volátil no slot em uso, com releitura e restauração; se aprovado, poderia liberar prévia em tempo real e gravação no slot em uso, com novo protótipo.
-- **Bancada física (18/12/2026, autorizada pelo usuário):** mesma unidade e executor da REF-013. Medido: (1) a escrita volátil de ganhos no slot em uso é aceita, confirmada por releitura, não altera o banco gravado e é reversível; (2) ela muda o som na hora: a medição acústica pelo microfone do headset, com ruído rosa, deu −10,9 dB (−8 a −18 dB entre 125 Hz e 2 kHz) com todas as bandas do slot 03 em −7 dB, sem reativar, e voltou a −0,4 dB quando os valores originais foram escritos; o controle positivo (ativar o slot 02) mudou o espectro como esperado; (3) ativar um slot preserva as edições não gravadas do banco ativo, também ao voltar ao slot de origem, e o slot editado continua soando editado ao ser reativado (−10,5 dB). Um corte de 6 dB só no *low shelf* de 95 Hz não foi percebido de ouvido. Consequência: a prévia sonora sem gravar é viável editando o slot em uso, sem ação temporária separada. Não medido: se edições do EQ não gravadas sobrevivem a um ciclo de energia; os ajustes nativos pendentes voltaram ao valor gravado.
+- **Bancada física (18/12/2026, autorizada pelo usuário):** mesma unidade e executor da REF-013. Medido: (1) a escrita volátil de ganhos no slot em uso é aceita, confirmada por releitura, não altera o banco gravado e é reversível; (2) ela muda o som na hora: a medição acústica pelo microfone do headset, com ruído rosa, deu −10,9 dB (−8 a −18 dB entre 125 Hz e 2 kHz) com todas as bandas do slot 03 em −7 dB, sem reativar, e voltou a −0,4 dB quando os valores originais foram escritos; o controle positivo (ativar o slot 02) mudou o espectro como esperado; (3) ativar um slot preserva as edições não gravadas do banco ativo, também ao voltar ao slot de origem, e o slot editado continua soando editado ao ser reativado (−10,5 dB). Um corte de 6 dB só no _low shelf_ de 95 Hz não foi percebido de ouvido. Consequência: a prévia sonora sem gravar é viável editando o slot em uso, sem ação temporária separada. Não medido: se edições do EQ não gravadas sobrevivem a um ciclo de energia; os ajustes nativos pendentes voltaram ao valor gravado.
 - **Decisão após a bancada (18/12/2026):** o EQ é editado em tempo real no slot em uso, sem ação temporária nem etapa intermediária; as alterações não gravadas ficam no banco ativo do headset, são preservadas ao trocar de slot (pelo Alloy ou pelo botão do headset) e passam a soar quando o slot é ativado. "Não gravado" indica que o banco ativo do slot difere do gravado, conforme a releitura, e não um rascunho do Alloy; por isso também aparece para alterações feitas fora do Alloy e some se o headset as descartar (por exemplo, num ciclo de energia, ainda não medido para o EQ). Ao arrastar um controle, a implementação limita a taxa de escrita e faz uma escrita final ao soltar; a latência percebida não foi medida. A gravação segue a decisão da REF-013. O EQ só atua no canal Jogo (REF-047), sem mudança neste fluxo.
 - **Decisão visual (18/12/2026, estados da memória):** com base na Foundations (página 01), o protótipo ganhou o componente `EQ · Slot da memória` (variantes de seleção e propriedades Em uso, Não gravado e Gravado) e a matriz "Estados da memória" com seis estados nos dois temas: selecionado, em uso, não gravado, gravando, gravado e falha na gravação. Cada sinal tem forma, texto e cor próprios:
   - **Selecionado:** contorno `Primary` de 2 px e número do slot em azul, a mesma cor de seleção do resto do Alloy.
@@ -915,7 +915,7 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
   - **Conexão e desconexão:** notificar quando o dispositivo conectar ou desconectar, somente com o interruptor ativado.
   - **Erros de comunicação:** notificar falhas relevantes, somente com o interruptor ativado.
   - **Bateria baixa:** notificar conforme a chave global Notificar bateria baixa, o limiar padrão e a política individual por dispositivo (Usar padrão global, Personalizar, Desativar).
-  Ativar ou desativar cada preferência deve ligar ou suspender imediatamente o respectivo tipo de notificação.
+    Ativar ou desativar cada preferência deve ligar ou suspender imediatamente o respectivo tipo de notificação.
 - **Fluxo:** (1) Confirmar a documentação existente e prototipar no Figma o conteúdo e a apresentação de cada tipo de notificação, nos casos de bateria baixa, conexão, desconexão e erro de comunicação; (2) aprovar o design; (3) implementar a emissão e ligar cada tipo à sua preferência; (4) validar com telemetria e eventos reais. A implementação depende da aprovação do protótipo e da integração de telemetria real prevista.
 - **Diretrizes de design:** Definir título, texto, ícone e identificação do dispositivo para cada tipo, com diferenciação clara entre bateria, conexão, desconexão e erro, em português e inglês, e comportamento de urgência coerente com a gravidade. Observação importante: as notificações do desktop são desenhadas pelo serviço de notificações da sessão (conforme a especificação, que adota as notificações do desktop do freedesktop), de modo que o protótipo deve definir conteúdo, ícones, textos e ações dentro do que esse serviço permite; a aparência do pop-up em si pode variar conforme o ambiente (por exemplo, Hyprland). Uma janela de aviso própria, desenhada pelo Alloy, seria uma mudança de escopo e exige decisão e aprovação explícitas. Considerar o ícone do aplicativo (ver REF-021 para o tamanho) e a possibilidade de uma ação para abrir o Alloy a partir da notificação, se suportada.
 - **Diretrizes funcionais:** Respeitar as regras já especificadas: sem notificações em lote na primeira enumeração, deduplicação de reenumerações breves, uma notificação por episódio de bateria baixa com rearme definido, supressão de erros transitórios e preferência por feedback local quando a janela está em uso. Não notificar a partir de dados simulados. Tratar indisponibilidade ou rejeição do serviço de notificações sem indicar entrega que não ocorreu. Notificar com o aplicativo fora da janela exige que o processo continue ativo (por exemplo, na bandeja, por escolha explícita), conforme a especificação; a relação com a bandeja está ligada à REF-021 e deve ser considerada. Não reaplicar configurações físicas por causa de notificações.
