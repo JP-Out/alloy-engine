@@ -36,9 +36,9 @@ export function AstroHeaderStatus({
 
 /**
  * Para telas que não controlam o headset (Equalizador): só acompanha a
- * leitura publicada. Sem visão de controle, nada é enviado ao dispositivo e
- * nenhuma leitura nova é pedida; o backend mantém a telemetria que já faz
- * para a tela ativa.
+ * leitura publicada. Sem visão de controle, nada é enviado ao dispositivo; o
+ * backend lê estado e bateria no ritmo esparso da Home enquanto o Equalizador
+ * da unidade está aberto (REF-053).
  */
 export function AstroWatchedStatus({ device }: { device: DeviceSnapshot }) {
   const { snapshot } = useAstro(device.id, device.generation, null);
