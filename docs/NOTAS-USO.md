@@ -1165,7 +1165,7 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
 ### REF-055 — Textos de estado dos periféricos: documentar no Figma e padronizar
 
 - **Data:** 21/12/2026
-- **Status:** Pendente (prototipação). Exige aprovação dos textos e do protótipo no Figma antes de mudar o código.
+- **Status:** Protótipo em revisão. Aplicação no A50 e no VATA após aprovação visual. O DEX continua restrito ao Figma.
 - **Área:** Headset (ASTRO A50), teclado (VATA PRO) e mouse (Logitech DEX): cabeçalho das visões, cartão da Home, Configurações e avisos das telas
 - **Categoria:** Prototipação e Design System (estados e textos)
 - **Comportamento atual (levantamento de 21/12/2026, código da `main` em `66f245e` e Figma nas páginas 02, 03, 05 e 06):**
@@ -1347,6 +1347,8 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
   | interrupted     | Alteração interrompida.                         | Change interrupted.                             |
 
 - **Notificações da REF-026:** manter “Bateria baixa” / “Low battery”, “Dispositivo conectado” / “Device connected”, “Dispositivo desconectado” / “Device disconnected” e “Erro de comunicação” / “Communication error”.
+
+- **Pranchas no Figma (página 06, temas claro e escuro, pt-BR e inglês):** [A50](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy?node-id=826-31958), [VATA PRO](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy?node-id=826-32201), [recusas e resultados do VATA](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy?node-id=826-32729), [DEX](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy?node-id=826-32606) e [estados comuns](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy?node-id=826-33012). As páginas 02, 03 e 06 usam os rótulos revisados nos componentes e nos exemplos de tela.
 
 - **Fluxo:**
   1. Fechar com o usuário os textos ainda em proposta (pt-BR e inglês já propostos em 21/12/2026).
