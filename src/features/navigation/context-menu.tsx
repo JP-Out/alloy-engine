@@ -13,8 +13,8 @@ import {
   useLayoutEffect,
   useRef,
   useState,
-  type KeyboardEvent,
 } from "react";
+import { createPortal } from "react-dom";
 import { editsText } from "../../lib/escape-key.ts";
 import { useText, type Text } from "../../lib/i18n";
 
@@ -26,6 +26,11 @@ import { useText, type Text } from "../../lib/i18n";
  * restante da interface, inclusive sobre imagens, Voltar e Recarregar. Menus
  * próprios de um controle (o do preset, por exemplo) têm precedência: tratam
  * o evento e chamam `preventDefault()`.
+ *
+ * O menu nunca recebe o foco: o campo continua focado e a seleção de texto,
+ * visível. As setas movem só o destaque (o mesmo do hover), Enter executa e
+ * Esc fecha. Num `<dialog>` modal, o menu fica dentro dele: fora, seria
+ * coberto pela camada superior e ficaria inerte.
  */
 
 export type ContextKind = "general" | "text" | "edit";
@@ -110,8 +115,10 @@ function selectionUnder(point: { x: number; y: number } | null) {
 interface Opened {
   kind: ContextKind;
   point: { x: number; y: number };
-  /** Elemento focado antes do menu, que recebe o foco de volta. */
-  focus: HTMLElement | null;
+  /** Aberto pela tecla Menu ou Shift+F10: destaca o primeiro item. */
+  keyboard: boolean;
+  /** Diálogo modal aberto, que passa a conter o menu. */
+  layer: HTMLElement | null;
   field: Field | null;
   fieldRange: { start: number; end: number } | null;
   range: Range | null;
@@ -133,6 +140,118 @@ function edit(command: "cut" | "copy" | "paste") {
   return document.execCommand(command);
 }
 
+/** Itens de cada tipo de menu, com a ação ligada ao estado da abertura. */
+function menuItems(state: Opened, back: (() => void) | null): Item[] {
+  /** Devolve o foco e a seleção ao campo antes de editar. */
+  function restoreField() {
+    const field = state.field;
+    if (!field) return;
+    field.focus({ preventScroll: true });
+    if (state.fieldRange && textControl(field))
+      field.setSelectionRange(state.fieldRange.start, state.fieldRange.end);
+  }
+
+  if (state.kind === "edit")
+    return [
+      {
+        id: "cut",
+        label: "Recortar",
+        Icon: Scissors,
+        disabled: !state.selected || !state.writable,
+        run: () => {
+          restoreField();
+          edit("cut");
+        },
+      },
+      {
+        id: "copy",
+        label: "Copiar",
+        Icon: Copy,
+        disabled: !state.selected,
+        run: () => {
+          restoreField();
+          edit("copy");
+        },
+      },
+      {
+        id: "paste",
+        label: "Colar",
+        Icon: ClipboardPaste,
+        disabled: !state.writable,
+        run: () => {
+          restoreField();
+          edit("paste");
+        },
+      },
+      {
+        id: "select-all",
+        label: "Selecionar tudo",
+        Icon: TextSelect,
+        disabled: false,
+        run: () => {
+          const field = state.field;
+          field?.focus({ preventScroll: true });
+          if (field && textControl(field)) field.select();
+          else document.execCommand("selectAll");
+        },
+      },
+    ];
+  if (state.kind === "text")
+    return [
+      {
+        id: "copy",
+        label: "Copiar",
+        Icon: Copy,
+        disabled: false,
+        run: () => {
+          const selection = document.getSelection();
+          if (state.range && selection) {
+            selection.removeAllRanges();
+            selection.addRange(state.range);
+          }
+          edit("copy");
+        },
+      },
+    ];
+  return [
+    {
+      id: "back",
+      label: "Voltar",
+      Icon: ArrowLeft,
+      disabled: !state.back,
+      run: () => back?.(),
+    },
+    {
+      id: "reload",
+      label: "Recarregar",
+      Icon: RefreshCw,
+      disabled: false,
+      run: () => window.location.reload(),
+    },
+  ];
+}
+
+const navigationKeys = ["ArrowDown", "ArrowUp", "Home", "End"];
+const modifierKeys = ["Shift", "Control", "Alt", "Meta", "AltGraph"];
+
+/** Próximo item destacado pelas setas, Home e End, em volta. */
+function nextActive(key: string, ids: string[], active: string | null) {
+  if (!ids.length) return null;
+  const index = active ? ids.indexOf(active) : -1;
+  const down = key === "ArrowDown";
+  const next =
+    key === "Home"
+      ? 0
+      : key === "End"
+        ? ids.length - 1
+        : index < 0
+          ? down
+            ? 0
+            : ids.length - 1
+          : (index + (down ? 1 : -1) + ids.length) % ids.length;
+  return ids[next] ?? null;
+}
+
 export function ContextMenu({ back }: { back: (() => void) | null }) {
   const t = useText();
   const [opened, setOpened] = useState<Opened | null>(null);
@@ -140,6 +259,8 @@ export function ContextMenu({ back }: { back: (() => void) | null }) {
     left: number;
     top: number;
   } | null>(null);
+  /** Item destacado pelo hover ou pelas setas; o foco não sai do lugar. */
+  const [active, setActive] = useState<string | null>(null);
   const menu = useRef<HTMLDivElement>(null);
 
   const open = useEffectEvent((event: MouseEvent) => {
@@ -163,23 +284,31 @@ export function ContextMenu({ back }: { back: (() => void) | null }) {
         ? selectedField.end > selectedField.start
         : !!document.getSelection()?.toString()
       : !!range;
-    setPosition(null);
-    setOpened({
+    const dialogs = document.querySelectorAll<HTMLElement>("dialog[open]");
+    const state: Opened = {
       kind: field ? "edit" : range ? "text" : "general",
       point,
-      focus:
-        document.activeElement instanceof HTMLElement &&
-        document.activeElement !== document.body
-          ? document.activeElement
-          : null,
+      keyboard,
+      layer:
+        (target instanceof Element ? target.closest("dialog") : null) ??
+        dialogs[dialogs.length - 1] ??
+        null,
       field,
       fieldRange: selectedField,
       range,
       // Sem tela anterior, ou com um diálogo aberto, não há para onde voltar.
-      back: !!back && !document.querySelector("dialog[open]"),
+      back: !!back && !dialogs.length,
       selected,
       writable: !!field && !("readOnly" in field && field.readOnly),
-    });
+    };
+    setPosition(null);
+    // Pelo teclado, o primeiro item habilitado já vem destacado.
+    setActive(
+      keyboard
+        ? (menuItems(state, back).find((item) => !item.disabled)?.id ?? null)
+        : null,
+    );
+    setOpened(state);
   });
 
   useEffect(() => {
@@ -190,13 +319,44 @@ export function ContextMenu({ back }: { back: (() => void) | null }) {
     return () => window.removeEventListener("contextmenu", listener);
   }, []);
 
-  function close(restore = true) {
+  function activate(item: Item) {
     setOpened(null);
-    if (restore) opened?.focus?.focus({ preventScroll: true });
+    item.run();
   }
 
+  const keys = useEffectEvent((event: KeyboardEvent) => {
+    if (!opened || modifierKeys.includes(event.key)) return;
+    const enabled = menuItems(opened, back).filter((item) => !item.disabled);
+    if (event.key === "Escape" || event.key === "Tab") {
+      // O menu consome Esc: não volta de tela nem fecha o diálogo (REF-004).
+      event.preventDefault();
+      setOpened(null);
+      return;
+    }
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      const item = enabled.find(({ id }) => id === active);
+      if (item) activate(item);
+      return;
+    }
+    if (!navigationKeys.includes(event.key)) {
+      // Outra tecla (digitar no campo, um atalho) fecha o menu e segue.
+      setOpened(null);
+      return;
+    }
+    event.preventDefault();
+    setActive(
+      nextActive(
+        event.key,
+        enabled.map(({ id }) => id),
+        active,
+      ),
+    );
+  });
+
   // Fecha ao clicar fora, ao rolar, ao redimensionar e ao perder o foco da
-  // janela; o próximo botão direito abre um menu novo.
+  // janela; o próximo botão direito abre um menu novo. O teclado é lido na
+  // captura do window, porque o foco fica no campo ou no controle de origem.
   useEffect(() => {
     if (!opened) return;
     function outside(event: Event) {
@@ -205,12 +365,17 @@ export function ContextMenu({ back }: { back: (() => void) | null }) {
     function dismiss() {
       setOpened(null);
     }
+    function key(event: KeyboardEvent) {
+      keys(event);
+    }
     window.addEventListener("pointerdown", outside, true);
+    window.addEventListener("keydown", key, true);
     window.addEventListener("wheel", dismiss, true);
     window.addEventListener("resize", dismiss);
     window.addEventListener("blur", dismiss);
     return () => {
       window.removeEventListener("pointerdown", outside, true);
+      window.removeEventListener("keydown", key, true);
       window.removeEventListener("wheel", dismiss, true);
       window.removeEventListener("resize", dismiss);
       window.removeEventListener("blur", dismiss);
@@ -229,166 +394,47 @@ export function ContextMenu({ back }: { back: (() => void) | null }) {
     );
   }, [opened]);
 
-  useEffect(() => {
-    if (!position) return;
-    menu.current
-      ?.querySelector<HTMLButtonElement>("[role=menuitem]:not(:disabled)")
-      ?.focus({ preventScroll: true });
-  }, [position]);
-
   if (!opened) return null;
-  const state = opened;
 
-  /** Devolve o foco e a seleção ao campo antes de editar. */
-  function restoreField() {
-    const field = state.field;
-    if (!field) return;
-    field.focus({ preventScroll: true });
-    if (state.fieldRange && textControl(field))
-      field.setSelectionRange(state.fieldRange.start, state.fieldRange.end);
-  }
-
-  const items: Item[] =
-    state.kind === "edit"
-      ? [
-          {
-            id: "cut",
-            label: "Recortar",
-            Icon: Scissors,
-            disabled: !state.selected || !state.writable,
-            run: () => {
-              restoreField();
-              edit("cut");
-            },
-          },
-          {
-            id: "copy",
-            label: "Copiar",
-            Icon: Copy,
-            disabled: !state.selected,
-            run: () => {
-              restoreField();
-              edit("copy");
-            },
-          },
-          {
-            id: "paste",
-            label: "Colar",
-            Icon: ClipboardPaste,
-            disabled: !state.writable,
-            run: () => {
-              restoreField();
-              edit("paste");
-            },
-          },
-          {
-            id: "select-all",
-            label: "Selecionar tudo",
-            Icon: TextSelect,
-            disabled: false,
-            run: () => {
-              const field = state.field;
-              field?.focus({ preventScroll: true });
-              if (field && textControl(field)) field.select();
-              else document.execCommand("selectAll");
-            },
-          },
-        ]
-      : state.kind === "text"
-        ? [
-            {
-              id: "copy",
-              label: "Copiar",
-              Icon: Copy,
-              disabled: false,
-              run: () => {
-                const selection = document.getSelection();
-                if (state.range && selection) {
-                  selection.removeAllRanges();
-                  selection.addRange(state.range);
-                }
-                edit("copy");
-              },
-            },
-          ]
-        : [
-            {
-              id: "back",
-              label: "Voltar",
-              Icon: ArrowLeft,
-              disabled: !state.back,
-              run: () => back?.(),
-            },
-            {
-              id: "reload",
-              label: "Recarregar",
-              Icon: RefreshCw,
-              disabled: false,
-              run: () => window.location.reload(),
-            },
-          ];
-
-  function keys(event: KeyboardEvent) {
-    if (event.key === "Escape" || event.key === "Tab") {
-      // O menu consome Esc: não volta de tela (REF-004).
-      event.preventDefault();
-      close();
-      return;
-    }
-    if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
-    event.preventDefault();
-    const enabled = Array.from(
-      menu.current?.querySelectorAll<HTMLButtonElement>(
-        "[role=menuitem]:not(:disabled)",
-      ) ?? [],
-    );
-    if (!enabled.length) return;
-    const index = enabled.findIndex((item) => item === document.activeElement);
-    const next =
-      event.key === "Home"
-        ? 0
-        : event.key === "End"
-          ? enabled.length - 1
-          : (index + (event.key === "ArrowDown" ? 1 : -1) + enabled.length) %
-            enabled.length;
-    enabled[next]?.focus();
-  }
-
-  return (
+  const element = (
     <div
       ref={menu}
       role="menu"
       aria-label={t("Menu de contexto")}
       className="context-menu"
-      data-kind={state.kind}
+      data-kind={opened.kind}
       style={
         position
           ? { left: position.left, top: position.top }
           : { left: 0, top: 0, visibility: "hidden" }
       }
-      onKeyDown={keys}
       onContextMenu={(event) => {
         // Botão direito sobre o próprio menu não abre outro.
         event.preventDefault();
       }}
+      // O clique não tira o foco do campo nem a seleção do texto.
+      onMouseDown={(event) => event.preventDefault()}
+      onPointerLeave={() => setActive(null)}
     >
-      {items.map(({ id, label, Icon, disabled, run }) => (
+      {menuItems(opened, back).map((item) => (
         <button
           type="button"
           role="menuitem"
-          key={id}
-          data-action={id}
-          disabled={disabled}
-          onClick={() => {
-            // O foco volta antes da ação: edição no campo, Voltar no destino.
-            close(state.kind !== "general");
-            run();
+          tabIndex={-1}
+          key={item.id}
+          data-action={item.id}
+          data-active={item.id === active ? "" : undefined}
+          disabled={item.disabled}
+          onPointerMove={() => {
+            if (!item.disabled && item.id !== active) setActive(item.id);
           }}
+          onClick={() => activate(item)}
         >
-          <Icon size={16} aria-hidden />
-          <span>{t(label)}</span>
+          <item.Icon size={16} aria-hidden />
+          <span>{t(item.label)}</span>
         </button>
       ))}
     </div>
   );
+  return opened.layer ? createPortal(element, opened.layer) : element;
 }

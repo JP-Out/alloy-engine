@@ -104,6 +104,11 @@ const items = () =>
         enabled: !item.disabled,
       }))
     : null;
+/** Rótulo do item destacado (hover ou setas). */
+const active = () =>
+  menu()?.querySelector("[role=menuitem][data-active]")?.textContent ?? null;
+/** O menu nunca recebe o foco. */
+const menuFocused = () => !!menu()?.contains(document.activeElement);
 const item = (label) =>
   [...(menu()?.querySelectorAll("[role=menuitem]") ?? [])].find(
     (element) => element.textContent === label,
@@ -143,7 +148,9 @@ test("Geral: Voltar e Recarregar, sem o menu do WebKitGTK, também sobre imagens
         { label: "Recarregar", icon: true, enabled: true },
       ]);
       assert.equal(menu().getAttribute("aria-label"), "Menu de contexto");
-      assert.equal(document.activeElement, item("Voltar"), "foco no 1º item");
+      // Pelo ponteiro, nada focado nem destacado (sem contorno de foco).
+      assert.equal(menuFocused(), false, "o menu não recebe o foco");
+      assert.equal(active(), null);
       await press("Escape");
       assert.equal(menu(), null);
     }
@@ -167,9 +174,10 @@ test("Geral sem tela anterior: Voltar desabilitado e fora da navegação", async
         ["Recarregar", true],
       ],
     );
-    assert.equal(document.activeElement, item("Recarregar"));
     await press("ArrowDown");
-    assert.equal(document.activeElement, item("Recarregar"));
+    assert.equal(active(), "Recarregar", "pula o item desabilitado");
+    await press("ArrowDown");
+    assert.equal(active(), "Recarregar");
   } finally {
     await view.unmount();
   }
@@ -203,6 +211,9 @@ test("Texto selecionado: só Copiar, que copia a seleção", async () => {
     document.getSelection().addRange(range);
     await contextmenu(text, { keyboard: true });
     assert.deepEqual(items(), [{ label: "Copiar", icon: true, enabled: true }]);
+    // A seleção continua visível com o menu aberto: o foco não sai dela.
+    assert.equal(menuFocused(), false);
+    assert.equal(document.getSelection().toString(), "Texto do aplicativo");
     await click(item("Copiar"));
     assert.deepEqual(commands, [["copy", "Texto do aplicativo"]]);
     assert.equal(menu(), null);
@@ -230,6 +241,14 @@ test("Campo editável: Recortar, Copiar, Colar e Selecionar tudo, pela seleção
     name.focus();
     name.setSelectionRange(0, 4);
     await contextmenu(name);
+    assert.equal(document.activeElement, name, "o campo continua focado");
+    // O clique no menu não tira o foco do campo.
+    const down = new window.MouseEvent("mousedown", {
+      bubbles: true,
+      cancelable: true,
+    });
+    item("Copiar").dispatchEvent(down);
+    assert.equal(down.defaultPrevented, true);
     assert.deepEqual(items(), [
       { label: "Recortar", icon: true, enabled: true },
       { label: "Copiar", icon: true, enabled: true },
@@ -280,26 +299,42 @@ test("Campo editável: Recortar, Copiar, Colar e Selecionar tudo, pela seleção
   }
 });
 
-test("teclado: setas, Esc consumido com o foco de volta e clique fora fecha", async () => {
+test("teclado: destaque pelas setas sem mover o foco, Enter, Esc consumido e clique fora", async () => {
+  let backs = 0;
   const view = await mount(
-    () => {},
+    () => backs++,
     '<button class="origin">Origem</button><p class="area">Área</p>',
   );
   try {
     const origin = view.host.querySelector(".origin");
     origin.focus();
     await contextmenu(origin, { keyboard: true });
-    assert.equal(document.activeElement, item("Voltar"));
+    assert.equal(active(), "Voltar", "pela tecla Menu, o 1º item destacado");
+    assert.equal(document.activeElement, origin, "o foco fica na origem");
     await press("ArrowDown");
-    assert.equal(document.activeElement, item("Recarregar"));
+    assert.equal(active(), "Recarregar");
     await press("ArrowDown");
-    assert.equal(document.activeElement, item("Voltar"), "volta ao início");
+    assert.equal(active(), "Voltar", "volta ao início");
     await press("End");
-    assert.equal(document.activeElement, item("Recarregar"));
+    assert.equal(active(), "Recarregar");
+    await press("Home");
+    assert.equal(document.activeElement, origin);
+    const enter = await press("Enter");
+    assert.equal(enter.defaultPrevented, true);
+    assert.equal(backs, 1, "Enter executa o item destacado");
+    assert.equal(menu(), null);
+
+    await contextmenu(origin, { keyboard: true });
     const escape = await press("Escape");
     assert.equal(escape.defaultPrevented, true, "Esc não volta de tela");
     assert.equal(menu(), null);
     assert.equal(document.activeElement, origin);
+
+    // Outra tecla fecha o menu e segue para o controle focado.
+    await contextmenu(origin, { keyboard: true });
+    const letter = await press("a");
+    assert.equal(letter.defaultPrevented, false);
+    assert.equal(menu(), null);
 
     await contextmenu(view.host.querySelector(".area"));
     await act(async () => {
@@ -312,6 +347,36 @@ test("teclado: setas, Esc consumido com o foco de volta e clique fora fecha", as
     await settle();
     assert.equal(menu(), null);
   } finally {
+    await view.unmount();
+  }
+});
+
+test("diálogo modal: o menu abre dentro dele, acima da camada superior", async () => {
+  const view = await mount(
+    () => {},
+    '<dialog class="modal"><p class="inside">Excluir preset?</p></dialog>',
+  );
+  const dialog = view.host.querySelector(".modal");
+  let cancels = 0;
+  dialog.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !event.defaultPrevented) cancels++;
+  });
+  try {
+    dialog.showModal();
+    await contextmenu(view.host.querySelector(".inside"));
+    assert.equal(menu()?.parentElement, dialog, "no próprio diálogo");
+    assert.equal(item("Voltar").disabled, true, "com diálogo, sem Voltar");
+    await press("Escape");
+    assert.equal(menu(), null);
+    assert.equal(cancels, 0, "o Esc fecha só o menu");
+    assert.equal(dialog.open, true);
+
+    // O botão direito no fundo do diálogo também usa a camada dele.
+    await contextmenu(dialog);
+    assert.equal(menu()?.parentElement, dialog);
+    await press("Escape");
+  } finally {
+    dialog.close();
     await view.unmount();
   }
 });

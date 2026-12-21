@@ -293,17 +293,17 @@ h1[tabindex="-1"]:focus {
   flex: none;
 }
 
-.context-menu button:hover:not(:disabled) {
+/* O menu nunca recebe o foco: hover e setas usam o mesmo destaque. */
+.context-menu button[data-active] {
   background-color: var(--alloy-hover);
 }
 
-.context-menu button:active:not(:disabled) {
+.context-menu button[data-active]:active {
   background-color: var(--alloy-pressed);
 }
 
 .context-menu button:focus-visible {
-  outline: 2px solid var(--alloy-accent);
-  outline-offset: -2px;
+  outline: 0;
 }
 
 .context-menu button:disabled {
