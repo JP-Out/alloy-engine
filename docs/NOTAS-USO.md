@@ -1186,37 +1186,55 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
   - Documentar no Figma todos os estados de cada periférico, inclusive os que o app já tem, os do mouse e os do teclado, como base para implementá-los depois.
   - Um único texto por estado, igual no Figma e no app, e igual entre periféricos quando o estado é o mesmo.
   - Textos curtos, de 1 ou 2 palavras, sem "·" separando duas informações e sem tom de texto gerado ("Fora da base" em vez de "Ligado · Fora da base").
-- **Proposta inicial de textos (para avaliação; não aprovada):**
+- **Decisão do usuário (21/12/2026): dois níveis de detalhe.**
+  - **Geral (cabeçalho das visões e cartão da Home):** o mesmo conjunto de estados para todos os periféricos sem fio (headset e mouse); o teclado com fio usa só os que se aplicam.
+  - **Detalhado (Configurações do dispositivo, na área que descreve a conexão e a bateria):** cada periférico mostra o que a leitura dele oferece, como base, carregamento e tipo de receptor. Mesmo detalhado, cada valor segue curto e sem "·".
+- **Estados gerais (aceitos pelo usuário em 21/12/2026):**
 
-  | Situação                               | Hoje                                                        | Proposta                     |
-  | -------------------------------------- | ----------------------------------------------------------- | ---------------------------- |
-  | Headset ligado, fora da base           | "Ligado · Fora da base" (app) / "Headset conectado" (Figma) | "Fora da base"               |
-  | Headset na base                        | "Na base"                                                   | "Na base"                    |
-  | Headset desligado                      | "Desligado"                                                 | "Desligado"                  |
-  | Headset sem leitura                    | "Desconhecido"                                              | "Sem resposta"               |
-  | Teclado ou mouse conectado (cabeçalho) | "Teclado conectado" / "Mouse conectado"                     | "Conectado"                  |
-  | Desconectado                           | "Desconectado" / "Mouse desconectado"                       | "Desconectado"               |
-  | Conexão incerta                        | "Conexão desconhecida"                                      | "Desconhecida"               |
-  | Base do A50                            | "Conectada" / "Desconectado"                                | "Conectada" / "Desconectada" |
-  | Só a base responde                     | "Base USB conectada"                                        | "Só a base"                  |
-  | Valor que não pode ser lido            | "Não disponível" / "Indisponível"                           | "Indisponível"               |
-  | Leitura antiga                         | "Último valor · HH:MM"                                      | "Lido às HH:MM"              |
-  | Bateria com falha                      | "Falha ao ler a bateria"                                    | "Falha na leitura"           |
-  | Bateria sem leitura                    | "Bateria indisponível" / "Bateria desconhecida"             | "Sem leitura"                |
-  | Carregamento não informado             | "Sem indicação"                                             | "Sem leitura"                |
-  | Sem permissão                          | "Sem permissão de acesso"                                   | "Sem permissão"              |
-  | Identidade não confirmada              | "Identificação inconclusiva"                                | "Não identificado"           |
-  | Não suportado                          | "Dispositivo não suportado"                                 | "Sem suporte"                |
-  | Rodapé da simulação                    | "Dados simulados" / "Dados de demonstração"                 | "Demonstração"               |
+  | Situação                                              | Hoje                                                                                                     | Texto            |
+  | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------- | ---------------- |
+  | Aparelho ligado e respondendo                         | "Ligado · Fora da base" e "Headset conectado" (A50); "Mouse conectado" (DEX); "Teclado conectado" (VATA) | **Conectado**    |
+  | Aparelho carregando                                   | "Na base" (A50)                                                                                          | **Carregando**   |
+  | Receptor ligado, aparelho desligado                   | "Desligado" (A50)                                                                                        | **Desligado**    |
+  | Receptor ligado, aparelho sem resposta ou sem leitura | "Desconhecido" (A50)                                                                                     | **Sem resposta** |
+  | Receptor ou aparelho fora do PC                       | "Desconectado" e "Mouse desconectado"                                                                    | **Desconectado** |
+  - Tipo de conexão (Home): **Sem fio** ou **USB**, igual para todos.
+  - Mouse: **Desligado** e **Carregando** só depois que a bancada comprovar que a leitura distingue o receptor do mouse respondendo e o sono (`LOGITECH_DEX.md`, "Depende de validação"); até lá, **Conectado**, **Sem resposta** e **Desconectado**.
+
+- **Detalhe nas Configurações (proposta; textos finais na prancha):**
+
+  | Periférico     | Linha        | Valores                                                        |
+  | -------------- | ------------ | -------------------------------------------------------------- |
+  | Headset (A50)  | Base         | **Conectada**, **Desconectada**                                |
+  | Headset (A50)  | Headset      | **Fora da base**, **Na base**, **Desligado**, **Sem resposta** |
+  | Headset (A50)  | Carregamento | **Carregando**, **Descarregando**, **Sem leitura**             |
+  | Mouse (DEX)    | Conexão      | **Receptor USB**, **Cabo USB**                                 |
+  | Mouse (DEX)    | Receptor     | **Conectado**, **Desconectado**                                |
+  | Teclado (VATA) | Conexão      | **USB** (sem detalhe extra hoje)                               |
+
+- **Demais textos (proposta inicial; não aprovada):**
+
+  | Situação                    | Hoje                                            | Proposta                                  |
+  | --------------------------- | ----------------------------------------------- | ----------------------------------------- |
+  | Conexão incerta             | "Conexão desconhecida"                          | "Desconhecida"                            |
+  | Só a base responde (Home)   | "Base USB conectada"                            | "Só a base"                               |
+  | Valor que não pode ser lido | "Não disponível" / "Indisponível"               | "Indisponível"                            |
+  | Leitura antiga              | "Último valor · HH:MM"                          | "Lido às HH:MM"                           |
+  | Bateria com falha           | "Falha ao ler a bateria"                        | "Falha na leitura"                        |
+  | Bateria sem leitura         | "Bateria indisponível" / "Bateria desconhecida" | "Sem leitura"                             |
+  | Sem permissão               | "Sem permissão de acesso"                       | "Sem permissão"                           |
+  | Identidade não confirmada   | "Identificação inconclusiva"                    | "Não identificado"                        |
+  | Não suportado               | "Dispositivo não suportado"                     | "Sem suporte"                             |
+  | Rodapé da simulação         | "Dados simulados" / "Dados de demonstração"     | "Dados de demonstração" ou "Demonstração" |
 
   Os avisos em frase ("Dispositivo indisponível.", motivos de bloqueio e resultados de alteração) seguem a mesma revisão, como frases curtas, e só onde dão um fato útil.
 
 - **Fluxo:**
-  1. Fechar a tabela de textos com o usuário (pt-BR e inglês).
+  1. Fechar com o usuário os textos ainda em proposta e a versão em inglês.
   2. Prototipar no Figma uma prancha de estados por periférico (cabeçalho, cartão da Home, Configurações e avisos), nos dois temas, e trocar os textos existentes pelos aprovados (inclusive "Headset conectado", "Teclado conectado", "Mouse conectado" e "Dados simulados").
   3. Depois da aprovação do protótipo, aplicar os textos no código (`i18n.ts` e telas) com testes; os estados do mouse ficam para quando o DEX sair da suspensão de interface e código de produto.
 - **Critérios de aceite:**
-  - Cada estado tem um texto só, igual no Figma, no app e entre periféricos.
+  - Cada estado geral tem um texto só, igual no Figma, no app e entre periféricos; o detalhe de cada aparelho fica nas Configurações.
   - Nenhum rótulo de estado passa de 2 palavras nem usa "·" para juntar duas informações.
   - Todo estado que o app mostra está desenhado no Figma, nos dois temas.
   - Os dois idiomas são revisados juntos.
