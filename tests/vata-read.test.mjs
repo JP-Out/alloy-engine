@@ -228,8 +228,13 @@ test("a identificação mostra os metadados observados e omite a porta sem fonte
     noPort.find((row) => row.title === "Porta USB"),
     undefined,
   );
-  assert.match(identitySummary(identity), /ff1c:0092/);
-  assert.match(identitySummary(null), /catálogo do Alloy/);
+  // REF-044: sem explicação de onde vêm os dados; só estados úteis.
+  assert.equal(identitySummary(identity), null);
+  assert.equal(identitySummary(null), null);
+  assert.match(
+    identitySummary({ ...identity, verdict: "ambiguous" }),
+    /Mais de uma unidade/,
+  );
 });
 
 test("a demonstração e o estado físico ficam separados e o IPC do VATA só aceita intenções", () => {

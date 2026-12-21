@@ -252,6 +252,9 @@ pub struct AstroSnapshot {
     pub confirmed_operation_id: Option<u32>,
     pub headset: HeadsetState,
     pub usb_port: Option<String>,
+    /// ID USB (`vvvv:pppp`) com que o catálogo reconheceu a unidade conectada;
+    /// `None` sem sessão física, como a porta (REF-044).
+    pub usb_id: Option<String>,
     pub base_firmware: Option<FirmwareReading>,
     pub headset_firmware: Option<FirmwareReading>,
     pub battery: Option<AstroBattery>,

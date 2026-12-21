@@ -191,6 +191,7 @@ pub(super) fn physical_snapshot(
         confirmed_operation_id: None,
         headset: reading.map_or(HeadsetState::Unknown, |reading| reading.headset),
         usb_port: None,
+        usb_id: None,
         base_firmware: reading.and_then(|value| value.base_firmware.clone()),
         headset_firmware: reading.and_then(|value| value.headset_firmware.clone()),
         battery: reading.and_then(|value| value.battery),

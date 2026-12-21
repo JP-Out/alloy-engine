@@ -10,6 +10,7 @@ import type {
   LocalDevicePreference,
 } from "../../lib/contracts";
 import { useText, type Text } from "../../lib/i18n";
+import { modelEntry } from "../../lib/device-catalog";
 import { Select } from "../../components/ui/select";
 import { Choice, Switch } from "../settings/controls";
 import { DeviceSettingsTop } from "../settings/device-name";
@@ -445,6 +446,8 @@ function AstroSettings({
   const allowed = personalizable(device, preferences);
   const state = snapshot?.headset ?? "unknown";
   const unavailable = t("Não disponível");
+  // Do modelo, pelo catálogo; o que muda por unidade vem do estado lido.
+  const connection = modelEntry(device.model)?.connection;
   const alerts = snapshot?.alertsAccess;
   const battery = snapshot?.battery;
   const firmware = (value: FirmwareReading | null | undefined) =>
@@ -453,7 +456,7 @@ function AstroSettings({
       : unavailable;
   const base =
     device.connection === "connected"
-      ? t("Conectada · Modo PC")
+      ? t("Conectada")
       : device.connection === "disconnected"
         ? t("Desconectado")
         : t("Conexão desconhecida");
@@ -470,13 +473,12 @@ function AstroSettings({
                 {firmware(snapshot?.baseFirmware)}
               </Field>
               <Field title="Conexão">
-                {t("USB na base · Rádio no headset")}
+                {connection ? t(connection) : unavailable}
               </Field>
               <Field title="Porta USB">
                 {snapshot?.usbPort ?? unavailable}
               </Field>
-              <Field title="ID USB">9886:002c</Field>
-              <Field title="Número de série do headset">{unavailable}</Field>
+              <Field title="ID USB">{snapshot?.usbId ?? unavailable}</Field>
             </DeviceInformation>
           </AstroCard>
           <AstroCard title="Preferências">

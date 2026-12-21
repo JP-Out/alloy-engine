@@ -30,10 +30,12 @@ const astro = {
 
 let server;
 let AstroPage;
+let CONTRACT_VERSION;
 
 before(async () => {
   server = await createAppServer();
   ({ AstroPage } = await server.ssrLoadModule("/src/features/astro/page.tsx"));
+  ({ CONTRACT_VERSION } = await server.ssrLoadModule("/src/lib/contracts.ts"));
 });
 
 after(async () => {
@@ -43,8 +45,8 @@ after(async () => {
 });
 
 /** Renderiza a página, devolve o texto do cabeçalho ou da página e desmonta. */
-async function render(settings, read) {
-  mockIPC(() => null);
+async function render(settings, read, ipc = () => null) {
+  mockIPC(ipc);
   const container = document.createElement("div");
   document.body.append(container);
   const root = createRoot(container);
@@ -105,4 +107,57 @@ test("o bloco abaixo da imagem nas Configurações não tem texto fixo de modelo
   assert.ok(identity, "o bloco existe");
   assert.equal(identity.name, astro.displayName);
   assert.equal(identity.rest, "");
+});
+
+/** Leitura publicada mínima do A50, com a porta e o ID USB da sessão física. */
+const published = (usb) => (command) =>
+  command === "watch_astro"
+    ? {
+        contractVersion: CONTRACT_VERSION,
+        source: "system",
+        id: astro.id,
+        generation: astro.generation,
+        hidGeneration: 1,
+        revision: 1,
+        confirmedOperationId: null,
+        headset: "on",
+        ...usb,
+      }
+    : null;
+
+/** Linhas de informação das Configurações: rótulo → valor. */
+const rows = (container) =>
+  Object.fromEntries(
+    [...container.querySelectorAll(".astro-row")]
+      .filter((row) => row.querySelector("dt"))
+      .map((row) => [
+        row.querySelector("dt").textContent,
+        row.querySelector("dd").textContent,
+      ]),
+  );
+
+test("REF-044: Identificação sem valores do A50 escritos na tela", async () => {
+  const read = await render(
+    true,
+    rows,
+    published({ usbPort: "3-2", usbId: "9886:002c" }),
+  );
+  // Do catálogo do modelo.
+  assert.equal(read["Conexão"], "USB na base · Rádio no headset");
+  // Da sessão física: a porta e o ID USB com que a unidade foi reconhecida.
+  assert.equal(read["Porta USB"], "3-2");
+  assert.equal(read["ID USB"], "9886:002c");
+  // Sem o modo presumido nem a linha que o A50 nunca informa.
+  assert.equal(read.Base, "Conectada");
+  assert.equal(read["Número de série do headset"], undefined);
+
+  // Sem sessão física, porta e ID ficam indisponíveis, sem valor presumido.
+  const missing = await render(
+    true,
+    rows,
+    published({ usbPort: null, usbId: null }),
+  );
+  assert.equal(missing["Porta USB"], "Não disponível");
+  assert.equal(missing["ID USB"], "Não disponível");
+  assert.equal(missing["Conexão"], "USB na base · Rádio no headset");
 });

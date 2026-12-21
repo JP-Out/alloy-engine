@@ -31,6 +31,7 @@ import {
   type VataWriteRefusal,
 } from "../../lib/contracts.ts";
 import type { Text } from "../../lib/i18n.ts";
+import { deviceCatalog } from "../../lib/device-catalog.ts";
 import { choices } from "../settings/options.ts";
 import { hslToRgb, type Rgb } from "./color.ts";
 
@@ -212,10 +213,7 @@ export function effectiveKeyboard(
 }
 
 /** Variante física do VATA PRO ABNT2 identificada pelo catálogo. */
-export const detectedKeyboard = {
-  layout: "abnt2",
-  format: "full_size",
-} as const;
+export const detectedKeyboard = deviceCatalog.redragon_vata_pro_abnt2.keyboard;
 
 /** Nome exibido sob a prévia e nas Configurações, por exemplo "ABNT2 Full Size". */
 export function keyboardName(layout: KeyboardLayout, format: KeyboardFormat) {
@@ -626,15 +624,16 @@ export function writeStatus(
   }
 }
 
-/** Resumo da verificação de identidade exibido em Configurações. */
-export function identitySummary(identity: VataIdentity | null): Text {
-  if (!identity) {
-    return "Fabricante, modelo e layout vêm do catálogo do Alloy. ID e revisão USB só aparecem quando lidos do dispositivo.";
-  }
+/**
+ * Estado da identificação exibido em Configurações; `null` quando não há o
+ * que informar. Não explica de onde vêm os dados (REF-044).
+ */
+export function identitySummary(identity: VataIdentity | null): Text | null {
+  if (!identity) return null;
   switch (identity.verdict) {
     case "compatible":
     case "access_unavailable":
-      return "Unidade verificada pela revisão USB, pela interface 01 e pelo descritor da coleção de fabricante ff1c:0092.";
+      return null;
     case "ambiguous":
       return "Mais de uma unidade compatível conectada, sem atributo que as distinga.";
     case "disconnected":
@@ -664,9 +663,10 @@ export function identificationRows(
   const observed = (
     value: string | null | undefined,
   ): IdentificationRow["source"] => (value ? "device" : "unavailable");
+  const catalog = deviceCatalog.redragon_vata_pro_abnt2;
   const rows: IdentificationRow[] = [
-    { title: "Fabricante", value: "Redragon", source: "catalog" },
-    { title: "Modelo", value: "K580RGB-PRO", source: "catalog" },
+    { title: "Fabricante", value: catalog.manufacturer, source: "catalog" },
+    { title: "Modelo", value: catalog.model, source: "catalog" },
     {
       title: "Layout",
       value: choices.keyboardLayout[detectedKeyboard.layout],
