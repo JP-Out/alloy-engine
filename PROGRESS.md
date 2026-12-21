@@ -160,3 +160,7 @@ Comandos e resultados de validação em [README.md](README.md) e [TESTING.md](TE
 ## DEX · lotes LIGHTSPEED · 20/12/2026
 
 [D87–D94](diagnosticos/logitech-dex/RESULTADOS.md#d87--20122026--lote-a-referências) confirmaram gravação, retenção e aplicação de Y, LOD e taxas pelo receptor em dois ciclos. Restaurações imediatas pelo cabo idênticas ao backup. ACLs encerradas. [D95](diagnosticos/logitech-dex/RESULTADOS.md#d95--20122026--conferência-final-após-ciclo) confirmou a referência final após ciclo pelo receptor. [Matriz](LOGITECH_DEX.md). Produto suspenso.
+
+## REF-055 · Estados dos periféricos · 21/12/2026
+
+PR #70 em revisão. [Pranchas e critérios](docs/NOTAS-USO.md#ref-055--textos-de-estado-dos-periféricos-documentar-no-figma-e-padronizar). A50 e VATA PRO em pt-BR e inglês, validados com dados simulados. DEX somente no Figma.

@@ -111,6 +111,7 @@ pub struct DeviceSnapshot {
     pub display_name: String,
     pub connection: ConnectionState,
     pub headset: Option<ConnectionState>,
+    pub battery_power: Option<astro::BatteryPower>,
     pub recognition: Recognition,
     pub access: TransportAccess,
     pub persistent_identity: bool,

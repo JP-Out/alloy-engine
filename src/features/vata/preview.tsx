@@ -127,8 +127,8 @@ function Key({
 
 const statusLabel = {
   off: "Apagada",
-  unknown: "Estado desconhecido",
-  unavailable: "Sem modelo visual",
+  unknown: "Sem leitura",
+  unavailable: "Sem prévia",
   uniform: "Ligada",
   spectrum: "Ligada",
 } as const satisfies Record<Emission["kind"], Text>;
@@ -168,7 +168,7 @@ export function KeyboardPreview({
         height={height}
       >
         <desc id={descriptionId}>
-          {layoutName} · {t(statusLabel[emission.kind])}
+          {layoutName}, {t(statusLabel[emission.kind])}
         </desc>
         <rect
           className="vata-frame"
@@ -186,8 +186,9 @@ export function KeyboardPreview({
       </svg>
       <figcaption className="vata-preview-caption">
         {layoutName}
-        {emission.kind === "unavailable" &&
-          ` · ${t("Sem modelo visual para este efeito")}`}
+        {emission.kind === "unavailable" && (
+          <span className="ml-2">{t("Sem prévia")}</span>
+        )}
       </figcaption>
     </figure>
   );

@@ -1165,7 +1165,7 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
 ### REF-055 — Textos de estado dos periféricos: documentar no Figma e padronizar
 
 - **Data:** 21/12/2026
-- **Status:** Protótipo em revisão. Aplicação no A50 e no VATA após aprovação visual. O DEX continua restrito ao Figma.
+- **Status:** Implementada e validada localmente no A50 e no VATA PRO, em revisão no PR #70. O DEX continua restrito ao Figma.
 - **Área:** Headset (ASTRO A50), teclado (VATA PRO) e mouse (Logitech DEX): cabeçalho das visões, cartão da Home, Configurações e avisos das telas
 - **Categoria:** Prototipação e Design System (estados e textos)
 - **Comportamento atual (levantamento de 21/12/2026, código da `main` em `66f245e` e Figma nas páginas 02, 03, 05 e 06):**
@@ -1193,7 +1193,7 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
 - **Decisão do usuário (21/12/2026): dois níveis de detalhe.**
   - **Geral (cabeçalho das visões e cartão da Home):** o mesmo conjunto de estados para todos os periféricos sem fio (headset e mouse); o teclado com fio usa só os que se aplicam.
   - **Detalhado (Configurações do dispositivo, na área que descreve a conexão e a bateria):** cada periférico mostra o que a leitura dele oferece, como base, carregamento e tipo de receptor. Mesmo detalhado, cada valor segue curto e sem "·".
-- **Estados gerais (aceitos pelo usuário em 21/12/2026; inglês proposto):**
+- **Estados gerais (aceitos pelo usuário em 21/12/2026; inglês aprovado):**
 
   | Situação                                              | Hoje                                                                                                     | pt-BR                | Inglês                |
   | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------- | -------------------- | --------------------- |
@@ -1203,10 +1203,10 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
   | Receptor ligado, aparelho sem resposta ou sem leitura | "Desconhecido" (A50); "Sem sinal" (DEX)                                                                  | **Sem resposta**     | **Not responding**    |
   | Receptor ou aparelho fora do PC                       | "Desconectado" e "Mouse desconectado"                                                                    | **Desconectado**     | **Disconnected**      |
   | Tipo de conexão (Home)                                | "Sem fio" e "USB"                                                                                        | **Sem fio**, **USB** | **Wireless**, **USB** |
-  - A50 (proposta): mostrar **Carregando** apenas com carga confirmada. Se estiver na base e respondendo sem carregar, usar **Conectado** e detalhar **Na base** nas Configurações. Se apenas a base responder, usar **Sem resposta** para o headset na Home e no cabeçalho.
+  - A50: mostrar **Carregando** apenas com carga confirmada. Se estiver na base e respondendo sem carregar, usar **Conectado** e detalhar **Na base** nas Configurações. Se apenas a base responder, usar **Sem resposta** para o headset na Home e no cabeçalho.
   - Mouse: **Desligado** e **Carregando** só depois que a bancada comprovar que a leitura distingue o receptor do mouse respondendo e o sono (`LOGITECH_DEX.md`, "Depende de validação"); até lá, **Conectado**, **Sem resposta** e **Desconectado**.
 
-- **Detalhe nas Configurações (proposta; textos finais na prancha):**
+- **Detalhe nas Configurações (aprovado):**
 
   | Periférico     | Linha                                    | pt-BR                                                          | Inglês                                                |
   | -------------- | ---------------------------------------- | -------------------------------------------------------------- | ----------------------------------------------------- |
@@ -1218,7 +1218,7 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
   | Mouse (DEX)    | Mouse (hoje "Respondendo" e "Sem sinal") | **Conectado**, **Sem resposta**                                | **Connected**, **Not responding**                     |
   | Teclado (VATA) | Conexão                                  | **USB** (sem detalhe extra hoje)                               | **USB**                                               |
 
-- **Estados da iluminação do teclado (visão Iluminação; proposta):**
+- **Estados da iluminação do teclado (visão Iluminação):**
 
   | Situação                        | Hoje                                                                                                        | pt-BR                   | Inglês             |
   | ------------------------------- | ----------------------------------------------------------------------------------------------------------- | ----------------------- | ------------------ |
@@ -1234,7 +1234,7 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
   | Efeito não reconhecido          | "Efeito desconhecido"                                                                                       | **Efeito desconhecido** | **Unknown effect** |
   | Ainda não validado em bancada   | "Em validação", "Leitura em validação", "Cor em validação para este efeito.", "Sentido físico em validação" | **Em validação**        | **Unverified**     |
 
-- **Textos comuns aos três (proposta):**
+- **Textos comuns aos três:**
 
   | Situação                           | Hoje                                                                         | pt-BR                | Inglês            |
   | ---------------------------------- | ---------------------------------------------------------------------------- | -------------------- | ----------------- |
@@ -1250,7 +1250,7 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
   | Não suportado                      | "Dispositivo não suportado"                                                  | **Sem suporte**      | **Unsupported**   |
   | Rodapé da simulação                | "Dados simulados" (componente da página 02) / "Dados de demonstração"        | **Demonstração**     | **Demo data**     |
 
-- **Avisos e controles (proposta).** Os rótulos curtos identificam o estado. As frases explicam a causa ou orientam a próxima ação. Em Configurações, usar Base / Base station, Headset / Headset, Carregamento / Charging status, Conexão / Connection, Receptor / Receiver e Mouse / Mouse.
+- **Avisos e controles.** Os rótulos curtos identificam o estado. As frases explicam a causa ou orientam a próxima ação. Em Configurações, usar Base / Base station, Headset / Headset, Carregamento / Charging status, Conexão / Connection, Receptor / Receiver e Mouse / Mouse.
 
   | Contexto                          | pt-BR                                         | Inglês                                       |
   | --------------------------------- | --------------------------------------------- | -------------------------------------------- |
@@ -1350,10 +1350,8 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
 
 - **Pranchas no Figma (página 06, temas claro e escuro, pt-BR e inglês):** [A50](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy?node-id=826-31958), [VATA PRO](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy?node-id=826-32201), [recusas e resultados do VATA](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy?node-id=826-32729), [DEX](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy?node-id=826-32606) e [estados comuns](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy?node-id=826-33012). As páginas 02, 03 e 06 usam os rótulos revisados nos componentes e nos exemplos de tela.
 
-- **Fluxo:**
-  1. Fechar com o usuário os textos ainda em proposta (pt-BR e inglês já propostos em 21/12/2026).
-  2. Prototipar no Figma uma prancha de estados por periférico (cabeçalho, cartão da Home, Configurações e avisos), nos dois temas, e trocar os textos existentes pelos aprovados (inclusive "Headset conectado", "Teclado conectado", "Mouse conectado" e "Dados simulados").
-  3. Depois da aprovação do protótipo, aplicar os textos no código (`i18n.ts` e telas) com testes; os estados do mouse ficam para quando o DEX sair da suspensão de interface e código de produto.
+- **Implementação após aprovação visual (21/12/2026).** A Home usa a leitura de energia já publicada pelo inventário (`batteryPower`), sem nova consulta ao periférico. Só exibe “Carregando” com amostra atual confirmada. A contagem inclui o headset quando responde, inclusive durante a carga. A conexão do A50 indica “Sem fio” ou “Apenas base” nas Configurações. A posição do fone e o carregamento aparecem em linhas distintas. No VATA, preservar a confirmação real silenciosa da REF-038 e diferenciar recusa de resultado incerto. Os rótulos de confirmação da prancha continuam disponíveis para os estados do protótipo.
+- **Validação local.** Testes de inventário, Home, cabeçalho, Configurações, iluminação e avisos bilíngues. Capturas com IPC simulado no Chromium e WebKitGTK nos temas claro e escuro, sem operação física. A implementação do mouse depende da liberação do DEX.
 - **Critérios de aceite:**
   - Cada estado geral tem um texto só, igual no Figma, no app e entre periféricos; o detalhe de cada aparelho fica nas Configurações.
   - Os rótulos usam até duas palavras, com a exceção de “Fora da base” nas Configurações. Nenhum usa “·” para juntar informações.

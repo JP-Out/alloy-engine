@@ -134,7 +134,7 @@ test("Controles usa o cabeçalho global, com estado e sem o nome", () =>
     (container) => {
       const read = header(container);
       assert.deepEqual(pick(read), shape("Controles"));
-      assert.deepEqual(read.status, [{ text: "Desconhecido", icon: true }]);
+      assert.deepEqual(read.status, [{ text: "Sem resposta", icon: true }]);
       assert.doesNotMatch(read.text, /Fone da sala|ASTRO|Gen 4/);
     },
   ));
@@ -193,7 +193,7 @@ test("Equalizador usa o cabeçalho global, com estado e bateria publicados", asy
   });
   assert.deepEqual(pick(read), shape("Equalizador"));
   assert.deepEqual(read.status, [
-    { text: "Na base", icon: true },
+    { text: "Conectado", icon: true },
     { text: "82%", icon: true },
   ]);
   assert.doesNotMatch(read.text, /Fone da sala|ASTRO|Gen 4/);
@@ -214,8 +214,8 @@ test("Equalizador mostra a bateria vencida como último valor, com o horário", 
   });
   assert.equal(time, "14:05");
   assert.deepEqual(read.status, [
-    { text: "Na base", icon: true },
-    { text: `76%Último valor · ${time}`, icon: true },
+    { text: "Conectado", icon: true },
+    { text: `76%Leitura: ${time}`, icon: true },
   ]);
 });
 
@@ -229,7 +229,7 @@ test("Iluminação usa o cabeçalho global, com a conexão e o nome só na prév
   await mount(lighting(keyboard), (container) => {
     const read = header(container);
     assert.deepEqual(pick(read), shape("Iluminação"));
-    assert.deepEqual(read.status, [{ text: "Teclado conectado", icon: true }]);
+    assert.deepEqual(read.status, [{ text: "Conectado", icon: true }]);
     assert.doesNotMatch(read.text, /Teclado do escritório|VATA|Redragon/);
     assert.equal(
       container.querySelector(".vata-identity .device-title").textContent,
@@ -278,4 +278,19 @@ test("o cabeçalho é uma regra global e a tela genérica não mostra o nome", a
     /<DeviceHeader\s+heading=\{heading\}\s+title=\{deviceViewLabels\[route\.view\]\}/,
   );
   assert.doesNotMatch(app, /device\?\.displayName \?\? route\.displayName/);
+});
+
+test("REF-055: a carga só aparece com confirmação atual", async () => {
+  for (const freshness of ["current", "stale"]) {
+    const { status } = await equalizer({
+      percent: 73,
+      power: "charging",
+      freshness,
+      observedAtMs: 0,
+    });
+    assert.equal(
+      status[0].text,
+      freshness === "current" ? "Carregando" : "Conectado",
+    );
+  }
 });

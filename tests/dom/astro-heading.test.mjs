@@ -143,7 +143,7 @@ test("REF-044: Identificação sem valores do A50 escritos na tela", async () =>
     published({ usbPort: "3-2", usbId: "9886:002c" }),
   );
   // Do catálogo do modelo.
-  assert.equal(read["Conexão"], "USB na base · Rádio no headset");
+  assert.equal(read["Conexão"], "Sem fio");
   // Da sessão física: a porta e o ID USB com que a unidade foi reconhecida.
   assert.equal(read["Porta USB"], "3-2");
   assert.equal(read["ID USB"], "9886:002c");
@@ -157,7 +157,32 @@ test("REF-044: Identificação sem valores do A50 escritos na tela", async () =>
     rows,
     published({ usbPort: null, usbId: null }),
   );
-  assert.equal(missing["Porta USB"], "Não disponível");
-  assert.equal(missing["ID USB"], "Não disponível");
-  assert.equal(missing["Conexão"], "USB na base · Rádio no headset");
+  assert.equal(missing["Porta USB"], "Indisponível");
+  assert.equal(missing["ID USB"], "Indisponível");
+  assert.equal(missing["Conexão"], "Sem fio");
+});
+
+test("REF-055: a base e a carga têm leituras independentes", async () => {
+  for (const [headset, power, position, charging] of [
+    ["on", "discharging", "Fora da base", "Descarregando"],
+    ["docked", "charging", "Na base", "Carregando"],
+    ["docked", "docked", "Na base", "Sem leitura"],
+    ["off", null, "Desligado", "Sem leitura"],
+    ["unknown", null, "Sem resposta", "Sem leitura"],
+  ]) {
+    const battery = power && {
+      percent: 70,
+      power,
+      freshness: "current",
+      observedAtMs: 0,
+    };
+    const details = await render(true, rows, published({ headset, battery }));
+    assert.equal(details.Headset, position);
+    assert.equal(details.Base, "Conectada");
+    assert.equal(details.Carregamento, charging);
+    assert.equal(
+      details["Conexão"],
+      headset === "unknown" ? "Apenas base" : "Sem fio",
+    );
+  }
 });

@@ -13,6 +13,7 @@ import { useText } from "../../lib/i18n";
 import type { DeviceModel, DeviceSnapshot } from "../../lib/contracts";
 import headsetImage from "../../assets/headset-demo.webp";
 import keyboardImage from "../../assets/keyboard-demo.webp";
+import { deviceStatus } from "../device-status";
 import { batteryFor } from "./model";
 
 export const deviceVisuals = {
@@ -26,19 +27,14 @@ export const deviceVisuals = {
 function DeviceStatus({ device }: { device: DeviceSnapshot }) {
   const t = useText();
   const battery = batteryFor(device);
-  const baseOnly = device.headset === "unknown";
-  const wired = device.transport === "usb" || baseOnly;
+  const wired = device.transport === "usb";
   const isConnected = device.connection === "connected";
   const ConnectionIcon = isConnected ? (wired ? UsbIcon : Radio) : Unplug;
-  const connection = isConnected
-    ? wired
-      ? baseOnly
-        ? t("Base USB conectada")
-        : "USB"
-      : t("Sem fio")
-    : device.connection === "disconnected"
-      ? t("Desconectado")
-      : t("Conexão desconhecida");
+  const status = deviceStatus(
+    device.connection,
+    device.headset,
+    typeof battery === "number" && device.batteryPower === "charging",
+  );
   const BatteryIcon =
     typeof battery !== "number" || battery === 0
       ? Battery
@@ -50,19 +46,18 @@ function DeviceStatus({ device }: { device: DeviceSnapshot }) {
 
   return (
     <span className="device-status">
+      {isConnected && <span>{t(status)}</span>}
       <span className="inline-flex items-center gap-1">
         <ConnectionIcon size={16} aria-hidden />
-        {connection}
+        {isConnected ? (wired ? "USB" : t("Sem fio")) : t(status)}
       </span>
       {device.access === "permission_denied" && (
-        <span>{t("Sem permissão de acesso")}</span>
+        <span>{t("Sem permissão")}</span>
       )}
       {device.recognition === "inconclusive" && (
-        <span>{t("Identificação inconclusiva")}</span>
+        <span>{t("Não identificado")}</span>
       )}
-      {device.recognition === "unsupported" && (
-        <span>{t("Dispositivo não suportado")}</span>
-      )}
+      {device.recognition === "unsupported" && <span>{t("Sem suporte")}</span>}
       {battery !== null && (
         <span className="inline-flex items-center gap-1">
           <BatteryIcon
@@ -78,11 +73,9 @@ function DeviceStatus({ device }: { device: DeviceSnapshot }) {
               {battery}%
             </span>
           ) : battery === "communication_failure" ? (
-            t("Falha ao ler a bateria")
-          ) : battery === "unavailable" ? (
-            t("Bateria indisponível")
+            t("Falha na leitura")
           ) : (
-            t("Bateria desconhecida")
+            t("Sem leitura")
           )}
         </span>
       )}

@@ -76,7 +76,9 @@ export function Home({
     },
   );
   const connected = devices.filter(
-    ({ connection }) => connection === "connected",
+    ({ connection, headset }) =>
+      connection === "connected" &&
+      (headset == null || headset === "connected"),
   ).length;
   const simulated = snapshot?.source === "simulation";
   const discovery = snapshot?.discovery;
@@ -89,16 +91,10 @@ export function Home({
         : discovery === "degraded"
           ? "Monitoramento limitado. Você pode buscar dispositivos manualmente."
           : null);
-  const summary = snapshot
-    ? [
-        !failure || devices.length > 0
-          ? `${connected} ${t(connected === 1 ? "conectado" : "conectados")}`
-          : null,
-        simulated ? t("Dados de demonstração") : null,
-      ]
-        .filter(Boolean)
-        .join(" · ")
-    : "";
+  const summary =
+    snapshot && (!failure || devices.length > 0)
+      ? `${connected} ${t(connected === 1 ? "conectado" : "conectados")}`
+      : "";
   const reorderable = devices.filter(
     ({ persistentIdentity }) => persistentIdentity,
   );
@@ -148,6 +144,7 @@ export function Home({
               />
             )}
             {summary}
+            {snapshot && simulated && <span>{t("Demonstração")}</span>}
           </p>
         </div>
         <div

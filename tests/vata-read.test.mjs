@@ -175,7 +175,7 @@ test("cada estado de leitura tem mensagem e só falhas recuperáveis oferecem no
   assert.equal(readStatus(state({ kind: "reading" })).retry, false);
   assert.match(
     readStatus(state({ kind: "blocked" }, "ambiguous")).text,
-    /Mais de uma unidade/,
+    /apenas um teclado/,
   );
   assert.match(
     readStatus(state({ kind: "blocked" }, "access_unavailable")).text,
@@ -209,7 +209,7 @@ test("cada estado de leitura tem mensagem e só falhas recuperáveis oferecem no
     readStatus(
       state({ kind: "confirmed", snapshot: snapshot({}, "bench_fixture") }),
     ).text,
-    /Não é o estado do teclado/,
+    /Leitura simulada com dados de bancada/,
   );
 });
 
@@ -233,7 +233,7 @@ test("a identificação mostra os metadados observados e omite a porta sem fonte
   assert.equal(identitySummary(null), null);
   assert.match(
     identitySummary({ ...identity, verdict: "ambiguous" }),
-    /Mais de uma unidade/,
+    /distinguir os teclados/,
   );
 });
 

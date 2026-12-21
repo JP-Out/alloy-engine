@@ -1,6 +1,122 @@
 import { createContext, useContext } from "react";
 
 const english = {
+  "Sem leitura": "No reading",
+  "Lendo…": "Reading…",
+  "Aplicando…": "Applying…",
+  "Não aplicado": "Not applied",
+  "Sem prévia": "No preview",
+  Desconhecida: "Unknown",
+  "Apenas base": "Base only",
+  "Só leitura": "Read-only",
+  "Falha na leitura": "Read failed",
+  "Sem permissão": "No permission",
+  "Não identificado": "Unidentified",
+  "Sem suporte": "Unsupported",
+  Demonstração: "Demo data",
+  "Carregando dados…": "Loading data…",
+  "Conexão não identificada.": "Unidentified connection.",
+  "Operação em validação.": "Operation under review.",
+  "Falha ao ler o dispositivo.": "Could not read the device.",
+  "Operação bloqueada por segurança.": "Operation blocked for safety.",
+  "O medidor está usando o microfone.": "The meter is using the microphone.",
+  "Ajuste externo de volume desativou o balanço.":
+    "An external volume change disabled balance.",
+  "Envio suspenso nas preferências globais.":
+    "Sending paused in global settings.",
+  "O valor está fora da faixa documentada.":
+    "The value is outside the documented range.",
+  "Leitura da iluminação desativada nesta versão.":
+    "Lighting readings are disabled in this version.",
+  "A iluminação ainda não foi lida.": "Lighting has not been read yet.",
+  "Leitura bloqueada por segurança.": "Reading blocked for safety.",
+  "Outra instância do Alloy Engine está usando o teclado.":
+    "Another instance of Alloy Engine is using the keyboard.",
+  "Alteração sem confirmação. Reconecte o teclado para ler ou alterar a iluminação.":
+    "Change unconfirmed. Reconnect the keyboard to read or change lighting.",
+  "Leitura simulada com dados de bancada.":
+    "Simulated reading using bench data.",
+  "O teclado não respondeu a tempo.": "The keyboard timed out.",
+  "Teclado desconectado durante a leitura.":
+    "Keyboard disconnected during the read.",
+  "Sem permissão para ler a iluminação.":
+    "Permission to read lighting was denied.",
+  "Resposta inesperada do teclado. Nenhum valor exibido.":
+    "Unexpected keyboard response. No values shown.",
+  "Slot ativo desconhecido. Nenhum valor exibido.":
+    "Unknown active slot. No values shown.",
+  "Identificação inconclusiva. Leitura bloqueada.":
+    "Identity uncertain. Reading blocked.",
+  "Revisão USB incompatível. Leitura bloqueada.":
+    "Incompatible USB revision. Reading blocked.",
+  "Interface USB incompatível. Leitura bloqueada.":
+    "Incompatible USB interface. Reading blocked.",
+  "Descritor HID incompatível. Leitura bloqueada.":
+    "Incompatible HID descriptor. Reading blocked.",
+  "Sem permissão para ler a iluminação. Acesso físico aguarda aprovação.":
+    "Permission to read lighting was denied. Hardware access is pending approval.",
+  "Deixe apenas um teclado compatível conectado para liberar a leitura.":
+    "Keep only one compatible keyboard connected to enable reading.",
+  "Não foi possível distinguir os teclados conectados.":
+    "Could not tell the connected keyboards apart.",
+  "Identificação inconclusiva ou incompatível.":
+    "Identity uncertain or incompatible.",
+  "Falha ao ler o estado do teclado.": "Could not read the keyboard state.",
+  "O estado mudou. A iluminação será lida novamente.":
+    "The state changed. Lighting will be read again.",
+  "Alteração disponível apenas no perfil 1.":
+    "Changes are available only in profile 1.",
+  "Alterações não validadas para o efeito atual.":
+    "Changes are unverified for the current effect.",
+  "Alteração indisponível para este efeito.":
+    "Change unavailable for this effect.",
+  "Valor indisponível para este efeito.": "Value unavailable for this effect.",
+  "O teclado já usa esse valor.": "The keyboard already uses this value.",
+  "Alterações não validadas para este modo de cor.":
+    "Changes are unverified for this color mode.",
+  "O teclado não corresponde à unidade validada.":
+    "The keyboard does not match the verified unit.",
+  "Há mais de um teclado compatível conectado.":
+    "Multiple compatible keyboards are connected.",
+  "Outra operação está usando o teclado.":
+    "Another operation is using the keyboard.",
+  "Limite de alterações atingido. Aguarde um instante.":
+    "Change limit reached. Wait a moment.",
+  "É preciso uma sessão local ativa.": "An active local session is required.",
+  "O auxiliar de acesso recusou o ambiente de execução.":
+    "The access helper rejected the runtime environment.",
+  "Pedido inválido para o auxiliar de acesso.":
+    "Invalid request to the access helper.",
+  "Sem brilho anterior confirmado. Escolha um nível.":
+    "No verified previous brightness. Choose a level.",
+  "Ligue a iluminação para alterar.": "Turn on lighting to make changes.",
+  "Verificação de segurança indisponível.": "Safety check unavailable.",
+  "Alteração anterior sem confirmação. Reconecte o teclado.":
+    "Previous change unconfirmed. Reconnect the keyboard.",
+  "Falha ao gravar o registro de segurança.":
+    "Could not save the safety record.",
+  "Auxiliar de acesso ao teclado não instalado.":
+    "Keyboard access helper is not installed.",
+  "Outra alteração está em andamento.": "Another change is in progress.",
+  "Alteração simulada. O teclado não foi alterado.":
+    "Simulated change. The keyboard was unchanged.",
+  "Resposta inesperada durante a alteração.":
+    "Unexpected response during the change.",
+  "Falha ao reler o teclado após a alteração.":
+    "Could not read the keyboard after the change.",
+  "A leitura difere do ajuste solicitado.":
+    "The reading differs from the requested setting.",
+  "Alteração interrompida.": "Change interrupted.",
+  Conectado: "Connected",
+  Desconectada: "Disconnected",
+  "Sem resposta": "Not responding",
+  "Fora da base": "Undocked",
+  "Leitura:": "Read:",
+  "Sem confirmação": "Unconfirmed",
+  "Nada foi enviado.": "Nothing was sent.",
+  "Combinação indisponível. A prévia usa":
+    "Combination unavailable. Preview uses",
+
   "Slot em uso na última leitura": "Slot in use at last read",
   "Última leitura confirmada": "Last confirmed read",
   "O slot em uso pode ter mudado.": "The active slot may have changed.",
@@ -338,7 +454,6 @@ const english = {
   "Não foi possível concluir a operação.": "Could not complete the operation.",
   "Ativar tema claro": "Switch to light theme",
   "Ativar tema escuro": "Switch to dark theme",
-  "Dados de demonstração": "Demo data",
   conectado: "connected",
   conectados: "connected",
   "Mostrar grade": "Show grid",
@@ -351,10 +466,6 @@ const english = {
   "Monitoramento limitado. Você pode buscar dispositivos manualmente.":
     "Limited monitoring. You can scan for devices manually.",
   "Dispositivo USB": "USB device",
-  "Dispositivo não suportado": "Unsupported device",
-  "Identificação inconclusiva": "Unconfirmed identity",
-  "Sem permissão de acesso": "Access permission missing",
-  "Base USB conectada": "USB base connected",
   "Nome e preferências indisponíveis: a unidade não foi reconhecida.":
     "Name and preferences unavailable: the unit was not recognized.",
   "Carregando dispositivos…": "Loading devices…",
@@ -369,12 +480,7 @@ const english = {
   "Não foi possível salvar a visualização.": "Could not save the view.",
   "Sem fio": "Wireless",
   Desconectado: "Disconnected",
-  "Teclado conectado": "Keyboard connected",
-  "Conexão desconhecida": "Unknown connection",
   Bateria: "Battery",
-  "Falha ao ler a bateria": "Battery reading failed",
-  "Bateria indisponível": "Battery unavailable",
-  "Bateria desconhecida": "Battery status unknown",
   "Voltar à Home": "Back to Home",
   "Navegação do dispositivo": "Device navigation",
   Controles: "Controls",
@@ -400,31 +506,22 @@ const english = {
     "The change was partially applied. Check the current values.",
   "Não foi possível confirmar a alteração.":
     "The change could not be confirmed.",
-  "A leitura do dispositivo falhou.": "Could not read the device.",
-  "Carregando dados do headset…": "Loading headset data…",
   "Sem permissão para acessar o dispositivo.":
-    "Permission to access the device is missing.",
-  "A identidade da conexão ainda não foi confirmada.":
-    "The connection identity is not confirmed.",
-  "A operação ainda aguarda validação.":
-    "This operation is awaiting validation.",
+    "Permission to access the device was denied.",
   "Firmware não validado para esta operação.":
-    "The firmware is not validated for this operation.",
+    "Firmware unverified for this operation.",
   "Firmware não validado para alterar a memória do headset.":
     "The firmware is not validated for changing the headset memory.",
-  "Bloqueado pela segurança física.": "Blocked by physical safety.",
   "Indisponível nesta sessão.": "Unavailable in this session.",
   Equilíbrio: "Center",
-  "Ganho externo acima de 100%.": "External gain above 100%.",
+  "Ganho externo acima de 100%.": "External gain exceeds 100%.",
   "Nível de entrada": "Input level",
   "Medição desativada": "Meter disabled",
   "Medição indisponível": "Meter unavailable",
   "Ativar medição": "Start metering",
   "Parar medição": "Stop metering",
   "Aguardando o microfone…": "Waiting for the microphone…",
-  "Microfone em uso pelo medidor": "Meter is using the microphone",
   "Pico em saturação": "Clipping detected",
-  "Não disponível": "Unavailable",
   "Último valor": "Last reading",
   Transmissão: "Streaming",
   Noturno: "Night",
@@ -433,13 +530,10 @@ const english = {
   "Noise Gate": "Noise Gate",
   "Reduz a captação de ruídos entre as falas.":
     "Reduces background noise when you are not speaking.",
-  "Ligado · Fora da base": "On · Undocked",
   "Na base": "Docked",
   Desligado: "Off",
-  Desconhecido: "Unknown",
   Carregando: "Charging",
   Descarregando: "Discharging",
-  "Sem indicação": "Not reported",
   "Balanço Game/Chat": "Game/Chat balance",
   Áudio: "Audio",
   "Áudio do sistema": "System audio",
@@ -456,8 +550,6 @@ const english = {
   Centralizar: "Center balance",
   "Balanço do sistema": "System balance",
   Experimental: "Experimental",
-  "Balanço desativado após ajuste externo de volume.":
-    "Balance reset after an external volume change.",
   Microfone: "Microphone",
   "Entrada do sistema": "System input",
   Sensibilidade: "Sensitivity",
@@ -476,7 +568,6 @@ const english = {
   "Firmware do headset": "Headset firmware",
   "Firmware da base": "Base station firmware",
   Conexão: "Connection",
-  "USB na base · Rádio no headset": "USB base station · Wireless headset",
   "Porta USB": "USB port",
   "ID USB": "USB ID",
   Preferências: "Preferences",
@@ -484,15 +575,13 @@ const english = {
   "Ajusta os alertas nativos do headset.":
     "Adjusts the headset’s built-in alerts.",
   Carga: "Charge",
-  Carregamento: "Charging",
+  Carregamento: "Charging status",
   "Leitura da bateria": "Battery reading",
   Disponível: "Available",
   Base: "Base station",
   Headset: "Headset",
   "Notificações de bateria": "Battery notifications",
   "Limiar individual": "Device threshold",
-  "O envio está suspenso pela preferência global.":
-    "Delivery is suspended by the global setting.",
   "Efeito desconhecido": "Unknown effect",
   "Cor das teclas": "Key color",
   "Saturação e valor": "Saturation and value",
@@ -515,146 +604,36 @@ const english = {
   Azul: "Blue",
   "Leitura da iluminação ainda não disponível nesta versão.":
     "Lighting readout is not available in this version yet.",
-  "Estado da iluminação desconhecido": "Lighting state unknown",
-  "Estado desconhecido": "Unknown state",
   "Formato: #RRGGBB.": "Format: #RRGGBB.",
-  "A prévia ainda não desenha o par escolhido e usa":
-    "The preview cannot draw the chosen pair yet and uses",
   Indisponível: "Unavailable",
   Brilho: "Brightness",
   Velocidade: "Speed",
-  "Sentido físico em validação": "Physical direction under validation",
-  "Em validação": "Under validation",
-  "Editor indisponível": "Editor unavailable",
-  "Cor em validação para este efeito.":
-    "Color under validation for this effect.",
+  "Em validação": "Unverified",
   Efeito: "Effect",
   Direção: "Direction",
   "Paleta predefinida": "Preset palette",
   "Iluminação por tecla": "Per-key lighting",
   "Prévia calculada do teclado": "Calculated keyboard preview",
   Apagada: "Off",
-  "Sem modelo visual": "No visual model",
   Ligada: "On",
-  "Sem modelo visual para este efeito": "No visual model for this effect",
   Fabricante: "Manufacturer",
   Modelo: "Model",
   "Revisão USB": "USB revision",
   Formato: "Format",
   Layout: "Layout",
-  "O teclado não respondeu à leitura.":
-    "The keyboard did not answer the reading.",
-  "O teclado foi desconectado durante a leitura.":
-    "The keyboard was disconnected during the reading.",
-  "Sem permissão de acesso à interface de iluminação.":
-    "No permission to access the lighting interface.",
-  "Resposta inesperada do teclado. Nenhum valor foi exibido.":
-    "Unexpected keyboard response. No value was shown.",
-  "Slot ativo desconhecido. Nenhum valor foi exibido.":
-    "Unknown active slot. No value was shown.",
   "A conexão mudou durante a leitura.":
-    "The connection changed during the reading.",
+    "The connection changed during the read.",
   "Outro programa está usando a interface de iluminação.":
-    "Another program is using the lighting interface.",
-  "Falha de comunicação com o teclado.":
-    "Communication with the keyboard failed.",
-  "Identificação inconclusiva. A leitura não é permitida.":
-    "Inconclusive identification. Reading is not allowed.",
-  "Revisão USB incompatível com a unidade validada. A leitura não é permitida.":
-    "USB revision differs from the validated unit. Reading is not allowed.",
-  "Interface USB incompatível com a unidade validada. A leitura não é permitida.":
-    "USB interface differs from the validated unit. Reading is not allowed.",
-  "Descritor HID incompatível com a unidade validada. A leitura não é permitida.":
-    "HID descriptor differs from the validated unit. Reading is not allowed.",
-  "Sem permissão de acesso à interface de iluminação. A leitura física aguarda aprovação.":
-    "No permission to access the lighting interface. Physical reading awaits approval.",
-  "Mais de uma unidade compatível conectada. A leitura fica suspensa até restar uma.":
-    "More than one compatible unit is connected. Reading is suspended until only one remains.",
-  "Leitura da iluminação não habilitada nesta versão.":
-    "Lighting reading is not enabled in this version.",
-  "Segurança física indisponível. A leitura foi recusada.":
-    "Physical safety is unavailable. The reading was refused.",
-  "O teclado está em uso por outra instância do Alloy Engine.":
-    "The keyboard is in use by another Alloy Engine instance.",
-  "Iluminação ainda não lida.": "Lighting not read yet.",
-  "Lendo a iluminação…": "Reading the lighting…",
-  "Leitura simulada com a evidência de bancada (Dev). Não é o estado do teclado.":
-    "Reading simulated from bench evidence (Dev). It is not the keyboard state.",
-  "Mais de uma unidade compatível conectada, sem atributo que as distinga.":
-    "More than one compatible unit is connected, with no attribute that tells them apart.",
+    "Another app is using the lighting interface.",
+  "Falha de comunicação com o teclado.": "Keyboard communication failed.",
   "Dados da última conexão verificada.":
     "Data from the last verified connection.",
-  "Identificação inconclusiva ou incompatível com a unidade validada.":
-    "Identification inconclusive or different from the validated unit.",
   "Ler novamente": "Read again",
-  "Leitura em validação": "Reading under validation",
   "Valor bruto": "Raw value",
-  "Fora do domínio documentado": "Outside the documented range",
-  "Somente leitura": "Read-only",
-  "Uma alteração não foi confirmada. Leitura e alteração ficam bloqueadas até reconectar o teclado.":
-    "A change was not confirmed. Reading and changes are blocked until the keyboard is reconnected.",
-  "O estado atual do teclado não pôde ser lido. Nada foi enviado.":
-    "The current keyboard state could not be read. Nothing was sent.",
-  "O teclado mudou desde a última leitura. Nada foi enviado; a iluminação será lida novamente.":
-    "The keyboard changed since the last reading. Nothing was sent; the lighting will be read again.",
-  "Alteração disponível só no perfil 1 do teclado. Nada foi enviado.":
-    "Changes are only available on keyboard profile 1. Nothing was sent.",
-  "Efeito atual sem evidência de alteração. Nada foi enviado.":
-    "The current effect has no change evidence. Nothing was sent.",
-  "Alteração não liberada para este efeito. Nada foi enviado.":
-    "This change is not released for this effect. Nothing was sent.",
-  "Valor não liberado para este efeito. Nada foi enviado.":
-    "This value is not released for this effect. Nothing was sent.",
-  "O teclado já está com esse valor. Nada foi enviado.":
-    "The keyboard already has this value. Nothing was sent.",
-  "Modo de cor sem evidência de alteração. Nada foi enviado.":
-    "The color mode has no change evidence. Nothing was sent.",
-  "A unidade não corresponde à identidade validada. Nada foi enviado.":
-    "The unit does not match the validated identity. Nothing was sent.",
-  "Dispositivo indisponível. Nada foi enviado.":
-    "Device unavailable. Nothing was sent.",
-  "Mais de uma unidade compatível conectada. Nada foi enviado.":
-    "More than one compatible unit is connected. Nothing was sent.",
-  "Outra operação está usando o teclado. Nada foi enviado.":
-    "Another operation is using the keyboard. Nothing was sent.",
-  "Limite de alterações atingido. Aguarde alguns instantes. Nada foi enviado.":
-    "Change limit reached. Wait a moment. Nothing was sent.",
-  "O acesso ao teclado exige uma sessão local ativa. Nada foi enviado.":
-    "Keyboard access requires an active local session. Nothing was sent.",
-  "O auxiliar de acesso recusou o ambiente de execução. Nada foi enviado.":
-    "The access helper refused its execution environment. Nothing was sent.",
-  "Pedido inválido para o auxiliar de acesso. Nada foi enviado.":
-    "Invalid request for the access helper. Nothing was sent.",
-  "A iluminação está desligada. Religue para alterar. Nada foi enviado.":
-    "The lighting is off. Turn it back on to make changes. Nothing was sent.",
-  "Sem brilho anterior confirmado para religar. Escolha um nível de brilho.":
-    "No confirmed previous brightness to turn back on. Choose a brightness level.",
-  "Segurança física indisponível. Nada foi enviado.":
-    "Physical safety is unavailable. Nothing was sent.",
-  "O teclado está em uso por outra instância do Alloy Engine. Nada foi enviado.":
-    "The keyboard is in use by another Alloy Engine instance. Nothing was sent.",
-  "Uma alteração anterior não foi confirmada. Reconecte o teclado para continuar.":
-    "A previous change was not confirmed. Reconnect the keyboard to continue.",
-  "O registro de segurança da alteração não pôde ser gravado. Nada foi enviado.":
-    "The safety record of the change could not be written. Nothing was sent.",
-  "O auxiliar de acesso ao teclado não está instalado. Nada foi enviado.":
-    "The keyboard access helper is not installed. Nothing was sent.",
-  "Outra alteração ainda está em andamento. Nada foi enviado.":
-    "Another change is still in progress. Nothing was sent.",
   "Falha de comunicação durante a alteração.":
     "Communication failed during the change.",
-  "Resposta inesperada do teclado durante a alteração.":
-    "Unexpected keyboard response during the change.",
   "O teclado recusou parte da alteração.":
     "The keyboard rejected part of the change.",
-  "A releitura após a alteração falhou.":
-    "Reading back after the change failed.",
-  "A releitura não corresponde à alteração pedida.":
-    "The readback does not match the requested change.",
-  "A alteração foi interrompida.": "The change was interrupted.",
-  "Aplicando a alteração no teclado…": "Applying the change to the keyboard…",
-  "Alteração simulada e confirmada pelo transporte falso (Dev). O teclado não foi alterado.":
-    "Change simulated and confirmed by the fake transport (Dev). The keyboard was not changed.",
   "Níveis liberados": "Released levels",
 } as const;
 

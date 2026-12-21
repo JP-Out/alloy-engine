@@ -114,6 +114,9 @@ impl HidReading {
             return;
         };
         let sample = reading.and_then(|reading| reading.battery);
+        device.battery_power = sample
+            .filter(|s| s.freshness == ValueFreshness::Current)
+            .map(|s| s.power);
         capability.freshness = sample.map_or(ValueFreshness::Missing, |sample| sample.freshness);
         capability.value =
             sample.map(|sample| alloy_core::CapabilityValue::BatteryPercent(sample.percent));

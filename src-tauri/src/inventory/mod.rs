@@ -176,6 +176,11 @@ impl Inventory {
                 capability.can_read =
                     demo.snapshot.battery.is_some() && demo.snapshot.hid_access.can_write;
             }
+            device.battery_power = demo
+                .snapshot
+                .battery
+                .filter(|s| s.freshness == alloy_core::ValueFreshness::Current)
+                .map(|s| s.power);
             device.headset = Some(match demo.snapshot.headset {
                 alloy_core::astro::HeadsetState::On | alloy_core::astro::HeadsetState::Docked => {
                     alloy_core::ConnectionState::Connected
@@ -1508,11 +1513,30 @@ mod tests {
             .astro_snapshot(&context.device, context.usb_generation)
             .unwrap();
         assert_eq!(rendered.headset, HeadsetState::On);
+        assert_eq!(
+            state.snapshot.devices[0].battery_power,
+            Some(alloy_core::astro::BatteryPower::Discharging)
+        );
         assert!(!rendered.hid_access.can_write);
 
+        // REF-055: o percentual pode ficar estável ao iniciar a carga.
+        let docked = Telemetry {
+            headset: HeadsetState::Docked,
+            battery: BatteryReading::new(73, true, context.hid_generation, now, 10.0),
+            ..Telemetry::default()
+        };
+        state.publish_hid(
+            &context,
+            HidReading::from_telemetry(&context, &docked, Availability::Available, now),
+        );
+        assert_eq!(
+            state.snapshot.devices[0].battery_power,
+            Some(alloy_core::astro::BatteryPower::Charging)
+        );
         let expiry = battery.expires_at().unwrap();
         state.publish_hid(&context, read(expiry));
         assert_eq!(battery_capability(&state).freshness, ValueFreshness::Stale);
+        assert_eq!(state.snapshot.devices[0].battery_power, None);
         assert!(!battery_capability(&state).can_read);
 
         let denied = supervisor.reconcile(
