@@ -140,8 +140,9 @@ test("Controles usa o cabeçalho global, com estado e sem o nome", () =>
   ));
 
 /**
- * Monta o Equalizador com a leitura publicada `battery` e devolve o cabeçalho
- * lido e os comandos IPC recebidos.
+ * Monta o Equalizador com a leitura publicada `battery`, confere que os únicos
+ * comandos IPC do ASTRO foram `watch_astro` e `unwatch_astro` e devolve o
+ * cabeçalho lido.
  */
 async function equalizer(battery) {
   const library = new EqualizerLibrary({
