@@ -191,6 +191,10 @@ enum Proxy {
         _listener: pw::client::ClientListener,
         _proxy: pw::client::Client,
     },
+    Metadata {
+        _listener: pw::metadata::MetadataListener,
+        _proxy: pw::metadata::Metadata,
+    },
 }
 
 impl Proxy {
@@ -383,6 +387,25 @@ fn bind(
                 _proxy: proxy,
             })
         }
+        // REF-047: read-only; the system default output is only compared with
+        // the headset's own Chat node, never used to find it or changed.
+        ObjectType::Metadata if props.get("metadata.name") == Some("default") => {
+            let proxy: pw::metadata::Metadata = registry.bind(global).ok()?;
+            graph.borrow_mut().watch_default_metadata(id);
+            let listener = proxy
+                .add_listener_local()
+                .property(move |subject, key, _, value| {
+                    if subject == pw::core::PW_ID_CORE {
+                        graph.borrow_mut().update_default_metadata(key, value);
+                    }
+                    0
+                })
+                .register();
+            Some(Proxy::Metadata {
+                _listener: listener,
+                _proxy: proxy,
+            })
+        }
         _ => None,
     }
 }
@@ -464,6 +487,9 @@ fn observe(
                             graph.borrow_mut().register_node(global.id);
                             if let Some(props) = global.props {
                                 graph.borrow_mut().update_node(global.id, endpoint(props));
+                                graph
+                                    .borrow_mut()
+                                    .update_node_name(global.id, props.get("node.name"));
                             }
                         }
                         _ => {}

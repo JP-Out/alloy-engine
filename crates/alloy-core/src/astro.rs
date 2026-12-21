@@ -264,6 +264,9 @@ pub struct AstroSnapshot {
     pub balance_reset_external: bool,
     pub audio_availability: Availability,
     pub meter_available: bool,
+    /// REF-047: the headset output that is the system default output, when
+    /// observed; `None` when it is another output or unknown.
+    pub default_playback: Option<AudioRole>,
     pub sidetone_access: AstroAccess,
     pub noise_gate_access: AstroAccess,
     pub alerts_access: AstroAccess,

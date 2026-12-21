@@ -39,6 +39,8 @@ pub struct AudioReading {
     pub id: DeviceId,
     pub generation: u32,
     pub writable: bool,
+    /// REF-047: this playback node is the system default output.
+    pub system_default: bool,
     #[cfg(test)]
     pub idle: bool,
     pub last_nonzero: Option<Vec<f64>>,

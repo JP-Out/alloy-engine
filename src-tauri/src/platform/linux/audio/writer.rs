@@ -484,6 +484,7 @@ pub(super) mod tests {
                 id: device.clone(),
                 generation: 1,
                 writable: true,
+                system_default: false,
                 idle: true,
                 last_nonzero: Some(before.gains.clone()),
                 route: AstroAudioRoute {

@@ -41,6 +41,12 @@ pub(super) struct Graph {
     route_subscriptions: BTreeSet<u32>,
     registry_had_removal: bool,
     routes: BTreeMap<(u32, u32, bool), Route>,
+    /// `node.name` of each observed node, compared only with the system default.
+    names: BTreeMap<u32, String>,
+    /// REF-047: the `default` metadata object and its `default.audio.sink`
+    /// (a `node.name`). Never used to associate nodes with the headset.
+    default_metadata: Option<u32>,
+    default_sink: Option<String>,
 }
 
 #[derive(Clone)]
@@ -416,6 +422,31 @@ impl Graph {
     ) {
         if changes.contains(NodeChangeMask::PROPS) {
             self.update_node(id, props.and_then(endpoint));
+            self.update_node_name(id, props.and_then(|props| props.get("node.name")));
+        }
+    }
+
+    pub(super) fn update_node_name(&mut self, id: u32, name: Option<&str>) {
+        match name {
+            Some(name) => self.names.insert(id, name.to_owned()),
+            None => self.names.remove(&id),
+        };
+    }
+
+    /// REF-047: starts following a new `default` metadata object; its
+    /// properties arrive next, so the previous default is no longer known.
+    pub(super) fn watch_default_metadata(&mut self, id: u32) {
+        self.default_metadata = Some(id);
+        self.default_sink = None;
+    }
+
+    /// A `property` event of the `default` metadata on the core subject. A
+    /// missing key removes every property; a missing value removes the key.
+    pub(super) fn update_default_metadata(&mut self, key: Option<&str>, value: Option<&str>) {
+        match key {
+            None => self.default_sink = None,
+            Some("default.audio.sink") => self.default_sink = value.and_then(default_sink_name),
+            Some(_) => {}
         }
     }
 
@@ -636,6 +667,11 @@ impl Graph {
         self.registry_had_removal = true;
         self.clients.remove(&id);
         self.nodes.remove(&id);
+        self.names.remove(&id);
+        if self.default_metadata == Some(id) {
+            self.default_metadata = None;
+            self.default_sink = None;
+        }
         self.links.remove(&id);
         self.unclassified_links.remove(&id);
         self.cards.remove(&id);
@@ -824,6 +860,11 @@ impl Graph {
                 id: device,
                 generation: context.generation,
                 writable: false,
+                system_default: context.role != AudioRole::Microphone
+                    && self
+                        .default_sink
+                        .as_ref()
+                        .is_some_and(|sink| self.names.get(&id) == Some(sink)),
                 #[cfg(test)]
                 idle: self.unclassified_links.is_empty()
                     && !self
@@ -1003,6 +1044,12 @@ pub(super) fn card(props: &DictRef) -> Option<Card> {
             })
     })
     .flatten()
+}
+
+/// `default.audio.sink` holds `{"name": "<node.name>"}` (type `Spa:String:JSON`).
+fn default_sink_name(value: &str) -> Option<String> {
+    let value: serde_json::Value = serde_json::from_str(value).ok()?;
+    value.get("name")?.as_str().map(str::to_owned)
 }
 
 pub(super) fn endpoint(props: &DictRef) -> Option<Endpoint> {
@@ -1308,6 +1355,85 @@ mod tests {
                 .all(|reading| reading.route.role != AudioRole::Microphone)
         );
         assert!(!graph.microphone_unmuted(13, instance));
+    }
+
+    #[test]
+    fn the_system_default_output_marks_only_the_headset_playback_node_with_that_name() {
+        let root = test_directories();
+        let mut graph = Graph::default();
+        register(&mut graph, root.path(), "usb-a");
+        for (id, name) in [
+            (11, "a50.stereo-game"),
+            (12, "a50.stereo-chat"),
+            (13, "a50.mono-chat"),
+        ] {
+            graph.update_node_name(id, Some(name));
+        }
+        let resolve = |_: &Card| witness(root.path(), "usb-a");
+        let targets = targets_for("usb-a");
+        let defaults = |graph: &mut Graph| {
+            graph
+                .snapshot(&targets, resolve)
+                .levels
+                .iter()
+                .filter(|reading| reading.system_default)
+                .map(|reading| reading.route.role)
+                .collect::<Vec<_>>()
+        };
+        let sink = |name: &str| format!(r#"{{"name":"{name}"}}"#);
+        assert!(
+            defaults(&mut graph).is_empty(),
+            "sem metadado, nada é marcado"
+        );
+
+        graph.watch_default_metadata(40);
+        graph.update_default_metadata(Some("default.audio.sink"), Some(&sink("a50.stereo-chat")));
+        assert_eq!(defaults(&mut graph), [AudioRole::ChatPlayback]);
+        // Only the effective default counts, not the configured one.
+        graph.update_default_metadata(
+            Some("default.configured.audio.sink"),
+            Some(&sink("a50.stereo-game")),
+        );
+        assert_eq!(defaults(&mut graph), [AudioRole::ChatPlayback]);
+        graph.update_default_metadata(Some("default.audio.sink"), Some(&sink("a50.stereo-game")));
+        assert_eq!(defaults(&mut graph), [AudioRole::GamePlayback]);
+
+        for value in [
+            Some(sink("a50.mono-chat")),
+            Some(sink("alsa_output.pci-0000_00_1f.3.analog-stereo")),
+            Some("a50.stereo-chat".into()),
+            None,
+        ] {
+            graph.update_default_metadata(
+                Some("default.audio.sink"),
+                Some(&sink("a50.stereo-chat")),
+            );
+            graph.update_default_metadata(Some("default.audio.sink"), value.as_deref());
+            assert!(defaults(&mut graph).is_empty(), "{value:?}");
+        }
+
+        let chat = |graph: &mut Graph| {
+            graph.update_default_metadata(
+                Some("default.audio.sink"),
+                Some(&sink("a50.stereo-chat")),
+            );
+        };
+        chat(&mut graph);
+        graph.update_default_metadata(None, None);
+        assert!(
+            defaults(&mut graph).is_empty(),
+            "todas as propriedades removidas"
+        );
+        chat(&mut graph);
+        graph.update_node_name(12, Some("a50.renamed"));
+        assert!(defaults(&mut graph).is_empty(), "o nó mudou de nome");
+        graph.update_node_name(12, Some("a50.stereo-chat"));
+        assert_eq!(defaults(&mut graph), [AudioRole::ChatPlayback]);
+        graph.remove(40);
+        assert!(
+            defaults(&mut graph).is_empty(),
+            "o objeto de metadados saiu"
+        );
     }
 
     #[test]

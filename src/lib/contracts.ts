@@ -34,7 +34,12 @@ export type AstroAudioRoute = { role: AudioRole, instance: number, revision: num
 export type ReleaseChannel = "stable" | "development";
 export type SafetyFailure = "account" | "privileges" | "ownership" | "permissions" | "symbolic_link" | "storage" | "import_conflict" | "unreadable_record" | "runtime_directory";
 export type PhysicalSafety = { "state": "not_required" } | { "state": "preparing" } | { "state": "ready" } | { "state": "failed", reason: SafetyFailure, } | { "state": "in_use", owner: ReleaseChannel | null, };
-export type AstroSnapshot = { contractVersion: number, source: InventorySource, id: DeviceId, generation: number, hidGeneration: number | null, revision: number, confirmedOperationId: number | null, headset: HeadsetState, usbPort: string | null, baseFirmware: FirmwareReading | null, headsetFirmware: FirmwareReading | null, battery: AstroBattery | null, hidAccess: AstroAccess, sidetone: NativePercent | null, noiseGate: NativeNoiseGate | null, alerts: NativePercent | null, routes: Array<AstroAudioRoute>, balance: number | null, balanceResetExternal: boolean, audioAvailability: Availability, meterAvailable: boolean, sidetoneAccess: AstroAccess, noiseGateAccess: AstroAccess, alertsAccess: AstroAccess, 
+export type AstroSnapshot = { contractVersion: number, source: InventorySource, id: DeviceId, generation: number, hidGeneration: number | null, revision: number, confirmedOperationId: number | null, headset: HeadsetState, usbPort: string | null, baseFirmware: FirmwareReading | null, headsetFirmware: FirmwareReading | null, battery: AstroBattery | null, hidAccess: AstroAccess, sidetone: NativePercent | null, noiseGate: NativeNoiseGate | null, alerts: NativePercent | null, routes: Array<AstroAudioRoute>, balance: number | null, balanceResetExternal: boolean, audioAvailability: Availability, meterAvailable: boolean, 
+/**
+ * REF-047: the headset output that is the system default output, when
+ * observed; `None` when it is another output or unknown.
+ */
+defaultPlayback: AudioRole | null, sidetoneAccess: AstroAccess, noiseGateAccess: AstroAccess, alertsAccess: AstroAccess, 
 /**
  * The release grants the native writes, but the base and current headset
  * firmware read on this instance are not the validated pair (Stable, D7).

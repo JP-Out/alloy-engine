@@ -287,7 +287,7 @@ function Curve({ bands, band, select, update, finish, cancel }: EditorProps) {
     <div>
       <div className="eq-curve-title">
         <span className="eq-curve-caption">
-          {t("Resposta calculada")}
+          {t("Resposta calculada · Canal Game")}
           <Help
             label="Como ler o gráfico do equalizador"
             text="Cada ponto mostra a frequência e o ganho de uma banda. A linha mostra a resposta calculada dos cinco filtros em conjunto. Por isso, um ponto pode ficar fora da linha. O gráfico usa um modelo visual, sem medição do DSP."
