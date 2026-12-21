@@ -1142,11 +1142,11 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
 - **Justificativa:** O perfil é o contexto de toda a configuração do mouse. A ideia só vale se a troca for comprovada, então fica registrada e fora do protótipo atual.
 - **Evidência:** Decisão do usuário por voz em 20/12/2026.
 
-### REF-054 — Configurações do teclado no Figma com os cartões lado a lado
+### REF-054 — Configurações no Figma: cartões do teclado lado a lado e foto e nome visíveis
 
 - **Data:** 21/12/2026
-- **Status:** Prototipada — aguardando merge (21/12/2026, branch `docs/ref-054-figma-teclado`). Só o Figma muda; o código já tem a grade lado a lado.
-- **Área:** Teclado (Redragon VATA PRO) / Configurações do dispositivo
+- **Status:** Prototipada — aguardando merge (21/12/2026, branch `docs/ref-054-figma-teclado`). Só o Figma muda; o código já tem a grade lado a lado e mostra a foto e o nome.
+- **Área:** Configurações dos periféricos (ASTRO A50, VATA PRO e DEX) e telas de edição de nome e aparência
 - **Categoria:** Prototipação e Design System (correspondência entre protótipo e implementação)
 - **Comportamento anterior:** No Figma, os cartões Identificação e Preferências ficavam empilhados, cada um com 640 de largura e centralizados. A implementação usa a grade de duas colunas das Configurações (`.astro-grid`): Identificação à esquerda e Preferências à direita, alinhados pelo topo.
 - **Comportamento desejado (pedido do usuário em 21/12/2026):** o protótipo segue a implementação, com os dois cartões lado a lado.
@@ -1157,7 +1157,11 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
   - Os dois temas e todas as cópias da tela têm a mesma estrutura.
   - Os cartões ficam lado a lado com as mesmas larguras, o mesmo espaçamento e o mesmo alinhamento da implementação.
   - Nenhum valor fora do Foundations.
-- **Observação fora do escopo:** em 44 das 46 cópias de "Identidade do produto" na página 03 (ASTRO, VATA, DEX e telas de edição), a foto e o nome do dispositivo estão com opacidade 0, por isso não aparecem nas capturas. Já era assim antes deste ajuste e fica para decisão separada.
+- **Foto e nome no topo (incluído a pedido do usuário em 21/12/2026):**
+  - Em 44 das 46 cópias de "Identidade do produto" na página 03, a foto e o nome do periférico estavam com opacidade 0, sem variável, animação ou componente que explicasse o valor. O Figma mostrava um vão onde o app mostra a foto e o nome.
+  - Afetava as Configurações do ASTRO, do VATA e do DEX nos dois temas e todas as telas de exploração e de edição de nome e aparência. Só as telas de Iluminação do teclado mostravam a foto.
+  - Os 70 elementos ocultos voltaram para 100% de opacidade; nas telas de exploração, só a foto estava oculta. Nenhuma cópia ficou oculta.
+  - Critério de aceite: toda tela de Configurações no Figma mostra a foto e o nome do periférico, como no app.
 - **Dependências e referências:** `src/features/vata/settings.tsx`, `src/features/astro/astro.css` (`.astro-grid`), REF-046.
 - **Justificativa:** O Figma é a referência visual; o protótipo deve corresponder à interface aprovada.
-- **Evidência:** Pedido do usuário em 21/12/2026; captura do Figma da tela clara principal depois do ajuste.
+- **Evidência:** Pedido do usuário em 21/12/2026; capturas do Figma depois do ajuste (VATA claro, ASTRO escuro e uma tela de exploração).
