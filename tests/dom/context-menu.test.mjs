@@ -178,6 +178,19 @@ test("Geral sem tela anterior: Voltar desabilitado e fora da navegação", async
     assert.equal(active(), "Recarregar", "pula o item desabilitado");
     await press("ArrowDown");
     assert.equal(active(), "Recarregar");
+    // O ponteiro sobre o item desabilitado chega ao menu e limpa o destaque.
+    const move = async (target) => {
+      await act(async () => {
+        target.dispatchEvent(
+          new window.PointerEvent("pointermove", { bubbles: true }),
+        );
+      });
+      await settle();
+    };
+    await move(menu());
+    assert.equal(active(), null, "Enter não executa um item fora do ponteiro");
+    await move(item("Recarregar"));
+    assert.equal(active(), "Recarregar");
   } finally {
     await view.unmount();
   }
@@ -214,6 +227,23 @@ test("Texto selecionado: só Copiar, que copia a seleção", async () => {
     // A seleção continua visível com o menu aberto: o foco não sai dela.
     assert.equal(menuFocused(), false);
     assert.equal(document.getSelection().toString(), "Texto do aplicativo");
+    await press("Escape");
+
+    // Uma imagem dentro da seleção continua com o menu Geral (REF-019).
+    const photo = document.createElement("img");
+    photo.alt = "";
+    text.append(photo);
+    const wide = document.createRange();
+    wide.selectNodeContents(text);
+    document.getSelection().removeAllRanges();
+    document.getSelection().addRange(wide);
+    await contextmenu(photo, { keyboard: true });
+    assert.deepEqual(
+      items().map(({ label }) => label),
+      ["Voltar", "Recarregar"],
+    );
+    await press("Escape");
+    await contextmenu(text, { keyboard: true });
     await click(item("Copiar"));
     assert.deepEqual(commands, [["copy", "Texto do aplicativo"]]);
     assert.equal(menu(), null);

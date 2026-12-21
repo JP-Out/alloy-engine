@@ -277,7 +277,11 @@ export function ContextMenu({ back }: { back: (() => void) | null }) {
       ? { x: anchor?.left ?? 0, y: anchor?.bottom ?? 0 }
       : { x: event.clientX, y: event.clientY };
     const field = editableField(target);
-    const range = field ? null : selectionUnder(keyboard ? null : point);
+    // Sobre uma imagem o menu é sempre o Geral, mesmo dentro de uma seleção
+    // de texto que a inclua (REF-019).
+    const image = target instanceof Element && !!target.closest("img, picture");
+    const range =
+      field || image ? null : selectionUnder(keyboard ? null : point);
     const selectedField = field ? fieldRange(field) : null;
     const selected = field
       ? selectedField
@@ -414,6 +418,16 @@ export function ContextMenu({ back }: { back: (() => void) | null }) {
       }}
       // O clique não tira o foco do campo nem a seleção do texto.
       onMouseDown={(event) => event.preventDefault()}
+      // Itens desabilitados não recebem o ponteiro: sobre eles, o evento
+      // chega ao menu e o destaque some, para o Enter não executar outro.
+      onPointerMove={(event) => {
+        const target =
+          event.target instanceof Element
+            ? event.target.closest<HTMLButtonElement>("[role=menuitem]")
+            : null;
+        const id = target && !target.disabled ? target.dataset.action : null;
+        if ((id ?? null) !== active) setActive(id ?? null);
+      }}
       onPointerLeave={() => setActive(null)}
     >
       {menuItems(opened, back).map((item) => (
@@ -425,9 +439,6 @@ export function ContextMenu({ back }: { back: (() => void) | null }) {
           data-action={item.id}
           data-active={item.id === active ? "" : undefined}
           disabled={item.disabled}
-          onPointerMove={() => {
-            if (!item.disabled && item.id !== active) setActive(item.id);
-          }}
           onClick={() => activate(item)}
         >
           <item.Icon size={16} aria-hidden />

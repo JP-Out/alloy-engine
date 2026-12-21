@@ -309,6 +309,7 @@ h1[tabindex="-1"]:focus {
 .context-menu button:disabled {
   color: var(--alloy-text-disabled);
   cursor: default;
+  pointer-events: none;
 }
 
 .device-header {
