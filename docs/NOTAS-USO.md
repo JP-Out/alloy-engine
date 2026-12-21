@@ -1169,7 +1169,7 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
 - **Área:** Headset (ASTRO A50), teclado (VATA PRO) e mouse (Logitech DEX): cabeçalho das visões, cartão da Home, Configurações e avisos das telas
 - **Categoria:** Prototipação e Design System (estados e textos)
 - **Comportamento atual (levantamento de 21/12/2026, código da `main` em `66f245e` e Figma nas páginas 02, 03, 05 e 06):**
-  - O Figma só desenha o caso feliz: headset ligado fora da base, bateria disponível e base conectada. Os outros estados existem só no código.
+  - Para o A50, o Figma destaca o estado conectado: headset ligado fora da base, bateria disponível e base conectada. Os outros estados existem só no código.
   - O mesmo estado tem textos diferentes: no cabeçalho do headset, o Figma mostra "Headset conectado" e o app mostra "Ligado · Fora da base"; no teclado, "Teclado conectado"; no mouse, só no Figma, "Mouse conectado" e "Mouse desconectado".
   - **Só no app, sem protótipo:**
     - cabeçalho do headset: "Na base", "Desligado" e "Desconhecido";
@@ -1181,6 +1181,10 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
     - a Base mostra "Conectada" e, ao cair, "Desconectado", no masculino;
     - o componente Home da página 02 diz "Dados simulados", e o app e a página 03 dizem "Dados de demonstração";
     - textos com "·" juntando duas informações ("Ligado · Fora da base", "Último valor · HH:MM").
+  - **Teclado (VATA), levantamento completo de 21/12/2026:**
+    - Figma: só o cabeçalho "Teclado conectado", o tipo "USB", a prévia "Ligada" e "Apagada", o status de aplicação ("Aguardando confirmação", "Confirmado" e "Falha de aplicação"), "Editor indisponível" e "Sem modelo visual para este efeito".
+    - No app: os estados da iluminação "Estado desconhecido", "Estado da iluminação desconhecido", "Sem modelo visual", "Efeito desconhecido", "Lendo a iluminação…", "Iluminação ainda não lida.", "Aplicando a alteração no teclado…", "Somente leitura", "Indisponível" e os "Em validação" ("Leitura em validação", "Cor em validação para este efeito.", "Sentido físico em validação"), além de 9 motivos de falha de leitura, 7 vereditos de identidade com aviso, 24 recusas e 6 falhas de alteração.
+  - **Mouse (DEX), levantamento de 21/12/2026 (só Figma; sem código de produto):** cabeçalho "Mouse conectado" e "Mouse desconectado"; conexão "Receptor USB" e "Cabo USB"; estado nas Configurações "Respondendo" e "Sem sinal"; "Em uso" (perfil), "Somente leitura" (níveis de DPI) e "Não disponível"; tipo na Home "Sem fio" e "USB".
   - **Só no Figma, ainda não implementado:** notificações da REF-026, memória e slots da REF-013/017 e medição do microfone da REF-015. Entram na padronização dos textos, mas a implementação continua nessas referências.
 - **Comportamento desejado (pedido do usuário em 21/12/2026):**
   - Documentar no Figma todos os estados de cada periférico, inclusive os que o app já tem, os do mouse e os do teclado, como base para implementá-los depois.
@@ -1189,55 +1193,170 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
 - **Decisão do usuário (21/12/2026): dois níveis de detalhe.**
   - **Geral (cabeçalho das visões e cartão da Home):** o mesmo conjunto de estados para todos os periféricos sem fio (headset e mouse); o teclado com fio usa só os que se aplicam.
   - **Detalhado (Configurações do dispositivo, na área que descreve a conexão e a bateria):** cada periférico mostra o que a leitura dele oferece, como base, carregamento e tipo de receptor. Mesmo detalhado, cada valor segue curto e sem "·".
-- **Estados gerais (aceitos pelo usuário em 21/12/2026):**
+- **Estados gerais (aceitos pelo usuário em 21/12/2026; inglês proposto):**
 
-  | Situação                                              | Hoje                                                                                                     | Texto            |
-  | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------- | ---------------- |
-  | Aparelho ligado e respondendo                         | "Ligado · Fora da base" e "Headset conectado" (A50); "Mouse conectado" (DEX); "Teclado conectado" (VATA) | **Conectado**    |
-  | Aparelho carregando                                   | "Na base" (A50)                                                                                          | **Carregando**   |
-  | Receptor ligado, aparelho desligado                   | "Desligado" (A50)                                                                                        | **Desligado**    |
-  | Receptor ligado, aparelho sem resposta ou sem leitura | "Desconhecido" (A50)                                                                                     | **Sem resposta** |
-  | Receptor ou aparelho fora do PC                       | "Desconectado" e "Mouse desconectado"                                                                    | **Desconectado** |
-  - Tipo de conexão (Home): **Sem fio** ou **USB**, igual para todos.
+  | Situação                                              | Hoje                                                                                                     | pt-BR                | Inglês                |
+  | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------- | -------------------- | --------------------- |
+  | Aparelho ligado e respondendo                         | "Ligado · Fora da base" e "Headset conectado" (A50); "Mouse conectado" (DEX); "Teclado conectado" (VATA) | **Conectado**        | **Connected**         |
+  | Aparelho carregando                                   | "Na base" (A50)                                                                                          | **Carregando**       | **Charging**          |
+  | Receptor ligado, aparelho desligado                   | "Desligado" (A50)                                                                                        | **Desligado**        | **Off**               |
+  | Receptor ligado, aparelho sem resposta ou sem leitura | "Desconhecido" (A50); "Sem sinal" (DEX)                                                                  | **Sem resposta**     | **Not responding**    |
+  | Receptor ou aparelho fora do PC                       | "Desconectado" e "Mouse desconectado"                                                                    | **Desconectado**     | **Disconnected**      |
+  | Tipo de conexão (Home)                                | "Sem fio" e "USB"                                                                                        | **Sem fio**, **USB** | **Wireless**, **USB** |
+  - A50 (proposta): mostrar **Carregando** apenas com carga confirmada. Se estiver na base e respondendo sem carregar, usar **Conectado** e detalhar **Na base** nas Configurações. Se apenas a base responder, usar **Sem resposta** para o headset na Home e no cabeçalho.
   - Mouse: **Desligado** e **Carregando** só depois que a bancada comprovar que a leitura distingue o receptor do mouse respondendo e o sono (`LOGITECH_DEX.md`, "Depende de validação"); até lá, **Conectado**, **Sem resposta** e **Desconectado**.
 
 - **Detalhe nas Configurações (proposta; textos finais na prancha):**
 
-  | Periférico     | Linha        | Valores                                                        |
-  | -------------- | ------------ | -------------------------------------------------------------- |
-  | Headset (A50)  | Base         | **Conectada**, **Desconectada**                                |
-  | Headset (A50)  | Headset      | **Fora da base**, **Na base**, **Desligado**, **Sem resposta** |
-  | Headset (A50)  | Carregamento | **Carregando**, **Descarregando**, **Sem leitura**             |
-  | Mouse (DEX)    | Conexão      | **Receptor USB**, **Cabo USB**                                 |
-  | Mouse (DEX)    | Receptor     | **Conectado**, **Desconectado**                                |
-  | Teclado (VATA) | Conexão      | **USB** (sem detalhe extra hoje)                               |
+  | Periférico     | Linha                                    | pt-BR                                                          | Inglês                                                |
+  | -------------- | ---------------------------------------- | -------------------------------------------------------------- | ----------------------------------------------------- |
+  | Headset (A50)  | Base                                     | **Conectada**, **Desconectada**                                | **Connected**, **Disconnected**                       |
+  | Headset (A50)  | Headset                                  | **Fora da base**, **Na base**, **Desligado**, **Sem resposta** | **Undocked**, **Docked**, **Off**, **Not responding** |
+  | Headset (A50)  | Carregamento                             | **Carregando**, **Descarregando**, **Sem leitura**             | **Charging**, **Discharging**, **No reading**         |
+  | Mouse (DEX)    | Conexão                                  | **Receptor USB**, **Cabo USB**                                 | **USB receiver**, **USB cable**                       |
+  | Mouse (DEX)    | Receptor                                 | **Conectado**, **Desconectado**                                | **Connected**, **Disconnected**                       |
+  | Mouse (DEX)    | Mouse (hoje "Respondendo" e "Sem sinal") | **Conectado**, **Sem resposta**                                | **Connected**, **Not responding**                     |
+  | Teclado (VATA) | Conexão                                  | **USB** (sem detalhe extra hoje)                               | **USB**                                               |
 
-- **Demais textos (proposta inicial; não aprovada):**
+- **Estados da iluminação do teclado (visão Iluminação; proposta):**
 
-  | Situação                    | Hoje                                            | Proposta                                  |
-  | --------------------------- | ----------------------------------------------- | ----------------------------------------- |
-  | Conexão incerta             | "Conexão desconhecida"                          | "Desconhecida"                            |
-  | Só a base responde (Home)   | "Base USB conectada"                            | "Só a base"                               |
-  | Valor que não pode ser lido | "Não disponível" / "Indisponível"               | "Indisponível"                            |
-  | Leitura antiga              | "Último valor · HH:MM"                          | "Lido às HH:MM"                           |
-  | Bateria com falha           | "Falha ao ler a bateria"                        | "Falha na leitura"                        |
-  | Bateria sem leitura         | "Bateria indisponível" / "Bateria desconhecida" | "Sem leitura"                             |
-  | Sem permissão               | "Sem permissão de acesso"                       | "Sem permissão"                           |
-  | Identidade não confirmada   | "Identificação inconclusiva"                    | "Não identificado"                        |
-  | Não suportado               | "Dispositivo não suportado"                     | "Sem suporte"                             |
-  | Rodapé da simulação         | "Dados simulados" / "Dados de demonstração"     | "Dados de demonstração" ou "Demonstração" |
+  | Situação                        | Hoje                                                                                                        | pt-BR                   | Inglês             |
+  | ------------------------------- | ----------------------------------------------------------------------------------------------------------- | ----------------------- | ------------------ |
+  | Iluminação acesa                | "Ligada"                                                                                                    | **Ligada**              | **On**             |
+  | Iluminação apagada              | "Apagada"                                                                                                   | **Apagada**             | **Off**            |
+  | Estado não lido ou desconhecido | "Estado desconhecido", "Estado da iluminação desconhecido", "Iluminação ainda não lida."                    | **Sem leitura**         | **No reading**     |
+  | Lendo                           | "Lendo a iluminação…"                                                                                       | **Lendo…**              | **Reading…**       |
+  | Aplicando                       | "Aplicando a alteração no teclado…"                                                                         | **Aplicando…**          | **Applying…**      |
+  | Aguardando a confirmação        | "Aguardando confirmação"                                                                                    | **Aguardando**          | **Pending**        |
+  | Alteração confirmada            | "Confirmado"                                                                                                | **Confirmado**          | **Confirmed**      |
+  | Alteração recusada              | "Falha de aplicação"                                                                                        | **Não aplicado**        | **Not applied**    |
+  | Efeito sem prévia               | "Sem modelo visual", "Sem modelo visual para este efeito"                                                   | **Sem prévia**          | **No preview**     |
+  | Efeito não reconhecido          | "Efeito desconhecido"                                                                                       | **Efeito desconhecido** | **Unknown effect** |
+  | Ainda não validado em bancada   | "Em validação", "Leitura em validação", "Cor em validação para este efeito.", "Sentido físico em validação" | **Em validação**        | **Unverified**     |
 
-  Os avisos em frase ("Dispositivo indisponível.", motivos de bloqueio e resultados de alteração) seguem a mesma revisão, como frases curtas, e só onde dão um fato útil.
+- **Textos comuns aos três (proposta):**
+
+  | Situação                           | Hoje                                                                         | pt-BR                | Inglês            |
+  | ---------------------------------- | ---------------------------------------------------------------------------- | -------------------- | ----------------- |
+  | Conexão incerta                    | "Conexão desconhecida"                                                       | **Desconhecida**     | **Unknown**       |
+  | Só a base responde (Configurações) | "Base USB conectada"                                                         | **Apenas base**      | **Base only**     |
+  | Valor que não pode ser lido        | "Não disponível" (A50 e DEX) / "Indisponível" (VATA) / "Editor indisponível" | **Indisponível**     | **Unavailable**   |
+  | Controle só de leitura             | "Somente leitura"                                                            | **Só leitura**       | **Read-only**     |
+  | Leitura antiga                     | "Último valor · HH:MM"                                                       | **Leitura: HH:MM**   | **Read: HH:MM**   |
+  | Bateria com falha                  | "Falha ao ler a bateria"                                                     | **Falha na leitura** | **Read failed**   |
+  | Bateria sem leitura                | "Bateria indisponível" / "Bateria desconhecida" / "Sem indicação"            | **Sem leitura**      | **No reading**    |
+  | Sem permissão                      | "Sem permissão de acesso"                                                    | **Sem permissão**    | **No permission** |
+  | Identidade não confirmada          | "Identificação inconclusiva"                                                 | **Não identificado** | **Unidentified**  |
+  | Não suportado                      | "Dispositivo não suportado"                                                  | **Sem suporte**      | **Unsupported**   |
+  | Rodapé da simulação                | "Dados simulados" (componente da página 02) / "Dados de demonstração"        | **Demonstração**     | **Demo data**     |
+
+- **Avisos e controles (proposta).** Os rótulos curtos identificam o estado. As frases explicam a causa ou orientam a próxima ação. Em Configurações, usar Base / Base station, Headset / Headset, Carregamento / Charging status, Conexão / Connection, Receptor / Receiver e Mouse / Mouse.
+
+  | Contexto                          | pt-BR                                         | Inglês                                       |
+  | --------------------------------- | --------------------------------------------- | -------------------------------------------- |
+  | Perfil do DEX                     | Em uso                                        | In use                                       |
+  | Dispositivo indisponível          | Dispositivo indisponível.                     | Device unavailable.                          |
+  | Dados do A50 ou valor em consulta | Carregando dados…                             | Loading data…                                |
+  | Acesso                            | Sem permissão para acessar o dispositivo.     | Permission to access the device was denied.  |
+  | Identidade                        | Conexão não identificada.                     | Unidentified connection.                     |
+  | Validação                         | Operação em validação.                        | Operation under review.                      |
+  | Sessão                            | Indisponível nesta sessão.                    | Unavailable in this session.                 |
+  | Comunicação                       | Falha ao ler o dispositivo.                   | Could not read the device.                   |
+  | Segurança                         | Operação bloqueada por segurança.             | Operation blocked for safety.                |
+  | Firmware                          | Firmware não validado para esta operação.     | Firmware unverified for this operation.      |
+  | Ajuste                            | A leitura não confirmou o ajuste.             | The reading did not confirm the change.      |
+  | Medidor                           | Aguardando o microfone…                       | Waiting for the microphone…                  |
+  | Medição ativa                     | O medidor está usando o microfone.            | The meter is using the microphone.           |
+  | Ganho                             | Ganho externo acima de 100%.                  | External gain exceeds 100%.                  |
+  | Balanço                           | Ajuste externo de volume desativou o balanço. | An external volume change disabled balance.  |
+  | Modo                              | O modo ativo difere do modo salvo.            | The active mode differs from the saved mode. |
+  | Envio                             | Envio suspenso nas preferências globais.      | Sending paused in global settings.           |
+
+- **VATA PRO — leitura e identificação.** As chaves correspondem a `src/features/vata/model.ts`. Uma leitura real confirmada e uma identidade compatível dispensam aviso. Manter “Ler novamente” / “Read again” apenas quando a tela permitir nova tentativa.
+
+  | Situação                                            | pt-BR                                                                            | Inglês                                                                       |
+  | --------------------------------------------------- | -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+  | Prévia alternativa                                  | Combinação indisponível. A prévia usa {nome}.                                    | Combination unavailable. Preview uses {name}.                                |
+  | Cor inválida                                        | Use seis dígitos hexadecimais, como #FF0000.                                     | Use six hexadecimal digits, such as #FF0000.                                 |
+  | Valor fora dos limites                              | O valor está fora da faixa documentada.                                          | The value is outside the documented range.                                   |
+  | disabled                                            | Leitura da iluminação desativada nesta versão.                                   | Lighting readings are disabled in this version.                              |
+  | idle                                                | A iluminação ainda não foi lida.                                                 | Lighting has not been read yet.                                              |
+  | reading                                             | Lendo…                                                                           | Reading…                                                                     |
+  | safety_unavailable                                  | Leitura bloqueada por segurança.                                                 | Reading blocked for safety.                                                  |
+  | in_use                                              | Outra instância do Alloy Engine está usando o teclado.                           | Another instance of Alloy Engine is using the keyboard.                      |
+  | quarantined                                         | Alteração sem confirmação. Reconecte o teclado para ler ou alterar a iluminação. | Change unconfirmed. Reconnect the keyboard to read or change lighting.       |
+  | confirmed (Dev)                                     | Leitura simulada com dados de bancada.                                           | Simulated reading using bench data.                                          |
+  | timeout                                             | O teclado não respondeu a tempo.                                                 | The keyboard timed out.                                                      |
+  | disconnected                                        | Teclado desconectado durante a leitura.                                          | Keyboard disconnected during the read.                                       |
+  | permission_denied                                   | Sem permissão para ler a iluminação.                                             | Permission to read lighting was denied.                                      |
+  | invalid_response, device_status                     | Resposta inesperada do teclado. Nenhum valor exibido.                            | Unexpected keyboard response. No values shown.                               |
+  | unknown_slot                                        | Slot ativo desconhecido. Nenhum valor exibido.                                   | Unknown active slot. No values shown.                                        |
+  | stale                                               | A conexão mudou durante a leitura.                                               | The connection changed during the read.                                      |
+  | busy                                                | Outro programa está usando a interface de iluminação.                            | Another app is using the lighting interface.                                 |
+  | io                                                  | Falha de comunicação com o teclado.                                              | Keyboard communication failed.                                               |
+  | Identidade — inconclusive                           | Identificação inconclusiva. Leitura bloqueada.                                   | Identity uncertain. Reading blocked.                                         |
+  | Identidade — incompatible_revision                  | Revisão USB incompatível. Leitura bloqueada.                                     | Incompatible USB revision. Reading blocked.                                  |
+  | Identidade — incompatible_interface                 | Interface USB incompatível. Leitura bloqueada.                                   | Incompatible USB interface. Reading blocked.                                 |
+  | Identidade — incompatible_descriptor                | Descritor HID incompatível. Leitura bloqueada.                                   | Incompatible HID descriptor. Reading blocked.                                |
+  | Identidade — disconnected                           | Dispositivo indisponível.                                                        | Device unavailable.                                                          |
+  | Identidade — access_unavailable                     | Sem permissão para ler a iluminação. Acesso físico aguarda aprovação.            | Permission to read lighting was denied. Hardware access is pending approval. |
+  | Identidade — ambiguous                              | Deixe apenas um teclado compatível conectado para liberar a leitura.             | Keep only one compatible keyboard connected to enable reading.               |
+  | Configurações — ambiguous                           | Não foi possível distinguir os teclados conectados.                              | Could not tell the connected keyboards apart.                                |
+  | Configurações — disconnected                        | Dados da última conexão verificada.                                              | Data from the last verified connection.                                      |
+  | Configurações — demais incompatibilidades ou dúvida | Identificação inconclusiva ou incompatível.                                      | Identity uncertain or incompatible.                                          |
+
+- **VATA PRO — recusas de alteração.** Mostrar “Nada foi enviado.” / “Nothing was sent.” uma vez no aviso das 22 recusas que já trazem essa garantia. Preservar as exceções `no_restore` e `quarantined`. Quando a leitura retornar `refused`, usar o mesmo motivo.
+
+  | Motivo             | pt-BR                                                    | Inglês                                                  |
+  | ------------------ | -------------------------------------------------------- | ------------------------------------------------------- |
+  | unreadable         | Falha ao ler o estado do teclado.                        | Could not read the keyboard state.                      |
+  | stale              | O estado mudou. A iluminação será lida novamente.        | The state changed. Lighting will be read again.         |
+  | slot               | Alteração disponível apenas no perfil 1.                 | Changes are available only in profile 1.                |
+  | unknown_effect     | Alterações não validadas para o efeito atual.            | Changes are unverified for the current effect.          |
+  | not_permitted      | Alteração indisponível para este efeito.                 | Change unavailable for this effect.                     |
+  | out_of_domain      | Valor indisponível para este efeito.                     | Value unavailable for this effect.                      |
+  | no_change          | O teclado já usa esse valor.                             | The keyboard already uses this value.                   |
+  | color_flag         | Alterações não validadas para este modo de cor.          | Changes are unverified for this color mode.             |
+  | identity           | O teclado não corresponde à unidade validada.            | The keyboard does not match the verified unit.          |
+  | unavailable        | Dispositivo indisponível.                                | Device unavailable.                                     |
+  | ambiguous          | Há mais de um teclado compatível conectado.              | Multiple compatible keyboards are connected.            |
+  | busy               | Outra operação está usando o teclado.                    | Another operation is using the keyboard.                |
+  | rate_limited       | Limite de alterações atingido. Aguarde um instante.      | Change limit reached. Wait a moment.                    |
+  | no_session         | É preciso uma sessão local ativa.                        | An active local session is required.                    |
+  | environment        | O auxiliar de acesso recusou o ambiente de execução.     | The access helper rejected the runtime environment.     |
+  | usage              | Pedido inválido para o auxiliar de acesso.               | Invalid request to the access helper.                   |
+  | no_restore         | Sem brilho anterior confirmado. Escolha um nível.        | No verified previous brightness. Choose a level.        |
+  | lighting_off       | Ligue a iluminação para alterar.                         | Turn on lighting to make changes.                       |
+  | safety_unavailable | Verificação de segurança indisponível.                   | Safety check unavailable.                               |
+  | in_use             | Outra instância do Alloy Engine está usando o teclado.   | Another instance of Alloy Engine is using the keyboard. |
+  | quarantined        | Alteração anterior sem confirmação. Reconecte o teclado. | Previous change unconfirmed. Reconnect the keyboard.    |
+  | record             | Falha ao gravar o registro de segurança.                 | Could not save the safety record.                       |
+  | helper_unavailable | Auxiliar de acesso ao teclado não instalado.             | Keyboard access helper is not installed.                |
+  | pending            | Outra alteração está em andamento.                       | Another change is in progress.                          |
+
+- **VATA PRO — resultado da alteração.** Usar “Sem confirmação” / “Unconfirmed” quando o resultado for incerto. Nesse caso, a alteração pode ter chegado ao teclado. Reservar “Não aplicado” / “Not applied” para recusas confirmadas. O app não mostra aviso de sucesso na confirmação real.
+
+  | Resultado       | pt-BR                                           | Inglês                                          |
+  | --------------- | ----------------------------------------------- | ----------------------------------------------- |
+  | confirmed (Dev) | Alteração simulada. O teclado não foi alterado. | Simulated change. The keyboard was unchanged.   |
+  | transport       | Falha de comunicação durante a alteração.       | Communication failed during the change.         |
+  | response        | Resposta inesperada durante a alteração.        | Unexpected response during the change.          |
+  | device_status   | O teclado recusou parte da alteração.           | The keyboard rejected part of the change.       |
+  | readback        | Falha ao reler o teclado após a alteração.      | Could not read the keyboard after the change.   |
+  | mismatch        | A leitura difere do ajuste solicitado.          | The reading differs from the requested setting. |
+  | interrupted     | Alteração interrompida.                         | Change interrupted.                             |
+
+- **Notificações da REF-026:** manter “Bateria baixa” / “Low battery”, “Dispositivo conectado” / “Device connected”, “Dispositivo desconectado” / “Device disconnected” e “Erro de comunicação” / “Communication error”.
 
 - **Fluxo:**
-  1. Fechar com o usuário os textos ainda em proposta e a versão em inglês.
+  1. Fechar com o usuário os textos ainda em proposta (pt-BR e inglês já propostos em 21/12/2026).
   2. Prototipar no Figma uma prancha de estados por periférico (cabeçalho, cartão da Home, Configurações e avisos), nos dois temas, e trocar os textos existentes pelos aprovados (inclusive "Headset conectado", "Teclado conectado", "Mouse conectado" e "Dados simulados").
   3. Depois da aprovação do protótipo, aplicar os textos no código (`i18n.ts` e telas) com testes; os estados do mouse ficam para quando o DEX sair da suspensão de interface e código de produto.
 - **Critérios de aceite:**
   - Cada estado geral tem um texto só, igual no Figma, no app e entre periféricos; o detalhe de cada aparelho fica nas Configurações.
-  - Nenhum rótulo de estado passa de 2 palavras nem usa "·" para juntar duas informações.
+  - Os rótulos usam até duas palavras, com a exceção de “Fora da base” nas Configurações. Nenhum usa “·” para juntar informações.
   - Todo estado que o app mostra está desenhado no Figma, nos dois temas.
   - Os dois idiomas são revisados juntos.
-- **Dependências e referências:** REF-024 (cartão desconectado), REF-035/036 (cabeçalho global), REF-044 (textos fixos), REF-026, REF-013/017 e REF-015 (estados só no Figma), REF-048/050 (mouse), `src/lib/i18n.ts`, `src/features/astro/header-status.tsx`, `src/features/home/device-card.tsx`, `src/features/astro/page.tsx`, `src/features/astro/controls.tsx`, `src/features/vata/page.tsx`.
+- **Dependências e referências:** REF-024 (cartão desconectado), REF-035/036 (cabeçalho global), REF-044 (textos fixos), REF-026, REF-013/017 e REF-015 (estados só no Figma), REF-048/050 (mouse), `src/lib/i18n.ts`, `src/features/astro/header-status.tsx`, `src/features/home/device-card.tsx`, `src/features/astro/page.tsx`, `src/features/astro/controls.tsx`, `src/features/vata/page.tsx` e `src/features/vata/model.ts`.
 - **Justificativa:** O Figma é a referência visual, mas hoje não mostra a maior parte dos estados que o app exibe, e o mesmo estado aparece com textos diferentes.
-- **Evidência:** Levantamento de 21/12/2026 no código e no Figma (4 leituras); pedido do usuário por voz em 21/12/2026.
+- **Evidência:** Levantamento de 21/12/2026 no código e no Figma (páginas 02, 03, 05 e 06, incluindo as consultas específicas do teclado e do mouse); pedido do usuário por voz em 21/12/2026.
