@@ -64,6 +64,8 @@ fn decoration(profile: SessionProfile, requested: WindowControls) -> Decoration 
 pub fn prepare_window(window: &WebviewWindow, settings: &GlobalSettings) {
     apply(window, settings);
     #[cfg(target_os = "linux")]
+    linux::allow_clipboard(window);
+    #[cfg(target_os = "linux")]
     if settings.close_action == CloseAction::Tray {
         linux::session_info(window);
     }

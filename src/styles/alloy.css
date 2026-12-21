@@ -25,6 +25,7 @@
   --alloy-card-hover: #292b2f;
   --alloy-card-pressed: #30333a;
   --alloy-card-outline-hover: rgb(255 255 255 / 22%);
+  --alloy-text-disabled: rgb(255 255 255 / 30%);
 }
 
 :root[data-theme="light"] {
@@ -43,6 +44,7 @@
   --alloy-card-hover: #f7faff;
   --alloy-card-pressed: #e6f2ff;
   --alloy-card-outline-hover: rgb(34 36 37 / 24%);
+  --alloy-text-disabled: rgb(0 0 0 / 30%);
 }
 
 @theme inline {
@@ -253,6 +255,62 @@ h1[tabindex="-1"]:focus {
 /* REF-035/036: cabeçalho global das visões de um periférico. Título à
    esquerda; estado de conexão e bateria à direita, quando a tela os tiver.
    Quebra para baixo do título quando a largura não comporta os dois. */
+/*
+ * Menu de contexto do Alloy Engine (REF-009): o mesmo padrão do menu de
+ * presets (`.eq-menu`), sem largura fixa. Acompanha o rótulo mais longo; só a
+ * janela o limita (8 px de margem), e então o rótulo quebra linha.
+ */
+.context-menu {
+  position: fixed;
+  z-index: 60;
+  display: grid;
+  inline-size: max-content;
+  max-inline-size: calc(100vw - 16px);
+  max-block-size: calc(100vh - 16px);
+  overflow-y: auto;
+  padding: 5px;
+  background: var(--alloy-surface);
+  border: 1px solid var(--alloy-card-outline-hover);
+  border-radius: 8px;
+  box-shadow: 0 8px 20px #0003;
+  color: var(--alloy-text);
+  font-size: 16px;
+  line-height: 24px;
+}
+
+.context-menu button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  min-block-size: 36px;
+  border-radius: 5px;
+  text-align: start;
+  cursor: pointer;
+}
+
+.context-menu button svg {
+  flex: none;
+}
+
+.context-menu button:hover:not(:disabled) {
+  background-color: var(--alloy-hover);
+}
+
+.context-menu button:active:not(:disabled) {
+  background-color: var(--alloy-pressed);
+}
+
+.context-menu button:focus-visible {
+  outline: 2px solid var(--alloy-accent);
+  outline-offset: -2px;
+}
+
+.context-menu button:disabled {
+  color: var(--alloy-text-disabled);
+  cursor: default;
+}
+
 .device-header {
   display: flex;
   flex-wrap: wrap;

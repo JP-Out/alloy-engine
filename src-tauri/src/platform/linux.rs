@@ -11,6 +11,21 @@ use tauri::{Manager, WebviewWindow};
 
 use super::{ClosePolicy, SessionProfile};
 
+/// REF-009: o menu de contexto do Alloy substitui o do WebKitGTK, inclusive
+/// nos campos editáveis, e precisa executar Recortar, Copiar e Colar pela
+/// página. O wry só libera a área de transferência ao JavaScript quando a
+/// janela é criada com esse atributo, e a janela principal vem da
+/// configuração; por isso a opção é ligada aqui, só nesta janela, cujo
+/// conteúdo é o próprio aplicativo (CSP restrita a `'self'`).
+pub(super) fn allow_clipboard(window: &WebviewWindow) {
+    let _ = window.with_webview(|webview| {
+        use webkit2gtk::{SettingsExt, WebViewExt};
+        if let Some(settings) = WebViewExt::settings(&webview.inner()) {
+            settings.set_javascript_can_access_clipboard(true);
+        }
+    });
+}
+
 pub(super) fn session_profile(window: &WebviewWindow) -> SessionProfile {
     let Ok(window) = window.gtk_window() else {
         return SessionProfile::Unknown;
