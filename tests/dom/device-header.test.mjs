@@ -139,13 +139,17 @@ test("Controles usa o cabeçalho global, com estado e sem o nome", () =>
     },
   ));
 
-test("Equalizador usa o cabeçalho global, com estado e bateria publicados", async () => {
+/**
+ * Monta o Equalizador com a leitura publicada `battery` e devolve o cabeçalho
+ * lido e os comandos IPC recebidos.
+ */
+async function equalizer(battery) {
   const library = new EqualizerLibrary({
     list: async () => [],
     edit: () => assert.fail("nada é gravado"),
   });
   const commands = [];
-  await mount(
+  const read = await mount(
     createElement(EqualizerPage, {
       library,
       heading: { current: null },
@@ -153,15 +157,7 @@ test("Equalizador usa o cabeçalho global, com estado e bateria publicados", asy
       device: astro,
       active: true,
     }),
-    (container) => {
-      const read = header(container);
-      assert.deepEqual(pick(read), shape("Equalizador"));
-      assert.deepEqual(read.status, [
-        { text: "Na base", icon: true },
-        { text: "82%", icon: true },
-      ]);
-      assert.doesNotMatch(read.text, /Fone da sala|ASTRO|Gen 4/);
-    },
+    (container) => header(container),
     (command) => {
       commands.push(command);
       if (command === "calculate_eq_response") return [];
@@ -175,21 +171,51 @@ test("Equalizador usa o cabeçalho global, com estado e bateria publicados", asy
         revision: 1,
         confirmedOperationId: null,
         headset: "docked",
-        battery: {
-          percent: 82,
-          power: "docked",
-          freshness: "current",
-          observedAtMs: 0,
-        },
+        battery,
       };
     },
   );
   // Só acompanha a leitura publicada: nenhuma escrita nem leitura nova.
-  assert.ok(commands.includes("watch_astro"));
   assert.deepEqual(
     commands.filter((command) => /astro/.test(command)),
     ["watch_astro", "unwatch_astro"],
   );
+  return read;
+}
+
+test("Equalizador usa o cabeçalho global, com estado e bateria publicados", async () => {
+  const read = await equalizer({
+    percent: 82,
+    power: "docked",
+    freshness: "current",
+    observedAtMs: 0,
+  });
+  assert.deepEqual(pick(read), shape("Equalizador"));
+  assert.deepEqual(read.status, [
+    { text: "Na base", icon: true },
+    { text: "82%", icon: true },
+  ]);
+  assert.doesNotMatch(read.text, /Fone da sala|ASTRO|Gen 4/);
+});
+
+test("Equalizador mostra a bateria vencida como último valor, com o horário", async () => {
+  // Sem leitura nova nessa visão, a amostra vence e não pode parecer atual.
+  const observedAtMs = new Date(2026, 11, 20, 14, 5).getTime();
+  const time = new Date(observedAtMs).toLocaleTimeString("pt-BR", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+  const read = await equalizer({
+    percent: 76,
+    power: "discharging",
+    freshness: "stale",
+    observedAtMs,
+  });
+  assert.equal(time, "14:05");
+  assert.deepEqual(read.status, [
+    { text: "Na base", icon: true },
+    { text: `76%Último valor · ${time}`, icon: true },
+  ]);
 });
 
 test("Iluminação usa o cabeçalho global, com a conexão e o nome só na prévia", async () => {
