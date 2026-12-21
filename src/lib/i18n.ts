@@ -361,6 +361,7 @@ const english = {
   "Não foi possível salvar a visualização.": "Could not save the view.",
   "Sem fio": "Wireless",
   Desconectado: "Disconnected",
+  "Teclado conectado": "Keyboard connected",
   "Conexão desconhecida": "Unknown connection",
   Bateria: "Battery",
   "Falha ao ler a bateria": "Battery reading failed",

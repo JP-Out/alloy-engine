@@ -1,4 +1,3 @@
-import { Radio } from "lucide-react";
 import { useId, type ReactNode, type RefObject } from "react";
 import type {
   AstroAudioRoute,
@@ -14,8 +13,10 @@ import { useText, type Text } from "../../lib/i18n";
 import { Select } from "../../components/ui/select";
 import { Choice, Switch } from "../settings/controls";
 import { DeviceSettingsTop } from "../settings/device-name";
+import { DeviceHeader } from "../navigation/device-header";
 import { personalizable } from "../settings/preferences";
 import { useAstro, useAstroMeter } from "./client";
+import { AstroHeaderStatus, statuses } from "./header-status";
 import { PhysicalSafetyNotice } from "./safety";
 import { physicalAllowed } from "./safety-state";
 import {
@@ -42,12 +43,6 @@ type AstroProps = {
   onBattery: (battery: BatteryPreference) => Promise<boolean>;
 };
 
-const statuses = {
-  on: "Ligado · Fora da base",
-  docked: "Na base",
-  off: "Desligado",
-  unknown: "Desconhecido",
-} as const satisfies Record<string, Text>;
 const power = {
   charging: "Carregando",
   discharging: "Descarregando",
@@ -70,7 +65,6 @@ export function AstroPage(props: AstroProps) {
     visible ? (settings ? "settings" : "controls") : null,
   );
   const snapshot = controller.snapshot;
-  const title = settings ? "Configurações" : "Controles";
   return (
     <div className={settings ? "astro-page device-settings" : "astro-page"}>
       {settings ? (
@@ -85,22 +79,9 @@ export function AstroPage(props: AstroProps) {
           onSave={props.onRename}
         />
       ) : (
-        <div className="astro-heading">
-          <div>
-            <h1 ref={heading} tabIndex={-1} className="text-view font-semibold">
-              {t(title)}
-            </h1>
-          </div>
-          <div className="astro-heading-status">
-            <span className="astro-battery astro-caption">
-              <Radio size={16} aria-hidden />
-              {t(statuses[snapshot?.headset ?? "unknown"])}
-            </span>
-            {snapshot?.battery && (
-              <BatteryIndicator sample={snapshot.battery} />
-            )}
-          </div>
-        </div>
+        <DeviceHeader heading={heading} title="Controles">
+          <AstroHeaderStatus snapshot={snapshot} />
+        </DeviceHeader>
       )}
       {device.connection !== "connected" && (
         <p role="status" className="astro-feedback">

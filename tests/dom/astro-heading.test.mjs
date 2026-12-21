@@ -75,19 +75,20 @@ async function render(settings, read) {
 
 test("o cabeçalho de Controles não mostra a variante do hardware", async () => {
   const heading = await render(false, (container) => {
-    const element = container.querySelector(".astro-heading");
+    const element = container.querySelector(".device-header");
     assert.ok(element, "o cabeçalho de Controles existe");
     return {
       text: element.textContent,
       title: element.querySelector("h1")?.textContent,
-      lines: element.firstElementChild.childElementCount,
+      blocks: [...element.children].map(({ tagName }) => tagName),
     };
   });
   assert.equal(heading.title, "Controles");
   assert.doesNotMatch(heading.text, /Gen 4|PC\/Xbox/);
-  // Só o título da visão, sem linha vazia no lugar (o nome do dispositivo
-  // também saiu do cabeçalho na REF-034, por decisão do usuário).
-  assert.equal(heading.lines, 1);
+  // Só o título da visão e os indicadores, sem linha vazia no lugar (o nome
+  // do dispositivo também saiu do cabeçalho na REF-034, por decisão do
+  // usuário; o cabeçalho é o global da REF-035/036).
+  assert.deepEqual(heading.blocks, ["H1", "DIV"]);
 });
 
 test("o bloco abaixo da imagem nas Configurações não tem texto fixo de modelo", async () => {

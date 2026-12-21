@@ -38,6 +38,8 @@ import {
   type EqualizerLibrary,
 } from "./model";
 import { PresetMenu, type PresetAction } from "./preset-menu";
+import { DeviceHeader } from "../../navigation/device-header";
+import { AstroWatchedStatus } from "../header-status";
 
 type Dialog =
   | { kind: "new"; bands: EqBands }
@@ -365,11 +367,14 @@ export function EqualizerPage({
 
   return (
     <div className="eq-page">
-      <header className="eq-heading">
-        <h1 ref={heading} tabIndex={-1} className="text-view font-semibold">
-          {t("Equalizador")}
-        </h1>
-      </header>
+      <DeviceHeader heading={heading} title="Equalizador">
+        {device?.model === "astro_a50_gen4_pc_xbox" && (
+          <AstroWatchedStatus
+            key={`${device.id}:${device.generation}`}
+            device={device}
+          />
+        )}
+      </DeviceHeader>
       <div className="eq-columns">
         <section
           className="eq-panel eq-editor"

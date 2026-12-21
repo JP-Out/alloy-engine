@@ -12,8 +12,6 @@
   margin-inline: auto;
 }
 
-.astro-heading,
-.astro-heading-status,
 .astro-row,
 .astro-label,
 .astro-battery {
@@ -22,24 +20,8 @@
   gap: 8px;
 }
 
-.astro-heading,
 .astro-row {
   justify-content: space-between;
-}
-
-.astro-heading {
-  flex-wrap: wrap;
-  gap: 12px 24px;
-}
-
-.astro-heading > div {
-  min-inline-size: 0;
-  overflow-wrap: anywhere;
-}
-
-.astro-heading-status {
-  flex-wrap: wrap;
-  gap: 12px;
 }
 
 .astro-grid {

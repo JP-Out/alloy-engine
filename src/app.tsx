@@ -11,6 +11,7 @@ import {
 import { Header } from "./components/header";
 import { useReleaseChannel } from "./lib/channel";
 import { EqualizerPage } from "./features/astro/equalizer/page";
+import { DeviceHeader } from "./features/navigation/device-header";
 import { EqualizerLibrary } from "./features/astro/equalizer/model";
 import { listEqPresets, editEqPreset } from "./features/astro/equalizer-ipc";
 import { AstroPage } from "./features/astro/page";
@@ -782,18 +783,10 @@ function AppContent({
                       }
                     />
                   ) : (
-                    <>
-                      <h1
-                        ref={heading}
-                        tabIndex={-1}
-                        className="text-view font-semibold"
-                      >
-                        {t(deviceViewLabels[route.view])}
-                      </h1>
-                      <p className="mt-1 text-muted">
-                        {device?.displayName ?? route.displayName}
-                      </p>
-                    </>
+                    <DeviceHeader
+                      heading={heading}
+                      title={deviceViewLabels[route.view]}
+                    />
                   )}
                   {(!device || device.connection !== "connected") && (
                     <p className="mt-2 text-muted" role="status">

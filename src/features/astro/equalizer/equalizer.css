@@ -6,11 +6,6 @@
   container-type: inline-size;
 }
 
-.eq-heading {
-  display: grid;
-  gap: 4px;
-}
-
 .eq-columns {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(240px, 274px);
