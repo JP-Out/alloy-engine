@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Evitar textos explicativos sobre o funcionamento interno da interface (tooltips e notas do tipo "como isso funciona"): manter apenas mensagens curtas que informem um fato ou um estado úteis ao usuário. Manter tudo padronizado: usar somente as cores, os tamanhos e os espaçamentos já definidos no Design System (quadro Foundations do Figma: https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65), sem inventar valores novos; se faltar um valor, defini-lo primeiro no Figma a partir dos tokens existentes. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 24 referências pendentes — 2 de interface, 10 de lógica e 12 de prototipação.
+**Resumo:** 25 referências pendentes — 2 de interface, 10 de lógica e 13 de prototipação.
 
 ## Ordem de execução
 
@@ -1161,3 +1161,65 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
 - **Dependências e referências:** `src/features/vata/settings.tsx`, `src/features/astro/astro.css` (`.astro-grid`), REF-046.
 - **Justificativa:** O Figma é a referência visual; o protótipo deve corresponder à interface aprovada.
 - **Evidência:** Pedido do usuário em 21/12/2026; captura do Figma da tela clara principal depois do ajuste.
+
+### REF-055 — Textos de estado dos periféricos: documentar no Figma e padronizar
+
+- **Data:** 21/12/2026
+- **Status:** Pendente (prototipação). Exige aprovação dos textos e do protótipo no Figma antes de mudar o código.
+- **Área:** Headset (ASTRO A50), teclado (VATA PRO) e mouse (Logitech DEX): cabeçalho das visões, cartão da Home, Configurações e avisos das telas
+- **Categoria:** Prototipação e Design System (estados e textos)
+- **Comportamento atual (levantamento de 21/12/2026, código da `main` em `66f245e` e Figma nas páginas 02, 03, 05 e 06):**
+  - O Figma só desenha o caso feliz: headset ligado fora da base, bateria disponível e base conectada. Os outros estados existem só no código.
+  - O mesmo estado tem textos diferentes: no cabeçalho do headset, o Figma mostra "Headset conectado" e o app mostra "Ligado · Fora da base"; no teclado, "Teclado conectado"; no mouse, só no Figma, "Mouse conectado" e "Mouse desconectado".
+  - **Só no app, sem protótipo:**
+    - cabeçalho do headset: "Na base", "Desligado" e "Desconhecido";
+    - cartão da Home: "Base USB conectada", "Conexão desconhecida", "Sem permissão de acesso", "Identificação inconclusiva", "Dispositivo não suportado", "Falha ao ler a bateria", "Bateria indisponível" e "Bateria desconhecida";
+    - Configurações do A50: "Carregando", "Descarregando", "Último valor · HH:MM", "Não disponível" e a Base "Desconectado" e "Conexão desconhecida";
+    - avisos e controles: "Dispositivo indisponível.", "Carregando dados do headset…" e os motivos de bloqueio ("Sem permissão para acessar o dispositivo.", "A identidade da conexão ainda não foi confirmada.", "A operação ainda aguarda validação.", "Indisponível nesta sessão." e "A leitura do dispositivo falhou.").
+  - **Inconsistências:**
+    - "Não disponível" no A50 e "Indisponível" no VATA para o mesmo caso;
+    - a Base mostra "Conectada" e, ao cair, "Desconectado", no masculino;
+    - o componente Home da página 02 diz "Dados simulados", e o app e a página 03 dizem "Dados de demonstração";
+    - textos com "·" juntando duas informações ("Ligado · Fora da base", "Último valor · HH:MM").
+  - **Só no Figma, ainda não implementado:** notificações da REF-026, memória e slots da REF-013/017 e medição do microfone da REF-015. Entram na padronização dos textos, mas a implementação continua nessas referências.
+- **Comportamento desejado (pedido do usuário em 21/12/2026):**
+  - Documentar no Figma todos os estados de cada periférico, inclusive os que o app já tem, os do mouse e os do teclado, como base para implementá-los depois.
+  - Um único texto por estado, igual no Figma e no app, e igual entre periféricos quando o estado é o mesmo.
+  - Textos curtos, de 1 ou 2 palavras, sem "·" separando duas informações e sem tom de texto gerado ("Fora da base" em vez de "Ligado · Fora da base").
+- **Proposta inicial de textos (para avaliação; não aprovada):**
+
+  | Situação                               | Hoje                                                        | Proposta                     |
+  | -------------------------------------- | ----------------------------------------------------------- | ---------------------------- |
+  | Headset ligado, fora da base           | "Ligado · Fora da base" (app) / "Headset conectado" (Figma) | "Fora da base"               |
+  | Headset na base                        | "Na base"                                                   | "Na base"                    |
+  | Headset desligado                      | "Desligado"                                                 | "Desligado"                  |
+  | Headset sem leitura                    | "Desconhecido"                                              | "Sem resposta"               |
+  | Teclado ou mouse conectado (cabeçalho) | "Teclado conectado" / "Mouse conectado"                     | "Conectado"                  |
+  | Desconectado                           | "Desconectado" / "Mouse desconectado"                       | "Desconectado"               |
+  | Conexão incerta                        | "Conexão desconhecida"                                      | "Desconhecida"               |
+  | Base do A50                            | "Conectada" / "Desconectado"                                | "Conectada" / "Desconectada" |
+  | Só a base responde                     | "Base USB conectada"                                        | "Só a base"                  |
+  | Valor que não pode ser lido            | "Não disponível" / "Indisponível"                           | "Indisponível"               |
+  | Leitura antiga                         | "Último valor · HH:MM"                                      | "Lido às HH:MM"              |
+  | Bateria com falha                      | "Falha ao ler a bateria"                                    | "Falha na leitura"           |
+  | Bateria sem leitura                    | "Bateria indisponível" / "Bateria desconhecida"             | "Sem leitura"                |
+  | Carregamento não informado             | "Sem indicação"                                             | "Sem leitura"                |
+  | Sem permissão                          | "Sem permissão de acesso"                                   | "Sem permissão"              |
+  | Identidade não confirmada              | "Identificação inconclusiva"                                | "Não identificado"           |
+  | Não suportado                          | "Dispositivo não suportado"                                 | "Sem suporte"                |
+  | Rodapé da simulação                    | "Dados simulados" / "Dados de demonstração"                 | "Demonstração"               |
+
+  Os avisos em frase ("Dispositivo indisponível.", motivos de bloqueio e resultados de alteração) seguem a mesma revisão, como frases curtas, e só onde dão um fato útil.
+
+- **Fluxo:**
+  1. Fechar a tabela de textos com o usuário (pt-BR e inglês).
+  2. Prototipar no Figma uma prancha de estados por periférico (cabeçalho, cartão da Home, Configurações e avisos), nos dois temas, e trocar os textos existentes pelos aprovados (inclusive "Headset conectado", "Teclado conectado", "Mouse conectado" e "Dados simulados").
+  3. Depois da aprovação do protótipo, aplicar os textos no código (`i18n.ts` e telas) com testes; os estados do mouse ficam para quando o DEX sair da suspensão de interface e código de produto.
+- **Critérios de aceite:**
+  - Cada estado tem um texto só, igual no Figma, no app e entre periféricos.
+  - Nenhum rótulo de estado passa de 2 palavras nem usa "·" para juntar duas informações.
+  - Todo estado que o app mostra está desenhado no Figma, nos dois temas.
+  - Os dois idiomas são revisados juntos.
+- **Dependências e referências:** REF-024 (cartão desconectado), REF-035/036 (cabeçalho global), REF-044 (textos fixos), REF-026, REF-013/017 e REF-015 (estados só no Figma), REF-048/050 (mouse), `src/lib/i18n.ts`, `src/features/astro/header-status.tsx`, `src/features/home/device-card.tsx`, `src/features/astro/page.tsx`, `src/features/astro/controls.tsx`, `src/features/vata/page.tsx`.
+- **Justificativa:** O Figma é a referência visual, mas hoje não mostra a maior parte dos estados que o app exibe, e o mesmo estado aparece com textos diferentes.
+- **Evidência:** Levantamento de 21/12/2026 no código e no Figma (4 leituras); pedido do usuário por voz em 21/12/2026.
