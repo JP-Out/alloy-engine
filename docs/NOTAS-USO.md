@@ -1141,3 +1141,23 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
 - **Dependências e referências:** REF-048, REF-050, `LOGITECH_DEX.md` (matriz de persistência), AGENTS.md (autorização de gravação em memória do dispositivo).
 - **Justificativa:** O perfil é o contexto de toda a configuração do mouse. A ideia só vale se a troca for comprovada, então fica registrada e fora do protótipo atual.
 - **Evidência:** Decisão do usuário por voz em 20/12/2026.
+
+### REF-054 — Configurações do teclado no Figma com os cartões lado a lado
+
+- **Data:** 21/12/2026
+- **Status:** Concluída (21/12/2026, merge do PR #68 autorizado pelo usuário). Só o Figma muda; o código já tem a grade lado a lado.
+- **Área:** Teclado (Redragon VATA PRO) / Configurações do dispositivo
+- **Categoria:** Prototipação e Design System (correspondência entre protótipo e implementação)
+- **Comportamento anterior:** No Figma, os cartões Identificação e Preferências ficavam empilhados, cada um com 640 de largura e centralizados. A implementação usa a grade de duas colunas das Configurações (`.astro-grid`): Identificação à esquerda e Preferências à direita, alinhados pelo topo.
+- **Comportamento desejado (pedido do usuário em 21/12/2026):** o protótipo segue a implementação, com os dois cartões lado a lado.
+- **Ajuste feito no Figma (página 03):**
+  - Nas 10 telas de Configurações do teclado, nos dois temas: as principais ("Redragon VATA PRO · Dispositivo"), as de exploração ("Alloy Core · Teclado") e as de edição de nome e aparência (Alloy Core, Importar imagem e Ajustar imagem).
+  - O quadro da linha de Identificação virou "Identificação e Preferências": horizontal, espaço de 20 e alinhado pelo topo, com os dois cartões de 630 de largura, ((1280 − 20) / 2), como a grade do código.
+- **Critérios de aceite:**
+  - Os dois temas e todas as cópias da tela têm a mesma estrutura.
+  - Os cartões ficam lado a lado com as mesmas larguras, o mesmo espaçamento e o mesmo alinhamento da implementação.
+  - Nenhum valor fora do Foundations.
+- **Camada oculta de propósito (não alterar):** em 44 das 46 cópias de "Identidade do produto" na página 03, a foto e o nome com opacidade 0 são a versão anterior à personalização do periférico. O topo atual (foto ou tema personalizado e nome) fica por cima. Deixá-las visíveis sobrepõe as duas fotos; a tentativa de 21/12/2026 foi desfeita no mesmo dia.
+- **Dependências e referências:** `src/features/vata/settings.tsx`, `src/features/astro/astro.css` (`.astro-grid`), REF-046.
+- **Justificativa:** O Figma é a referência visual; o protótipo deve corresponder à interface aprovada.
+- **Evidência:** Pedido do usuário em 21/12/2026; captura do Figma da tela clara principal depois do ajuste.
