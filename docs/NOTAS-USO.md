@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Evitar textos explicativos sobre o funcionamento interno da interface (tooltips e notas do tipo "como isso funciona"): manter apenas mensagens curtas que informem um fato ou um estado úteis ao usuário. Manter tudo padronizado: usar somente as cores, os tamanhos e os espaçamentos já definidos no Design System (quadro Foundations do Figma: https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65), sem inventar valores novos; se faltar um valor, defini-lo primeiro no Figma a partir dos tokens existentes. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 26 referências pendentes — 1 de interface, 12 de lógica e 13 de prototipação.
+**Resumo:** 27 referências pendentes — 2 de interface, 12 de lógica e 13 de prototipação.
 
 ## Ordem de execução
 
@@ -108,6 +108,7 @@ Prototipar com os componentes e tokens do Foundations, nos dois temas, e entrega
 | 6 | REF-002, REF-014, REF-015 | Tooltip, ícone de importar e microfone | Onda 2 |
 | 7 | REF-026 | Notificações do sistema | Onda 2 |
 | 8 | REF-040 | Controle deslizante percentual | Onda 2, REF-039 |
+| 9 | REF-052 | Equalizador em janela estreita (360 px) | protótipo da variante estreita aprovado |
 
 ### Onda 5 — Funcionalidades futuras (graduais)
 
@@ -391,6 +392,24 @@ Ajustes de aparência, layout e padronização de componentes com referência vi
   - Dois temas, sem estouro horizontal em janela estreita.
 - **Dependências e referências:** REF-044 (sem as linhas de texto abaixo da imagem); DEVICE_UI_SPEC.md (Configurações).
 - **Evidência:** Captura do usuário no preview; medições no WebKitGTK antes e depois (fora do Git).
+
+### REF-052 — Equalizador sem sobreposição na janela estreita (360 px)
+
+- **Data:** 21/12/2026
+- **Status:** Pendente — diagnóstico registrado; a solução visual precisa de protótipo e aprovação antes da implementação.
+- **Área:** ASTRO A50 / Equalizador / editor básico e barra do editor
+- **Categoria:** Interface e consistência visual (com protótipo da variante estreita)
+- **Comportamento atual:** Na validação do PR #59 (20/12/2026, prévia nativa no WebKitGTK, dispositivos simulados), com a janela na largura mínima de 360 px (`minWidth` do `tauri.conf.json`), o editor básico do Equalizador se sobrepõe: os rótulos "Banda N" e as frequências ("4.001 Hz") invadem as colunas vizinhas, as caixas de ganho ("+6 dB") passam da coluna e o seletor Básico/Avançado sai do cartão. O defeito já existia na `main`, antes da REF-035/036; o cabeçalho da visão está correto nessa largura.
+- **Causa (leitura do CSS em 21/12/2026):** a 360 px a área do Equalizador tem cerca de 256 px (64 px da barra lateral e 20 px de recuo de cada lado) e o editor, com o recuo de 16 px da regra `@container (max-width: 560px)`, cerca de 222 px. A grade `.eq-faders` (20 px da escala e cinco colunas com intervalo de 6 px) deixa cerca de 34 px por banda, mas `.eq-fader-value` tem `min-inline-size: 70px`, que vence o `max-inline-size: 100%`, e os rótulos de banda e de frequência usam `white-space: nowrap`. Na barra, o grupo de ações (lugar do Desfazer, Restaurar e o seletor com dois botões de 92 px) não quebra (`flex: none`) e soma cerca de 284 px.
+- **Comportamento desejado:** Na largura mínima e em larguras intermediárias, o editor mostra as cinco bandas, os ganhos e o seletor de modo sem sobreposição, sem estouro do cartão e sem rolagem horizontal da página, nos dois temas e nos idiomas disponíveis. A largura normal não muda.
+- **Fluxo:** (1) prototipar no Figma a variante estreita do editor básico e da barra, com os componentes e tokens do Foundations; opções a avaliar: bandas em duas linhas, rolagem horizontal só da área das bandas (hoje a especificação prevê rolagem apenas vertical da área principal) ou textos compactos com a unidade na escala; (2) aprovar; (3) implementar com regras de contêiner, sem afetar a largura normal; (4) validar no WebKitGTK real a 360, 420 e 560 px, nos dois temas e em inglês.
+- **Critérios de aceite:**
+  - A 360 px, nenhum rótulo, valor ou controle do editor sobrepõe outro nem passa do cartão.
+  - O valor de cada banda continua editável e legível, com a unidade identificável.
+  - O seletor Básico/Avançado, o Restaurar e o Desfazer continuam visíveis e operáveis.
+  - Sem mudança visual acima da largura em que a variante estreita entra.
+- **Dependências e referências:** REF-028 (campo de ganho e lugar fixo do Desfazer), DEVICE_UI_SPEC.md (janela estreita e rolagem), ASTRO_A50.md (Equalizador).
+- **Evidência:** Capturas da validação do usuário de 20/12/2026 (`base-bands.png`, `en-eq360-360x600.png`), fora do Git.
 
 ## Lógica e comportamento funcional
 
