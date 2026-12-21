@@ -1,3 +1,4 @@
+import { Unplug } from "lucide-react";
 import { useId, useState, type ReactNode, type RefObject } from "react";
 import {
   VATA_EFFECTS,
@@ -7,6 +8,8 @@ import {
   type LocalDevicePreference,
 } from "../../lib/contracts";
 import { useText, type Text } from "../../lib/i18n";
+import { UsbIcon } from "../../components/icons/usb";
+import { DeviceHeader, DeviceHeaderItem } from "../navigation/device-header";
 import { DeviceTitle } from "../navigation/device-title";
 import { Switch } from "../settings/controls";
 import {
@@ -119,9 +122,22 @@ export function VataLighting({
 
   return (
     <div className="vata-page">
-      <h1 ref={heading} tabIndex={-1} className="text-view font-semibold">
-        {t("Iluminação")}
-      </h1>
+      <DeviceHeader heading={heading} title="Iluminação">
+        <DeviceHeaderItem>
+          {connected ? (
+            <UsbIcon size={16} aria-hidden />
+          ) : (
+            <Unplug size={16} aria-hidden />
+          )}
+          {t(
+            connected
+              ? "Teclado conectado"
+              : device.connection === "disconnected"
+                ? "Desconectado"
+                : "Conexão desconhecida",
+          )}
+        </DeviceHeaderItem>
+      </DeviceHeader>
       <section className="vata-identity" aria-label={device.displayName}>
         <DeviceTitle device={device} className="vata-product" />
         <KeyboardPreview

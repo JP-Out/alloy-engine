@@ -103,17 +103,17 @@ const controls = (device) =>
 
 test("Controles: o cabeçalho tem só o título, sem o nome do periférico", () =>
   mount(controls(astro), async (container, render) => {
-    const heading = () => container.querySelector(".astro-heading");
+    const heading = () => container.querySelector(".device-header");
     const read = () => ({
       titles: titles(heading()),
       title: heading().querySelector("h1").textContent,
-      blocks: heading().firstElementChild.childElementCount,
-      status: !!heading().querySelector(".astro-heading-status"),
+      blocks: [...heading().children].map(({ tagName }) => tagName),
+      status: !!heading().querySelector(".device-header-status"),
     });
     const expected = {
       titles: [],
       title: "Controles",
-      blocks: 1,
+      blocks: ["H1", "DIV"],
       status: true,
     };
     assert.deepEqual(read(), expected);
@@ -158,9 +158,9 @@ test("Equalizador: o cabeçalho tem só o título, sem nome, modelo nem variante
       active: true,
     }),
     async (container) => {
-      const heading = container.querySelector(".eq-heading");
-      assert.equal(heading.childElementCount, 1);
-      assert.equal(heading.textContent, "Equalizador");
+      const heading = container.querySelector(".device-header");
+      assert.equal(heading.querySelector("h1").textContent, "Equalizador");
+      assert.deepEqual(titles(heading), []);
       assert.doesNotMatch(container.textContent, /Fone da sala|Gen 4/);
     },
     (command) => (command === "calculate_eq_response" ? [] : null),
