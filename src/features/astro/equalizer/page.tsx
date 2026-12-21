@@ -1,4 +1,4 @@
-import { Download, Plus, RotateCcw, Undo2, X } from "lucide-react";
+import { Download, Info, Plus, RotateCcw, Undo2, X } from "lucide-react";
 import {
   useEffect,
   useEffectEvent,
@@ -39,7 +39,7 @@ import {
 } from "./model";
 import { PresetMenu, type PresetAction } from "./preset-menu";
 import { DeviceHeader } from "../../navigation/device-header";
-import { AstroWatchedStatus } from "../header-status";
+import { AstroHeaderStatus, AstroWatched } from "../header-status";
 
 type Dialog =
   | { kind: "new"; bands: EqBands }
@@ -59,6 +59,23 @@ const dialogLabels = {
   import: "Importar preset",
   retry: "Aplicar rascunho",
 } as const satisfies Record<Dialog["kind"], Text>;
+
+/**
+ * REF-047: o EQ do A50 atua no canal Game. O aviso aparece só enquanto a
+ * saída padrão do sistema é o canal Chat do próprio headset e some quando
+ * deixa de ser. Não muda a saída nem afirma o que acontece no canal Chat.
+ */
+function ChannelNotice() {
+  const t = useText();
+  return (
+    <p className="eq-channel-notice">
+      <Info size={16} aria-hidden />
+      {t(
+        "A saída padrão do sistema é o canal Chat do headset. O equalizador atua no canal Game.",
+      )}
+    </p>
+  );
+}
 
 export function EqualizerPage({
   library,
@@ -367,14 +384,22 @@ export function EqualizerPage({
 
   return (
     <div className="eq-page">
-      <DeviceHeader heading={heading} title="Equalizador">
-        {device?.model === "astro_a50_gen4_pc_xbox" && (
-          <AstroWatchedStatus
-            key={`${device.id}:${device.generation}`}
-            device={device}
-          />
-        )}
-      </DeviceHeader>
+      {device?.model === "astro_a50_gen4_pc_xbox" ? (
+        <AstroWatched key={`${device.id}:${device.generation}`} device={device}>
+          {(snapshot) => (
+            <>
+              <DeviceHeader heading={heading} title="Equalizador">
+                <AstroHeaderStatus snapshot={snapshot} />
+              </DeviceHeader>
+              {snapshot?.defaultPlayback === "chat_playback" && (
+                <ChannelNotice />
+              )}
+            </>
+          )}
+        </AstroWatched>
+      ) : (
+        <DeviceHeader heading={heading} title="Equalizador" />
+      )}
       <div className="eq-columns">
         <section
           className="eq-panel eq-editor"

@@ -162,14 +162,15 @@ pub(super) fn physical_snapshot(
             hid
         })
     };
-    let routes = audio
-        .levels
-        .iter()
-        .filter(|reading| {
+    let own = || {
+        audio.levels.iter().filter(|reading| {
             connected && reading.id == device.id && reading.generation == device.generation
         })
-        .map(|reading| reading.route.clone())
-        .collect();
+    };
+    let routes = own().map(|reading| reading.route.clone()).collect();
+    let default_playback = own()
+        .find(|reading| reading.system_default)
+        .map(|reading| reading.route.role);
     let audio_availability = if !connected {
         hid
     } else {
@@ -202,6 +203,7 @@ pub(super) fn physical_snapshot(
         balance_reset_external: false,
         audio_availability,
         meter_available: false,
+        default_playback,
         sidetone_access: setting(reading.is_some_and(|value| value.sidetone.is_some())),
         noise_gate_access: setting(reading.is_some_and(|value| value.noise_gate.is_some())),
         alerts_access: setting(reading.is_some_and(|value| value.alerts.is_some())),
@@ -654,6 +656,66 @@ mod tests {
             assert_eq!(view.routes.len(), 2);
             assert!(!view.routes.iter().any(|route| route.role == expected));
         }
+    }
+
+    #[test]
+    fn the_default_output_is_published_only_for_this_unit_and_generation() {
+        let device = crate::simulation::snapshot(SimulationScenario::Present)
+            .devices
+            .remove(0);
+        assert_eq!(device.connection, ConnectionState::Connected);
+        let other = DeviceId::from_verified_key("outro").unwrap();
+        let reading =
+            |id: &DeviceId, generation, role, system_default| super::super::AudioReading {
+                id: id.clone(),
+                generation,
+                writable: false,
+                system_default,
+                idle: true,
+                last_nonzero: None,
+                route: AstroAudioRoute {
+                    role,
+                    instance: 1,
+                    revision: 1,
+                    channels: None,
+                    reference_percent: None,
+                    muted: None,
+                    access: AstroAccess::unavailable(Availability::Available),
+                    mute_access: AstroAccess::unavailable(Availability::Available),
+                },
+            };
+        let published = |levels| {
+            physical_snapshot(
+                &device,
+                &AudioState {
+                    levels,
+                    ..Default::default()
+                },
+                None,
+            )
+            .default_playback
+        };
+        let id = &device.id;
+        let current = device.generation;
+        assert_eq!(
+            published(vec![
+                reading(id, current, AudioRole::GamePlayback, false),
+                reading(id, current, AudioRole::ChatPlayback, true),
+            ]),
+            Some(AudioRole::ChatPlayback)
+        );
+        assert_eq!(
+            published(vec![reading(id, current, AudioRole::GamePlayback, false)]),
+            None
+        );
+        // Another unit or an earlier connection of this one never counts.
+        assert_eq!(
+            published(vec![
+                reading(&other, current, AudioRole::ChatPlayback, true),
+                reading(id, current.wrapping_add(1), AudioRole::ChatPlayback, true),
+            ]),
+            None
+        );
     }
 
     #[test]

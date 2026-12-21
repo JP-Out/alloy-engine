@@ -131,7 +131,9 @@ const english = {
     "Could not load the preset revision. Your draft was kept.",
   "Substituir as bandas da revisão": "Replace the bands in revision",
   "pelos valores do seu rascunho?": "with the values from your draft?",
-  "Resposta calculada": "Calculated response",
+  "Resposta calculada · Canal Game": "Calculated response · Game channel",
+  "A saída padrão do sistema é o canal Chat do headset. O equalizador atua no canal Game.":
+    "The system default output is the headset Chat channel. The equalizer acts on the Game channel.",
   "Não foi possível calcular a curva.": "Could not calculate the response.",
   "Valor fora da faixa ou do incremento.": "Value outside the range or step.",
   "Novo preset": "New preset",

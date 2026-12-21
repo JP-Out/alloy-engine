@@ -1,4 +1,5 @@
 import { Radio } from "lucide-react";
+import type { ReactNode } from "react";
 import type { AstroSnapshot, DeviceSnapshot } from "../../lib/contracts";
 import { useText, type Text } from "../../lib/i18n";
 import { DeviceHeaderItem } from "../navigation/device-header";
@@ -36,11 +37,17 @@ export function AstroHeaderStatus({
 
 /**
  * Para telas que não controlam o headset (Equalizador): só acompanha a
- * leitura publicada. Sem visão de controle, nada é enviado ao dispositivo; o
- * backend lê estado e bateria no ritmo esparso da Home enquanto o Equalizador
- * da unidade está aberto (REF-053).
+ * leitura publicada e a entrega a `children`. Sem visão de controle, nada é
+ * enviado ao dispositivo; o backend lê estado e bateria no ritmo esparso da
+ * Home enquanto o Equalizador da unidade está aberto (REF-053).
  */
-export function AstroWatchedStatus({ device }: { device: DeviceSnapshot }) {
+export function AstroWatched({
+  device,
+  children,
+}: {
+  device: DeviceSnapshot;
+  children: (snapshot: AstroSnapshot | null) => ReactNode;
+}) {
   const { snapshot } = useAstro(device.id, device.generation, null);
-  return <AstroHeaderStatus snapshot={snapshot} />;
+  return <>{children(snapshot)}</>;
 }

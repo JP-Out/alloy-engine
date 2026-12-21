@@ -291,6 +291,21 @@
   padding-block-end: 14px;
 }
 
+/* REF-047: aviso discreto sob o cabeçalho, como a legenda do gráfico. */
+.eq-channel-notice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--alloy-muted);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.eq-channel-notice svg {
+  flex: none;
+}
+
 .eq-curve-caption {
   display: flex;
   align-items: center;

@@ -129,6 +129,8 @@ A consolidação de Foundations usa os papéis tipográficos em uso, incluindo t
 
 ## Equalizadores e memória de áudio
 
+Quando o equalizador atua em só uma saída do dispositivo, a legenda do gráfico diz qual (no A50, "Resposta calculada · Canal Game"), e um aviso curto, com o ícone Lucide `info` e a cor de texto secundária, aparece logo abaixo do cabeçalho só enquanto a saída padrão do sistema for outra saída do mesmo dispositivo (REF-047, protótipo aprovado em 21/12/2026). O aviso informa o fato, sem botão que mude a saída e sem afirmar o que não foi medido.
+
 Usar faders verticais bipolares com faixa interativa generosa, escala graduada e realce partindo do zero. O gráfico paramétrico tem escala logarítmica, resposta calculada da cascata e ponto de controle por banda, com foco e identificação por número. Seletor Básico/Avançado troca a apresentação do mesmo rascunho. Um painel de banda mostra somente os campos disponíveis para o tipo em uso. Biblioteca local, rascunho e slot físico conservam seleções distintas. Indicar estado ativo no slot independentemente da inspeção e explicitar destino antes de escrever. O seletor de modos de microfone usa ícone com rótulo quando couber ou menu compacto ancorado. O protótipo simula os ajustes de hardware em validação sem gravar dados ou apresentar a mudança como aplicada.
 
 Em larguras compactas, priorizar o editor na ordem de leitura e manter biblioteca e memória acessíveis por rolagem vertical. Permitir que os campos de banda se reorganizem com o espaço disponível. Preservar os alvos interativos, o contraste da linha zero e a leitura de unidade e frequência. A primeira aplicação é o [Equalizador do ASTRO A50](ASTRO_A50.md#equalizador-de-cinco-bandas).
