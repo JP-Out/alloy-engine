@@ -575,9 +575,28 @@ const english = {
     "The microphone boom can mute the headset independently.",
   "Ajustes do headset": "Headset adjustments",
   "Retorno de voz": "Sidetone",
-  "Valor salvo": "Saved value",
-  "O modo ativo difere do modo salvo.":
-    "The active mode differs from the saved mode.",
+  "O headset grava todos os ajustes de uma vez, inclusive Dolby, brilho e desligamento automático, que o Alloy não lê.":
+    "The headset saves all settings at once, including Dolby, brightness and auto power-off, which Alloy cannot read.",
+  "Gravação não confirmada": "Save not confirmed",
+  "Grave ou restaure o slot": "Save or restore slot",
+  "para gravar este ajuste.": "to save this setting.",
+  "Grave ou restaure os slots alterados para gravar este ajuste.":
+    "Save or restore the changed slots to save this setting.",
+  "A prévia de um preset foi interrompida. Restaure o slot":
+    "A preset preview was interrupted. Restore slot",
+  "Abrir Equalizador": "Open Equalizer",
+  "O ajuste não foi gravado. Ele continua valendo até desligar o headset.":
+    "The setting was not saved. It stays active until the headset is turned off.",
+  "Reconecte a base para conferir o que ficou gravado.":
+    "Reconnect the base to check what was saved.",
+  "não foi gravado e voltou a": "was not saved and went back to",
+  "Os ajustes não foram gravados e voltaram aos valores anteriores.":
+    "The settings were not saved and went back to their previous values.",
+  "Estas alterações estão pendentes:": "These changes are pending:",
+  "Gravação não validada para este firmware. O ajuste vale até desligar o headset.":
+    "Saving is not validated for this firmware. The setting stays active until the headset is turned off.",
+  "Gravação desabilitada nesta execução. O ajuste vale até desligar o headset.":
+    "Saving is disabled for this session. The setting stays active until the headset is turned off.",
   Conectada: "Connected",
   Identificação: "Identification",
   "Firmware do headset": "Headset firmware",

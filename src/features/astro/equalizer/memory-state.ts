@@ -91,6 +91,7 @@ export function pendingSetting(
   };
   return {
     label: t(settingLabel[setting]),
+    saved: value(saved),
     detail: `${t("Será gravado")} · ${t("agora")} ${value(active)} · ${t("gravado")} ${value(saved)}`,
   };
 }
