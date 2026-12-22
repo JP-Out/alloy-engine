@@ -5,7 +5,7 @@ pub(crate) mod notifications;
 pub(crate) mod safety;
 mod sysfs;
 
-use alloy_core::{CommandError, ErrorCode, settings::CloseAction};
+use alloy_core::{CommandError, ErrorCode, Theme, settings::CloseAction};
 use gtk::{gio, glib, prelude::*};
 use std::{cell::Cell, path::PathBuf, time::Duration};
 use tauri::{Manager, WebviewWindow};
@@ -37,6 +37,103 @@ pub(super) fn session_profile(window: &WebviewWindow) -> SessionProfile {
     let session = std::env::var("XDG_SESSION_DESKTOP").unwrap_or_default();
     let login = std::env::var("DESKTOP_SESSION").unwrap_or_default();
     classify(backend.name(), [&current, &session, &login])
+}
+
+const TITLEBAR_CLASS: &str = "alloy-titlebar";
+const TITLEBAR_DARK_CLASS: &str = "alloy-titlebar-dark";
+// Cores do cabeçalho em `alloy.css`. Borda, sombra, cantos e redimensionamento
+// continuam com o compositor.
+const TITLEBAR_CSS: &[u8] = b"
+window.alloy-titlebar decoration { margin: 0; box-shadow: none; border-radius: 0; }
+window.alloy-titlebar headerbar {
+  min-height: 32px; padding: 0 6px; border-radius: 0; box-shadow: none;
+  border: none; border-bottom: 1px solid rgba(34, 36, 37, 0.1);
+  background: #f0f0f0; color: rgba(0, 0, 0, 0.9); text-shadow: none;
+}
+window.alloy-titlebar-dark headerbar {
+  border-bottom-color: rgba(255, 255, 255, 0.1); background: #101113; color: #ffffff;
+}
+window.alloy-titlebar headerbar .title { font-size: 13px; font-weight: normal; }
+window.alloy-titlebar headerbar button.titlebutton {
+  min-height: 24px; min-width: 24px; margin: 0; padding: 0; border: none; border-radius: 6px;
+  background: none; box-shadow: none; color: inherit; text-shadow: none; -gtk-icon-shadow: none;
+}
+window.alloy-titlebar headerbar button.titlebutton:hover { background: rgba(34, 36, 37, 0.08); }
+window.alloy-titlebar-dark headerbar button.titlebutton:hover { background: rgba(255, 255, 255, 0.09); }
+window.alloy-titlebar headerbar button.titlebutton:active { background: rgba(34, 36, 37, 0.16); }
+window.alloy-titlebar-dark headerbar button.titlebutton:active { background: rgba(255, 255, 255, 0.18); }
+";
+
+/// REF-023: o Hyprland anuncia decoração do servidor, então o GTK 3 deixa de
+/// desenhar a barra de título, mas o compositor também não desenha nenhuma. A
+/// barra própria precisa existir antes de a janela ser realizada; depois disso,
+/// `set_decorated` a mostra ou esconde sem recriar a janela.
+pub(super) fn install_titlebar(window: &WebviewWindow) {
+    let Ok(window) = window.gtk_window() else {
+        return;
+    };
+    if window.is_realized() || window.titlebar().is_some() {
+        return;
+    }
+    window.set_titlebar(Some(&titlebar(&window.title().unwrap_or_default())));
+
+    let provider = gtk::CssProvider::new();
+    if provider.load_from_data(TITLEBAR_CSS).is_ok()
+        && let Some(screen) = GtkWindowExt::screen(&window)
+    {
+        gtk::StyleContext::add_provider_for_screen(
+            &screen,
+            &provider,
+            gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
+        );
+        window.style_context().add_class(TITLEBAR_CLASS);
+    }
+}
+
+/// Acompanha o tema do Alloy. Em Sistema, segue os mesmos sinais do GTK que o
+/// WebKitGTK usa em `prefers-color-scheme`.
+pub(super) fn style_titlebar(window: &WebviewWindow, theme: Theme) {
+    let Ok(window) = window.gtk_window() else {
+        return;
+    };
+    if window.titlebar().is_none() {
+        return;
+    }
+    let dark = match theme {
+        Theme::Dark => true,
+        Theme::Light => false,
+        Theme::System => window.settings().is_some_and(|settings| {
+            settings.is_gtk_application_prefer_dark_theme()
+                || settings
+                    .gtk_theme_name()
+                    .is_some_and(|name| name.to_lowercase().ends_with("-dark"))
+        }),
+    };
+    let style = window.style_context();
+    if dark {
+        style.add_class(TITLEBAR_DARK_CLASS);
+    } else {
+        style.remove_class(TITLEBAR_DARK_CLASS);
+    }
+}
+
+/// O Hyprland só anuncia maximizar e tela cheia, por isso não há Minimizar. A
+/// ordem é fixa porque a preferência global do GTK pode omitir os botões.
+fn titlebar(title: &str) -> gtk::HeaderBar {
+    let bar = gtk::HeaderBar::new();
+    // `set_titlebar` copia o título da barra para a janela.
+    bar.set_title(Some(title));
+    bar.set_has_subtitle(false);
+    bar.set_show_close_button(true);
+    bar.set_decoration_layout(Some(":maximize,close"));
+    bar.show();
+    bar
+}
+
+pub(super) fn has_titlebar(window: &WebviewWindow) -> bool {
+    window
+        .gtk_window()
+        .is_ok_and(|window| window.titlebar().is_some())
 }
 
 fn classify(backend: &str, hints: [&str; 3]) -> SessionProfile {

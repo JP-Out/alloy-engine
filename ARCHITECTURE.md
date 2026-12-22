@@ -87,7 +87,7 @@ Respeitar as convenções do SO, como posição dos controles no macOS e comport
 
 A janela nasce invisível e solicita decoração de acordo com a política Automático antes de ser apresentada. O Linux combina o backend GTK efetivo com os identificadores XDG da sessão. Hyprland reconhecido em GTK Wayland delega o gerenciamento ao compositor. Sessões convencionais, contraditórias ou desconhecidas conservam a decoração padrão. A fundação não expõe comandos de janela à WebView. O compositor pode impor sua própria decoração e o Tauri não fornece, por essa chamada, confirmação dos controles externos efetivos.
 
-Sempre exibir e Ocultar existem na política interna testável. A fundação ainda não grava essa preferência nem oferece o seletor. O fechamento normal encerra a janela principal. Bandeja e interceptação para ocultação pertencem à integração de sessão futura.
+Em Hyprland reconhecido, a janela recebe antes da primeira exibição uma barra de título GTK própria, escondida em Automático e Ocultar. O compositor anuncia decoração do servidor sem desenhar barra alguma, e o GTK 3 deixa de desenhar a dele; só pedir a decoração nativa não tinha efeito (REF-023). Sempre exibir mostra essa barra na hora, sem recriar a janela. Ela oferece Maximizar e Fechar, porque o Hyprland não anuncia Minimizar. Sessões não reconhecidas não recebem a barra própria, para não duplicar a do ambiente. `WindowDecoration` informa quem desenha os controles (`system`, `compositor` ou `titlebar`) ou por que a preferência não foi aplicada (`unconfirmed`, `kept` ou `failed`). O fechamento normal encerra a janela principal. Bandeja e interceptação para ocultação pertencem à integração de sessão futura.
 
 ### Configurações globais · Etapa 03
 

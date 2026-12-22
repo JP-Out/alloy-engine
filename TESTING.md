@@ -1676,3 +1676,34 @@ O usuário aprovou o tamanho pelas capturas em 22/12/2026. Este roteiro ainda n�
 | Editar um ganho pelo campo e pelo trilho na janela estreita | O valor muda e continua legível |
 | Maximizar a janela e criar ou excluir presets | Os painéis e a memória não se movem |
 | Avaliar o tamanho do equalizador com a janela maximizada | Altura e largura agradam |
+
+## REF-023 · Sempre exibir
+
+**Automatizado.** O teste da política em `src-tauri/src/platform/mod.rs` cobre as nove combinações de sessão e preferência, além do Hyprland sem barra própria. `tests/dom/window-controls.test.mjs` cobre a aplicação imediata, a releitura ao mudar o tema e o texto de cada motivo.
+
+**Alloy Dev real, com dispositivos simulados (22/12/2026).** WebKitGTK 2.52.6 no Wayland, com `XDG_CURRENT_DESKTOP=Hyprland`. O Hyprland não rodou no contêiner. O Sway 1.9 sem bordas reproduziu o defeito, porque também promete a decoração e não a desenha; o labwc 0.7.1 serviu para maximizar.
+
+| Cenário | Resultado |
+| --- | --- |
+| Automático e Ocultar | Sem barra; “O compositor gerencia a janela.” |
+| Sempre exibir | A barra aparece na hora e continua após reiniciar |
+| Trocar o tema com a barra visível | A barra acompanha |
+| Arrastar pela barra; Fechar; Maximizar e restaurar | Funcionam |
+| Alternar Ocultar e Sempre exibir com a janela maximizada | A barra some e volta; o Hyprland trata toda janela Wayland como maximizada |
+| Janela de 360 × 460 px | Barra inteira, com os dois botões |
+| Compositor que desenha a própria barra (labwc) | Uma barra só |
+| Sessão não reconhecida, Sempre exibir e Ocultar | Sem barra própria; a tela informa o motivo |
+
+Com a barra visível, arrastar a borda da janela não a redimensionou no Sway. No Hyprland o redimensionamento é do compositor.
+
+### Conferência no Hyprland
+
+Este roteiro ainda não foi executado.
+
+| Passo | Resultado esperado |
+| --- | --- |
+| Escolher Sempre exibir em Configurações, Aparência | A barra aparece na hora, sem duplicar outra |
+| Usar Maximizar duas vezes, em janela lado a lado e flutuante | A janela maximiza e volta. O ícone pode mostrar sempre “restaurar” |
+| Trocar entre tema claro e escuro | A barra acompanha |
+| Fechar pelo X e abrir de novo | A política de fechamento é respeitada e a barra continua |
+| Escolher Ocultar e depois Automático | A barra some nos dois |

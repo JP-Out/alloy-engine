@@ -77,7 +77,7 @@ Prototipar com os componentes e tokens do Foundations, nos dois temas, e entrega
 
 **3a. Só software (sem dispositivo físico):**
 
-**Situação em 21/12/2026:** concluídas a REF-020 (PR #48) e a REF-044 (PR #67). Pendentes: REF-023, REF-025 e REF-045.
+**Situação em 21/12/2026:** concluídas a REF-020 (PR #48) e a REF-044 (PR #67). Pendentes: REF-025 e REF-045. A REF-023 está em revisão (22/12/2026).
 
 | Ordem | REF     | O que investigar                                                       | Destrava                |
 | ----- | ------- | ---------------------------------------------------------------------- | ----------------------- |
@@ -599,7 +599,9 @@ Ajustes de regras, estados, navegação e interação. Inclui, futuramente, regr
 ### REF-023 — Investigar e implementar a opção "Sempre exibir" do controle de janela
 
 - **Data:** 13/12/2026
-- **Status:** Pendente — investigação funcional
+- **Status:** Em revisão (22/12/2026). Implementada e validada no contêiner; falta o ensaio no Hyprland do usuário. Ver a [validação](../TESTING.md#ref-023--sempre-exibir).
+- **Causa comprovada:** A preferência era gravada e chegava à plataforma. O Hyprland responde aos dois protocolos de decoração do Wayland com “decoração do servidor”, mas não desenha barra de título. O GTK 3 acredita nessa resposta e deixa de desenhar a dele. Pedir a decoração nativa, portanto, não mostrava nada.
+- **Decisão:** No Hyprland, a janela nasce com uma barra GTK própria, escondida em Automático e Ocultar e mostrada na hora em Sempre exibir. Barra compacta, nas cores do tema do Alloy, com Maximizar e Fechar; o Hyprland não anuncia Minimizar. Em sessões não reconhecidas não há barra própria, para não duplicar a do ambiente. Quando a opção não tem efeito, a tela informa o motivo.
 - **Área:** Configurações / Aparência / Controle de janela
 - **Categoria:** Lógica e comportamento funcional
 - **Comportamento atual:** Em Aparência, a opção Controle de janela oferece Automático, Sempre exibir e Ocultar, e informa que a decoração padrão da janela foi mantida para preservar o acesso a ela (provavelmente os botões de fechar, minimizar e maximizar do sistema). Ao selecionar Sempre exibir, nenhuma decoração aparece na janela. O usuário avalia que a opção não está implementada.
