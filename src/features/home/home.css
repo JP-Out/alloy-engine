@@ -141,7 +141,7 @@
   line-height: 16px;
 }
 
-.device-battery {
+.device-status-accent {
   color: var(--alloy-battery);
 }
 

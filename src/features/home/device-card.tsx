@@ -43,7 +43,11 @@ function DeviceStatus({ device }: { device: DeviceSnapshot }) {
   return (
     <span className="device-status">
       <span className="inline-flex items-center gap-1">
-        <ConnectionIcon size={16} aria-hidden />
+        <ConnectionIcon
+          size={16}
+          className={isConnected ? "device-status-accent" : undefined}
+          aria-hidden
+        />
         <span>{t(status)}</span>
         {isConnected && <span>{wired ? "USB" : t("Sem fio")}</span>}
       </span>
@@ -59,7 +63,7 @@ function DeviceStatus({ device }: { device: DeviceSnapshot }) {
           <BatteryIcon
             size={18}
             className={
-              typeof battery === "number" ? "device-battery" : undefined
+              typeof battery === "number" ? "device-status-accent" : undefined
             }
             aria-hidden
           />
