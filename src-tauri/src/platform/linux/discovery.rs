@@ -195,6 +195,22 @@ impl Worker {
         self.astro.as_ref()?.submit(edit)
     }
 
+    pub(crate) fn save_settings(
+        &self,
+        context: alloy_core::astro::transport::Context,
+        accepted: Vec<alloy_core::astro::equalizer::save_preflight::PendingNative>,
+    ) {
+        if let Some(reader) = self.astro.as_ref() {
+            reader.save_settings(context, accepted);
+        }
+    }
+
+    pub fn postpone_settings_save(&self) {
+        if let Some(reader) = self.astro.as_ref() {
+            reader.postpone_settings_save();
+        }
+    }
+
     pub(crate) fn eq_memory(
         &self,
         context: alloy_core::astro::transport::Context,

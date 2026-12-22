@@ -78,6 +78,20 @@ impl KnownNativeBanks {
         }
     }
 
+    /// The same banks after a power cycle: only the saved values remain.
+    pub fn revert(&mut self) {
+        for pair in self
+            .sliders
+            .iter_mut()
+            .chain([&mut self.sidetone, &mut self.alerts])
+        {
+            pair.active = pair.saved;
+        }
+        self.noise_gate.active = self.noise_gate.saved;
+        self.mic_eq[0] = self.mic_eq[1];
+        self.default_balance[0] = self.default_balance[1];
+    }
+
     /// Known settings whose active value the global save would also persist.
     pub fn pending(&self) -> Vec<PendingNative> {
         self.pairs()
@@ -347,7 +361,8 @@ mod tests {
         let mut before = clean();
         before.native.as_mut().unwrap().sidetone.active = 35;
         let accepted = before.native.as_ref().unwrap().pending();
-        let check = |observed: &SaveObservation| check_settings_save([observed, observed], &accepted);
+        let check =
+            |observed: &SaveObservation| check_settings_save([observed, observed], &accepted);
         assert_eq!(check(&before), Ok(()));
         assert_eq!(check(&clean()), Err(OtherPending));
         assert_eq!(
@@ -548,11 +563,17 @@ pub fn check_settings_save(
     if !pending_slots(&first.eq).is_empty() {
         return Err(OtherPending);
     }
-    if first.eq.slots.iter().any(|banks| !banks.opaque_names_match()) {
+    if first
+        .eq
+        .slots
+        .iter()
+        .any(|banks| !banks.opaque_names_match())
+    {
         return Err(ProtectedName);
     }
     let pending = native.pending();
-    let same = pending.len() == accepted.len() && pending.iter().all(|item| accepted.contains(item));
+    let same =
+        pending.len() == accepted.len() && pending.iter().all(|item| accepted.contains(item));
     if pending.is_empty() || !same {
         return Err(OtherPending);
     }

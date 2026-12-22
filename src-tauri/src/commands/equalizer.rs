@@ -170,15 +170,11 @@ mod tests {
 use crate::inventory::Inventory;
 use alloy_core::{
     Availability, ConnectionState, DeviceId, DeviceModel, InventorySource,
-    astro::equalizer::memory::{EqMemoryIntent, EqMemorySnapshot, EqSimulation},
+    astro::equalizer::memory::{EqMemoryIntent, EqMemorySnapshot},
 };
-use std::sync::Mutex;
 
 #[cfg(target_os = "linux")]
 use crate::platform::linux::discovery::MemoryRequest;
-
-#[derive(Default)]
-pub struct SimulatedMemory(Mutex<EqSimulation>);
 
 /// Starting an operation needs the visible window; the identity check does not.
 fn memory_device(
@@ -223,11 +219,9 @@ pub async fn read_eq_memory(
     };
     if window.state::<Inventory>().source() == InventorySource::Simulation {
         return window
-            .state::<SimulatedMemory>()
-            .0
-            .lock()
-            .unwrap()
-            .snapshot();
+            .state::<Inventory>()
+            .simulated_memory()
+            .unwrap_or_else(|| unavailable(Availability::Disconnected));
     }
     #[cfg(target_os = "linux")]
     {
@@ -413,11 +407,9 @@ pub async fn simulate_eq_memory(
     }
     let intent: EqMemoryIntent = decode_request(intent)?;
     window
-        .state::<SimulatedMemory>()
-        .0
-        .lock()
-        .unwrap()
-        .operate(expected_revision, intent)
+        .state::<Inventory>()
+        .simulate_memory(expected_revision, intent)
+        .ok_or(ErrorCode::PlatformUnavailable)?
         .map_err(|error| match error {
             alloy_core::operations::OperationError::Stale => ErrorCode::StaleRevision.into(),
             _ => ErrorCode::InvalidValue.into(),

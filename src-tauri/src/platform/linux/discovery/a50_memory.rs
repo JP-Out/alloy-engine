@@ -21,11 +21,14 @@ use alloy_core::{
                 read_memory, verify_rollback, verify_volatile,
             },
             save_preflight::{
-                KnownNativeBanks, SaveBlock, SaveObservation, SavePending, VALIDATED_BASE_FIRMWARE,
-                VALIDATED_HEADSET_FIRMWARE, check_save, save_confirmed, saved_slot,
+                KnownNativeBanks, PendingNative, SaveBlock, SaveObservation, SavePending,
+                SettingsRefusal, VALIDATED_BASE_FIRMWARE, VALIDATED_HEADSET_FIRMWARE, check_save,
+                check_settings_save, pending_slots, save_confirmed, saved_slot,
+                settings_save_confirmed,
             },
         },
         protocol::{Reply, Request},
+        settings_save::SettingsAttempt,
         transport::{Context, Gates, NativeState, read_known_native, read_native_backup},
     },
     operations::OperationError,
@@ -38,6 +41,52 @@ pub(crate) enum MemoryRequest {
         revision: u32,
         intent: EqPhysicalIntent,
     },
+    /// REF-058: persists the headset settings alone, only while they are all that
+    /// is pending. Never comes from the Equalizer.
+    SaveSettings {
+        accepted: Vec<PendingNative>,
+    },
+}
+
+impl MemoryRequest {
+    /// Asks for a write, so it needs the armed block of the connection.
+    pub(super) fn changes(&self) -> bool {
+        matches!(self, Self::Change { .. } | Self::SaveSettings { .. })
+    }
+
+    /// Asks for SAVE_VALUES.
+    pub(super) fn saves(&self) -> bool {
+        matches!(
+            self,
+            Self::Change {
+                intent: EqPhysicalIntent::Save { .. },
+                ..
+            } | Self::SaveSettings { .. }
+        )
+    }
+}
+
+/// What one SAVE_VALUES is meant to persist.
+#[derive(Clone, Copy)]
+enum SaveTarget<'a> {
+    Slot(u8, &'a SavePending),
+    Settings(&'a [PendingNative]),
+}
+
+impl SaveTarget<'_> {
+    fn slot(self) -> Option<u8> {
+        match self {
+            Self::Slot(slot, _) => Some(slot),
+            Self::Settings(_) => None,
+        }
+    }
+
+    fn confirmed(self, before: &SaveObservation, after: &SaveObservation) -> bool {
+        match self {
+            Self::Slot(slot, _) => save_confirmed(before, after, slot),
+            Self::Settings(_) => settings_save_confirmed(before, after),
+        }
+    }
 }
 
 pub(super) fn writable(gates: Gates) -> bool {
@@ -101,6 +150,10 @@ pub(super) struct MemorySession {
     preview: Option<Preview>,
     /// Finished previews whose record could not be removed yet.
     finished: Vec<Preview>,
+    /// How the last save of the settings alone ended.
+    attempt: Option<SettingsAttempt>,
+    /// The settings in the last reading made around a save, not taken yet.
+    native: Option<KnownNativeBanks>,
 }
 
 /// What the headset button may do while the bands are written. The slot of each
@@ -293,6 +346,15 @@ impl MemorySession {
                 }
                 self.finish_preview(data_dir);
                 Ok(())
+            }
+            request @ MemoryRequest::SaveSettings { .. } => {
+                // Known before any reading; one found on disk is judged after it.
+                if self.preview_slot().is_some() {
+                    self.attempt = Some(SettingsAttempt::Refused);
+                    return Err(OperationError::NotAuthorized);
+                }
+                self.attempt = None;
+                self.operate(request, link)
             }
             MemoryRequest::Change { revision, intent } => {
                 // Only the preview itself writes while it plays, and a save would
@@ -531,6 +593,12 @@ impl MemorySession {
         {
             return Ok(());
         }
+        if matches!(action, MemoryRequest::SaveSettings { .. }) {
+            if self.outcome_unrecorded() {
+                return Err(OperationError::NotAuthorized);
+            }
+            self.record_failure = None;
+        }
         if matches!(action, MemoryRequest::Change { .. }) {
             if self.outcome_unrecorded() {
                 return Err(OperationError::NotAuthorized);
@@ -592,10 +660,36 @@ impl MemorySession {
                 let intent = |firmware| SaveIntent {
                     context,
                     revision,
-                    slot,
+                    slot: Some(slot),
                     firmware,
                 };
-                self.save(revision, (slot, &accepted), &query, intent, data_dir)
+                self.save(
+                    revision,
+                    SaveTarget::Slot(slot, &accepted),
+                    &query,
+                    intent,
+                    data_dir,
+                )
+            }
+            MemoryRequest::SaveSettings { accepted } => {
+                if !savable(gates) {
+                    return Err(OperationError::NotAuthorized);
+                }
+                let data_dir = data_dir.ok_or(OperationError::NotAuthorized)?;
+                let revision = self.revision;
+                let intent = |firmware| SaveIntent {
+                    context,
+                    revision,
+                    slot: None,
+                    firmware,
+                };
+                self.save(
+                    revision,
+                    SaveTarget::Settings(&accepted),
+                    &query,
+                    intent,
+                    data_dir,
+                )
             }
             MemoryRequest::Change { revision, intent } => {
                 // The last refusal described the memory before this change.
@@ -752,7 +846,7 @@ impl MemorySession {
         }
     }
 
-    /// One SAVE_VALUES for one slot, in use or not. It is global: anything else
+    /// One SAVE_VALUES for one slot, in use or not, or for the settings alone. It is global: anything else
     /// known to be pending needs the user's acceptance of that exact list. Every
     /// refusal happens before the transmission. After it, any doubt leaves the
     /// session interrupted without a retry, except when two identical readings
@@ -760,48 +854,79 @@ impl MemorySession {
     fn save<'a>(
         &mut self,
         revision: u32,
-        (slot, accepted): (u8, &SavePending),
+        target: SaveTarget<'_>,
         query: &impl Fn(Request) -> Result<Reply, OperationError>,
         intent: impl FnOnce([(u32, u8); 2]) -> SaveIntent<'a>,
         data_dir: &RecordDir,
     ) -> Result<(), OperationError> {
-        let expected = self.observed.clone().ok_or(OperationError::Stale)?;
-        if revision != self.revision
-            || self.revision == u32::MAX
-            || self
-                .backup
-                .as_ref()
-                .is_some_and(|backup| backup.interrupted.is_some())
-        {
+        // The settings do not depend on an earlier reading of the slots.
+        let expected = match target {
+            SaveTarget::Slot(..) => Some(self.observed.clone().ok_or(OperationError::Stale)?),
+            SaveTarget::Settings(_) => None,
+        };
+        if revision != self.revision || self.revision == u32::MAX || self.interrupted() {
             return Err(OperationError::Stale);
         }
-        self.save_block = None;
-        self.save_pending = None;
+        if expected.is_some() {
+            self.save_block = None;
+            self.save_pending = None;
+        }
         // Contemporaneous identity of the validated firmware pair on this instance.
-        let firmware = read_firmware(query)?;
+        let firmware = read_firmware(query).inspect_err(|error| {
+            if *error == OperationError::NotAuthorized {
+                self.attempt = Some(SettingsAttempt::Unreachable);
+            }
+        })?;
         self.firmware = Some(firmware);
         self.firmware_unvalidated = !validated(firmware);
         if !validated(firmware) {
+            self.attempt = Some(SettingsAttempt::FirmwareUnvalidated);
             return Err(OperationError::NotAuthorized);
         }
         let first = observe_save(query)?;
         let second = observe_save(query)?;
-        if first.eq != expected {
+        if expected.is_some_and(|expected| first.eq != expected) {
             return Err(OperationError::Stale);
+        }
+        self.native.clone_from(&second.native);
+        if let SaveTarget::Settings(accepted) = target {
+            let check = check_settings_save([&first, &second], accepted);
+            // An unstable reading is no reference for the Equalizer either.
+            if check == Err(SettingsRefusal::UnstableRead) {
+                self.attempt = Some(SettingsAttempt::Failed);
+                return Err(OperationError::Stale);
+            }
+            self.publish(second.eq.clone())?;
+            // Also finds on disk a preview that an earlier execution left.
+            self.review_preview(Some(data_dir));
+            if check.is_err() || self.preview.is_some() {
+                self.attempt = Some(match check {
+                    Err(SettingsRefusal::NativeUnread | SettingsRefusal::ProtectedName) => {
+                        SettingsAttempt::Failed
+                    }
+                    _ => SettingsAttempt::Refused,
+                });
+                return Ok(());
+            }
         }
         // The slot in use is the one of the confirmed observation, including an
         // activation the user asked for in the Alloy: `first.eq` just matched it.
-        let refused = match check_save([&first, &second], slot) {
-            Ok(pending) if pending == *accepted => None,
-            Ok(pending) => Some((SaveBlock::ConfirmationRequired, Some(pending))),
-            Err(block) => Some((block, None)),
+        let refused = match target {
+            SaveTarget::Settings(_) => None,
+            SaveTarget::Slot(slot, accepted) => match check_save([&first, &second], slot) {
+                Ok(pending) if pending == *accepted => None,
+                Ok(pending) => Some((SaveBlock::ConfirmationRequired, Some(pending))),
+                Err(block) => Some((block, None)),
+            },
         };
         if let Some((block, pending)) = refused {
             self.save_block = Some(block);
             self.save_pending = pending;
             return self.publish(second.eq);
         }
-        let after = saved_slot(&second.eq, slot);
+        let after = target
+            .slot()
+            .map_or_else(|| second.eq.clone(), |slot| saved_slot(&second.eq, slot));
         let native = second.native.clone().ok_or(OperationError::Malformed)?;
         let intent = intent(firmware);
         let Ok(id) = intent.pending(data_dir, (&second.eq, &native), &after) else {
@@ -826,6 +951,8 @@ impl MemorySession {
             Ok(observed) if *observed == second => {}
             Ok(observed) => {
                 let current = observed.native.as_ref().unwrap_or(&native);
+                self.native = Some(current.clone());
+                self.attempt = Some(SettingsAttempt::Refused);
                 record(
                     self,
                     SaveOutcome::Aborted("final_reread_changed", Some((&observed.eq, current))),
@@ -842,6 +969,7 @@ impl MemorySession {
                 .backup
                 .take()
                 .map_or_else(|| second.eq.clone(), |backup| backup.original);
+            session.attempt = Some(SettingsAttempt::Unconfirmed);
             session.backup = Some(Backup {
                 original,
                 native: native_backup(&native),
@@ -877,9 +1005,16 @@ impl MemorySession {
                 .ok_or(OperationError::Stale)
         });
         match readback {
-            Ok(observed) if save_confirmed(&second, &observed, slot) => {
+            Ok(observed) if target.confirmed(&second, &observed) => {
                 let current = observed.native.as_ref().unwrap_or(&native);
                 record(self, SaveOutcome::Confirmed(&observed.eq, current));
+                self.native = Some(current.clone());
+                // Unrecorded, it also blocks the connection until it is replaced.
+                self.attempt = Some(if self.outcome_unrecorded() {
+                    SettingsAttempt::Unconfirmed
+                } else {
+                    SettingsAttempt::Saved
+                });
                 // The saved state is the new original: no volatile backup remains.
                 self.backup = None;
                 self.publish(observed.eq)
@@ -889,7 +1024,10 @@ impl MemorySession {
                     self,
                     SaveOutcome::Indeterminate("not_persisted", Some((&observed.eq, &native))),
                 );
-                self.save_block = Some(SaveBlock::NotPersisted);
+                self.attempt = Some(SettingsAttempt::Failed);
+                if target.slot().is_some() {
+                    self.save_block = Some(SaveBlock::NotPersisted);
+                }
                 self.publish(observed.eq)
             }
             Ok(observed) => {
@@ -908,6 +1046,24 @@ impl MemorySession {
                 Err(interrupted(self, cause, true))
             }
         }
+    }
+
+    /// How the last save of the settings alone ended. Without a result, it was
+    /// refused before any transmission.
+    pub(super) fn take_attempt(&mut self) -> SettingsAttempt {
+        self.attempt.take().unwrap_or(SettingsAttempt::Failed)
+    }
+
+    pub(super) fn take_native(&mut self) -> Option<KnownNativeBanks> {
+        self.native.take()
+    }
+
+    /// Slots with unsaved edits in the last reading, while it is current.
+    pub(super) fn pending_slots(&self) -> Option<Vec<u8>> {
+        self.observed
+            .as_ref()
+            .filter(|_| self.fresh)
+            .map(pending_slots)
     }
 
     /// Loss of communication, a reopened handle or an unreachable headset: the
@@ -978,6 +1134,8 @@ mod save_tests {
         lock_after_pending: bool,
         /// The n-th modifying report takes effect, but its answer never arrives.
         lose_answer_at: Option<usize>,
+        /// An edit of slot 02 made outside, before the n-th request is answered.
+        edit_at_request: Option<usize>,
         /// Runs when the n-th modifying report arrives, before its effect.
         on_write: Option<(usize, OnWrite)>,
     }
@@ -1004,6 +1162,7 @@ mod save_tests {
             change_after_pending: false,
             lock_after_pending: false,
             lose_answer_at: None,
+            edit_at_request: None,
             on_write: None,
         }
     }
@@ -1019,6 +1178,9 @@ mod save_tests {
     }
 
     fn reply(device: &mut Device, dir: &Path, request: Request) -> Result<Reply, OperationError> {
+        if device.edit_at_request == Some(device.requests.len()) {
+            gain(&mut device.memory, 1, 1);
+        }
         device.requests.push(request);
         if let Request::Equalizer(report) = request
             && report.modifies()
@@ -1583,6 +1745,167 @@ mod save_tests {
             assert_eq!(bench.device.borrow().memory, before, "escrita {at}");
             assert_eq!((bench.previews(), bench.device.borrow().saves), (0, 0));
         }
+    }
+
+    impl Bench {
+        /// The automatic save of the settings, without any reading before it.
+        fn save_settings(&mut self, sidetone: u8) -> (SettingsAttempt, Result<(), OperationError>) {
+            let accepted = vec![PendingNative {
+                setting: alloy_core::astro::equalizer::save_preflight::NativeSetting::Sidetone,
+                active: sidetone,
+                saved: 50,
+            }];
+            let result = self.run(MemoryRequest::SaveSettings { accepted }).map(drop);
+            (self.session.take_attempt(), result)
+        }
+    }
+
+    fn settings_bench(sidetone: u8) -> Bench {
+        let mut device = device();
+        device.native.sidetone.active = sidetone;
+        Bench::new(device)
+    }
+
+    #[test]
+    fn the_settings_are_saved_alone_with_every_slot_as_it_was() {
+        let mut bench = settings_bench(35);
+        let before = bench.device.borrow().memory.clone();
+        assert_eq!(bench.save_settings(35), (SettingsAttempt::Saved, Ok(())));
+        let device = bench.device.borrow();
+        assert_eq!((device.saves, device.modifying_reports), (1, 1));
+        assert_eq!(device.records_at_save, Some(1));
+        assert_eq!(device.native.sidetone.saved, 35);
+        assert_eq!(device.memory, before);
+        drop(device);
+        assert_eq!(bench.session.take_native().unwrap().sidetone.saved, 35);
+        assert_eq!(bench.session.pending_slots(), Some(Vec::new()));
+        let records = bench.read_records();
+        assert_eq!(records[0]["slot"], serde_json::Value::Null);
+        assert_eq!(records[1]["state"], "confirmed");
+        // Nothing is left to save, so the same list is refused.
+        let again = bench.save_settings(35);
+        assert_eq!(again, (SettingsAttempt::Refused, Ok(())));
+        assert_eq!(bench.device.borrow().saves, 1);
+    }
+
+    #[test]
+    fn a_slot_pending_before_or_right_at_the_save_never_goes_along() {
+        for slot in 0..3 {
+            let mut bench = settings_bench(35);
+            gain(&mut bench.device.borrow_mut().memory, slot, 1);
+            assert_eq!(bench.save_settings(35), (SettingsAttempt::Refused, Ok(())));
+            assert_eq!(bench.session.pending_slots(), Some(vec![slot as u8 + 1]));
+            assert_eq!(bench.device.borrow().modifying_reports, 0);
+            assert!(bench.read_records().is_empty());
+        }
+        // The edit appears after the durable record, right before the transmission.
+        let mut bench = settings_bench(35);
+        bench.device.borrow_mut().change_after_pending = true;
+        let (attempt, result) = bench.save_settings(35);
+        assert_eq!(attempt, SettingsAttempt::Refused);
+        assert_eq!(result, Err(OperationError::Stale));
+        let device = bench.device.borrow();
+        assert_eq!((device.saves, device.modifying_reports), (0, 0));
+        assert!(!device.memory.slots[1].active_matches_saved());
+        assert_eq!(device.native.sidetone.saved, 50);
+        drop(device);
+        assert_eq!(bench.read_records()[1]["cause"], "final_reread_changed");
+    }
+
+    /// The edit appears at each request of the attempt, one run per request.
+    /// The worker never runs an edit of the Alloy during it: this one is external.
+    #[test]
+    fn an_edit_at_any_moment_up_to_the_last_reading_of_its_slot_is_never_persisted() {
+        let (total, last_seen) = {
+            let mut bench = settings_bench(35);
+            assert_eq!(bench.save_settings(35).0, SettingsAttempt::Saved);
+            let device = bench.device.borrow();
+            let save = Request::Equalizer(EqReport::Save);
+            let total = device.requests.iter().position(|r| *r == save).unwrap();
+            let gains = |request: &Request| *request == Request::Equalizer(EqReport::Gains(2));
+            (
+                total,
+                device.requests[..total].iter().rposition(gains).unwrap(),
+            )
+        };
+        assert!(total > 100);
+        for at in 0..total {
+            let mut bench = settings_bench(35);
+            bench.device.borrow_mut().edit_at_request = Some(at);
+            let (attempt, _) = bench.save_settings(35);
+            let device = bench.device.borrow();
+            if at <= last_seen {
+                assert_eq!(device.saves, 0, "pedido {at}");
+                assert_ne!(attempt, SettingsAttempt::Saved);
+                assert!(!device.memory.slots[1].active_matches_saved());
+            } else {
+                // Made by another program after the last reading of the slot: the
+                // readings after the save find it, and it is never called saved.
+                assert_eq!(attempt, SettingsAttempt::Unconfirmed, "pedido {at}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_preview_playing_interrupted_or_found_on_disk_holds_the_settings() {
+        let mut device = device();
+        device.native.sidetone.active = 35;
+        // The preset sounds like what the slot has saved: during the preview every
+        // slot looks clean, but the edit that was there is only in the record.
+        let slot = usize::from(device.memory.active_slot - 1);
+        device.memory.slots[slot].saved.bands = preset(1).1;
+        let mut bench = Bench::new(device);
+        bench.run(MemoryRequest::Read).unwrap();
+        bench.play(1).unwrap();
+        assert_eq!(
+            bench.save_settings(35),
+            (SettingsAttempt::Refused, Err(OperationError::NotAuthorized))
+        );
+        bench.session.interrupt_preview();
+        assert_eq!(bench.save_settings(35).0, SettingsAttempt::Refused);
+        bench.restart();
+        assert_eq!(bench.save_settings(35), (SettingsAttempt::Refused, Ok(())));
+        assert_eq!(bench.session.pending_slots(), Some(Vec::new()));
+        assert_eq!(bench.session.preview_slot(), Some(slot as u8 + 1));
+        assert_eq!(bench.device.borrow().saves, 0);
+        // The slot has its bands back, so it is a pending slot like any other.
+        bench.end().unwrap();
+        assert_eq!(bench.save_settings(35).0, SettingsAttempt::Refused);
+        assert_eq!(bench.session.pending_slots().unwrap().len(), 1);
+        assert_eq!(bench.device.borrow().saves, 0);
+    }
+
+    #[test]
+    fn a_save_of_the_settings_reports_each_way_it_can_fail() {
+        let run = |change: fn(&mut Device)| {
+            let mut bench = settings_bench(35);
+            change(&mut bench.device.borrow_mut());
+            let (attempt, _) = bench.save_settings(35);
+            let saves = bench.device.borrow().saves;
+            (attempt, saves)
+        };
+        use SettingsAttempt::*;
+        assert_eq!(run(|d| d.headset = HeadsetState::Off), (Unreachable, 0));
+        assert_eq!(run(|d| d.firmware[1].1 = 44), (FirmwareUnvalidated, 0));
+        assert_eq!(run(|d| d.native.sidetone.active = 36), (Refused, 0));
+        assert_eq!(run(|d| d.native.alerts.active = 30), (Refused, 0));
+        assert_eq!(run(|d| d.native.sliders[0].active = 101), (Failed, 0));
+        assert_eq!(
+            run(|d| d.save_result = Err(OperationError::NotAuthorized)),
+            (Failed, 1)
+        );
+        assert_eq!(run(|d| d.save_ignored = true), (Failed, 1));
+        assert_eq!(
+            run(|d| d.save_result = Err(OperationError::Timeout)),
+            (Unconfirmed, 1)
+        );
+        assert_eq!(run(|d| d.side_effect = true), (Unconfirmed, 1));
+        assert_eq!(run(|d| d.lock_records_at_save = true), (Unconfirmed, 1));
+
+        let mut bench = settings_bench(35);
+        bench.gates.eq_save = false;
+        assert_eq!(bench.save_settings(35).0, Failed);
+        assert_eq!(bench.device.borrow().requests.len(), 0);
     }
 
     #[test]

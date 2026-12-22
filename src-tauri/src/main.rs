@@ -92,7 +92,6 @@ fn main() {
             app.manage(preferences);
             app.manage(platform::ClosePolicy::new(&initial));
             app.manage(commands::settings::ImportDraft::default());
-            app.manage(commands::equalizer::SimulatedMemory::default());
             // Device simulation exists only in the Development channel (D3).
             let scenario = capabilities::process()
                 .simulation
@@ -167,6 +166,8 @@ fn main() {
             commands::inventory::start_astro_meter,
             commands::inventory::stop_astro_meter,
             commands::inventory::apply_astro,
+            commands::inventory::save_astro_settings,
+            commands::inventory::postpone_astro_save,
             commands::inventory::retry_astro_hardware,
             commands::inventory::get_session_services,
             commands::get_theme_preference,

@@ -268,9 +268,12 @@ impl SettingsSaver {
         self.observe(Some(reading), now);
     }
 
-    /// Slots with unsaved edits and the slot a preview still owes.
-    pub fn observe_slots(&mut self, slots: Vec<u8>, preview: Option<u8>, now: Instant) {
-        self.slots = slots;
+    /// Slots with unsaved edits, `None` without a current reading, and the slot a
+    /// preview still owes, which is known even after a lost exchange.
+    pub fn observe_slots(&mut self, slots: Option<Vec<u8>>, preview: Option<u8>, now: Instant) {
+        if let Some(slots) = slots {
+            self.slots = slots;
+        }
         self.preview = preview;
         self.settle(now);
     }
@@ -445,10 +448,7 @@ mod tests {
         assert_eq!(state(&saver), Some(Waiting));
         saver.changed(item(NativeSetting::Alerts, 60, 40), start + 4 * SECOND);
         // A reading in between does not move the deadline.
-        saver.observe(
-            Some(reading([20, 0], [2, 2], [60, 40])),
-            start + 6 * SECOND,
-        );
+        saver.observe(Some(reading([20, 0], [2, 2], [60, 40])), start + 6 * SECOND);
         assert!(!saver.due(start + 8 * SECOND));
         assert!(saver.due(start + 9 * SECOND));
         assert_eq!(saver.pending().len(), 2);
@@ -488,7 +488,7 @@ mod tests {
         let start = Instant::now();
         let mut saver = saver(start);
         saver.changed(sidetone(35), start);
-        saver.observe_slots(vec![1, 3], None, start + SECOND);
+        saver.observe_slots(Some(vec![1, 3]), None, start + SECOND);
         assert_eq!(state(&saver), Some(SlotsPending));
         assert_eq!(saver.view().unwrap().slots, [1, 3]);
         // Not even another change starts a count, nor a request saves.
@@ -496,12 +496,12 @@ mod tests {
         assert!(!saver.due(start + 60 * SECOND));
         assert!(!saver.accepts(&[sidetone(36)]));
 
-        saver.observe_slots(Vec::new(), Some(2), start + 20 * SECOND);
+        saver.observe_slots(Some(Vec::new()), Some(2), start + 20 * SECOND);
         assert_eq!(state(&saver), Some(PreviewPending));
         assert!(!saver.due(start + 60 * SECOND) && !saver.accepts(&[sidetone(36)]));
 
         // A full wait starts when the slot is solved.
-        saver.observe_slots(Vec::new(), None, start + 30 * SECOND);
+        saver.observe_slots(Some(Vec::new()), None, start + 30 * SECOND);
         assert_eq!(state(&saver), Some(Waiting));
         assert!(!saver.due(start + 34 * SECOND) && saver.due(start + 35 * SECOND));
     }
@@ -514,9 +514,9 @@ mod tests {
         found.observe(read([35, 0]), start);
         assert_eq!((state(&found), found.next()), (Some(Found), None));
         // Solving a slot does not start the count either.
-        found.observe_slots(vec![1], None, start);
+        found.observe_slots(Some(vec![1]), None, start);
         assert_eq!(state(&found), Some(SlotsPending));
-        found.observe_slots(Vec::new(), None, start);
+        found.observe_slots(Some(Vec::new()), None, start);
         assert_eq!((state(&found), found.next()), (Some(Found), None));
         assert!(found.accepts(&[sidetone(35)]));
         assert!(!found.accepts(&[sidetone(34)]) && !found.accepts(&[]));
@@ -630,10 +630,13 @@ mod tests {
         let start = Instant::now();
         let mut saver = saver(start);
         saver.changed(sidetone(35), start);
-        saver.observe_slots(vec![1], None, start);
+        saver.observe_slots(Some(vec![1]), None, start);
         saver.observe(read([35, 35]), start + SECOND);
-        saver.observe_slots(Vec::new(), None, start + SECOND);
-        assert_eq!((state(&saver), saver.due(start + 60 * SECOND)), (Some(Saved), false));
+        saver.observe_slots(Some(Vec::new()), None, start + SECOND);
+        assert_eq!(
+            (state(&saver), saver.due(start + 60 * SECOND)),
+            (Some(Saved), false)
+        );
         assert_eq!(saver.view().unwrap().settings, [sidetone(35)]);
     }
 

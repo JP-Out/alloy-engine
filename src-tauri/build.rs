@@ -111,6 +111,8 @@ fn main() {
         "list_eq_slot_names",
         "rename_eq_slot",
         "retry_astro_hardware",
+        "save_astro_settings",
+        "postpone_astro_save",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(manifest))
         .expect("falha ao preparar o manifesto Tauri");

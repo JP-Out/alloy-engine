@@ -173,6 +173,24 @@ pub fn retry_astro_hardware(inventory: State<'_, Inventory>) {
     inventory.retry_physical();
 }
 
+/// Saves the listed headset settings on an explicit request (REF-058).
+#[tauri::command]
+pub fn save_astro_settings(
+    inventory: State<'_, Inventory>,
+    id: DeviceId,
+    generation: u32,
+    hid_generation: u32,
+    accepted: Vec<alloy_core::astro::equalizer::save_preflight::PendingNative>,
+) {
+    inventory.save_astro_settings(id, generation, hid_generation, accepted);
+}
+
+/// A headset setting is being adjusted. Sends nothing to the device.
+#[tauri::command]
+pub fn postpone_astro_save(inventory: State<'_, Inventory>) {
+    inventory.postpone_astro_save();
+}
+
 #[tauri::command]
 pub async fn apply_astro(
     app: AppHandle,
