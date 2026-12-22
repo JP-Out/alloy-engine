@@ -1679,7 +1679,7 @@ O usuário aprovou o tamanho pelas capturas em 22/12/2026. Este roteiro ainda n�
 
 ## REF-045 · Foto do periférico que não carrega
 
-**Automatizado.** `tests/dom/device-image.test.mjs` cobre `load` com dados incompletos, erro, falta de resposta, limite de tentativas, reaproveitamento do endereço que funcionou, saída da tela durante a decodificação e independência entre os periféricos. O happy-dom não busca imagens: a carga e a decodificação são simuladas. O teste `device_image_records_name_the_model_and_refuse_an_unknown_one` cobre os registros.
+**Automatizado.** `tests/dom/device-image.test.mjs` cobre `load` com dados incompletos, quadro em branco aceito por `decode()`, pintura só depois do `load`, erro, falta de resposta, todos os modelos com foto nas duas telas, periférico desconhecido ou sem foto, limite de tentativas, reaproveitamento do endereço que funcionou, saída da tela durante a decodificação e independência entre os periféricos. O happy-dom não busca imagens: a carga, a decodificação e os pixels são simulados. O teste `device_image_records_name_the_model_and_refuse_an_unknown_one` cobre os registros.
 
 **WebKitGTK 2.52.6, em 22/12/2026.** Build web real com IPC simulado e falha injetada só na foto do teclado; Home em grade e em lista e Configurações. Capturas fora do Git.
 
@@ -1689,7 +1689,15 @@ O usuário aprovou o tamanho pelas capturas em 22/12/2026. Este roteiro ainda n�
 | Correção, primeira carga incompleta, com erro ou sem resposta | Imagem recuperada na segunda carga (após 5 s, sem resposta) e presente nas três telas |
 | Correção, toda carga incompleta, nos dois temas e a 360 px | "Imagem indisponível" nas três telas, sem mudar o tamanho dos cartões |
 | Correção, imagem íntegra, nos dois temas | Uma carga, nenhum registro |
-| Aplicativo Dev compilado, demonstração, 24 aberturas com perfil novo | Imagem presente em todas, nenhum registro |
 | Aplicativo Dev compilado com a foto cortada ao meio | "Image unavailable" na Home; `decode_failed` e `unavailable` no banco |
+| Correção, nenhuma foto carrega, mais um aparelho sem suporte | Substituto com o ícone de cada tipo, na grade, na lista e nas Configurações do teclado e do headset |
 
-Falta observar o uso normal no WebKitGTK 2.54 do usuário. Se a imagem sumir, abrir **Configurações → Registros do aplicativo** e procurar `image_vata_pro`.
+**Falha original, sem nada injetado (22/12/2026).** Aplicativo Dev compilado, demonstração, perfil novo a cada abertura, três aberturas simultâneas, `WEBKIT_DISABLE_DMABUF_RENDERER=1`.
+
+| Versão | Resultado |
+| --- | --- |
+| Antes da correção de origem (primeira versão do PR #83) | Teclado vazio em 4 de 42 aberturas, sem registro |
+| Só com a detecção de quadro em branco (build de ensaio) | 3 quadros em branco em 60 aberturas (dois do headset, um do teclado), todos recuperados, com `frame_incomplete` e `recovered` no banco |
+| Correção completa | 102 aberturas com o teclado presente e nenhum registro |
+
+Falta observar o uso normal no WebKitGTK 2.54 do usuário. Se a imagem sumir, abrir **Configurações → Registros do aplicativo** e procurar `image_vata_pro` ou `image_astro_a50`.

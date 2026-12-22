@@ -616,6 +616,8 @@ pub enum DeviceImageOutcome {
     LoadFailed,
     /// It arrived, with the right size, but its data does not decode.
     DecodeFailed,
+    /// It decodes, but the frame kept by the web view has no photo in it.
+    FrameIncomplete,
     /// Neither loaded nor failed within the limit.
     TimedOut,
     /// A later attempt worked.

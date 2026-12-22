@@ -175,4 +175,4 @@ PR #78. [Decisões](docs/NOTAS-USO.md#ref-052--equalizador-sem-sobreposição-na
 
 ## REF-045 · Imagem do teclado que some · 22/12/2026
 
-PR #83 em revisão. [Causa provável, limites e correção](docs/NOTAS-USO.md#ref-045--investigar-a-imagem-do-teclado-ausente-em-uma-sessão-do-aplicativo). [Validação](TESTING.md#ref-045--foto-do-periférico-que-não-carrega) com falha injetada; a falha original não se repetiu.
+PR #83 em revisão. [Causa e correção](docs/NOTAS-USO.md#ref-045--investigar-a-imagem-do-teclado-ausente-em-uma-sessão-do-aplicativo). [Validação](TESTING.md#ref-045--foto-do-periférico-que-não-carrega) com a falha original reproduzida, antes e depois.

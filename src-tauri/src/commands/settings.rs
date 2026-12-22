@@ -501,6 +501,7 @@ fn device_image_entry(
     let (level, code) = match outcome {
         DeviceImageOutcome::LoadFailed => ("warning", "load_failed"),
         DeviceImageOutcome::DecodeFailed => ("warning", "decode_failed"),
+        DeviceImageOutcome::FrameIncomplete => ("warning", "frame_incomplete"),
         DeviceImageOutcome::TimedOut => ("warning", "timed_out"),
         DeviceImageOutcome::Recovered => ("info", "recovered"),
         DeviceImageOutcome::Unavailable => ("warning", "unavailable"),
