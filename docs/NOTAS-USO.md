@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Evitar textos explicativos sobre o funcionamento interno da interface (tooltips e notas do tipo "como isso funciona"): manter apenas mensagens curtas que informem um fato ou um estado úteis ao usuário. Manter tudo padronizado: usar somente as cores, os tamanhos e os espaçamentos já definidos no Design System (quadro Foundations do Figma: https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65), sem inventar valores novos; se faltar um valor, defini-lo primeiro no Figma a partir dos tokens existentes. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 17 referências pendentes — nenhuma de interface, 7 de lógica e 10 de prototipação.
+**Resumo:** 16 referências pendentes — nenhuma de interface, 6 de lógica e 10 de prototipação.
 
 ## Ordem de execução
 
@@ -77,7 +77,7 @@ Prototipar com os componentes e tokens do Foundations, nos dois temas, e entrega
 
 **3a. Só software (sem dispositivo físico):**
 
-**Situação em 22/12/2026:** concluídas a REF-020 (PR #48), a REF-044 (PR #67), a REF-023 (PR #81) e a REF-025 (PR #79). Em revisão: REF-045 (PR #83).
+**Situação em 22/12/2026:** concluídas a REF-020 (PR #48), a REF-044 (PR #67), a REF-023 (PR #81), a REF-025 (PR #79) e a REF-045 (PR #83). Nenhuma pendente.
 
 | Ordem | REF     | O que investigar                                                       | Destrava                |
 | ----- | ------- | ---------------------------------------------------------------------- | ----------------------- |
@@ -802,11 +802,12 @@ Ajustes de regras, estados, navegação e interação. Inclui, futuramente, regr
 ### REF-045 — Investigar a imagem do teclado ausente em uma sessão do aplicativo
 
 - **Data:** 16/12/2026
-- **Status:** Em revisão (22/12/2026). Causa identificada e corrigida; a falha original foi reproduzida sem nada injetado, primeiro pela revisão do PR #83.
+- **Status:** Concluída (22/12/2026, merge do PR #83). Causa identificada e corrigida. A falha original foi reproduzida no contêiner, sem nada injetado, primeiro pela revisão do PR. No computador do usuário ela não se repetiu, nem antes nem depois da correção. Ver a [validação](../TESTING.md#ref-045--foto-do-periférico-que-não-carrega).
   - **Causa:** se o WebKit pinta uma foto que ainda está chegando, pode guardar o quadro incompleto como definitivo. `load` dispara, o tamanho está certo e `decode()` resolve, mas o quadro não tem nenhum pixel visível. Ele fica na memória da sessão e se repete em toda tela com o mesmo endereço, por isso faltava na Home e nas Configurações. Atinge o teclado e o headset. Depende do instante da pintura, daí ser intermitente. Não depende de `decoding="async"` nem do renderizador DMABUF: ocorre com e sem os dois.
   - **Comprovação (WebKitGTK 2.52.6):** página de teste com as mesmas fotos, sem falha injetada: 344 quadros incompletos em 1.600 cargas pintadas durante a chegada (com e sem `decoding="async"`) e nenhum em 2.400 pintadas só depois do `load`. Com a entrega do arquivo mais lenta, 200 em 200 contra 0 em 200.
   - **Correção:** a foto só é pintada depois do `load` (`src/components/device-image.tsx`). Como proteção, o componente confere `decode()` e os pixels num canvas, espera até 5 s pela carga e tenta mais duas vezes com outro endereço; a tela seguinte já usa o que funcionou.
   - **Aplicativo real:** antes, 4 falhas do teclado em 42 aberturas; com a correção, nenhuma em 102. Só com a detecção, sem adiar a pintura, houve 3 falhas em 60 aberturas, e as três se recuperaram com registro.
+  - **Computador do usuário (WebKitGTK 2.54.4):** nenhuma falha em 100 aberturas da `main` nem em 100 com a correção. Isso mostra que não houve regressão, mas não prova a correção; a prova é a do WebKitGTK 2.52.6.
   - **Todos os periféricos (pedido do usuário de 22/12/2026):** a recarga e o substituto "Imagem indisponível", com o ícone do tipo de aparelho, valem para qualquer modelo na Home e nas Configurações. Um periférico desconhecido ou sem foto mostra o substituto direto. `src/lib/device-visuals.ts` exige uma entrada por modelo do contrato.
   - **Registros:** cada desfecho entra uma vez por sessão em **Registros do aplicativo** (`image_vata_pro` ou `image_astro_a50`; `load_failed`, `decode_failed`, `frame_incomplete`, `timed_out`, `recovered`, `unavailable`).
 - **Área:** Home / Configurações do dispositivo / Imagens dos periféricos

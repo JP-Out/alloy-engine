@@ -1767,4 +1767,16 @@ Hyprland 0.57.2 do computador do usuário, com o commit `9f4254c`, dispositivos 
 | Só com a detecção de quadro em branco (build de ensaio) | 3 quadros em branco em 60 aberturas (dois do headset, um do teclado), todos recuperados, com `frame_incomplete` e `recovered` no banco |
 | Correção completa | 102 aberturas com o teclado presente e nenhum registro |
 
-Falta observar o uso normal no WebKitGTK 2.54 do usuário. Se a imagem sumir, abrir **Configurações → Registros do aplicativo** e procurar `image_vata_pro` ou `image_astro_a50`.
+### Conferência no computador do usuário em 22/12/2026
+
+WebKitGTK 2.54.4, dispositivos simulados e perfil novo em cada abertura. Medida só na Home em grade, cerca de 1 s depois de a janela aparecer.
+
+| Versão | Aberturas normais | Com `WEBKIT_DISABLE_DMABUF_RENDERER=1` |
+| --- | --- | --- |
+| `main` (`ca55bd4`) | 0 falhas em 50 | 0 falhas em 50 |
+| PR #83 (`56c0545`) | 0 falhas em 50 | 0 falhas em 50 |
+
+- **Aprovado.** Com a correção, teclado e headset apareceram em todas as aberturas, sem nenhum registro. Num build de ensaio, "Imagem indisponível" apareceu certo em grade e em lista, nos dois temas, para aparelho desconhecido, headset sem foto e teclado com endereço inexistente.
+- **Limites.** A falha não se repetiu nesse computador nem antes nem depois da correção: o resultado indica ausência de regressão, e a prova da correção é a do WebKitGTK 2.52.6, acima. As Configurações do dispositivo não foram conferidas lá. O commit `c07e6ff`, que traz a `main`, não foi aberto lá.
+
+Se a imagem sumir, abrir **Configurações → Registros do aplicativo** e procurar `image_vata_pro` ou `image_astro_a50`.

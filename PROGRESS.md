@@ -187,4 +187,4 @@ PR #81. [Causa e decisão](docs/NOTAS-USO.md#ref-023--investigar-e-implementar-a
 
 ## REF-045 · Imagem do teclado que some · 22/12/2026
 
-PR #83 em revisão. [Causa e correção](docs/NOTAS-USO.md#ref-045--investigar-a-imagem-do-teclado-ausente-em-uma-sessão-do-aplicativo). [Validação](TESTING.md#ref-045--foto-do-periférico-que-não-carrega) com a falha original reproduzida, antes e depois.
+PR #83. [Causa e correção](docs/NOTAS-USO.md#ref-045--investigar-a-imagem-do-teclado-ausente-em-uma-sessão-do-aplicativo). [Validação](TESTING.md#ref-045--foto-do-periférico-que-não-carrega) com a falha original reproduzida no contêiner, antes e depois. No computador do usuário, a falha não se repetiu nem houve regressão.
