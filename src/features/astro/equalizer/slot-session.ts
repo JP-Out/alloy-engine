@@ -82,9 +82,10 @@ export const slotNumber = (slot: number) => String(slot).padStart(2, "0");
 /**
  * Memória do headset aberta no equalizador (REF-013/017), por conexão. O slot
  * aberto no editor é o slot em uso (REF-056): abrir outro ativa-o no headset, e
- * uma troca pelo botão do headset leva o editor junto. Editar um slot escreve no banco ativo do headset, uma escrita por vez e sempre com o
- * valor mais recente; gravar é uma ação à parte. O que a tela mostra vem da
- * releitura: uma escrita não confirmada devolve o editor aos valores lidos.
+ * uma troca pelo botão do headset leva o editor junto. Editar um slot escreve
+ * no banco ativo do headset, uma escrita por vez e sempre com o valor mais
+ * recente; gravar é uma ação à parte. O que a tela mostra vem da releitura: uma
+ * escrita não confirmada devolve o editor aos valores lidos.
  */
 export class SlotSession {
   private state: SlotState = {
@@ -473,17 +474,13 @@ export class SlotSession {
   }
 
   private async change(slot: number) {
+    // Depois de uma leitura instável, a troca só sai com uma releitura
+    // confirmada, que pode mostrar o slot já em uso ou só permitir ver.
+    if (this.stale) {
+      if (!(await this.reread())) return this.reportChange(slot);
+      if (this.state.inUse === slot || !this.writable) return;
+    }
     try {
-      if (this.stale) {
-        await this.refresh();
-        // A releitura pode mostrar o slot já em uso, ou só permitir ver.
-        const { snapshot, inUse } = this.state;
-        if (
-          snapshot?.availability === "available" &&
-          (inUse === slot || !this.writable)
-        )
-          return;
-      }
       const next = await this.send({ kind: "activate", slot });
       this.accept(next);
       if (next.availability === "available") return;
@@ -491,11 +488,22 @@ export class SlotSession {
       // Tratado abaixo como troca não confirmada.
     }
     // Só leitura, sem repetir a troca: mostra em que slot o headset ficou.
+    await this.reread();
+    this.reportChange(slot);
+  }
+
+  /** Relê a memória e diz se a leitura foi confirmada. */
+  private async reread() {
     try {
       await this.refresh();
     } catch {
       this.publish({ snapshot: null });
     }
+    return this.state.snapshot?.availability === "available";
+  }
+
+  /** Avisa que a troca não aconteceu, conforme a última leitura. */
+  private reportChange(slot: number) {
     const confirmed = this.state.snapshot?.availability === "available";
     const inUse = confirmed ? this.state.inUse : null;
     this.publish({

@@ -306,6 +306,28 @@ test("um clique logo após uma leitura instável relê e ativa o slot", async ()
   assert.equal(selected(), 3);
 });
 
+for (const failure of [
+  "stale",
+  "permission_denied",
+  "communication_failure",
+  "erro",
+])
+  test(`sem uma releitura confirmada (${failure}), o clique não envia nada`, async () => {
+    let availability = null;
+    const { session, calls } = await connect(undefined, ({ view }) => {
+      if (availability === "erro") throw new Error("falha");
+      return availability && view({ availability, memory: null });
+    });
+    availability = "stale";
+    await session.read();
+    availability = failure;
+    await session.open(3);
+    assert.equal(calls.length, 0);
+    assert.deepEqual(session.snapshot().notActivated, { slot: 3, inUse: null });
+    assert.equal(session.snapshot().busy, null);
+    assert.equal(session.snapshot().activating, null);
+  });
+
 test("sem confirmar o slot em uso, nada é editado até uma leitura dar certo", async () => {
   let offline = false;
   const { session, selected, edit, calls } = await connect(
