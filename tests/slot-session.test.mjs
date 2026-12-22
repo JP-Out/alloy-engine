@@ -254,7 +254,8 @@ test("abrir um slot o ativa; o que já está em uso só abre", async () => {
 for (const [name, reply] of [
   [
     "sem confirmação",
-    (_intent, { view }) => view({ availability: "partial", memory: null }),
+    (_intent, { view }) =>
+      view({ availability: "communication_failure", memory: null }),
   ],
   [
     "com erro",
@@ -281,10 +282,26 @@ for (const [name, reply] of [
 test("troca que a releitura confirma não é tratada como falha", async () => {
   const { session, selected } = await connect((intent, { headset, view }) => {
     headset.activeSlot = intent.slot;
-    return view({ availability: "partial", memory: null });
+    return view({ availability: "communication_failure", memory: null });
   });
   await session.open(3);
   assert.equal(session.snapshot().notActivated, null);
+  assert.equal(session.snapshot().inUse, 3);
+  assert.equal(selected(), 3);
+});
+
+test("um clique logo após uma leitura instável relê e ativa o slot", async () => {
+  let unstable = false;
+  const { session, selected, headset, calls } = await connect(
+    undefined,
+    ({ view }) => unstable && view({ availability: "stale", memory: null }),
+  );
+  headset.activeSlot = 1;
+  unstable = true;
+  await session.read();
+  unstable = false;
+  await session.open(3);
+  assert.deepEqual(calls, [{ kind: "activate", slot: 3 }]);
   assert.equal(session.snapshot().inUse, 3);
   assert.equal(selected(), 3);
 });

@@ -178,6 +178,11 @@ export class SlotSession {
     return this.demo || canChangeMemory(snapshot);
   }
 
+  /** A memória mudou durante a última leitura: é preciso reler. */
+  private get stale() {
+    return this.state.snapshot?.availability === "stale";
+  }
+
   private setNames(names: SlotNames) {
     this.publish({ names });
     this.sync();
@@ -249,7 +254,8 @@ export class SlotSession {
   open = async (slot: number) => {
     if (!this.live || this.state.busy) return;
     this.show(slot);
-    if (this.writable && slot !== this.state.inUse) await this.activate(slot);
+    if (this.stale || (this.writable && slot !== this.state.inUse))
+      await this.activate(slot);
   };
 
   /** Leva as bandas de um preset ao slot em uso e abre esse slot. */
@@ -463,11 +469,21 @@ export class SlotSession {
     await this.run("activate", () => this.change(slot));
     this.publish({ activating: null });
     // Sem a troca, o editor volta ao slot em uso.
-    this.follow();
+    if (this.writable || this.state.notActivated) this.follow();
   }
 
   private async change(slot: number) {
     try {
+      if (this.stale) {
+        await this.refresh();
+        // A releitura pode mostrar o slot já em uso, ou só permitir ver.
+        const { snapshot, inUse } = this.state;
+        if (
+          snapshot?.availability === "available" &&
+          (inUse === slot || !this.writable)
+        )
+          return;
+      }
       const next = await this.send({ kind: "activate", slot });
       this.accept(next);
       if (next.availability === "available") return;

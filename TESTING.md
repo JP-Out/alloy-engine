@@ -1785,6 +1785,17 @@ Se a imagem sumir, abrir **Configurações → Registros do aplicativo** e procu
 
 **Automatizado, sempre com headset simulado.** `tests/slot-session.test.mjs` cobre o clique que ativa e abre, a edição que chega ao slot certo antes da troca, o botão do headset durante uma edição, um ajuste em andamento e um preset aberto, a troca sem confirmação, com erro ou confirmada só pela releitura, e o bloqueio quando nem a releitura responde. `tests/dom/slot-memory.test.mjs` cobre "Ativando…", o foco no cartão, os avisos, o menu e "Aplicar ao slot" com um preset aberto.
 
+**Aplicativo Dev compilado, WebKitGTK 2.52.6, em 22/12/2026.** Demonstração, sem aparelho. Capturas fora do Git.
+
+| Cenário | Resultado |
+| --- | --- |
+| Clicar no slot 01, com o preset ASTRO aberto | "Em uso" e a borda no 01; editor com as bandas dele |
+| Mudar um ganho e clicar no slot 02 | 01 "Não gravado"; 02 em uso e aberto, no Avançado |
+| Abrir o preset PRO e aplicar MEDIA pelo menu | "Aplicar ao slot 02"; bandas levadas ao 02, que abre com **Desfazer** disponível |
+| Menu do slot em uso | **Ativar slot** desabilitado |
+
+**Chromium, com IPC simulado.** Troca em andamento, falha com e sem releitura, edição desabilitada e troca pelo botão do headset conferidas nos estados da prancha; troca em andamento e falhas nos dois temas, falha também em inglês e a 360 px.
+
 ### Roteiro para o A50
 
 Nenhum passo grava na memória permanente. Substitui os passos 1 e 4 do [roteiro da REF-013/017](#roteiro-de-validação-no-aparelho).
