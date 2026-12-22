@@ -627,6 +627,11 @@
   margin-inline-start: auto;
 }
 
+/* Na janela estreita, o interruptor quebra de linha à direita, como os seletores. */
+.vata-settings-grid .settings-switch {
+  margin-inline-start: auto;
+}
+
 .vata-settings .astro-details {
   gap: 8px;
 }

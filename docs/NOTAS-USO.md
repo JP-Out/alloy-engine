@@ -1080,7 +1080,7 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
   - O mapa segue a posição física em cada um dos três layouts e cobre os 15 pares da REF-025. No bloco numérico do ABNT2, a tecla "." é a `NumpadComma` e a "," é a `NumpadDecimal`. O WebKitGTK envia `OSLeft` e `OSRight` para o Super.
   - Uma tecla mantida continua acesa enquanto o sistema a repete. Modificadores não se repetem e apagam no tempo normal.
   - Com o teclado desconectado não há destaque: o evento viria de outro teclado.
-  - F5 recarrega a interface (REF-011), então o destaque dela some com a recarga.
+  - F5 recarrega a interface (REF-011) e Esc volta à Home (REF-004). As duas ações são imediatas, então o destaque dessas teclas não chega a ser visto.
   - [Validação](../TESTING.md#ref-043--teclas-pressionadas-na-prévia).
 - **Área:** Teclado / Iluminação / Prévia do teclado; Teclado / Preferências
 - **Categoria:** Prototipação e Design System (nova função e novo controle ainda não prototipados; exige aprovação no Figma antes de implementar)

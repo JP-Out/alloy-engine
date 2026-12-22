@@ -1785,7 +1785,7 @@ Se a imagem sumir, abrir **Configurações → Registros do aplicativo** e procu
 
 **Automatizado.** `tests/dom/pressed-keys.test.mjs` confere, nos 15 pares, que cada tecla desenhada responde a um único `code` (só a Fn fica de fora), os tempos (2,0 s e 600 ms), o recomeço da contagem, a tecla mantida, os campos de texto, o evento não consumido, a ausência de ouvinte com a opção desligada e a opção nas Preferências. No Rust, `highlighting_pressed_keys_…` cobre o padrão, a revisão, a exportação, a importação e a restauração, e `migration_to_highlight_keys_…`, a passagem do schema 7 ao 8.
 
-**Alloy Dev compilado, WebKitGTK 2.52.6 em X11, teclado simulado, em 22/12/2026.** Cada tecla foi injetada pelo código físico (evdev), e a tecla acesa foi conferida pelos pixels da prévia. Capturas fora do Git.
+**Alloy Dev compilado, WebKitGTK 2.52.6 em X11, teclado simulado, em 22/12/2026.** Cada tecla, menos o Esc, foi injetada pelo código físico (evdev), e a tecla acesa foi conferida pelos pixels da prévia. Capturas fora do Git.
 
 | Cenário | Resultado |
 | --- | --- |
@@ -1793,6 +1793,7 @@ Se a imagem sumir, abrir **Configurações → Registros do aplicativo** e procu
 | ANSI 60% (escuro), 106 códigos | 106 conferidos; as teclas sem desenho não acendem nada |
 | Linha do tempo nos dois temas, com efeito e com a iluminação apagada | Acesa, a meio do esmaecimento em 2,3 s e normal em 2,9 s |
 | Animações da interface desligadas | Acesa em 1,75 s e apagada em 2,2 s, sem esmaecer |
+| Preferências do teclado a 360 px, em português (escuro) e inglês (claro) | O interruptor fica à direita, como os seletores |
 | Ligar a opção e abrir o aplicativo com ela já gravada | Valor gravado no banco; o destaque funciona desde a abertura |
 
-O ensaio achou que o WebKitGTK envia `OSLeft` e `OSRight` para o Super, já corrigido. **Falta:** Wayland (Hyprland) e o VATA real.
+O Esc ficou fora da varredura: na Iluminação ele volta à Home na hora, e o destaque dele não chega a ser visto. A revisão confirmou esse retorno. O ensaio achou que o WebKitGTK envia `OSLeft` e `OSRight` para o Super, já corrigido. **Falta:** Wayland (Hyprland) e o VATA real.
