@@ -1592,7 +1592,7 @@ Para alterações no contrato, execute também `npm run contracts:check`. Para a
 
 ### Roteiro de validação no aparelho
 
-Pendente. Anotar antes os ajustes atuais; os passos 5 a 7 gravam na memória do headset.
+Registrar os ajustes originais antes do ensaio. Os passos 5 a 7 incluem gravações permanentes e exigem autorização específica.
 
 | Passo | Resultado esperado |
 | --- | --- |
@@ -1601,7 +1601,17 @@ Pendente. Anotar antes os ajustes atuais; os passos 5 a 7 gravam na memória do 
 | 3. **Restaurar** | O som volta e "Não gravado" some |
 | 4. Editar um slot, **Ativar slot** em outro e trocar também pelo botão do headset | "Em uso" acompanha a troca em cerca de dois segundos e a edição não se perde |
 | 5. Editar e usar **Gravar slot NN** sem outros pendentes | Grava sem diálogo; "Gravando…", "Gravado" e depois nada |
-| 6. Ativar um slot pelo Alloy, editar e gravar | O slot em uso continua o mesmo depois da gravação. Combinação não medida na bancada |
-| 7. Mudar o Retorno de voz, deixar outro slot "Não gravado" e gravar | O diálogo lista os dois; **Cancelar** não grava; **Gravar tudo** grava. Anotar se o outro slot também foi gravado, efeito não medido |
+| 6. Ativar um slot pelo Alloy, editar e gravar | O slot em uso continua o mesmo depois da gravação. |
+| 7. Mudar o Retorno de voz, deixar outro slot "Não gravado" e gravar | O diálogo lista os dois; **Cancelar** não grava; **Gravar tudo** grava. Verificar se o outro slot também foi gravado |
 | 8. Desligar e religar o headset, reconectar a base e ler a memória | O que foi gravado continua. Anotar se uma edição não gravada sobrevive, efeito não medido |
 | 9. Renomear um slot e reabrir o Alloy | O nome do Alloy continua no cartão; o headset mantém o original |
+
+### Resultado no A50 Gen 4 em 22/12/2026
+
+Nove passos executados no Alloy Dev do PR #77. O usuário conferiu a interface e o som. A sonda somente GET comparou duas leituras por verificação. Backup e registros privados fora do Git.
+
+- **1 a 4.** Ativar um slot preservou o preset aberto no editor. Após selecionar o cartão do slot 03 em uso, o usuário ouviu a mudança da banda 3 e confirmou “Não gravado” e a restauração. As trocas pelo Alloy e pelo botão físico preservaram a edição. Dificuldade de descoberta registrada na REF-056.
+- **5 e 6.** A gravação isolada persistiu a edição. Após ativar 01 e depois 03 pelo Alloy, gravar o ganho original manteve 03 em uso. A releitura coincidiu com o backup.
+- **7.** Cancelar preservou as edições ativas e os valores gravados anteriores. Com 03 em uso, “Gravar tudo” persistiu a banda 3 dos slots 03 e 01 e o Retorno de voz. O slot 01 foi gravado mesmo fora de uso. A leitura voltou a funcionar após o fone sair da suspensão.
+- **8.** Após desligar e religar o headset e reconectar a base, os três ajustes persistiram e 03 continuou em uso. Não havia edição pendente nesse ciclo, portanto a sobrevivência de uma edição não gravada permanece sem validação. Após a restauração autorizada, os bancos ativos e gravados dos três slots, o slot em uso, o Retorno de voz, o Noise Gate e os Alertas coincidiram com o backup.
+- **9.** O usuário confirmou o nome local no cartão 01 após reabrir o mesmo perfil e ler a memória. O nome físico permaneceu igual ao original nos dois bancos. A comparação final com o backup não encontrou diferenças nos dados verificados.
