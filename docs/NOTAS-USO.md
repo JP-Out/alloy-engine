@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Evitar textos explicativos sobre o funcionamento interno da interface (tooltips e notas do tipo "como isso funciona"): manter apenas mensagens curtas que informem um fato ou um estado úteis ao usuário. Manter tudo padronizado: usar somente as cores, os tamanhos e os espaçamentos já definidos no Design System (quadro Foundations do Figma: https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65), sem inventar valores novos; se faltar um valor, defini-lo primeiro no Figma a partir dos tokens existentes. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 24 referências pendentes — 1 de interface, 10 de lógica e 13 de prototipação.
+**Resumo:** 25 referências pendentes — 1 de interface, 10 de lógica e 14 de prototipação.
 
 ## Ordem de execução
 
@@ -1405,3 +1405,15 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
 - **Critérios de aceite propostos:** Avaliar em protótipo como usar o botão existente quando só houver ajustes nativos pendentes, sem exigir edição de bandas. Deixar claro o que será gravado, permitir cancelar e listar as pendências conforme REF-057. Antes de liberar, validar em bancada autorizada a persistência com apenas o Retorno de voz pendente e conferir que os três slots permaneceram intactos.
 - **Evidência:** Dúvida durante o passo 7 do PR #77 em 22/12/2026, condição de habilitação em `memory.tsx` e bancada da REF-013.
 - **Status:** Pendente de avaliação e aprovação, sem onda definida.
+
+### REF-060 — Ouvir o preset ao selecioná-lo na biblioteca do A50
+
+- **Área:** A50 → Equalizador → Presets.
+- **Observação:** No PR #77, selecionar um preset atualiza o editor. Para ouvir a diferença, o usuário precisa aplicar as bandas ao slot em uso. Em 22/12/2026, pediu para comparar os presets pelo som com um clique.
+- **Proposta:** Selecionar um preset inicia a pré-escuta. Manter “Aplicar ao slot” como ação explícita para ficar com a edição. A gravação permanente continua separada.
+- **Conflito e investigação:** O ASTRO_A50.md separa biblioteca e memória. A bancada confirmou o efeito audível no canal Jogo ao editar o slot em uso. Investigar se é possível ouvir um preset sem alterar esse slot. Se for necessária uma edição temporária, avaliar a reversão e a proteção das edições pendentes antes de aprovar o fluxo. Ver REF-047, REF-056 e REF-058.
+- **Critérios de aceite propostos:**
+  - Ao alternar entre presets com equalizações distintas, o usuário ouve a mudança no canal Jogo sem escolher um slot nem acionar “Aplicar ao slot”.
+  - Encerrar a pré-escuta sem aplicar preserva a equalização anterior, inclusive edições ainda não gravadas. A comparação não dispara gravação permanente.
+  - Se a pré-escuta estiver indisponível, o editor deixa isso claro. Validar também troca pelo botão do headset, suspensão e interrupção da comunicação.
+- **Status:** Pendente de investigação, prototipação e aprovação, sem onda definida.
