@@ -306,14 +306,18 @@
   block-size: 6px;
 }
 
+/* REF-040: uma marca por nível legal, na posição proporcional dele. */
 .vata-slider .astro-rail::after {
-  inset: 10px 0 auto;
+  content: none;
+}
+
+.vata-slider .astro-rail > i {
+  position: absolute;
+  inset-block-start: 10px;
+  inline-size: 1px;
   block-size: 6px;
-  background: repeating-linear-gradient(
-    to right,
-    var(--astro-rail) 0 1px,
-    transparent 1px 20%
-  );
+  margin-inline-start: -0.5px;
+  background: var(--astro-rail);
 }
 
 .vata-slider input::-webkit-slider-thumb {

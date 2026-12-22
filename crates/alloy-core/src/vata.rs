@@ -97,12 +97,16 @@ pub enum WriteValidation {
     NotValidated,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct FieldSupport {
     pub kind: FieldKind,
     pub compatibility: Compatibility,
     pub domain: FieldDomain,
+    /// Níveis que o controle oferece neste efeito, em ordem crescente
+    /// ([`control::offered_levels`]). São a escala do controle deslizante:
+    /// 0% é o primeiro e 100% o último. Vazio: sem níveis liberados.
+    pub levels: Vec<u8>,
     pub read: ReadConfirmation,
     pub write: WriteValidation,
 }
@@ -350,6 +354,7 @@ fn support(
         kind,
         compatibility,
         domain,
+        levels: control::offered_levels(id, kind),
         read: read_of(id, kind),
         write: write_of(id, kind),
     }
@@ -518,7 +523,7 @@ mod tests {
 
     #[test]
     fn domains_keep_the_raw_documented_values_without_percentages() {
-        let brightness = known(4).fields[0];
+        let brightness = &known(4).fields[0];
         assert_eq!(
             brightness.domain,
             FieldDomain::Stepped {
@@ -527,7 +532,7 @@ mod tests {
                 step: 1
             }
         );
-        let direction = known(12).fields[2];
+        let direction = &known(12).fields[2];
         assert_eq!(
             direction.domain,
             FieldDomain::Direction {
@@ -563,7 +568,7 @@ mod tests {
         assert_eq!(known(12).fields[2].write, WriteValidation::Partial);
         assert_eq!(known(12).fields[2].read, ReadConfirmation::Confirmed);
         // Compatível no configurador não é validado: Surmount e Tornado.
-        let palette = known(17).fields[1];
+        let palette = &known(17).fields[1];
         assert_eq!(palette.compatibility, Compatibility::Compatible);
         assert_eq!(palette.read, ReadConfirmation::Unconfirmed);
         assert_eq!(palette.write, WriteValidation::NotValidated);

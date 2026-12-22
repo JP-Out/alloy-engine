@@ -632,7 +632,8 @@ const english = {
     "Communication failed during the change.",
   "O teclado recusou parte da alteração.":
     "The keyboard rejected part of the change.",
-  "Níveis liberados": "Released levels",
+  nível: "level",
+  "nível {level} de {min} a {max}": "level {level} from {min} to {max}",
 } as const;
 
 export type Text = keyof typeof english;

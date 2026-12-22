@@ -4,8 +4,6 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import {
   readStatus,
-  levelsNeedNote,
-  snapLevel,
   writeStatus,
   writeView,
   zeroTurnsOff,
@@ -36,7 +34,7 @@ const confirmed = (origin = "device") => ({
 
 const spectrum = {
   effects: [4, 6, 12, 20],
-  brightness: [0, 4, 5],
+  brightness: [1, 4, 5],
   speed: [3, 4],
   color: false,
   toggle: { lit: true, restore: null },
@@ -56,7 +54,7 @@ test("só os controles liberados para o efeito lido ficam disponíveis", () => {
   const view = writeView(state({ access: spectrum }));
   assert.equal(view.enabled, true);
   assert.deepEqual(view.effects, [4, 6, 12, 20]);
-  assert.deepEqual(view.brightness, [0, 4, 5]);
+  assert.deepEqual(view.brightness, [1, 4, 5]);
   assert.deepEqual(view.speed, [3, 4]);
   assert.equal(view.color, false);
   assert.deepEqual(view.toggle, { kind: "lighting", on: false });
@@ -111,7 +109,7 @@ test("o interruptor religa só com um brilho positivo confirmado", () => {
     state({
       access: {
         effects: [4, 6, 12, 20],
-        brightness: [0, 1, 2, 3, 4, 5],
+        brightness: [1, 2, 3, 4, 5],
         speed: [],
         color: true,
         toggle: { lit: false, restore: 5 },
@@ -159,24 +157,14 @@ test("zero apaga no Spectrum e no Sólido, pelo catálogo do núcleo", () => {
     assert.equal(zeroTurnsOff(mode), false);
 });
 
-test("o arraste só para em níveis liberados, no sentido do gesto", () => {
-  const levels = [0, 4, 5];
-  assert.equal(snapLevel(4, 5, levels), 4);
-  assert.equal(snapLevel(3, 4, levels), 0);
-  assert.equal(snapLevel(1, 0, levels), 4);
-  assert.equal(snapLevel(5, 4, levels), 5);
-  assert.equal(snapLevel(3, 3, levels), 4);
-  assert.equal(snapLevel(3, 3, [3, 4]), 3);
-  assert.equal(snapLevel(0, 3, [3, 4]), 3);
-  assert.equal(snapLevel(2, 4, []), 4);
-});
-
-test("a nota de níveis só aparece quando a evidência deixa lacunas", () => {
-  assert.equal(levelsNeedNote([0, 1, 2, 3, 4, 5]), false);
-  assert.equal(levelsNeedNote([]), false);
-  assert.equal(levelsNeedNote([0, 4, 5]), true);
-  assert.equal(levelsNeedNote([3, 4]), true);
-  assert.equal(levelsNeedNote([4, 5]), true);
+test("apagada sem referência para religar, o brilho pode escolher um nível", () => {
+  const view = (toggle, locked = false) =>
+    writeView(state({ access: { ...spectrum, toggle, locked } })).choosing;
+  assert.equal(view({ lit: false, restore: null }), true);
+  assert.equal(view({ lit: false, restore: 4 }, true), false);
+  assert.equal(view({ lit: true, restore: null }), false);
+  assert.equal(view(null), false);
+  assert.equal(writeView(null).choosing, false);
 });
 
 test("rascunho, pendente e confirmado são distintos", () => {
@@ -248,8 +236,8 @@ test("as intenções saem só ao fim do gesto e por ação explícita", () => {
     page,
     /onCommit=\{\(value\) =>\s*physical\.apply\(\{ kind: "speed", value \}\)/s,
   );
-  assert.match(controls, /onPointerUp=\{commit\}/);
-  assert.match(controls, /onKeyUp=\{commit\}/);
+  // O fim do gesto é exercitado em tests/dom/level-slider.test.mjs.
+  assert.match(controls, /if \(drag !== value\) onCommit\?\.\(drag\)/);
   // A cor só sai pelo "Aplicar" do editor.
   assert.match(
     page,

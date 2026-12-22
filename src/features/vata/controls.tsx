@@ -32,34 +32,45 @@ import {
   type Rgb,
 } from "./color";
 import { catalogKey } from "./catalog-keys";
-import { rangeKeys, useRangeGesture } from "../../lib/range-gesture";
 import {
-  directionLabels,
-  effectName,
-  snapLevel,
-  type DirectionChoice,
-} from "./model";
+  levelForKey,
+  levelPercent,
+  levelPosition,
+  moveLevel,
+  nearestLevel,
+  type Direction,
+  type Levels,
+} from "../../lib/level-scale";
+import { rangeKeys, useRangeGesture } from "../../lib/range-gesture";
+import { directionLabels, effectName, type DirectionChoice } from "./model";
 
 /**
- * Slider de níveis inteiros brutos (0–N). Mostra o nível, nunca uma
- * porcentagem. Com `onCommit`, o arraste é um rascunho local preso aos níveis
- * `allowed`, e a intenção sai só ao fim do gesto (soltar, tecla ou saída).
+ * Slider de níveis em escala percentual (REF-040). `levels` são os níveis que
+ * o núcleo oferece: 0% é o menor e 100% o maior, com uma marca em cada um. O
+ * nível nativo só aparece no texto do leitor de tela. Com `onCommit`, o arraste
+ * é um rascunho local e a intenção sai só ao fim do gesto (soltar, tecla ou
+ * saída).
  */
 export function SteppedSlider({
   label,
   value,
-  max,
+  levels,
   disabled,
+  choosing = false,
   onChange,
-  allowed,
   onCommit,
 }: {
   label: Text;
   value: number;
-  max: number;
+  levels: Levels;
   disabled: boolean;
+  /**
+   * O valor atual não é um nível do controle, mas um nível pode ser escolhido
+   * (iluminação apagada sem referência para religar). Sem isso, um valor fora
+   * da lista deixa o controle indisponível.
+   */
+  choosing?: boolean;
   onChange?: (value: number) => void;
-  allowed?: readonly number[];
   onCommit?: (value: number) => void;
 }) {
   const t = useText();
@@ -68,19 +79,56 @@ export function SteppedSlider({
   // Esc descarta o rascunho e o gesto em curso; o restante dele não o
   // recria nem o confirma (REF-004).
   const gesture = useRangeGesture();
-  const shown = drag ?? value;
+  // Ponteiro em curso e o último ponto dele, que dá o sentido do gesto.
+  const pointer = useRef<{ last: number | null } | null>(null);
+  const shown = drag ?? (levels.includes(value) ? value : null);
+  const min = levels[0] ?? 0;
+  const max = levels.at(-1) ?? 0;
+  const single = min === max;
+  const unavailable =
+    disabled || single || (shown === null && !choosing) || levels.length === 0;
+  // Cada alteração desabilita o controle enquanto está pendente, e o navegador
+  // tira o foco dele. Devolve o foco ao reabilitar, para as teclas seguirem
+  // valendo, salvo se o usuário já focou outro elemento.
+  const input = useRef<HTMLInputElement>(null);
+  const refocus = useRef<{ focusVisible: boolean } | null>(null);
+  useLayoutEffect(() => {
+    const active = document.activeElement;
+    if (unavailable) {
+      refocus.current =
+        active !== null && active === input.current
+          ? { focusVisible: active.matches(":focus-visible") }
+          : null;
+    } else if (refocus.current) {
+      // O contorno de teclado volta só se estava visível.
+      const options = { preventScroll: true, ...refocus.current };
+      refocus.current = null;
+      if (active === null || active === document.body)
+        input.current?.focus(options);
+    }
+  }, [unavailable]);
+  const position = shown === null ? 0 : levelPosition(shown, levels);
+  const percent = shown === null ? "—" : `${levelPercent(shown, levels)}%`;
+  const spoken =
+    shown === null
+      ? percent
+      : `${percent}, ${
+          single
+            ? `${t("nível")} ${shown}`
+            : t("nível {level} de {min} a {max}")
+                .replace("{level}", String(shown))
+                .replace("{min}", String(min))
+                .replace("{max}", String(max))
+        }`;
+  const choose = (next: number | null) => {
+    if (next === null) return;
+    if (onCommit) setDrag(next);
+    else if (next !== value) onChange?.(next);
+  };
   const confirm = () => {
     if (drag === null) return;
     setDrag(null);
     if (drag !== value) onCommit?.(drag);
-  };
-  // Fim do gesto: confirma o rascunho, salvo se o Esc o descartou.
-  const commit = (event?: { type: string; key?: string }) => {
-    if (event?.type === "keyup" && event.key !== undefined) {
-      // Só a soltura de uma tecla de ajuste encerra um gesto de teclado.
-      if (gesture.up({ key: event.key }) || !rangeKeys.has(event.key)) return;
-    } else if (gesture.ignoring) return;
-    confirm();
   };
   return (
     <div className="astro-slider vata-slider">
@@ -89,57 +137,98 @@ export function SteppedSlider({
           <label htmlFor={id}>{t(label)}</label>
         </span>
         <output className="astro-value" htmlFor={id}>
-          {shown}
+          {percent}
         </output>
       </div>
       <div
         className="astro-slider-track"
-        data-value="true"
-        style={{ "--fill-width": `${(shown / max) * 100}%` } as CSSProperties}
+        data-value={shown !== null}
+        style={{ "--fill-width": `${position}%` } as CSSProperties}
       >
         <span aria-hidden className="astro-rail">
           <span />
+          {levels.map((level) => (
+            <i
+              key={level}
+              style={{ insetInlineStart: `${levelPosition(level, levels)}%` }}
+            />
+          ))}
         </span>
         <input
+          ref={input}
           id={id}
           type="range"
-          min={0}
+          // Com um só nível, a alça fica em 100%.
+          min={single ? min - 1 : min}
           max={max}
-          step={1}
-          value={shown}
-          disabled={disabled}
-          aria-valuetext={`${shown} / ${max}`}
+          // O ponto exato do gesto escolhe o nível legal mais próximo.
+          step="any"
+          value={shown ?? min}
+          disabled={unavailable}
+          aria-valuetext={spoken}
           onChange={(event) => {
-            const next = event.currentTarget.valueAsNumber;
-            if (!onCommit) onChange?.(next);
-            else if (!gesture.ignoring)
-              setDrag(snapLevel(next, shown, allowed ?? []));
+            if (gesture.ignoring) return;
+            const point = event.currentTarget.valueAsNumber;
+            const active = pointer.current;
+            if (active) {
+              const direction =
+                active.last === null ? 0 : Math.sign(point - active.last);
+              active.last = point;
+              choose(nearestLevel(point, levels, direction as Direction));
+            } else {
+              // Incremento de tecnologia assistiva: anda ao menos um nível.
+              choose(moveLevel(shown ?? min, point, levels));
+            }
           }}
-          onPointerDown={(event) => gesture.down(event)}
+          onPointerDown={(event) => {
+            if (!gesture.down(event) && event.button === 0)
+              pointer.current ??= { last: null };
+          }}
+          onPointerUp={() => {
+            const active = pointer.current;
+            pointer.current = null;
+            if (gesture.ignoring) return;
+            // Sem valor, um clique no início não muda o campo: escolhe o menor.
+            if (active && active.last === null && shown === null)
+              onCommit?.(min);
+            else confirm();
+          }}
+          onPointerCancel={() => {
+            pointer.current = null;
+            setDrag(null);
+          }}
           onKeyDown={(event) => {
             if (
               gesture.escape(event, () => {
                 if (drag === null) return false;
+                pointer.current = null;
                 setDrag(null);
                 return true;
               })
             )
               return;
-            if (gesture.down(event) && rangeKeys.has(event.key))
+            const ignoring = gesture.down(event);
+            if (!rangeKeys.has(event.key)) return;
+            if (ignoring) event.preventDefault();
+            else if (!event.ctrlKey && !event.altKey && !event.metaKey) {
               event.preventDefault();
+              choose(levelForKey(event.key, shown, levels));
+            }
           }}
-          onPointerUp={commit}
-          onKeyUp={commit}
+          onKeyUp={(event) => {
+            // Só a soltura de uma tecla de ajuste encerra um gesto de teclado.
+            if (!gesture.up(event) && rangeKeys.has(event.key)) confirm();
+          }}
           onBlur={() => {
+            pointer.current = null;
             gesture.blur();
             confirm();
           }}
         />
       </div>
       <div className="astro-scale" aria-hidden>
-        <span>0</span>
-        <span />
-        <span>{max}</span>
+        <span>0%</span>
+        <span>100%</span>
       </div>
     </div>
   );

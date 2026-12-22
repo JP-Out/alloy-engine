@@ -238,7 +238,6 @@ pub fn interpret(raw: &RawLighting) -> LightingReading {
         known
             .as_ref()
             .and_then(|effect| effect.fields.iter().find(|field| field.kind == kind))
-            .copied()
     };
     let brightness = Field {
         value: LevelReading::of(record[1]),

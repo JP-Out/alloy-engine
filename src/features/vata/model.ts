@@ -32,6 +32,7 @@ import {
 } from "../../lib/contracts.ts";
 import type { Text } from "../../lib/i18n.ts";
 import { deviceCatalog } from "../../lib/device-catalog.ts";
+import { nearestLevel } from "../../lib/level-scale.ts";
 import { choices } from "../settings/options.ts";
 import { hslToRgb, type Rgb } from "./color.ts";
 
@@ -51,6 +52,26 @@ export function fieldOf(mode: number, kind: FieldKind): FieldSupport | null {
     (fields.kind === "known" &&
       fields.effect.fields.find((field) => field.kind === kind)) ||
     null
+  );
+}
+
+/**
+ * Escala do controle de nível: os níveis que o núcleo oferece no efeito. Sem
+ * nenhum liberado, o domínio documentado do campo, só para situar o valor.
+ */
+export function levelsFor(
+  mode: number,
+  kind: "brightness" | "speed",
+): readonly number[] {
+  const field = fieldOf(mode, kind);
+  if (field?.levels.length) return field.levels;
+  const { min, max, step } =
+    field?.domain.kind === "stepped"
+      ? field.domain
+      : { min: 0, max: VATA_LEVEL_MAX, step: 1 };
+  return Array.from(
+    { length: Math.floor((max - min) / step) + 1 },
+    (_, index) => min + index * step,
   );
 }
 
@@ -146,9 +167,22 @@ export function clampPalette(value: number) {
   return Math.min(VATA_PALETTE_POSITIONS - 1, Math.max(0, Math.round(value)));
 }
 
-/** Só efeitos do catálogo podem ser escolhidos. */
+/**
+ * Só efeitos do catálogo podem ser escolhidos. Os níveis da demonstração vão
+ * ao mais próximo entre os que o efeito oferece.
+ */
 export function selectEffect(draft: LightingDraft, mode: number) {
-  return effects.has(mode) ? { ...draft, mode } : draft;
+  if (!effects.has(mode)) return draft;
+  const brightness = levelsFor(mode, "brightness");
+  const fit = (value: number, levels: readonly number[]) =>
+    nearestLevel(value, levels) ?? value;
+  return {
+    ...draft,
+    mode,
+    brightness: fit(draft.brightness, brightness),
+    restoreBrightness: fit(draft.restoreBrightness, brightness),
+    speed: fit(draft.speed, levelsFor(mode, "speed")),
+  };
 }
 
 export const catalog = VATA_EFFECTS;
@@ -533,6 +567,8 @@ export type WriteView = {
   dark: boolean;
   /** Brilho que o interruptor restaura, exibido enquanto apagado. */
   restore: number | null;
+  /** Apagada sem referência para religar: o brilho escolhe um nível (REF-039). */
+  choosing: boolean;
 };
 
 export function writeView(state: VataState | null): WriteView {
@@ -555,38 +591,8 @@ export function writeView(state: VataState | null): WriteView {
           : null,
     dark: !!access?.locked,
     restore: toggle && !toggle.lit ? toggle.restore : null,
+    choosing: !!toggle && !toggle.lit && toggle.restore === null,
   };
-}
-
-/**
- * Os níveis precisam de aviso quando a evidência deixa lacunas: uma faixa
- * contínua a partir de 0 (brilho 0–5 do Spectrum) dispensa a nota.
- */
-export function levelsNeedNote(levels: readonly number[]) {
-  return levels.length > 0 && !levels.every((level, index) => level === index);
-}
-
-/**
- * Nível liberado mais próximo no sentido do gesto: o controle nunca oferece
- * um valor sem evidência para o efeito. Sem níveis, devolve `from`.
- */
-export function snapLevel(
-  value: number,
-  from: number,
-  allowed: readonly number[],
-): number {
-  if (allowed.length === 0) return from;
-  const sorted = [...allowed].sort((a, b) => a - b);
-  if (value < from) {
-    const lower = sorted.filter((level) => level <= value).pop();
-    if (lower !== undefined) return lower;
-  } else if (value > from) {
-    const upper = sorted.find((level) => level >= value);
-    if (upper !== undefined) return upper;
-  }
-  return sorted.reduce((best, level) =>
-    Math.abs(level - value) < Math.abs(best - value) ? level : best,
-  );
 }
 
 /** Situação da última alteração e da pendente. */

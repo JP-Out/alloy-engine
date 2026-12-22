@@ -14,6 +14,10 @@
 //! pelo Alloy fora do teclado. O brilho é um byte por slot no firmware (a troca
 //! de efeito o preserva), por isso a referência também é por slot.
 //!
+//! **Brilho mínimo (REF-039).** Onde zero apaga, o controle de brilho começa no
+//! menor nível positivo ([`offered_levels`]): apagar é só do interruptor, e
+//! [`resolve`] recusa uma intenção de brilho zero.
+//!
 //! **Bloqueio.** Apagada e religável, só o interruptor altera o teclado: os
 //! demais campos ficam visíveis e desabilitados (especificação do toggle). O
 //! bloqueio só existe quando o interruptor pode religar; sem referência válida
@@ -165,11 +169,17 @@ fn locked(toggle: Option<ToggleAccess>) -> bool {
     toggle.is_some_and(|toggle| !toggle.lit && toggle.restore.is_some())
 }
 
-/// Bytes de velocidade liberados, publicados como níveis exibidos.
-fn speed_levels(mode: u8) -> Vec<u8> {
-    let mut levels: Vec<u8> = level_domain(mode, FieldKind::Speed)
+/// Níveis que o controle de um campo oferece, em ordem crescente: os liberados
+/// por [`level_domain`], com a velocidade no nível exibido e sem o brilho zero
+/// onde ele apaga a iluminação (isso cabe ao interruptor).
+pub fn offered_levels(mode: u8, kind: FieldKind) -> Vec<u8> {
+    let mut levels: Vec<u8> = level_domain(mode, kind)
         .iter()
-        .filter_map(|raw| speed_level(mode, *raw))
+        .filter_map(|raw| match kind {
+            FieldKind::Speed => speed_level(mode, *raw),
+            FieldKind::Brightness if *raw == 0 && zero_turns_off(mode) => None,
+            _ => Some(*raw),
+        })
         .collect();
     levels.sort_unstable();
     levels
@@ -184,8 +194,8 @@ pub fn access(raw: &RawLighting, restore: Option<u8>) -> Option<WriteAccess> {
     let toggle = switch(record, restore);
     Some(WriteAccess {
         effects: SELECTABLE_EFFECTS.to_vec(),
-        brightness: level_domain(mode, FieldKind::Brightness).to_vec(),
-        speed: speed_levels(mode),
+        brightness: offered_levels(mode, FieldKind::Brightness),
+        speed: offered_levels(mode, FieldKind::Speed),
         color: color_writable(mode) && record[4] == 0,
         toggle,
         locked: locked(toggle),
@@ -210,6 +220,7 @@ pub fn resolve(intent: Intent, raw: &RawLighting, restore: Option<u8>) -> Result
         }
         _ if locked(toggle) => return Err(Refusal::LightingOff),
         Intent::Effect { id } => Change::Effect { id },
+        Intent::Brightness { value: 0 } if toggle.is_some() => return Err(Refusal::OutOfDomain),
         Intent::Brightness { value } => Change::Brightness { value },
         Intent::Speed { value } => Change::Speed {
             value: speed_raw(record[0], value).ok_or(Refusal::OutOfDomain)?,
@@ -235,7 +246,7 @@ mod tests {
     fn access_lists_only_the_evidence_of_the_current_mode() {
         let lit = access(&spectrum(5), None).unwrap();
         assert_eq!(lit.effects, [4, 6, 12, 20]);
-        assert_eq!(lit.brightness, [0, 1, 2, 3, 4, 5]);
+        assert_eq!(lit.brightness, [1, 2, 3, 4, 5]);
         assert_eq!(lit.speed, [0, 1, 2, 3, 4, 5]);
         assert!(!lit.color);
         assert_eq!(
@@ -247,7 +258,7 @@ mod tests {
         );
         assert!(!lit.locked);
         let solid = access(&read_raw(&mut BenchDevice::solid()).unwrap(), None).unwrap();
-        assert_eq!(solid.brightness, [0, 1, 2, 3, 4, 5]);
+        assert_eq!(solid.brightness, [1, 2, 3, 4, 5]);
         assert!(solid.speed.is_empty());
         assert!(solid.color);
         assert_eq!(
@@ -260,7 +271,9 @@ mod tests {
         );
         let mut double = spectrum(5);
         double.records[0][0] = 16;
-        assert_eq!(access(&double, None).unwrap().toggle, None);
+        let double = access(&double, None).unwrap();
+        assert_eq!(double.toggle, None);
+        assert_eq!(double.brightness, [4, 5]);
         let mut unknown = spectrum(5);
         unknown.records[0][0] = 19;
         assert_eq!(access(&unknown, None), None);
@@ -477,6 +490,56 @@ mod tests {
                 Err(Refusal::OutOfDomain),
                 "{level}"
             );
+        }
+    }
+
+    #[test]
+    fn brightness_never_turns_the_lighting_off_only_the_switch_does() {
+        for mode in [4, 6] {
+            for restore in [None, Some(3)] {
+                let raw = with(&original(), [mode, 5, 3, 0xff, 0, 0xff, 0xff, 0xff]);
+                assert_eq!(
+                    resolve(Intent::Brightness { value: 0 }, &raw, restore),
+                    Err(Refusal::OutOfDomain)
+                );
+                assert_eq!(
+                    resolve(Intent::Lighting { on: false }, &raw, restore),
+                    Ok(Change::Brightness { value: 0 })
+                );
+            }
+        }
+    }
+
+    /// O contrato publicado e a validação aceitam os mesmos níveis, e o
+    /// catálogo informa a mesma escala.
+    #[test]
+    fn every_offered_level_resolves_and_no_other_does() {
+        for id in crate::vata::EFFECT_IDS {
+            let raw = with(&original(), [id, 25, 25, 0xff, 0, 0xff, 0xff, 0xff]);
+            let access = access(&raw, None).unwrap();
+            for field in &crate::vata::effect(id).unwrap().fields {
+                let offered = match field.kind {
+                    FieldKind::Brightness => &access.brightness,
+                    FieldKind::Speed => &access.speed,
+                    _ => {
+                        assert!(field.levels.is_empty());
+                        continue;
+                    }
+                };
+                assert_eq!(&field.levels, offered, "{id} {:?}", field.kind);
+                assert!(offered.is_sorted());
+                for value in 0..=u8::MAX {
+                    let intent = match field.kind {
+                        FieldKind::Speed => Intent::Speed { value },
+                        _ => Intent::Brightness { value },
+                    };
+                    assert_eq!(
+                        resolve(intent, &raw, None).is_ok(),
+                        offered.contains(&value),
+                        "{id} {intent:?}"
+                    );
+                }
+            }
         }
     }
 
