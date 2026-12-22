@@ -1863,6 +1863,21 @@ Commit `f81d581`, A50 simulado.
 
 **Chromium, com IPC simulado.** Troca em andamento, falha com e sem releitura, edição desabilitada e troca pelo botão do headset conferidas nos estados da prancha; troca em andamento e falhas nos dois temas, falha também em inglês e a 360 px.
 
+### Conferência da REF-056 no Hyprland do usuário em 22/12/2026
+
+Commit `5b09055`, A50 simulado e perfil novo. Feita pela revisão.
+
+| Cenário | Resultado |
+| --- | --- |
+| Clicar em cada cartão, com clique real no 02 e cinco cliques seguidos | Ativa e abre o slot clicado |
+| Editar o 01, ir ao 03 e voltar | A edição do 01 continua |
+| Menus dos slots e **Aplicar ao slot** com um preset aberto | Corretos; **Desfazer** reverte a aplicação |
+| Básico e Avançado, nos dois temas, em tela cheia e a 420 px | Sem falha |
+| 360 px, só os cartões, no escuro | Sem falha nos cartões |
+
+- **Não verificado lá.** Falha na troca, botão do headset, "Ativando…", inglês e o A50 real.
+- **Observação anterior à REF-056.** A 360 px, "Simulação" aparece cortado no título da memória. O texto só existe na demonstração.
+
 ### Roteiro para o A50
 
 Nenhum passo grava na memória permanente. Substitui os passos 1 e 4 do [roteiro da REF-013/017](#roteiro-de-validação-no-aparelho).
