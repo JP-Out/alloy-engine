@@ -189,11 +189,11 @@ test("REF-061: a quantidade de presets não define a altura dos painéis", () =>
     assert.doesNotMatch(body, /max-block-size/);
   const columns = block(css, "@container (width > 880px)");
   assert.match(block(columns, ".eq-columns"), /align-items: stretch/);
-  assert.match(block(columns, ".eq-columns"), /flex: 1 0 auto/);
   const list = block(columns, ".eq-custom-list");
   assert.match(list, /flex: 1 0 0/);
   assert.match(list, /min-block-size: 136px/);
-  assert.match(block(css, ".eq-page"), /min-block-size: 100%/);
+  // A altura também não segue a janela: tela cheia não estica os trilhos.
+  assert.doesNotMatch(block(css, ".eq-page"), /min-block-size/);
 });
 
 test("REF-061: o gráfico cresce e fica separado dos campos da banda", () => {

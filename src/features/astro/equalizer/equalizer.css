@@ -1,10 +1,6 @@
-/* REF-061: a página ocupa pelo menos a altura útil da janela; em duas colunas,
-   o editor e os presets dividem o que sobra acima da memória. */
 .eq-page {
-  display: flex;
-  flex-direction: column;
+  display: grid;
   gap: 24px;
-  min-block-size: 100%;
   max-inline-size: 1280px;
   margin-inline: auto;
   container-type: inline-size;
@@ -865,14 +861,11 @@
   }
 }
 
-/* REF-061: painéis com a mesma altura, dada pela janela. A lista de presets não
-   entra na conta: ela ocupa o que sobra (três linhas, no mínimo) e rola. Em
-   janelas baixas, a página rola como antes. */
+/* REF-061: painéis com a mesma altura em qualquer janela. A quantidade de
+   presets não entra na conta: a lista mostra três linhas e rola. */
 @container (width > 880px) {
   .eq-columns {
-    flex: 1 0 auto;
     align-items: stretch;
-    max-block-size: 800px;
   }
 
   .eq-editor {
