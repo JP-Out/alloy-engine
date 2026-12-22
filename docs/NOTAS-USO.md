@@ -123,7 +123,7 @@ Prototipar com os componentes e tokens do Foundations, nos dois temas, e entrega
 | ----- | ------- | --------------------------------------------------------------- | ----------------------------------------- |
 | 1     | REF-041 | Novos efeitos de iluminação, um efeito validado por vez         | REF-037, bancada                          |
 | 2     | REF-042 | Prévia animada, efeito por efeito                               | REF-041, Onda 2                           |
-| 3     | REF-043 | Tecla pressionada acende e esmaece na prévia                    | Onda 2                                    |
+| 3     | REF-043 | Tecla pressionada acende e esmaece na prévia (PR_LINK, em revisão) | Onda 2                                    |
 | 4     | REF-025 | Novos layouts e formatos de teclado                             | Onda 3a                                   |
 | 5     | REF-048 | Tela do mouse Logitech DEX: prototipar só o que ele controla    | Aprovação no Figma                        |
 | 6     | REF-049 | Não exibir o P/N do periférico na interface                     | Aplicar a todas as telas de Identificação |
@@ -1076,7 +1076,12 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
 ### REF-043 — Feedback de tecla pressionada na prévia do teclado (acende e esmaece), com opção para ligar ou desligar
 
 - **Data:** 13/12/2026
-- **Status:** Protótipo aprovado em 18/12/2026, como está. [Quadro REF-043](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=690-9972). Linha do tempo da tecla pressionada (acende, 2,0 s aceso, 600 ms de esmaecimento) com o efeito ligado e com a iluminação apagada, e a opção "Destacar teclas pressionadas" nas Preferências do teclado. Decisões: desligada por padrão; destaque com os tokens de emissão do protótipo; reage também com a iluminação apagada; só teclados, sem ampliar a função. Implementação na Onda 5.
+- **Status:** Protótipo aprovado em 18/12/2026, como está. [Quadro REF-043](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=690-9972). Linha do tempo da tecla pressionada (acende, 2,0 s aceso, 600 ms de esmaecimento) com o efeito ligado e com a iluminação apagada, e a opção "Destacar teclas pressionadas" nas Preferências do teclado. Decisões: desligada por padrão; destaque com os tokens de emissão do protótipo; reage também com a iluminação apagada; só teclados, sem ampliar a função. Implementada em 22/12/2026 (PR_LINK), em revisão. O código fica em `src/features/vata/pressed-keys.ts` (mapa e tempos) e na camada `PressedKeys` de `preview.tsx`; a escolha, na migração 008. Decisões da implementação:
+  - O mapa segue a posição física em cada um dos três layouts e cobre os 15 pares da REF-025. No bloco numérico do ABNT2, a tecla "." é a `NumpadComma` e a "," é a `NumpadDecimal`. O WebKitGTK envia `OSLeft` e `OSRight` para o Super.
+  - Uma tecla mantida continua acesa enquanto o sistema a repete. Modificadores não se repetem e apagam no tempo normal.
+  - Com o teclado desconectado não há destaque: o evento viria de outro teclado.
+  - F5 recarrega a interface (REF-011), então o destaque dela some com a recarga.
+  - [Validação](../TESTING.md#ref-043--teclas-pressionadas-na-prévia).
 - **Área:** Teclado / Iluminação / Prévia do teclado; Teclado / Preferências
 - **Categoria:** Prototipação e Design System (nova função e novo controle ainda não prototipados; exige aprovação no Figma antes de implementar)
 - **Comportamento atual:** A prévia do teclado não reage ao uso do teclado: ao pressionar uma tecla, nada muda na prévia. Leitura inicial da documentação e do código: RGB_EFFECT_PREVIEW.md prevê apenas que efeitos reativos sejam demonstrados com cliques ou teclas direcionados à prévia enquanto ela tem foco, usando eventos locais da interface; não há tratamento de teclas pressionadas nas telas do teclado em src/features/vata.

@@ -1780,3 +1780,19 @@ WebKitGTK 2.54.4, dispositivos simulados e perfil novo em cada abertura. Medida 
 - **Limites.** A falha não se repetiu nesse computador nem antes nem depois da correção: o resultado indica ausência de regressão, e a prova da correção é a do WebKitGTK 2.52.6, acima. As Configurações do dispositivo não foram conferidas lá. O commit `c07e6ff`, que traz a `main`, não foi aberto lá.
 
 Se a imagem sumir, abrir **Configurações → Registros do aplicativo** e procurar `image_vata_pro` ou `image_astro_a50`.
+
+## REF-043 · Teclas pressionadas na prévia
+
+**Automatizado.** `tests/dom/pressed-keys.test.mjs` confere, nos 15 pares, que cada tecla desenhada responde a um único `code` (só a Fn fica de fora), os tempos (2,0 s e 600 ms), o recomeço da contagem, a tecla mantida, os campos de texto, o evento não consumido, a ausência de ouvinte com a opção desligada e a opção nas Preferências. No Rust, `highlighting_pressed_keys_…` cobre o padrão, a revisão, a exportação, a importação e a restauração, e `migration_to_highlight_keys_…`, a passagem do schema 7 ao 8.
+
+**Alloy Dev compilado, WebKitGTK 2.52.6 em X11, teclado simulado, em 22/12/2026.** Cada tecla foi injetada pelo código físico (evdev), e a tecla acesa foi conferida pelos pixels da prévia. Capturas fora do Git.
+
+| Cenário | Resultado |
+| --- | --- |
+| ABNT2 Full Size (escuro) e ISO TKL (claro), 106 códigos em cada | 105 conferidos; F5 recarrega a interface |
+| ANSI 60% (escuro), 106 códigos | 106 conferidos; as teclas sem desenho não acendem nada |
+| Linha do tempo nos dois temas, com efeito e com a iluminação apagada | Acesa, a meio do esmaecimento em 2,3 s e normal em 2,9 s |
+| Animações da interface desligadas | Acesa em 1,75 s e apagada em 2,2 s, sem esmaecer |
+| Ligar a opção, fechar e abrir o aplicativo | Continua ligada |
+
+O ensaio achou que o WebKitGTK envia `OSLeft` e `OSRight` para o Super, já corrigido. **Falta:** Wayland (Hyprland) e o VATA real.

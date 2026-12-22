@@ -153,3 +153,14 @@ export const saveDeviceKeyboard = (
     keyboard,
     expectedRevision,
   });
+
+export const saveDeviceHighlightKeys = (
+  id: DeviceId,
+  enabled: boolean,
+  expectedRevision: number,
+) =>
+  invoke<SettingsSnapshot>("set_device_highlight_keys", {
+    id,
+    enabled,
+    expectedRevision,
+  });

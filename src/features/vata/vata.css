@@ -111,6 +111,31 @@
   fill: var(--legend-light);
 }
 
+/* Tecla pressionada (REF-043): tokens Teclado/Fresta iluminada e
+   Teclado/Legenda iluminada. Com movimento reduzido, a duração zero do
+   `data-motion` apaga de uma vez. */
+.vata-key-pressed {
+  fill: rgb(77 224 237 / 51%);
+  stroke: #bef1f9;
+  stroke-width: 1;
+  pointer-events: none;
+}
+
+:root[data-theme="light"] .vata-key-pressed {
+  fill: rgb(36 170 193 / 41%);
+  stroke: #185f71;
+}
+
+.vata-key-pressed[data-phase="fading"] {
+  animation: vata-key-fade 600ms linear forwards;
+}
+
+@keyframes vata-key-fade {
+  to {
+    opacity: 0;
+  }
+}
+
 .vata-preview-caption {
   text-align: center;
   color: var(--alloy-muted);

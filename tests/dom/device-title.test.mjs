@@ -197,6 +197,7 @@ test("renomear o teclado nas Configurações atualiza o nome da prévia sem reca
         lastAccess: null,
         battery: { mode: "global" },
         keyboard: { mode: "global" },
+        highlightKeys: false,
       },
     ],
   });

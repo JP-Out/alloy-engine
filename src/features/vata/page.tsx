@@ -48,6 +48,8 @@ export interface VataProps {
   heading: RefObject<HTMLHeadingElement | null>;
   /** Dados de demonstração (simulação do canal Dev). Sem eles, não há dado do teclado. */
   demo: boolean;
+  /** A tela está visível, sem as Configurações por cima. */
+  active: boolean;
   preferences?: LocalDevicePreference;
   global?: GlobalSettings;
 }
@@ -64,6 +66,7 @@ export function VataLighting({
   device,
   heading,
   demo,
+  active,
   preferences,
   global,
 }: VataProps) {
@@ -142,6 +145,9 @@ export function VataLighting({
           geometry={keyboard.geometry}
           emission={view.emission}
           layoutName={keyboard.name}
+          highlight={
+            active && connected && (preferences?.highlightKeys ?? false)
+          }
         />
       </section>
       {!connected && (

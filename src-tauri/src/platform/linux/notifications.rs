@@ -673,6 +673,7 @@ mod tests {
             custom_name: Some("Fone <da> sala".into()),
             battery,
             keyboard: Default::default(),
+            highlight_keys: false,
         };
         let mut outbox = Outbox::default();
         let mut engine = Engine::default();

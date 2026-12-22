@@ -169,6 +169,7 @@ fn main() {
             commands::settings::rename_device,
             commands::settings::set_device_battery,
             commands::settings::set_device_keyboard,
+            commands::settings::set_device_highlight_keys,
             commands::settings::save_device_order,
             commands::settings::save_session_route,
             commands::settings::get_desktop_info,

@@ -71,6 +71,7 @@ import { errorText, LocaleContext, useText, type Text } from "./lib/i18n";
 import {
   renameDevice,
   saveDeviceBattery,
+  saveDeviceHighlightKeys,
   saveDeviceKeyboard,
   saveDeviceOrder,
   saveRoute,
@@ -655,6 +656,7 @@ function AppContent({
                   customName: null,
                   battery: { mode: "global" as const },
                   keyboard: { mode: "global" as const },
+                  highlightKeys: false,
                   lastAccess: recentConnections.length - index,
                 })),
               ]}
@@ -741,11 +743,17 @@ function AppContent({
                         saveDeviceKeyboard(device.id, keyboard, revision),
                       )
                     }
+                    onHighlightKeys={(enabled) =>
+                      store.write((revision) =>
+                        saveDeviceHighlightKeys(device.id, enabled, revision),
+                      )
+                    }
                   />
                 ) : (
                   <VataLighting
                     key={device.id}
                     device={device}
+                    active={!settingsOpen}
                     heading={heading}
                     demo={isDemoInventory(inventory.snapshot)}
                     preferences={preferences?.find(

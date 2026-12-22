@@ -8,7 +8,7 @@ use alloy_core::{
         SettingsSnapshot, SettingsUpdate, preview_import, validated_name,
     },
 };
-use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, params};
+use rusqlite::{Connection, OptionalExtension, ToSql, Transaction, TransactionBehavior, params};
 use serde_json::{Value, json};
 
 use super::{PreferenceStore, read_theme, storage_error, theme_key};
@@ -91,6 +91,7 @@ enum Column {
     Name,
     Battery,
     Keyboard,
+    HighlightKeys,
 }
 
 impl Column {
@@ -99,6 +100,7 @@ impl Column {
             Self::Name => "custom_display_name",
             Self::Battery => "battery_json",
             Self::Keyboard => "keyboard_json",
+            Self::HighlightKeys => "highlight_keys",
         }
     }
 }
@@ -125,7 +127,7 @@ fn write_preference(
     transaction: &Transaction<'_>,
     owner: &PreferenceOwner,
     column: Column,
-    value: Option<String>,
+    value: impl ToSql,
 ) -> Result<(), CommandError> {
     match owner {
         PreferenceOwner::Unit(id) => {
@@ -164,7 +166,7 @@ fn write_preference(
 fn get_models(connection: &Connection) -> Result<Vec<ModelPreference>, CommandError> {
     let mut statement = connection
         .prepare(
-            "SELECT model, custom_display_name, battery_json, keyboard_json
+            "SELECT model, custom_display_name, battery_json, keyboard_json, highlight_keys
         FROM model_preferences ORDER BY model",
         )
         .map_err(storage_error)?;
@@ -185,6 +187,7 @@ fn get_models(connection: &Connection) -> Result<Vec<ModelPreference>, CommandEr
             custom_name: row.get(1).map_err(storage_error)?,
             battery: from_json(&battery)?,
             keyboard: from_json(&keyboard)?,
+            highlight_keys: row.get(4).map_err(storage_error)?,
         });
     }
     Ok(models)
@@ -193,7 +196,8 @@ fn get_models(connection: &Connection) -> Result<Vec<ModelPreference>, CommandEr
 fn get_devices(connection: &Connection) -> Result<Vec<LocalDevicePreference>, CommandError> {
     let mut statement = connection
         .prepare(
-            "SELECT i.id, p.custom_display_name, p.battery_json, p.keyboard_json, a.last_access
+            "SELECT i.id, p.custom_display_name, p.battery_json, p.keyboard_json, a.last_access,
+            p.highlight_keys
         FROM device_identity i LEFT JOIN device_preferences p ON p.id = i.id
         LEFT JOIN device_access a ON a.id = i.id ORDER BY i.id",
         )
@@ -222,6 +226,10 @@ fn get_devices(connection: &Connection) -> Result<Vec<LocalDevicePreference>, Co
                 .get::<_, Option<i64>>(4)
                 .map_err(storage_error)?
                 .map(|value| value as u64),
+            highlight_keys: row
+                .get::<_, Option<bool>>(5)
+                .map_err(storage_error)?
+                .unwrap_or_default(),
         });
     }
     Ok(devices)
@@ -283,6 +291,14 @@ fn apply_exception(
             .execute(
                 "UPDATE device_preferences SET keyboard_json = ?1 WHERE id = ?2",
                 (json!(keyboard).to_string(), id.as_str()),
+            )
+            .map_err(storage_error)?;
+    }
+    if let Some(highlight) = exception.highlight_keys {
+        transaction
+            .execute(
+                "UPDATE device_preferences SET highlight_keys = ?1 WHERE id = ?2",
+                (highlight, id.as_str()),
             )
             .map_err(storage_error)?;
     }
@@ -414,6 +430,24 @@ impl PreferenceStore {
         Ok(result)
     }
 
+    pub fn set_device_highlight_keys(
+        &mut self,
+        owner: impl Into<PreferenceOwner>,
+        enabled: bool,
+        revision: u32,
+    ) -> Result<SettingsSnapshot, CommandError> {
+        let transaction = self
+            .0
+            .transaction_with_behavior(TransactionBehavior::Immediate)
+            .map_err(storage_error)?;
+        let global = check_revision(&transaction, revision)?;
+        write_preference(&transaction, &owner.into(), Column::HighlightKeys, enabled)?;
+        write_global(&transaction, &global, revision)?;
+        let result = snapshot(&transaction)?;
+        transaction.commit().map_err(storage_error)?;
+        Ok(result)
+    }
+
     pub fn record_route(
         &mut self,
         route: &SessionRoute,
@@ -509,6 +543,7 @@ impl PreferenceStore {
                 device.custom_name.is_some()
                     || device.battery != Default::default()
                     || device.keyboard != Default::default()
+                    || device.highlight_keys
             });
         let exceptions: Vec<_> = defaults
             .enumerate()
@@ -517,6 +552,7 @@ impl PreferenceStore {
                 custom_name: device.custom_name.map(Value::String),
                 battery: (device.battery != Default::default()).then_some(device.battery),
                 keyboard: (device.keyboard != Default::default()).then_some(device.keyboard),
+                highlight_keys: device.highlight_keys.then_some(true),
             })
             .collect();
         Ok(
@@ -653,7 +689,7 @@ impl PreferenceStore {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::persistence::{DATABASE_NAME, HOME_VIEW_SCHEMA, INITIAL_SCHEMA};
+    use crate::persistence::{DATABASE_NAME, HOME_VIEW_SCHEMA, INITIAL_SCHEMA, SCHEMA_VERSION};
     use alloy_core::{
         Theme,
         settings::{BatteryPreference, DevicePage, KeyboardPreference, Language},
@@ -835,6 +871,86 @@ mod tests {
         assert_eq!(reopened.devices[0].keyboard, custom);
     }
 
+    // REF-043: destaque das teclas pressionadas.
+    #[test]
+    fn highlighting_pressed_keys_is_off_by_default_and_independent_from_the_representation() {
+        let temp = tempfile::tempdir().unwrap();
+        let (_, vata) = fixtures();
+        let mut store = PreferenceStore::open(temp.path()).unwrap();
+        let named = store.rename_device(&vata, Some("Teclado"), 0).unwrap();
+        assert!(!named.devices[0].highlight_keys);
+        let on = store.set_device_highlight_keys(&vata, true, 1).unwrap();
+        assert!(on.devices[0].highlight_keys);
+        assert_eq!(on.devices[0].keyboard, KeyboardPreference::Global);
+        assert_eq!(on.devices[0].custom_name.as_deref(), Some("Teclado"));
+        assert_eq!(
+            store
+                .set_device_highlight_keys(&vata, false, 1)
+                .unwrap_err()
+                .code,
+            ErrorCode::StaleRevision
+        );
+        drop(store);
+
+        let mut store = PreferenceStore::open(temp.path()).unwrap();
+        assert!(store.settings().unwrap().devices[0].highlight_keys);
+        let exported = store.export_settings(|_| true).unwrap();
+        assert_eq!(exported["exceptions"][0]["highlightKeys"], json!(true));
+        let reset = store.reset_settings(2, &[vata.as_str()], false).unwrap();
+        assert!(!reset.devices[0].highlight_keys);
+
+        let association = [ImportAssociation {
+            reference: "unit-1".into(),
+            id: vata.clone(),
+        }];
+        let imported = store
+            .import_settings(exported.to_string().as_bytes(), &association, 3)
+            .unwrap();
+        assert!(imported.devices[0].highlight_keys);
+        // Ausente preserva; `false` desliga; outro tipo invalida o arquivo.
+        let import = |store: &mut PreferenceStore, item: &str, revision| {
+            let file = format!(
+                r#"{{"product":"alloy-engine","version":1,"preferences":{{}},"exceptions":[{{"reference":"unit-1"{item}}}]}}"#
+            );
+            store.import_settings(file.as_bytes(), &association, revision)
+        };
+        let kept = import(&mut store, "", 4).unwrap();
+        assert!(kept.devices[0].highlight_keys);
+        assert!(import(&mut store, r#","highlightKeys":"sim""#, 5).is_err());
+        let off = import(&mut store, r#","highlightKeys":false"#, 5).unwrap();
+        assert!(!off.devices[0].highlight_keys);
+    }
+
+    #[test]
+    fn migration_to_highlight_keys_preserves_the_preferences_of_schema_7() {
+        let temp = tempfile::tempdir().unwrap();
+        let (_, vata) = fixtures();
+        let model = model_owner(DeviceModel::RedragonVataProAbnt2);
+        {
+            let mut store = PreferenceStore::open(temp.path()).unwrap();
+            store.rename_device(&vata, Some("Unidade"), 0).unwrap();
+            store
+                .rename_device(model.clone(), Some("Modelo"), 1)
+                .unwrap();
+            store
+                .0
+                .execute_batch(
+                    "ALTER TABLE device_preferences DROP COLUMN highlight_keys;
+                     ALTER TABLE model_preferences DROP COLUMN highlight_keys;
+                     PRAGMA user_version = 7;",
+                )
+                .unwrap();
+        }
+        let mut store = PreferenceStore::open(temp.path()).unwrap();
+        let settings = store.settings().unwrap();
+        assert_eq!(settings.revision, 2);
+        assert_eq!(settings.devices[0].custom_name.as_deref(), Some("Unidade"));
+        assert_eq!(settings.models[0].custom_name.as_deref(), Some("Modelo"));
+        assert!(!settings.devices[0].highlight_keys && !settings.models[0].highlight_keys);
+        let on = store.set_device_highlight_keys(model, true, 2).unwrap();
+        assert!(on.models[0].highlight_keys && !on.devices[0].highlight_keys);
+    }
+
     #[test]
     fn portable_exchange_validates_whole_transaction_and_preserves_unrelated_state() {
         let temp = tempfile::tempdir().unwrap();
@@ -987,9 +1103,12 @@ mod tests {
             store
                 .set_device_keyboard(model_owner(DeviceModel::RedragonVataProAbnt2), custom, 3)
                 .unwrap();
+            store
+                .set_device_highlight_keys(model_owner(DeviceModel::RedragonVataProAbnt2), true, 4)
+                .unwrap();
             assert_eq!(
                 store
-                    .rename_device(model_owner(DeviceModel::Unknown), Some("X"), 4)
+                    .rename_device(model_owner(DeviceModel::Unknown), Some("X"), 5)
                     .unwrap_err()
                     .code,
                 ErrorCode::InvalidValue
@@ -1014,12 +1133,14 @@ mod tests {
                     custom_name: Some("Fone do João".into()),
                     battery: BatteryPreference::Custom(25),
                     keyboard: KeyboardPreference::Global,
+                    highlight_keys: false,
                 },
                 ModelPreference {
                     model: DeviceModel::RedragonVataProAbnt2,
                     custom_name: None,
                     battery: BatteryPreference::Global,
                     keyboard: custom,
+                    highlight_keys: true,
                 },
             ]
         );
@@ -1087,7 +1208,9 @@ mod tests {
                 .0
                 .execute_batch(
                     "DROP TABLE eq_slot_names; DROP TABLE battery_episodes;
-                     DROP TABLE model_preferences; PRAGMA user_version = 4;",
+                     DROP TABLE model_preferences;
+                     ALTER TABLE device_preferences DROP COLUMN highlight_keys;
+                     PRAGMA user_version = 4;",
                 )
                 .unwrap();
         }
@@ -1156,7 +1279,12 @@ mod tests {
             store.save_battery_episode(&model, episode).unwrap();
             store
                 .0
-                .execute_batch("DROP TABLE eq_slot_names; PRAGMA user_version = 6;")
+                .execute_batch(
+                    "DROP TABLE eq_slot_names;
+                     ALTER TABLE device_preferences DROP COLUMN highlight_keys;
+                     ALTER TABLE model_preferences DROP COLUMN highlight_keys;
+                     PRAGMA user_version = 6;",
+                )
                 .unwrap();
             named.revision
         };
@@ -1165,7 +1293,7 @@ mod tests {
             .0
             .pragma_query_value(None, "user_version", |row| row.get(0))
             .unwrap();
-        assert_eq!(version, 7);
+        assert_eq!(version, SCHEMA_VERSION);
         assert_eq!(store.battery_episode(&model).unwrap(), episode);
         let settings = store.settings().unwrap();
         assert_eq!(settings.revision, revision);

@@ -254,6 +254,8 @@ pub struct LocalDevicePreference {
     pub last_access: Option<u64>,
     pub battery: BatteryPreference,
     pub keyboard: KeyboardPreference,
+    /// Destacar na prévia a tecla pressionada (REF-043). Só a escolha é guardada.
+    pub highlight_keys: bool,
 }
 
 /// Escopo das preferências de apresentação (nome, bateria, teclado). Unidade
@@ -306,6 +308,8 @@ pub struct ModelPreference {
     pub custom_name: Option<String>,
     pub battery: BatteryPreference,
     pub keyboard: KeyboardPreference,
+    /// Destacar na prévia a tecla pressionada (REF-043). Só a escolha é guardada.
+    pub highlight_keys: bool,
 }
 
 /// Publica as preferências de modelo com o ID de sessão de cada unidade sem
@@ -325,6 +329,7 @@ pub fn project_model_preferences(snapshot: &mut SettingsSnapshot, devices: &[Dev
             last_access: None,
             battery: stored.map(|item| item.battery).unwrap_or_default(),
             keyboard: stored.map(|item| item.keyboard).unwrap_or_default(),
+            highlight_keys: stored.is_some_and(|item| item.highlight_keys),
         });
     }
 }
@@ -397,6 +402,9 @@ pub struct PortableException {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub keyboard: Option<KeyboardPreference>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub highlight_keys: Option<bool>,
 }
 
 #[derive(Debug, Serialize, TS)]
@@ -471,6 +479,10 @@ pub fn preview_import(
                     .remove("keyboard")
                     .map(crate::decode_request)
                     .transpose()?;
+                let highlight_keys = item
+                    .remove("highlightKeys")
+                    .map(crate::decode_request)
+                    .transpose()?;
                 ignored_fields.extend(
                     item.into_iter()
                         .map(|(key, _)| key)
@@ -481,6 +493,7 @@ pub fn preview_import(
                     custom_name,
                     battery,
                     keyboard,
+                    highlight_keys,
                 });
             }
             parsed

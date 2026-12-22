@@ -585,13 +585,17 @@ mod tests {
                 custom_name: Some("Fone do João".into()),
                 battery: Default::default(),
                 keyboard: Default::default(),
+                highlight_keys: true,
             }],
         };
         project_model_preferences(&mut snapshot, devices);
         snapshot
             .devices
             .into_iter()
-            .map(|item| (item.id, item.custom_name))
+            .map(|item| {
+                assert_eq!(item.highlight_keys, item.custom_name.is_some());
+                (item.id, item.custom_name)
+            })
             .collect()
     }
 

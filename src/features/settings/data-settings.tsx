@@ -380,6 +380,12 @@ export function DataSettings({
                         : `${t(choices.keyboardLayout[exception.keyboard.layout])} · ${t(choices.keyboardFormat[exception.keyboard.format])}`}
                     </p>
                   )}
+                  {exception.highlightKeys !== undefined && (
+                    <p>
+                      {t("Destacar teclas pressionadas")} ·{" "}
+                      {exception.highlightKeys ? "✓" : "—"}
+                    </p>
+                  )}
                   <div className="settings-association-field">
                     <label
                       htmlFor={`${associationId}-${index}`}
@@ -399,7 +405,8 @@ export function DataSettings({
                             (device) =>
                               (!exception.battery ||
                                 device.model === "astro_a50_gen4_pc_xbox") &&
-                              (!exception.keyboard ||
+                              ((!exception.keyboard &&
+                                exception.highlightKeys === undefined) ||
                                 device.model === "redragon_vata_pro_abnt2"),
                           )
                           .map((device) => ({
