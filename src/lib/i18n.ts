@@ -126,6 +126,12 @@ const english = {
   "Acesso HID negado.": "HID access denied.",
   "Leitura da memória indisponível.": "Headset memory read unavailable.",
   "Ativar slot": "Activate slot",
+  "Ativando…": "Activating…",
+  "Não foi possível ativar o slot": "Slot",
+  ". O slot": " could not be activated. Slot",
+  "continua em uso.": "is still in use.",
+  "Não foi possível confirmar o slot em uso. Leia a memória novamente.":
+    "The slot in use could not be confirmed. Read the memory again.",
   "Aplicar ao slot": "Apply to slot",
   "Renomear slot": "Rename slot",
   "Nome do slot": "Name of slot",

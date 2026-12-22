@@ -197,7 +197,7 @@ export function SlotMemory({
   device,
   demo,
   active,
-  selected,
+  selected: open,
   onSelect,
 }: {
   session: SlotSession;
@@ -211,10 +211,14 @@ export function SlotMemory({
   const t = useText();
   const fieldId = useId();
   const state = useSyncExternalStore(session.subscribe, session.snapshot);
-  const { snapshot, memory, names, busy } = state;
+  const { snapshot, memory, names, busy, inUse, activating, notActivated } =
+    state;
+  // Sem saber qual slot está em uso, nenhum cartão aparece como aberto.
+  const selected = notActivated && !notActivated.inUse ? null : open;
   const [renaming, setRenaming] = useState<number | null>(null);
   const readable = memoryReadable(device, demo);
   const accessDenied = device?.connection === "connected" && !readable && !demo;
+  const denied = snapshot?.availability === "permission_denied";
   const writable = session.writable;
   const banks = selected ? memory?.slots[selected - 1] : undefined;
   const savable = demo || Boolean(snapshot?.savable);
@@ -278,9 +282,11 @@ export function SlotMemory({
       <p className="sr-only" role="status">
         {busy === "save"
           ? t("Gravando…")
-          : state.saved
-            ? `${t("Slot")} ${slotNumber(state.saved)}: ${t("Gravado")}`
-            : ""}
+          : activating
+            ? `${t("Slot")} ${slotNumber(activating)}: ${t("Ativando…")}`
+            : state.saved
+              ? `${t("Slot")} ${slotNumber(state.saved)}: ${t("Gravado")}`
+              : ""}
       </p>
       {state.failed && (
         <p role="alert" className="eq-save-failure">
@@ -291,11 +297,24 @@ export function SlotMemory({
           </span>
         </p>
       )}
+      {notActivated && (
+        <p role="alert" className="eq-save-failure">
+          <CircleAlert size={16} aria-hidden />
+          <span>
+            {notActivated.inUse
+              ? `${t("Não foi possível ativar o slot")} ${slotNumber(notActivated.slot)}${t(". O slot")} ${slotNumber(notActivated.inUse)} ${t("continua em uso.")}`
+              : t(
+                  "Não foi possível confirmar o slot em uso. Leia a memória novamente.",
+                )}
+          </span>
+        </p>
+      )}
       <div className="eq-slot-list">
         {[1, 2, 3].map((slot) => {
           const values = memory?.slots[slot - 1];
           const name = values ? nameOf(slot) : t("Indisponível");
-          const inUse = memory?.activeSlot === slot;
+          const current = inUse === slot;
+          const starting = activating === slot;
           const pending = values !== undefined && unsaved(values);
           return (
             <ItemMenu
@@ -310,30 +329,45 @@ export function SlotMemory({
                   action: "activate",
                   label: t("Ativar slot"),
                   Icon: CircleCheck,
-                  disabled: inUse || !writable,
+                  disabled: current || !writable,
                 },
                 { action: "rename", label: t("Renomear slot"), Icon: Pencil },
               ]}
               onAction={(action) => {
                 if (action === "rename") setRenaming(slot);
-                else void session.activate(slot);
+                else onSelect(`${session.prefix}${slot}`);
               }}
             >
               <button
                 type="button"
                 className="eq-slot-open"
-                disabled={!values || busy !== null}
+                disabled={!values}
+                // Sem `disabled`, o foco do teclado continua no cartão durante
+                // a troca.
+                aria-disabled={busy !== null || undefined}
                 aria-pressed={values && selected === slot}
-                onClick={() => onSelect(`${session.prefix}${slot}`)}
+                onClick={() => {
+                  if (busy === null) onSelect(`${session.prefix}${slot}`);
+                }}
               >
                 <strong>{slotNumber(slot)}</strong>
                 <span className="eq-slot-text">
                   <span className="eq-slot-name" data-tooltip={name}>
                     {name}
                   </span>
-                  {(inUse || pending || state.saved === slot) && (
+                  {(current || starting || pending || state.saved === slot) && (
                     <span className="eq-slot-state">
-                      {inUse && (
+                      {starting && (
+                        <span>
+                          <LoaderCircle
+                            size={14}
+                            aria-hidden
+                            className="eq-saving"
+                          />
+                          {t("Ativando…")}
+                        </span>
+                      )}
+                      {current && (
                         <span>
                           <Headphones size={14} aria-hidden />
                           {t("Em uso")}
@@ -364,10 +398,11 @@ export function SlotMemory({
         <p role="status">{t("Acesso HID negado.")}</p>
       )}
       {snapshot?.firmwareUnvalidated && <p role="status">{t(firmwareText)}</p>}
-      {snapshot && !snapshot.memory && (
+      {/* A troca sem confirmação já tem o próprio aviso. */}
+      {snapshot && !snapshot.memory && (!notActivated || denied) && (
         <p role="status">
           {t(
-            snapshot.availability === "permission_denied"
+            denied
               ? "Acesso HID negado."
               : snapshot.availability === "stale"
                 ? "A memória mudou durante a leitura. Atualize para comparar."

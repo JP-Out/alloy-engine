@@ -79,14 +79,14 @@
 
 .eq-modes button:hover,
 .eq-menu button:hover,
-.eq-slot:has(.eq-slot-open:not(:disabled)):hover,
+.eq-slot:has(.eq-slot-open:not(:disabled, [aria-disabled])):hover,
 .eq-preset-row:hover {
   background-color: var(--alloy-hover);
 }
 
 .eq-modes button:active,
 .eq-menu button:active,
-.eq-slot:has(.eq-slot-open:not(:disabled):active),
+.eq-slot:has(.eq-slot-open:not(:disabled, [aria-disabled]):active),
 .eq-preset-row:active {
   background-color: var(--alloy-pressed);
 }
@@ -762,7 +762,7 @@
   padding: 3px 4px 3px 11px;
 }
 
-.eq-slot-open:disabled {
+.eq-slot-open:is(:disabled, [aria-disabled]) {
   cursor: not-allowed;
 }
 
