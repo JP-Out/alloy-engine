@@ -168,3 +168,7 @@ PR #70 em revisão. [Pranchas e critérios](docs/NOTAS-USO.md#ref-055--textos-de
 ## REF-013/017 · Slots e memória do A50 · 22/12/2026
 
 PR #77. [Decisões](docs/NOTAS-USO.md#ref-013--reorganizar-as-ações-dos-slots-de-memória-do-headset-em-um-menu-de-contexto). Nove passos do [roteiro](TESTING.md#ref-013017--slots-e-memória-do-a50) executados no A50. Sem ensaio no aparelho: "Aplicar ao slot NN" e a sobrevivência de uma edição não gravada ao ciclo de energia.
+
+## REF-052 e REF-061 · Layout do Equalizador · 22/12/2026
+
+PR #78. [Decisões](docs/NOTAS-USO.md#ref-052--equalizador-sem-sobreposição-na-janela-estreita-360-px). [Validação](TESTING.md#ref-052-e-ref-061--equalizador-estreito-e-altura-dos-painéis) no WebKitGTK com headset simulado. Tamanho aprovado pelo usuário pelas capturas, sem ensaio na janela real.

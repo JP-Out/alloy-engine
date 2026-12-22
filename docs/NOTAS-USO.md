@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Evitar textos explicativos sobre o funcionamento interno da interface (tooltips e notas do tipo "como isso funciona"): manter apenas mensagens curtas que informem um fato ou um estado úteis ao usuário. Manter tudo padronizado: usar somente as cores, os tamanhos e os espaçamentos já definidos no Design System (quadro Foundations do Figma: https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65), sem inventar valores novos; se faltar um valor, defini-lo primeiro no Figma a partir dos tokens existentes. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 21 referências pendentes — 2 de interface, 9 de lógica e 10 de prototipação.
+**Resumo:** 19 referências pendentes — nenhuma de interface, 9 de lógica e 10 de prototipação.
 
 ## Ordem de execução
 
@@ -102,7 +102,7 @@ Prototipar com os componentes e tokens do Foundations, nos dois temas, e entrega
 
 ### Onda 4 — Implementar o que foi aprovado e investigado
 
-**Situação em 22/12/2026:** concluídas a REF-034 (PR #49), a REF-035/036 (PR #59), a REF-044 (PR #67), a REF-009/019 (PR #66), a REF-053 (PR #62), a REF-014 (PR #72), a REF-002 (PR #73), a REF-015 (PR #74), a REF-040 (PR #75), a REF-026 (PR #76) e a REF-013/017 (PR #77). Pendentes: REF-052 e REF-061.
+**Situação em 22/12/2026:** concluídas a REF-034 (PR #49), a REF-035/036 (PR #59), a REF-044 (PR #67), a REF-009/019 (PR #66), a REF-053 (PR #62), a REF-014 (PR #72), a REF-002 (PR #73), a REF-015 (PR #74), a REF-040 (PR #75), a REF-026 (PR #76), a REF-013/017 (PR #77) e a REF-052 com a REF-061 (PR #78). Nenhuma pendente.
 
 | Ordem | REF                       | O que é                                                                                                    | Depende de                              |
 | ----- | ------------------------- | ---------------------------------------------------------------------------------------------------------- | --------------------------------------- |
@@ -403,14 +403,13 @@ Ajustes de aparência, layout e padronização de componentes com referência vi
 ### REF-052 — Equalizador sem sobreposição na janela estreita (360 px)
 
 - **Data:** 21/12/2026
-- **Status:** [Protótipo da variante A](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=845-31958) aprovado pelo usuário em 22/12/2026. Implementação e validação no WebKitGTK pendentes.
+- **Status:** Concluída (22/12/2026, merge do PR #78, junto com a REF-061). [Protótipo da variante A](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=845-31958) aprovado pelo usuário em 22/12/2026. Validada no WebKitGTK com headset simulado; o usuário aprovou pelas capturas, sem ensaio na janela real. Revisada em outra sessão do Claude, sem DuoForge. Ver a [validação no WebKitGTK](../TESTING.md#ref-052-e-ref-061--equalizador-estreito-e-altura-dos-painéis).
 - **Decisão visual:** Até 440 px de largura do contêiner do equalizador (544 px de janela no layout atual), manter as cinco bandas lado a lado com rótulos numéricos, Hz e dB na escala lateral e nomes acessíveis completos. Colocar o seletor Básico/Avançado em linha própria, “Em uso” acima de “Não gravado” e a legenda do gráfico em duas linhas, mantendo o nome do canal inteiro. Preservar o layout normal acima desse limite.
 - **Área:** ASTRO A50 / Equalizador / editor básico e barra do editor
 - **Categoria:** Interface e consistência visual (com protótipo da variante estreita)
 - **Comportamento atual:** Na validação do PR #59 (20/12/2026, prévia nativa no WebKitGTK, dispositivos simulados), com a janela na largura mínima de 360 px (`minWidth` do `tauri.conf.json`), o editor básico do Equalizador se sobrepõe: os rótulos "Banda N" e as frequências ("4.001 Hz") invadem as colunas vizinhas, as caixas de ganho ("+6 dB") passam da coluna e o seletor Básico/Avançado sai do cartão. O defeito já existia na `main`, antes da REF-035/036; o cabeçalho da visão está correto nessa largura.
 - **Causa (leitura do CSS em 21/12/2026):** a 360 px a área do Equalizador tem cerca de 256 px (64 px da barra lateral e 20 px de recuo de cada lado) e o editor, com o recuo de 16 px da regra `@container (max-width: 560px)`, cerca de 222 px. A grade `.eq-faders` (20 px da escala e cinco colunas com intervalo de 6 px) deixa cerca de 34 px por banda, mas `.eq-fader-value` tem `min-inline-size: 70px`, que vence o `max-inline-size: 100%`, e os rótulos de banda e de frequência usam `white-space: nowrap`. Na barra, o grupo de ações (lugar do Desfazer, Restaurar e o seletor com dois botões de 92 px) não quebra (`flex: none`) e soma cerca de 284 px.
 - **Comportamento desejado:** Na largura mínima e em larguras intermediárias, o editor mostra as cinco bandas, os ganhos e o seletor de modo sem sobreposição, sem estouro do cartão e sem rolagem horizontal da página, nos dois temas e nos idiomas disponíveis. A largura normal não muda.
-- **Próximas etapas:** Implementar a variante com regras de contêiner e validar no WebKitGTK real a 360, 420 e 560 px, nos dois temas e em português e inglês.
 - **Critérios de aceite:**
   - A 360 px, nenhum rótulo, valor ou controle do editor sobrepõe outro nem passa do cartão.
   - O valor de cada banda continua editável e legível, com a unidade identificável.
@@ -430,7 +429,10 @@ Ajustes de aparência, layout e padronização de componentes com referência vi
   - A 1920 × 1080, buscar exibir de três a cinco presets pessoais completos sem rolar, além dos de fábrica, mantendo a memória visível. Usar a altura útil como referência para iniciar a rolagem, sem impor um limite fixo de itens.
   - Manter os cabeçalhos e ações de criação e importação acessíveis. Usar rolagem interna quando necessário, sem cortar menus ou foco do teclado. Preservar a rolagem vertical da página no layout empilhado da REF-052.
   - Comparar zero, um, três, cinco e mais de cinco presets pessoais, incluindo nomes longos, nos modos Básico e Avançado, nos dois temas e idiomas no WebKitGTK. Reproduzir as duas capturas de referência.
-- **Status:** Correção solicitada junto com a REF-052 na Onda 4. Implementação e validação pendentes. Ver [biblioteca do equalizador](../DEVICE_UI_SPEC.md).
+- **Implementação (22/12/2026):** Em duas colunas, editor e Presets medem 524 px com qualquer quantidade de presets, e a memória não se move. A lista pessoal mostra três linhas e rola por dentro. Trilhos e gráfico preenchem o editor (trilho de 294 px, antes 144; gráfico de 286 px, antes 234). Em janelas baixas, a página rola.
+- **Ajuste pedido pelo usuário (22/12/2026):** A primeira versão esticava os painéis até 736 px a 1920 × 1080, e o usuário achou o equalizador grande demais e largo demais. A altura deixou de seguir a janela e a largura máxima da visão passou de 1280 para 1040 px (editor de 982 para 742 px). Ele confirmou que achava a visão larga demais e estranhou a lista ainda não rolar com cinco presets pessoais; agora ela rola a partir do quarto.
+- **Correção incluída:** Desde o PR #77, o gráfico do modo Avançado encostava nos campos da banda. O intervalo de 16 px voltou em todas as larguras.
+- **Status:** Concluída (22/12/2026, merge do PR #78, junto com a REF-052). Tamanho aprovado pelo usuário: 1040 px de largura e trilhos de 294 px. Validada no WebKitGTK com headset simulado; o usuário aprovou pelas capturas, sem ensaio na janela real. Revisada em outra sessão do Claude, sem DuoForge. Ver a [validação no WebKitGTK](../TESTING.md#ref-052-e-ref-061--equalizador-estreito-e-altura-dos-painéis).
 
 ## Lógica e comportamento funcional
 

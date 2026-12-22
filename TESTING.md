@@ -1649,3 +1649,30 @@ Nove passos executados no Alloy Dev do PR #77. O usuário conferiu a interface e
 - **7.** Cancelar preservou as edições ativas e os valores gravados anteriores. Com 03 em uso, “Gravar tudo” persistiu a banda 3 dos slots 03 e 01 e o Retorno de voz. O slot 01 foi gravado mesmo fora de uso. A leitura voltou a funcionar após o fone sair da suspensão.
 - **8.** Após desligar e religar o headset e reconectar a base, os três ajustes persistiram e 03 continuou em uso. Não havia edição pendente nesse ciclo, portanto a sobrevivência de uma edição não gravada permanece sem validação. Após a restauração autorizada, os bancos ativos e gravados dos três slots, o slot em uso, o Retorno de voz, o Noise Gate e os Alertas coincidiram com o backup.
 - **9.** O usuário confirmou o nome local no cartão 01 após reabrir o mesmo perfil e ler a memória. O nome físico permaneceu igual ao original nos dois bancos. A comparação final com o backup não encontrou diferenças nos dados verificados.
+
+## REF-052 e REF-061 · Equalizador estreito e altura dos painéis
+
+**Automatizado.** `tests/dom/equalizer-layout.test.mjs` cobre os textos visíveis e acessíveis das bandas, o limite de 440 px, a ausência de teto fixo na lista, as ações fora da área que rola e o recuo do foco. O happy-dom não calcula layout.
+
+**WebKitGTK 2.52.6, com headset simulado (22/12/2026).** Página real do Equalizador com IPC simulado, sem o aplicativo Tauri. Medições e capturas fora do Git.
+
+| Cenário | Resultado |
+| --- | --- |
+| 360, 420, 544 e 560 px, Básico e Avançado, dois temas e idiomas | Nenhum texto ou controle sobreposto ou fora do cartão; sem rolagem horizontal |
+| 360 px, Avançado, frequência "15000" | Número e unidade inteiros no campo |
+| 545, 560 e 800 px, antes e depois | Básico com as mesmas alturas e posições dos cartões; Avançado 16 px mais alto, pelo intervalo recuperado entre o gráfico e os campos |
+| 1920 × 1080, zero, um, três, cinco e oito presets pessoais, Básico e Avançado, tema escuro em português e claro em inglês | Painéis de 524 px alinhados; editor com 742 px de largura; três presets pessoais inteiros; memória sempre no mesmo lugar e visível; sem rolagem da página |
+| 1920 × 1080, estado anterior | Editor com 982 × 374 px; Presets com 448 e 616 px; memória 168 px mais baixa com a lista cheia, como nas capturas do usuário |
+| 1024 × 768, 1280 × 720 e 1366 × 768, cinco presets | Painéis de 524 px alinhados; a página rola |
+| Oito presets, foco no último item e menu aberto pelo teclado | Contorno e menu inteiros |
+
+### Conferência na janela real
+
+O usuário aprovou o tamanho pelas capturas em 22/12/2026. Este roteiro ainda não foi executado.
+
+| Passo | Resultado esperado |
+| --- | --- |
+| Estreitar a janela até o mínimo, em Básico e Avançado | Cinco bandas legíveis; Desfazer, Restaurar e seletor ao alcance |
+| Editar um ganho pelo campo e pelo trilho na janela estreita | O valor muda e continua legível |
+| Maximizar a janela e criar ou excluir presets | Os painéis e a memória não se movem |
+| Avaliar o tamanho do equalizador com a janela maximizada | Altura e largura agradam |
