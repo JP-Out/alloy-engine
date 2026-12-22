@@ -823,7 +823,7 @@ mod tests {
         let write = board.state(&id("vata"), 1).unwrap().write;
         assert!(write.enabled);
         let access = write.access.unwrap();
-        assert_eq!(access.brightness, [0, 1, 2, 3, 4, 5]);
+        assert_eq!(access.brightness, [1, 2, 3, 4, 5]);
         // O acesso direto de bancada da 07.4 nunca escreve.
         let device = VataBoard::new(ReadMode::Device).with_writes(true);
         assert!(!device.write);
@@ -908,7 +908,7 @@ mod tests {
         let (mut board, revision) = writable(4);
         let vata = id("vata");
         let job = board
-            .prepare(&vata, 1, revision, Intent::Brightness { value: 0 })
+            .prepare(&vata, 1, revision, Intent::Lighting { on: false })
             .unwrap();
         let result = WriteResult::Unconfirmed {
             intent: job.intent,
