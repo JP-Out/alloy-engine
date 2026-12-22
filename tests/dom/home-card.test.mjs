@@ -63,10 +63,13 @@ const cards = () => [...document.querySelectorAll("[data-device-id]")];
 /** Nome acessível do cartão, lido do elemento apontado por aria-labelledby. */
 const accessibleName = (card) =>
   document.getElementById(card.getAttribute("aria-labelledby"))?.textContent;
-/** Atributos `title` do cartão e de tudo o que está dentro dele. */
+/** Dicas (`title` nativo ou `data-tooltip`) do cartão e do que ele contém. */
 const titles = (card) =>
-  [card, ...card.querySelectorAll("[title]")]
-    .map((element) => element.getAttribute("title"))
+  [card, ...card.querySelectorAll("[title], [data-tooltip]")]
+    .map(
+      (element) =>
+        element.getAttribute("title") ?? element.getAttribute("data-tooltip"),
+    )
     .filter((title) => title !== null);
 
 test("cartões sem tooltip com o nome, na grade e na lista", async () => {
@@ -100,7 +103,7 @@ test("cartões sem tooltip com o nome, na grade e na lista", async () => {
       "Mostrar grade",
       "Mostrar lista",
     ])
-      assert.equal(byLabel(label)?.getAttribute("title"), label);
+      assert.equal(byLabel(label)?.getAttribute("data-tooltip"), label);
   } finally {
     await act(async () => root.unmount());
     container.remove();

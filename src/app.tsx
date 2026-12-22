@@ -31,6 +31,7 @@ import {
   type DeviceView,
   type Route,
 } from "./features/navigation/routes";
+import { TooltipLayer } from "./components/tooltip";
 import { ContextMenu } from "./features/navigation/context-menu";
 import { useEscapeBack } from "./features/navigation/escape";
 import {
@@ -585,6 +586,7 @@ function AppContent({
 
   return (
     <div className="alloy-window bg-background text-foreground">
+      <TooltipLayer />
       <ContextMenu back={back} />
       <Header
         channel={channel}

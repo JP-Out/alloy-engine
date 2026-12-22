@@ -40,7 +40,7 @@ export function Header({
           <abbr
             className="alloy-channel-badge"
             data-tone={badge.tone}
-            title={t(badge.title)}
+            data-tooltip={t(badge.title)}
             aria-label={t(badge.title)}
           >
             {badge.text}
@@ -52,7 +52,7 @@ export function Header({
           variant="ghost"
           size="icon"
           aria-label={toggleLabel}
-          title={toggleLabel}
+          data-tooltip={toggleLabel}
           aria-disabled={pending || undefined}
           onClick={() => {
             if (!pending) onTheme(dark ? "light" : "dark");
@@ -69,7 +69,7 @@ export function Header({
           variant="ghost"
           size="icon"
           aria-label={t("Configurações")}
-          title={t("Configurações")}
+          data-tooltip={t("Configurações")}
           aria-pressed={settingsOpen || undefined}
           onClick={onSettings}
         >

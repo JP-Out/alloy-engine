@@ -80,7 +80,7 @@ export function PresetMenu({
             type="button"
             className="eq-preset-name"
             aria-pressed={selected}
-            title={name}
+            data-tooltip={name}
             onClick={onSelect}
             onKeyDown={(event) => {
               if (

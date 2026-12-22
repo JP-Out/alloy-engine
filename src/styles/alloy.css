@@ -15,6 +15,7 @@
   --alloy-text: #ffffff;
   --alloy-muted: #aaaaaa;
   --alloy-outline: rgb(255 255 255 / 10%);
+  --alloy-outline-high: rgb(255 255 255 / 30%);
   --alloy-blue: #1196ff;
   --alloy-accent: #1196ff;
   --alloy-hover: rgb(255 255 255 / 9%);
@@ -26,6 +27,7 @@
   --alloy-card-pressed: #30333a;
   --alloy-card-outline-hover: rgb(255 255 255 / 22%);
   --alloy-text-disabled: rgb(255 255 255 / 30%);
+  --alloy-tooltip-size: 280px;
 }
 
 :root[data-theme="light"] {
@@ -35,6 +37,7 @@
   --alloy-text: rgb(0 0 0 / 90%);
   --alloy-muted: #595959;
   --alloy-outline: rgb(34 36 37 / 10%);
+  --alloy-outline-high: rgb(34 36 37 / 30%);
   --alloy-accent: #006bb8;
   --alloy-hover: rgb(34 36 37 / 8%);
   --alloy-pressed: rgb(34 36 37 / 14%);
@@ -255,6 +258,26 @@ h1[tabindex="-1"]:focus {
 /* REF-035/036: cabeçalho global das visões de um periférico. Título à
    esquerda; estado de conexão e bateria à direita, quando a tela os tiver.
    Quebra para baixo do título quando a largura não comporta os dois. */
+/* REF-002: não recebe o ponteiro nem desloca o conteúdo; acima dos menus. */
+.alloy-tooltip {
+  position: fixed;
+  inset: 0 auto auto 0;
+  z-index: 70;
+  inline-size: max-content;
+  max-inline-size: min(var(--alloy-tooltip-size), 100vw - 16px);
+  padding: 8px 12px;
+  background: var(--alloy-surface);
+  border: 1px solid var(--alloy-outline-high);
+  border-radius: 8px;
+  color: var(--alloy-text);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+  text-align: start;
+  pointer-events: none;
+}
+
 /*
  * Menu de contexto do Alloy Engine (REF-009): o mesmo padrão do menu de
  * presets (`.eq-menu`), sem largura fixa. Acompanha o rótulo mais longo; só a

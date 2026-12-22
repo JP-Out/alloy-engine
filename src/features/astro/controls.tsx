@@ -10,7 +10,6 @@ import {
 import {
   createContext,
   useContext,
-  useEffect,
   useLayoutEffect,
   useId,
   useRef,
@@ -26,7 +25,6 @@ import {
 } from "../../lib/contracts";
 import { Select } from "../../components/ui/select";
 import { LocaleContext, useText, type Text } from "../../lib/i18n";
-import { escapeReturns } from "../navigation/escape";
 import { rangeKeys, useRangeGesture } from "../../lib/range-gesture";
 
 const reason: Partial<Record<Availability, Text>> = {
@@ -72,42 +70,18 @@ export function CapabilityState({
 export function Help({ label, text }: { label: Text; text: Text }) {
   const t = useText();
   const detail = useId();
-  const [dismissed, setDismissed] = useState(false);
-  const [hovered, setHovered] = useState(false);
-  const [focused, setFocused] = useState(false);
-  const visible = (hovered || focused) && !dismissed;
-  useEffect(() => {
-    if (!visible) return;
-    // A dica visível (por foco ou mouse) fecha com Esc antes da navegação
-    // global, sem mover o foco atual.
-    function dismiss(event: globalThis.KeyboardEvent) {
-      if (!escapeReturns(event, document)) return;
-      event.preventDefault();
-      setDismissed(true);
-    }
-    document.addEventListener("keydown", dismiss);
-    return () => document.removeEventListener("keydown", dismiss);
-  }, [visible]);
   return (
-    <span
-      className="astro-help"
-      onPointerEnter={() => setHovered(true)}
-      onPointerLeave={() => setHovered(false)}
-    >
+    <span className="astro-help">
       <button
         type="button"
         aria-label={t(label)}
         aria-describedby={detail}
-        onFocus={() => {
-          setFocused(true);
-          setDismissed(false);
-        }}
-        onBlur={() => setFocused(false)}
-        onPointerEnter={() => setDismissed(false)}
+        data-tooltip={t(text)}
+        data-tooltip-toggle
       >
         <CircleHelp aria-hidden size={16} />
       </button>
-      <span role="tooltip" id={detail} data-dismissed={dismissed}>
+      <span className="sr-only" id={detail}>
         {t(text)}
       </span>
     </span>

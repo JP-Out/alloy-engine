@@ -150,7 +150,7 @@ function EditableName({
           variant="ghost"
           size="icon"
           aria-label={t("Editar nome")}
-          title={t("Editar nome")}
+          data-tooltip={t("Editar nome")}
           disabled={busy}
           onClick={() => {
             selectOnFocus.current = true;

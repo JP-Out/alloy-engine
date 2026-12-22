@@ -416,7 +416,7 @@ export function EqualizerPage({
           <div className="eq-toolbar">
             <h2
               className="text-section font-semibold"
-              title={current?.preset.name}
+              data-tooltip={current?.preset.name}
             >
               {current?.preset.name ?? t("Equalizador")}
             </h2>
@@ -432,7 +432,7 @@ export function EqualizerPage({
                     className="eq-tool"
                     aria-label={t("Desfazer")}
                     aria-keyshortcuts="Control+Z"
-                    title={t("Desfazer")}
+                    data-tooltip={t("Desfazer")}
                     onClick={() => library.undo(current.preset.id)}
                   >
                     <Undo2 size={20} aria-hidden />
@@ -444,7 +444,7 @@ export function EqualizerPage({
                 variant="ghost"
                 size="icon"
                 className="eq-tool"
-                title={t("Restaurar parâmetros do preset")}
+                data-tooltip={t("Restaurar parâmetros do preset")}
                 aria-label={t("Restaurar parâmetros do preset")}
                 disabled={
                   !current || sameBands(current.completed, current.baseline)
@@ -501,7 +501,7 @@ export function EqualizerPage({
               size="icon"
               className="eq-tool eq-library-action"
               disabled={busy}
-              title={t("Importar .astroeq")}
+              data-tooltip={t("Importar .astroeq")}
               aria-label={t("Importar .astroeq")}
               onClick={() => open({ kind: "import", preview: null })}
             >
@@ -526,7 +526,7 @@ export function EqualizerPage({
                 size="icon"
                 className="eq-tool eq-library-action"
                 disabled={!current || busy}
-                title={t("Novo preset")}
+                data-tooltip={t("Novo preset")}
                 aria-label={t("Novo preset")}
                 onClick={() => {
                   if (current) open({ kind: "new", bands: current.completed });

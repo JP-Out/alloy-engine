@@ -309,26 +309,6 @@
   outline: 2px solid var(--alloy-accent);
 }
 
-.astro-help [role="tooltip"] {
-  position: absolute;
-  z-index: 4;
-  inset: 100% auto auto 0;
-  inline-size: max-content;
-  max-inline-size: min(220px, 48vw);
-  padding: 8px 10px;
-  border: 1px solid var(--alloy-outline);
-  border-radius: 6px;
-  color: var(--alloy-text);
-  background: var(--alloy-background);
-  font-size: 13px;
-  line-height: 18px;
-  visibility: hidden;
-}
-
-.astro-help:is(:hover, :focus-within) [data-dismissed="false"] {
-  visibility: visible;
-}
-
 .astro-choice {
   background: var(--alloy-background);
   border: 1px solid var(--alloy-outline);
@@ -353,18 +333,6 @@
 }
 
 @container (max-width: 340px) {
-  .astro-card {
-    position: relative;
-  }
-  .astro-help {
-    position: static;
-  }
-  .astro-help [role="tooltip"] {
-    inset: auto 16px auto;
-    inline-size: auto;
-    max-inline-size: none;
-    transform: translateY(24px);
-  }
   .astro-details .astro-row {
     display: grid;
     gap: 3px;

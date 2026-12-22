@@ -47,6 +47,7 @@ export function DeviceLayout({
     <div className="device-layout">
       <nav
         className="device-sidebar"
+        data-tooltip-side="right"
         aria-label={t("Navegação do dispositivo")}
       >
         <Button
@@ -54,7 +55,7 @@ export function DeviceLayout({
           size="icon"
           className="size-11"
           aria-label={t("Voltar à Home")}
-          title={t("Voltar à Home")}
+          data-tooltip={t("Voltar à Home")}
           onClick={onHome}
         >
           <ArrowLeft size={24} aria-hidden />
@@ -65,7 +66,7 @@ export function DeviceLayout({
           size="icon"
           className="size-11"
           aria-label={t(deviceViewLabels[primary])}
-          title={t(deviceViewLabels[primary])}
+          data-tooltip={t(deviceViewLabels[primary])}
           aria-current={view === primary ? "page" : undefined}
           aria-disabled={waiting || undefined}
           onClick={() => onView(primary)}
@@ -80,7 +81,7 @@ export function DeviceLayout({
             aria-current={view === "equalizer" ? "page" : undefined}
             aria-disabled={waiting || undefined}
             aria-label={t("Equalizador")}
-            title={t("Equalizador")}
+            data-tooltip={t("Equalizador")}
             onClick={() => onView("equalizer")}
           >
             <AudioLines size={20} aria-hidden />
@@ -91,7 +92,7 @@ export function DeviceLayout({
           size="icon"
           className="mt-auto size-11"
           aria-label={t(deviceViewLabels.settings)}
-          title={t(deviceViewLabels.settings)}
+          data-tooltip={t(deviceViewLabels.settings)}
           aria-current={view === "settings" ? "page" : undefined}
           aria-disabled={waiting || undefined}
           onClick={() => onView("settings")}

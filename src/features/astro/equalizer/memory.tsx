@@ -236,6 +236,15 @@ export function SlotMemory({
       power_cycle: "Simular ciclo de energia",
     }[intent.kind] as Text | undefined);
 
+  const saveBlocked =
+    demo || state?.savable
+      ? undefined
+      : t(
+          state?.firmwareUnvalidated
+            ? firmwareText
+            : "Gravação desabilitada nesta execução ou firmware não validado.",
+        );
+
   return (
     <section className="eq-panel eq-memory" aria-busy={busy}>
       <div className="eq-toolbar">
@@ -255,20 +264,18 @@ export function SlotMemory({
           <Button
             type="button"
             disabled={busy || !canSave}
-            title={
-              demo || state?.savable
-                ? undefined
-                : t(
-                    state?.firmwareUnvalidated
-                      ? firmwareText
-                      : "Gravação desabilitada nesta execução ou firmware não validado.",
-                  )
-            }
+            data-tooltip={saveBlocked}
+            aria-describedby={saveBlocked && `${fieldId}-save-blocked`}
             onClick={() => prepare({ kind: "save", slot: destination })}
           >
             <HardDrive size={16} aria-hidden />
             {t(demo ? "Simular gravação" : "Gravar no headset")}
           </Button>
+          {saveBlocked && (
+            <span className="sr-only" id={`${fieldId}-save-blocked`}>
+              {saveBlocked}
+            </span>
+          )}
         </div>
       </div>
       {memory && (

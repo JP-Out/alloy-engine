@@ -288,7 +288,7 @@ export function SettingsPage({
               className="size-11"
               onClick={onBack}
               aria-label={t("Voltar")}
-              title={t("Voltar")}
+              data-tooltip={t("Voltar")}
             >
               <ArrowLeft size={22} aria-hidden />
             </Button>
@@ -320,7 +320,7 @@ export function SettingsPage({
                   variant="ghost"
                   aria-controls={`settings-${id}`}
                   aria-current={index === selected ? "location" : undefined}
-                  title={t(label)}
+                  data-tooltip={t(label)}
                   onClick={(event) => navigate(index, event.detail === 0)}
                 >
                   <Icon size={18} aria-hidden />
