@@ -129,6 +129,8 @@ export function TooltipLayer() {
     const target = tipOf(event.target);
     if (target === hovered.current) return;
     hovered.current = target;
+    // A dica já aberta pelo foco de teclado continua no mesmo alvo.
+    if (target && shown?.target === target) return;
     hide();
     if (target)
       timer.current = window.setTimeout(() => show(target), TOOLTIP_DELAY_MS);
@@ -197,8 +199,13 @@ export function TooltipLayer() {
       element.style.left = `${left}px`;
       element.style.top = `${top}px`;
     }
+    // Com mais largura, o texto cortado pode passar a caber no próprio alvo.
+    function resize() {
+      if (shown && alreadyVisible(shown.target, shown.text)) setShown(null);
+      else place();
+    }
     place();
-    window.addEventListener("resize", place);
+    window.addEventListener("resize", resize);
     document.addEventListener("scroll", place, true);
     // Um controle que sai da tela ou muda de dica leva a dica junto.
     const observer = new MutationObserver(() => {
@@ -214,7 +221,7 @@ export function TooltipLayer() {
       attributeFilter: ["data-tooltip"],
     });
     return () => {
-      window.removeEventListener("resize", place);
+      window.removeEventListener("resize", resize);
       document.removeEventListener("scroll", place, true);
       observer.disconnect();
     };
