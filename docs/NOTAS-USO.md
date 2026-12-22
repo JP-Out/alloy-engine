@@ -1168,7 +1168,7 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
 - **Status:** Implementada e validada localmente no A50 e no VATA PRO, em revisão no PR #70. O DEX continua restrito ao Figma.
 - **Área:** Headset (ASTRO A50), teclado (VATA PRO) e mouse (Logitech DEX): cabeçalho das visões, cartão da Home, Configurações e avisos das telas
 - **Categoria:** Prototipação e Design System (estados e textos)
-- **Comportamento atual (levantamento de 21/12/2026, código da `main` em `66f245e` e Figma nas páginas 02, 03, 05 e 06):**
+- **Antes da REF-055 (levantamento de 21/12/2026, código da `main` em `66f245e` e Figma nas páginas 02, 03, 05 e 06):**
   - Para o A50, o Figma destaca o estado conectado: headset ligado fora da base, bateria disponível e base conectada. Os outros estados existem só no código.
   - O mesmo estado tem textos diferentes: no cabeçalho do headset, o Figma mostra "Headset conectado" e o app mostra "Ligado · Fora da base"; no teclado, "Teclado conectado"; no mouse, só no Figma, "Mouse conectado" e "Mouse desconectado".
   - **Só no app, sem protótipo:**
@@ -1195,14 +1195,14 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
   - **Detalhado (Configurações do dispositivo, na área que descreve a conexão e a bateria):** cada periférico mostra o que a leitura dele oferece, como base, carregamento e tipo de receptor. Mesmo detalhado, cada valor segue curto e sem "·".
 - **Estados gerais (aceitos pelo usuário em 21/12/2026; inglês aprovado):**
 
-  | Situação                                              | Hoje                                                                                                     | pt-BR                | Inglês                |
+  | Situação                                              | Antes                                                                                                    | pt-BR                | Inglês                |
   | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------- | -------------------- | --------------------- |
   | Aparelho ligado e respondendo                         | "Ligado · Fora da base" e "Headset conectado" (A50); "Mouse conectado" (DEX); "Teclado conectado" (VATA) | **Conectado**        | **Connected**         |
   | Aparelho carregando                                   | "Na base" (A50)                                                                                          | **Carregando**       | **Charging**          |
   | Receptor ligado, aparelho desligado                   | "Desligado" (A50)                                                                                        | **Desligado**        | **Off**               |
   | Receptor ligado, aparelho sem resposta ou sem leitura | "Desconhecido" (A50); "Sem sinal" (DEX)                                                                  | **Sem resposta**     | **Not responding**    |
   | Receptor ou aparelho fora do PC                       | "Desconectado" e "Mouse desconectado"                                                                    | **Desconectado**     | **Disconnected**      |
-  | Tipo de conexão (Home)                                | "Sem fio" e "USB"                                                                                        | **Sem fio**, **USB** | **Wireless**, **USB** |
+  | Tipo de conexão (Home)                                | "Sem fio" e "USB"                                                                                        | **Sem Fio**, **USB** | **Wireless**, **USB** |
   - A50: mostrar **Carregando** apenas com carga confirmada. Se estiver na base e respondendo sem carregar, usar **Conectado** e detalhar **Na base** nas Configurações. Se apenas a base responder, usar **Sem resposta** para o headset na Home e no cabeçalho.
   - Mouse: **Desligado** e **Carregando** só depois que a bancada comprovar que a leitura distingue o receptor do mouse respondendo e o sono (`LOGITECH_DEX.md`, "Depende de validação"); até lá, **Conectado**, **Sem resposta** e **Desconectado**.
 
@@ -1220,7 +1220,7 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
 
 - **Estados da iluminação do teclado (visão Iluminação):**
 
-  | Situação                        | Hoje                                                                                                        | pt-BR                   | Inglês             |
+  | Situação                        | Antes                                                                                                       | pt-BR                   | Inglês             |
   | ------------------------------- | ----------------------------------------------------------------------------------------------------------- | ----------------------- | ------------------ |
   | Iluminação acesa                | "Ligada"                                                                                                    | **Ligada**              | **On**             |
   | Iluminação apagada              | "Apagada"                                                                                                   | **Apagada**             | **Off**            |
@@ -1236,7 +1236,7 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
 
 - **Textos comuns aos três:**
 
-  | Situação                           | Hoje                                                                         | pt-BR                | Inglês            |
+  | Situação                           | Antes                                                                        | pt-BR                | Inglês            |
   | ---------------------------------- | ---------------------------------------------------------------------------- | -------------------- | ----------------- |
   | Conexão incerta                    | "Conexão desconhecida"                                                       | **Desconhecida**     | **Unknown**       |
   | Só a base responde (Configurações) | "Base USB conectada"                                                         | **Apenas base**      | **Base only**     |
@@ -1350,13 +1350,16 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
 
 - **Pranchas no Figma (página 06, temas claro e escuro, pt-BR e inglês):** [A50](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy?node-id=826-31958), [VATA PRO](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy?node-id=826-32201), [recusas e resultados do VATA](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy?node-id=826-32729), [DEX](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy?node-id=826-32606) e [estados comuns](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy?node-id=826-33012). As páginas 02, 03 e 06 usam os rótulos revisados nos componentes e nos exemplos de tela.
 
-- **Implementação após aprovação visual (21/12/2026).** Nos cartões conectados da grade e da lista, o ícone precede o estado geral, seguido pelo tipo de conexão e pela bateria quando disponível. O ícone, o estado e o tipo de conexão ficam juntos, com 4 px entre cada item e 12 px antes da bateria. A reordenação preserva os cartões com conexão desconhecida e a REF-024 (apenas “Desconectado” quando o periférico está desconectado). A Home usa a leitura de energia já publicada pelo inventário (`batteryPower`), sem nova consulta ao periférico. Só exibe “Carregando” com amostra atual confirmada. A contagem inclui o headset quando responde, inclusive durante a carga. A conexão do A50 indica “Sem fio” ou “Apenas base” nas Configurações. A posição do fone e o carregamento aparecem em linhas distintas. No VATA, preservar a confirmação real silenciosa da REF-038 e diferenciar recusa de resultado incerto. Os rótulos de confirmação da prancha continuam disponíveis para os estados do protótipo.
-- **Validação local.** Testes de inventário, Home, cabeçalho, Configurações, iluminação e avisos bilíngues. Capturas com IPC simulado no Chromium e WebKitGTK nos temas claro e escuro, sem operação física. A implementação do mouse depende da liberação do DEX.
+- **Home após aprovação visual.** A [grade e a lista](../DESIGN_SYSTEM.md#grade-e-lista-da-home) seguem a ordem ícone → estado → tipo de conexão → bateria. O ajuste de espaçamento abrangeu 84 variantes conectadas de `Device Card` e `Device List Item` no [Figma](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy?node-id=2-6069). São 4 px dentro do grupo de conexão e 12 px até a bateria. No app, o ícone de conexão ativa usa o azul da bateria e só a linha de estado dos cartões usa iniciais maiúsculas nos dois idiomas. Os textos das tabelas representam os rótulos compartilhados. Por exemplo, “Sem resposta” aparece como “Sem Resposta” na Home.
+- **Inventário e A50.** A [Home](../HOME_SPEC.md#estados-do-inventário-ref-055) preserva a REF-024 e distingue conexão desconhecida de desconexão confirmada. O inventário fornece `batteryPower` sem nova operação no aparelho. A contagem inclui o fone quando responde, inclusive durante a carga. Em [Configurações do A50](../ASTRO_A50.md), distinguir “Sem fio” de “Apenas base” e separar posição de carregamento.
+- **VATA PRO.** A confirmação real permanece silenciosa (REF-038). Distinguir recusa de resultado incerto. Os rótulos de confirmação da prancha continuam disponíveis para o protótipo.
+- **Validação local com dados simulados.** Em `6e5e5b5`, o preview de demonstração abriu e os 240 testes de frontend e infraestrutura passaram (133 gerais e 107 DOM). Ao longo do PR, passaram 349 testes Rust, com 16 ignorados, além das verificações de contratos, tipos, lint, formatação, Clippy e build Tauri sem pacote. A inspeção visual usou Chromium (360, 760 e 1024 px) e WebKitGTK nos dois temas e idiomas. Não houve ensaio físico. Ver [roteiro de reprodução](../TESTING.md#ref-055).
+- **Limite da revisão.** A quinta rodada do DuoForge aprovou `5798fd5`. Os ajustes posteriores de cor (`4a96c6f`) e capitalização (`6e5e5b5`) ficaram fora dessa revisão. O DEX segue restrito ao Figma.
 - **Critérios de aceite:**
   - Cada estado geral tem um texto só, igual no Figma, no app e entre periféricos; o detalhe de cada aparelho fica nas Configurações.
-  - Os rótulos usam até duas palavras, com a exceção de “Fora da base” nas Configurações. Nenhum usa “·” para juntar informações.
+  - Os rótulos usam até duas palavras, com exceções como “Fora da base” e “Falha na leitura”. Nenhum usa “·” para juntar informações.
   - Todo estado que o app mostra está desenhado no Figma, nos dois temas.
   - Os dois idiomas são revisados juntos.
 - **Dependências e referências:** REF-024 (cartão desconectado), REF-035/036 (cabeçalho global), REF-044 (textos fixos), REF-026, REF-013/017 e REF-015 (estados só no Figma), REF-048/050 (mouse), `src/lib/i18n.ts`, `src/features/astro/header-status.tsx`, `src/features/home/device-card.tsx`, `src/features/astro/page.tsx`, `src/features/astro/controls.tsx`, `src/features/vata/page.tsx` e `src/features/vata/model.ts`.
-- **Justificativa:** O Figma é a referência visual, mas hoje não mostra a maior parte dos estados que o app exibe, e o mesmo estado aparece com textos diferentes.
+- **Justificativa:** Antes da REF-055, o Figma cobria poucos estados e o mesmo estado aparecia com textos diferentes entre telas.
 - **Evidência:** Levantamento de 21/12/2026 no código e no Figma (páginas 02, 03, 05 e 06, incluindo as consultas específicas do teclado e do mouse); pedido do usuário por voz em 21/12/2026.

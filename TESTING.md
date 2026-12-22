@@ -1559,3 +1559,27 @@ Autorizada pelo responsável depois do merge do PR #23 (merge `8d4ed4f`, CI verd
 | Publicação | GitHub Releases `v0.2.0` (repositório privado, Latest), com o pacote e o `SHA256SUMS`. Os arquivos baixados da release conferem com o `SHA256SUMS` |
 
 **Sobre (13/12/2026).** Em **Configurações › Sobre**, a Stable instalada mostra `0.2.0 · 8d4ed4f` na linha *Versão do Alloy Engine*, conferida pelo responsável por captura de tela. O commit também foi conferido no binário instalado. O aceite funcional vale pelo candidato, cujo payload só difere no commit embutido.
+
+## REF-055
+
+### Conferência da build
+
+1. Na raiz da worktree, confira `git branch --show-current`, `git rev-parse --short HEAD` e `git status --short`. Para o PR #70, use `feat/ref-055-estados`. O último ajuste visual está em `6e5e5b5`.
+2. Feche a instância Dev anterior antes de executar `npm run preview`. A instância única pode trazer uma janela antiga para frente. Confira a versão em **Configurações › Sobre** e o perfil de demonstração.
+3. Alterne grade e lista, tema claro e escuro, pt-BR e inglês. Compare com o [Design System](DESIGN_SYSTEM.md#grade-e-lista-da-home). Verifique se os textos continuam juntos e se a bateria pode passar à linha seguinte em largura reduzida.
+
+### Cenários de regressão
+
+O preview usa dados fixos. Rode `npm test` para cobrir também as transições com dados simulados. O roteiro não exige conectar periféricos.
+
+| Cenário | Resultado esperado |
+| --- | --- |
+| Home com A50 e VATA PRO | Ícone azul antes do estado, tipo próximo ao estado e bateria apenas no A50. Conferir “Sem Fio” e “USB” |
+| A50 durante a abertura de Controles e Equalizador | Antes do detalhe, o cabeçalho acompanha o inventário. Com o detalhe, só energia atual em carga confirma “Carregando” |
+| A50 na base sem carregar ou carregando fora dela | Verificar posição e carregamento separadamente nas Configurações. O encaixe por si só não determina o estado |
+| Base presente e fone desligado ou sem resposta | Distinguir os dois estados e excluir o fone da contagem de conectados |
+| Amostra vencida, ausente ou com erro | Não indicar carga atual. Diferenciar histórico, ausência e falha de leitura |
+| Desconectado e desconhecido | Sem tipo de conexão em ambos. Ativar a preferência de desconectados e verificar foto a 38% e ausência de bateria no desconectado |
+| VATA PRO em Iluminação e Configurações | Sucesso silencioso. Diferenciar recusa de aplicação e resultado incerto nos dois idiomas |
+
+Para alterações no contrato, execute também `npm run contracts:check`. Para a interface, execute `npm run typecheck`, `npm run lint` e `npm run format:check`. Registre separadamente o que foi verificado por simulação e em bancada.

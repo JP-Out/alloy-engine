@@ -41,6 +41,19 @@ A fundação implementa o cabeçalho de 60 px com a matriz original 03B exportad
 
 A Home usa o mesmo card semântico nos dois modos. O título da área usa Bai Jamjuree 24/32, os nomes usam 18/24 e conexão e bateria usam 12/16. A grade dá mais largura ao teclado quando há espaço suficiente. A lista mantém 100 px de altura mínima e reserva até 104 × 74 px para a miniatura. As imagens são contidas proporcionalmente. Superfície, borda, foco e estados interativos mudam pelo tema e estado do controle, com a mesma geometria. Um periférico desconectado (exibido só com a preferência ativa) mostra a foto com opacidade de 38% e só o indicador de conexão Desconectado, sem bateria, como no `Device Card` e no `Device List Item` com `State=Disconnected`; o efeito vale para qualquer imagem, sem arquivo alternativo, e não altera o nome, o hover, o foco nem a ação do card.
 
+### Linha de estado dos cartões (REF-055)
+
+Em [Device Card e Device List Item](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy?node-id=2-6069), a ordem é **ícone → estado → tipo de conexão → bateria**, quando aplicável. Exemplos com dados simulados:
+
+- A50 — rádio, **Conectado Sem Fio**, bateria e **99%**.
+- VATA PRO — USB, **Conectado USB**, sem bateria.
+
+O ícone de conexão (16 px), o estado e o tipo formam um grupo com intervalos de 4 px. Os grupos têm 12 px entre si e 4 px entre linhas quando o espaço é curto. Avisos de permissão ou identificação ficam entre a conexão e a bateria. O ícone da bateria (18 px) fica a 4 px do valor.
+
+O rádio e o USB usam o mesmo token da bateria válida (`--alloy-battery`, azul `#83caff` no tema escuro e `#006bb8` no claro). O azul indica conexão com o computador, inclusive quando só a base responde. O ícone de conexão desconhecida ou desconectada e o de bateria sem valor válido permanecem neutros.
+
+Só a linha de estado da Home aplica `text-transform: capitalize` nos dois idiomas. Por exemplo, **Sem Fio**, **Sem Resposta**, **Not Responding** e **USB**. O dicionário, os cabeçalhos e as Configurações preservam a capitalização original.
+
 ## Nome editável do dispositivo
 
 - Alinhar o centro do nome ao eixo da imagem nas Configurações de qualquer dispositivo. Posicionar o botão Lucide `pencil` imediatamente à direita do texto, fora do cálculo de centralização. O eixo do nome permanece fixo com o botão visível ou oculto e com nomes personalizados de qualquer comprimento. Usar o tooltip **Renomear dispositivo** por hover e foco e reaproveitar os estados interativos da biblioteca.

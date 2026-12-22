@@ -163,4 +163,4 @@ Comandos e resultados de validação em [README.md](README.md) e [TESTING.md](TE
 
 ## REF-055 · Estados dos periféricos · 21/12/2026
 
-PR #70 em revisão. [Pranchas e critérios](docs/NOTAS-USO.md#ref-055--textos-de-estado-dos-periféricos-documentar-no-figma-e-padronizar). A50 e VATA PRO em pt-BR e inglês, validados com dados simulados. DEX somente no Figma.
+PR #70 em revisão. [Pranchas e critérios](docs/NOTAS-USO.md#ref-055--textos-de-estado-dos-periféricos-documentar-no-figma-e-padronizar). A50 e VATA PRO em pt-BR e inglês, validados com dados simulados. DEX somente no Figma. [Roteiro de validação](TESTING.md#ref-055). A suíte do frontend passou com 240 testes em `6e5e5b5`. A última revisão do DuoForge cobriu `5798fd5`, antes do azul dos ícones e das iniciais maiúsculas.
