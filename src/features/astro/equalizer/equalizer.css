@@ -106,7 +106,10 @@
   flex: none;
 }
 
+/* REF-014: recuo de 4 px do Figma. O recuo lateral padrão do botão deixava só
+   10 px para o ícone, qualquer que fosse o tamanho pedido. */
 .eq-toolbar .eq-library-action {
+  padding: 4px;
   background: var(--alloy-background);
 }
 
