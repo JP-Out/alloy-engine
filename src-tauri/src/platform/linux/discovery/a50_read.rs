@@ -20,7 +20,7 @@ use alloy_core::{
             save_preflight::PendingNative,
         },
         protocol::Request,
-        settings_save::{SaveAccess, SettingsSaver, settings_reading},
+        settings_save::{SaveAccess, SettingsAttempt, SettingsSaver, settings_reading},
         telemetry::{ReadSchedule, ReadScope, Telemetry, observe},
         transport::{Context, Gates, HidSession, NativeChange, NativeResult, NativeState},
     },
@@ -456,15 +456,19 @@ impl ReadSession {
 
     /// Brings the saver up to date with the telemetry and the memory.
     fn review_settings(&mut self, now: Instant) {
+        use crate::capabilities::FirmwareCheck;
         let telemetry = &self.telemetry;
-        let check = crate::capabilities::FirmwareCheck::native(
+        let check = FirmwareCheck::native(
             telemetry.base_firmware.as_ref(),
             telemetry.headset_firmware.as_ref(),
         );
-        // An unknown firmware is read right before the save, which refuses it.
+        // An unknown firmware is read right before the save, which refuses it. That
+        // refusal holds until a poll reads the validated pair.
+        let refused = check == FirmwareCheck::Unvalidated
+            || check == FirmwareCheck::Unknown && self.memory.refused_firmware();
         let access = if !self.savable {
             SaveAccess::Disabled
-        } else if check == crate::capabilities::FirmwareCheck::Unvalidated {
+        } else if refused {
             SaveAccess::FirmwareUnvalidated
         } else {
             SaveAccess::Allowed
@@ -505,6 +509,34 @@ impl ReadSession {
         }
         self.saver
             .observe_slots(self.memory.pending_slots(), self.memory.preview_slot(), now);
+    }
+
+    fn start_settings_save(&mut self) {
+        // The save of a slot also leaves a result, which is not about this attempt.
+        let _ = self.memory.take_attempt();
+        self.saver.start();
+    }
+
+    fn finish_settings_save(&mut self, now: Instant) {
+        let attempt = self.memory.take_attempt();
+        // What the attempt found replaces the older telemetry, which the next
+        // publication would otherwise give back to the saver. The next poll reads it.
+        let telemetry = &mut self.telemetry;
+        match attempt {
+            SettingsAttempt::Unreachable => {
+                telemetry.sidetone = None;
+                telemetry.noise_gate = None;
+                telemetry.alerts = None;
+                self.schedule = ReadSchedule::default();
+            }
+            SettingsAttempt::FirmwareUnvalidated => {
+                telemetry.base_firmware = None;
+                telemetry.headset_firmware = None;
+                self.schedule = ReadSchedule::default();
+            }
+            _ => {}
+        }
+        self.saver.finish(attempt, now);
     }
 
     /// Publishes the last reading with the current state of the save.
@@ -723,7 +755,7 @@ fn run(
                     .iter_mut()
                     .find(|(target, _)| target.context == job.context)
             {
-                session.saver.start();
+                session.start_settings_save();
                 session.republish(target, shared);
             }
             let result = sessions
@@ -851,8 +883,7 @@ fn run(
                 let now = Instant::now();
                 session.review_memory(now);
                 if settings {
-                    let attempt = session.memory.take_attempt();
-                    session.saver.finish(attempt, now);
+                    session.finish_settings_save(now);
                 }
                 session.republish(target, shared);
             }
@@ -2179,6 +2210,7 @@ mod shared_block_tests {
 mod view_tests {
     use super::*;
     use alloy_core::DeviceId;
+    use alloy_core::astro::settings_save::SettingsSaveState;
 
     fn target() -> Target {
         Target {
@@ -2437,6 +2469,10 @@ mod view_tests {
         });
         session.telemetry.alerts = Some(percent(40));
         session.review_settings(now);
+        session.telemetry.sidetone = Some(NativePercent {
+            active: 30,
+            saved: 0,
+        });
         session.saver.changed(pending(30), now);
         session
     }
@@ -2485,6 +2521,78 @@ mod view_tests {
         input.stop = false;
         input.targets.clear();
         assert_eq!(saves(take_work(&mut input, &sessions, after(66))), None);
+    }
+
+    /// Every publication reviews the telemetry again, which may be older than the
+    /// attempt while no view reads the settings.
+    fn save_state(session: &mut ReadSession, now: Instant) -> Option<SettingsSaveState> {
+        session.review_settings(now);
+        session.saver.view().map(|save| save.state)
+    }
+
+    #[test]
+    fn a_headset_found_off_by_the_save_reports_the_lost_change_when_it_returns() {
+        let now = Instant::now();
+        let mut session = changed(now);
+        let (gate, alerts) = (session.telemetry.noise_gate, session.telemetry.alerts);
+        session.start_settings_save();
+        session.memory.assume_attempt(SettingsAttempt::Unreachable);
+        session.finish_settings_save(now);
+        assert_eq!(save_state(&mut session, now), None);
+        session.telemetry.sidetone = Some(alloy_core::astro::NativePercent {
+            active: 0,
+            saved: 0,
+        });
+        session.telemetry.noise_gate = gate;
+        session.telemetry.alerts = alerts;
+        assert_eq!(
+            save_state(&mut session, now),
+            Some(SettingsSaveState::Reverted)
+        );
+        assert_eq!(session.saver.view().unwrap().settings[0].active, 30);
+    }
+
+    #[test]
+    fn the_result_of_an_earlier_save_is_not_the_one_of_this_attempt() {
+        let now = Instant::now();
+        let mut session = changed(now);
+        session.memory.assume_attempt(SettingsAttempt::Saved);
+        session.start_settings_save();
+        // The attempt stops before reaching the memory.
+        session.finish_settings_save(now);
+        assert_eq!(
+            save_state(&mut session, now),
+            Some(SettingsSaveState::Failed)
+        );
+    }
+
+    #[test]
+    fn a_firmware_refused_by_the_save_is_not_tried_again_over_old_telemetry() {
+        use alloy_core::{ValueFreshness, astro::FirmwareReading};
+        let firmware = |version: &str| {
+            Some(FirmwareReading {
+                version: version.into(),
+                freshness: ValueFreshness::Current,
+            })
+        };
+        let now = Instant::now();
+        let mut session = changed(now);
+        session.telemetry.base_firmware = firmware("40372.43");
+        session.telemetry.headset_firmware = firmware("39964.43");
+        session.start_settings_save();
+        session
+            .memory
+            .assume_attempt(SettingsAttempt::FirmwareUnvalidated);
+        session.finish_settings_save(now);
+        let refused = Some(SettingsSaveState::FirmwareUnvalidated);
+        assert_eq!(save_state(&mut session, now), refused);
+        assert!(!session.saver.due(now + Duration::from_secs(60)));
+        session.telemetry.base_firmware = firmware("40372.43");
+        session.telemetry.headset_firmware = firmware("39964.43");
+        assert_eq!(
+            save_state(&mut session, now),
+            Some(SettingsSaveState::Waiting)
+        );
     }
 
     #[test]

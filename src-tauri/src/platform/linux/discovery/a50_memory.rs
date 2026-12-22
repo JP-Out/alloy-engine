@@ -852,8 +852,9 @@ impl MemorySession {
         }
     }
 
-    /// One SAVE_VALUES for one slot, in use or not, or for the settings alone. It is global: anything else
-    /// known to be pending needs the user's acceptance of that exact list. Every
+    /// One SAVE_VALUES for one slot, in use or not, or for the settings alone. It
+    /// is global: anything else known to be pending needs the user's acceptance of
+    /// that exact list. Every
     /// refusal happens before the transmission. After it, any doubt leaves the
     /// session interrupted without a retry, except when two identical readings
     /// prove that nothing changed: then the user may ask for another save.
@@ -1060,6 +1061,11 @@ impl MemorySession {
         self.attempt.take().unwrap_or(SettingsAttempt::Failed)
     }
 
+    /// The last save attempt refused the firmware it read.
+    pub(super) fn refused_firmware(&self) -> bool {
+        self.firmware_unvalidated
+    }
+
     pub(super) fn take_native(&mut self) -> Option<KnownNativeBanks> {
         self.native.take()
     }
@@ -1079,6 +1085,13 @@ impl MemorySession {
     pub(super) fn invalidate(&mut self) {
         self.fresh = false;
         self.firmware = None;
+    }
+
+    /// An attempt that ended this way, as the save leaves it for the worker.
+    #[cfg(test)]
+    pub(super) fn assume_attempt(&mut self, attempt: SettingsAttempt) {
+        self.attempt = Some(attempt);
+        self.firmware_unvalidated = attempt == SettingsAttempt::FirmwareUnvalidated;
     }
 
     /// A fresh reading with the validated firmware, as after a confirmed read.
