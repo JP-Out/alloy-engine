@@ -274,6 +274,7 @@ const english = {
   "Importar .astroeq": "Import .astroeq",
   "De fábrica": "Factory",
   "Meus presets": "My presets",
+  "Nenhum preset personalizado": "No custom presets",
   "Memória do headset": "Headset memory",
   Simulação: "Simulation",
   "Gravação desabilitada nesta execução ou firmware não validado.":
