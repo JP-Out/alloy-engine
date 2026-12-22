@@ -58,13 +58,14 @@ function roundedPolygon(points: readonly Point[], radius: number) {
 
 /** Uma tecla de 1u, em pixels de referência. */
 const UNIT = 32;
+/** Legendas que não cabem numa tecla de 1u no tamanho comum. */
+const COMPACT = new Set(["Pause", "Home", "AltGr", "Enter"]);
 
 function legendSize(key: KeyGeometry, width: number) {
   if (key.legendSecondary) return key.legend.length > 2 ? 11 : 12;
   if (key.legend.length <= 1) return 13;
   if (key.legend.length <= 3) return 12;
-  // "Pause", "Home" e "AltGr" não cabem numa tecla de 1u no tamanho comum.
-  return width <= UNIT ? 10 : 11;
+  return width <= UNIT && COMPACT.has(key.legend) ? 10 : 11;
 }
 
 function tones(color: Rgb) {
