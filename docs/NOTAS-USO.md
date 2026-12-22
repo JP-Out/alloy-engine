@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Evitar textos explicativos sobre o funcionamento interno da interface (tooltips e notas do tipo "como isso funciona"): manter apenas mensagens curtas que informem um fato ou um estado úteis ao usuário. Manter tudo padronizado: usar somente as cores, os tamanhos e os espaçamentos já definidos no Design System (quadro Foundations do Figma: https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65), sem inventar valores novos; se faltar um valor, defini-lo primeiro no Figma a partir dos tokens existentes. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 22 referências pendentes — 1 de interface, 10 de lógica e 11 de prototipação.
+**Resumo:** 23 referências pendentes — 1 de interface, 10 de lógica e 12 de prototipação.
 
 ## Ordem de execução
 
@@ -1380,4 +1380,17 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
   - Antes de alterar o ganho, consegue abrir o slot em uso e conferir que está editando esse slot. Também identifica quando o slot selecionado é diferente do que está ouvindo.
   - A troca pelo menu ou pelo botão do headset preserva a seleção e as edições pendentes. Selecionar um cartão continua sem ativar ou gravar o slot.
 - **Evidência:** Bancada do PR #77, passo 2, em 22/12/2026. Ver REF-013 e REF-017.
+- **Status:** Pendente de prototipação e aprovação, sem onda definida.
+
+### REF-057 — Listar os slots e os ajustes pendentes juntos em “Gravar no headset”
+
+- **Área:** A50 → Equalizador → Memória do headset → Gravar no headset.
+- **Observação:** Ao gravar o slot 03, o diálogo destacou “Retorno de voz” com um marcador e relegou o aviso do slot 01 a um parágrafo menor. Isso dificulta conferir todas as alterações antes de confirmar.
+- **Proposta:** Usar uma única lista para as alterações adicionais. Cada slot pendente recebe um item próprio com o mesmo destaque visual de “Retorno de voz”.
+- **Critérios de aceite:**
+  - Cada ajuste e cada slot adicional aparece uma vez, com o mesmo marcador, alinhamento e hierarquia de título, inclusive quando há apenas slots pendentes.
+  - O texto de cada item distingue o que será gravado do que pode ser gravado junto. A introdução da lista preserva essa distinção.
+  - No cenário da bancada, “Retorno de voz” mostra 1% atual e 0% gravado. “Slot 01” informa que as alterações podem ser gravadas junto com o slot 03.
+  - Validar a leitura da lista e o acesso a “Cancelar” e “Gravar tudo” com vários itens, nos dois temas e idiomas.
+- **Evidência:** Captura e sugestão do usuário durante o passo 7 do PR #77, em 22/12/2026. Ver REF-013 e REF-017.
 - **Status:** Pendente de prototipação e aprovação, sem onda definida.
