@@ -1,7 +1,7 @@
 .eq-page {
   display: grid;
   gap: 24px;
-  max-inline-size: 1280px;
+  max-inline-size: 1040px;
   margin-inline: auto;
   container-type: inline-size;
 }
