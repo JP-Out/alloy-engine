@@ -310,41 +310,53 @@ test("the presentation expands in either direction while drag deltas keep their 
   }
 });
 
-test("an external slot revision can be inspected without rewriting an earlier draft", async () => {
+test("slots follow the headset, keep an edit on its way and never save presets", async () => {
   const library = new EqualizerLibrary({
     list: async () => [preset],
-    edit: () => assert.fail("slot inspection must not save presets"),
+    edit: () => assert.fail("slot edits must not save presets"),
   });
   await library.load();
-  const slot = "slot:fixture:1:1:2:saved";
-  const original = library.registerSlot(slot, {
-    name: "Reference",
-    bands: preset.bands,
-  });
-  library.select(original);
-  library.previewBand(original, 0, { gainDb: 6 });
-  library.finish(original);
-  const changed = structuredClone(preset.bands);
-  changed[0].gainDb = -2;
-  const external = library.registerSlot(slot, {
-    name: "Reference",
-    bands: changed,
-  });
-  assert.notEqual(external, original);
-  assert.equal(library.snapshot().selected, original);
-  assert.equal(library.get(original).draft[0].gainDb, 6);
-  assert.equal(library.get(external).draft[0].gainDb, -2);
-  assert.equal(
-    library.registerSlot(slot, { name: "Reference", bands: changed }),
-    external,
-  );
-  assert.notEqual(
-    library.registerSlot("slot:fixture:1:2:2:saved", {
-      name: "Reference",
-      bands: changed,
-    }),
-    external,
-  );
+  const bands = (gainDb) =>
+    preset.bands.map((band, i) => (i === 0 ? { ...band, gainDb } : band));
+  const slots = (active, draft = "follow", saved = 0) =>
+    [1, 2, 3].map((slot) => ({
+      name: `Slot ${slot}`,
+      active: bands(slot === 1 ? active : 0),
+      saved: bands(slot === 1 ? saved : 0),
+      draft,
+    }));
+  const edits = [];
+  library.onSlotEdit((id, next) => edits.push([id, next[0].gainDb]));
+  library.syncSlots("slot:a:1:1:", slots(0));
+  const id = "slot:a:1:1:1";
+  library.select(id);
+  library.previewBand(id, 0, { gainDb: 6 });
+  library.finish(id);
+  assert.deepEqual(edits, [[id, 6]]);
+
+  // A read taken before the write arrived does not undo the edit.
+  library.syncSlots("slot:a:1:1:", slots(0, "keep"));
+  assert.equal(library.get(id).draft[0].gainDb, 6);
+  library.syncSlots("slot:a:1:1:", slots(6));
+  assert.equal(canUndo(library.get(id)), true);
+  // Restaurar volta ao banco gravado, também pelo headset.
+  library.restore(id);
+  assert.deepEqual(edits.at(-1), [id, 0]);
+
+  // A change made outside Alloy shows up and ends the history.
+  library.syncSlots("slot:a:1:1:", slots(-2));
+  assert.equal(library.get(id).draft[0].gainDb, -2);
+  assert.equal(canUndo(library.get(id)), false);
+  assert.equal(edits.length, 2, "reads are not edits");
+
+  // A new connection replaces the slots and keeps the selection.
+  library.syncSlots("slot:a:2:1:", slots(1));
+  assert.equal(library.snapshot().selected, "slot:a:2:1:1");
+  assert.equal(library.get(id), undefined);
+  library.applyToSlot("slot:a:2:1:1", bands(3));
+  assert.deepEqual(edits.at(-1), ["slot:a:2:1:1", 3]);
+  library.applyToSlot("custom", bands(3));
+  assert.equal(library.get("custom").draft[0].gainDb, 0);
 });
 
 test("Restaurar já na referência também esvazia o histórico, sem gravar (REF-029)", async () => {

@@ -17,8 +17,8 @@ use alloy_core::{
                 read_memory, verify_rollback, verify_volatile,
             },
             save_preflight::{
-                KnownNativeBanks, SaveBlock, SaveObservation, VALIDATED_BASE_FIRMWARE,
-                VALIDATED_HEADSET_FIRMWARE, check_save,
+                KnownNativeBanks, SaveBlock, SaveObservation, SavePending, VALIDATED_BASE_FIRMWARE,
+                VALIDATED_HEADSET_FIRMWARE, check_save, save_confirmed, saved_slot,
             },
         },
         protocol::{Reply, Request},
@@ -87,6 +87,8 @@ pub(super) struct MemorySession {
     /// Like `save_block`, it explains the last refusal and survives `invalidate`.
     firmware_unvalidated: bool,
     save_block: Option<SaveBlock>,
+    /// The list that `ConfirmationRequired` asks the user to accept.
+    save_pending: Option<SavePending>,
     /// A durable record failed. `Outcome` blocks every physical write on this
     /// USB/HID instance, since the pending record on disk has no resolution.
     record_failure: Option<EqRecordFailure>,
@@ -155,9 +157,7 @@ impl MemorySession {
             snapshot.savable =
                 snapshot.writable && savable(gates) && self.firmware.is_some_and(validated);
             snapshot.save_block = self.save_block;
-            snapshot.renameable_slots = (1..=3)
-                .filter(|slot| memory.slots[usize::from(*slot - 1)].can_rename())
-                .collect();
+            snapshot.save_pending = self.save_pending.clone();
         }
         if let Some(backup) = &self.backup {
             let (confirmed_writes, pending_write) = backup.interrupted.unwrap_or_default();
@@ -264,6 +264,7 @@ impl MemorySession {
         match action {
             MemoryRequest::Read | MemoryRequest::Observe => {
                 self.save_block = None;
+                self.save_pending = None;
                 let read = || read_memory(&mut |request| query(request));
                 let first = read()?;
                 let second = read()?;
@@ -285,7 +286,7 @@ impl MemorySession {
             }
             MemoryRequest::Change {
                 revision,
-                intent: EqPhysicalIntent::Save { slot },
+                intent: EqPhysicalIntent::Save { slot, accepted },
             } => {
                 if !savable(gates) {
                     return Err(OperationError::NotAuthorized);
@@ -297,9 +298,12 @@ impl MemorySession {
                     slot,
                     firmware,
                 };
-                self.save(revision, slot, &query, intent, data_dir)
+                self.save(revision, (slot, &accepted), &query, intent, data_dir)
             }
             MemoryRequest::Change { revision, intent } => {
+                // The last refusal described the memory before this change.
+                self.save_block = None;
+                self.save_pending = None;
                 let unrecorded = Cell::new(false);
                 let result = self.change(revision, intent, query, |original, expected, native| {
                     a50_backup::save(
@@ -358,8 +362,10 @@ impl MemorySession {
                 previous.map_or_else(|| expected.clone(), |backup| backup.original.clone());
             (original, native, Some(planned))
         };
+        // Live editing writes many times over one unresolved original, which the
+        // first write already stored durably. Only a restore records it again.
         let needs_backup = match &planned {
-            Some(intent) => !plan_volatile(&expected, intent)?.is_empty(),
+            Some(intent) => self.backup.is_none() && !plan_volatile(&expected, intent)?.is_empty(),
             None => true,
         };
         let mut save_backup = needs_backup.then_some(save_backup);
@@ -430,12 +436,15 @@ impl MemorySession {
         }
     }
 
-    /// One SAVE_VALUES for one inactive slot. Every refusal happens before the
-    /// transmission. After it, any doubt leaves the session interrupted without a retry.
+    /// One SAVE_VALUES for one slot, in use or not. It is global: anything else
+    /// known to be pending needs the user's acceptance of that exact list. Every
+    /// refusal happens before the transmission. After it, any doubt leaves the
+    /// session interrupted without a retry, except when two identical readings
+    /// prove that nothing changed: then the user may ask for another save.
     fn save<'a>(
         &mut self,
         revision: u32,
-        slot: u8,
+        (slot, accepted): (u8, &SavePending),
         query: &impl Fn(Request) -> Result<Reply, OperationError>,
         intent: impl FnOnce([(u32, u8); 2]) -> SaveIntent<'a>,
         data_dir: &RecordDir,
@@ -451,6 +460,7 @@ impl MemorySession {
             return Err(OperationError::Stale);
         }
         self.save_block = None;
+        self.save_pending = None;
         // Contemporaneous identity of the validated firmware pair on this instance.
         let firmware = read_firmware(query)?;
         self.firmware = Some(firmware);
@@ -463,18 +473,19 @@ impl MemorySession {
         if first.eq != expected {
             return Err(OperationError::Stale);
         }
-        // An unresolved activation keeps its backup as the authorized reference.
-        let reference_slot = self
-            .backup
-            .as_ref()
-            .map_or(expected.active_slot, |backup| backup.original.active_slot);
-        let after = match check_save([&first, &second], slot, reference_slot) {
-            Ok(after) => after,
-            Err(block) => {
-                self.save_block = Some(block);
-                return self.publish(second.eq);
-            }
+        // The slot in use is the one of the confirmed observation, including an
+        // activation the user asked for in the Alloy: `first.eq` just matched it.
+        let refused = match check_save([&first, &second], slot) {
+            Ok(pending) if pending == *accepted => None,
+            Ok(pending) => Some((SaveBlock::ConfirmationRequired, Some(pending))),
+            Err(block) => Some((block, None)),
         };
+        if let Some((block, pending)) = refused {
+            self.save_block = Some(block);
+            self.save_pending = pending;
+            return self.publish(second.eq);
+        }
+        let after = saved_slot(&second.eq, slot);
         let native = second.native.clone().ok_or(OperationError::Malformed)?;
         let intent = intent(firmware);
         let Ok(id) = intent.pending(data_dir, (&second.eq, &native), &after) else {
@@ -550,10 +561,19 @@ impl MemorySession {
                 .ok_or(OperationError::Stale)
         });
         match readback {
-            Ok(observed) if observed.eq == after && observed.native.as_ref() == Some(&native) => {
-                record(self, SaveOutcome::Confirmed(&observed.eq, &native));
-                // Active and saved banks now agree everywhere. No volatile backup remains.
+            Ok(observed) if save_confirmed(&second, &observed, slot) => {
+                let current = observed.native.as_ref().unwrap_or(&native);
+                record(self, SaveOutcome::Confirmed(&observed.eq, current));
+                // The saved state is the new original: no volatile backup remains.
                 self.backup = None;
+                self.publish(observed.eq)
+            }
+            Ok(observed) if observed == second => {
+                record(
+                    self,
+                    SaveOutcome::Indeterminate("not_persisted", Some((&observed.eq, &native))),
+                );
+                self.save_block = Some(SaveBlock::NotPersisted);
                 self.publish(observed.eq)
             }
             Ok(observed) => {
@@ -619,6 +639,8 @@ mod save_tests {
         saves: usize,
         records_at_save: Option<usize>,
         save_result: Result<(), OperationError>,
+        /// SAVE_VALUES answers, but nothing reaches the saved banks.
+        save_ignored: bool,
         side_effect: bool,
         headset: HeadsetState,
         headset_firmware_queries: usize,
@@ -642,6 +664,7 @@ mod save_tests {
             saves: 0,
             records_at_save: None,
             save_result: Ok(()),
+            save_ignored: false,
             side_effect: false,
             headset: HeadsetState::On,
             headset_firmware_queries: 0,
@@ -761,9 +784,15 @@ mod save_tests {
                             set_mode(&dir.join("astro-eq-recovery"), 0o500);
                         }
                         device.save_result?;
+                        if device.save_ignored {
+                            return Ok(Reply::Equalizer(EqReply::Echo));
+                        }
                         for banks in &mut device.memory.slots {
                             banks.saved = banks.active.clone();
                         }
+                        let native = &mut device.native;
+                        native.sidetone.saved = native.sidetone.active;
+                        native.alerts.saved = native.alerts.active;
                         if device.side_effect {
                             device.native.sidetone.saved = device.native.sidetone.active + 1;
                         }
@@ -787,6 +816,8 @@ mod save_tests {
         session: MemorySession,
         context: Context,
         gates: Gates,
+        /// What the user accepted in the dialog, sent with every save.
+        accepted: SavePending,
     }
 
     impl Bench {
@@ -807,6 +838,7 @@ mod save_tests {
                     eq_save: true,
                     ..Gates::default()
                 },
+                accepted: SavePending::default(),
             }
         }
 
@@ -835,7 +867,10 @@ mod save_tests {
             let revision = self.run(MemoryRequest::Read)?.revision.unwrap();
             self.run(MemoryRequest::Change {
                 revision,
-                intent: EqPhysicalIntent::Save { slot },
+                intent: EqPhysicalIntent::Save {
+                    slot,
+                    accepted: self.accepted.clone(),
+                },
             })
         }
 
@@ -889,16 +924,17 @@ mod save_tests {
     #[test]
     fn readiness_failures_publish_a_reason_without_any_transmission_or_record() {
         type Case = (fn(&mut Device), u8, SaveBlock);
-        let cases: [Case; 5] = [
-            (|d| gain(&mut d.memory, 0, 1), 3, SaveBlock::InvalidTarget),
+        let cases: [Case; 6] = [
+            (|d| gain(&mut d.memory, 0, 1), 4, SaveBlock::InvalidTarget),
             (|_| {}, 1, SaveBlock::NothingToSave),
+            (|d| gain(&mut d.memory, 0, 1), 3, SaveBlock::NothingToSave),
             (
                 |d| {
                     gain(&mut d.memory, 0, 1);
                     gain(&mut d.memory, 1, 1);
                 },
                 1,
-                SaveBlock::PendingOutsideTarget,
+                SaveBlock::ConfirmationRequired,
             ),
             (
                 |d| {
@@ -906,7 +942,7 @@ mod save_tests {
                     d.native.mic_eq[0] = 1;
                 },
                 1,
-                SaveBlock::NativePending,
+                SaveBlock::ConfirmationRequired,
             ),
             (
                 |d| {
@@ -917,7 +953,7 @@ mod save_tests {
                     };
                 },
                 1,
-                SaveBlock::NativePending,
+                SaveBlock::ConfirmationRequired,
             ),
         ];
         for (prepare, slot, block) in cases {
@@ -969,7 +1005,10 @@ mod save_tests {
         // A fresh read unlocks neither another save nor a volatile restore.
         bench.device.borrow_mut().save_result = Ok(());
         for intent in [
-            EqPhysicalIntent::Save { slot: 1 },
+            EqPhysicalIntent::Save {
+                slot: 1,
+                accepted: SavePending::default(),
+            },
             EqPhysicalIntent::Restore,
         ] {
             let revision = bench.run(MemoryRequest::Read).unwrap().revision.unwrap();
@@ -1263,7 +1302,10 @@ mod save_tests {
         set_mode(&bench.dir.path().join("astro-eq-recovery"), 0o700);
         gain(&mut bench.device.borrow_mut().memory, 1, 1);
         for intent in [
-            EqPhysicalIntent::Save { slot: 2 },
+            EqPhysicalIntent::Save {
+                slot: 2,
+                accepted: SavePending::default(),
+            },
             EqPhysicalIntent::Activate { slot: 2 },
         ] {
             let snapshot = bench.run(MemoryRequest::Read).unwrap();
@@ -1279,66 +1321,134 @@ mod save_tests {
     }
 
     #[test]
-    fn an_unresolved_activation_blocks_the_save_and_keeps_its_backup() {
-        let mut device = device();
-        gain(&mut device.memory, 0, 1);
+    fn the_slot_in_use_is_edited_live_and_saved_after_an_activation() {
+        let device = device();
+        let original = device.memory.clone();
         let mut bench = Bench::new(device);
-        let revision = bench.run(MemoryRequest::Read).unwrap().revision.unwrap();
+        let read = bench.run(MemoryRequest::Read).unwrap();
         let activated = bench
             .run(MemoryRequest::Change {
-                revision,
+                revision: read.revision.unwrap(),
                 intent: EqPhysicalIntent::Activate { slot: 2 },
             })
             .unwrap();
-        assert_eq!(activated.memory.unwrap().active_slot, 2);
-        let snapshot = bench.save(1).unwrap();
-        assert_eq!(snapshot.save_block, Some(SaveBlock::ActiveSlotChanged));
-        assert!(snapshot.recovery.unwrap().can_restore);
-        assert_eq!(bench.device.borrow().saves, 0);
-        assert!(
-            bench
-                .read_records()
-                .iter()
-                .all(|record| record["operation"] != "save_values")
-        );
+        assert_eq!(bench.read_records().len(), 1);
+        let mut values = *original.slots[1].active.bands.as_array();
+        let mut revision = activated.revision.unwrap();
+        for gain in [0, -1, -2] {
+            values[1].gain_db = gain;
+            let edited = bench
+                .run(MemoryRequest::Change {
+                    revision,
+                    intent: EqPhysicalIntent::ApplyBands {
+                        slot: 2,
+                        bands: EqBands::try_from(values).unwrap(),
+                    },
+                })
+                .unwrap();
+            let memory = edited.memory.unwrap();
+            assert_eq!(memory.active_slot, 2);
+            assert_eq!(memory.slots[1].active.bands.as_array()[1].gain_db, gain);
+            assert_eq!(memory.slots[1].saved, original.slots[1].saved);
+            revision = edited.revision.unwrap();
+        }
+        // One durable backup covers the whole unresolved sequence.
+        assert_eq!(bench.read_records().len(), 1);
+        let saved = bench.save(2).unwrap();
+        assert_eq!((saved.save_block, saved.recovery), (None, None));
+        let memory = saved.memory.unwrap();
+        assert!(memory.slots[1].active_matches_saved());
+        assert_eq!(memory.active_slot, 2);
+        assert_eq!(bench.device.borrow().saves, 1);
+
+        // Saved: the next edit starts another sequence, with its own backup.
+        let records = bench.read_records().len();
+        values[1].gain_db = 3;
+        bench
+            .run(MemoryRequest::Change {
+                revision: saved.revision.unwrap(),
+                intent: EqPhysicalIntent::ApplyBands {
+                    slot: 2,
+                    bands: EqBands::try_from(values).unwrap(),
+                },
+            })
+            .unwrap();
+        assert_eq!(bench.read_records().len(), records + 1);
     }
 
     #[test]
-    fn a_later_volatile_change_keeps_the_original_active_slot_and_still_blocks_the_save() {
+    fn other_pending_settings_are_saved_only_with_the_exact_accepted_list() {
         let mut device = device();
+        gain(&mut device.memory, 2, 1);
         gain(&mut device.memory, 0, 1);
+        device.native.sidetone.active = 100;
+        let mut bench = Bench::new(device);
+        let asked = bench.save(3).unwrap();
+        assert_eq!(asked.save_block, Some(SaveBlock::ConfirmationRequired));
+        let pending = asked.save_pending.unwrap();
+        assert_eq!((pending.native.len(), &pending.slots[..]), (1, &[1][..]));
+        assert_eq!(bench.device.borrow().saves, 0);
+        assert!(bench.read_records().is_empty());
+
+        // Something else changed after the dialog opened: ask again.
+        bench.accepted = pending;
+        bench.device.borrow_mut().native.alerts.active = 30;
+        let again = bench.save(3).unwrap();
+        assert_eq!(again.save_block, Some(SaveBlock::ConfirmationRequired));
+        assert_eq!(bench.device.borrow().saves, 0);
+
+        bench.accepted = again.save_pending.unwrap();
+        assert_eq!(bench.accepted.native.len(), 2);
+        let saved = bench.save(3).unwrap();
+        assert_eq!((saved.save_block, saved.save_pending), (None, None));
+        assert!(saved.recovery.is_none());
+        assert_eq!(bench.device.borrow().saves, 1);
+        assert_eq!(bench.device.borrow().native.sidetone.saved, 100);
+    }
+
+    #[test]
+    fn a_save_proven_to_change_nothing_keeps_the_edit_and_can_be_asked_again() {
+        let mut device = device();
+        gain(&mut device.memory, 2, 1);
+        device.save_ignored = true;
+        let mut bench = Bench::new(device);
+        let failed = bench.save(3).unwrap();
+        assert_eq!(failed.save_block, Some(SaveBlock::NotPersisted));
+        assert!(failed.recovery.is_none() && failed.savable);
+        assert!(!failed.memory.unwrap().slots[2].active_matches_saved());
+        // Never repeated by the Alloy itself.
+        assert_eq!(bench.device.borrow().saves, 1);
+        assert_eq!(bench.read_records()[1]["cause"], "not_persisted");
+
+        bench.device.borrow_mut().save_ignored = false;
+        assert_eq!(bench.save(3).unwrap().save_block, None);
+        assert_eq!(bench.device.borrow().saves, 2);
+    }
+
+    #[test]
+    fn a_restore_returns_to_the_state_before_the_first_live_edit() {
+        let device = device();
         let original = device.memory.clone();
         let mut bench = Bench::new(device);
-        let revision = bench.run(MemoryRequest::Read).unwrap().revision.unwrap();
-        let activated = bench
-            .run(MemoryRequest::Change {
-                revision,
-                intent: EqPhysicalIntent::Activate { slot: 2 },
-            })
-            .unwrap();
-        let mut bands = activated.memory.unwrap().slots[0].active.bands;
-        let mut values = *bands.as_array();
-        values[4].gain_db -= 1;
-        bands = EqBands::try_from(values).unwrap();
-        let changed = bench
-            .run(MemoryRequest::Change {
-                revision: activated.revision.unwrap(),
-                intent: EqPhysicalIntent::ApplyBands { slot: 1, bands },
-            })
-            .unwrap();
-        assert_eq!(changed.memory.as_ref().unwrap().active_slot, 2);
-        let snapshot = bench.save(1).unwrap();
-        assert_eq!(snapshot.save_block, Some(SaveBlock::ActiveSlotChanged));
-        assert_eq!(bench.device.borrow().saves, 0);
-        // The single backup still restores the state before the first change.
-        let restored = bench
-            .run(MemoryRequest::Change {
-                revision: snapshot.revision.unwrap(),
-                intent: EqPhysicalIntent::Restore,
-            })
-            .unwrap();
-        assert_eq!(restored.memory.unwrap(), original);
-        assert!(restored.recovery.is_none());
+        let mut revision = bench.run(MemoryRequest::Read).unwrap().revision.unwrap();
+        let mut bands = *original.slots[0].active.bands.as_array();
+        bands[4].gain_db -= 1;
+        for intent in [
+            EqPhysicalIntent::Activate { slot: 2 },
+            EqPhysicalIntent::ApplyBands {
+                slot: 1,
+                bands: EqBands::try_from(bands).unwrap(),
+            },
+            EqPhysicalIntent::Restore,
+        ] {
+            let restoring = intent == EqPhysicalIntent::Restore;
+            let changed = bench
+                .run(MemoryRequest::Change { revision, intent })
+                .unwrap();
+            assert_eq!(changed.recovery.is_none(), restoring);
+            revision = changed.revision.unwrap();
+        }
+        assert_eq!(bench.device.borrow().memory, original);
     }
 
     #[test]

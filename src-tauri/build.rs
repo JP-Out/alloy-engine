@@ -105,6 +105,8 @@ fn main() {
         "read_eq_memory",
         "change_eq_memory",
         "simulate_eq_memory",
+        "list_eq_slot_names",
+        "rename_eq_slot",
         "retry_astro_hardware",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(manifest))

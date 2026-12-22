@@ -1583,3 +1583,25 @@ O preview usa dados fixos. Rode `npm test` para cobrir também as transições c
 | VATA PRO em Iluminação e Configurações | Sucesso silencioso. Diferenciar recusa de aplicação e resultado incerto nos dois idiomas |
 
 Para alterações no contrato, execute também `npm run contracts:check`. Para a interface, execute `npm run typecheck`, `npm run lint` e `npm run format:check`. Registre separadamente o que foi verificado por simulação e em bancada.
+
+## REF-013/017 · Slots e memória do A50
+
+**Bancada de origem (18/12/2026).** A50 Gen 4, base `40372.43`, fone `39964.43`, executor da branch `bench/astro-ref-013-017`, registros privados fora do Git. A escrita volátil no slot em uso foi confirmada por releitura, mudou o som na hora e não alterou o banco gravado. A ativação preservou as edições não gravadas. O `SAVE_VALUES` gravou o slot em uso e, no mesmo envio, os pares nativos pendentes. [Medições e decisões](docs/NOTAS-USO.md#ref-013--reorganizar-as-ações-dos-slots-de-memória-do-headset-em-um-menu-de-contexto).
+
+**Automatizado, sempre com headset simulado.** `save_preflight.rs`, `memory.rs` e `a50_memory.rs` cobrem o aceite exato dos pendentes, o slot em uso, a releitura e a gravação que não persistiu. `tests/slot-session.test.mjs` cobre a fila de escritas, o conflito com o botão do headset, a falha sem reenvio e a gravação. `tests/dom/slot-memory.test.mjs` cobre cartões, menus, diálogo e bloqueio do editor.
+
+### Roteiro de validação no aparelho
+
+Pendente. Anotar antes os ajustes atuais; os passos 5 a 7 gravam na memória do headset.
+
+| Passo | Resultado esperado |
+| --- | --- |
+| 1. **Ler memória** e selecionar o slot em uso | Cartão com borda azul e "Em uso"; o editor mostra as bandas atuais |
+| 2. Arrastar um ganho com um jogo ou música no canal Jogo | O som muda durante o arraste, sem falhas nem atraso incômodo; ao soltar, vale o último valor; aparece "Não gravado" |
+| 3. **Restaurar** | O som volta e "Não gravado" some |
+| 4. Editar um slot, **Ativar slot** em outro e trocar também pelo botão do headset | "Em uso" acompanha a troca em cerca de dois segundos e a edição não se perde |
+| 5. Editar e usar **Gravar slot NN** sem outros pendentes | Grava sem diálogo; "Gravando…", "Gravado" e depois nada |
+| 6. Ativar um slot pelo Alloy, editar e gravar | O slot em uso continua o mesmo depois da gravação. Combinação não medida na bancada |
+| 7. Mudar o Retorno de voz, deixar outro slot "Não gravado" e gravar | O diálogo lista os dois; **Cancelar** não grava; **Gravar tudo** grava. Anotar se o outro slot também foi gravado, efeito não medido |
+| 8. Desligar e religar o headset, reconectar a base e ler a memória | O que foi gravado continua. Anotar se uma edição não gravada sobrevive, efeito não medido |
+| 9. Renomear um slot e reabrir o Alloy | O nome do Alloy continua no cartão; o headset mantém o original |

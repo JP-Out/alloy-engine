@@ -23,6 +23,8 @@
   --alloy-selected: rgb(17 150 255 / 16%);
   --alloy-error: #ff7183;
   --alloy-battery: #83caff;
+  /* Tertiary do Foundations: alteração ainda não gravada (REF-017). */
+  --alloy-pending: #ff5e01;
   --alloy-card-hover: #292b2f;
   --alloy-card-pressed: #30333a;
   --alloy-card-outline-hover: rgb(255 255 255 / 22%);

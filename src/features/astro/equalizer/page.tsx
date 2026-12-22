@@ -2,6 +2,7 @@ import { FileInput, Info, Plus, RotateCcw, Undo2, X } from "lucide-react";
 import {
   useEffect,
   useEffectEvent,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -22,17 +23,24 @@ import {
   duplicateEqPreset,
   exportEqPreset,
   importAstroeq,
+  listEqSlotNames,
   previewAstroeq,
+  readEqMemory,
+  changeEqMemory,
   renameEqPreset,
+  renameEqSlot,
+  simulateEqMemory,
 } from "../equalizer-ipc";
 import { AdvancedEditor, BasicEditor } from "./editor";
 import { SlotMemory } from "./memory";
+import { SlotSession } from "./slot-session";
 import { rangeKeys } from "../../../lib/range-gesture";
 import { undoField, undoShortcut } from "./undo-key";
 import {
   canUndo,
   copyName,
   eqKey,
+  isSlot,
   sameBands,
   staleEq,
   type EqualizerLibrary,
@@ -40,6 +48,15 @@ import {
 import { PresetMenu, type PresetAction } from "./preset-menu";
 import { DeviceHeader } from "../../navigation/device-header";
 import { AstroHeaderStatus, AstroWatched } from "../header-status";
+
+const slotApi = {
+  read: readEqMemory,
+  change: changeEqMemory,
+  simulate: simulateEqMemory,
+  names: listEqSlotNames,
+  rename: renameEqSlot,
+  errorText,
+};
 
 type Dialog =
   | { kind: "new"; bands: EqBands }
@@ -96,6 +113,23 @@ export function EqualizerPage({
     ({ preset }) => preset.id === state.selected,
   );
   const id = current?.preset.id;
+  // Uma sessão da memória por conexão, acesso e visibilidade da tela: qualquer
+  // mudança descarta a leitura anterior, que já não autoriza escritas.
+  const connection = `${device?.id}:${device?.generation}:${device?.hidGeneration}:${device?.connection}:${device?.access}:${active}:${demo}`;
+  const session = useMemo(
+    () => new SlotSession(library, device, demo, slotApi),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- só a conexão renova a sessão
+    [library, connection],
+  );
+  useEffect(() => session.start(), [session]);
+  const slots = useSyncExternalStore(session.subscribe, session.snapshot);
+  const slotOpen = id !== undefined && isSlot(id);
+  // Editar um slot escreve no headset: sem uma leitura atual que o permita, ou
+  // durante uma operação, o editor só mostra os valores.
+  const locked =
+    slotOpen &&
+    (!session.slotOf(id) || !session.writable || slots.busy !== null);
+  const targetSlot = locked ? null : session.slotOf(id);
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
@@ -122,7 +156,7 @@ export function EqualizerPage({
     if (!active || dialog || !undoShortcut(event, document)) return;
     if ((event.target as Element | null)?.closest?.(undoField))
       event.preventDefault();
-    if (!current || !canUndo(current)) return;
+    if (!current || locked || !canUndo(current)) return;
     // Ajuste em andamento: ponteiro pressionado no editor (fader ou ponto da
     // curva) ou tecla de ajuste mantida, mesmo que o valor tenha voltado ao
     // inicial; ou rascunho ainda não confirmado.
@@ -166,7 +200,7 @@ export function EqualizerPage({
             next.preset.name,
             t("Cópia de"),
             state.entries
-              .filter(({ preset }) => !preset.id.startsWith("slot:"))
+              .filter(({ preset }) => !isSlot(preset.id))
               .map(({ preset }) => preset.name),
           )
         : next.kind === "rename"
@@ -180,6 +214,8 @@ export function EqualizerPage({
     if (
       current?.preset.origin === "factory" &&
       id &&
+      // A edição de um slot já está no headset: sair dele não perde nada.
+      !slotOpen &&
       !sameBands(current.completed, current.baseline)
     ) {
       if (next !== id) open({ kind: "switch", id, next });
@@ -332,24 +368,27 @@ export function EqualizerPage({
       patch: Partial<
         Pick<EqBands[number], "gainDb" | "frequencyHz" | "bandwidthRaw">
       >,
-    ) => library.previewBand(current.preset.id, band, patch),
-    finish: () => library.finish(current.preset.id),
+    ) => {
+      if (!locked) library.previewBand(current.preset.id, band, patch);
+    },
+    finish: () => {
+      if (!locked) library.finish(current.preset.id);
+    },
     cancel: () => library.cancelGesture(current.preset.id),
   };
   function group(origin: EqPreset["origin"]) {
     return state.entries
-      .filter(
-        ({ preset }) =>
-          preset.origin === origin && !preset.id.startsWith("slot:"),
-      )
-      .map(({ preset, saving, error }) => (
+      .filter(({ preset }) => preset.origin === origin && !isSlot(preset.id))
+      .map(({ preset, completed, saving, error }) => (
         <div key={preset.id} data-eq-preset={preset.id}>
           <PresetMenu
             name={preset.name}
             factory={origin === "factory"}
             disabled={busy || saving}
             selected={id === preset.id}
+            slot={targetSlot}
             onSelect={() => choose(preset.id)}
+            onApply={() => id && library.applyToSlot(id, completed)}
             onAction={(kind) => void action(kind, preset)}
           />
           {error && (
@@ -418,7 +457,9 @@ export function EqualizerPage({
               className="text-section font-semibold"
               data-tooltip={current?.preset.name}
             >
-              {current?.preset.name ?? t("Equalizador")}
+              {current
+                ? current.preset.name.trim() || t("Sem nome")
+                : t("Equalizador")}
             </h2>
             <div className="eq-toolbar-actions">
               {/* REF-028: o espaço do Desfazer fica reservado à esquerda do
@@ -430,6 +471,7 @@ export function EqualizerPage({
                     variant="ghost"
                     size="icon"
                     className="eq-tool"
+                    disabled={locked}
                     aria-label={t("Desfazer")}
                     aria-keyshortcuts="Control+Z"
                     data-tooltip={t("Desfazer")}
@@ -447,7 +489,9 @@ export function EqualizerPage({
                 data-tooltip={t("Restaurar parâmetros do preset")}
                 aria-label={t("Restaurar parâmetros do preset")}
                 disabled={
-                  !current || sameBands(current.completed, current.baseline)
+                  !current ||
+                  locked ||
+                  sameBands(current.completed, current.baseline)
                 }
                 onClick={() => {
                   if (!current) return;
@@ -476,13 +520,15 @@ export function EqualizerPage({
               </div>
             </div>
           </div>
-          {id &&
-            editorProps &&
-            (state.mode === "basic" ? (
-              <BasicEditor key={id} {...editorProps} />
-            ) : (
-              <AdvancedEditor key={id} {...editorProps} />
-            ))}
+          {id && editorProps && (
+            <div className="eq-editor-body" inert={locked}>
+              {state.mode === "basic" ? (
+                <BasicEditor key={id} {...editorProps} />
+              ) : (
+                <AdvancedEditor key={id} {...editorProps} />
+              )}
+            </div>
+          )}
           {state.loading && <p role="status">{t("Carregando presets…")}</p>}
           {state.loadError && (
             <div role="alert">
@@ -542,16 +588,13 @@ export function EqualizerPage({
         </aside>
       </div>
       <SlotMemory
-        key={`${device?.id}:${device?.generation}:${device?.hidGeneration}:${device?.connection}:${device?.access}:${active}`}
+        key={connection}
+        session={session}
         device={device}
         demo={demo}
         active={active}
-        selected={id}
-        draft={
-          current && { name: current.preset.name, bands: current.completed }
-        }
-        baseline={current?.preset}
-        onInspect={(key, values) => choose(library.registerSlot(key, values))}
+        selected={slotOpen ? Number(id.slice(id.lastIndexOf(":") + 1)) : null}
+        onSelect={choose}
       />
       {dialog && (
         <SettingsDialog

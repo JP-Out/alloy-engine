@@ -104,7 +104,7 @@ impl Column {
 }
 
 /// Chave do modelo na tabela: o mesmo identificador do catálogo usado no IPC.
-fn model_key(model: DeviceModel) -> Result<String, CommandError> {
+pub(super) fn model_key(model: DeviceModel) -> Result<String, CommandError> {
     match serde_json::to_value(model) {
         Ok(Value::String(key)) if model != DeviceModel::Unknown => Ok(key),
         _ => Err(ErrorCode::InvalidValue.into()),
@@ -535,10 +535,19 @@ impl PreferenceStore {
             transaction
                 .execute("DELETE FROM home_custom_order WHERE id = ?1", [id])
                 .map_err(storage_error)?;
+            transaction
+                .execute(
+                    "DELETE FROM eq_slot_names WHERE owner = 'unit:' || ?1",
+                    [id],
+                )
+                .map_err(storage_error)?;
         }
         if models {
             transaction
                 .execute("DELETE FROM model_preferences", [])
+                .map_err(storage_error)?;
+            transaction
+                .execute("DELETE FROM eq_slot_names WHERE owner LIKE 'model:%'", [])
                 .map_err(storage_error)?;
         }
         write_global(&transaction, &GlobalSettings::default(), revision)?;
@@ -1035,7 +1044,10 @@ mod tests {
             store.rename_device(&astro, Some("Antes"), 0).unwrap();
             store
                 .0
-                .execute_batch("DROP TABLE model_preferences; PRAGMA user_version = 4;")
+                .execute_batch(
+                    "DROP TABLE eq_slot_names; DROP TABLE model_preferences;
+                     PRAGMA user_version = 4;",
+                )
                 .unwrap();
         }
         let mut store = PreferenceStore::open(temp.path()).unwrap();

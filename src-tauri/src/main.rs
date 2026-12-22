@@ -185,6 +185,8 @@ fn main() {
             commands::equalizer::read_eq_memory,
             commands::equalizer::change_eq_memory,
             commands::equalizer::simulate_eq_memory,
+            commands::equalizer::list_eq_slot_names,
+            commands::equalizer::rename_eq_slot,
         ])
         .build(context)
         .expect("falha ao executar Alloy Engine")

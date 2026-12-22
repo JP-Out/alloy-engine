@@ -1,0 +1,334 @@
+// REF-013/017: cartões, menu dos slots e gravação do A50 sobre um headset
+// simulado no IPC. Roda em processo próprio (veja o script `test`).
+import assert from "node:assert/strict";
+import { after, before, test } from "node:test";
+import {
+  act,
+  clearMocks,
+  createAppServer,
+  createElement,
+  createRoot,
+  document,
+  mockIPC,
+  settle,
+  window,
+} from "./support.mjs";
+
+let server;
+let EqualizerPage;
+let EqualizerLibrary;
+
+const bands = (gainDb = 0) =>
+  [0, 1, 2, 3, 4].map((i) => ({
+    index: i + 1,
+    kind: i === 0 ? "low_shelf" : i === 4 ? "high_shelf" : "peaking",
+    gainDb: i === 0 ? gainDb : 0,
+    frequencyHz: 500,
+    bandwidthRaw: i > 0 && i < 4 ? 6963 : 0,
+  }));
+const preset = {
+  id: "custom",
+  origin: "custom",
+  name: "Rock",
+  schemaVersion: 1,
+  revision: 1,
+  bands: bands(5),
+};
+const device = {
+  id: "a50-1",
+  model: "astro_a50_gen4_pc_xbox",
+  displayName: "ASTRO A50",
+  connection: "connected",
+  headset: "on",
+  recognition: "recognized",
+  access: "permitted_by_metadata",
+  persistentIdentity: true,
+  transport: "usb",
+  generation: 1,
+  hidGeneration: 1,
+  revision: 1,
+  capabilities: [],
+};
+
+before(async () => {
+  document.documentElement.lang = "pt-BR";
+  window.HTMLDialogElement.prototype.showModal ??= function () {
+    this.open = true;
+  };
+  server = await createAppServer();
+  ({ EqualizerPage } = await server.ssrLoadModule(
+    "/src/features/astro/equalizer/page.tsx",
+  ));
+  ({ EqualizerLibrary } = await server.ssrLoadModule(
+    "/src/features/astro/equalizer/model.ts",
+  ));
+});
+
+after(async () => {
+  clearMocks();
+  await server?.close();
+  window.close();
+});
+
+async function mount({ writable = true, onSave } = {}) {
+  const slot = (name, saved = 0) => ({
+    active: { name, bands: bands() },
+    saved: { name, bands: bands(saved) },
+  });
+  const headset = {
+    activeSlot: 2,
+    slots: [slot("GAME"), slot("MUSIC"), slot("VOICE", 3)],
+  };
+  let names = [null, null, null];
+  let revision = 1;
+  const sent = [];
+  const view = (fields = {}) => ({
+    availability: "available",
+    memory: structuredClone(headset),
+    revision: ++revision,
+    writable,
+    savable: writable,
+    saveBlock: null,
+    savePending: null,
+    recovery: null,
+    recordFailure: null,
+    firmwareUnvalidated: false,
+    physicalSafety: { state: "ready" },
+    ...fields,
+  });
+  mockIPC(async (command, args) => {
+    if (command === "calculate_eq_response") return [];
+    if (command === "read_eq_memory") return view();
+    if (command === "list_eq_slot_names") return names;
+    if (command === "rename_eq_slot")
+      return (names = names.map((name, i) =>
+        i === args.slot - 1 ? args.name : name,
+      ));
+    if (command !== "change_eq_memory") return null;
+    const { intent } = args;
+    sent.push(intent);
+    const target = headset.slots[intent.slot - 1];
+    if (intent.kind === "activate") headset.activeSlot = intent.slot;
+    if (intent.kind === "apply_bands") target.active.bands = intent.bands;
+    if (intent.kind === "save") {
+      const other = await onSave?.(intent, view);
+      if (other) return other;
+      target.saved = structuredClone(target.active);
+    }
+    return view();
+  });
+  const library = new EqualizerLibrary({
+    list: async () => [preset],
+    edit: () => assert.fail("o preset não muda"),
+  });
+  await library.load();
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  await act(async () =>
+    root.render(
+      createElement(EqualizerPage, {
+        library,
+        heading: { current: null },
+        demo: false,
+        device,
+        active: true,
+      }),
+    ),
+  );
+  await settle();
+  const memory = container.querySelector(".eq-memory");
+  await click(button(memory, "Ler memória"));
+  return {
+    container,
+    memory,
+    headset,
+    sent,
+    library,
+    cards: () => [...memory.querySelectorAll(".eq-slot")],
+    unmount: async () => {
+      await act(async () => root.unmount());
+      container.remove();
+      clearMocks();
+    },
+  };
+}
+
+const button = (root, text) =>
+  [...root.querySelectorAll("button")].find(
+    (item) => item.textContent.trim() === text,
+  );
+const items = () => [
+  ...document.querySelectorAll('.eq-menu [role="menuitem"]'),
+];
+async function click(element) {
+  await act(async () => element.click());
+  await settle();
+}
+async function until(check, message) {
+  for (let tries = 0; tries < 60 && !check(); tries += 1)
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+  assert.ok(check(), message);
+}
+async function openMenu(card) {
+  await act(async () =>
+    card.dispatchEvent(
+      new window.MouseEvent("contextmenu", { bubbles: true, cancelable: true }),
+    ),
+  );
+  await settle();
+}
+
+test("cartões mostram o estado; o menu ativa e renomeia sem selecionar", async () => {
+  const { cards, sent, library, container, unmount } = await mount();
+  try {
+    assert.deepEqual(
+      cards().map((card) => card.querySelector(".eq-slot-open").textContent),
+      ["01GAME", "02MUSICEm uso", "03VOICENão gravado"],
+    );
+    const options = cards()[1].querySelector(".eq-menu-trigger");
+    assert.equal(options.getAttribute("aria-label"), "Opções do slot 02");
+    await openMenu(cards()[1]);
+    assert.deepEqual(
+      items().map((item) => [item.textContent, item.disabled]),
+      [
+        ["Ativar slot", true],
+        ["Renomear slot", false],
+      ],
+    );
+    assert.equal(library.snapshot().selected, "custom", "abrir não seleciona");
+    await click(items()[1]);
+    const dialog = container.querySelector("dialog");
+    const input = dialog.querySelector("input");
+    assert.equal(input.value, "MUSIC");
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(
+        window.HTMLInputElement.prototype,
+        "value",
+      ).set.call(input, "Música à noite");
+      input.dispatchEvent(new window.Event("input", { bubbles: true }));
+    });
+    await click(button(dialog, "Confirmar"));
+    assert.equal(container.querySelector("dialog"), null);
+    assert.equal(
+      cards()[1].querySelector(".eq-slot-name").textContent,
+      "Música à noite",
+    );
+    assert.equal(sent.length, 0, "o nome não vai para o headset");
+
+    await openMenu(cards()[0]);
+    assert.equal(items()[0].disabled, false);
+    await click(items()[0]);
+    await until(() => /Em uso/.test(cards()[0].textContent));
+    assert.deepEqual(sent, [{ kind: "activate", slot: 1 }]);
+    assert.doesNotMatch(cards()[1].textContent, /Em uso/);
+    assert.equal(library.snapshot().selected, "custom", "ativar não seleciona");
+  } finally {
+    await unmount();
+  }
+});
+
+test("aplicar um preset ao slot e gravar mostra Não gravado, Gravando… e Gravado", async () => {
+  let release;
+  const { cards, memory, container, headset, unmount } = await mount({
+    onSave: () => new Promise((resolve) => (release = resolve)),
+  });
+  try {
+    const presetRow = () => container.querySelector(".eq-preset-row");
+    await openMenu(presetRow());
+    assert.equal(
+      items().some((item) => item.textContent.startsWith("Aplicar")),
+      false,
+      "sem slot aberto, não há onde aplicar",
+    );
+    await act(async () =>
+      document.activeElement.dispatchEvent(
+        new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+      ),
+    );
+    await settle();
+    await click(cards()[0].querySelector(".eq-slot-open"));
+    assert.equal(cards()[0].dataset.selected, "true");
+    const save = () => memory.querySelector(".eq-save");
+    assert.equal(save().textContent, "Gravar slot 01");
+    assert.equal(save().disabled, true, "sem alterações");
+    await openMenu(presetRow());
+    assert.equal(items()[0].textContent, "Aplicar ao slot 01");
+    await click(items()[0]);
+    await until(() => /Não gravado/.test(cards()[0].textContent));
+    assert.equal(headset.slots[0].active.bands[0].gainDb, 5);
+    assert.equal(save().disabled, false);
+
+    await click(save());
+    await until(() => release !== undefined);
+    assert.equal(save().textContent, "Gravando…");
+    assert.equal(container.querySelector(".eq-editor-body").inert, true);
+    for (const card of cards())
+      assert.equal(card.querySelector(".eq-menu-trigger").disabled, true);
+    await act(async () => release(null));
+    await until(() => /Gravado/.test(cards()[0].textContent));
+    assert.doesNotMatch(cards()[0].textContent, /Não gravado/);
+    assert.equal(container.querySelector(".eq-editor-body").inert, false);
+    assert.equal(save().disabled, true);
+  } finally {
+    await unmount();
+  }
+});
+
+test("o diálogo lista o que mais será gravado; cancelar não grava e a falha fica visível", async () => {
+  const pending = {
+    native: [{ setting: "sidetone", active: 100, saved: 0 }],
+    slots: [2],
+  };
+  const { cards, memory, container, sent, unmount } = await mount({
+    onSave: (intent, view) =>
+      intent.accepted.native.length
+        ? view({ saveBlock: "not_persisted" })
+        : view({ saveBlock: "confirmation_required", savePending: pending }),
+  });
+  try {
+    await click(cards()[2].querySelector(".eq-slot-open"));
+    const save = () => memory.querySelector(".eq-save");
+    await click(save());
+    await until(() => container.querySelector("dialog"));
+    const dialog = () => container.querySelector("dialog");
+    assert.match(dialog().textContent, /Junto com o slot 03, também/);
+    assert.match(dialog().textContent, /Retorno de vozAgora 100% · gravado 0%/);
+    assert.match(dialog().textContent, /O slot 02 também tem alterações/);
+    assert.ok(button(dialog(), "Cancelar").hasAttribute("data-autofocus"));
+    await click(button(dialog(), "Cancelar"));
+    assert.equal(dialog(), null);
+    assert.equal(sent.length, 1);
+
+    await click(save());
+    await until(() => dialog());
+    await click(button(dialog(), "Gravar tudo"));
+    await until(() => memory.querySelector(".eq-save-failure"));
+    assert.deepEqual(sent.at(-1), { kind: "save", slot: 3, accepted: pending });
+    assert.equal(
+      memory.querySelector(".eq-save-failure").textContent,
+      "A gravação não foi confirmada. As alterações do slot 03 continuam sem gravar.",
+    );
+    assert.match(cards()[2].textContent, /Não gravado/);
+    assert.equal(save().disabled, false, "pode tentar de novo");
+  } finally {
+    await unmount();
+  }
+});
+
+test("sem escrita habilitada, os slots só podem ser vistos", async () => {
+  const { cards, memory, container, sent, unmount } = await mount({
+    writable: false,
+  });
+  try {
+    await click(cards()[2].querySelector(".eq-slot-open"));
+    assert.equal(container.querySelector(".eq-editor-body").inert, true);
+    assert.equal(memory.querySelector(".eq-save").disabled, true);
+    assert.match(memory.textContent, /edição dos slots está desabilitada/);
+    await openMenu(cards()[0]);
+    assert.equal(items()[0].disabled, true);
+    assert.equal(sent.length, 0);
+  } finally {
+    await unmount();
+  }
+});

@@ -117,90 +117,78 @@ const english = {
   "Combinação indisponível. A prévia usa":
     "Combination unavailable. Preview uses",
 
-  "Slot em uso na última leitura": "Slot in use at last read",
-  "Última leitura confirmada": "Last confirmed read",
-  "O slot em uso pode ter mudado.": "The active slot may have changed.",
-  "Rascunho de uma leitura anterior. Confirme a memória para comparar.":
-    "Draft from an earlier read. Read memory again to compare.",
   "A memória mudou durante a leitura. Atualize para comparar.":
     "Memory changed during the read. Refresh to compare.",
-  "Use até 11 caracteres ASCII imprimíveis.":
-    "Use up to 11 printable ASCII characters.",
   "Ler memória": "Read memory",
-  "Simular gravação": "Simulate saving",
-  Inspecionar: "Inspect",
   Gravado: "Saved",
-  Ativo: "Active",
   "Sem nome": "Unnamed",
-  "Alterações voláteis": "Volatile changes",
-  "Slot em uso": "Slot in use",
   "Acesso HID negado.": "HID access denied.",
   "Leitura da memória indisponível.": "Headset memory read unavailable.",
-  "O slot mudou. Seu rascunho foi preservado.":
-    "The slot changed. Your draft was kept.",
-  "Slot de destino": "Destination slot",
-  "Simular ativação": "Simulate activation",
-  "Simular aplicação volátil": "Simulate volatile application",
-  "Simular ciclo de energia": "Simulate power cycle",
   "Ativar slot": "Activate slot",
-  "Aplicar bandas temporariamente": "Apply bands temporarily",
-  "Renomear slot temporariamente": "Rename slot temporarily",
+  "Aplicar ao slot": "Apply to slot",
+  "Renomear slot": "Rename slot",
+  "Nome do slot": "Name of slot",
+  "Opções do slot": "Slot options",
+  Slot: "Slot",
+  "Em uso": "In use",
+  "Não gravado": "Not saved",
+  "Gravar slot": "Save slot",
+  "Gravando…": "Saving…",
+  "Gravar tudo": "Save all",
+  "A gravação não foi confirmada. As alterações do slot":
+    "The save was not confirmed. The changes to slot",
+  "continuam sem gravar.": "are still not saved.",
+  "O headset grava tudo de uma vez.": "The headset saves everything at once.",
+  "Junto com o slot": "Along with slot",
+  "também serão gravados:": "it will also save:",
+  "O slot": "Slot",
+  "Os slots": "Slots",
+  e: "and",
+  "também tem alterações não gravadas, que podem ser gravadas junto.":
+    "also has unsaved changes, which may be saved along with it.",
+  "também têm alterações não gravadas, que podem ser gravadas junto.":
+    "also have unsaved changes, which may be saved along with it.",
+  Agora: "Now",
+  gravado: "saved",
+  "Equalizador do microfone": "Microphone equalizer",
+  "Balanço padrão": "Default balance",
+  "Nível do microfone": "Microphone level",
+  "Nível do Chat": "Chat level",
+  "Nível do Game": "Game level",
+  "Nível do auxiliar": "Aux level",
+  "Ganho do microfone": "Microphone gain",
+  "Leia a memória para editar este slot.": "Read memory to edit this slot.",
+  "A edição dos slots está desabilitada nesta execução.":
+    "Slot editing is disabled for this session.",
+  "A alteração não foi aplicada. O editor mostra os valores lidos do headset.":
+    "The change was not applied. The editor shows the values read from the headset.",
+  "Os ajustes do headset não puderam ser conferidos. Nada foi gravado.":
+    "The headset settings could not be checked. Nothing was saved.",
+  "Este slot não existe no headset. Nada foi gravado.":
+    "This slot does not exist on the headset. Nothing was saved.",
   "Restaurar alterações do Alloy": "Restore Alloy changes",
-  "Confirmar operação no headset": "Confirm headset operation",
-  "Selecione um slot fora de uso para editar.":
-    "Select an inactive slot to edit.",
-  "O nome deste slot não pode ser alterado com segurança.":
-    "This slot name cannot be changed safely.",
   "Operação interrompida. Escritas confirmadas":
     "Operation interrupted. Confirmed writes",
   "O último envio ficou sem confirmação. Inspecione a memória antes de continuar.":
     "The last write remains unconfirmed. Inspect memory before continuing.",
   "O backup da operação foi preservado.": "The operation backup was kept.",
-  "Alteração confirmada por releitura.": "Change confirmed by readback.",
   Rascunho: "Draft",
-  "Confirmar operação simulada": "Confirm simulated operation",
   "A memória mudou entre as leituras. Nada foi gravado. Leia a memória novamente.":
     "Memory changed between reads. Nothing was saved. Read memory again.",
-  "Há ajustes nativos com valor ativo diferente do gravado. Nada foi gravado.":
-    "Some native settings have an active value that differs from the saved one. Nothing was saved.",
-  "Escolha um slot fora de uso. Nada foi gravado.":
-    "Choose an inactive slot. Nothing was saved.",
-  "Outro slot tem alterações pendentes. Nada foi gravado.":
-    "Another slot has pending changes. Nothing was saved.",
   "O nome deste slot tem dados adicionais protegidos. Nada foi gravado.":
     "This slot name has protected extra data. Nothing was saved.",
   "Este slot não tem alterações pendentes.":
     "This slot has no pending changes.",
-  "SAVE_VALUES grava toda a configuração ativa do headset, não apenas este slot.":
-    "SAVE_VALUES saves the headset's entire active configuration, not just this slot.",
-  "Antes do envio, o Alloy confere os seis bancos do EQ e dez ajustes nativos e bloqueia outras alterações pendentes.":
-    "Before sending, Alloy checks the six EQ banks and ten native settings and blocks other pending changes.",
-  "Brilho, desligamento automático, Dolby e outros campos sem leitura podem ser afetados, e o Alloy não consegue restaurá-los.":
-    "Brightness, auto power-off, Dolby and other unread fields may be affected, and Alloy cannot restore them.",
-  "Validado somente no A50 Gen 4 PC/Xbox com base 40372.43 e fone 39964.43, em modo PC.":
-    "Validated only on the A50 Gen 4 PC/Xbox with base 40372.43 and headset 39964.43, in PC mode.",
-  "O comando é enviado uma única vez. Em caso de falha, a gravação não é repetida.":
-    "The command is sent only once. If it fails, the save is not repeated.",
-  "Entendo a abrangência global e aceito os riscos residuais.":
-    "I understand the global scope and accept the residual risks.",
-  "Gravação simulada. Nenhum comando foi enviado ao headset.":
-    "Simulated save. No command was sent to the headset.",
-  "Gravação confirmada por releitura. Para confirmar a persistência, desligue o headset, reconecte a base e leia a memória.":
-    "Save confirmed by readback. To confirm persistence, turn off the headset, reconnect the base and read memory.",
   "A gravação não foi confirmada e o resultado no headset é indeterminado. O Alloy não repete o envio. Reconecte a base e inspecione a memória antes de qualquer nova alteração.":
     "The save was not confirmed and its result on the headset is unknown. Alloy does not resend it. Reconnect the base and inspect memory before making any other change.",
   "Não foi possível gravar o registro de recuperação no disco. Nenhum comando foi enviado ao headset.":
     "The recovery record could not be written to disk. No command was sent to the headset.",
   "O resultado da gravação não pôde ser registrado no disco. O registro pendente foi mantido. Novas alterações físicas ficam bloqueadas até reconectar a base.":
     "The save result could not be written to disk. The pending record was kept. Further physical changes stay blocked until the base is reconnected.",
-  "O slot em uso mudou desde o backup da operação. Restaure o slot original antes de gravar. Nada foi gravado.":
-    "The slot in use changed since the operation backup. Restore the original slot before saving. Nothing was saved.",
   "A gravação foi cancelada antes do envio, mas o cancelamento não pôde ser registrado no disco. Nenhum comando foi enviado ao headset.":
     "The save was cancelled before sending, but the cancellation could not be written to disk. No command was sent to the headset.",
   "Não foi possível ler ou gravar os bloqueios de conexão do ASTRO no disco. Alterações físicas ficam bloqueadas e as conexões afetadas continuam em quarentena. Verifique a pasta astro-usb-blocked e reconecte a base antes de reiniciar o Alloy.":
     "The ASTRO connection blocks could not be read from or written to disk. Physical changes stay blocked and the affected connections remain quarantined. Check the astro-usb-blocked folder and reconnect the base before restarting Alloy.",
-  "A gravação foi cancelada antes do envio. Nenhum comando foi enviado ao headset.":
-    "The save was cancelled before sending. No command was sent to the headset.",
   "A conta do usuário não tem um diretório pessoal válido.":
     "The user account has no valid home directory.",
   "O Alloy Engine não opera o hardware como administrador.":
@@ -289,7 +277,6 @@ const english = {
   "Gravação desabilitada nesta execução ou firmware não validado.":
     "Saving is disabled for this session or the firmware is not validated.",
   "Gravar no headset": "Write to headset",
-  "Slot ativo simulado": "Simulated active slot",
   "Nome do preset": "Preset name",
   "Deseja excluir": "Delete",
   "Restaurar as bandas do snapshot carregado ao iniciar a edição?":

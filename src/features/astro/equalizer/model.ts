@@ -213,6 +213,11 @@ export function staleEq(reason: unknown) {
   );
 }
 
+/** Entrada que mostra um slot da memória do headset, e não um preset. */
+export const isSlot = (id: string) => id.startsWith("slot:");
+
+type SlotEdit = (id: string, bands: EqBands) => void;
+
 type Snapshot = {
   entries: Entry[];
   selected: string | null;
@@ -232,6 +237,7 @@ export class EqualizerLibrary {
     loadError: false,
   };
   private listeners = new Set<() => void>();
+  private slotEdits = new Set<SlotEdit>();
 
   private api: {
     list: () => Promise<EqPreset[]>;
@@ -255,6 +261,14 @@ export class EqualizerLibrary {
     };
   };
 
+  /** Avisa cada edição do usuário num slot: ela vai na hora para o headset. */
+  onSlotEdit(listener: SlotEdit) {
+    this.slotEdits.add(listener);
+    return () => {
+      this.slotEdits.delete(listener);
+    };
+  }
+
   private publish(patch: Partial<Snapshot>) {
     this.state = { ...this.state, ...patch };
     this.listeners.forEach((listener) => listener());
@@ -270,6 +284,14 @@ export class EqualizerLibrary {
         item.preset.id === id ? { ...item, ...patch } : item,
       ),
     });
+  }
+
+  /** Alteração feita pelo usuário, ao contrário das leituras do headset. */
+  private edit(id: string, patch: Partial<Entry> & { draft: EqBands }) {
+    const before = this.get(id)?.draft;
+    this.update(id, patch);
+    if (isSlot(id) && before && !sameBands(before, patch.draft))
+      this.slotEdits.forEach((listener) => listener(id, patch.draft));
   }
 
   async load() {
@@ -312,24 +334,60 @@ export class EqualizerLibrary {
       this.update(id, entry(current.preset));
   }
 
-  registerSlot(base: string, values: { name: string; bands: EqBands }) {
-    const entries = this.state.entries.filter(({ preset }) =>
-      preset.id.startsWith(base + ":"),
-    );
-    const existing = entries.find(
-      ({ preset }) =>
-        preset.name === values.name && sameBands(preset.bands, values.bands),
-    );
-    if (existing) return existing.preset.id;
-    const id = `${base}:${entries.length}`;
-    this.accept({
-      id,
-      origin: "factory",
-      schemaVersion: 1,
-      revision: 0,
-      ...values,
+  /**
+   * Leva aos slots a última leitura do headset. O editor mostra o banco ativo e
+   * a referência do Restaurar é o banco gravado. Uma edição ainda não
+   * confirmada (`keep`) continua no editor; uma mudança feita fora do Alloy
+   * aparece nele e encerra o histórico, que não vale mais. Slots de uma conexão
+   * anterior saem, e a seleção segue para o mesmo slot da conexão atual.
+   */
+  syncSlots(
+    prefix: string,
+    slots: {
+      name: string;
+      active: EqBands;
+      saved: EqBands;
+      /** `keep`: há edição a caminho; `reset`: a última edição falhou. */
+      draft: "keep" | "follow" | "reset";
+    }[],
+  ) {
+    const synced = slots.map(({ name, active, saved, draft }, index) => {
+      const id = `${prefix}${index + 1}`;
+      const current = this.get(id);
+      const preset: EqPreset = {
+        id,
+        origin: "factory",
+        schemaVersion: 1,
+        revision: 0,
+        name,
+        bands: active,
+      };
+      const kept =
+        current &&
+        draft !== "reset" &&
+        (draft === "keep" ||
+          sameBands(current.draft, active) ||
+          sameBands(current.completed, active));
+      return kept
+        ? { ...current, preset, baseline: saved }
+        : { ...entry(preset), baseline: saved };
     });
-    return id;
+    const { selected } = this.state;
+    this.publish({
+      entries: [
+        ...this.state.entries.filter(({ preset }) => !isSlot(preset.id)),
+        ...synced,
+      ],
+      selected:
+        selected && isSlot(selected)
+          ? `${prefix}${selected.slice(selected.lastIndexOf(":") + 1)}`
+          : selected,
+    });
+  }
+
+  /** Leva as bandas de um preset ao slot, como uma edição que se desfaz. */
+  applyToSlot(id: string, bands: EqBands) {
+    if (isSlot(id)) this.finishBands(id, bands);
   }
 
   async refresh(id: string) {
@@ -376,13 +434,13 @@ export class EqualizerLibrary {
     if (!original) return;
     const bands: EqBands = [...current.draft];
     bands[index] = { ...original, ...change };
-    if (!sameBands(current.draft, bands)) this.update(id, { draft: bands });
+    if (!sameBands(current.draft, bands)) this.edit(id, { draft: bands });
   }
 
   cancelGesture(id: string) {
     const current = this.get(id);
     if (!current || sameBands(current.draft, current.completed)) return false;
-    this.update(id, { draft: current.completed });
+    this.edit(id, { draft: current.completed });
     return true;
   }
 
@@ -394,7 +452,7 @@ export class EqualizerLibrary {
   private finishBands(id: string, bands: EqBands, history?: EqBands[]) {
     const current = this.get(id);
     if (!current || sameBands(current.completed, bands)) return;
-    this.update(id, {
+    this.edit(id, {
       draft: bands,
       completed: bands,
       history: history ?? [...current.history.slice(-63), current.completed],
@@ -411,7 +469,7 @@ export class EqualizerLibrary {
     // Já na referência (por exemplo, 0 → 3 → 0): só encerra o histórico, sem
     // gravar de novo.
     if (sameBands(current.completed, current.baseline)) {
-      this.update(id, { draft: current.baseline, history: [] });
+      this.edit(id, { draft: current.baseline, history: [] });
       return;
     }
     this.finishBands(id, current.baseline, []);
@@ -421,7 +479,7 @@ export class EqualizerLibrary {
     const current = this.get(id);
     const previous = current?.history.at(-1);
     if (!current || !previous) return;
-    this.update(id, {
+    this.edit(id, {
       draft: previous,
       completed: previous,
       history: current.history.slice(0, -1),

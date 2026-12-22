@@ -79,19 +79,20 @@
 
 .eq-modes button:hover,
 .eq-menu button:hover,
-.eq-slot:not(:disabled):hover,
+.eq-slot:has(.eq-slot-open:not(:disabled)):hover,
 .eq-preset-row:hover {
   background-color: var(--alloy-hover);
 }
 
 .eq-modes button:active,
 .eq-menu button:active,
-.eq-slot:not(:disabled):active,
+.eq-slot:has(.eq-slot-open:not(:disabled):active),
 .eq-preset-row:active {
   background-color: var(--alloy-pressed);
 }
 
 .eq-toolbar .eq-tool,
+.eq-slot .eq-menu-trigger,
 .eq-preset-row .eq-menu-trigger {
   inline-size: 36px;
   block-size: 36px;
@@ -602,6 +603,12 @@
   cursor: pointer;
 }
 
+.eq-menu button:disabled {
+  color: var(--alloy-text-disabled);
+  cursor: default;
+  pointer-events: none;
+}
+
 .eq-menu button[data-destructive="true"],
 .eq-save-problem {
   color: var(--alloy-error);
@@ -626,9 +633,32 @@
   font-weight: 500;
 }
 
-.eq-memory .eq-toolbar > button {
+.eq-save:not(:disabled) {
   background: var(--alloy-selected);
-  color: var(--alloy-text);
+  border-color: var(--alloy-outline-high);
+}
+
+.eq-saving {
+  animation: eq-saving 1s linear infinite;
+}
+
+@keyframes eq-saving {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+.eq-save-failure {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.eq-save-failure svg {
+  flex: none;
+  color: var(--alloy-error);
 }
 
 .eq-slot-list {
@@ -637,45 +667,108 @@
   gap: 12px;
 }
 
+/* REF-013/017: contorno de 2 px no slot selecionado, sem mudar o tamanho do
+   cartão (o recuo compensa a borda). */
 .eq-slot {
   display: flex;
   align-items: center;
-  gap: 12px;
+  min-inline-size: 0;
   min-block-size: 62px;
-  padding: 12px;
+  padding-inline-end: 12px;
   border: 1px solid var(--alloy-outline);
   border-radius: 8px;
+}
+
+.eq-slot[data-selected="true"] {
+  border: 2px solid var(--alloy-accent);
+  padding-inline-end: 11px;
+}
+
+.eq-slot:has(.eq-slot-open:disabled:not([aria-pressed])) {
+  border-style: dashed;
+  color: var(--alloy-muted);
+}
+
+.eq-slot-open {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  align-self: stretch;
+  gap: 12px;
+  min-inline-size: 0;
+  padding: 4px 4px 4px 12px;
+  border-radius: 7px;
   text-align: start;
   cursor: pointer;
 }
 
-.eq-slot:disabled {
-  border-style: dashed;
-  color: var(--alloy-muted);
+.eq-slot[data-selected="true"] .eq-slot-open {
+  padding: 3px 4px 3px 11px;
+}
+
+.eq-slot-open:disabled {
   cursor: not-allowed;
 }
 
-.eq-slot[aria-pressed="true"] {
-  border-color: var(--alloy-accent);
-}
-
-.eq-slot strong {
+.eq-slot-open strong {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: 40px;
+  block-size: 36px;
   background: var(--alloy-background);
-  padding: 5px 9px;
   border-radius: 8px;
+  color: var(--alloy-muted);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 24px;
 }
 
-.eq-slot:not(:disabled) strong {
-  background: var(--alloy-selected);
-  color: var(--alloy-battery);
+.eq-slot[data-selected="true"] .eq-slot-open strong {
+  color: var(--alloy-accent);
 }
 
-.eq-active-slot {
-  margin-inline-start: auto;
-  border-radius: 50%;
+.eq-slot-text {
+  display: grid;
+  gap: 2px;
+  min-inline-size: 0;
+}
+
+.eq-slot-name {
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 22px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.eq-slot-state {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 10px;
+  color: var(--alloy-muted);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.eq-slot-state > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.eq-slot-state > [data-unsaved] {
+  color: var(--alloy-text);
+}
+
+.eq-unsaved-dot {
+  flex: none;
   inline-size: 8px;
   block-size: 8px;
-  background: var(--alloy-accent);
+  background: var(--alloy-pending);
+  border-radius: 50%;
 }
 
 .eq-dialog-form {
@@ -690,30 +783,32 @@
   gap: 6px;
 }
 
-.eq-save-risks {
+.eq-save-pending {
   display: grid;
-  gap: 6px;
-  margin: 0;
-  padding-inline-start: 20px;
-  list-style: disc;
-  color: var(--alloy-muted);
-  font-size: 13px;
-  line-height: 18px;
-  overflow-wrap: anywhere;
+  gap: 12px;
 }
 
-.eq-save-consent {
+.eq-save-pending li {
   display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  font-size: 14px;
-  line-height: 20px;
+  align-items: center;
+  gap: 10px;
 }
 
-.eq-save-consent input {
-  flex: none;
-  margin-block-start: 3px;
-  accent-color: var(--alloy-accent);
+.eq-save-pending li > span:last-child {
+  display: grid;
+  gap: 2px;
+}
+
+.eq-save-pending strong {
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 22px;
+}
+
+.eq-save-pending small {
+  color: var(--alloy-muted);
+  font-size: 12px;
+  line-height: 16px;
 }
 
 @container (max-width: 880px) {
@@ -772,6 +867,31 @@
   inline-size: 414px;
 }
 
+.settings-dialog.eq-save-dialog {
+  inline-size: 480px;
+  border-color: var(--alloy-outline-high);
+}
+
+.eq-save-dialog[open] {
+  display: grid;
+  gap: 16px;
+}
+
+.settings-dialog.eq-save-dialog h2,
+.settings-dialog.eq-save-dialog .settings-dialog-actions {
+  margin-block: 0;
+}
+
+.eq-save-dialog p:not(.eq-caption) {
+  color: var(--alloy-muted);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.eq-save-dialog .settings-dialog-actions {
+  gap: 12px;
+}
+
 .eq-dialog h2 {
   margin-block-end: 16px;
   margin-inline-end: 36px;
@@ -786,7 +906,7 @@
   line-height: 20px;
 }
 
-.eq-dialog .eq-dialog-form .eq-dismiss {
+.eq-dialog .eq-dismiss {
   position: absolute;
   inset: 24px 24px auto auto;
 }
@@ -813,8 +933,7 @@
   overflow: auto;
 }
 
-.eq-memory-actions,
-.eq-memory-bank {
+.eq-memory-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -823,8 +942,4 @@
 
 .eq-memory > .eq-toolbar {
   flex-wrap: wrap;
-}
-
-.eq-slot small {
-  color: var(--alloy-muted);
 }

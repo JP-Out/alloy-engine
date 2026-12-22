@@ -11,9 +11,10 @@ use alloy_core::{
 };
 use rusqlite::{Connection, TransactionBehavior, backup::Backup};
 
-const SCHEMA_VERSION: u32 = 5;
+const SCHEMA_VERSION: u32 = 6;
 const EQ_PRESETS_SCHEMA: &str = include_str!("../migrations/004_eq_presets.sql");
 const MODEL_PREFERENCES_SCHEMA: &str = include_str!("../migrations/005_model_preferences.sql");
+const EQ_SLOT_NAMES_SCHEMA: &str = include_str!("../migrations/006_eq_slot_names.sql");
 const GLOBAL_SETTINGS_SCHEMA: &str = include_str!("../migrations/003_global_settings.sql");
 
 mod equalizer;
@@ -189,6 +190,11 @@ fn migrate(
     if version < 5 {
         transaction
             .execute_batch(MODEL_PREFERENCES_SCHEMA)
+            .map_err(storage_error)?;
+    }
+    if version < 6 {
+        transaction
+            .execute_batch(EQ_SLOT_NAMES_SCHEMA)
             .map_err(storage_error)?;
         transaction
             .pragma_update(None, "user_version", SCHEMA_VERSION)
