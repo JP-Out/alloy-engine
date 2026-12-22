@@ -19,7 +19,10 @@ A autorização das fotos do protótipo ainda precisa de confirmação. As duas 
 | Descoberta inicial | Estrutura estável e indicação de carregamento; sem bateria fictícia |
 | Nenhum dispositivo visível | Mensagem clara; se filtros ocultam conhecidos, indicar e oferecer acesso às preferências; caso contrário orientar conexão ou busca |
 | Conectado | Card com dados válidos; leitura parcial mostra indisponibilidade por campo |
-| Base A50 presente, fone off | Distinguir base e fone; bateria antiga identificada como histórica, não atual |
+| Base A50 presente, fone desligado | **Desligado**. Excluir o fone da contagem de conectados |
+| Base A50 presente, fone sem resposta | **Sem Resposta**. Excluir o fone da contagem de conectados |
+| A50 respondendo | **Carregando** com carga atual confirmada ou **Conectado** nos demais casos. Contar o fone em ambos |
+| Conexão desconhecida | **Desconhecida**, sem tipo de conexão. Preservar a indicação de bateria quando aplicável |
 | Desconectado conhecido | Visível somente com preferência; o card mostra só a conexão (Desconectado) e a foto esmaecida, sem bateria nem último valor (REF-024, decisão do usuário em 16/12/2026) |
 | Identificado sem suporte | Visível somente se preferência e classe relevante; não oferecer escrita |
 | Permissão insuficiente | Estado próprio, instrução específica de recuperação, não confundir com incompatível |
@@ -40,6 +43,12 @@ Usar o nome efetivo na colação do idioma em A–Z, Z–A e nos desempates por 
 O cabeçalho e as regras de grade/lista da Home são compartilhados. A busca manual do inventário real usa os controles da visualização e reaparece no painel de recuperação quando a descoberta falha ou está degradada. A busca só reconcilia metadados. A base USB do A50 pode estar presente sem leitura do fone. A bateria real permanece indisponível. A falta de permissão do nó é indicada separadamente. Cards reconhecidos permitem navegação informativa, com preferência individual condicionada a identidade verificável. Remoções preservam o foco nos cards ainda disponíveis ou voltam ao título; o contexto de dispositivo fica indisponível ou retorna à Home se a entrada for retirada.
 
 
-Após perda de continuidade, um card conhecido cuja presença não pôde ser revalidada exibe **Conexão desconhecida** e a Home oferece busca manual. O filtro de desconectados continua restrito a remoções confirmadas. A recuperação automática de conexões já conhecidas respeita a preferência de não incluir candidatos novos.
+Após perda de continuidade, um card conhecido cuja presença não pôde ser revalidada exibe **Desconhecida** e a Home oferece busca manual. O filtro de desconectados continua restrito a remoções confirmadas. A recuperação automática de conexões já conhecidas respeita a preferência de não incluir candidatos novos.
 
 A Home encaminha o A50 identificado para Controles na Etapa 05. A bateria da demonstração segue o cenário do headset. No inventário real, a presença da base e a leitura dos nós de áudio não comprovam bateria ou conexão do fone. A Home só apresenta percentual atual quando o snapshot confirma a validade da amostra.
+
+## Estados do inventário (REF-055)
+
+A [linha de estado](DESIGN_SYSTEM.md#grade-e-lista-da-home) é igual na grade e na lista. A conexão com o computador tem prioridade. Só quando está confirmada aparece **Sem Fio** ou **USB**. O VATA PRO não exibe bateria.
+
+Para o A50, a Home e os cabeçalhos de Controles e Equalizador usam `inventoryStatus` até chegar o detalhe do headset. A Home continua usando o inventário. O contrato `DeviceSnapshot.batteryPower` transporta a leitura existente, sem consulta extra ao hardware. Uma leitura vencida não confirma carga. Sem percentual válido, distinguir **Sem Leitura** de **Falha Na Leitura** quando houver indicador de bateria. Ver [roteiro de validação](TESTING.md#ref-055).

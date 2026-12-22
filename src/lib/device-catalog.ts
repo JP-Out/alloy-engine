@@ -20,7 +20,7 @@ export const deviceCatalog = {
   astro_a50_gen4_pc_xbox: {
     manufacturer: "ASTRO Gaming",
     model: "A50 Gen 4",
-    connection: "USB na base · Rádio no headset",
+    connection: "Sem fio",
   },
   redragon_vata_pro_abnt2: {
     manufacturer: "Redragon",

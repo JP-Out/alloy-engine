@@ -10,6 +10,7 @@ import {
 import { useText, type Text } from "../../lib/i18n";
 import { UsbIcon } from "../../components/icons/usb";
 import { DeviceHeader, DeviceHeaderItem } from "../navigation/device-header";
+import { deviceStatus } from "../device-status";
 import { DeviceTitle } from "../navigation/device-title";
 import { Switch } from "../settings/controls";
 import {
@@ -129,13 +130,7 @@ export function VataLighting({
           ) : (
             <Unplug size={16} aria-hidden />
           )}
-          {t(
-            connected
-              ? "Teclado conectado"
-              : device.connection === "disconnected"
-                ? "Desconectado"
-                : "Conexão desconhecida",
-          )}
+          {t(deviceStatus(device.connection, null, false))}
         </DeviceHeaderItem>
       </DeviceHeader>
       <section className="vata-identity" aria-label={device.displayName}>
@@ -153,7 +148,10 @@ export function VataLighting({
       )}
       {status && (
         <div className="astro-safety astro-feedback">
-          <p role="status">{t(status.text)}</p>
+          <p role="status">
+            {t(status.text)}
+            {status.notSent && ` ${t("Nada foi enviado.")}`}
+          </p>
           {status.retry && (
             <button
               type="button"
@@ -187,7 +185,7 @@ export function VataLighting({
             />
           ) : (
             <span className="vata-toggle-unavailable" role="status">
-              {t("Estado da iluminação desconhecido")}
+              {t("Sem leitura")}
             </span>
           )}
         </div>
@@ -315,7 +313,7 @@ export function VataLighting({
                   {reading.raw.direction.toString(16).padStart(2, "0")}
                 </Note>
               )}
-              <Note>{t("Sentido físico em validação")}</Note>
+              <Note>{t("Em validação")}</Note>
             </div>
           )}
           {shows.color && (
@@ -352,23 +350,33 @@ export function VataLighting({
           {shows.perKeyEditor && (
             <div className="vata-field">
               <FieldLabel id={ids.custom} text="Iluminação por tecla" />
-              <Note>{t("Editor indisponível")}</Note>
+              <Note>{t("Indisponível")}</Note>
             </div>
           )}
           {shows.colorPending && (
-            <p className="vata-note vata-wide">
-              {t("Cor em validação para este efeito.")}
-            </p>
+            <p className="vata-note vata-wide">{t("Em validação")}</p>
           )}
         </div>
       </section>
-      {written && (
-        <p role="status" className="vata-note astro-feedback">
-          {t(written.text)}
-        </p>
-      )}
+      {written &&
+        !(
+          read?.kind === "refused" &&
+          written.tone === "refused" &&
+          written.text === status?.text
+        ) && (
+          <p role="status" className="vata-note astro-feedback">
+            {written.tone === "failed" && (
+              <strong>{t("Sem confirmação")}. </strong>
+            )}
+            {written.tone === "refused" && written.notSent && (
+              <strong>{t("Não aplicado")}. </strong>
+            )}
+            {t(written.text)}
+            {written.notSent && ` ${t("Nada foi enviado.")}`}
+          </p>
+        )}
       {reading && !write.enabled && (
-        <p className="vata-note astro-caption">{t("Somente leitura")}</p>
+        <p className="vata-note astro-caption">{t("Só leitura")}</p>
       )}
       {editingColor && (!reading || write.color) && (
         <ColorEditor
@@ -381,9 +389,7 @@ export function VataLighting({
           }
         />
       )}
-      {demo && (
-        <p className="astro-demo astro-caption">{t("Dados de demonstração")}</p>
-      )}
+      {demo && <p className="astro-demo astro-caption">{t("Demonstração")}</p>}
     </div>
   );
 }
@@ -396,7 +402,7 @@ function RawField({ label, raw }: { label: Text; raw: number }) {
     <div className="vata-field" role="group" aria-labelledby={id}>
       <span className="vata-field-head">
         <FieldLabel id={id} text={label} />
-        <Note>{t("Fora do domínio documentado")}</Note>
+        <Note>{t("O valor está fora da faixa documentada.")}</Note>
       </span>
       <span>
         {t("Valor bruto")} {raw}
@@ -438,7 +444,7 @@ function Unconfirmed({
   return (
     <div className="vata-field">
       {children}
-      <Note>{t("Leitura em validação")}</Note>
+      <Note>{t("Em validação")}</Note>
     </div>
   );
 }

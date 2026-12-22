@@ -212,7 +212,7 @@ test("rascunho, pendente e confirmado são distintos", () => {
     }),
   );
   assert.equal(refused.tone, "refused");
-  assert.match(refused.text, /Nada foi enviado/);
+  assert.equal(refused.notSent, true);
   const unconfirmed = writeStatus(
     state({
       last: {
@@ -229,10 +229,10 @@ test("auxiliar ausente e quarentena são avisados sem valores inventados", () =>
   const helper = readStatus(
     state({}, { kind: "refused", reason: "helper_unavailable" }),
   );
-  assert.match(helper.text, /auxiliar.*não está instalado/);
+  assert.match(helper.text, /Auxiliar.*não instalado/);
   assert.equal(helper.retry, true);
   const blocked = readStatus(state({}, { kind: "quarantined" }));
-  assert.match(blocked.text, /reconectar o teclado/);
+  assert.match(blocked.text, /Reconecte o teclado/);
   assert.equal(blocked.retry, false);
 });
 

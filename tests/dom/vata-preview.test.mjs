@@ -62,7 +62,7 @@ async function lighting(locale, state, check) {
     const description = document.getElementById(
       image.getAttribute("aria-describedby"),
     ).textContent;
-    assert.match(description, /ABNT2 .+ · .+/);
+    assert.match(description, /ABNT2 .+, .+/);
     check(host, figure.querySelector("figcaption").textContent, description);
   } finally {
     await act(async () => root.unmount());
@@ -86,21 +86,47 @@ for (const locale of ["pt-BR", "en"]) {
     state.read.snapshot.reading.effect.id = 12;
     await lighting(locale, state, (host, caption, description) => {
       assert.ok(
-        caption.endsWith(
-          locale === "en"
-            ? " · No visual model for this effect"
-            : " · Sem modelo visual para este efeito",
-        ),
+        caption.endsWith(locale === "en" ? "No preview" : "Sem prévia"),
       );
-      assert.match(description, / · (No visual model|Sem modelo visual)$/);
+      assert.match(description, /, (No preview|Sem prévia)$/);
       assert.equal(
         host.querySelector(".vata-note.astro-caption").textContent,
-        locale === "en" ? "Read-only" : "Somente leitura",
+        locale === "en" ? "Read-only" : "Só leitura",
       );
     });
     await lighting(locale, null, (host, caption) => {
       assert.doesNotMatch(caption, / · /);
       assert.equal(host.querySelector(".vata-note"), null);
     });
+  });
+}
+
+for (const locale of ["pt-BR", "en"]) {
+  test(`REF-055: recusa e falha de confirmação em ${locale}`, async () => {
+    const state = structuredClone(vataState);
+    const sent = locale === "en" ? "Nothing was sent." : "Nada foi enviado.";
+    for (const reason of ["rate_limited", "no_restore", "quarantined"]) {
+      state.write.last = { kind: "refused", reason };
+      await lighting(locale, state, (host) => {
+        assert.equal(
+          host.textContent.split(sent).length - 1,
+          reason === "rate_limited" ? 1 : 0,
+        );
+      });
+    }
+    state.write.last = { kind: "unconfirmed", fault: "readback" };
+    await lighting(locale, state, (host) => {
+      assert.ok(
+        host.textContent.includes(
+          locale === "en" ? "Unconfirmed" : "Sem confirmação",
+        ),
+      );
+      assert.ok(!host.textContent.includes(sent));
+    });
+    state.read = { kind: "refused", reason: "busy" };
+    state.write.last = { kind: "refused", reason: "busy" };
+    await lighting(locale, state, (host) =>
+      assert.equal(host.textContent.split(sent).length - 1, 1),
+    );
   });
 }

@@ -2,15 +2,16 @@ import { Radio } from "lucide-react";
 import type { ReactNode } from "react";
 import type { AstroSnapshot, DeviceSnapshot } from "../../lib/contracts";
 import { useText, type Text } from "../../lib/i18n";
+import { deviceStatus, inventoryStatus } from "../device-status";
 import { DeviceHeaderItem } from "../navigation/device-header";
 import { useAstro } from "./client";
 import { BatteryIndicator } from "./controls";
 
 export const statuses = {
-  on: "Ligado · Fora da base",
+  on: "Fora da base",
   docked: "Na base",
   off: "Desligado",
-  unknown: "Desconhecido",
+  unknown: "Sem resposta",
 } as const satisfies Record<string, Text>;
 
 /**
@@ -20,17 +21,33 @@ export const statuses = {
  */
 export function AstroHeaderStatus({
   snapshot,
+  device,
 }: {
   snapshot: AstroSnapshot | null;
+  device: DeviceSnapshot;
 }) {
   const t = useText();
+  const general = snapshot
+    ? deviceStatus(
+        device.connection,
+        snapshot.headset === "off"
+          ? "disconnected"
+          : snapshot.headset === "unknown"
+            ? "unknown"
+            : "connected",
+        snapshot.battery?.freshness === "current" &&
+          snapshot.battery.power === "charging",
+      )
+    : inventoryStatus(device);
   return (
     <>
       <DeviceHeaderItem>
         <Radio size={16} aria-hidden />
-        {t(statuses[snapshot?.headset ?? "unknown"])}
+        {t(general)}
       </DeviceHeaderItem>
-      {snapshot?.battery && <BatteryIndicator sample={snapshot.battery} />}
+      {device.connection === "connected" && snapshot?.battery && (
+        <BatteryIndicator sample={snapshot.battery} />
+      )}
     </>
   );
 }

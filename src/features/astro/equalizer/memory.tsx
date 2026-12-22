@@ -314,7 +314,7 @@ export function SlotMemory({
                   ? values.name.trim()
                     ? values.name
                     : t("Sem nome")
-                  : t("Não disponível")}
+                  : t("Indisponível")}
               </span>
               {pendingChanges(banks) && (
                 <small>{t("Alterações voláteis")}</small>

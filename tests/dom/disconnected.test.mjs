@@ -137,6 +137,7 @@ test("foto esmaecida só no desconectado, na grade e na lista, até reconectar",
       assert.deepEqual(faded(), [astro.id], view);
       // O cartão continua acionável e descreve só a conexão, sem a bateria.
       assert.deepEqual(described(astro.id), ["ASTRO A50", "Desconectado"]);
+      assert.equal(described(lost.id)[1], "Desconhecida", view);
       assert.equal(card(astro.id).tagName, "BUTTON");
     }
 
@@ -146,7 +147,35 @@ test("foto esmaecida só no desconectado, na grade e na lista, até reconectar",
     await settle();
     assert.equal(card(astro.id), before, "o cartão não é recriado");
     assert.deepEqual(faded(), [], "a foto volta ao normal ao reconectar");
-    assert.equal(described(astro.id)[1], "Sem fioBateria 80%");
+    assert.equal(described(astro.id)[1], "ConectadoSem fioBateria 80%");
+    for (const [headset, power, label, count] of [
+      ["connected", "charging", "Carregando", "2 conectados"],
+      ["connected", "docked", "Conectado", "2 conectados"],
+      ["disconnected", null, "Desligado", "1 conectado"],
+      ["unknown", null, "Sem resposta", "1 conectado"],
+    ]) {
+      current = {
+        ...online,
+        revision: current.revision + 1,
+        devices: [
+          {
+            ...online.devices[0],
+            headset,
+            batteryPower: power,
+            capabilities: power ? online.devices[0].capabilities : [],
+          },
+          vata,
+          lost,
+        ],
+      };
+      await act(async () => byLabel("Buscar dispositivos").click());
+      await settle();
+      assert.equal(
+        card(astro.id).querySelector(".device-status span span").textContent,
+        label,
+      );
+      assert.equal(document.querySelector(".home-summary").textContent, count);
+    }
   } finally {
     await act(async () => root.unmount());
     container.remove();

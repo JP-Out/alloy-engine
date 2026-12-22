@@ -188,6 +188,7 @@ impl Supervisor {
                             display_name: item.model.display_name().into(),
                             connection: ConnectionState::Connected,
                             headset: astro.then_some(ConnectionState::Unknown),
+                            battery_power: None,
                             recognition: item.recognition,
                             access: item.access,
                             persistent_identity: false,

@@ -90,7 +90,7 @@ export function useAstro(
       if (next.contractVersion !== CONTRACT_VERSION) {
         current.current = null;
         setSnapshot(null);
-        setError("A leitura do dispositivo falhou.");
+        setError("Falha ao ler o dispositivo.");
         invalidateIntents();
         return;
       }
@@ -141,7 +141,7 @@ export function useAstro(
       .catch(() => {
         if (observation.active) {
           setLoading(false);
-          setError("A leitura do dispositivo falhou.");
+          setError("Falha ao ler o dispositivo.");
         }
       });
     return () => {

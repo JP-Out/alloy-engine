@@ -47,8 +47,8 @@ type AstroProps = {
 const power = {
   charging: "Carregando",
   discharging: "Descarregando",
-  docked: "Na base",
-  unknown: "Sem indicação",
+  docked: "Sem leitura",
+  unknown: "Sem leitura",
 } as const satisfies Record<string, Text>;
 const batteryPolicies = {
   global: "Usar padrão global",
@@ -81,7 +81,7 @@ export function AstroPage(props: AstroProps) {
         />
       ) : (
         <DeviceHeader heading={heading} title="Controles">
-          <AstroHeaderStatus snapshot={snapshot} />
+          <AstroHeaderStatus device={device} snapshot={snapshot} />
         </DeviceHeader>
       )}
       {device.connection !== "connected" && (
@@ -91,7 +91,7 @@ export function AstroPage(props: AstroProps) {
       )}
       {controller.loading && (
         <p role="status" className="astro-feedback">
-          {t("Carregando dados do headset…")}
+          {t("Carregando dados…")}
         </p>
       )}
       {controller.error && (
@@ -115,7 +115,7 @@ export function AstroPage(props: AstroProps) {
         )}
       </SafetyBlocked.Provider>
       {snapshot?.source === "simulation" && (
-        <p className="astro-demo astro-caption">{t("Dados de demonstração")}</p>
+        <p className="astro-demo astro-caption">{t("Demonstração")}</p>
       )}
     </div>
   );
@@ -286,7 +286,7 @@ function AstroControls({
         </div>
         {snapshot?.balanceResetExternal && (
           <p className="astro-capability" role="status">
-            {t("Balanço desativado após ajuste externo de volume.")}
+            {t("Ajuste externo de volume desativou o balanço.")}
           </p>
         )}
       </AstroCard>
@@ -305,7 +305,7 @@ function AstroControls({
               id={micId}
               className="astro-switch-unavailable"
               role="img"
-              aria-label={t("Não disponível")}
+              aria-label={t("Indisponível")}
               aria-describedby={micHelp}
             >
               —
@@ -369,7 +369,7 @@ function AstroControls({
         {snapshot?.sidetone &&
           snapshot.sidetone.saved !== snapshot.sidetone.active && (
             <p className="astro-capability">
-              {t("Valor salvo")} · {snapshot.sidetone.saved}%
+              {t("Valor salvo")} {snapshot.sidetone.saved}%
             </p>
           )}
         <NoiseGateControl
@@ -445,21 +445,21 @@ function AstroSettings({
   const preference = preferences?.battery ?? { mode: "global" as const };
   const allowed = personalizable(device, preferences);
   const state = snapshot?.headset ?? "unknown";
-  const unavailable = t("Não disponível");
+  const unavailable = t("Indisponível");
   // Do modelo, pelo catálogo; o que muda por unidade vem do estado lido.
   const connection = modelEntry(device.model)?.connection;
   const alerts = snapshot?.alertsAccess;
   const battery = snapshot?.battery;
   const firmware = (value: FirmwareReading | null | undefined) =>
     value
-      ? `${value.version}${value.freshness === "stale" ? ` · ${t("Último valor")}` : ""}`
+      ? `${value.version}${value.freshness === "stale" ? ` (${t("Último valor")})` : ""}`
       : unavailable;
   const base =
     device.connection === "connected"
       ? t("Conectada")
       : device.connection === "disconnected"
-        ? t("Desconectado")
-        : t("Conexão desconhecida");
+        ? t("Desconectada")
+        : t("Desconhecida");
   return (
     <>
       <div className="astro-grid">
@@ -473,7 +473,12 @@ function AstroSettings({
                 {firmware(snapshot?.baseFirmware)}
               </Field>
               <Field title="Conexão">
-                {connection ? t(connection) : unavailable}
+                {device.connection === "connected" &&
+                snapshot?.headset === "unknown"
+                  ? t("Apenas base")
+                  : connection
+                    ? t(connection)
+                    : unavailable}
               </Field>
               <Field title="Porta USB">
                 {snapshot?.usbPort ?? unavailable}
@@ -503,7 +508,7 @@ function AstroSettings({
             {snapshot?.alerts &&
               snapshot.alerts.saved !== snapshot.alerts.active && (
                 <p className="astro-capability">
-                  {t("Valor salvo")} · {snapshot.alerts.saved}%
+                  {t("Valor salvo")} {snapshot.alerts.saved}%
                 </p>
               )}
           </AstroCard>
@@ -516,14 +521,14 @@ function AstroSettings({
             <Field title="Carregamento">
               {battery?.freshness === "current"
                 ? t(power[battery.power])
-                : unavailable}
+                : t("Sem leitura")}
             </Field>
             <Field title="Leitura da bateria">
               {battery?.freshness === "current"
                 ? t("Disponível")
                 : battery
                   ? t("Último valor")
-                  : unavailable}
+                  : t("Sem leitura")}
             </Field>
           </DeviceInformation>
           <hr />
@@ -608,7 +613,7 @@ function BatteryPolicy({
       )}
       {suspended && (
         <p className="astro-capability">
-          {t("O envio está suspenso pela preferência global.")}
+          {t("Envio suspenso nas preferências globais.")}
         </p>
       )}
     </>

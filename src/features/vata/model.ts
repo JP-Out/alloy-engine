@@ -388,12 +388,12 @@ export function readingView(snapshot: VataLightingSnapshot) {
 }
 
 const failures = {
-  timeout: "O teclado não respondeu à leitura.",
-  disconnected: "O teclado foi desconectado durante a leitura.",
-  permission_denied: "Sem permissão de acesso à interface de iluminação.",
-  invalid_response: "Resposta inesperada do teclado. Nenhum valor foi exibido.",
-  device_status: "Resposta inesperada do teclado. Nenhum valor foi exibido.",
-  unknown_slot: "Slot ativo desconhecido. Nenhum valor foi exibido.",
+  timeout: "O teclado não respondeu a tempo.",
+  disconnected: "Teclado desconectado durante a leitura.",
+  permission_denied: "Sem permissão para ler a iluminação.",
+  invalid_response: "Resposta inesperada do teclado. Nenhum valor exibido.",
+  device_status: "Resposta inesperada do teclado. Nenhum valor exibido.",
+  unknown_slot: "Slot ativo desconhecido. Nenhum valor exibido.",
   stale: "A conexão mudou durante a leitura.",
   busy: "Outro programa está usando a interface de iluminação.",
   io: "Falha de comunicação com o teclado.",
@@ -401,18 +401,15 @@ const failures = {
 
 const verdicts = {
   compatible: null,
-  inconclusive: "Identificação inconclusiva. A leitura não é permitida.",
-  incompatible_revision:
-    "Revisão USB incompatível com a unidade validada. A leitura não é permitida.",
-  incompatible_interface:
-    "Interface USB incompatível com a unidade validada. A leitura não é permitida.",
-  incompatible_descriptor:
-    "Descritor HID incompatível com a unidade validada. A leitura não é permitida.",
+  inconclusive: "Identificação inconclusiva. Leitura bloqueada.",
+  incompatible_revision: "Revisão USB incompatível. Leitura bloqueada.",
+  incompatible_interface: "Interface USB incompatível. Leitura bloqueada.",
+  incompatible_descriptor: "Descritor HID incompatível. Leitura bloqueada.",
   disconnected: "Dispositivo indisponível.",
   access_unavailable:
-    "Sem permissão de acesso à interface de iluminação. A leitura física aguarda aprovação.",
+    "Sem permissão para ler a iluminação. Acesso físico aguarda aprovação.",
   ambiguous:
-    "Mais de uma unidade compatível conectada. A leitura fica suspensa até restar uma.",
+    "Deixe apenas um teclado compatível conectado para liberar a leitura.",
 } as const satisfies Record<VataIdentity["verdict"], Text | null>;
 
 /**
@@ -421,10 +418,10 @@ const verdicts = {
  */
 export function readStatus(
   state: VataState | null,
-): { text: Text; retry: boolean } | null {
+): { text: Text; retry: boolean; notSent?: boolean } | null {
   if (!state) {
     return {
-      text: "Leitura da iluminação não habilitada nesta versão.",
+      text: "Leitura da iluminação desativada nesta versão.",
       retry: false,
     };
   }
@@ -432,7 +429,7 @@ export function readStatus(
   switch (read.kind) {
     case "disabled":
       return {
-        text: "Leitura da iluminação não habilitada nesta versão.",
+        text: "Leitura da iluminação desativada nesta versão.",
         retry: false,
       };
     case "blocked":
@@ -442,31 +439,31 @@ export function readStatus(
       };
     case "safety_unavailable":
       return {
-        text: "Segurança física indisponível. A leitura foi recusada.",
+        text: "Leitura bloqueada por segurança.",
         retry: true,
       };
     case "in_use":
       return {
-        text: "O teclado está em uso por outra instância do Alloy Engine.",
+        text: "Outra instância do Alloy Engine está usando o teclado.",
         retry: true,
       };
     case "idle":
-      return { text: "Iluminação ainda não lida.", retry: true };
+      return { text: "A iluminação ainda não foi lida.", retry: true };
     case "reading":
-      return { text: "Lendo a iluminação…", retry: false };
+      return { text: "Lendo…", retry: false };
     case "failed":
       return { text: failures[read.reason], retry: true };
     case "refused":
-      return { text: refusals[read.reason], retry: true };
+      return { ...refusal(read.reason), retry: true };
     case "quarantined":
       return {
-        text: "Uma alteração não foi confirmada. Leitura e alteração ficam bloqueadas até reconectar o teclado.",
+        text: "Alteração sem confirmação. Reconecte o teclado para ler ou alterar a iluminação.",
         retry: false,
       };
     case "confirmed":
       return read.snapshot.origin === "bench_fixture"
         ? {
-            text: "Leitura simulada com a evidência de bancada (Dev). Não é o estado do teclado.",
+            text: "Leitura simulada com dados de bancada.",
             retry: true,
           }
         : null;
@@ -474,50 +471,46 @@ export function readStatus(
 }
 
 const refusals = {
-  unreadable: "O estado atual do teclado não pôde ser lido. Nada foi enviado.",
-  stale:
-    "O teclado mudou desde a última leitura. Nada foi enviado; a iluminação será lida novamente.",
-  slot: "Alteração disponível só no perfil 1 do teclado. Nada foi enviado.",
-  unknown_effect: "Efeito atual sem evidência de alteração. Nada foi enviado.",
-  not_permitted: "Alteração não liberada para este efeito. Nada foi enviado.",
-  out_of_domain: "Valor não liberado para este efeito. Nada foi enviado.",
-  no_change: "O teclado já está com esse valor. Nada foi enviado.",
-  color_flag: "Modo de cor sem evidência de alteração. Nada foi enviado.",
-  identity:
-    "A unidade não corresponde à identidade validada. Nada foi enviado.",
-  unavailable: "Dispositivo indisponível. Nada foi enviado.",
-  ambiguous: "Mais de uma unidade compatível conectada. Nada foi enviado.",
-  busy: "Outra operação está usando o teclado. Nada foi enviado.",
-  rate_limited:
-    "Limite de alterações atingido. Aguarde alguns instantes. Nada foi enviado.",
-  no_session:
-    "O acesso ao teclado exige uma sessão local ativa. Nada foi enviado.",
-  environment:
-    "O auxiliar de acesso recusou o ambiente de execução. Nada foi enviado.",
-  usage: "Pedido inválido para o auxiliar de acesso. Nada foi enviado.",
-  no_restore:
-    "Sem brilho anterior confirmado para religar. Escolha um nível de brilho.",
-  lighting_off:
-    "A iluminação está desligada. Religue para alterar. Nada foi enviado.",
-  safety_unavailable: "Segurança física indisponível. Nada foi enviado.",
-  in_use:
-    "O teclado está em uso por outra instância do Alloy Engine. Nada foi enviado.",
-  quarantined:
-    "Uma alteração anterior não foi confirmada. Reconecte o teclado para continuar.",
-  record:
-    "O registro de segurança da alteração não pôde ser gravado. Nada foi enviado.",
-  helper_unavailable:
-    "O auxiliar de acesso ao teclado não está instalado. Nada foi enviado.",
-  pending: "Outra alteração ainda está em andamento. Nada foi enviado.",
+  unreadable: "Falha ao ler o estado do teclado.",
+  stale: "O estado mudou. A iluminação será lida novamente.",
+  slot: "Alteração disponível apenas no perfil 1.",
+  unknown_effect: "Alterações não validadas para o efeito atual.",
+  not_permitted: "Alteração indisponível para este efeito.",
+  out_of_domain: "Valor indisponível para este efeito.",
+  no_change: "O teclado já usa esse valor.",
+  color_flag: "Alterações não validadas para este modo de cor.",
+  identity: "O teclado não corresponde à unidade validada.",
+  unavailable: "Dispositivo indisponível.",
+  ambiguous: "Há mais de um teclado compatível conectado.",
+  busy: "Outra operação está usando o teclado.",
+  rate_limited: "Limite de alterações atingido. Aguarde um instante.",
+  no_session: "É preciso uma sessão local ativa.",
+  environment: "O auxiliar de acesso recusou o ambiente de execução.",
+  usage: "Pedido inválido para o auxiliar de acesso.",
+  no_restore: "Sem brilho anterior confirmado. Escolha um nível.",
+  lighting_off: "Ligue a iluminação para alterar.",
+  safety_unavailable: "Verificação de segurança indisponível.",
+  in_use: "Outra instância do Alloy Engine está usando o teclado.",
+  quarantined: "Alteração anterior sem confirmação. Reconecte o teclado.",
+  record: "Falha ao gravar o registro de segurança.",
+  helper_unavailable: "Auxiliar de acesso ao teclado não instalado.",
+  pending: "Outra alteração está em andamento.",
 } as const satisfies Record<VataWriteRefusal, Text>;
+
+function refusal(reason: VataWriteRefusal) {
+  return {
+    text: refusals[reason],
+    notSent: reason !== "no_restore" && reason !== "quarantined",
+  };
+}
 
 const faults = {
   transport: "Falha de comunicação durante a alteração.",
-  response: "Resposta inesperada do teclado durante a alteração.",
+  response: "Resposta inesperada durante a alteração.",
   device_status: "O teclado recusou parte da alteração.",
-  readback: "A releitura após a alteração falhou.",
-  mismatch: "A releitura não corresponde à alteração pedida.",
-  interrupted: "A alteração foi interrompida.",
+  readback: "Falha ao reler o teclado após a alteração.",
+  mismatch: "A leitura difere do ajuste solicitado.",
+  interrupted: "Alteração interrompida.",
 } as const satisfies Record<VataWriteFault, Text>;
 
 /** O que a tela pode alterar no teclado sobre a leitura confirmada atual. */
@@ -597,13 +590,15 @@ export function snapLevel(
 }
 
 /** Situação da última alteração e da pendente. */
-export function writeStatus(
-  state: VataState | null,
-): { text: Text; tone: "pending" | "confirmed" | "refused" | "failed" } | null {
+export function writeStatus(state: VataState | null): {
+  text: Text;
+  notSent?: boolean;
+  tone: "pending" | "confirmed" | "refused" | "failed";
+} | null {
   const write = state?.write;
   if (!write?.enabled) return null;
   if (write.pending) {
-    return { text: "Aplicando a alteração no teclado…", tone: "pending" };
+    return { text: "Aplicando…", tone: "pending" };
   }
   const last = write.last;
   if (!last) return null;
@@ -614,11 +609,11 @@ export function writeStatus(
     case "confirmed":
       if (!simulated) return null;
       return {
-        text: "Alteração simulada e confirmada pelo transporte falso (Dev). O teclado não foi alterado.",
+        text: "Alteração simulada. O teclado não foi alterado.",
         tone: "confirmed",
       };
     case "refused":
-      return { text: refusals[last.reason], tone: "refused" };
+      return { ...refusal(last.reason), tone: "refused" };
     case "unconfirmed":
       return { text: faults[last.fault], tone: "failed" };
   }
@@ -635,11 +630,11 @@ export function identitySummary(identity: VataIdentity | null): Text | null {
     case "access_unavailable":
       return null;
     case "ambiguous":
-      return "Mais de uma unidade compatível conectada, sem atributo que as distinga.";
+      return "Não foi possível distinguir os teclados conectados.";
     case "disconnected":
       return "Dados da última conexão verificada.";
     default:
-      return "Identificação inconclusiva ou incompatível com a unidade validada.";
+      return "Identificação inconclusiva ou incompatível.";
   }
 }
 

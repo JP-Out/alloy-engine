@@ -32,10 +32,10 @@ import { rangeKeys, useRangeGesture } from "../../lib/range-gesture";
 const reason: Partial<Record<Availability, Text>> = {
   disconnected: "Dispositivo indisponível.",
   permission_denied: "Sem permissão para acessar o dispositivo.",
-  inconclusive_identity: "A identidade da conexão ainda não foi confirmada.",
-  not_implemented: "A operação ainda aguarda validação.",
+  inconclusive_identity: "Conexão não identificada.",
+  not_implemented: "Operação em validação.",
   temporarily_unavailable: "Indisponível nesta sessão.",
-  communication_failure: "A leitura do dispositivo falhou.",
+  communication_failure: "Falha ao ler o dispositivo.",
 };
 
 /** True while the shared physical safety keeps every physical control closed.
@@ -58,11 +58,11 @@ export function CapabilityState({
     <p className="astro-capability">
       {t(
         blocked
-          ? "Bloqueado pela segurança física."
+          ? "Operação bloqueada por segurança."
           : firmwareUnvalidated
             ? "Firmware não validado para esta operação."
             : pendingGate
-              ? "A operação ainda aguarda validação."
+              ? "Operação em validação."
               : (reason[availability] ?? "Indisponível nesta sessão."),
       )}
     </p>
@@ -384,7 +384,9 @@ export function LevelMeter({
       {active && (
         <span className="astro-caption" role="status">
           {t(
-            level ? "Microfone em uso pelo medidor" : "Aguardando o microfone…",
+            level
+              ? "O medidor está usando o microfone."
+              : "Aguardando o microfone…",
           )}
         </span>
       )}
@@ -421,8 +423,11 @@ export function LevelMeter({
 export function BatteryIndicator({ sample }: { sample: AstroBattery | null }) {
   const t = useText();
   const locale = useContext(LocaleContext);
-  const Icon = sample?.power === "charging" ? BatteryCharging : Battery;
-  if (!sample) return <span>{t("Não disponível")}</span>;
+  const Icon =
+    sample?.freshness === "current" && sample.power === "charging"
+      ? BatteryCharging
+      : Battery;
+  if (!sample) return <span>{t("Sem leitura")}</span>;
   const historical = sample.freshness !== "current";
   return (
     <span className="astro-battery">
@@ -434,10 +439,11 @@ export function BatteryIndicator({ sample }: { sample: AstroBattery | null }) {
       <span>{sample.percent}%</span>
       {historical && (
         <span className="astro-caption">
-          {t("Último valor")} ·{" "}
+          {t("Leitura:")}{" "}
           {new Date(sample.observedAtMs).toLocaleTimeString(locale, {
             hour: "2-digit",
             minute: "2-digit",
+            hourCycle: "h23",
           })}
         </span>
       )}
@@ -490,7 +496,7 @@ export function NoiseGateControl({
             label: t(modes[mode][0]),
             icon: modes[mode][1],
           }))}
-          emptyText={t("Não disponível")}
+          emptyText={t("Indisponível")}
           showIcon
           align="end"
           disabled={disabled}

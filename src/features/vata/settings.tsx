@@ -183,7 +183,7 @@ export function VataSettings({
           </div>
           {view.limited && (
             <p role="status" className="astro-capability">
-              {`${t("A prévia ainda não desenha o par escolhido e usa")} ${view.name}.`}
+              {`${t("Combinação indisponível. A prévia usa")} ${view.name}.`}
             </p>
           )}
           {allowed && preferencesError && (

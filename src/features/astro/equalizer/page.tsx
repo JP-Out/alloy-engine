@@ -389,7 +389,7 @@ export function EqualizerPage({
           {(snapshot) => (
             <>
               <DeviceHeader heading={heading} title="Equalizador">
-                <AstroHeaderStatus snapshot={snapshot} />
+                <AstroHeaderStatus device={device} snapshot={snapshot} />
               </DeviceHeader>
               {snapshot?.defaultPlayback === "chat_playback" && (
                 <ChannelNotice />

@@ -27,6 +27,15 @@ const astro = {
   displayName: "ASTRO A50",
   headset: "connected",
   transport: "wireless",
+  capabilities: [
+    {
+      id: "battery",
+      availability: "available",
+      canRead: true,
+      freshness: "current",
+      value: { kind: "battery_percent", value: 99 },
+    },
+  ],
 };
 const devices = { ...inventory, devices: [astro, vata] };
 
@@ -107,6 +116,23 @@ test("tridente na conexão por cabo dos cartões e na categoria Dispositivos", a
         },
         view,
       );
+      for (const [id, labels] of [
+        [astro.id, ["Conectado", "Sem fio", "Bateria 99%"]],
+        [vata.id, ["Conectado", "USB"]],
+      ]) {
+        const row = document.querySelector(
+          `[data-device-id="${id}"] .device-status`,
+        );
+        const [connection, ...details] = row.children;
+        const [icon, ...texts] = connection.children;
+        assert.equal(icon, status(id), view);
+        assert.equal(texts.length, 2, view);
+        assert.deepEqual(
+          [...texts, ...details].map((item) => item.textContent),
+          labels,
+          view,
+        );
+      }
       // A conexão sem fio continua com o ícone de rádio.
       assert.equal(describe(status(astro.id)).trident, false, view);
       noLucideUsb();
