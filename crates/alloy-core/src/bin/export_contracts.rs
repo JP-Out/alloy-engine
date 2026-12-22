@@ -169,10 +169,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "export const VATA_PALETTE_POSITIONS = {PALETTE_POSITIONS} as const;"
     )?;
     write_list(&mut output, "VATA_EFFECTS", "EffectModel", &catalog())?;
-    writeln!(
-        output,
-        "export const ABNT2_FULL_SIZE: KeyboardGeometry = {};",
-        serde_json::to_string(&abnt2_full_size())?
+    write_list(
+        &mut output,
+        "KEYBOARD_GEOMETRIES",
+        "KeyboardGeometry",
+        &keyboard_geometries(),
     )?;
 
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/lib/contracts.ts");

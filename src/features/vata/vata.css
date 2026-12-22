@@ -45,10 +45,11 @@
   padding-block-end: 16px;
 }
 
+/* A largura natural vem de cada geometria (atributo `width`), para as teclas
+   terem o mesmo tamanho em todos os formatos; só encolhe em janela estreita. */
 .vata-preview svg {
   display: block;
-  inline-size: 100%;
-  max-inline-size: 864px;
+  max-inline-size: 100%;
   block-size: auto;
 }
 

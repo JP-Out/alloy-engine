@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Evitar textos explicativos sobre o funcionamento interno da interface (tooltips e notas do tipo "como isso funciona"): manter apenas mensagens curtas que informem um fato ou um estado úteis ao usuário. Manter tudo padronizado: usar somente as cores, os tamanhos e os espaçamentos já definidos no Design System (quadro Foundations do Figma: https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65), sem inventar valores novos; se faltar um valor, defini-lo primeiro no Figma a partir dos tokens existentes. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 18 referências pendentes — nenhuma de interface, 8 de lógica e 10 de prototipação.
+**Resumo:** 17 referências pendentes — nenhuma de interface, 7 de lógica e 10 de prototipação.
 
 ## Ordem de execução
 
@@ -77,7 +77,7 @@ Prototipar com os componentes e tokens do Foundations, nos dois temas, e entrega
 
 **3a. Só software (sem dispositivo físico):**
 
-**Situação em 22/12/2026:** concluídas a REF-020 (PR #48), a REF-044 (PR #67) e a REF-023 (PR #81). Pendentes: REF-025 e REF-045.
+**Situação em 22/12/2026:** concluídas a REF-020 (PR #48), a REF-044 (PR #67), a REF-023 (PR #81) e a REF-025 (PR #79). Pendente: REF-045.
 
 | Ordem | REF     | O que investigar                                                       | Destrava                |
 | ----- | ------- | ---------------------------------------------------------------------- | ----------------------- |
@@ -632,7 +632,7 @@ Ajustes de regras, estados, navegação e interação. Inclui, futuramente, regr
 ### REF-025 — Ampliar as opções de layout e formato padrão de teclado
 
 - **Data:** 13/12/2026
-- **Status:** Pendente — investigação e avaliação de escopo
+- **Status:** Concluída (22/12/2026, merge do PR #79). O usuário aprovou os 15 teclados do protótipo no mesmo dia. Versão final, `76f64e7`, conferida no computador dele, com teclado simulado. Ver a [validação](../TESTING.md#ref-025--layouts-e-formatos-de-teclado).
 - **Área:** Configurações / Teclados / Layout padrão e Formato padrão
 - **Categoria:** Lógica e comportamento funcional
 - **Comportamento atual:** Na seção Teclados das Configurações, o seletor Layout padrão oferece apenas ABNT2 e o seletor Formato padrão oferece apenas Full Size. Pela leitura inicial do código, cada conjunto de opções tem um único valor (`Abnt2` e `FullSize`), o que torna os seletores efetivamente sem alternativa.
@@ -647,6 +647,20 @@ Ajustes de regras, estados, navegação e interação. Inclui, futuramente, regr
   - Validado nos dois temas e no WebKitGTK real.
 - **Justificativa:** Permitir que usuários com outros tipos de teclado escolham a representação adequada, e tornar os seletores úteis em vez de exibirem uma única opção.
 - **Evidência:** Observação direta durante o uso e leitura inicial do código e da especificação; sem captura específica. O conjunto ideal de opções ainda não foi definido.
+- **Resultado da investigação (22/12/2026):**
+  - **Proposta:** ABNT2, ANSI e ISO em Full Size, TKL, 75%, 65% e 60%. São 15 pares, todos com desenho, então nenhuma combinação dos seletores fica incompatível. O 96% (pouca diferença para o Full Size) e o 40% (sem arranjo comum entre fabricantes) ficam fora.
+  - **Protótipo:** [prancha REF-025](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=858-72005), com os 15 teclados e os seletores nos dois temas. Medidas e conferência em [experimentos/teclado-layouts](../experimentos/teclado-layouts/README.md).
+  - **Antes:** só existia o par ABNT2 / Full Size. Os seletores das Preferências já filtram pelos pares do renderer; os das Configurações globais listam todas as opções do catálogo. O contorno em L do Enter, as cores do Spectrum e a persistência aceitam outras geometrias sem mudança de estrutura.
+  - **Relação com a REF-020:** o bloqueio dos seletores vinha da falta de identidade persistente, resolvida no PR #48. Ter uma única opção não os desabilitava, só os deixava sem alternativa.
+- **Decisões aprovadas (22/12/2026):**
+  - ABNT2 em 75% e 65%: com a seta para cima na linha do Shift, não sobra espaço para a tecla `/ ?`. A proposta desenha sem ela, com Shift direito de 1,75u. A evidência é indireta: um [relato de usuários do RK84](https://www.clubedohardware.com.br/forums/topic/1644534-como-usar-o-no-teclado-rk-royal-kludge-rk84-75-abnt/) e um [artigo sobre a tecla](https://typingsafari.com/blog/tecla-extra-abnt2-barra-interrogacao-intlro).
+  - ISO com as legendas do Reino Unido.
+  - Teclas do mesmo tamanho em todos os formatos, com o teclado centralizado. O CSS anterior esticava qualquer geometria até 864 px, e o 60% ficaria 1,5 vez maior.
+  - Texto de ajuda em Layout padrão e Formato padrão: "Usado com a detecção desligada ou quando o layout não é identificado." (e "o formato"). Com a detecção ligada, o VATA PRO é sempre reconhecido como ABNT2 Full Size e trocar o padrão não muda a prévia dele.
+- **Implementação:** `keyboard_geometry` em `crates/alloy-core/src/keyboard.rs` gera os 15 pares, exportados em `KEYBOARD_GEOMETRIES`. A largura natural do desenho vem da geometria e só encolhe em janela estreita. Pause, Home, AltGr e Enter em tecla de 1u usam legenda de 10 px. A nota "A prévia visual será aplicada quando o renderer estiver disponível." foi para junto das opções de animação, as únicas ainda sem efeito. [Validação](../TESTING.md#ref-025--layouts-e-formatos-de-teclado).
+- **Limitações e dependências:**
+  - Um valor novo gravado ou exportado não é lido por versões anteriores do app. A versão 0.2.0 já recusa o banco atual (schema 7). Pela [RELEASE_POLICY.md](../RELEASE_POLICY.md), a mudança não cabe em uma PATCH.
+  - A REF-043 (tecla pressionada) precisa associar `KeyboardEvent.code` às teclas de cada layout, não só do ABNT2.
 
 ### REF-029 — Ocultar o botão Desfazer depois de Restaurar os parâmetros do preset
 

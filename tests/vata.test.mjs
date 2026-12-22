@@ -2,10 +2,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import {
-  ABNT2_FULL_SIZE,
+  KEYBOARD_GEOMETRIES,
   VATA_EFFECTS,
   VATA_LEVEL_MAX,
 } from "../src/lib/contracts.ts";
+import { choices } from "../src/features/settings/options.ts";
 import { catalogKey } from "../src/features/vata/catalog-keys.ts";
 import {
   emissionTones,
@@ -38,6 +39,8 @@ import {
   withBrightness,
   zeroTurnsOff,
 } from "../src/features/vata/model.ts";
+
+const ABNT2_FULL_SIZE = KEYBOARD_GEOMETRIES[0];
 
 const demo = { demo: true, connected: true };
 
@@ -233,18 +236,18 @@ test("a representação desenha a geometria que ela nomeia", () => {
       keyboardName(view.geometry.layout, view.geometry.format),
     );
   }
-  assert.equal(supportedKeyboards.length, 1);
+  assert.equal(supportedKeyboards.length, 15);
   assert.equal(geometryFor("abnt2", "full_size"), ABNT2_FULL_SIZE);
 });
 
 test("um par ainda não suportado é preservado e a prévia declara a limitação", () => {
-  const stored = { mode: "custom", layout: "iso", format: "tkl" };
+  const stored = { mode: "custom", layout: "jis", format: "tkl" };
   const view = keyboardView(stored, null, detectedKeyboard);
   assert.equal(view.limited, true);
-  assert.deepEqual(view.requested, { layout: "iso", format: "tkl" });
+  assert.deepEqual(view.requested, { layout: "jis", format: "tkl" });
   assert.equal(view.geometry, ABNT2_FULL_SIZE);
   assert.equal(view.name, "ABNT2 Full Size");
-  assert.equal(geometryFor("iso", "tkl"), null);
+  assert.equal(geometryFor("jis", "tkl"), null);
 });
 
 test("teclas da lista de efeitos: navegação, escolha, Escape e Tab", () => {
@@ -339,6 +342,45 @@ test("a representação do teclado respeita preferência, detecção e padrão g
     { layout: "abnt2", format: "full_size" },
   );
   assert.equal(keyboardName("abnt2", "full_size"), "ABNT2 Full Size");
+});
+
+test("todo par de layout e formato das opções tem desenho próprio", () => {
+  const layouts = Object.keys(choices.keyboardLayout);
+  const formats = Object.keys(choices.keyboardFormat);
+  assert.equal(layouts.length * formats.length, KEYBOARD_GEOMETRIES.length);
+  for (const layout of layouts) {
+    for (const format of formats) {
+      const view = keyboardView(
+        { mode: "custom", layout, format },
+        null,
+        detectedKeyboard,
+      );
+      assert.equal(view.limited, false);
+      assert.equal(view.geometry.layout, layout);
+      assert.equal(view.geometry.format, format);
+    }
+  }
+  assert.equal(keyboardName("ansi", "percent75"), "ANSI 75%");
+});
+
+test("o padrão global escolhido só vale com a detecção desligada", () => {
+  const global = {
+    detectKeyboard: true,
+    keyboardLayout: "ansi",
+    keyboardFormat: "tkl",
+  };
+  assert.equal(
+    keyboardView(undefined, global, detectedKeyboard).name,
+    "ABNT2 Full Size",
+  );
+  assert.equal(
+    keyboardView(
+      undefined,
+      { ...global, detectKeyboard: false },
+      detectedKeyboard,
+    ).name,
+    "ANSI TKL",
+  );
 });
 
 test("os controles de demonstração só existem no inventário simulado", () => {

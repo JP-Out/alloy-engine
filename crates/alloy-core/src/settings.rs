@@ -33,8 +33,14 @@ options!(DeviceOrder {
     LastAccess,
     Custom
 });
-options!(KeyboardLayout { Abnt2 });
-options!(KeyboardFormat { FullSize });
+options!(KeyboardLayout { Abnt2, Ansi, Iso });
+options!(KeyboardFormat {
+    FullSize,
+    Tkl,
+    Percent75,
+    Percent65,
+    Percent60
+});
 options!(PreviewRate {
     Balanced,
     Economy,
@@ -534,7 +540,7 @@ mod tests {
             br#"{"product":"alloy-engine","version":1,"preferences":{"batteryThreshold":8}}"#.as_slice(),
             br#"{"product":"alloy-engine","version":1,"preferences":{"animations":null}}"#,
             br#"{"product":"alloy-engine","version":99,"preferences":{}}"#,
-            br#"{"product":"alloy-engine","version":1,"preferences":{"keyboardLayout":"iso"}}"#,
+            br#"{"product":"alloy-engine","version":1,"preferences":{"keyboardLayout":"jis"}}"#,
             br#"{"product":"alloy-engine","version":1,"preferences":{},"exceptions":[{"reference":"unit-1","battery":{"mode":"custom","threshold":99}}]}"#,
         ] {
             assert!(preview_import(bad, &prior).is_err());

@@ -808,8 +808,8 @@ mod tests {
         let temp = tempfile::tempdir().unwrap();
         let (_, vata) = fixtures();
         let custom = KeyboardPreference::Custom {
-            layout: KeyboardLayout::Abnt2,
-            format: KeyboardFormat::FullSize,
+            layout: KeyboardLayout::Iso,
+            format: KeyboardFormat::Percent75,
         };
         {
             let mut store = PreferenceStore::open(temp.path()).unwrap();

@@ -1677,6 +1677,33 @@ O usuário aprovou o tamanho pelas capturas em 22/12/2026. Este roteiro ainda n�
 | Maximizar a janela e criar ou excluir presets | Os painéis e a memória não se movem |
 | Avaliar o tamanho do equalizador com a janela maximizada | Altura e largura agradam |
 
+## REF-025 · Layouts e formatos de teclado
+
+**Automatizado.** `crates/alloy-core/src/keyboard.rs` cobre total de teclas, dimensões, IDs únicos e ausência de sobreposição nos 15 pares, e as diferenças em torno do Enter e do Shift. `tests/vata.test.mjs` exige um desenho para cada combinação dos seletores e confere a precedência da detecção sobre o padrão global. `tests/dom/identity.test.mjs` cobre as opções e a troca de um campo sem alterar o outro. `experimentos/teclado-layouts/gerar_geometrias.py --conferir` compara os 15 pares com o protótipo.
+
+**WebKitGTK 2.52.6, com teclado simulado (22/12/2026).** Página real com IPC simulado, sem o aplicativo Tauri. Capturas fora do Git.
+
+| Cenário | Resultado |
+| --- | --- |
+| 15 pares em Iluminação, 1440 × 900 | Prévia de 864, 702, 612, 612 e 576 px, centralizada; nenhuma legenda mais larga que a tecla |
+| 15 pares em Iluminação, 360 px | Prévia inteira, reduzida na proporção; sem rolagem horizontal |
+| Preferências do teclado, dois temas | Listas com três layouts e cinco formatos; ISO 65% escolhido aparece em Iluminação |
+| Configurações globais, dois temas | Textos de ajuda nos dois padrões, sem cortes |
+
+### Conferência na janela real
+
+Executada em 22/12/2026 no computador do usuário, com o commit `76f64e7` e teclado simulado.
+
+- **Aprovado.** As 15 combinações nos dois temas, sem legenda cortada ou sobreposta, e todos os passos do roteiro abaixo.
+- **Limites.** Conferida só com o efeito Spectrum e em português. A 360 px, as legendas do ABNT2 Full Size ficam muito pequenas.
+
+| Passo | Resultado esperado |
+| --- | --- |
+| Personalizar a representação e trocar layout e formato | A prévia de Iluminação muda; o teclado não recebe nenhum comando |
+| Fechar e reabrir o Alloy | A escolha continua |
+| Voltar a Usar padrão global com a detecção ligada | A prévia volta a ABNT2 Full Size |
+| Desligar a detecção e trocar os padrões globais | A prévia segue os padrões escolhidos |
+
 ## REF-023 · Sempre exibir
 
 **Automatizado.** O teste da política em `src-tauri/src/platform/mod.rs` cobre as nove combinações de sessão e preferência, além do Hyprland sem barra própria. `tests/dom/window-controls.test.mjs` cobre a aplicação imediata, a releitura ao mudar o tema e o texto de cada motivo.

@@ -173,6 +173,10 @@ PR #77. [Decisões](docs/NOTAS-USO.md#ref-013--reorganizar-as-ações-dos-slots-
 
 PR #78. [Decisões](docs/NOTAS-USO.md#ref-052--equalizador-sem-sobreposição-na-janela-estreita-360-px). [Validação](TESTING.md#ref-052-e-ref-061--equalizador-estreito-e-altura-dos-painéis) no WebKitGTK com headset simulado. Tamanho aprovado pelo usuário pelas capturas, sem ensaio na janela real.
 
+## REF-025 · Layouts e formatos de teclado · 22/12/2026
+
+PR #79. ABNT2, ANSI e ISO em Full Size, TKL, 75%, 65% e 60%, conforme o [protótipo aprovado](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=858-72005). [Resultado e decisões](docs/NOTAS-USO.md#ref-025--ampliar-as-opções-de-layout-e-formato-padrão-de-teclado). [Validação](TESTING.md#ref-025--layouts-e-formatos-de-teclado) no WebKitGTK com teclado simulado.
+
 ## REF-023 · Sempre exibir · 22/12/2026
 
 PR #81. [Causa e decisão](docs/NOTAS-USO.md#ref-023--investigar-e-implementar-a-opção-sempre-exibir-do-controle-de-janela). [Validação](TESTING.md#ref-023--sempre-exibir) no Alloy Dev com compositores substitutos e no Hyprland do usuário. Maximizar removido após o ensaio.
