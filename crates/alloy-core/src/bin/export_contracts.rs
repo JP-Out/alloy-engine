@@ -80,6 +80,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         EqMemoryIntent::decl(&config),
         EqPhysicalIntent::decl(&config),
         EqRecovery::decl(&config),
+        EqPreview::decl(&config),
         EqRecordFailure::decl(&config),
         save_preflight::SaveBlock::decl(&config),
         save_preflight::NativeSetting::decl(&config),

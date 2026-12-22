@@ -59,6 +59,18 @@ struct MemoryJob {
     response: SyncSender<MemoryResult>,
 }
 
+impl MemoryJob {
+    fn settles(&self) -> bool {
+        matches!(
+            self.request,
+            MemoryRequest::Change {
+                intent: EqPhysicalIntent::Preview { .. } | EqPhysicalIntent::EndPreview,
+                ..
+            }
+        )
+    }
+}
+
 struct ActiveMemory {
     context: Context,
     epoch: u64,
@@ -66,6 +78,10 @@ struct ActiveMemory {
     /// A modifying report was authorized. Its confirmation GETs no longer
     /// depend on the view: leaving the Equalizer must not strand a sent command.
     transmitted: bool,
+    /// REF-060: a preview write, or the return of the bands after it. Once taken
+    /// by the worker it completes without the view, also while the application
+    /// exits: stopping halfway would leave a mix of two equalizations.
+    settles: bool,
 }
 
 fn equalizer_visible(activity: &AstroActivity, context: &Context) -> bool {
@@ -186,7 +202,11 @@ impl ReadTargets {
     fn authorizes(&self, target: &Target, request: Option<Request>) -> bool {
         let mut input = self.0.0.lock().unwrap();
         let input = &mut *input;
-        if input.stop || !input.targets.contains(target) {
+        let settles = input
+            .active_memory
+            .as_ref()
+            .is_some_and(|memory| memory.settles && memory.context == target.context);
+        if input.stop && !settles || !input.targets.contains(target) {
             return false;
         }
         let active = input
@@ -197,8 +217,9 @@ impl ReadTargets {
             && memory.context == target.context
         {
             // Identity, generation and connection were checked above for every request.
-            let in_view = memory.epoch == input.view_epoch
-                && equalizer_visible(&input.activity, &target.context);
+            let in_view = settles
+                || memory.epoch == input.view_epoch
+                    && equalizer_visible(&input.activity, &target.context);
             return match request {
                 None => in_view || memory.transmitted,
                 // A new write always needs the original, still visible context.
@@ -289,7 +310,8 @@ impl Reader {
         self.targets.modify(move |state| {
             if state.stop
                 || state.memory_job.is_some()
-                || state.active_memory.is_some()
+                // Reopening the view right after a preview waits for the return.
+                || state.active_memory.as_ref().is_some_and(|memory| !memory.settles)
                 || !equalizer_visible(&state.activity, &context)
                 || !state.targets.iter().any(|target| target.context == context)
             {
@@ -374,6 +396,45 @@ struct ReadSession {
     guard: Option<DeviceGuard>,
     /// The last retry epoch seen: an explicit retry also ends the backoff.
     seen_epoch: u64,
+    /// The view that started the preview. Leaving it gives the slot back.
+    preview_epoch: u64,
+}
+
+impl ReadSession {
+    fn preview_ended(&self, view_epoch: u64, stop: bool) -> bool {
+        self.memory.preview_live() && (stop || self.preview_epoch != view_epoch)
+    }
+}
+
+/// The next operation of the worker, or `None` to stop. Leaving the Equalizer,
+/// hiding the window or exiting ends a preview before anything else, including
+/// the next operation and the exit itself.
+fn take_work(
+    input: &mut Input,
+    sessions: &[(Target, ReadSession)],
+) -> Option<(Option<Job>, Option<MemoryJob>)> {
+    if let Some((target, _)) = sessions.iter().find(|(target, session)| {
+        input.targets.contains(target) && session.preview_ended(input.view_epoch, input.stop)
+    }) {
+        let job = MemoryJob {
+            context: target.context.clone(),
+            epoch: input.view_epoch,
+            request: MemoryRequest::Change {
+                revision: 0,
+                intent: EqPhysicalIntent::EndPreview,
+            },
+            response: sync_channel(1).0,
+        };
+        return Some((None, Some(job)));
+    }
+    if input.stop {
+        return None;
+    }
+    if input.jobs.is_empty() {
+        Some((None, input.memory_job.take()))
+    } else {
+        Some((Some(input.jobs.remove(0)), None))
+    }
 }
 
 fn run(
@@ -399,18 +460,8 @@ fn run(
         release_idle(&mut sessions, &blocks, &retired_usb);
         let (activity, monitoring, targets, version, edit, memory) = {
             let mut input = state.lock().unwrap();
-            if input.stop {
+            let Some((edit, memory)) = take_work(&mut input, &sessions) else {
                 break;
-            }
-            let edit = if input.jobs.is_empty() {
-                None
-            } else {
-                Some(input.jobs.remove(0))
-            };
-            let memory = if edit.is_none() {
-                input.memory_job.take()
-            } else {
-                None
             };
             if let Some(job) = &memory {
                 input.active_memory = Some(ActiveMemory {
@@ -418,6 +469,7 @@ fn run(
                     epoch: job.epoch,
                     report: None,
                     transmitted: false,
+                    settles: job.settles(),
                 });
             }
             (
@@ -481,6 +533,21 @@ fn run(
             continue;
         }
         if let Some(job) = memory {
+            let ending = matches!(
+                job.request,
+                MemoryRequest::Change {
+                    intent: EqPhysicalIntent::EndPreview,
+                    ..
+                }
+            );
+            if job.settles()
+                && !ending
+                && let Some((_, session)) = sessions
+                    .iter_mut()
+                    .find(|(target, _)| target.context == job.context)
+            {
+                session.preview_epoch = job.epoch;
+            }
             let result = sessions
                 .iter_mut()
                 .find(|(target, _)| target.context == job.context)
@@ -598,6 +665,14 @@ fn run(
                         snapshot
                     },
                 );
+            // One attempt: a return that failed waits for the user.
+            if ending
+                && let Some((_, session)) = sessions
+                    .iter_mut()
+                    .find(|(target, _)| target.context == job.context)
+            {
+                session.memory.interrupt_preview();
+            }
             blocks.sync(&mut retired_usb, &interrupted_usb);
             release_idle(&mut sessions, &blocks, &retired_usb);
             let physical = sessions
@@ -1932,6 +2007,7 @@ mod view_tests {
                 epoch: state.view_epoch,
                 report: Some(report),
                 transmitted: false,
+                settles: false,
             });
             true
         });
@@ -2040,6 +2116,90 @@ mod view_tests {
         assert!(!control.authorizes(&target, Some(Request::Equalizer(EqReport::Activate(2)))));
         assert!(!control.authorizes(&target, Some(READ)));
         assert!(!control.authorizes(&target, None));
+    }
+
+    #[test]
+    fn a_preview_write_completes_after_leaving_the_view_or_stopping() {
+        let report = EqReport::SetGains(2, [1; 5]);
+        let (control, target) = running(report);
+        control.modify(|state| {
+            state.active_memory.as_mut().unwrap().settles = true;
+            false
+        });
+        control.set_activity(AstroActivity::Home);
+        control.modify(|state| {
+            state.stop = true;
+            false
+        });
+        assert!(control.authorizes(&target, Some(Request::Equalizer(report))));
+        assert!(control.authorizes(&target, Some(READ)));
+        // Only the report of the operation, never a save, and only on this connection.
+        for other in [EqReport::SetGains(1, [1; 5]), EqReport::Save] {
+            assert!(!control.authorizes(&target, Some(Request::Equalizer(other))));
+        }
+        control.clear();
+        assert!(!control.authorizes(&target, Some(Request::Equalizer(report))));
+        assert!(!control.authorizes(&target, Some(READ)));
+    }
+
+    #[test]
+    fn leaving_the_view_or_exiting_ends_the_preview_before_any_other_work() {
+        let target = target();
+        let view = AstroActivity::Equalizer {
+            id: target.context.device.clone(),
+            generation: 1,
+        };
+        let ends = |work: Option<(Option<Job>, Option<MemoryJob>)>| {
+            let (edit, memory) = work.expect("o worker continua");
+            assert!(edit.is_none());
+            memory.is_some_and(|job| {
+                job.settles()
+                    && matches!(
+                        job.request,
+                        MemoryRequest::Change {
+                            intent: EqPhysicalIntent::EndPreview,
+                            ..
+                        }
+                    )
+            })
+        };
+        let mut input = Input {
+            targets: vec![target.clone()],
+            activity: view,
+            view_epoch: 4,
+            ..Input::default()
+        };
+        let mut session = ReadSession {
+            preview_epoch: 4,
+            ..ReadSession::default()
+        };
+        session.memory.assume_preview();
+        let mut sessions = vec![(target.clone(), session)];
+        assert!(
+            !ends(take_work(&mut input, &sessions)),
+            "a tela continua aberta"
+        );
+        // Another view, even if the Equalizer is already open again, with a
+        // reading queued: the slot is returned first and the reading waits.
+        input.cancel_edits();
+        input.memory_job = Some(MemoryJob {
+            context: target.context.clone(),
+            epoch: input.view_epoch,
+            request: MemoryRequest::Read,
+            response: sync_channel(1).0,
+        });
+        assert!(ends(take_work(&mut input, &sessions)));
+        assert!(input.memory_job.is_some());
+        // The exit waits for the return, then stops.
+        sessions[0].1.preview_epoch = input.view_epoch;
+        input.stop = true;
+        assert!(ends(take_work(&mut input, &sessions)));
+        sessions[0].1.memory.interrupt_preview();
+        assert!(take_work(&mut input, &sessions).is_none(), "uma tentativa");
+        // A lost connection has nothing to write to.
+        sessions[0].1.memory.assume_preview();
+        input.targets.clear();
+        assert!(take_work(&mut input, &sessions).is_none());
     }
 
     #[test]

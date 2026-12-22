@@ -349,6 +349,13 @@ pub enum EqMemoryIntent {
         accepted: SavePending,
     },
     PowerCycle,
+    Preview {
+        slot: u8,
+        bands: EqBands,
+        preset: String,
+    },
+    EndPreview,
+    KeepPreview,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, TS)]
@@ -369,6 +376,18 @@ pub enum EqPhysicalIntent {
         #[serde(default)]
         accepted: SavePending,
     },
+    /// REF-060: plays a preset in the slot in use, without saving. The first one
+    /// keeps the bands the slot had, on disk, before any write.
+    Preview {
+        slot: u8,
+        bands: EqBands,
+        preset: String,
+    },
+    /// Gives the slot back the bands it had before the preview. Also the explicit
+    /// restore of an interrupted one. The backend owns the values.
+    EndPreview,
+    /// Leaves the previewed bands in the slot, as an edit not yet saved.
+    KeepPreview,
 }
 
 impl EqPhysicalIntent {
@@ -376,7 +395,11 @@ impl EqPhysicalIntent {
         let (slot, bands) = match self {
             Self::Activate { slot } => return Ok(EqMemoryIntent::Activate { slot: *slot }),
             Self::ApplyBands { slot, bands } => (*slot, *bands),
-            Self::Restore | Self::Save { .. } => return Err(OperationError::Invalid),
+            Self::Restore
+            | Self::Save { .. }
+            | Self::Preview { .. }
+            | Self::EndPreview
+            | Self::KeepPreview => return Err(OperationError::Invalid),
         };
         if !self::slot(slot) {
             return Err(OperationError::Invalid);
@@ -476,6 +499,8 @@ pub struct EqMemorySnapshot {
     // What the global save would also persist, with `ConfirmationRequired`.
     pub save_pending: Option<SavePending>,
     pub recovery: Option<EqRecovery>,
+    // A preset playing in a slot, or a preview that ended without giving it back.
+    pub preview: Option<EqPreview>,
     // A private recovery record could not be written to disk.
     pub record_failure: Option<EqRecordFailure>,
     // A write the release grants was refused, or is unavailable, because the
@@ -513,6 +538,19 @@ pub struct EqRecovery {
     pub persistent: bool,
 }
 
+/// REF-060: a preset heard through the slot in use, over the bands it had.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+pub struct EqPreview {
+    pub slot: u8,
+    /// Name of the preset, for the notice of an interrupted preview.
+    pub preset: String,
+    /// The bands of the slot before the preview.
+    pub original: EqBands,
+    /// False when the preview was interrupted: the slot may still have the bands
+    /// of the preset, and only an explicit request writes to it.
+    pub live: bool,
+}
+
 impl EqMemorySnapshot {
     pub fn unavailable(availability: crate::Availability) -> Self {
         Self {
@@ -524,6 +562,7 @@ impl EqMemorySnapshot {
             save_block: None,
             save_pending: None,
             recovery: None,
+            preview: None,
             record_failure: None,
             firmware_unvalidated: false,
             physical_safety: Default::default(),
@@ -535,6 +574,7 @@ pub struct EqSimulation {
     pub memory: EqMemory,
     pub revision: u32,
     pub other_changes: bool,
+    pub preview: Option<EqPreview>,
 }
 
 impl Default for EqSimulation {
@@ -543,6 +583,7 @@ impl Default for EqSimulation {
             memory: demo_memory(),
             revision: 0,
             other_changes: false,
+            preview: None,
         }
     }
 }
@@ -558,6 +599,7 @@ impl EqSimulation {
             save_block: None,
             save_pending: None,
             recovery: None,
+            preview: self.preview.clone(),
             record_failure: None,
             firmware_unvalidated: false,
             physical_safety: Default::default(),
@@ -569,9 +611,36 @@ impl EqSimulation {
         expected: u32,
         intent: EqMemoryIntent,
     ) -> Result<EqMemorySnapshot, OperationError> {
-        if expected != self.revision {
+        if expected != self.revision && intent != EqMemoryIntent::EndPreview {
             return Err(OperationError::Stale);
         }
+        let intent = match intent {
+            EqMemoryIntent::Preview {
+                slot: target,
+                bands,
+                preset,
+            } => return self.play(target, bands, preset),
+            EqMemoryIntent::EndPreview => {
+                let Some(preview) = self.preview.take() else {
+                    return Ok(self.snapshot());
+                };
+                let mut values = self.memory.slots[usize::from(preview.slot - 1)]
+                    .active
+                    .clone();
+                values.bands = preview.original;
+                EqMemoryIntent::Apply {
+                    slot: preview.slot,
+                    values,
+                }
+            }
+            EqMemoryIntent::KeepPreview => {
+                self.preview.take().ok_or(OperationError::NotAuthorized)?;
+                return Ok(self.snapshot());
+            }
+            // As in the headset: only the end of the preview reaches the memory.
+            _ if self.preview.is_some() => return Err(OperationError::NotAuthorized),
+            intent => intent,
+        };
         let mut next = self.memory.clone();
         match intent {
             EqMemoryIntent::Save {
@@ -627,6 +696,43 @@ impl EqSimulation {
             self.memory = next;
         }
         Ok(self.snapshot())
+    }
+}
+
+impl EqSimulation {
+    fn play(
+        &mut self,
+        target: u8,
+        bands: EqBands,
+        preset: String,
+    ) -> Result<EqMemorySnapshot, OperationError> {
+        if target != self.memory.active_slot {
+            return Err(OperationError::Stale);
+        }
+        let mut values = self.memory.slots[usize::from(target - 1)].active.clone();
+        let previous = self.preview.take();
+        let original = previous
+            .as_ref()
+            .map_or(values.bands, |preview| preview.original);
+        values.bands = bands;
+        let applied = self.operate(
+            self.revision,
+            EqMemoryIntent::Apply {
+                slot: target,
+                values,
+            },
+        );
+        self.preview = if applied.is_ok() {
+            Some(EqPreview {
+                slot: target,
+                preset,
+                original,
+                live: true,
+            })
+        } else {
+            previous
+        };
+        applied.map(|_| self.snapshot())
     }
 }
 
@@ -825,6 +931,59 @@ pub fn plan_owned_rollback(
 mod tests {
     use super::*;
     use crate::astro::transport::Gates;
+
+    #[test]
+    fn the_simulation_plays_ends_and_keeps_a_preview_without_saving() {
+        let mut simulation = EqSimulation::default();
+        let before = simulation.memory.clone();
+        let play = |simulation: &mut EqSimulation, slot, index: usize| {
+            let preset = &factory_presets()[index];
+            simulation.operate(
+                simulation.revision,
+                EqMemoryIntent::Preview {
+                    slot,
+                    bands: preset.bands,
+                    preset: preset.name.clone(),
+                },
+            )
+        };
+        assert_eq!(play(&mut simulation, 1, 1), Err(OperationError::Stale));
+        play(&mut simulation, 2, 1).unwrap();
+        let playing = play(&mut simulation, 2, 2).unwrap();
+        let preview = playing.preview.unwrap();
+        assert_eq!(preview.original, before.slots[1].active.bands);
+        assert_eq!(
+            simulation.memory.slots[1].active.bands,
+            factory_presets()[2].bands
+        );
+        let revision = simulation.revision;
+        for intent in [
+            EqMemoryIntent::Activate { slot: 1 },
+            EqMemoryIntent::Save {
+                slot: 2,
+                accepted: SavePending::default(),
+            },
+        ] {
+            assert_eq!(
+                simulation.operate(revision, intent),
+                Err(OperationError::NotAuthorized)
+            );
+        }
+        let ended = simulation.operate(0, EqMemoryIntent::EndPreview).unwrap();
+        assert_eq!((ended.preview, &simulation.memory), (None, &before));
+
+        play(&mut simulation, 2, 1).unwrap();
+        let revision = simulation.revision;
+        let kept = simulation
+            .operate(revision, EqMemoryIntent::KeepPreview)
+            .unwrap();
+        assert_eq!(kept.preview, None);
+        assert_eq!(
+            simulation.memory.slots[1].active.bands,
+            factory_presets()[1].bands
+        );
+        assert_eq!(simulation.memory.slots[1].saved, before.slots[1].saved);
+    }
 
     #[test]
     fn wire_vectors_and_permissions_cover_all_eq_operations() {

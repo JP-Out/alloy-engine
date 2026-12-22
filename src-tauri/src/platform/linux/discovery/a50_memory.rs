@@ -4,13 +4,17 @@ use std::{
     time::Duration,
 };
 
-use super::a50_backup::{self, SaveIntent, SaveOutcome};
+use super::{
+    a50_backup::{self, SaveIntent, SaveOutcome},
+    a50_preview::Preview,
+};
 use crate::platform::linux::safety::RecordDir;
 
 use alloy_core::{
     Availability,
     astro::{
         equalizer::{
+            EqBands,
             memory::{
                 EqMemory, EqMemorySnapshot, EqPhysicalIntent, EqRecordFailure, EqRecovery, EqReply,
                 EqReport, VolatileFailure, await_active_slot, plan_volatile, read_active_slot,
@@ -93,6 +97,33 @@ pub(super) struct MemorySession {
     /// USB/HID instance, since the pending record on disk has no resolution.
     record_failure: Option<EqRecordFailure>,
     pub(super) firmware_lock: FirmwareLock,
+    /// REF-060: the preset playing in the slot in use, or an interrupted preview.
+    preview: Option<Preview>,
+    /// Finished previews whose record could not be removed yet.
+    finished: Vec<Preview>,
+}
+
+/// What the headset button may do while the bands are written. The slot of each
+/// report is explicit, so a preview tolerates it: stopping halfway would leave a
+/// mix of two equalizations. Any other difference still interrupts the writes.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ButtonPress {
+    /// Any change of the slot in use is a conflict.
+    Refused,
+    /// A preview only starts in the slot in use, and then completes.
+    AfterFirstWrite,
+    /// The return of the bands does not depend on the slot in use.
+    Accepted,
+}
+
+/// What one memory operation may use.
+#[derive(Clone, Copy)]
+struct MemoryLink<'a> {
+    gates: Gates,
+    data_dir: Option<&'a RecordDir>,
+    context: &'a Context,
+    query: &'a dyn Fn(Request) -> Result<Reply, OperationError>,
+    button: ButtonPress,
 }
 
 struct Backup {
@@ -172,6 +203,7 @@ impl MemorySession {
                 persistent: backup.persistent,
             });
         }
+        snapshot.preview = self.preview.as_ref().map(|preview| preview.state.clone());
         snapshot.record_failure = self.record_failure;
         snapshot.firmware_unvalidated = self.firmware_unvalidated;
         snapshot
@@ -227,6 +259,271 @@ impl MemorySession {
     ) -> Result<(), OperationError> {
         let query = RefCell::new(query);
         let query = |request| (query.borrow_mut())(request);
+        let link = MemoryLink {
+            gates,
+            data_dir,
+            context,
+            query: &query,
+            button: ButtonPress::Refused,
+        };
+        if let Some(root) = data_dir {
+            self.finished
+                .retain(|preview| preview.discard(root).is_err());
+        }
+        let result = match action {
+            MemoryRequest::Change {
+                revision,
+                intent:
+                    EqPhysicalIntent::Preview {
+                        slot,
+                        bands,
+                        preset,
+                    },
+            } => self.play(revision, slot, (bands, &preset), link),
+            MemoryRequest::Change {
+                intent: EqPhysicalIntent::EndPreview,
+                ..
+            } => self.end_preview(link),
+            MemoryRequest::Change {
+                intent: EqPhysicalIntent::KeepPreview,
+                ..
+            } => {
+                if !self.preview_live() || !self.fresh {
+                    return Err(OperationError::Stale);
+                }
+                self.finish_preview(data_dir);
+                Ok(())
+            }
+            MemoryRequest::Change { revision, intent } => {
+                // Only the preview itself writes while it plays, and a save would
+                // also persist the bands of an interrupted one.
+                let saving = matches!(intent, EqPhysicalIntent::Save { .. });
+                if self.preview_live() || saving && self.preview_slot().is_some() {
+                    return Err(OperationError::NotAuthorized);
+                }
+                let edited = match intent {
+                    EqPhysicalIntent::ApplyBands { slot, .. } => Some(slot),
+                    _ => None,
+                };
+                let result = self.operate(MemoryRequest::Change { revision, intent }, link);
+                // The user chose new bands for the slot of an interrupted preview.
+                if result.is_ok()
+                    && self
+                        .preview
+                        .as_ref()
+                        .is_some_and(|preview| Some(preview.state.slot) == edited)
+                {
+                    self.finish_preview(data_dir);
+                }
+                result
+            }
+            reading => {
+                let result = self.operate(reading, link);
+                if result.is_ok() {
+                    self.review_preview(data_dir);
+                }
+                result
+            }
+        };
+        // A lost exchange ends the preview: nothing is written again on its own.
+        if result.is_err_and(|error| {
+            !matches!(
+                error,
+                OperationError::Stale | OperationError::NotAuthorized | OperationError::Full
+            )
+        }) {
+            self.interrupt_preview();
+        }
+        result
+    }
+
+    /// The slot that still owes its bands: a preset plays in it, or a preview was
+    /// interrupted, also one found on disk by the first reading. Nothing may be
+    /// saved meanwhile, since `SAVE_VALUES` is global.
+    pub(super) fn preview_slot(&self) -> Option<u8> {
+        self.preview.as_ref().map(|preview| preview.state.slot)
+    }
+
+    pub(super) fn preview_live(&self) -> bool {
+        self.preview
+            .as_ref()
+            .is_some_and(|preview| preview.state.live)
+    }
+
+    /// The slot may still have the bands of the preset. The record stays on disk
+    /// and only an explicit restore writes to the slot.
+    pub(super) fn interrupt_preview(&mut self) {
+        if let Some(preview) = self.preview.as_mut() {
+            preview.state.live = false;
+        }
+    }
+
+    fn finish_preview(&mut self, data_dir: Option<&RecordDir>) {
+        if let Some(preview) = self.preview.take()
+            && data_dir.is_none_or(|root| preview.discard(root).is_err())
+        {
+            self.finished.push(preview);
+        }
+    }
+
+    fn active_bands(&self, slot: u8) -> Option<EqBands> {
+        let memory = self.observed.as_ref()?;
+        let banks = memory.slots.get(usize::from(slot).wrapping_sub(1))?;
+        Some(banks.active.bands)
+    }
+
+    /// Compares a confirmed reading with the preview, after finding on disk one
+    /// that an earlier connection or execution left.
+    fn review_preview(&mut self, data_dir: Option<&RecordDir>) {
+        if self.preview.is_none()
+            && let (Some(root), Some(memory)) = (data_dir, self.observed.as_ref())
+        {
+            self.preview = Preview::find(root, memory);
+        }
+        let Some(preview) = self.preview.as_ref() else {
+            return;
+        };
+        let active = self.active_bands(preview.state.slot);
+        if preview.state.live {
+            if preview.last != active {
+                self.interrupt_preview();
+            }
+        } else if active == Some(preview.state.original) {
+            self.finish_preview(data_dir);
+        }
+    }
+
+    fn interrupted(&self) -> bool {
+        self.backup
+            .as_ref()
+            .is_some_and(|backup| backup.interrupted.is_some())
+    }
+
+    /// Plays a preset in the slot in use. The bands the slot had are on disk
+    /// before the first write.
+    fn play(
+        &mut self,
+        revision: u32,
+        slot: u8,
+        (bands, preset): (EqBands, &str),
+        link: MemoryLink<'_>,
+    ) -> Result<(), OperationError> {
+        let MemoryLink {
+            gates, data_dir, ..
+        } = link;
+        if !writable(gates) || self.outcome_unrecorded() || self.interrupted() {
+            return Err(OperationError::NotAuthorized);
+        }
+        let memory = self.observed.as_ref().ok_or(OperationError::Stale)?;
+        if !self.fresh || revision != self.revision || slot != memory.active_slot {
+            return Err(OperationError::Stale);
+        }
+        let previous = self.preview.clone();
+        let mut next = match &previous {
+            // An interrupted preview waits for the decision of the user.
+            Some(preview) if !preview.state.live => return Err(OperationError::NotAuthorized),
+            Some(preview) if preview.state.slot != slot => return Err(OperationError::Stale),
+            Some(preview) => preview.rename(preset),
+            None => {
+                let original = self.active_bands(slot).ok_or(OperationError::Invalid)?;
+                Preview::new(slot, preset, original)
+            }
+        };
+        let root = data_dir.ok_or(OperationError::NotAuthorized)?;
+        if previous.as_ref().map(|preview| &preview.state) != Some(&next.state)
+            && next.store(root, memory).is_err()
+        {
+            // The rename may have happened before the failure.
+            if previous.is_none() && next.discard(root).is_err() {
+                self.finished.push(next);
+            }
+            self.record_failure = Some(EqRecordFailure::Backup);
+            return Err(OperationError::NotAuthorized);
+        }
+        let result = self.operate(
+            MemoryRequest::Change {
+                revision,
+                intent: EqPhysicalIntent::ApplyBands { slot, bands },
+            },
+            MemoryLink {
+                button: ButtonPress::AfterFirstWrite,
+                ..link
+            },
+        );
+        match result {
+            Ok(()) => next.last = self.active_bands(slot),
+            // Part of the bands may have reached the headset.
+            Err(_) if self.interrupted() => next.state.live = false,
+            Err(_) if previous.is_none() => {
+                self.preview = Some(next);
+                self.finish_preview(data_dir);
+                return result;
+            }
+            // Nothing was sent: the earlier preset keeps playing.
+            Err(_) => {
+                self.preview = previous;
+                return result;
+            }
+        }
+        self.preview = Some(next);
+        result
+    }
+
+    /// Gives the slot its bands back, in use or not. It reads the memory again
+    /// when needed, once, and never overwrites a change made by something else.
+    fn end_preview(&mut self, link: MemoryLink<'_>) -> Result<(), OperationError> {
+        let live = self.preview_live();
+        let mut result = Ok(());
+        for reread in [false, true] {
+            if reread || !self.fresh || self.preview.is_none() {
+                result = self.operate(MemoryRequest::Read, link);
+                if result.is_err() {
+                    break;
+                }
+                self.review_preview(link.data_dir);
+            }
+            let Some(preview) = self.preview.as_ref() else {
+                return Ok(());
+            };
+            let (slot, bands) = (preview.state.slot, preview.state.original);
+            // The reading showed bands that the preview did not write.
+            if live && !preview.state.live {
+                return Ok(());
+            }
+            result = self.operate(
+                MemoryRequest::Change {
+                    revision: self.revision,
+                    intent: EqPhysicalIntent::ApplyBands { slot, bands },
+                },
+                MemoryLink {
+                    button: ButtonPress::Accepted,
+                    ..link
+                },
+            );
+            match result {
+                Ok(()) => {
+                    self.finish_preview(link.data_dir);
+                    return Ok(());
+                }
+                Err(OperationError::Stale) if !self.interrupted() => {}
+                Err(_) => break,
+            }
+        }
+        self.interrupt_preview();
+        result
+    }
+
+    fn operate(
+        &mut self,
+        action: MemoryRequest,
+        MemoryLink {
+            gates,
+            data_dir,
+            context,
+            query,
+            button,
+        }: MemoryLink<'_>,
+    ) -> Result<(), OperationError> {
         if matches!(action, MemoryRequest::Observe)
             && self.fresh
             && let Some(memory) = self.observed.as_ref()
@@ -305,20 +602,26 @@ impl MemorySession {
                 self.save_block = None;
                 self.save_pending = None;
                 let unrecorded = Cell::new(false);
-                let result = self.change(revision, intent, query, |original, expected, native| {
-                    a50_backup::save(
-                        data_dir.ok_or(OperationError::NotAuthorized)?,
-                        context,
-                        revision,
-                        original,
-                        expected,
-                        native,
-                    )
-                    .map_err(|_| {
-                        unrecorded.set(true);
-                        OperationError::NotAuthorized
-                    })
-                });
+                let result = self.change(
+                    revision,
+                    intent,
+                    button,
+                    query,
+                    |original, expected, native| {
+                        a50_backup::save(
+                            data_dir.ok_or(OperationError::NotAuthorized)?,
+                            context,
+                            revision,
+                            original,
+                            expected,
+                            native,
+                        )
+                        .map_err(|_| {
+                            unrecorded.set(true);
+                            OperationError::NotAuthorized
+                        })
+                    },
+                );
                 if unrecorded.get() {
                     self.record_failure = Some(EqRecordFailure::Backup);
                 }
@@ -331,6 +634,7 @@ impl MemorySession {
         &mut self,
         revision: u32,
         intent: EqPhysicalIntent,
+        button: ButtonPress,
         query: impl Fn(Request) -> Result<Reply, OperationError>,
         save_backup: impl FnOnce(&EqMemory, &EqMemory, &[NativeState; 3]) -> Result<(), OperationError>,
     ) -> Result<(), OperationError> {
@@ -369,8 +673,16 @@ impl MemorySession {
             None => true,
         };
         let mut save_backup = needs_backup.then_some(save_backup);
+        let transmitted = Cell::new(false);
+        let slot_in_use = Cell::new(expected.active_slot);
         let observe = || {
-            let memory = read_memory(&mut |request| query(request))?;
+            let mut memory = read_memory(&mut |request| query(request))?;
+            if button == ButtonPress::Accepted
+                || button == ButtonPress::AfterFirstWrite && transmitted.get()
+            {
+                slot_in_use.set(memory.active_slot);
+                memory.active_slot = expected.active_slot;
+            }
             if read_native_backup(&mut |request| query(request))? != native {
                 return Err(OperationError::Stale);
             }
@@ -383,6 +695,7 @@ impl MemorySession {
             Ok(memory)
         };
         let transmit = |report| {
+            transmitted.set(true);
             if query(Request::Equalizer(report))? != Reply::Equalizer(EqReply::Echo) {
                 return Err(OperationError::Malformed);
             }
@@ -402,7 +715,10 @@ impl MemorySession {
             None => verify_rollback(&original, &expected, observe, transmit),
         };
         match result {
-            Ok(memory) => {
+            Ok(mut memory) => {
+                if button != ButtonPress::Refused {
+                    memory.active_slot = slot_in_use.get();
+                }
                 if restoring {
                     self.backup = None;
                 } else if memory != expected {
@@ -610,6 +926,14 @@ impl MemorySession {
         self.firmware = Some([VALIDATED_BASE_FIRMWARE, VALIDATED_HEADSET_FIRMWARE]);
     }
 
+    #[cfg(test)]
+    pub(super) fn assume_preview(&mut self) {
+        let bands = alloy_core::astro::equalizer::memory::demo_memory().slots[0]
+            .active
+            .bands;
+        self.preview = Some(Preview::new(1, "PRO", bands));
+    }
+
     /// Whether anything from an earlier reading could still authorize a write.
     #[cfg(test)]
     pub(super) fn holds_write_authority(&self) -> bool {
@@ -652,7 +976,13 @@ mod save_tests {
         /// Once the pending record exists: change slot 02, optionally locking the directory.
         change_after_pending: bool,
         lock_after_pending: bool,
+        /// The n-th modifying report takes effect, but its answer never arrives.
+        lose_answer_at: Option<usize>,
+        /// Runs when the n-th modifying report arrives, before its effect.
+        on_write: Option<(usize, OnWrite)>,
     }
+
+    type OnWrite = fn(&mut Device) -> Result<(), OperationError>;
 
     fn device() -> Device {
         let mut memory = demo_memory();
@@ -673,6 +1003,8 @@ mod save_tests {
             lock_records_at_save: false,
             change_after_pending: false,
             lock_after_pending: false,
+            lose_answer_at: None,
+            on_write: None,
         }
     }
 
@@ -688,6 +1020,14 @@ mod save_tests {
 
     fn reply(device: &mut Device, dir: &Path, request: Request) -> Result<Reply, OperationError> {
         device.requests.push(request);
+        if let Request::Equalizer(report) = request
+            && report.modifies()
+            && device.lose_answer_at == Some(device.modifying_reports + 1)
+        {
+            device.lose_answer_at = None;
+            reply(device, dir, request)?;
+            return Err(OperationError::Timeout);
+        }
         let by_bank = |values: [u8; 2], bank: Bank| values[usize::from(bank == Bank::Saved)];
         if device.change_after_pending && records(dir) == 1 {
             device.change_after_pending = false;
@@ -732,6 +1072,11 @@ mod save_tests {
             Request::Equalizer(report) => {
                 if report.modifies() {
                     device.modifying_reports += 1;
+                    if let Some((at, act)) = device.on_write
+                        && at == device.modifying_reports
+                    {
+                        act(device)?;
+                    }
                 }
                 let banks = |slot: u8| &device.memory.slots[usize::from(slot - 1)];
                 Reply::Equalizer(match report {
@@ -746,6 +1091,15 @@ mod save_tests {
                         for (band, gain) in bands.iter_mut().zip(gains) {
                             band.gain_db = gain;
                         }
+                        active.bands = EqBands::try_from(bands).unwrap();
+                        EqReply::Echo
+                    }
+                    EqReport::SetBand(slot, band) => {
+                        let active = &mut device.memory.slots[usize::from(slot - 1)].active;
+                        let mut bands = *active.bands.as_array();
+                        let target = &mut bands[usize::from(band.index - 1)];
+                        target.frequency_hz = band.frequency_hz;
+                        target.bandwidth_raw = band.bandwidth_raw;
                         active.bands = EqBands::try_from(bands).unwrap();
                         EqReply::Echo
                     }
@@ -887,6 +1241,347 @@ mod save_tests {
             // Pending first, then the outcome that refers to it.
             records.sort_by_key(|record| record["state"] != "pending");
             records
+        }
+    }
+
+    fn preset(index: usize) -> (String, EqBands) {
+        let preset = &alloy_core::astro::equalizer::factory_presets()[index];
+        (preset.name.clone(), preset.bands)
+    }
+
+    impl Bench {
+        fn change(&mut self, intent: EqPhysicalIntent) -> Result<EqMemorySnapshot, OperationError> {
+            let revision = self.session.revision;
+            self.run(MemoryRequest::Change { revision, intent })
+        }
+
+        /// Plays a factory preset in the slot in use.
+        fn play(&mut self, index: usize) -> Result<EqMemorySnapshot, OperationError> {
+            let (preset, bands) = preset(index);
+            let slot = self.session.observed.as_ref().unwrap().active_slot;
+            self.change(EqPhysicalIntent::Preview {
+                slot,
+                bands,
+                preset,
+            })
+        }
+
+        fn end(&mut self) -> Result<EqMemorySnapshot, OperationError> {
+            self.change(EqPhysicalIntent::EndPreview)
+        }
+
+        fn bands(&self, slot: usize) -> EqBands {
+            self.device.borrow().memory.slots[slot - 1].active.bands
+        }
+
+        fn previews(&self) -> usize {
+            std::fs::read_dir(self.dir.path().join("astro-eq-preview")).map_or(0, Iterator::count)
+        }
+
+        fn state(&self) -> Option<alloy_core::astro::equalizer::memory::EqPreview> {
+            self.session
+                .snapshot(Availability::Available, self.gates)
+                .preview
+        }
+
+        /// The process ended or the connection was replaced: only the headset
+        /// and the disk remain.
+        fn restart(&mut self) {
+            self.session = MemorySession::default();
+        }
+    }
+
+    /// Slot 03 in use, with an edit that was never saved.
+    fn preview_bench() -> (Bench, EqMemory) {
+        let mut device = device();
+        gain(&mut device.memory, 2, 2);
+        let before = device.memory.clone();
+        let mut bench = Bench::new(device);
+        bench.run(MemoryRequest::Read).unwrap();
+        (bench, before)
+    }
+
+    #[test]
+    fn a_preview_plays_in_the_slot_in_use_and_ends_with_the_unsaved_edit_back() {
+        let (mut bench, before) = preview_bench();
+        for index in [1, 2, 1] {
+            let state = bench.play(index).unwrap().preview.unwrap();
+            assert_eq!(bench.bands(3), preset(index).1);
+            assert_eq!((state.slot, state.live), (3, true));
+            assert_eq!(state.preset, preset(index).0);
+            assert_eq!(state.original, before.slots[2].active.bands);
+            assert_eq!(bench.previews(), 1);
+        }
+        let ended = bench.end().unwrap();
+        assert_eq!(ended.preview, None);
+        assert_eq!(ended.memory.as_ref(), Some(&before));
+        assert_eq!(bench.device.borrow().memory, before);
+        assert_eq!((bench.previews(), bench.device.borrow().saves), (0, 0));
+        assert_eq!(ended.recovery, None);
+    }
+
+    #[test]
+    fn a_kept_preview_stays_as_an_unsaved_edit() {
+        let (mut bench, before) = preview_bench();
+        bench.play(1).unwrap();
+        let sent = bench.device.borrow().modifying_reports;
+        let kept = bench.change(EqPhysicalIntent::KeepPreview).unwrap();
+        assert_eq!(kept.preview, None);
+        assert_eq!(bench.device.borrow().modifying_reports, sent);
+        assert_eq!(bench.bands(3), preset(1).1);
+        assert_eq!(
+            bench.device.borrow().memory.slots[2].saved,
+            before.slots[2].saved
+        );
+        assert_eq!(bench.previews(), 0);
+        // From here it is a common edit: it can be undone and saved.
+        let bands = before.slots[2].active.bands;
+        bench
+            .change(EqPhysicalIntent::ApplyBands { slot: 3, bands })
+            .unwrap();
+        assert_eq!(bench.device.borrow().memory, before);
+    }
+
+    #[test]
+    fn nothing_else_writes_or_saves_while_a_preview_plays() {
+        let (mut bench, _) = preview_bench();
+        bench.play(1).unwrap();
+        let sent = bench.device.borrow().modifying_reports;
+        for intent in [
+            EqPhysicalIntent::Save {
+                slot: 3,
+                accepted: SavePending::default(),
+            },
+            EqPhysicalIntent::Activate { slot: 1 },
+            EqPhysicalIntent::ApplyBands {
+                slot: 3,
+                bands: preset(2).1,
+            },
+            EqPhysicalIntent::Restore,
+        ] {
+            assert_eq!(bench.change(intent), Err(OperationError::NotAuthorized));
+            bench.run(MemoryRequest::Read).unwrap();
+            assert!(bench.state().unwrap().live);
+        }
+        let device = bench.device.borrow();
+        assert_eq!((device.modifying_reports, device.saves), (sent, 0));
+    }
+
+    #[test]
+    fn a_preview_without_its_record_on_disk_sends_nothing() {
+        let (mut bench, before) = preview_bench();
+        let records = bench.dir.path().join("astro-eq-preview");
+        std::fs::create_dir(&records).unwrap();
+        set_mode(&records, 0o750);
+        assert_eq!(bench.play(1), Err(OperationError::NotAuthorized));
+        let snapshot = bench.session.snapshot(Availability::Available, bench.gates);
+        assert_eq!(snapshot.record_failure, Some(EqRecordFailure::Backup));
+        assert_eq!(snapshot.preview, None);
+        assert_eq!(bench.device.borrow().modifying_reports, 0);
+        assert_eq!(bench.device.borrow().memory, before);
+    }
+
+    #[test]
+    fn the_headset_button_ends_the_preview_in_the_slot_that_left() {
+        let (mut bench, before) = preview_bench();
+        bench.play(1).unwrap();
+        bench.device.borrow_mut().memory.active_slot = 1;
+        // The preset never follows to another slot.
+        assert_eq!(bench.play(2), Err(OperationError::Stale));
+        assert!(bench.state().unwrap().live);
+        let ended = bench.end().unwrap();
+        assert_eq!(ended.preview, None);
+        let device = bench.device.borrow();
+        assert_eq!(device.memory.slots, before.slots);
+        assert_eq!(device.memory.active_slot, 1, "a troca do usuário fica");
+    }
+
+    #[test]
+    fn a_button_press_during_the_return_is_read_again_and_finished() {
+        let (mut bench, before) = preview_bench();
+        bench.play(1).unwrap();
+        // The button is pressed before the return, still unknown to the session.
+        bench.device.borrow_mut().memory.active_slot = 2;
+        assert_eq!(bench.end().unwrap().preview, None);
+        assert_eq!(bench.device.borrow().memory.slots, before.slots);
+        assert_eq!(bench.previews(), 0);
+    }
+
+    #[test]
+    fn a_forced_exit_is_found_in_the_next_reading_and_only_restored_on_request() {
+        let (mut bench, before) = preview_bench();
+        bench.play(1).unwrap();
+        bench.restart();
+        let sent = bench.device.borrow().modifying_reports;
+        let read = bench.run(MemoryRequest::Read).unwrap();
+        let state = read.preview.unwrap();
+        assert_eq!((state.slot, state.live), (3, false));
+        assert_eq!(state.preset, preset(1).0);
+        assert_eq!(state.original, before.slots[2].active.bands);
+        // Neither a new preview nor a save goes over it.
+        assert_eq!(bench.play(2), Err(OperationError::NotAuthorized));
+        assert_eq!(bench.save(3), Err(OperationError::NotAuthorized));
+        bench.run(MemoryRequest::Observe).unwrap();
+        assert_eq!(bench.device.borrow().modifying_reports, sent);
+        assert_eq!(bench.end().unwrap().preview, None);
+        assert_eq!(bench.device.borrow().memory, before);
+        assert_eq!(bench.previews(), 0);
+        bench.play(2).unwrap();
+    }
+
+    #[test]
+    fn an_interrupted_preview_ends_alone_when_the_slot_has_its_bands_or_a_new_edit() {
+        // Back to the original by other means: no notice, no record.
+        let (mut bench, before) = preview_bench();
+        bench.play(1).unwrap();
+        bench.restart();
+        bench.device.borrow_mut().memory = before.clone();
+        assert_eq!(bench.run(MemoryRequest::Read).unwrap().preview, None);
+        assert_eq!(bench.previews(), 0);
+
+        // An edit in another slot keeps the notice; in this slot, it replaces it.
+        bench.play(1).unwrap();
+        bench.restart();
+        bench.run(MemoryRequest::Read).unwrap();
+        for (slot, kept) in [(1, true), (3, false)] {
+            let bands = preset(4).1;
+            let next = bench
+                .change(EqPhysicalIntent::ApplyBands { slot, bands })
+                .unwrap();
+            assert_eq!(next.preview.is_some(), kept, "slot {slot}");
+        }
+        assert_eq!(bench.previews(), 0);
+    }
+
+    #[test]
+    fn a_record_of_another_headset_is_not_offered_nor_removed() {
+        let (mut bench, _) = preview_bench();
+        bench.play(1).unwrap();
+        bench.restart();
+        let own = bench.device.borrow().memory.clone();
+        bench.device.borrow_mut().memory.slots[0].saved.bands = preset(4).1;
+        assert_eq!(bench.run(MemoryRequest::Read).unwrap().preview, None);
+        assert_eq!(bench.previews(), 1);
+        bench.device.borrow_mut().memory = own;
+        assert!(bench.run(MemoryRequest::Read).unwrap().preview.is_some());
+        // An unreadable record is ignored and kept.
+        let records = bench.dir.path().join("astro-eq-preview");
+        std::fs::write(records.join("x.json"), b"{").unwrap();
+        bench.restart();
+        assert!(bench.run(MemoryRequest::Read).unwrap().preview.is_some());
+        assert_eq!(bench.previews(), 2);
+    }
+
+    #[test]
+    fn a_change_made_outside_the_alloy_is_never_overwritten_by_the_return() {
+        let (mut bench, _) = preview_bench();
+        bench.play(1).unwrap();
+        bench.device.borrow_mut().memory.slots[2].active.bands = preset(4).1;
+        let sent = bench.device.borrow().modifying_reports;
+        assert!(!bench.end().unwrap().preview.unwrap().live);
+        assert_eq!(bench.device.borrow().modifying_reports, sent);
+        assert_eq!(bench.bands(3), preset(4).1);
+        // The explicit restore still works.
+        assert_eq!(bench.end().unwrap().preview, None);
+    }
+
+    #[test]
+    fn a_headset_turned_off_keeps_the_record_and_receives_nothing() {
+        let (mut bench, before) = preview_bench();
+        bench.play(1).unwrap();
+        let sent = bench.device.borrow().modifying_reports;
+        bench.device.borrow_mut().headset = HeadsetState::Off;
+        bench.session.invalidate();
+        assert_eq!(bench.end(), Err(OperationError::NotAuthorized));
+        assert!(!bench.state().unwrap().live);
+        assert_eq!(bench.device.borrow().modifying_reports, sent);
+        bench.device.borrow_mut().headset = HeadsetState::On;
+        assert!(
+            !bench
+                .run(MemoryRequest::Read)
+                .unwrap()
+                .preview
+                .unwrap()
+                .live
+        );
+        assert_eq!(bench.end().unwrap().preview, None);
+        assert_eq!(bench.device.borrow().memory, before);
+    }
+
+    #[test]
+    fn a_button_press_at_any_write_never_leaves_a_mixed_equalization() {
+        fn press(device: &mut Device) -> Result<(), OperationError> {
+            device.memory.active_slot = 1;
+            Ok(())
+        }
+        let started = {
+            let (mut bench, _) = preview_bench();
+            bench.play(1).unwrap();
+            bench.device.borrow().modifying_reports
+        };
+        for at in 1..=2 * started {
+            let (mut bench, before) = preview_bench();
+            bench.device.borrow_mut().on_write = Some((at, press));
+            let playing = bench.play(1).unwrap();
+            assert_eq!(bench.bands(3), preset(1).1, "escrita {at}");
+            assert!(playing.preview.unwrap().live);
+            if at <= started {
+                assert_eq!(playing.memory.unwrap().active_slot, 1);
+            }
+            let ended = bench.end().unwrap();
+            assert_eq!(ended.preview, None);
+            assert!(ended.recovery.is_none_or(|recovery| !recovery.interrupted));
+            assert_eq!(ended.memory.unwrap().active_slot, 1);
+            let device = bench.device.borrow();
+            assert_eq!(device.memory.slots, before.slots, "escrita {at}");
+            assert_eq!(device.memory.active_slot, 1);
+        }
+    }
+
+    /// Every write of a start, of a swap of presets and of a return may be the
+    /// one that loses the connection.
+    #[test]
+    fn a_connection_lost_at_any_write_leaves_the_original_bands_recoverable() {
+        fn lost(device: &mut Device) -> Result<(), OperationError> {
+            assert!(device.modifying_reports > 0);
+            Err(OperationError::Timeout)
+        }
+        let steps: [fn(&mut Bench) -> Result<EqMemorySnapshot, OperationError>; 4] = [
+            |bench| bench.play(1),
+            |bench| bench.play(4),
+            |bench| bench.play(2),
+            |bench| bench.end(),
+        ];
+        let writes = {
+            let (mut bench, _) = preview_bench();
+            for step in steps {
+                step(&mut bench).unwrap();
+            }
+            bench.device.borrow().modifying_reports
+        };
+        assert!(writes > 10);
+        for (at, arrived) in (1..=writes).flat_map(|at| [(at, false), (at, true)]) {
+            let (mut bench, before) = preview_bench();
+            if arrived {
+                bench.device.borrow_mut().lose_answer_at = Some(at);
+            } else {
+                bench.device.borrow_mut().on_write = Some((at, lost));
+            }
+            let failed = steps.iter().find_map(|step| step(&mut bench).err());
+            assert_eq!(failed, Some(OperationError::Timeout), "escrita {at}");
+            assert!(!bench.state().unwrap().live);
+            assert_eq!(bench.device.borrow().modifying_reports, at, "sem repetir");
+            // A new connection: the notice, then the restore.
+            bench.restart();
+            let read = bench.run(MemoryRequest::Read).unwrap();
+            if bench.device.borrow().memory == before {
+                assert_eq!(read.preview, None);
+            } else {
+                assert!(!read.preview.unwrap().live);
+                assert_eq!(bench.end().unwrap().preview, None);
+            }
+            assert_eq!(bench.device.borrow().memory, before, "escrita {at}");
+            assert_eq!((bench.previews(), bench.device.borrow().saves), (0, 0));
         }
     }
 
