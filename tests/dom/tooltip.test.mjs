@@ -151,6 +151,14 @@ test("foco de teclado mostra na hora; perder o foco esconde", async () => {
   assert.deepEqual(tips(), []);
 });
 
+test("o ponteiro sobre o alvo com foco não pisca nem reinicia a dica", async () => {
+  await keyboardFocus(get("#a"));
+  await over(get("#a svg"));
+  assert.deepEqual(tips(), ["Equalizador"]);
+  await over(get("#plain"));
+  assert.deepEqual(tips(), [], "sair com o ponteiro esconde");
+});
+
 test("clicar esconde e não reabre com o ponteiro parado", async () => {
   await over(get("#a"));
   await wait(550);
@@ -232,6 +240,14 @@ test("texto já visível por inteiro não ganha dica; cortado ganha", async () =
   width = 140;
   await keyboardFocus(get("#name"));
   assert.deepEqual(tips(), ["Meu preset"]);
+  const resize = () =>
+    act(async () => window.dispatchEvent(new window.Event("resize")));
+  await resize();
+  assert.deepEqual(tips(), ["Meu preset"], "continua cortado");
+  width = 80;
+  await resize();
+  assert.deepEqual(tips(), [], "passou a caber com a dica aberta");
+  assert.equal(document.activeElement, get("#name"));
 });
 
 test("posição: 8 px do alvo, lado oposto sem espaço e 8 px das bordas", () => {
