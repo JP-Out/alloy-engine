@@ -14,11 +14,17 @@ import {
   window,
 } from "./support.mjs";
 
-let server, VataLighting, LocaleContext;
+let server, VataLighting, KeyboardPreview, KEYBOARD_GEOMETRIES, LocaleContext;
 before(async () => {
   server = await createAppServer();
   ({ VataLighting } = await server.ssrLoadModule(
     "/src/features/vata/page.tsx",
+  ));
+  ({ KeyboardPreview } = await server.ssrLoadModule(
+    "/src/features/vata/preview.tsx",
+  ));
+  ({ KEYBOARD_GEOMETRIES } = await server.ssrLoadModule(
+    "/src/lib/contracts.ts",
   ));
   ({ LocaleContext } = await server.ssrLoadModule("/src/lib/i18n.ts"));
 });
@@ -130,3 +136,35 @@ for (const locale of ["pt-BR", "en"]) {
     );
   });
 }
+
+test("REF-025 · só as legendas que não cabem em 1u usam o tamanho menor", async () => {
+  for (const geometry of KEYBOARD_GEOMETRIES) {
+    const host = document.createElement("div");
+    const root = createRoot(host);
+    await act(async () =>
+      root.render(
+        createElement(KeyboardPreview, {
+          geometry,
+          emission: { kind: "off" },
+          layoutName: geometry.id,
+        }),
+      ),
+    );
+    const sizes = (legend) =>
+      [...host.querySelectorAll("text")]
+        .filter((text) => text.textContent === legend)
+        .map((text) => Number(text.getAttribute("font-size")));
+    const controls = geometry.format === "percent65" ? [11] : [11, 11];
+    assert.deepEqual(sizes("Ctrl"), controls, geometry.id);
+    assert.ok(
+      [...sizes("Home"), ...sizes("Pause")].every((size) => size === 10),
+      geometry.id,
+    );
+    const altGr = geometry.format === "percent75" ? 10 : 11;
+    assert.ok(
+      sizes("AltGr").every((size) => size === altGr),
+      geometry.id,
+    );
+    await act(async () => root.unmount());
+  }
+});

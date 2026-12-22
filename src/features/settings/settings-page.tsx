@@ -29,7 +29,7 @@ import { useText, type Text } from "../../lib/i18n";
 import { Select } from "../../components/ui/select";
 import { Choice, SettingsRow, Switch } from "./controls";
 import { DataSettings } from "./data-settings";
-import { choices, settingsLabels } from "./options";
+import { choices, decorationDetails, settingsLabels } from "./options";
 import { holdScroll } from "../navigation/reload";
 import { activeCategory, endSpace, sectionTarget } from "./scroll";
 import type { useSettings } from "./use-settings";
@@ -249,14 +249,6 @@ export function SettingsPage({
     );
   }
 
-  const decoration = desktop?.decoration;
-  const controlsDetail =
-    decoration === "compositor"
-      ? "O compositor gerencia a janela."
-      : decoration === "system"
-        ? "A decoração padrão da plataforma está em uso."
-        : "A decoração padrão foi mantida para preservar o acesso à janela.";
-
   return (
     <main
       ref={panel}
@@ -362,7 +354,7 @@ export function SettingsPage({
                   {toggle("animations")}
                   {select(
                     "windowControls",
-                    desktop ? controlsDetail : undefined,
+                    desktop ? decorationDetails[desktop.decoration] : undefined,
                   )}
                 </>,
               )}
@@ -383,14 +375,20 @@ export function SettingsPage({
               {card(
                 3,
                 <>
+                  {toggle("detectKeyboard")}
+                  {select(
+                    "keyboardLayout",
+                    "Usado com a detecção desligada ou quando o layout não é identificado.",
+                  )}
+                  {select(
+                    "keyboardFormat",
+                    "Usado com a detecção desligada ou quando o formato não é identificado.",
+                  )}
                   <p className="settings-section-note">
                     {t(
                       "A prévia visual será aplicada quando o renderer estiver disponível.",
                     )}
                   </p>
-                  {toggle("detectKeyboard")}
-                  {select("keyboardLayout")}
-                  {select("keyboardFormat")}
                   {toggle("animateRgb")}
                   {select(
                     "previewRate",
@@ -404,7 +402,7 @@ export function SettingsPage({
                 <>
                   <p className="settings-section-note">
                     {t(
-                      "A política será aplicada à telemetria real. Os dados simulados não geram notificações.",
+                      "Os avisos usam a telemetria real. Os dados simulados não geram notificações.",
                     )}
                   </p>
                   {toggle("alertBattery")}

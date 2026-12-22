@@ -376,6 +376,12 @@ export function EqualizerPage({
     },
     cancel: () => library.cancelGesture(current.preset.id),
   };
+  // REF-062: só depois de uma carga bem-sucedida (os presets de fábrica sempre
+  // vêm nela); carregamento e falha têm avisos próprios.
+  const presets = state.entries.filter(({ preset }) => !isSlot(preset.id));
+  const noCustom =
+    presets.length > 0 &&
+    presets.every(({ preset }) => preset.origin === "factory");
   function group(origin: EqPreset["origin"]) {
     return state.entries
       .filter(({ preset }) => preset.origin === origin && !isSlot(preset.id))
@@ -583,6 +589,11 @@ export function EqualizerPage({
             </div>
             <div ref={customList} className="eq-preset-list eq-custom-list">
               {group("custom")}
+              {noCustom && (
+                <p className="eq-custom-empty">
+                  {t("Nenhum preset personalizado")}
+                </p>
+              )}
             </div>
           </div>
         </aside>

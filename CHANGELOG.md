@@ -10,9 +10,12 @@ A seção _Não publicado_ acumula o que já está na `main`. O PR _Prepara a re
 
 - ASTRO A50: menu em cada slot do headset, com **Ativar slot** e **Renomear slot** (o nome fica só no Alloy), e **Aplicar ao slot** no menu dos presets.
 - ASTRO A50: edição do slot em tempo real, inclusive do slot em uso, com os estados **Em uso**, **Não gravado**, **Gravando…** e **Gravado**. **Gravar slot** vale para o slot selecionado e só pede confirmação quando o headset também gravaria outros ajustes pendentes, listados no diálogo.
+- Teclados: a prévia pode ser desenhada em ABNT2, ANSI ou ISO, nos formatos Full Size, TKL, 75%, 65% e 60%. A escolha muda só o desenho.
+- ASTRO A50: **Meus presets** mostra "Nenhum preset personalizado" quando a lista está vazia.
 
 ### Corrigido
 
+- Configurações: no Hyprland, **Sempre exibir** passa a mostrar uma barra de título, com o botão Fechar, sem reiniciar o Alloy. Quando a opção não pode ser aplicada, a tela informa o motivo.
 - ASTRO A50: o Equalizador não sobrepõe mais bandas, valores e controles na janela estreita.
 - ASTRO A50: em duas colunas, o editor e os presets têm a mesma altura, e a visão ficou mais estreita em telas grandes. A quantidade de presets não desloca mais a memória do headset.
 - A foto de um periférico não fica mais em branco em algumas aberturas do aplicativo. Se ela não carregar, ou se o periférico não tiver foto, aparece **Imagem indisponível**. A falha fica nos registros do aplicativo.
@@ -24,6 +27,7 @@ A seção _Não publicado_ acumula o que já está na `main`. O PR _Prepara a re
 ### Retorno para versões anteriores
 
 - O banco de preferências passa ao schema 7. Uma versão anterior o recusa e o preserva; a cópia anterior à migração fica em `backups/`.
+- Um JSON exportado com um layout ou formato de teclado novo não é importado por versões anteriores.
 
 ## [0.2.0] - 2026-12-12
 

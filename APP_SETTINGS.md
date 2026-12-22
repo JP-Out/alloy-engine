@@ -124,10 +124,10 @@ Configurações globais no Figma (referência interna) · Estados de personaliza
 
 ## Disponibilidade na Etapa 03
 
-- Português e English são os catálogos disponíveis. Os controles de janela persistem os três modos e informam o resultado do resolvedor existente. Em Hyprland, Automático e Ocultar delegam ao compositor. Sempre exibir solicita a decoração nativa e informa o fallback quando os controles externos não podem ser confirmados.
+- Português e English são os catálogos disponíveis. Os controles de janela persistem os três modos e informam o resultado do resolvedor existente. Em Hyprland, Automático e Ocultar delegam ao compositor. Sempre exibir mostra ali a barra de título do próprio Alloy, com o botão Fechar, sem reiniciar. Em sessão não reconhecida, pede a decoração nativa e avisa que ela pode não aparecer. Fora do Hyprland, Ocultar mantém a barra e explica o motivo.
 - No Linux, o fechamento na bandeja depende de host StatusNotifier confirmado e de registro do ícone do Alloy. O menu oferece Abrir e Sair. A janela volta a aparecer se o host desaparecer enquanto estiver oculta. Na sessão de referência, a meta de autostart XDG estava inativa e a build é executada sem pacote instalado. Iniciar com o sistema e Iniciar minimizado ficam indisponíveis. O JSON pode armazenar essas intenções para reavaliação futura.
 - O inventário continua simulado. Exibir desconectados, ordenação e registro de acesso intencional têm efeito agora. Detecção automática desligada oferece busca simulada sob demanda. Inclusão física e candidatos ainda sem suporte dependem dos adaptadores futuros. A ordem personalizada usa arraste ou Alt + setas na Home.
-- O catálogo da representação oferece somente ABNT2 / Full Size como perfil de referência. O JSON e o núcleo validam a precedência de exceções de teclado e bateria. O renderer e a descoberta de geometria física aguardam integração. Os cenários simulados não notificam a sessão.
+- O catálogo da representação oferece ABNT2, ANSI e ISO em Full Size, TKL, 75%, 65% e 60%, com desenho para todos os pares (REF-025). O JSON e o núcleo validam a precedência de exceções de teclado e bateria. A detecção usa a variante do catálogo de modelos. Os cenários simulados não notificam a sessão.
 - A seção Sobre mostra versão e ambiente da build. Projeto privado e licença ainda indefinida aparecem como informações, sem ação de atualização automática.
 
 ## Disponibilidade na Etapa 04

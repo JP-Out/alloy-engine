@@ -212,6 +212,62 @@ test("VATA com identidade personalizada: layout e formato liberados", async () =
   assert.deepEqual(selected, keyboard(false, false));
 });
 
+test("REF-025 · layouts e formatos oferecidos, e cada troca mantém o outro campo", async () => {
+  const sent = [];
+  const element = createElement(VataSettings, {
+    ...common,
+    device: { ...vata, persistentIdentity: true },
+    originalName: vata.displayName,
+    preferences: {
+      ...byModel(vata.id),
+      keyboard: { mode: "custom", layout: "ansi", format: "tkl" },
+    },
+    onKeyboard: async (keyboard) => {
+      sent.push(keyboard);
+      return true;
+    },
+  });
+  mockIPC(() => null);
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  const click = async (target) => {
+    await act(async () => target.click());
+    await settle();
+  };
+  const options = () => [...document.querySelectorAll('[role="option"]')];
+  try {
+    await act(async () =>
+      root.render(
+        createElement(LocaleContext.Provider, { value: "pt-BR" }, element),
+      ),
+    );
+    await settle();
+    const [, layout, format] = container.querySelectorAll(".alloy-select");
+    await click(layout);
+    assert.deepEqual(
+      options().map((option) => option.textContent.trim()),
+      ["ABNT2", "ANSI", "ISO"],
+    );
+    await click(options()[2]);
+    await click(format);
+    assert.deepEqual(
+      options().map((option) => option.textContent.trim()),
+      ["Full Size", "TKL", "75%", "65%", "60%"],
+    );
+    await click(options()[4]);
+    assert.deepEqual(sent, [
+      { mode: "custom", layout: "iso", format: "tkl" },
+      { mode: "custom", layout: "ansi", format: "percent60" },
+    ]);
+    assert.ok(!container.textContent.includes("Combinação indisponível"));
+  } finally {
+    await act(async () => root.unmount());
+    container.remove();
+    clearMocks();
+  }
+});
+
 test("A50 com identidade, mas não reconhecido: sem lápis e bateria bloqueada", async () => {
   const state = await render(
     createElement(AstroPage, {

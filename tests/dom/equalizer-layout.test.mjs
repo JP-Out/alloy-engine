@@ -35,6 +35,7 @@ const preset = (id, origin) => ({
 let server;
 let EqualizerPage;
 let EqualizerLibrary;
+let LocaleContext;
 let css;
 
 before(async () => {
@@ -55,6 +56,7 @@ before(async () => {
   ({ EqualizerLibrary } = await server.ssrLoadModule(
     "/src/features/astro/equalizer/model.ts",
   ));
+  ({ LocaleContext } = await server.ssrLoadModule("/src/lib/i18n.ts"));
 });
 
 after(async () => {
@@ -88,16 +90,20 @@ function base() {
   return source;
 }
 
-async function mount(custom, check) {
+async function mount(custom, check, { list, locale = "pt-BR" } = {}) {
   const library = new EqualizerLibrary({
-    list: async () => [
-      preset("Fábrica", "factory"),
-      ...Array.from({ length: custom }, (_, i) =>
-        preset(`Meu preset ${i + 1}`, "custom"),
-      ),
-    ],
+    list:
+      list ??
+      (async () => [
+        preset("Fábrica", "factory"),
+        ...Array.from({ length: custom }, (_, i) =>
+          preset(`Meu preset ${i + 1}`, "custom"),
+        ),
+      ]),
   });
-  await library.load();
+  // Uma carga que não termina também precisa ser montada.
+  void library.load();
+  await settle();
   library.select("Fábrica");
   mockIPC((command) => (command === "calculate_eq_response" ? [] : null));
   const container = document.createElement("div");
@@ -105,17 +111,21 @@ async function mount(custom, check) {
   const root = createRoot(container);
   await act(async () =>
     root.render(
-      createElement(EqualizerPage, {
-        library,
-        heading: { current: null },
-        demo: false,
-        active: true,
-      }),
+      createElement(
+        LocaleContext.Provider,
+        { value: locale },
+        createElement(EqualizerPage, {
+          library,
+          heading: { current: null },
+          demo: false,
+          active: true,
+        }),
+      ),
     ),
   );
   await settle();
   try {
-    await check(container);
+    await check(container, library);
   } finally {
     await act(async () => root.unmount());
     container.remove();
@@ -226,4 +236,58 @@ test("REF-061: o contorno de foco cabe na lista que rola", () => {
   const list = block(base(), ".eq-custom-list");
   assert.match(list, /padding: 4px/);
   assert.match(list, /margin: -4px/);
+});
+
+test("REF-062: o texto de lista vazia aparece só sem presets pessoais", async () => {
+  const empty = (container) =>
+    container.querySelector(".eq-custom-list > .eq-custom-empty");
+  await mount(0, (container) => {
+    assert.equal(empty(container)?.textContent, "Nenhum preset personalizado");
+  });
+  await mount(1, (container) => assert.equal(empty(container), null));
+  await mount(
+    0,
+    (container) =>
+      assert.equal(empty(container)?.textContent, "No custom presets"),
+    { locale: "en" },
+  );
+});
+
+test("REF-062: o texto some ao criar o primeiro preset e volta ao excluir o último", async () => {
+  await mount(0, async (container, library) => {
+    const empty = () => container.querySelector(".eq-custom-empty");
+    await act(async () => library.accept(preset("Primeiro", "custom")));
+    assert.equal(empty(), null);
+    await act(async () => library.remove("Primeiro"));
+    assert.ok(empty());
+  });
+});
+
+test("REF-062: carregamento e falha não dizem que a lista está vazia", async () => {
+  await mount(
+    0,
+    (container) =>
+      assert.equal(container.querySelector(".eq-custom-empty"), null),
+    { list: () => new Promise(() => {}) },
+  );
+  await mount(
+    0,
+    (container) => {
+      assert.ok(container.querySelector('.eq-editor [role="alert"]'));
+      assert.equal(container.querySelector(".eq-custom-empty"), null);
+    },
+    { list: () => Promise.reject(new Error("falha")) },
+  );
+});
+
+test("REF-062: o texto fica no centro e não define a altura do painel", () => {
+  const wide = base();
+  assert.match(
+    block(wide, ".eq-custom-list:has(> .eq-custom-empty)"),
+    /align-content: center/,
+  );
+  const text = block(wide, "\n.eq-custom-empty");
+  assert.match(text, /text-align: center/);
+  // Cabe na lista de 136 px das duas colunas (REF-061).
+  assert.match(text, /min-block-size: 40px/);
 });

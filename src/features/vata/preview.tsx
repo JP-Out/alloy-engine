@@ -56,10 +56,16 @@ function roundedPolygon(points: readonly Point[], radius: number) {
   return `${path}Z`;
 }
 
-function legendSize(key: KeyGeometry) {
+/** Uma tecla de 1u, em pixels de referência. */
+const UNIT = 32;
+/** Legendas que não cabem numa tecla de 1u no tamanho comum. */
+const COMPACT = new Set(["Pause", "Home", "AltGr", "Enter"]);
+
+function legendSize(key: KeyGeometry, width: number) {
   if (key.legendSecondary) return key.legend.length > 2 ? 11 : 12;
   if (key.legend.length <= 1) return 13;
-  return key.legend.length <= 3 ? 12 : 11;
+  if (key.legend.length <= 3) return 12;
+  return width <= UNIT && COMPACT.has(key.legend) ? 10 : 11;
 }
 
 function tones(color: Rgb) {
@@ -86,7 +92,7 @@ function Key({
   const centerX = label.x + label.w / 2;
   const centerY = label.y + label.h / 2;
   const path = keyPath(rects);
-  const size = legendSize(geometry);
+  const size = legendSize(geometry, label.w);
   return (
     <g
       className="vata-key"

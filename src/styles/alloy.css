@@ -101,6 +101,15 @@ html {
   color: var(--alloy-muted);
 }
 
+/* O selo do Dev não cabia no topo na largura mínima (360 px) e criava rolagem
+   horizontal. A Stable, sem selo, mantém os recuos. */
+@media (max-width: 400px) {
+  .alloy-header:has(.alloy-channel-badge) {
+    gap: 8px;
+    padding-inline: 10px;
+  }
+}
+
 .alloy-button[aria-pressed="true"],
 .alloy-button[aria-current="page"],
 .alloy-button[data-state="open"] {

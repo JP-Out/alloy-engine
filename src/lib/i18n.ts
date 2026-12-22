@@ -275,6 +275,7 @@ const english = {
   "Importar .astroeq": "Import .astroeq",
   "De fábrica": "Factory",
   "Meus presets": "My presets",
+  "Nenhum preset personalizado": "No custom presets",
   "Memória do headset": "Headset memory",
   Simulação: "Simulation",
   "Gravação desabilitada nesta execução ou firmware não validado.":
@@ -337,8 +338,14 @@ const english = {
   "O compositor gerencia a janela.": "The compositor manages the window.",
   "A decoração padrão da plataforma está em uso.":
     "The platform’s default decorations are in use.",
-  "A decoração padrão foi mantida para preservar o acesso à janela.":
-    "Default decorations were kept to preserve access to the window.",
+  "O Alloy mostra a própria barra de título, porque o compositor não desenha uma.":
+    "Alloy shows its own title bar because the compositor does not draw one.",
+  "O Alloy pediu a barra de título, mas não reconhece esta sessão e ela pode não aparecer.":
+    "Alloy requested the title bar, but it does not recognize this session and the bar may not appear.",
+  "Sem efeito nesta sessão: a decoração padrão foi mantida, porque pode não haver outro modo de fechar a janela.":
+    "No effect in this session: the default decorations were kept because there may be no other way to close the window.",
+  "O sistema recusou a mudança. A decoração padrão foi mantida.":
+    "The system refused the change. The default decorations were kept.",
   "Detecção automática": "Automatic detection",
   "Preferência para a descoberta física futura.":
     "Preference for future hardware discovery.",
@@ -354,7 +361,17 @@ const english = {
   "Layout padrão": "Default layout",
   "Formato padrão": "Default form factor",
   ABNT2: "ABNT2",
+  ANSI: "ANSI",
+  ISO: "ISO",
   "Full Size": "Full Size",
+  TKL: "TKL",
+  "75%": "75%",
+  "65%": "65%",
+  "60%": "60%",
+  "Usado com a detecção desligada ou quando o layout não é identificado.":
+    "Used when detection is off or the layout is not identified.",
+  "Usado com a detecção desligada ou quando o formato não é identificado.":
+    "Used when detection is off or the form factor is not identified.",
   "Animações da prévia RGB": "RGB preview animations",
   "Fluidez da prévia": "Preview frame rate",
   Econômica: "Economy",
@@ -368,8 +385,8 @@ const english = {
   "Limiar padrão": "Default threshold",
   "Conexão e desconexão": "Connect and disconnect",
   "Erros de comunicação": "Communication errors",
-  "A política será aplicada à telemetria real. Os dados simulados não geram notificações.":
-    "This policy applies to real telemetry. Simulated data sends no notifications.",
+  "Os avisos usam a telemetria real. Os dados simulados não geram notificações.":
+    "Notifications use real telemetry. Simulated data sends no notifications.",
   "Exportar configurações": "Export settings",
   "Importar configurações": "Import settings",
   "Registros do aplicativo": "Application logs",

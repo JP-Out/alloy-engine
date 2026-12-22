@@ -46,22 +46,33 @@ enum SessionProfile {
     Unknown,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Decoration {
-    Compositor,
-    SystemDefault,
-}
-
-fn decoration(profile: SessionProfile, requested: WindowControls) -> Decoration {
+/// Resolves the preference for the session. `titlebar` tells whether the window
+/// carries its own title bar, which only [`prepare_window`] can install.
+fn decoration(
+    profile: SessionProfile,
+    requested: WindowControls,
+    titlebar: bool,
+) -> WindowDecoration {
     match (profile, requested) {
         (SessionProfile::Tiling, WindowControls::Automatic | WindowControls::Hide) => {
-            Decoration::Compositor
+            WindowDecoration::Compositor
         }
-        _ => Decoration::SystemDefault,
+        (SessionProfile::Tiling, WindowControls::AlwaysShow) if titlebar => {
+            WindowDecoration::Titlebar
+        }
+        (SessionProfile::Tiling | SessionProfile::Unknown, WindowControls::AlwaysShow) => {
+            WindowDecoration::Unconfirmed
+        }
+        (_, WindowControls::Hide) => WindowDecoration::Kept,
+        _ => WindowDecoration::System,
     }
 }
 
 pub fn prepare_window(window: &WebviewWindow, settings: &GlobalSettings) {
+    #[cfg(target_os = "linux")]
+    if linux::session_profile(window) == SessionProfile::Tiling {
+        linux::install_titlebar(window);
+    }
     apply(window, settings);
     #[cfg(target_os = "linux")]
     linux::allow_clipboard(window);
@@ -73,28 +84,22 @@ pub fn prepare_window(window: &WebviewWindow, settings: &GlobalSettings) {
 
 fn apply(window: &WebviewWindow, settings: &GlobalSettings) -> WindowDecoration {
     #[cfg(target_os = "linux")]
-    let profile = linux::session_profile(window);
+    let (profile, titlebar) = (linux::session_profile(window), linux::has_titlebar(window));
     #[cfg(not(target_os = "linux"))]
-    let profile = SessionProfile::Unknown;
+    let (profile, titlebar) = (SessionProfile::Unknown, false);
 
-    let requested = settings.window_controls;
-    let decoration = decoration(profile, requested);
-    let native = decoration == Decoration::SystemDefault;
-    if !matches!(window.is_decorated(), Ok(current) if current == native)
-        && window.set_decorations(native).is_err()
+    #[cfg(target_os = "linux")]
+    linux::style_titlebar(window, settings.theme);
+
+    let decoration = decoration(profile, settings.window_controls, titlebar);
+    let decorated = decoration != WindowDecoration::Compositor;
+    if !matches!(window.is_decorated(), Ok(current) if current == decorated)
+        && window.set_decorations(decorated).is_err()
     {
         let _ = window.set_decorations(true);
-        WindowDecoration::Fallback
-    } else if native
-        && (requested == WindowControls::Hide
-            || (requested == WindowControls::AlwaysShow && profile != SessionProfile::Conventional))
-    {
-        WindowDecoration::Fallback
-    } else if native {
-        WindowDecoration::System
-    } else {
-        WindowDecoration::Compositor
+        return WindowDecoration::Failed;
     }
+    decoration
 }
 
 /// The commit embedded by `build.rs`, if the build knew it.
@@ -267,27 +272,31 @@ mod tests {
     }
 
     #[test]
-    fn window_policy_keeps_a_safe_fallback() {
-        assert_eq!(
-            decoration(SessionProfile::Tiling, WindowControls::Automatic),
-            Decoration::Compositor
-        );
-        assert_eq!(
-            decoration(SessionProfile::Tiling, WindowControls::AlwaysShow),
-            Decoration::SystemDefault
-        );
-        assert_eq!(
-            decoration(SessionProfile::Tiling, WindowControls::Hide),
-            Decoration::Compositor
-        );
-        for profile in [SessionProfile::Conventional, SessionProfile::Unknown] {
-            for preference in [
-                WindowControls::Automatic,
-                WindowControls::AlwaysShow,
-                WindowControls::Hide,
-            ] {
-                assert_eq!(decoration(profile, preference), Decoration::SystemDefault);
-            }
+    fn window_policy_reports_what_each_session_can_do() {
+        use SessionProfile::{Conventional, Tiling, Unknown};
+        use WindowControls::{AlwaysShow, Automatic, Hide};
+
+        for (profile, requested, expected) in [
+            (Tiling, Automatic, WindowDecoration::Compositor),
+            (Tiling, AlwaysShow, WindowDecoration::Titlebar),
+            (Tiling, Hide, WindowDecoration::Compositor),
+            (Conventional, Automatic, WindowDecoration::System),
+            (Conventional, AlwaysShow, WindowDecoration::System),
+            (Conventional, Hide, WindowDecoration::Kept),
+            (Unknown, Automatic, WindowDecoration::System),
+            (Unknown, AlwaysShow, WindowDecoration::Unconfirmed),
+            (Unknown, Hide, WindowDecoration::Kept),
+        ] {
+            assert_eq!(
+                decoration(profile, requested, profile == Tiling),
+                expected,
+                "{profile:?} {requested:?}"
+            );
         }
+        // Without its own bar, Hyprland accepts the request and draws nothing (REF-023).
+        assert_eq!(
+            decoration(Tiling, AlwaysShow, false),
+            WindowDecoration::Unconfirmed
+        );
     }
 }

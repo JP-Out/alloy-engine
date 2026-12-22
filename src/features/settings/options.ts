@@ -1,4 +1,4 @@
-import type { GlobalSettings } from "../../lib/contracts";
+import type { GlobalSettings, WindowDecoration } from "../../lib/contracts";
 import type { Text } from "../../lib/i18n";
 
 export const choices = {
@@ -22,10 +22,28 @@ export const choices = {
     last_access: "Último acesso",
     custom: "Ordem personalizada",
   },
-  keyboardLayout: { abnt2: "ABNT2" },
-  keyboardFormat: { full_size: "Full Size" },
+  keyboardLayout: { abnt2: "ABNT2", ansi: "ANSI", iso: "ISO" },
+  keyboardFormat: {
+    full_size: "Full Size",
+    tkl: "TKL",
+    percent75: "75%",
+    percent65: "65%",
+    percent60: "60%",
+  },
   previewRate: { economy: "Econômica", balanced: "Equilibrada", high: "Alta" },
 } as const;
+
+/** O que a janela mostra de fato, ou por que a opção não teve efeito (REF-023). */
+export const decorationDetails: Record<WindowDecoration, Text> = {
+  system: "A decoração padrão da plataforma está em uso.",
+  compositor: "O compositor gerencia a janela.",
+  titlebar:
+    "O Alloy mostra a própria barra de título, porque o compositor não desenha uma.",
+  unconfirmed:
+    "O Alloy pediu a barra de título, mas não reconhece esta sessão e ela pode não aparecer.",
+  kept: "Sem efeito nesta sessão: a decoração padrão foi mantida, porque pode não haver outro modo de fechar a janela.",
+  failed: "O sistema recusou a mudança. A decoração padrão foi mantida.",
+};
 
 export const settingsLabels: Record<keyof GlobalSettings, Text> = {
   language: "Idioma",

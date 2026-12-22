@@ -1677,6 +1677,73 @@ O usuário aprovou o tamanho pelas capturas em 22/12/2026. Este roteiro ainda n�
 | Maximizar a janela e criar ou excluir presets | Os painéis e a memória não se movem |
 | Avaliar o tamanho do equalizador com a janela maximizada | Altura e largura agradam |
 
+## REF-025 · Layouts e formatos de teclado
+
+**Automatizado.** `crates/alloy-core/src/keyboard.rs` cobre total de teclas, dimensões, IDs únicos e ausência de sobreposição nos 15 pares, e as diferenças em torno do Enter e do Shift. `tests/vata.test.mjs` exige um desenho para cada combinação dos seletores e confere a precedência da detecção sobre o padrão global. `tests/dom/identity.test.mjs` cobre as opções e a troca de um campo sem alterar o outro. `experimentos/teclado-layouts/gerar_geometrias.py --conferir` compara os 15 pares com o protótipo.
+
+**WebKitGTK 2.52.6, com teclado simulado (22/12/2026).** Página real com IPC simulado, sem o aplicativo Tauri. Capturas fora do Git.
+
+| Cenário | Resultado |
+| --- | --- |
+| 15 pares em Iluminação, 1440 × 900 | Prévia de 864, 702, 612, 612 e 576 px, centralizada; nenhuma legenda mais larga que a tecla |
+| 15 pares em Iluminação, 360 px | Prévia inteira, reduzida na proporção; sem rolagem horizontal |
+| Preferências do teclado, dois temas | Listas com três layouts e cinco formatos; ISO 65% escolhido aparece em Iluminação |
+| Configurações globais, dois temas | Textos de ajuda nos dois padrões, sem cortes |
+
+### Conferência na janela real
+
+Executada em 22/12/2026 no computador do usuário, com o commit `76f64e7` e teclado simulado.
+
+- **Aprovado.** As 15 combinações nos dois temas, sem legenda cortada ou sobreposta, e todos os passos do roteiro abaixo.
+- **Limites.** Conferida só com o efeito Spectrum e em português. A 360 px, as legendas do ABNT2 Full Size ficam muito pequenas.
+
+| Passo | Resultado esperado |
+| --- | --- |
+| Personalizar a representação e trocar layout e formato | A prévia de Iluminação muda; o teclado não recebe nenhum comando |
+| Fechar e reabrir o Alloy | A escolha continua |
+| Voltar a Usar padrão global com a detecção ligada | A prévia volta a ABNT2 Full Size |
+| Desligar a detecção e trocar os padrões globais | A prévia segue os padrões escolhidos |
+
+## REF-023 · Sempre exibir
+
+**Automatizado.** O teste da política em `src-tauri/src/platform/mod.rs` cobre as nove combinações de sessão e preferência, além do Hyprland sem barra própria. `tests/dom/window-controls.test.mjs` cobre a aplicação imediata, a releitura ao mudar o tema e o texto de cada motivo.
+
+**Alloy Dev real, com dispositivos simulados (22/12/2026).** WebKitGTK 2.52.6 no Wayland, com `XDG_CURRENT_DESKTOP=Hyprland`. O Hyprland não rodou no contêiner. O Sway 1.9 sem bordas reproduziu o defeito, porque também promete a decoração e não a desenha; o labwc 0.7.1 serviu para maximizar.
+
+| Cenário | Resultado |
+| --- | --- |
+| Automático e Ocultar | Sem barra; “O compositor gerencia a janela.” |
+| Sempre exibir | A barra aparece na hora e continua após reiniciar |
+| Trocar o tema com a barra visível | A barra acompanha |
+| Arrastar pela barra; Fechar | Funcionam |
+| Alternar Ocultar e Sempre exibir com a janela maximizada | A barra some e volta; o Hyprland trata toda janela Wayland como maximizada |
+| Janela de 360 × 460 px | Barra inteira, com o botão Fechar |
+| Compositor que desenha a própria barra (labwc) | Uma barra só |
+| Sessão não reconhecida, Sempre exibir e Ocultar | Sem barra própria; a tela informa o motivo |
+
+Com a barra visível, arrastar a borda da janela não a redimensionou no Sway. No Hyprland o redimensionamento é do compositor.
+
+### Ensaio no Hyprland em 22/12/2026
+
+Hyprland 0.57.2 do computador do usuário, com o commit `9f4254c`, dispositivos simulados e perfil novo.
+
+- **Aprovado.** A barra aparece na hora e após reiniciar, e acompanha os dois temas. Automático e Ocultar ficam sem barra. Fechar e arrastar funcionam.
+- **Reprovado.** Maximizar não teve efeito, em janela flutuante ou lado a lado, e o ícone ficou em “restaurar”. Com `WAYLAND_DEBUG`, cada clique enviou `unset_maximized`. A configuração tem `suppress_event = maximize` para todas as janelas, regra que também vem no arquivo de exemplo do Hyprland. O botão foi removido em seguida.
+- **Versão final, `e95f897`.** A barra aparece na hora, só com Fechar. Fechar e arrastar funcionam, e os dois temas estão corretos. Ocultar e Sempre exibir se mantêm após reiniciar.
+- **Limites.** Automático só foi ensaiado no `9f4254c`. A convivência com um plugin que desenha barras segue sem ensaio, por falta de plugin.
+
+## REF-062 · Texto de Meus presets vazio
+
+**Automatizado.** `tests/dom/equalizer-layout.test.mjs` cobre o texto nos dois idiomas, a troca ao criar o primeiro preset e excluir o último, e a ausência do texto durante o carregamento e na falha.
+
+**WebKitGTK, com IPC simulado (22/12/2026).** Página real do Equalizador, sem o aplicativo Tauri. Capturas fora do Git.
+
+| Cenário | Resultado |
+| --- | --- |
+| 1440 × 900, zero, um e cinco presets pessoais | Painéis de 524 px e lista de 136 px em todos; texto no centro da lista |
+| 700 px, zero e um preset pessoal | Painel de Presets com 436 px nos dois |
+| 360 px, português no Básico e inglês no Avançado | Texto inteiro e centralizado, sem rolagem horizontal |
+
 ## REF-045 · Foto do periférico que não carrega
 
 **Automatizado.** `tests/dom/device-image.test.mjs` cobre `load` com dados incompletos, quadro em branco aceito por `decode()`, pintura só depois do `load`, erro, falta de resposta, todos os modelos com foto nas duas telas, periférico desconhecido ou sem foto, limite de tentativas, reaproveitamento do endereço que funcionou, saída da tela durante a decodificação e independência entre os periféricos. O happy-dom não busca imagens: a carga, a decodificação e os pixels são simulados. O teste `device_image_records_name_the_model_and_refuse_an_unknown_one` cobre os registros.
