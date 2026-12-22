@@ -16,7 +16,7 @@ Modelo lógico proposto para SQLite. Definir migrações concretas e constraints
 | `eq_presets` | UUID estável, origem, nome, schema, revisão, timestamps | Fábrica imutável; personalizados com identidade independente do nome |
 | `eq_bands` | FK preset, índice, ganho, frequência, largura Q12 | Cinco bandas; inteiros originais e constraints do ASTRO_A50; atualizar conjunto em uma transação |
 | `lighting_restore` | device, modo, slot, último brilho positivo verificado, contexto | Referência de restauração, não fonte de estado; invalidar contexto incompatível; nunca reaplicar automaticamente |
-| `battery_episode` | device, limiar/contexto, episódio ativo, aceite do serviço, rearme | Uma notificação por episódio; persistir deduplicação e não rearmar por desconexão |
+| `battery_episodes` | Dono da preferência (`unit:<id>` ou `model:<modelo>`), episódio ativo e limiar avisado (migração 006) | Uma notificação por episódio; persistir deduplicação e não rearmar por desconexão; não altera a revisão das preferências |
 | `diagnostic_log` | ID, instante UTC, nível, componente, mensagem sanitizada | Retenção por idade e tamanho; limites definidos e testados antes de release |
 
 Chaves estáveis e IDs independentes de nomes; FKs explícitas, revisão otimista para atualizações concorrentes, timestamps UTC (apresentação localizada). Separar schema do banco, versão de IPC e schema de exportação. Preferir campos tipados e constraints; dados extensíveis só em payload validado com versão. Fábrica pode ser fixture imutável em vez de tabela gravável, mantendo os mesmos IDs. Operações de memória nativa não são transações SQLite e nunca simulam atomicidade física.

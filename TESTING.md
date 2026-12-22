@@ -133,6 +133,15 @@ A PSS inicial da Home ficou 38,16 MiB acima da referência da Etapa 02. Nesta s�
 - Exercitar fechamento pelo botão nativo, atalho ou comando normal do compositor e botão Alloy. Para **Encerrar**, confirmar saída limpa. Para **Minimizar para a bandeja**, confirmar interceptação, janela ocultada e retorno por **Abrir** com bandeja funcional. Sem host, verificar encerramento com a preferência preservada. Simular falha de ocultação e perda do host com a janela oculta, garantindo uma janela recuperável. Verificar que **Sair** e o fim normal da sessão encerram de fato e que eventos repetidos não iniciam duas transições.
 - Confirmar persistência da escolha solicitada, reavaliação ao mudar de sessão, exportação/importação para outro ambiente, importação parcial sem o campo e restauração para **Automático**. Registrar versão do SO, compositor, backend, decoração efetiva e qualquer limitação de aplicação. [Política de janelas](ARCHITECTURE.md#decoração-e-controles-de-janela) · [Configuração de Aparência](APP_SETTINGS.md#aparência)
 
+## REF-026 · Notificações com a janela oculta
+
+Em 22/12/2026, no Arch/Hyprland com o Alloy Dev do PR #76 (`cbde2f3`), o usuário escolheu **Minimizar para a bandeja**. O processo permaneceu ativo, o ícone foi registrado no serviço de bandeja e a janela saiu da lista de janelas visíveis.
+
+- **Eventos simulados, entrega real.** O teste separado `approved_samples_on_the_current_session` enviou oito exemplos ao serviço da sessão, em português e inglês. O serviço aceitou os oito e o usuário confirmou a exibição. Os exemplos cobriram bateria baixa e falha de comunicação do A50 e conexão e desconexão do VATA.
+- **Automação.** Passaram 11 testes do núcleo e 13 do aplicativo com D-Bus privado e `XDG_DATA_DIRS` apontando para um diretório vazio. O sandbox impediu a abertura do barramento privado. Fora dele, o teste de serviço ausente falhou com o diretório padrão, que permite ativação automática do SwayNC. Isolar a descoberta de serviços resolveu o ensaio.
+- **Decisão aprovada.** Com a janela oculta e ao menos um dos avisos de bateria baixa ou erro de comunicação habilitado, consultar o estado do A50 a cada 30 s e a bateria a cada 45 s. Suspender essas consultas quando ambos estiverem desligados.
+- **Pendente.** Validar o fluxo completo desde os eventos físicos até os avisos com a janela oculta. O envio dos exemplos não exercitou os gatilhos de telemetria nem mediu os intervalos.
+
 ## Renomeação de dispositivos
 
 - Validar Unicode com acentos combinados e emoji, espaços internos, aparo externo, vazio e limites de 64 e 65 grafemas. Testar composição por IME, Enter, Escape, cancelamento ao perder contexto e restauração explícita do original.

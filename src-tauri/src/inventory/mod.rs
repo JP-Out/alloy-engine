@@ -92,6 +92,28 @@ pub struct Published {
         bool,
         Channel<Option<alloy_core::vata::reading::VataState>>,
     )>,
+    /// Wakes the desktop notifications (REF-026). One slot: the listener reads
+    /// the current state, so repeated wakes coalesce.
+    #[cfg(target_os = "linux")]
+    notices: Option<std::sync::mpsc::SyncSender<()>>,
+}
+
+/// What the desktop notifications judge, read at once from the publication.
+#[cfg(target_os = "linux")]
+#[derive(Debug, Clone, PartialEq)]
+pub struct NoticeView {
+    pub discovery: DiscoveryState,
+    pub devices: Vec<DeviceSnapshot>,
+    pub headsets: Vec<HeadsetView>,
+}
+
+#[cfg(target_os = "linux")]
+#[derive(Debug, Clone, PartialEq)]
+pub struct HeadsetView {
+    pub device: DeviceId,
+    pub headset: alloy_core::astro::HeadsetState,
+    pub battery: Option<alloy_core::astro::AstroBattery>,
+    pub link: alloy_core::notification::LinkState,
 }
 
 impl Inventory {
@@ -222,6 +244,8 @@ impl Inventory {
                 vata::VataBoard::new(vata::ReadMode::Disabled)
             },
             vata_listener: None,
+            #[cfg(target_os = "linux")]
+            notices: None,
         }));
         #[cfg(target_os = "linux")]
         let worker = mode
@@ -378,9 +402,38 @@ impl Inventory {
         let _ = automatic;
     }
 
+    /// Sparse telemetry without an open view, for the notifications.
+    pub fn set_monitoring(&self, monitoring: bool) {
+        #[cfg(target_os = "linux")]
+        if let Some(worker) = self.worker.lock().unwrap().as_ref() {
+            worker.set_monitoring(monitoring);
+        }
+        #[cfg(not(target_os = "linux"))]
+        let _ = monitoring;
+    }
+
+    /// Wakes for the notifications, only for the real inventory: simulated data
+    /// never reaches the session. The channel closes at `shutdown`.
+    #[cfg(target_os = "linux")]
+    pub fn notices(&self) -> Option<std::sync::mpsc::Receiver<()>> {
+        let mut state = self.state.lock().unwrap();
+        if state.snapshot.source != InventorySource::System {
+            return None;
+        }
+        let (sender, receiver) = std::sync::mpsc::sync_channel(1);
+        state.notices = Some(sender);
+        Some(receiver)
+    }
+
+    #[cfg(target_os = "linux")]
+    pub fn notice_view(&self) -> NoticeView {
+        self.state.lock().unwrap().notice_view()
+    }
+
     pub fn shutdown(&self) {
         #[cfg(target_os = "linux")]
         {
+            self.state.lock().unwrap().notices = None;
             let control = self.astro_control.lock().unwrap().take();
             drop(control);
             let worker = self.worker.lock().unwrap().take();
@@ -879,6 +932,48 @@ impl Published {
         PhysicalSafety::NotRequired
     }
 
+    #[cfg(target_os = "linux")]
+    fn wake_notices(&self) {
+        if let Some(notices) = &self.notices {
+            let _ = notices.try_send(());
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    pub(crate) fn notice_view(&self) -> NoticeView {
+        NoticeView {
+            discovery: self.snapshot.discovery,
+            devices: self.snapshot.devices.clone(),
+            headsets: self
+                .snapshot
+                .devices
+                .iter()
+                .filter(|device| {
+                    // An inconclusive unit stays, without a reading: leaving the
+                    // view would end its episode as a disconnection does.
+                    device.model == DeviceModel::AstroA50Gen4PcXbox
+                        && device.connection != alloy_core::ConnectionState::Disconnected
+                })
+                .map(|device| {
+                    let (headset, battery, link) = self.hid_reading(device).map_or(
+                        (
+                            alloy_core::astro::HeadsetState::Unknown,
+                            None,
+                            alloy_core::notification::LinkState::Unknown,
+                        ),
+                        HidReading::notice,
+                    );
+                    HeadsetView {
+                        device: device.id.clone(),
+                        headset,
+                        battery,
+                        link,
+                    }
+                })
+                .collect(),
+        }
+    }
+
     fn searching(&mut self) {
         let devices = self.snapshot.devices.clone();
         self.replace(DiscoveryState::Searching, devices);
@@ -922,6 +1017,8 @@ impl Published {
             .revision
             .checked_add(1)
             .expect("revisão do inventário esgotada");
+        #[cfg(target_os = "linux")]
+        self.wake_notices();
         if let Some((_, listener)) = &self.listener
             && listener.send(self.snapshot.clone()).is_err()
         {
@@ -1189,6 +1286,8 @@ impl Published {
             .astro_revision
             .checked_add(1)
             .expect("revisão do ASTRO esgotada");
+        #[cfg(target_os = "linux")]
+        self.wake_notices();
         if let Some(demo) = &mut self.demo {
             demo.snapshot.revision = self.astro_revision;
         }
@@ -1333,6 +1432,8 @@ impl Published {
             astro_usb: Vec::new(),
             vata: Default::default(),
             vata_listener: None,
+            #[cfg(target_os = "linux")]
+            notices: None,
         }
     }
 }
@@ -1416,6 +1517,8 @@ mod tests {
             astro_usb: Vec::new(),
             vata: Default::default(),
             vata_listener: None,
+            #[cfg(target_os = "linux")]
+            notices: None,
         };
         let real = Inventory {
             state: Arc::new(Mutex::new(published)),
@@ -1485,6 +1588,8 @@ mod tests {
             astro_usb: Vec::new(),
             vata: Default::default(),
             vata_listener: None,
+            #[cfg(target_os = "linux")]
+            notices: None,
         };
         state.replace(DiscoveryState::Available, initial);
         let now = Instant::now();
@@ -1561,6 +1666,71 @@ mod tests {
 
     #[test]
     #[cfg(target_os = "linux")]
+    fn notices_keep_an_inconclusive_headset_and_drop_a_disconnected_one() {
+        use alloy_core::{
+            Availability, Recognition, TransportAccess,
+            astro::telemetry::Telemetry,
+            inventory::{Observation, Scan, Supervisor},
+            notification::LinkState,
+        };
+        use std::collections::BTreeSet;
+
+        let mut supervisor = Supervisor::new("test".into());
+        let devices = supervisor.reconcile(
+            Scan {
+                present: BTreeSet::from(["1-4".into()]),
+                observed: vec![Observation {
+                    key: "1-4".into(),
+                    incarnation: Some("1".into()),
+                    hid_incarnation: Some("hid".into()),
+                    model: DeviceModel::AstroA50Gen4PcXbox,
+                    recognition: Recognition::Recognized,
+                    access: TransportAccess::PermittedByMetadata,
+                }],
+            },
+            &BTreeSet::new(),
+            true,
+        );
+        let context = Context {
+            device: devices[0].id.clone(),
+            usb_generation: devices[0].generation,
+            hid_generation: devices[0].hid_generation.unwrap(),
+        };
+        let (sender, wakes) = std::sync::mpsc::sync_channel(1);
+        let mut state = Published::for_tests();
+        state.notices = Some(sender);
+        state.replace(DiscoveryState::Available, devices);
+        assert_eq!(wakes.try_recv(), Ok(()));
+        for (status, link) in [
+            (Availability::CommunicationFailure, LinkState::Failing),
+            (Availability::PermissionDenied, LinkState::Unknown),
+            (Availability::Available, LinkState::Healthy),
+        ] {
+            state.publish_hid(
+                &context,
+                HidReading::from_telemetry(
+                    &context,
+                    &Telemetry::default(),
+                    status,
+                    std::time::Instant::now(),
+                ),
+            );
+            assert_eq!(wakes.try_recv(), Ok(()));
+            assert_eq!(state.notice_view().headsets[0].link, link);
+        }
+
+        supervisor.suspend();
+        state.replace(DiscoveryState::Degraded, supervisor.devices());
+        let view = state.notice_view();
+        assert_eq!(view.headsets[0].device, context.device);
+        assert_eq!(view.headsets[0].link, LinkState::Unknown);
+        supervisor.confirm_removals(&BTreeSet::from(["1-4".into()]));
+        state.replace(DiscoveryState::Empty, supervisor.devices());
+        assert!(state.notice_view().headsets.is_empty());
+    }
+
+    #[test]
+    #[cfg(target_os = "linux")]
     fn physical_controls_follow_the_shared_safety_state() {
         use alloy_core::{
             Availability, Recognition, TransportAccess,
@@ -1628,6 +1798,8 @@ mod tests {
             astro_usb: Vec::new(),
             vata: Default::default(),
             vata_listener: None,
+            #[cfg(target_os = "linux")]
+            notices: None,
         };
         state.replace(DiscoveryState::Available, initial);
         state.update_astro_ports(&supervisor);
@@ -1814,6 +1986,8 @@ mod tests {
             astro_usb: Vec::new(),
             vata: Default::default(),
             vata_listener: None,
+            #[cfg(target_os = "linux")]
+            notices: None,
         };
         published.replace(DiscoveryState::Available, devices);
         let inventory = Inventory {

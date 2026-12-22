@@ -88,10 +88,10 @@ async fn with_settings_snapshot(
     + 'static,
 ) -> Result<SettingsSnapshot, CommandError> {
     with_store(app.clone(), move |store| {
-        Ok(scoped_snapshot(
-            &app.state::<Inventory>(),
-            operation(store)?,
-        ))
+        let snapshot = operation(store)?;
+        let inventory = app.state::<Inventory>();
+        inventory.set_monitoring(snapshot.monitors_headset());
+        Ok(scoped_snapshot(&inventory, snapshot))
     })
     .await
 }
@@ -118,6 +118,7 @@ async fn with_settings_update(
             confirm_settings_update(&app.state::<platform::ClosePolicy>(), persisted)?;
         let inventory = app.state::<Inventory>();
         inventory.set_automatic(snapshot.settings.detect_devices);
+        inventory.set_monitoring(snapshot.monitors_headset());
         Ok((scoped_snapshot(&inventory, snapshot), changed))
     })
     .await?;

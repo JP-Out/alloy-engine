@@ -132,6 +132,13 @@ impl Worker {
         }
     }
 
+    /// Keeps the sparse telemetry of the headset without an open view.
+    pub fn set_monitoring(&self, monitoring: bool) {
+        if let Some(reader) = self.astro.as_ref() {
+            reader.targets.set_monitoring(monitoring);
+        }
+    }
+
     /// Explicit retry after the device was found in use by another process.
     pub fn retry_astro(&self) {
         if let Some(reader) = self.astro.as_ref() {
