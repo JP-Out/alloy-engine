@@ -33,7 +33,7 @@ export function PresetMenu({
   factory: boolean;
   disabled: boolean;
   selected: boolean;
-  /** Slot do headset selecionado e pronto para receber as bandas do preset. */
+  /** Slot em uso no headset, pronto para receber as bandas do preset. */
   slot: number | null;
   onSelect: () => void;
   onApply: (slot: number) => void;

@@ -1,4 +1,4 @@
-// REF-013/017: cartões, menu dos slots e gravação do A50 sobre um headset
+// REF-013/017 e REF-056: cartões, menu dos slots e gravação do A50 sobre um headset
 // simulado no IPC. Roda em processo próprio (veja o script `test`).
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
@@ -72,7 +72,13 @@ after(async () => {
   window.close();
 });
 
-async function mount({ writable = true, onSave, locale = "pt-BR" } = {}) {
+async function mount({
+  writable = true,
+  onSave,
+  onActivate,
+  onRead,
+  locale = "pt-BR",
+} = {}) {
   const slot = (name, saved = 0) => ({
     active: { name, bands: bands() },
     saved: { name, bands: bands(saved) },
@@ -100,7 +106,7 @@ async function mount({ writable = true, onSave, locale = "pt-BR" } = {}) {
   });
   mockIPC(async (command, args) => {
     if (command === "calculate_eq_response") return [];
-    if (command === "read_eq_memory") return view();
+    if (command === "read_eq_memory") return onRead?.(view) || view();
     if (command === "list_eq_slot_names") return names;
     if (command === "rename_eq_slot")
       return (names = names.map((name, i) =>
@@ -110,7 +116,11 @@ async function mount({ writable = true, onSave, locale = "pt-BR" } = {}) {
     const { intent } = args;
     sent.push(intent);
     const target = headset.slots[intent.slot - 1];
-    if (intent.kind === "activate") headset.activeSlot = intent.slot;
+    if (intent.kind === "activate") {
+      const other = await onActivate?.(view);
+      if (other) return other;
+      headset.activeSlot = intent.slot;
+    }
     if (intent.kind === "apply_bands") target.active.bands = intent.bands;
     if (intent.kind === "save") {
       const other = await onSave?.(intent, view);
@@ -193,7 +203,7 @@ async function openMenu(card) {
   await settle();
 }
 
-test("cartões mostram o estado; o menu ativa e renomeia sem selecionar", async () => {
+test("cartões mostram o estado; o menu renomeia, ativa e abre o slot", async () => {
   const { cards, sent, library, container, unmount } = await mount();
   try {
     assert.deepEqual(
@@ -236,7 +246,9 @@ test("cartões mostram o estado; o menu ativa e renomeia sem selecionar", async 
     await until(() => /Em uso/.test(cards()[0].textContent));
     assert.deepEqual(sent, [{ kind: "activate", slot: 1 }]);
     assert.doesNotMatch(cards()[1].textContent, /Em uso/);
-    assert.equal(library.snapshot().selected, "custom", "ativar não seleciona");
+    assert.equal(cards()[0].dataset.selected, "true", "ativar abre o slot");
+    await openMenu(cards()[0]);
+    assert.equal(items()[0].disabled, true, "já está em uso");
   } finally {
     await unmount();
   }
@@ -249,26 +261,20 @@ test("aplicar um preset ao slot e gravar mostra Não gravado, Gravando… e Grav
   });
   try {
     const presetRow = () => container.querySelector(".eq-preset-row");
-    await openMenu(presetRow());
-    assert.equal(
-      items().some((item) => item.textContent.startsWith("Aplicar")),
-      false,
-      "sem slot aberto, não há onde aplicar",
-    );
-    await act(async () =>
-      document.activeElement.dispatchEvent(
-        new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
-      ),
-    );
-    await settle();
-    await click(cards()[0].querySelector(".eq-slot-open"));
-    assert.equal(cards()[0].dataset.selected, "true");
     const save = () => memory.querySelector(".eq-save");
+    assert.equal(save().textContent, "Gravar no headset", "preset aberto");
+    await click(cards()[0].querySelector(".eq-slot-open"));
+    await until(() => /Em uso/.test(cards()[0].textContent));
+    assert.equal(cards()[0].dataset.selected, "true");
     assert.equal(save().textContent, "Gravar slot 01");
     assert.equal(save().disabled, true, "sem alterações");
+    // O destino é o slot em uso, também com um preset aberto.
+    await click(presetRow().querySelector(".eq-preset-name"));
+    assert.equal(cards()[0].dataset.selected, "false");
     await openMenu(presetRow());
     assert.equal(items()[0].textContent, "Aplicar ao slot 01");
     await click(items()[0]);
+    assert.equal(cards()[0].dataset.selected, "true", "abre o slot");
     await until(() => /Não gravado/.test(cards()[0].textContent));
     assert.equal(headset.slots[0].active.bands[0].gainDb, 5);
     assert.equal(save().disabled, false);
@@ -302,6 +308,7 @@ test("o diálogo lista o que mais será gravado; cancelar não grava e a falha f
   });
   try {
     await click(cards()[2].querySelector(".eq-slot-open"));
+    await until(() => /Em uso/.test(cards()[2].textContent));
     const save = () => memory.querySelector(".eq-save");
     await click(save());
     await until(() => container.querySelector("dialog"));
@@ -318,7 +325,7 @@ test("o diálogo lista o que mais será gravado; cancelar não grava e a falha f
     assert.ok(button(dialog(), "Cancelar").hasAttribute("data-autofocus"));
     await click(button(dialog(), "Cancelar"));
     assert.equal(dialog(), null);
-    assert.equal(sent.length, 1);
+    assert.equal(sent.length, 2, "ativar e pedir para gravar");
 
     await click(save());
     await until(() => dialog());
@@ -381,9 +388,78 @@ test("sem escrita habilitada, os slots só podem ser vistos", async () => {
     assert.equal(container.querySelector(".eq-editor-body").inert, true);
     assert.equal(memory.querySelector(".eq-save").disabled, true);
     assert.match(memory.textContent, /edição dos slots está desabilitada/);
+    assert.equal(cards()[2].dataset.selected, "true");
+    assert.match(cards()[1].textContent, /Em uso/, "o slot em uso não muda");
     await openMenu(cards()[0]);
     assert.equal(items()[0].disabled, true);
     assert.equal(sent.length, 0);
+  } finally {
+    await unmount();
+  }
+});
+
+test("um clique mostra Ativando…, trava o editor e mantém o foco no cartão", async () => {
+  let release;
+  const { cards, memory, container, sent, unmount } = await mount({
+    onActivate: () => new Promise((resolve) => (release = resolve)),
+  });
+  try {
+    const open = (index) => cards()[index].querySelector(".eq-slot-open");
+    open(2).focus();
+    await click(open(2));
+    await until(() => release !== undefined);
+    assert.equal(open(2).textContent, "03VOICEAtivando…Não gravado");
+    assert.equal(cards()[2].dataset.selected, "true");
+    assert.match(cards()[1].textContent, /Em uso/, "até o headset confirmar");
+    assert.equal(container.querySelector(".eq-editor-body").inert, true);
+    assert.equal(button(memory, "Ler memória").disabled, true);
+    assert.equal(document.activeElement, open(2));
+    await click(open(0));
+    assert.equal(sent.length, 1, "uma troca por vez");
+    await act(async () => release(null));
+    await until(() => /Em uso/.test(cards()[2].textContent));
+    assert.doesNotMatch(cards()[1].textContent, /Em uso/);
+    assert.equal(container.querySelector(".eq-editor-body").inert, false);
+    assert.equal(document.activeElement, open(2));
+  } finally {
+    await unmount();
+  }
+});
+
+test("sem a troca, o editor volta ao slot em uso e um aviso explica", async () => {
+  const lost = { availability: "communication_failure", memory: null };
+  let offline = false;
+  const { cards, memory, container, unmount } = await mount({
+    onActivate: (view) => view(lost),
+    onRead: (view) => offline && view(lost),
+  });
+  try {
+    const failure = () => memory.querySelector(".eq-save-failure").textContent;
+    await click(cards()[2].querySelector(".eq-slot-open"));
+    await until(() => memory.querySelector(".eq-save-failure"));
+    assert.equal(
+      failure(),
+      "Não foi possível ativar o slot 03. O slot 02 continua em uso.",
+    );
+    assert.equal(cards()[1].dataset.selected, "true");
+    assert.equal(container.querySelector(".eq-editor-body").inert, false);
+
+    offline = true;
+    await click(cards()[2].querySelector(".eq-slot-open"));
+    await until(() => /confirmar o slot/.test(failure()));
+    assert.doesNotMatch(memory.textContent, /Em uso|indisponível/);
+    for (const card of cards()) assert.equal(card.dataset.selected, "false");
+    assert.equal(container.querySelector(".eq-editor-body").inert, true);
+    assert.equal(
+      memory.querySelector(".eq-save").textContent,
+      "Gravar no headset",
+    );
+
+    offline = false;
+    await click(button(memory, "Ler memória"));
+    await until(() => /Em uso/.test(cards()[1].textContent));
+    assert.equal(memory.querySelector(".eq-save-failure"), null);
+    assert.equal(cards()[1].dataset.selected, "true");
   } finally {
     await unmount();
   }

@@ -1,5 +1,5 @@
-// REF-013/017: escrita em tempo real, ativação e gravação dos slots do A50 num
-// headset simulado. Nenhum comando sai daqui para um aparelho.
+// REF-013/017 e REF-056: escrita em tempo real, troca e gravação dos slots do
+// A50 num headset simulado. Nenhum comando sai daqui para um aparelho.
 import { afterEach, test } from "node:test";
 import assert from "node:assert/strict";
 import { EqualizerLibrary } from "../src/features/astro/equalizer/model.ts";
@@ -13,6 +13,14 @@ const bands = (gainDb = 0) =>
     frequencyHz: 500,
     bandwidthRaw: i > 0 && i < 4 ? 6963 : 0,
   }));
+const preset = {
+  id: "custom",
+  origin: "custom",
+  name: "Rock",
+  schemaVersion: 1,
+  revision: 1,
+  bands: bands(5),
+};
 const device = {
   id: "a50",
   generation: 1,
@@ -27,7 +35,7 @@ let stop = () => {};
 afterEach(() => stop());
 
 /** Headset simulado: confere a revisão e responde com a releitura. */
-async function connect(reply = () => null) {
+async function connect(reply = () => null, onRead) {
   const slot = (name) => ({
     active: { name, bands: bands() },
     saved: { name, bands: bands() },
@@ -58,7 +66,7 @@ async function connect(reply = () => null) {
     edit: () => assert.fail("um slot não é um preset"),
   });
   const api = {
-    read: async () => view(),
+    read: async () => (await onRead?.({ headset, view })) || view(),
     change: async (_id, _generation, _hid, expected, intent) => {
       assert.equal(expected, revision, "escreve sobre a última leitura");
       calls.push(intent);
@@ -81,12 +89,15 @@ async function connect(reply = () => null) {
   stop = session.start();
   await session.read();
   const id = (target) => `${session.prefix}${target}`;
+  // O slot em uso, aberto no editor.
+  library.select(id(2));
   return {
     session,
     library,
     headset,
     calls,
     id,
+    selected: () => session.slotOf(library.snapshot().selected),
     gain: (target) => library.get(id(target)).draft[0].gainDb,
     edit(target, gainDb) {
       library.previewBand(id(target), 0, { gainDb });
@@ -107,30 +118,40 @@ test("um ajuste contínuo envia uma escrita por vez e sempre o valor final", asy
     return null;
   });
   for (let value = 1; value <= 7; value += 1) {
-    edit(1, value);
+    edit(2, value);
     await wait(10);
   }
   await wait(450);
   assert.ok(calls.length <= 3, `${calls.length} escritas`);
-  assert.deepEqual(gains(calls).at(-1), [1, 7]);
-  assert.equal(headset.slots[0].active.bands[0].gainDb, 7);
-  assert.equal(gain(1), 7);
-  assert.equal(headset.slots[0].saved.bands[0].gainDb, 0, "sem gravar");
+  assert.deepEqual(gains(calls).at(-1), [2, 7]);
+  assert.equal(headset.slots[1].active.bands[0].gainDb, 7);
+  assert.equal(gain(2), 7);
+  assert.equal(headset.slots[1].saved.bands[0].gainDb, 0, "sem gravar");
   assert.equal(session.snapshot().error, null);
 });
 
-test("editar dois slots em seguida leva os dois ao headset", async () => {
-  const { edit, headset } = await connect();
-  edit(1, 3);
+test("trocar de slot leva a edição de cada um ao slot certo", async () => {
+  const { edit, headset, session, selected, calls } = await connect();
   edit(2, -4);
+  await session.open(1);
+  assert.equal(selected(), 1);
+  edit(1, 3);
   await wait(300);
-  assert.equal(headset.slots[0].active.bands[0].gainDb, 3);
+  assert.deepEqual(
+    calls.map(({ kind, slot }) => [kind, slot]),
+    [
+      ["apply_bands", 2],
+      ["activate", 1],
+      ["apply_bands", 1],
+    ],
+  );
   assert.equal(headset.slots[1].active.bands[0].gainDb, -4);
+  assert.equal(headset.slots[0].active.bands[0].gainDb, 3);
 });
 
-test("uma troca de slot no botão do headset não perde a edição", async () => {
+test("a troca no botão do headset não leva a edição ao slot que saiu de uso", async () => {
   let once = true;
-  const { edit, calls, headset, gain, session } = await connect(
+  const { edit, calls, headset, gain, session, selected } = await connect(
     (_intent, sim) => {
       if (!once) return null;
       once = false;
@@ -138,25 +159,207 @@ test("uma troca de slot no botão do headset não perde a edição", async () =>
       return sim.view({ availability: "stale", memory: null });
     },
   );
-  edit(1, 5);
+  edit(2, 5);
   await wait(300);
-  assert.deepEqual(gains(calls), [
-    [1, 5],
-    [1, 5],
-  ]);
-  assert.equal(headset.activeSlot, 3);
-  assert.equal(gain(1), 5);
+  assert.deepEqual(gains(calls), [[2, 5]], "não reenvia ao slot 02");
+  assert.equal(headset.slots[1].active.bands[0].gainDb, 0);
+  assert.equal(gain(2), 0);
+  assert.equal(selected(), 3, "o editor abre o slot que está tocando");
+  assert.match(session.snapshot().error, /não foi aplicada/);
+  edit(3, 1);
+  await wait(300);
+  assert.deepEqual(gains(calls).at(-1), [3, 1]);
   assert.equal(session.snapshot().error, null);
+});
+
+test("um conflito sem troca de slot reenvia a edição uma vez", async () => {
+  let once = true;
+  const { edit, calls, gain, session } = await connect((_intent, { view }) => {
+    if (!once) return null;
+    once = false;
+    return view({ availability: "stale", memory: null });
+  });
+  edit(2, 5);
+  await wait(400);
+  assert.deepEqual(gains(calls), [
+    [2, 5],
+    [2, 5],
+  ]);
+  assert.equal(gain(2), 5);
+  assert.equal(session.snapshot().error, null);
+});
+
+test("o editor acompanha o botão do headset e guarda o ajuste em andamento", async () => {
+  const { edit, headset, gain, session, selected, library, id, calls } =
+    await connect();
+  edit(2, 2);
+  await wait(50);
+  // Arraste ainda sem soltar: o valor já foi ouvido no headset.
+  library.previewBand(id(2), 0, { gainDb: 6 });
+  await wait(300);
+  headset.activeSlot = 1;
+  await session.read();
+  assert.equal(selected(), 1);
+  assert.equal(gain(2), 6);
+  library.cancelGesture(id(2));
+  assert.equal(headset.slots[1].active.bands[0].gainDb, 6);
+  // Uma edição atrasada do slot que saiu de uso não chega ao headset.
+  const sent = calls.length;
+  edit(2, -7);
+  await wait(250);
+  assert.equal(calls.length, sent);
+  assert.equal(gain(2), 6);
+});
+
+test("com um preset aberto, a troca no headset não muda o editor", async () => {
+  const { headset, session, library } = await connect();
+  library.accept({ ...preset, id: "rock" }, true);
+  headset.activeSlot = 3;
+  await session.read();
+  assert.equal(session.snapshot().inUse, 3);
+  assert.equal(library.snapshot().selected, "rock");
+});
+
+test("aplicar um preset vai ao slot em uso e abre esse slot", async () => {
+  const { headset, session, library, selected, id } = await connect();
+  library.accept({ ...preset, id: "rock" }, true);
+  session.applyPreset(1, preset.bands);
+  assert.equal(library.snapshot().selected, "rock", "só o slot em uso recebe");
+  session.applyPreset(2, preset.bands);
+  assert.equal(selected(), 2);
+  await wait(50);
+  assert.equal(headset.slots[1].active.bands[0].gainDb, 5);
+  library.undo(id(2));
+  await wait(300);
+  assert.equal(headset.slots[1].active.bands[0].gainDb, 0);
+});
+
+test("abrir um slot o ativa; o que já está em uso só abre", async () => {
+  const { session, selected, calls, library } = await connect();
+  library.accept({ ...preset, id: "rock" }, true);
+  await session.open(2);
+  assert.equal(selected(), 2);
+  assert.equal(calls.length, 0);
+  const opening = session.open(3);
+  assert.equal(selected(), 3);
+  assert.equal(session.snapshot().activating, 3);
+  assert.equal(session.snapshot().inUse, 2, "só muda depois da confirmação");
+  await session.open(1);
+  await opening;
+  assert.deepEqual(calls, [{ kind: "activate", slot: 3 }]);
+  assert.equal(session.snapshot().activating, null);
+  assert.equal(session.snapshot().inUse, 3);
+});
+
+for (const [name, reply] of [
+  [
+    "sem confirmação",
+    (_intent, { view }) =>
+      view({ availability: "communication_failure", memory: null }),
+  ],
+  [
+    "com erro",
+    () => {
+      throw new Error("falha");
+    },
+  ],
+])
+  test(`troca ${name}: o editor volta ao slot em uso, sem repetir`, async () => {
+    const { session, selected, calls } = await connect(
+      (intent, sim) => intent.kind === "activate" && reply(intent, sim),
+    );
+    await session.open(3);
+    assert.equal(calls.length, 1);
+    assert.equal(selected(), 2);
+    const { notActivated, inUse, error } = session.snapshot();
+    assert.deepEqual(notActivated, { slot: 3, inUse: 2 });
+    assert.equal(inUse, 2);
+    assert.equal(error, null);
+    await session.read();
+    assert.equal(session.snapshot().notActivated, null);
+  });
+
+test("troca que a releitura confirma não é tratada como falha", async () => {
+  const { session, selected } = await connect((intent, { headset, view }) => {
+    headset.activeSlot = intent.slot;
+    return view({ availability: "communication_failure", memory: null });
+  });
+  await session.open(3);
+  assert.equal(session.snapshot().notActivated, null);
+  assert.equal(session.snapshot().inUse, 3);
+  assert.equal(selected(), 3);
+});
+
+test("um clique logo após uma leitura instável relê e ativa o slot", async () => {
+  let unstable = false;
+  const { session, selected, headset, calls } = await connect(
+    undefined,
+    ({ view }) => unstable && view({ availability: "stale", memory: null }),
+  );
+  headset.activeSlot = 1;
+  unstable = true;
+  await session.read();
+  unstable = false;
+  await session.open(3);
+  assert.deepEqual(calls, [{ kind: "activate", slot: 3 }]);
+  assert.equal(session.snapshot().inUse, 3);
+  assert.equal(selected(), 3);
+});
+
+for (const failure of [
+  "stale",
+  "permission_denied",
+  "communication_failure",
+  "erro",
+])
+  test(`sem uma releitura confirmada (${failure}), o clique não envia nada`, async () => {
+    let availability = null;
+    const { session, calls } = await connect(undefined, ({ view }) => {
+      if (availability === "erro") throw new Error("falha");
+      return availability && view({ availability, memory: null });
+    });
+    availability = "stale";
+    await session.read();
+    availability = failure;
+    await session.open(3);
+    assert.equal(calls.length, 0);
+    assert.deepEqual(session.snapshot().notActivated, { slot: 3, inUse: null });
+    assert.equal(session.snapshot().busy, null);
+    assert.equal(session.snapshot().activating, null);
+  });
+
+test("sem confirmar o slot em uso, nada é editado até uma leitura dar certo", async () => {
+  let offline = false;
+  const { session, selected, edit, calls } = await connect(
+    (_intent, { view }) => {
+      offline = true;
+      return view({ availability: "communication_failure", memory: null });
+    },
+    ({ view }) =>
+      offline && view({ availability: "communication_failure", memory: null }),
+  );
+  await session.open(3);
+  assert.deepEqual(session.snapshot().notActivated, { slot: 3, inUse: null });
+  assert.equal(session.snapshot().inUse, null);
+  assert.equal(session.writable, false);
+  edit(3, 4);
+  await wait(250);
+  assert.equal(calls.length, 1);
+  offline = false;
+  await session.read();
+  assert.equal(session.snapshot().notActivated, null);
+  assert.equal(selected(), 2, "abre o slot que está em uso");
+  assert.equal(session.writable, true);
 });
 
 test("uma escrita não confirmada não se repete e o editor volta ao headset", async () => {
   const { edit, calls, gain, session } = await connect((_intent, { view }) =>
     view({ availability: "communication_failure", memory: null }),
   );
-  edit(1, 5);
+  edit(2, 5);
   await wait(300);
   assert.equal(calls.length, 1);
-  assert.equal(gain(1), 0);
+  assert.equal(gain(2), 0);
   assert.match(session.snapshot().error, /não foi aplicada/);
 });
 
@@ -164,29 +367,29 @@ test("um conflito repetido desiste depois de um reenvio", async () => {
   const { edit, calls, gain } = await connect((_intent, { view }) =>
     view({ availability: "stale", memory: null }),
   );
-  edit(1, 5);
+  edit(2, 5);
   await wait(500);
   assert.equal(calls.length, 2);
-  assert.equal(gain(1), 0);
+  assert.equal(gain(2), 0);
 });
 
 test("ativar e gravar esperam a última edição e travam o editor até a releitura", async () => {
   const { edit, calls, headset, gain, session } = await connect();
-  edit(1, 2);
-  const saving = session.save(1);
+  edit(2, 2);
+  const saving = session.save(2);
   assert.equal(session.snapshot().busy, "save");
-  edit(1, 7);
+  edit(2, 7);
   await saving;
   assert.deepEqual(
     calls.map(({ kind }) => kind),
     ["apply_bands", "save"],
   );
   assert.deepEqual(calls[1].accepted, empty);
-  assert.equal(headset.slots[0].saved.bands[0].gainDb, 2);
-  assert.equal(session.snapshot().saved, 1);
+  assert.equal(headset.slots[1].saved.bands[0].gainDb, 2);
+  assert.equal(session.snapshot().saved, 2);
   assert.equal(session.snapshot().busy, null);
-  assert.equal(gain(1), 2, "o editor mostra o que está no headset");
-  await session.activate(3);
+  assert.equal(gain(2), 2, "o editor mostra o que está no headset");
+  await session.open(3);
   assert.equal(headset.activeSlot, 3);
   assert.equal(session.snapshot().saved, null);
 });
@@ -194,25 +397,25 @@ test("ativar e gravar esperam a última edição e travam o editor até a releit
 test("outros ajustes pendentes pedem aceite antes de gravar", async () => {
   const pending = {
     native: [{ setting: "sidetone", active: 100, saved: 0 }],
-    slots: [2],
+    slots: [1],
   };
   const { edit, calls, session } = await connect((intent, { view }) =>
     intent.kind === "save" && !intent.accepted.slots.length
       ? view({ saveBlock: "confirmation_required", savePending: pending })
       : null,
   );
-  edit(1, 2);
-  await session.save(1);
-  assert.deepEqual(session.snapshot().confirming, { slot: 1, pending });
+  edit(2, 2);
+  await session.save(2);
+  assert.deepEqual(session.snapshot().confirming, { slot: 2, pending });
   assert.equal(session.snapshot().saved, null);
   session.cancelSave();
   assert.equal(session.snapshot().confirming, null);
   assert.equal(calls.length, 2, "cancelar não envia nada");
-  await session.save(1);
-  await session.save(1, pending);
+  await session.save(2);
+  await session.save(2, pending);
   assert.deepEqual(calls.at(-1).accepted, pending);
   assert.equal(session.snapshot().confirming, null);
-  assert.equal(session.snapshot().saved, 1);
+  assert.equal(session.snapshot().saved, 2);
 });
 
 test("uma gravação não confirmada mantém a alteração e permite tentar de novo", async () => {
@@ -222,15 +425,15 @@ test("uma gravação não confirmada mantém a alteração e permite tentar de n
       ? view({ saveBlock: "not_persisted" })
       : null,
   );
-  edit(3, 4);
-  await session.save(3);
-  assert.equal(session.snapshot().failed, 3);
-  assert.equal(gain(3), 4);
+  edit(2, 4);
+  await session.save(2);
+  assert.equal(session.snapshot().failed, 2);
+  assert.equal(gain(2), 4);
   assert.equal(session.writable, true);
   fail = false;
-  await session.save(3);
+  await session.save(2);
   assert.equal(session.snapshot().failed, null);
-  assert.equal(session.snapshot().saved, 3);
+  assert.equal(session.snapshot().saved, 2);
 });
 
 test("renomear guarda o nome no Alloy, sem escrever no headset", async () => {

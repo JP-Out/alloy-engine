@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Evitar textos explicativos sobre o funcionamento interno da interface (tooltips e notas do tipo "como isso funciona"): manter apenas mensagens curtas que informem um fato ou um estado úteis ao usuário. Manter tudo padronizado: usar somente as cores, os tamanhos e os espaçamentos já definidos no Design System (quadro Foundations do Figma: https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65), sem inventar valores novos; se faltar um valor, defini-lo primeiro no Figma a partir dos tokens existentes. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 14 referências pendentes — nenhuma de interface, 6 de lógica e 8 de prototipação.
+**Resumo:** 13 referências pendentes — nenhuma de interface, 6 de lógica e 7 de prototipação.
 
 ## Ordem de execução
 
@@ -1438,8 +1438,10 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
   - O editor só permite alterar um slot confirmado como “Em uso”. Se a ativação falhar, a interface informa a falha e impede edições no destino incorreto.
   - Ao trocar pelo botão do headset durante a edição de um slot, o editor acompanha o slot confirmado e preserva as alterações pendentes de cada slot.
   - “Aplicar ao slot” copia as bandas para o slot em uso sem renomeá-lo. Abrir o menu ou selecionar um cartão não aplica um preset.
+- **Decisão (22/12/2026):** O usuário manteve “Ativar slot” no menu, desabilitado no slot já em uso; a ação faz o mesmo que clicar no cartão. [Protótipo no Figma](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/?node-id=867-52234). O destino de “Aplicar ao slot” e a troca pelo botão do headset seguem os itens 2 e 3 da prancha. Os dois, e o descarte descrito abaixo, foram apresentados no pedido de merge, que o usuário aprovou sem pedir mudanças.
+- **Edição durante a troca pelo botão:** Antes, uma edição ainda não enviada era reenviada ao slot anterior. Agora ela não é enviada, porque aquele slot saiu de uso, e a tela avisa. O que o headset já havia confirmado continua no slot anterior.
 - **Evidência:** Bancada do PR #77, passo 2, em 22/12/2026. Ver REF-013 e REF-017.
-- **Status:** Pendente de prototipação e aprovação, sem onda definida.
+- **Status:** Concluída (22/12/2026, PR #86). Merge aprovado pelo usuário, com o ensaio no A50 deixado para depois. Validada no WebKitGTK e no Hyprland do usuário, com headset simulado. **Pendente:** o [roteiro no A50](../TESTING.md#roteiro-para-o-a50). [Validação](../TESTING.md#ref-056--ativar-e-editar-o-slot-com-um-clique).
 
 ### REF-057 — Listar os slots e os ajustes pendentes juntos em “Gravar no headset”
 

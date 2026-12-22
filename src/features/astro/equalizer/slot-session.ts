@@ -9,7 +9,7 @@ import type {
 } from "../../../lib/contracts.ts";
 import type { Text } from "../../../lib/i18n";
 import { canChangeMemory, saveOutcome } from "./memory-state.ts";
-import { sameBands, type EqualizerLibrary } from "./model.ts";
+import { isSlot, sameBands, type EqualizerLibrary } from "./model.ts";
 
 /** Intervalo mínimo entre duas escritas durante um ajuste contínuo. */
 const WRITE_INTERVAL = 180;
@@ -50,6 +50,13 @@ export type SlotState = {
   names: SlotNames;
   /** Operação que bloqueia o editor e os menus dos slots. */
   busy: "read" | "activate" | "restore" | "save" | null;
+  /** Slot em uso confirmado; nulo quando nem a releitura pôde confirmá-lo. */
+  inUse: number | null;
+  /** Slot que o headset está passando a usar, ainda sem confirmação. */
+  activating: number | null;
+  /** Troca que não aconteceu: `slot` foi pedido e `inUse` continua em uso.
+   * Nulo em `inUse`: o slot em uso é desconhecido. */
+  notActivated: { slot: number; inUse: number | null } | null;
   error: Text | null;
   /** Slot cuja gravação a releitura acabou de confirmar. */
   saved: number | null;
@@ -73,10 +80,12 @@ const nothing: SavePending = { native: [], slots: [] };
 export const slotNumber = (slot: number) => String(slot).padStart(2, "0");
 
 /**
- * Memória do headset aberta no equalizador (REF-013/017), por conexão. Editar
- * um slot escreve no banco ativo do headset, uma escrita por vez e sempre com o
- * valor mais recente; gravar é uma ação à parte. O que a tela mostra vem da
- * releitura: uma escrita não confirmada devolve o editor aos valores lidos.
+ * Memória do headset aberta no equalizador (REF-013/017), por conexão. O slot
+ * aberto no editor é o slot em uso (REF-056): abrir outro ativa-o no headset, e
+ * uma troca pelo botão do headset leva o editor junto. Editar um slot escreve
+ * no banco ativo do headset, uma escrita por vez e sempre com o valor mais
+ * recente; gravar é uma ação à parte. O que a tela mostra vem da releitura: uma
+ * escrita não confirmada devolve o editor aos valores lidos.
  */
 export class SlotSession {
   private state: SlotState = {
@@ -84,6 +93,9 @@ export class SlotSession {
     memory: null,
     names: [null, null, null],
     busy: null,
+    inUse: null,
+    activating: null,
+    notActivated: null,
     error: null,
     saved: null,
     failed: null,
@@ -167,6 +179,11 @@ export class SlotSession {
     return this.demo || canChangeMemory(snapshot);
   }
 
+  /** A memória mudou durante a última leitura: é preciso reler. */
+  private get stale() {
+    return this.state.snapshot?.availability === "stale";
+  }
+
   private setNames(names: SlotNames) {
     this.publish({ names });
     this.sync();
@@ -198,11 +215,55 @@ export class SlotSession {
   }
 
   private accept(snapshot: EqMemorySnapshot) {
+    const { memory } = snapshot;
+    const { inUse, notActivated } = this.state;
     this.publish({
       snapshot,
-      memory: snapshot.memory ?? this.state.memory,
+      memory: memory ?? this.state.memory,
+      inUse: memory?.activeSlot ?? inUse,
+      // O aviso cita o slot que continuava em uso: outra leitura o encerra.
+      notActivated:
+        memory && notActivated?.inUse !== memory.activeSlot
+          ? null
+          : notActivated,
     });
-    if (snapshot.memory) this.sync();
+    if (!memory) return;
+    this.sync();
+    if (this.writable) this.follow();
+  }
+
+  /** Mostra no editor o slot em uso, se um slot estiver aberto. */
+  private follow() {
+    const { selected } = this.library.snapshot();
+    const { inUse, activating } = this.state;
+    if (inUse && !activating && selected && isSlot(selected)) this.show(inUse);
+  }
+
+  private show(slot: number) {
+    const { selected } = this.library.snapshot();
+    const id = `${this.prefix}${slot}`;
+    if (selected === id) return;
+    // Um ajuste ainda em andamento já soou no headset: fica no slot que sai.
+    if (selected && isSlot(selected)) this.library.finish(selected);
+    this.library.select(id);
+  }
+
+  /**
+   * Abre as bandas do slot e passa a usá-lo no headset. Quando o headset não
+   * aceita alterações, só mostra as bandas.
+   */
+  open = async (slot: number) => {
+    if (!this.live || this.state.busy) return;
+    this.show(slot);
+    if (this.stale || (this.writable && slot !== this.state.inUse))
+      await this.activate(slot);
+  };
+
+  /** Leva as bandas de um preset ao slot em uso e abre esse slot. */
+  applyPreset(slot: number, bands: EqBands) {
+    if (!this.writable || this.state.busy || slot !== this.state.inUse) return;
+    this.library.applyToSlot(`${this.prefix}${slot}`, bands);
+    this.show(slot);
   }
 
   private observe() {
@@ -275,10 +336,18 @@ export class SlotSession {
 
   private edit(slot: number, bands: EqBands) {
     if (!this.writable || this.state.busy) return;
+    // Só o slot em uso recebe edições; o editor volta aos valores lidos.
+    if (slot !== this.state.inUse) return this.sync([slot]);
     this.wanted.set(slot, bands);
-    if (this.state.error || this.state.failed || this.state.saved === slot)
+    if (
+      this.state.error ||
+      this.state.notActivated ||
+      this.state.failed ||
+      this.state.saved === slot
+    )
       this.publish({
         error: null,
+        notActivated: null,
         failed: null,
         saved: this.state.saved === slot ? null : this.state.saved,
       });
@@ -303,6 +372,14 @@ export class SlotSession {
         this.sync();
         continue;
       }
+      // O headset passou a outro slot antes do envio: a edição não segue para
+      // um slot que não está mais em uso, e a tela avisa que ela não valeu.
+      if (slot !== this.state.inUse) {
+        this.wanted.delete(slot);
+        this.sync([slot]);
+        this.publish({ error: notApplied });
+        continue;
+      }
       this.lastWrite = performance.now();
       let next: EqMemorySnapshot | null = null;
       try {
@@ -322,8 +399,8 @@ export class SlotSession {
         return;
       }
       // Conflito antes do envio (por exemplo, o botão do headset trocou o slot
-      // em uso): nada saiu do Alloy. Relê e, se o slot editado não mudou por
-      // fora, envia a edição uma única vez sobre a leitura nova.
+      // em uso): nada saiu do Alloy. Relê e, se o slot editado continua em uso e
+      // não mudou por fora, envia a edição uma única vez sobre a leitura nova.
       const unsent =
         next?.availability === "stale" && !next.recovery?.interrupted;
       try {
@@ -359,7 +436,13 @@ export class SlotSession {
   ) {
     if (!this.device || this.state.busy) return;
     clearTimeout(this.savedTimer);
-    this.publish({ busy, error: null, saved: null, failed: null });
+    this.publish({
+      busy,
+      error: null,
+      notActivated: null,
+      saved: null,
+      failed: null,
+    });
     try {
       await this.draining;
       await this.observing;
@@ -382,8 +465,52 @@ export class SlotSession {
       }
     });
 
-  activate = (slot: number) =>
-    this.run("activate", () => this.apply({ kind: "activate", slot }));
+  private async activate(slot: number) {
+    this.publish({ activating: slot });
+    await this.run("activate", () => this.change(slot));
+    this.publish({ activating: null });
+    // Sem a troca, o editor volta ao slot em uso.
+    if (this.writable || this.state.notActivated) this.follow();
+  }
+
+  private async change(slot: number) {
+    // Depois de uma leitura instável, a troca só sai com uma releitura
+    // confirmada, que pode mostrar o slot já em uso ou só permitir ver.
+    if (this.stale) {
+      if (!(await this.reread())) return this.reportChange(slot);
+      if (this.state.inUse === slot || !this.writable) return;
+    }
+    try {
+      const next = await this.send({ kind: "activate", slot });
+      this.accept(next);
+      if (next.availability === "available") return;
+    } catch {
+      // Tratado abaixo como troca não confirmada.
+    }
+    // Só leitura, sem repetir a troca: mostra em que slot o headset ficou.
+    await this.reread();
+    this.reportChange(slot);
+  }
+
+  /** Relê a memória e diz se a leitura foi confirmada. */
+  private async reread() {
+    try {
+      await this.refresh();
+    } catch {
+      this.publish({ snapshot: null });
+    }
+    return this.state.snapshot?.availability === "available";
+  }
+
+  /** Avisa que a troca não aconteceu, conforme a última leitura. */
+  private reportChange(slot: number) {
+    const confirmed = this.state.snapshot?.availability === "available";
+    const inUse = confirmed ? this.state.inUse : null;
+    this.publish({
+      inUse,
+      notActivated: inUse === slot ? null : { slot, inUse },
+    });
+  }
 
   restore = () => this.run("restore", () => this.apply({ kind: "restore" }));
 

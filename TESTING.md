@@ -1847,3 +1847,46 @@ Commit `f81d581`, A50 simulado.
 - **Aprovado.** Sem falha no que foi verificado.
 - **Não verificado lá.** Retorno de voz, lista rolando, inglês, modo Avançado e o A50 real.
 - **Pendência da simulação, fora da REF-057.** No simulado, Gravar tudo grava só o slot pedido. Na bancada do PR #77, o headset gravou também o slot 01.
+
+## REF-056 · Ativar e editar o slot com um clique
+
+**Automatizado, sempre com headset simulado.** `tests/slot-session.test.mjs` cobre o clique que ativa e abre, a edição que chega ao slot certo antes da troca, o botão do headset durante uma edição, um ajuste em andamento e um preset aberto, a troca sem confirmação, com erro ou confirmada só pela releitura, e o bloqueio quando nem a releitura responde. `tests/dom/slot-memory.test.mjs` cobre "Ativando…", o foco no cartão, os avisos, o menu e "Aplicar ao slot" com um preset aberto.
+
+**Aplicativo Dev compilado, WebKitGTK 2.52.6, em 22/12/2026.** Demonstração, sem aparelho. Capturas fora do Git.
+
+| Cenário | Resultado |
+| --- | --- |
+| Clicar no slot 01, com o preset ASTRO aberto | "Em uso" e a borda no 01; editor com as bandas dele |
+| Mudar um ganho e clicar no slot 02 | 01 "Não gravado"; 02 em uso e aberto, no Avançado |
+| Abrir o preset PRO e aplicar MEDIA pelo menu | "Aplicar ao slot 02"; bandas levadas ao 02, que abre com **Desfazer** disponível |
+| Menu do slot em uso | **Ativar slot** desabilitado |
+
+**Chromium, com IPC simulado.** Troca em andamento, falha com e sem releitura, edição desabilitada e troca pelo botão do headset conferidas nos estados da prancha; troca em andamento e falhas nos dois temas, falha também em inglês e a 360 px.
+
+### Conferência da REF-056 no Hyprland do usuário em 22/12/2026
+
+Commit `5b09055`, A50 simulado e perfil novo. Feita pela revisão.
+
+| Cenário | Resultado |
+| --- | --- |
+| Clicar em cada cartão, com clique real no 02 e cinco cliques seguidos | Ativa e abre o slot clicado |
+| Editar o 01, ir ao 03 e voltar | A edição do 01 continua |
+| Menus dos slots e **Aplicar ao slot** com um preset aberto | Corretos; **Desfazer** reverte a aplicação |
+| Básico e Avançado, nos dois temas, em tela cheia e a 420 px | Sem falha |
+| 360 px, só os cartões, no escuro | Sem falha nos cartões |
+
+- **Não verificado lá.** Falha na troca, botão do headset, "Ativando…", inglês e o A50 real.
+- **Observação anterior à REF-056.** A 360 px, "Simulação" aparece cortado no título da memória. O texto só existe na demonstração.
+
+### Roteiro para o A50
+
+Nenhum passo grava na memória permanente. Substitui os passos 1 e 4 do [roteiro da REF-013/017](#roteiro-de-validação-no-aparelho).
+
+| Passo | Resultado esperado |
+| --- | --- |
+| 1. **Ler memória** e clicar em um slot fora de uso, com som no canal Jogo | "Ativando…", depois "Em uso" no cartão clicado; o som e o editor passam a ser os dele |
+| 2. Mudar um ganho e clicar em outro slot | O primeiro fica "Não gravado"; ao voltar a ele, a edição está no editor e no som |
+| 3. Trocar pelo botão do headset, com um slot aberto | Em cerca de dois segundos, "Em uso" e o editor vão para o novo slot |
+| 4. Repetir com um preset aberto | Só "Em uso" muda de cartão |
+| 5. Com um preset aberto, **Aplicar ao slot NN** | NN é o slot em uso; o som muda e o slot abre no editor |
+| 6. Abrir o menu do slot em uso e o de outro | **Ativar slot** desabilitado no primeiro; no outro, faz o mesmo que o clique |

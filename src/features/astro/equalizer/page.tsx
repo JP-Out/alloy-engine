@@ -128,8 +128,12 @@ export function EqualizerPage({
   // durante uma operação, o editor só mostra os valores.
   const locked =
     slotOpen &&
-    (!session.slotOf(id) || !session.writable || slots.busy !== null);
-  const targetSlot = locked ? null : session.slotOf(id);
+    (session.slotOf(id) !== slots.inUse ||
+      !session.writable ||
+      slots.busy !== null);
+  // "Aplicar ao slot" vale para o slot em uso, mesmo com um preset aberto.
+  const targetSlot =
+    session.writable && slots.busy === null ? slots.inUse : null;
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
@@ -210,6 +214,13 @@ export function EqualizerPage({
     setDialog(next);
   }
 
+  /** Abre um preset, ou um slot, que também passa a ser usado no headset. */
+  function show(next: string) {
+    const slot = session.slotOf(next);
+    if (slot) void session.open(slot);
+    else library.select(next);
+  }
+
   function choose(next: string) {
     if (
       current?.preset.origin === "factory" &&
@@ -220,7 +231,7 @@ export function EqualizerPage({
     ) {
       if (next !== id) open({ kind: "switch", id, next });
     } else {
-      library.select(next);
+      show(next);
     }
   }
 
@@ -323,7 +334,7 @@ export function EqualizerPage({
             await createEqPreset({ name, bands: previous.completed }),
           );
           library.discard(dialog.id);
-          library.select(dialog.next);
+          show(dialog.next);
           break;
         }
         case "import":
@@ -394,7 +405,7 @@ export function EqualizerPage({
             selected={id === preset.id}
             slot={targetSlot}
             onSelect={() => choose(preset.id)}
-            onApply={() => id && library.applyToSlot(id, completed)}
+            onApply={(slot) => session.applyPreset(slot, completed)}
             onAction={(kind) => void action(kind, preset)}
           />
           {error && (
@@ -713,7 +724,7 @@ export function EqualizerPage({
                     type="button"
                     disabled={busy}
                     onClick={() => {
-                      library.select(dialog.next);
+                      show(dialog.next);
                       setDialog(null);
                     }}
                   >
@@ -724,7 +735,7 @@ export function EqualizerPage({
                     disabled={busy}
                     onClick={() => {
                       library.discard(dialog.id);
-                      library.select(dialog.next);
+                      show(dialog.next);
                       setDialog(null);
                     }}
                   >
