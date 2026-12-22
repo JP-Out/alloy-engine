@@ -52,6 +52,37 @@
   flex: none;
 }
 
+/* REF-060: nome do preset e se ele está tocando no headset. */
+.eq-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-inline-size: 0;
+}
+
+.eq-preview-state {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  color: var(--alloy-muted);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.eq-preview-state:empty {
+  display: none;
+}
+
+.eq-preview-state:has(.eq-preview-icon) {
+  color: var(--alloy-text);
+}
+
+.eq-preview-icon {
+  flex: none;
+  color: var(--alloy-accent);
+}
+
 .eq-modes {
   display: flex;
   gap: 4px;
@@ -963,8 +994,11 @@
     display: contents;
   }
 
-  .eq-editor .eq-toolbar h2 {
+  .eq-title {
     flex: 1 1 0;
+    flex-wrap: wrap;
+    column-gap: 12px;
+    row-gap: 0;
   }
 
   .eq-modes {

@@ -1,4 +1,5 @@
 import {
+  AudioLines,
   Check,
   Copy,
   Pencil,
@@ -24,6 +25,7 @@ export function PresetMenu({
   factory,
   disabled,
   selected,
+  previewing,
   slot,
   onSelect,
   onApply,
@@ -33,6 +35,8 @@ export function PresetMenu({
   factory: boolean;
   disabled: boolean;
   selected: boolean;
+  /** O headset toca este preset (REF-060). */
+  previewing: boolean;
   /** Slot em uso no headset, pronto para receber as bandas do preset. */
   slot: number | null;
   onSelect: () => void;
@@ -77,8 +81,16 @@ export function PresetMenu({
         onClick={onSelect}
       >
         <span>{name}</span>
-        {selected && (
-          <Check size={16} aria-hidden="true" className="eq-preset-check" />
+        {previewing ? (
+          <AudioLines
+            size={16}
+            aria-hidden="true"
+            className="eq-preview-icon"
+          />
+        ) : (
+          selected && (
+            <Check size={16} aria-hidden="true" className="eq-preset-check" />
+          )
         )}
       </button>
     </ItemMenu>

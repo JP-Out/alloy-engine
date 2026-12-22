@@ -1702,13 +1702,15 @@ mod save_tests {
 
     /// Every write of a start, of a swap of presets and of a return may be the
     /// one that loses the connection.
+    type Step = fn(&mut Bench) -> Result<EqMemorySnapshot, OperationError>;
+
     #[test]
     fn a_connection_lost_at_any_write_leaves_the_original_bands_recoverable() {
         fn lost(device: &mut Device) -> Result<(), OperationError> {
             assert!(device.modifying_reports > 0);
             Err(OperationError::Timeout)
         }
-        let steps: [fn(&mut Bench) -> Result<EqMemorySnapshot, OperationError>; 4] = [
+        let steps: [Step; 4] = [
             |bench| bench.play(1),
             |bench| bench.play(4),
             |bench| bench.play(2),
