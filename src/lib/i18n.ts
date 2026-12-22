@@ -367,8 +367,8 @@ const english = {
   "Limiar padrão": "Default threshold",
   "Conexão e desconexão": "Connect and disconnect",
   "Erros de comunicação": "Communication errors",
-  "A política será aplicada à telemetria real. Os dados simulados não geram notificações.":
-    "This policy applies to real telemetry. Simulated data sends no notifications.",
+  "Os avisos usam a telemetria real. Os dados simulados não geram notificações.":
+    "Notifications use real telemetry. Simulated data sends no notifications.",
   "Exportar configurações": "Export settings",
   "Importar configurações": "Import settings",
   "Registros do aplicativo": "Application logs",

@@ -404,7 +404,7 @@ export function SettingsPage({
                 <>
                   <p className="settings-section-note">
                     {t(
-                      "A política será aplicada à telemetria real. Os dados simulados não geram notificações.",
+                      "Os avisos usam a telemetria real. Os dados simulados não geram notificações.",
                     )}
                   </p>
                   {toggle("alertBattery")}
