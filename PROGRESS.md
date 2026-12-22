@@ -188,3 +188,7 @@ PR #81. [Causa e decisão](docs/NOTAS-USO.md#ref-023--investigar-e-implementar-a
 ## REF-045 · Imagem do teclado que some · 22/12/2026
 
 PR #83. [Causa e correção](docs/NOTAS-USO.md#ref-045--investigar-a-imagem-do-teclado-ausente-em-uma-sessão-do-aplicativo). [Validação](TESTING.md#ref-045--foto-do-periférico-que-não-carrega) com a falha original reproduzida no contêiner, antes e depois. No computador do usuário, a falha não se repetiu nem houve regressão.
+
+## REF-057 · Lista única em Gravar no headset · 22/12/2026
+
+Em revisão. [Decisões](docs/NOTAS-USO.md#ref-057--listar-os-slots-e-os-ajustes-pendentes-juntos-em-gravar-no-headset). [Validação](TESTING.md#ref-057--lista-única-em-gravar-no-headset) no WebKitGTK com headset simulado.

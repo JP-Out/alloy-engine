@@ -1447,7 +1447,8 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
   - No cenário da bancada, “Retorno de voz” mostra 1% atual e 0% gravado. “Slot 01” informa que as alterações podem ser gravadas junto com o slot 03.
   - Validar a leitura da lista e o acesso a “Cancelar” e “Gravar tudo” com vários itens, nos dois temas e idiomas.
 - **Evidência:** Captura e sugestão do usuário durante o passo 7 do PR #77, em 22/12/2026. Ver REF-013 e REF-017.
-- **Status:** Pendente de prototipação e aprovação, sem onda definida.
+- **Decisão visual:** [Protótipo](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/?node-id=867-53342) aprovado pelo usuário em 22/12/2026. Ajustes primeiro ("Será gravado"), depois os slots ("Pode ser gravado junto com o slot NN"). O "pode" vem do ensaio único da bancada. Com quatro itens ou mais, só a lista rola, e **Cancelar** e **Gravar tudo** ficam à vista. Os espaçamentos do diálogo não mudaram.
+- **Status:** Em revisão (22/12/2026). Validada no WebKitGTK com headset simulado, sem ensaio no aparelho. Ver a [validação](../TESTING.md#ref-057--lista-única-em-gravar-no-headset).
 
 ### REF-058 — Avaliar a gravação de ajustes nativos sem editar o equalizador
 

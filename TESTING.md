@@ -1780,3 +1780,21 @@ WebKitGTK 2.54.4, dispositivos simulados e perfil novo em cada abertura. Medida 
 - **Limites.** A falha não se repetiu nesse computador nem antes nem depois da correção: o resultado indica ausência de regressão, e a prova da correção é a do WebKitGTK 2.52.6, acima. As Configurações do dispositivo não foram conferidas lá. O commit `c07e6ff`, que traz a `main`, não foi aberto lá.
 
 Se a imagem sumir, abrir **Configurações → Registros do aplicativo** e procurar `image_vata_pro` ou `image_astro_a50`.
+
+## REF-057 · Lista única em Gravar no headset
+
+**Automatizado.** `tests/dom/slot-memory.test.mjs` cobre a introdução, a ordem e o texto de cada item, o marcador em todos, o caso só com outros slots nos dois idiomas, Cancelar e Gravar tudo. `tests/memory.test.mjs` cobre os valores dos ajustes. O happy-dom não calcula layout.
+
+**WebKitGTK 2.52.6, com headset simulado (22/12/2026).** Aplicativo web completo com IPC simulado, sem o aplicativo Tauri. Capturas fora do Git.
+
+| Cenário | Resultado |
+| --- | --- |
+| 1100 × 800, Retorno de voz e slot 01, nos dois temas e idiomas | Diálogo de 296 px de altura, como antes; os dois itens com o mesmo marcador e alinhamento |
+| 1100 × 800, só os slots 01 e 02, nos dois temas | Dois itens, sem ajustes |
+| 1100 × 800, três ajustes e dois slots, nos dois temas e idiomas | Lista de 176 px com rolagem; diálogo de 380 px, botões à vista |
+| 360 × 640, Retorno de voz e slot 01, nos dois temas | Texto inteiro, sem rolagem |
+| 360 × 460 (janela mínima), dez ajustes e dois slots | Só a lista rola, até o último item; botões à vista |
+| 700 × 300, abaixo do mínimo, doze itens | A lista encolhe para 48 px; botões à vista |
+| 1600 × 1200, dois itens | Diálogo de 296 px, sem esticar |
+| Teclado, com a lista maior que o espaço | Tab chega à lista com contorno, as setas rolam, e o foco inicial continua em **Cancelar** |
+| Gravar tudo, em todos os cenários | O pedido leva exatamente a lista mostrada |
