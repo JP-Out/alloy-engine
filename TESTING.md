@@ -1702,4 +1702,17 @@ Hyprland 0.57.2 do computador do usuário, com o commit `9f4254c`, dispositivos 
 
 - **Aprovado.** A barra aparece na hora e após reiniciar, e acompanha os dois temas. Automático e Ocultar ficam sem barra. Fechar e arrastar funcionam.
 - **Reprovado.** Maximizar não teve efeito, em janela flutuante ou lado a lado, e o ícone ficou em “restaurar”. Com `WAYLAND_DEBUG`, cada clique enviou `unset_maximized`. A configuração tem `suppress_event = maximize` para todas as janelas, regra que também vem no arquivo de exemplo do Hyprland. O botão foi removido em seguida.
-- **Sem ensaio.** Ocultar após reiniciar, convivência com um plugin que desenha barras e a barra sem o botão Maximizar.
+- **Versão final, `e95f897`.** A barra aparece na hora, só com Fechar. Fechar e arrastar funcionam, e os dois temas estão corretos. Ocultar e Sempre exibir se mantêm após reiniciar.
+- **Limites.** Automático só foi ensaiado no `9f4254c`. A convivência com um plugin que desenha barras segue sem ensaio, por falta de plugin.
+
+## REF-062 · Texto de Meus presets vazio
+
+**Automatizado.** `tests/dom/equalizer-layout.test.mjs` cobre o texto nos dois idiomas, a troca ao criar o primeiro preset e excluir o último, e a ausência do texto durante o carregamento e na falha.
+
+**WebKitGTK, com IPC simulado (22/12/2026).** Página real do Equalizador, sem o aplicativo Tauri. Capturas fora do Git.
+
+| Cenário | Resultado |
+| --- | --- |
+| 1440 × 900, zero, um e cinco presets pessoais | Painéis de 524 px e lista de 136 px em todos; texto no centro da lista |
+| 700 px, zero e um preset pessoal | Painel de Presets com 436 px nos dois |
+| 360 px, português no Básico e inglês no Avançado | Texto inteiro e centralizado, sem rolagem horizontal |

@@ -175,4 +175,8 @@ PR #78. [Decisões](docs/NOTAS-USO.md#ref-052--equalizador-sem-sobreposição-na
 
 ## REF-023 · Sempre exibir · 22/12/2026
 
-[Causa e decisão](docs/NOTAS-USO.md#ref-023--investigar-e-implementar-a-opção-sempre-exibir-do-controle-de-janela). [Validação](TESTING.md#ref-023--sempre-exibir) no Alloy Dev com compositores substitutos e no Hyprland do usuário. Maximizar removido após o ensaio.
+PR #81. [Causa e decisão](docs/NOTAS-USO.md#ref-023--investigar-e-implementar-a-opção-sempre-exibir-do-controle-de-janela). [Validação](TESTING.md#ref-023--sempre-exibir) no Alloy Dev com compositores substitutos e no Hyprland do usuário. Maximizar removido após o ensaio.
+
+## REF-062 · Texto de Meus presets vazio · 22/12/2026
+
+[Decisões](docs/NOTAS-USO.md#ref-062--texto-quando-não-há-presets-em-meus-presets). [Validação](TESTING.md#ref-062--texto-de-meus-presets-vazio) no WebKitGTK com IPC simulado. Aguarda revisão e a confirmação do texto pelo usuário.

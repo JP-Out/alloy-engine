@@ -558,6 +558,22 @@
   scrollbar-width: thin;
 }
 
+/* REF-062: texto no centro da área da lista. Com os painéis empilhados, ocupa
+   a altura de uma linha de preset. */
+.eq-custom-list:has(> .eq-custom-empty) {
+  align-content: center;
+}
+
+.eq-custom-empty {
+  display: grid;
+  align-content: center;
+  min-block-size: 40px;
+  color: var(--alloy-muted);
+  font-size: 13px;
+  line-height: 18px;
+  text-align: center;
+}
+
 .eq-preset-row {
   display: flex;
   align-items: center;

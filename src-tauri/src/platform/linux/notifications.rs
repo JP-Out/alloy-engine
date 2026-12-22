@@ -859,8 +859,22 @@ mod tests {
         assert_eq!(clicked(&mut sent, "ActionInvoked", &().to_variant()), None);
     }
 
-    /// Private bus: the tests never notify the session of the user.
+    /// Private bus: the tests never notify the session of the user. Without
+    /// service directories, it also never activates the notification server
+    /// installed on the machine, as the standard session configuration would.
     struct Bus(Child, String);
+
+    const BUS_CONFIG: &str = r#"<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN"
+      "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd">
+    <busconfig>
+      <type>session</type>
+      <listen>unix:tmpdir=/tmp</listen>
+      <policy context="default">
+        <allow send_destination="*" eavesdrop="true"/>
+        <allow eavesdrop="true"/>
+        <allow own="*"/>
+      </policy>
+    </busconfig>"#;
 
     impl Drop for Bus {
         fn drop(&mut self) {
@@ -871,8 +885,12 @@ mod tests {
 
     impl Bus {
         fn start() -> Self {
+            // Lido pelo daemon antes de publicar o endereço.
+            let config = tempfile::NamedTempFile::new().unwrap();
+            std::fs::write(config.path(), BUS_CONFIG).unwrap();
             let mut child = Command::new("dbus-daemon")
-                .args(["--session", "--nofork", "--nopidfile", "--print-address=1"])
+                .arg(format!("--config-file={}", config.path().display()))
+                .args(["--nofork", "--nopidfile", "--print-address=1"])
                 .stdout(Stdio::piped())
                 .stderr(Stdio::null())
                 .spawn()

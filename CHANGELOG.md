@@ -10,6 +10,7 @@ A seção _Não publicado_ acumula o que já está na `main`. O PR _Prepara a re
 
 - ASTRO A50: menu em cada slot do headset, com **Ativar slot** e **Renomear slot** (o nome fica só no Alloy), e **Aplicar ao slot** no menu dos presets.
 - ASTRO A50: edição do slot em tempo real, inclusive do slot em uso, com os estados **Em uso**, **Não gravado**, **Gravando…** e **Gravado**. **Gravar slot** vale para o slot selecionado e só pede confirmação quando o headset também gravaria outros ajustes pendentes, listados no diálogo.
+- ASTRO A50: **Meus presets** mostra "Nenhum preset personalizado" quando a lista está vazia.
 
 ### Corrigido
 
