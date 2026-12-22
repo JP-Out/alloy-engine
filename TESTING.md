@@ -1913,6 +1913,8 @@ Nenhum passo grava na memória permanente. Substitui os passos 1 e 4 do [roteiro
 
 **Chromium, com IPC simulado.** Em prévia, interrompida e indisponível; prévia e interrompida nos dois temas, em inglês e a 360 px.
 
+**Tempo das trocas.** Iniciar ou encerrar uma prévia faz 171 consultas ao headset na bancada simulada, contadas pela revisão. O tempo real só pode ser medido no A50, e o ensaio pede para anotá-lo.
+
 **Não simulado.** USB e HID reais, som, suspensão do computador, tempo real de cada troca e o worker completo com um A50. O contêiner não oferece `/dev/uhid`. A devolução ao fechar foi testada nas funções que o worker usa, não com o aparelho.
 
 ### Ensaio da prévia no A50
@@ -1922,11 +1924,11 @@ Nenhum passo grava na memória permanente. Antes de começar, anotar as bandas d
 | Passo | Resultado esperado |
 | --- | --- |
 | 1. **Ler memória**, mudar um ganho no slot em uso e clicar em PRO | O som muda; "Em prévia" no editor e no cartão |
-| 2. Clicar em MEDIA, em um preset personalizado e mudar um ganho | O som acompanha cada mudança, sem falhas nem demora incômoda |
-| 3. **Encerrar prévia** | Voltam o som e o ganho mudado no passo 1; o cartão mostra "Não gravado" |
+| 2. Clicar em MEDIA, em um preset personalizado e mudar um ganho | O som acompanha cada mudança. Anotar o tempo do primeiro clique e de cada troca |
+| 3. **Encerrar prévia** | Voltam o som e o ganho mudado no passo 1; o cartão mostra "Não gravado". Anotar o tempo |
 | 4. Clicar em PRO e em **Aplicar ao slot NN**; depois **Desfazer** | O slot fica com PRO, "Não gravado"; **Desfazer** traz as bandas do passo 1 |
 | 5. Clicar em PRO e sair do Equalizador; voltar e ler | O som volta ao sair; a leitura mostra o passo 1 |
-| 6. Clicar em PRO e fechar o Alloy pela janela; abrir e ler | O som volta ao fechar; nenhum aviso |
+| 6. Clicar em PRO e fechar o Alloy pela janela; abrir e ler | O som volta ao fechar; nenhum aviso. Anotar o tempo até o aplicativo encerrar |
 | 7. Clicar em PRO e trocar de slot pelo botão do headset | Em cerca de dois segundos, o editor abre o novo slot; o anterior tem as bandas do passo 1 |
 | 8. Clicar em PRO e suspender o computador; retomar e ler | O slot volta ao passo 1, ou aparece o aviso com **Restaurar slot NN**, que o devolve |
 | 9. Clicar em PRO e desconectar o USB da base; reconectar e ler | Aviso e **Restaurar slot NN**; nada muda antes do clique |

@@ -283,7 +283,11 @@ impl MemorySession {
             MemoryRequest::Change {
                 intent: EqPhysicalIntent::EndPreview,
                 ..
-            } => self.end_preview(link),
+            } => self.end_preview(false, link),
+            MemoryRequest::Change {
+                intent: EqPhysicalIntent::RestorePreview,
+                ..
+            } => self.end_preview(true, link),
             MemoryRequest::Change {
                 intent: EqPhysicalIntent::KeepPreview,
                 ..
@@ -470,9 +474,11 @@ impl MemorySession {
     }
 
     /// Gives the slot its bands back, in use or not. It reads the memory again
-    /// when needed, once, and never overwrites a change made by something else.
-    fn end_preview(&mut self, link: MemoryLink<'_>) -> Result<(), OperationError> {
-        let live = self.preview_live();
+    /// when needed, once. Only a restore `requested` by the user writes over an
+    /// interrupted preview, where the slot may have a change made by something else.
+    fn end_preview(&mut self, requested: bool, link: MemoryLink<'_>) -> Result<(), OperationError> {
+        // An interruption found only now was not what the user saw and answered.
+        let restoring = requested && !self.preview_live();
         let mut result = Ok(());
         for reread in [false, true] {
             if reread || !self.fresh || self.preview.is_none() {
@@ -486,8 +492,8 @@ impl MemorySession {
                 return Ok(());
             };
             let (slot, bands) = (preview.state.slot, preview.state.original);
-            // The reading showed bands that the preview did not write.
-            if live && !preview.state.live {
+            // The slot may have bands that the preview did not write.
+            if !preview.state.live && !restoring {
                 return Ok(());
             }
             result = self.operate(
@@ -1270,6 +1276,10 @@ mod save_tests {
             self.change(EqPhysicalIntent::EndPreview)
         }
 
+        fn restore(&mut self) -> Result<EqMemorySnapshot, OperationError> {
+            self.change(EqPhysicalIntent::RestorePreview)
+        }
+
         fn bands(&self, slot: usize) -> EqBands {
             self.device.borrow().memory.slots[slot - 1].active.bands
         }
@@ -1423,7 +1433,7 @@ mod save_tests {
         assert_eq!(bench.save(3), Err(OperationError::NotAuthorized));
         bench.run(MemoryRequest::Observe).unwrap();
         assert_eq!(bench.device.borrow().modifying_reports, sent);
-        assert_eq!(bench.end().unwrap().preview, None);
+        assert_eq!(bench.restore().unwrap().preview, None);
         assert_eq!(bench.device.borrow().memory, before);
         assert_eq!(bench.previews(), 0);
         bench.play(2).unwrap();
@@ -1482,7 +1492,38 @@ mod save_tests {
         assert_eq!(bench.device.borrow().modifying_reports, sent);
         assert_eq!(bench.bands(3), preset(4).1);
         // The explicit restore still works.
-        assert_eq!(bench.end().unwrap().preview, None);
+        assert_eq!(bench.restore().unwrap().preview, None);
+    }
+
+    #[test]
+    fn an_automatic_return_never_writes_over_an_interrupted_preview() {
+        // Another program changes the slot, and the next click finds it out.
+        let (mut bench, before) = preview_bench();
+        bench.play(1).unwrap();
+        bench.device.borrow_mut().memory.slots[2].active.bands = preset(4).1;
+        let sent = bench.device.borrow().modifying_reports;
+        assert_eq!(bench.play(2), Err(OperationError::Stale));
+        bench.run(MemoryRequest::Read).unwrap();
+        assert_eq!(bench.play(2), Err(OperationError::NotAuthorized));
+        for _ in 0..2 {
+            assert!(!bench.end().unwrap().preview.unwrap().live);
+        }
+        // Nor after a restart, with the preview only on disk.
+        bench.restart();
+        assert!(!bench.end().unwrap().preview.unwrap().live);
+        assert_eq!(bench.device.borrow().modifying_reports, sent);
+        assert_eq!(bench.bands(3), preset(4).1);
+        assert_eq!(bench.restore().unwrap().preview, None);
+        assert_eq!(bench.device.borrow().memory, before);
+    }
+
+    #[test]
+    fn a_restore_does_not_answer_an_interruption_found_only_by_it() {
+        let (mut bench, _) = preview_bench();
+        bench.play(1).unwrap();
+        bench.device.borrow_mut().memory.slots[2].active.bands = preset(4).1;
+        assert!(!bench.restore().unwrap().preview.unwrap().live);
+        assert_eq!(bench.bands(3), preset(4).1);
     }
 
     #[test]
@@ -1504,7 +1545,7 @@ mod save_tests {
                 .unwrap()
                 .live
         );
-        assert_eq!(bench.end().unwrap().preview, None);
+        assert_eq!(bench.restore().unwrap().preview, None);
         assert_eq!(bench.device.borrow().memory, before);
     }
 
@@ -1580,7 +1621,7 @@ mod save_tests {
                 assert_eq!(read.preview, None);
             } else {
                 assert!(!read.preview.unwrap().live);
-                assert_eq!(bench.end().unwrap().preview, None);
+                assert_eq!(bench.restore().unwrap().preview, None);
             }
             assert_eq!(bench.device.borrow().memory, before, "escrita {at}");
             assert_eq!((bench.previews(), bench.device.borrow().saves), (0, 0));

@@ -66,7 +66,7 @@ async function connect({ reply, demo = false, read = true } = {}) {
   sim.fail = (availability = "communication_failure") =>
     view({ availability, memory: null, revision: null });
   const change = async (expected, intent) => {
-    if (intent.kind !== "end_preview")
+    if (!["end_preview", "restore_preview"].includes(intent.kind))
       assert.equal(expected, revision, "escreve sobre a última leitura");
     sim.calls.push(intent);
     await wait(1);
@@ -85,7 +85,13 @@ async function connect({ reply, demo = false, read = true } = {}) {
         at(intent.slot).bands = intent.bands;
         break;
       case "end_preview":
+        // Só o pedido do usuário escreve sobre uma prévia interrompida.
+        if (sim.preview && !sim.preview.live) break;
         if (sim.preview) at(sim.preview.slot).bands = sim.preview.original;
+        sim.preview = null;
+        break;
+      case "restore_preview":
+        at(sim.preview.slot).bands = sim.preview.original;
         sim.preview = null;
         break;
       case "keep_preview":
@@ -462,3 +468,78 @@ test("o rótulo do preset distingue leitura pendente de indisponível", () => {
       expected,
     );
 });
+
+test("uma alteração de outro programa só é desfeita a pedido", async () => {
+  const bench = await connect({
+    reply: (intent, sim) => {
+      if (intent.preset !== "MEDIA" || !sim.outside) return null;
+      if (!sim.preview.live) return sim.fail("not_authorized");
+      // A escrita encontra o slot mudado, e a releitura encerra a prévia.
+      sim.preview.live = false;
+      return sim.fail("stale");
+    },
+  });
+  const { session, sim, sound, headset, kinds } = bench;
+  session.listen("pro");
+  await wait(250);
+  headset.slots[1].active.bands = bands(1);
+  sim.outside = true;
+  session.listen("media");
+  await wait(500);
+  assert.deepEqual(kinds(), ["preview", "preview"]);
+  assert.equal(sound(), 1, "a alteração de fora continua no slot");
+  assert.equal(session.snapshot().preview, null);
+  assert.equal(session.snapshot().snapshot.preview.live, false);
+  await session.restorePreview();
+  returned(bench);
+});
+
+test("o botão apertado logo antes do primeiro clique leva a prévia ao slot novo", async () => {
+  let once = true;
+  const { session, headset, sound } = await connect({
+    reply: (intent, sim) => {
+      if (!once) return null;
+      once = false;
+      sim.headset.activeSlot = 3;
+      return sim.fail("stale");
+    },
+  });
+  session.listen("pro");
+  await wait(400);
+  assert.deepEqual(session.snapshot().preview, { slot: 3, id: "pro" });
+  assert.equal(sound(3), 5);
+  assert.equal(sound(2), -3);
+  await session.endPreview();
+  assert.deepEqual(
+    headset.slots.map(({ active }) => active.bands[0].gainDb),
+    [1, -3, 2],
+  );
+});
+
+for (const accept of [false, true])
+  test(`um clique durante a gravação espera o aceite (${accept ? "gravar" : "cancelar"})`, async () => {
+    const pending = { native: [], slots: [1] };
+    const { session, kinds, sound } = await connect({
+      reply: async (intent, sim) => {
+        if (intent.kind !== "save") return null;
+        await wait(20);
+        return intent.accepted.slots.length
+          ? sim.view()
+          : sim.view({
+              saveBlock: "confirmation_required",
+              savePending: pending,
+            });
+      },
+    });
+    const saving = session.save(2);
+    session.listen("pro");
+    await saving;
+    await wait(250);
+    assert.deepEqual(session.snapshot().confirming, { slot: 2, pending });
+    assert.deepEqual(kinds(), ["save"], "nada toca atrás do diálogo");
+    if (accept) await session.save(2, pending);
+    else session.cancelSave();
+    await wait(250);
+    assert.equal(sound(), 5, "o clique toca depois da resposta");
+    assert.ok(!accept || kinds()[1] === "save");
+  });

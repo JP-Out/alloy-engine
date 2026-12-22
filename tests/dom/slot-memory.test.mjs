@@ -131,13 +131,13 @@ async function mount({
       preview.live = true;
       active.bands = intent.bands;
     }
-    if (["preview", "end_preview", "keep_preview"].includes(intent.kind)) {
+    if (/preview$/.test(intent.kind)) {
       const other = await onPreview?.(intent, view, preview);
       if (other) return other;
     }
-    if (intent.kind === "end_preview" && preview)
+    if (["end_preview", "restore_preview"].includes(intent.kind) && preview)
       headset.slots[preview.slot - 1].active.bands = preview.original;
-    if (["end_preview", "keep_preview"].includes(intent.kind)) preview = null;
+    if (/^(end|restore|keep)_preview$/.test(intent.kind)) preview = null;
     if (intent.kind === "apply_bands") target.active.bands = intent.bands;
     if (intent.kind === "save") {
       const other = await onSave?.(intent, view);
