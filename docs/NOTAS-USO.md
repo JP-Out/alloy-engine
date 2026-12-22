@@ -1465,7 +1465,7 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
 - **Regra:** Retorno de voz, Noise Gate e Volume dos alertas são gravados 5 segundos depois da última mudança. Com slot alterado, prévia de preset ou qualquer pendência que não foi feita no Alloy nesta conexão, nada é gravado sozinho. [Regras completas](../ASTRO_A50.md#gravação-dos-ajustes-do-headset).
 - **Escolhas da implementação, para o usuário avaliar:** Segurar um controle ou deixar a lista do Noise Gate aberta adia a gravação. Durante a gravação, "Gravando…" aparece nas duas telas, porque os ajustes ficam travados nas duas. Na janela de 360 px, o estado fica abaixo do título, porque os dois não cabem na mesma linha com o tamanho de texto atual.
 - **Evidência:** Dúvida durante o passo 7 do PR #77 em 22/12/2026, condição de habilitação em `memory.tsx` e bancada da REF-013.
-- **Status:** Em revisão (22/12/2026, PR #NNN). Validada só com headset simulado. O merge espera o [ensaio no A50](../TESTING.md#ensaio-da-gravação-automática-no-a50), que o usuário autorizou uma única vez e fará ele mesmo, e a aprovação dele. [Validação](../TESTING.md#ref-058--gravar-os-ajustes-do-headset-sozinho).
+- **Status:** Em revisão (22/12/2026, PR #88). Validada só com headset simulado. O merge espera o [ensaio no A50](../TESTING.md#ensaio-da-gravação-automática-no-a50), que o usuário autorizou uma única vez e fará ele mesmo, e a aprovação dele. [Validação](../TESTING.md#ref-058--gravar-os-ajustes-do-headset-sozinho).
 
 ### REF-060 — Ouvir o preset ao selecioná-lo na biblioteca do A50
 

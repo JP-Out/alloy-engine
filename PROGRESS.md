@@ -207,4 +207,4 @@ PR #87. [Decisões](docs/NOTAS-USO.md#ref-060--ouvir-o-preset-ao-selecioná-lo-n
 
 ## REF-058 · Gravar os ajustes do headset sozinho · 22/12/2026
 
-PR #NNN, em cima do PR #87. [Decisões](docs/NOTAS-USO.md#ref-058--gravar-os-ajustes-do-headset-sem-editar-o-equalizador). [Validação e ensaio](TESTING.md#ref-058--gravar-os-ajustes-do-headset-sozinho), só com headset simulado. O merge espera o ensaio de cinco gravações no A50 e a aprovação do usuário.
+PR #88, em cima do PR #87. [Decisões](docs/NOTAS-USO.md#ref-058--gravar-os-ajustes-do-headset-sem-editar-o-equalizador). [Validação e ensaio](TESTING.md#ref-058--gravar-os-ajustes-do-headset-sozinho), só com headset simulado. O merge espera o ensaio de cinco gravações no A50 e a aprovação do usuário.
