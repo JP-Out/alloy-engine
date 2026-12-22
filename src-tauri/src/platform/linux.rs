@@ -117,15 +117,16 @@ pub(super) fn style_titlebar(window: &WebviewWindow, theme: Theme) {
     }
 }
 
-/// O Hyprland só anuncia maximizar e tela cheia, por isso não há Minimizar. A
-/// ordem é fixa porque a preferência global do GTK pode omitir os botões.
+/// Só Fechar: o Hyprland não anuncia Minimizar, e Maximizar não tem efeito com a
+/// regra `suppress_event = maximize`, que vem no arquivo de exemplo dele. O
+/// layout é fixo porque a preferência global do GTK pode omitir o botão.
 fn titlebar(title: &str) -> gtk::HeaderBar {
     let bar = gtk::HeaderBar::new();
     // `set_titlebar` copia o título da barra para a janela.
     bar.set_title(Some(title));
     bar.set_has_subtitle(false);
     bar.set_show_close_button(true);
-    bar.set_decoration_layout(Some(":maximize,close"));
+    bar.set_decoration_layout(Some(":close"));
     bar.show();
     bar
 }

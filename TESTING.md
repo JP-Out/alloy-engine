@@ -1688,22 +1688,18 @@ O usuário aprovou o tamanho pelas capturas em 22/12/2026. Este roteiro ainda n�
 | Automático e Ocultar | Sem barra; “O compositor gerencia a janela.” |
 | Sempre exibir | A barra aparece na hora e continua após reiniciar |
 | Trocar o tema com a barra visível | A barra acompanha |
-| Arrastar pela barra; Fechar; Maximizar e restaurar | Funcionam |
+| Arrastar pela barra; Fechar | Funcionam |
 | Alternar Ocultar e Sempre exibir com a janela maximizada | A barra some e volta; o Hyprland trata toda janela Wayland como maximizada |
-| Janela de 360 × 460 px | Barra inteira, com os dois botões |
+| Janela de 360 × 460 px | Barra inteira, com o botão Fechar |
 | Compositor que desenha a própria barra (labwc) | Uma barra só |
 | Sessão não reconhecida, Sempre exibir e Ocultar | Sem barra própria; a tela informa o motivo |
 
 Com a barra visível, arrastar a borda da janela não a redimensionou no Sway. No Hyprland o redimensionamento é do compositor.
 
-### Conferência no Hyprland
+### Ensaio no Hyprland em 22/12/2026
 
-Este roteiro ainda não foi executado.
+Hyprland 0.57.2 do computador do usuário, com o commit `9f4254c`, dispositivos simulados e perfil novo.
 
-| Passo | Resultado esperado |
-| --- | --- |
-| Escolher Sempre exibir em Configurações, Aparência | A barra aparece na hora, sem duplicar outra |
-| Usar Maximizar duas vezes, em janela lado a lado e flutuante | A janela maximiza e volta. O ícone pode mostrar sempre “restaurar” |
-| Trocar entre tema claro e escuro | A barra acompanha |
-| Fechar pelo X e abrir de novo | A política de fechamento é respeitada e a barra continua |
-| Escolher Ocultar e depois Automático | A barra some nos dois |
+- **Aprovado.** A barra aparece na hora e após reiniciar, e acompanha os dois temas. Automático e Ocultar ficam sem barra. Fechar e arrastar funcionam.
+- **Reprovado.** Maximizar não teve efeito, em janela flutuante ou lado a lado, e o ícone ficou em “restaurar”. Com `WAYLAND_DEBUG`, cada clique enviou `unset_maximized`. A configuração tem `suppress_event = maximize` para todas as janelas, regra que também vem no arquivo de exemplo do Hyprland. O botão foi removido em seguida.
+- **Sem ensaio.** Ocultar após reiniciar, convivência com um plugin que desenha barras e a barra sem o botão Maximizar.
