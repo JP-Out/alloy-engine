@@ -87,6 +87,7 @@ const byModel = (id, customName = null) => ({
   lastAccess: null,
   battery: { mode: "global" },
   keyboard: { mode: "global" },
+  highlightKeys: false,
 });
 
 const astroSettings = (persistentIdentity, preferences) =>
@@ -107,6 +108,7 @@ const vataSettings = (persistentIdentity, preferences) =>
     originalName: vata.displayName,
     preferences,
     onKeyboard: async () => true,
+    onHighlightKeys: async () => true,
   });
 
 /** Lápis do nome: `null` sem ele; senão, se está habilitado (dados simples). */
@@ -207,6 +209,7 @@ test("VATA com identidade personalizada: layout e formato liberados", async () =
       keyboard: { mode: "custom", layout: "abnt2", format: "full_size" },
     },
     onKeyboard: async () => true,
+    onHighlightKeys: async () => true,
   });
   const selected = await render(element, (container) => selects(container));
   assert.deepEqual(selected, keyboard(false, false));

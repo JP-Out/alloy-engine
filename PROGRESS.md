@@ -189,6 +189,10 @@ PR #81. [Causa e decisão](docs/NOTAS-USO.md#ref-023--investigar-e-implementar-a
 
 PR #83. [Causa e correção](docs/NOTAS-USO.md#ref-045--investigar-a-imagem-do-teclado-ausente-em-uma-sessão-do-aplicativo). [Validação](TESTING.md#ref-045--foto-do-periférico-que-não-carrega) com a falha original reproduzida no contêiner, antes e depois. No computador do usuário, a falha não se repetiu nem houve regressão.
 
+## REF-043 · Teclas pressionadas na prévia · 22/12/2026
+
+PR #84. [Decisões](docs/NOTAS-USO.md#ref-043--feedback-de-tecla-pressionada-na-prévia-do-teclado-acende-e-esmaece-com-opção-para-ligar-ou-desligar). [Validação](TESTING.md#ref-043--teclas-pressionadas-na-prévia) no Alloy Dev com teclado simulado, no contêiner e no Hyprland do usuário. Sem ensaio com o VATA real.
+
 ## REF-056 · Ativar e editar o slot com um clique · 22/12/2026
 
 PR #86. [Decisões](docs/NOTAS-USO.md#ref-056--ativar-e-editar-o-slot-do-a50-com-um-único-clique). [Validação e roteiro](TESTING.md#ref-056--ativar-e-editar-o-slot-com-um-clique) só com headset simulado. Aguarda revisão, aprovação do usuário e ensaio no A50.

@@ -428,6 +428,7 @@ const english = {
   "Nome personalizado": "Custom name",
   "Política de bateria": "Battery policy",
   "Representação do teclado": "Keyboard representation",
+  "Destacar teclas pressionadas": "Highlight pressed keys",
   "Usar padrão global": "Use global default",
   Personalizar: "Customize",
   Desativar: "Disable",
