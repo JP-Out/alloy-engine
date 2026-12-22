@@ -42,11 +42,11 @@ function DeviceStatus({ device }: { device: DeviceSnapshot }) {
 
   return (
     <span className="device-status">
-      {isConnected && <span>{t(status)}</span>}
       <span className="inline-flex items-center gap-1">
         <ConnectionIcon size={16} aria-hidden />
-        {isConnected ? (wired ? "USB" : t("Sem fio")) : t(status)}
+        {t(status)}
       </span>
+      {isConnected && <span>{wired ? "USB" : t("Sem fio")}</span>}
       {device.access === "permission_denied" && (
         <span>{t("Sem permissão")}</span>
       )}
