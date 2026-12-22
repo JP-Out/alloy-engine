@@ -99,7 +99,9 @@ function GainField({
           }
         }}
       />
-      <span aria-hidden="true">dB</span>
+      <span aria-hidden="true" className="eq-wide-label">
+        dB
+      </span>
     </label>
   );
 }
@@ -117,6 +119,7 @@ export function BasicEditor({
   return (
     <div className="eq-faders">
       <div className="eq-fader-labels" aria-hidden="true">
+        <span className="eq-fader-hz">Hz</span>
         <span>dB</span>
         <div>
           {[7, 4, 0, -4, -7].map((value) => (
@@ -130,10 +133,13 @@ export function BasicEditor({
         const label = `${t("Banda")} ${band.index}`;
         return (
           <div className="eq-fader" key={band.index}>
-            <span className="eq-caption">{label}</span>
+            <span className="eq-caption">
+              <span className="eq-wide-label">{t("Banda")} </span>
+              {band.index}
+            </span>
             <span>
-              {band.frequencyHz.toLocaleString(document.documentElement.lang)}{" "}
-              Hz
+              {band.frequencyHz.toLocaleString(document.documentElement.lang)}
+              <span className="eq-wide-label"> Hz</span>
             </span>
             <GainField
               label={label}
@@ -284,10 +290,10 @@ function Curve({ bands, band, select, update, finish, cancel }: EditorProps) {
     .join(" ");
   const ticks = [limit, limit / 2, 0, -limit / 2, -limit];
   return (
-    <div>
+    <div className="eq-curve">
       <div className="eq-curve-title">
         <span className="eq-curve-caption">
-          {t("Resposta calculada · Canal Game")}
+          {t("Resposta calculada\u00a0· Canal\u00a0Game")}
           <Help
             label="Como ler o gráfico do equalizador"
             text="Cada ponto mostra a frequência e o ganho de uma banda. A linha mostra a resposta calculada dos cinco filtros em conjunto. Por isso, um ponto pode ficar fora da linha. O gráfico usa um modelo visual, sem medição do DSP."

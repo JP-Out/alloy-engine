@@ -1,0 +1,184 @@
+// REF-052: o Equalizador em janela estreita.
+// O happy-dom não calcula layout; aqui ficam a estrutura, os nomes acessíveis
+// e as regras de CSS que sustentam a validação visual feita no WebKitGTK.
+// Roda em processo próprio (veja o script `test`): registra globais de DOM.
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { after, before, test } from "node:test";
+import {
+  act,
+  clearMocks,
+  createAppServer,
+  createElement,
+  createRoot,
+  document,
+  mockIPC,
+  settle,
+  window,
+} from "./support.mjs";
+
+const preset = (id, origin) => ({
+  id,
+  origin,
+  name: id,
+  schemaVersion: 1,
+  revision: 1,
+  bands: [80, 1250, 9999, 14888, 15000].map((frequencyHz, i) => ({
+    index: i + 1,
+    kind: i === 0 ? "low_shelf" : i === 4 ? "high_shelf" : "peaking",
+    gainDb: 7,
+    frequencyHz,
+    bandwidthRaw: i > 0 && i < 4 ? 6963 : 0,
+  })),
+});
+
+let server;
+let EqualizerPage;
+let EqualizerLibrary;
+let css;
+
+before(async () => {
+  document.documentElement.lang = "pt-BR";
+  css = (
+    await readFile(
+      new URL(
+        "../../src/features/astro/equalizer/equalizer.css",
+        import.meta.url,
+      ),
+      "utf8",
+    )
+  ).replace(/\/\*[\s\S]*?\*\//g, "");
+  server = await createAppServer();
+  ({ EqualizerPage } = await server.ssrLoadModule(
+    "/src/features/astro/equalizer/page.tsx",
+  ));
+  ({ EqualizerLibrary } = await server.ssrLoadModule(
+    "/src/features/astro/equalizer/model.ts",
+  ));
+});
+
+after(async () => {
+  clearMocks();
+  await server?.close();
+  window.close();
+});
+
+/** Conteúdo do primeiro bloco `{…}` depois de `start`, com chaves aninhadas. */
+function block(source, start) {
+  const from = source.indexOf(start);
+  assert.notEqual(from, -1, `regra ausente: ${start}`);
+  const open = source.indexOf("{", from);
+  let depth = 0;
+  for (let i = open; i < source.length; i++) {
+    if (source[i] === "{") depth++;
+    else if (source[i] === "}" && --depth === 0)
+      return source.slice(open + 1, i);
+  }
+  throw new Error(`bloco sem fim: ${start}`);
+}
+
+/** CSS fora de qualquer `@container` e `@media`. */
+function base() {
+  let source = css;
+  for (let at; (at = source.search(/@(container|media)/)) !== -1;) {
+    const open = source.indexOf("{", at);
+    const body = block(source.slice(at), "@");
+    source = source.slice(0, at) + source.slice(open + body.length + 2);
+  }
+  return source;
+}
+
+async function mount(custom, check) {
+  const library = new EqualizerLibrary({
+    list: async () => [
+      preset("Fábrica", "factory"),
+      ...Array.from({ length: custom }, (_, i) =>
+        preset(`Meu preset ${i + 1}`, "custom"),
+      ),
+    ],
+  });
+  await library.load();
+  library.select("Fábrica");
+  mockIPC((command) => (command === "calculate_eq_response" ? [] : null));
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  await act(async () =>
+    root.render(
+      createElement(EqualizerPage, {
+        library,
+        heading: { current: null },
+        demo: false,
+        active: true,
+      }),
+    ),
+  );
+  await settle();
+  try {
+    await check(container);
+  } finally {
+    await act(async () => root.unmount());
+    container.remove();
+    clearMocks();
+  }
+}
+
+test("REF-052: só rótulos repetidos saem da vista, e o texto completo permanece", async () => {
+  await mount(0, (container) => {
+    const faders = [...container.querySelectorAll(".eq-fader")];
+    assert.equal(faders.length, 5);
+    const visible = (node) => {
+      const copy = node.cloneNode(true);
+      copy.querySelectorAll(".eq-wide-label").forEach((e) => e.remove());
+      return copy.textContent;
+    };
+    const texts = (read) =>
+      faders.map((fader) => [...fader.children].slice(0, 2).map(read));
+    assert.deepEqual(
+      texts((e) => e.textContent),
+      [
+        ["Banda 1", "80 Hz"],
+        ["Banda 2", "1.250 Hz"],
+        ["Banda 3", "9.999 Hz"],
+        ["Banda 4", "14.888 Hz"],
+        ["Banda 5", "15.000 Hz"],
+      ],
+    );
+    assert.deepEqual(texts(visible), [
+      ["1", "80"],
+      ["2", "1.250"],
+      ["3", "9.999"],
+      ["4", "14.888"],
+      ["5", "15.000"],
+    ]);
+    // As unidades retiradas das colunas ficam na escala lateral.
+    assert.deepEqual(
+      [...container.querySelectorAll(".eq-fader-labels > span")].map(
+        (e) => e.textContent,
+      ),
+      ["Hz", "dB"],
+    );
+    for (const [i, fader] of faders.entries())
+      assert.match(
+        fader.querySelector("input").getAttribute("aria-label"),
+        new RegExp(`Banda ${i + 1}`),
+      );
+  });
+});
+
+test("REF-052: a composição estreita vale só até 440 px de contêiner", () => {
+  const narrow = block(css, "@container (max-width: 440px)");
+  // Oculto só para a vista: `display: none` tiraria o texto do leitor de tela.
+  const hidden = block(narrow, ".eq-wide-label");
+  assert.match(hidden, /clip-path: inset\(50%\)/);
+  assert.doesNotMatch(hidden, /display: none/);
+  assert.match(
+    block(narrow, ".eq-faders"),
+    /grid-template-columns: 16px repeat\(5, minmax\(0, 1fr\)\)/,
+  );
+  assert.match(block(narrow, ".eq-fader-hz"), /display: block/);
+  assert.match(block(narrow, ".eq-modes"), /inline-size: 100%/);
+  const wide = base();
+  assert.doesNotMatch(wide, /\.eq-wide-label/);
+  assert.match(block(wide, ".eq-fader-hz"), /display: none/);
+});

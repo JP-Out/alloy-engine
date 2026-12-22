@@ -235,7 +235,9 @@ const english = {
     "Could not load the preset revision. Your draft was kept.",
   "Substituir as bandas da revisão": "Replace the bands in revision",
   "pelos valores do seu rascunho?": "with the values from your draft?",
-  "Resposta calculada · Canal Game": "Calculated response · Game channel",
+  // Espaços não separáveis: em duas linhas, o nome do canal fica inteiro.
+  "Resposta calculada\u00a0· Canal\u00a0Game":
+    "Calculated response\u00a0· Game\u00a0channel",
   "Menu de contexto": "Context menu",
   Recarregar: "Reload",
   Copiar: "Copy",

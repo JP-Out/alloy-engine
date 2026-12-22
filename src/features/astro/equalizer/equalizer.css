@@ -127,20 +127,27 @@
   line-height: 18px;
 }
 
+/* As linhas são compartilhadas (subgrid): rótulo, frequência, ganho e trilho.
+   A escala lateral acompanha o trilho em qualquer altura. */
 .eq-faders {
   display: grid;
   grid-template-columns: 48px repeat(5, minmax(0, 1fr));
-  gap: 6px;
+  grid-template-rows: auto auto auto minmax(156px, 1fr);
+  gap: 8px 6px;
   min-block-size: 264px;
   padding-block: 0 12px;
 }
 
-.eq-fader {
+.eq-fader,
+.eq-fader-labels {
   display: grid;
-  grid-template-rows: auto auto auto 1fr;
-  justify-items: center;
+  grid-row: 1 / -1;
+  grid-template-rows: subgrid;
   min-inline-size: 0;
-  gap: 8px;
+}
+
+.eq-fader {
+  justify-items: center;
 }
 
 .eq-fader > span {
@@ -200,18 +207,28 @@
 .eq-fader-track,
 .eq-fader-labels > div {
   position: relative;
+  grid-row: 4;
+  align-self: start;
   block-size: 144px;
+  margin-block-start: 12px;
 }
 
 .eq-fader-track {
   inline-size: min(66px, 100%);
-  margin-block-start: 12px;
+}
+
+/* O "dB" fica logo acima da escala, a 12 px dela. */
+.eq-fader-labels > span {
+  grid-row: 3;
+  align-self: end;
+  margin-block-end: -8px;
+}
+
+.eq-fader-labels > .eq-fader-hz {
+  display: none;
 }
 
 .eq-fader-labels {
-  align-self: end;
-  display: grid;
-  gap: 12px;
   font-size: 12px;
   color: var(--alloy-muted);
 }
@@ -860,6 +877,85 @@
 
   .eq-grid-vertical:nth-of-type(even) > span {
     display: none;
+  }
+}
+
+/* REF-052: janela estreita (até 544 px). As cinco bandas continuam lado a lado,
+   com o número da banda e as unidades na escala; os textos retirados seguem
+   disponíveis ao leitor de tela. */
+@container (max-width: 440px) {
+  .eq-editor .eq-toolbar-actions {
+    display: contents;
+  }
+
+  .eq-editor .eq-toolbar h2 {
+    flex: 1 1 0;
+  }
+
+  .eq-modes {
+    inline-size: 100%;
+  }
+
+  .eq-modes button {
+    flex: 1;
+    inline-size: auto;
+  }
+
+  .eq-faders {
+    grid-template-columns: 16px repeat(5, minmax(0, 1fr));
+    column-gap: 4px;
+  }
+
+  .eq-wide-label {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .eq-fader > span {
+    position: relative;
+    font-size: 12px;
+    line-height: 16px;
+  }
+
+  .eq-fader > .eq-caption {
+    font-size: 13px;
+    line-height: 18px;
+  }
+
+  /* Cabe "15000 Hz" sem cortar o número. */
+  .eq-fields {
+    column-gap: 12px;
+    padding-inline: 12px;
+  }
+
+  .eq-field-box {
+    padding-inline: 7px;
+    gap: 3px;
+    font-size: 16px;
+  }
+
+  .eq-fader-value {
+    position: relative;
+    inline-size: 100%;
+    padding-inline: 3px;
+    font-size: 17px;
+  }
+
+  .eq-fader-labels > span {
+    align-self: center;
+    margin-block-end: 0;
+  }
+
+  .eq-fader-labels > .eq-fader-hz {
+    display: block;
+    grid-row: 2;
+  }
+
+  .eq-fader-labels > div span {
+    inset-inline-start: 0;
   }
 }
 

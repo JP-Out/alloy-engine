@@ -132,7 +132,7 @@ async function equalizer(defaultPlayback, device = astro) {
 
 test("a legenda do gráfico diz que o equalizador atua no canal Game", async () => {
   const read = await equalizer(null);
-  assert.equal(read.caption, "Resposta calculada · Canal Game");
+  assert.equal(read.caption, "Resposta calculada\u00a0· Canal\u00a0Game");
 });
 
 test("com a saída padrão no canal Chat do headset, o aviso fica sob o cabeçalho", async () => {
