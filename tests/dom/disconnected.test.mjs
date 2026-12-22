@@ -137,6 +137,7 @@ test("foto esmaecida só no desconectado, na grade e na lista, até reconectar",
       assert.deepEqual(faded(), [astro.id], view);
       // O cartão continua acionável e descreve só a conexão, sem a bateria.
       assert.deepEqual(described(astro.id), ["ASTRO A50", "Desconectado"]);
+      assert.equal(described(lost.id)[1], "Desconhecida", view);
       assert.equal(card(astro.id).tagName, "BUTTON");
     }
 
