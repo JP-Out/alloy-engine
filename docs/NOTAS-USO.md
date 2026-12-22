@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Evitar textos explicativos sobre o funcionamento interno da interface (tooltips e notas do tipo "como isso funciona"): manter apenas mensagens curtas que informem um fato ou um estado úteis ao usuário. Manter tudo padronizado: usar somente as cores, os tamanhos e os espaçamentos já definidos no Design System (quadro Foundations do Figma: https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65), sem inventar valores novos; se faltar um valor, defini-lo primeiro no Figma a partir dos tokens existentes. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 21 referências pendentes — 1 de interface, 10 de lógica e 10 de prototipação.
+**Resumo:** 22 referências pendentes — 1 de interface, 10 de lógica e 11 de prototipação.
 
 ## Ordem de execução
 
@@ -1369,3 +1369,15 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
 - **Dependências e referências:** REF-024 (cartão desconectado), REF-035/036 (cabeçalho global), REF-044 (textos fixos), REF-026, REF-013/017 e REF-015 (estados só no Figma), REF-048/050 (mouse), `src/lib/i18n.ts`, `src/features/astro/header-status.tsx`, `src/features/home/device-card.tsx`, `src/features/astro/page.tsx`, `src/features/astro/controls.tsx`, `src/features/vata/page.tsx` e `src/features/vata/model.ts`.
 - **Justificativa:** Antes da REF-055, o Figma cobria poucos estados e o mesmo estado aparecia com textos diferentes entre telas.
 - **Evidência:** Levantamento de 21/12/2026 no código e no Figma (páginas 02, 03, 05 e 06, incluindo as consultas específicas do teclado e do mouse); pedido do usuário por voz em 21/12/2026.
+
+### REF-056 — Distinguir o slot em uso do preset ou slot aberto no editor
+
+- **Área:** A50 → Equalizador → Presets e Memória do headset.
+- **Observação:** Ao ativar os três slots pelo menu, o usuário ouviu a troca, mas o editor continuou mostrando o preset ASTRO (+6, −5, 0, +7, +7 dB). Esperava editar o que estava ouvindo. Só após orientação descobriu que precisava clicar no cartão do slot para carregar suas bandas. A primeira tentativa de ajustar o ganho ficou inconclusiva.
+- **Objetivo:** Tornar claro qual slot determina o som, o que está aberto no editor e onde uma alteração de ganho terá efeito. Avaliar no Figma antes de implementar.
+- **Critérios de aceite:**
+  - Sem orientação, com um preset aberto, o usuário ativa outro slot e identifica tanto o slot em uso quanto o conteúdo do editor.
+  - Antes de alterar o ganho, consegue abrir o slot em uso e conferir que está editando esse slot. Também identifica quando o slot selecionado é diferente do que está ouvindo.
+  - A troca pelo menu ou pelo botão do headset preserva a seleção e as edições pendentes. Selecionar um cartão continua sem ativar ou gravar o slot.
+- **Evidência:** Bancada do PR #77, passo 2, em 22/12/2026. Ver REF-013 e REF-017.
+- **Status:** Pendente de prototipação e aprovação, sem onda definida.
