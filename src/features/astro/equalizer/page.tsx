@@ -1,4 +1,4 @@
-import { Download, Info, Plus, RotateCcw, Undo2, X } from "lucide-react";
+import { FileInput, Info, Plus, RotateCcw, Undo2, X } from "lucide-react";
 import {
   useEffect,
   useEffectEvent,
@@ -505,7 +505,7 @@ export function EqualizerPage({
               aria-label={t("Importar .astroeq")}
               onClick={() => open({ kind: "import", preview: null })}
             >
-              <Download size={18} />
+              <FileInput size={20} strokeWidth={1.5} aria-hidden />
             </Button>
           </div>
           {failure && !dialog && (
@@ -532,7 +532,7 @@ export function EqualizerPage({
                   if (current) open({ kind: "new", bands: current.completed });
                 }}
               >
-                <Plus size={18} />
+                <Plus size={20} strokeWidth={1.5} aria-hidden />
               </Button>
             </div>
             <div ref={customList} className="eq-preset-list eq-custom-list">
@@ -624,7 +624,7 @@ export function EqualizerPage({
             )}
             {dialog.kind === "import" && (
               <p className="eq-import-format">
-                <Download size={18} aria-hidden />
+                <FileInput size={18} aria-hidden />
                 {dialog.preview?.draft.name ?? t("Preset do ASTRO (.astroeq)")}
               </p>
             )}
