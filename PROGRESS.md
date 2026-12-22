@@ -193,6 +193,10 @@ PR #83. [Causa e correção](docs/NOTAS-USO.md#ref-045--investigar-a-imagem-do-t
 
 PR #84. [Decisões](docs/NOTAS-USO.md#ref-043--feedback-de-tecla-pressionada-na-prévia-do-teclado-acende-e-esmaece-com-opção-para-ligar-ou-desligar). [Validação](TESTING.md#ref-043--teclas-pressionadas-na-prévia) no Alloy Dev com teclado simulado, no contêiner e no Hyprland do usuário. Sem ensaio com o VATA real.
 
+## REF-057 · Lista única em Gravar no headset · 22/12/2026
+
+PR #85. [Decisões](docs/NOTAS-USO.md#ref-057--listar-os-slots-e-os-ajustes-pendentes-juntos-em-gravar-no-headset). [Validação](TESTING.md#ref-057--lista-única-em-gravar-no-headset) no WebKitGTK e no Hyprland do usuário, com headset simulado. Sem ensaio no A50 real.
+
 ## REF-056 · Ativar e editar o slot com um clique · 22/12/2026
 
-PR #86. [Decisões](docs/NOTAS-USO.md#ref-056--ativar-e-editar-o-slot-do-a50-com-um-único-clique). [Validação e roteiro](TESTING.md#ref-056--ativar-e-editar-o-slot-com-um-clique) só com headset simulado. Aguarda revisão, aprovação do usuário e ensaio no A50.
+PR #86. [Decisões](docs/NOTAS-USO.md#ref-056--ativar-e-editar-o-slot-do-a50-com-um-único-clique). [Validação e roteiro](TESTING.md#ref-056--ativar-e-editar-o-slot-com-um-clique) só com headset simulado. Em revisão; aguarda aprovação do usuário e ensaio no A50.

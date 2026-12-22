@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Evitar textos explicativos sobre o funcionamento interno da interface (tooltips e notas do tipo "como isso funciona"): manter apenas mensagens curtas que informem um fato ou um estado úteis ao usuário. Manter tudo padronizado: usar somente as cores, os tamanhos e os espaçamentos já definidos no Design System (quadro Foundations do Figma: https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65), sem inventar valores novos; se faltar um valor, defini-lo primeiro no Figma a partir dos tokens existentes. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 15 referências pendentes — nenhuma de interface, 6 de lógica e 9 de prototipação.
+**Resumo:** 14 referências pendentes — nenhuma de interface, 6 de lógica e 8 de prototipação.
 
 ## Ordem de execução
 
@@ -1441,7 +1441,7 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
 - **Decisão (22/12/2026):** O usuário manteve “Ativar slot” no menu, desabilitado no slot já em uso; a ação faz o mesmo que clicar no cartão. [Protótipo no Figma](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/?node-id=867-52234). O destino de “Aplicar ao slot” e a troca pelo botão do headset seguem os itens 2 e 3 da prancha, que o usuário ainda não comentou.
 - **Edição durante a troca pelo botão:** Antes, uma edição ainda não enviada era reenviada ao slot anterior. Agora ela não é enviada, porque aquele slot saiu de uso, e a tela avisa. O que o headset já havia confirmado continua no slot anterior.
 - **Evidência:** Bancada do PR #77, passo 2, em 22/12/2026. Ver REF-013 e REF-017.
-- **Status:** Implementada em 22/12/2026 no PR #86 com headset simulado, aguardando revisão, aprovação do usuário e ensaio no A50. [Validação](../TESTING.md#ref-056--ativar-e-editar-o-slot-com-um-clique).
+- **Status:** Em revisão no PR #86, implementada em 22/12/2026 com headset simulado. Aguarda aprovação do usuário e ensaio no A50. [Validação](../TESTING.md#ref-056--ativar-e-editar-o-slot-com-um-clique).
 
 ### REF-057 — Listar os slots e os ajustes pendentes juntos em “Gravar no headset”
 
@@ -1454,7 +1454,8 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
   - No cenário da bancada, “Retorno de voz” mostra 1% atual e 0% gravado. “Slot 01” informa que as alterações podem ser gravadas junto com o slot 03.
   - Validar a leitura da lista e o acesso a “Cancelar” e “Gravar tudo” com vários itens, nos dois temas e idiomas.
 - **Evidência:** Captura e sugestão do usuário durante o passo 7 do PR #77, em 22/12/2026. Ver REF-013 e REF-017.
-- **Status:** Pendente de prototipação e aprovação, sem onda definida.
+- **Decisão visual:** [Protótipo](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/?node-id=867-53342) aprovado pelo usuário em 22/12/2026. Ajustes primeiro ("Será gravado"), depois os slots ("Pode ser gravado junto com o slot NN"). O "pode" vem do ensaio único da bancada. Com quatro itens ou mais, só a lista rola, e **Cancelar** e **Gravar tudo** ficam à vista. Os espaçamentos do diálogo não mudaram.
+- **Status:** Concluída (22/12/2026, PR #85). Merge aprovado pelo usuário. Validada no WebKitGTK e no Hyprland do usuário, com headset simulado, sem ensaio no aparelho. Pendência à parte: a simulação grava só o slot pedido, e o headset gravou também o slot 01 na bancada. Ver a [validação](../TESTING.md#ref-057--lista-única-em-gravar-no-headset).
 
 ### REF-058 — Avaliar a gravação de ajustes nativos sem editar o equalizador
 

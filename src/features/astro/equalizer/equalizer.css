@@ -839,9 +839,14 @@
   gap: 6px;
 }
 
+/* Três itens e o começo do quarto, que mostra que a lista continua. */
 .eq-save-pending {
   display: grid;
+  flex: 0 1 auto;
   gap: 12px;
+  min-block-size: 40px;
+  max-block-size: 176px;
+  overflow: hidden auto;
 }
 
 .eq-save-pending li {
@@ -1034,12 +1039,19 @@
 }
 
 .settings-dialog.eq-save-dialog {
+  display: flex;
+  flex-direction: column;
   inline-size: 480px;
   border-color: var(--alloy-outline-high);
 }
 
-/* Em bloco, e não em grade: no WebKitGTK, as linhas de uma grade no próprio
-   `dialog` esticam até o limite de altura. */
+/* Em coluna flexível, e não em grade: no WebKitGTK, as linhas de uma grade no
+   próprio `dialog` esticam até o limite de altura. Na janela baixa, só a lista
+   encolhe, e as ações continuam à vista. */
+.settings-dialog.eq-save-dialog > :not(.eq-save-pending) {
+  flex: none;
+}
+
 .settings-dialog.eq-save-dialog > :not(.eq-dismiss, h2) {
   margin-block: 16px 0;
 }
@@ -1048,7 +1060,7 @@
   margin-block-end: 0;
 }
 
-.eq-save-dialog p:not(.eq-caption) {
+.eq-save-dialog p {
   color: var(--alloy-muted);
   font-size: 14px;
   line-height: 20px;
