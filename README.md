@@ -62,7 +62,7 @@ A execução padrão no Linux usa o inventário do sistema. **Buscar dispositivo
 
 O ASTRO publica ganho e mute confirmados pelo PipeWire em modo real. A leitura HID pode ser habilitada com `ALLOY_ASTRO_HID_READ=read-only` em uma execução autorizada com a ACL específica da interface 06. Os gates de escrita e captura têm validação independente. [Capacidades do ASTRO](ASTRO_A50.md#etapa-051--matriz-de-evidências) · [Procedimentos e resultados](TESTING.md#etapa-051--integração-física-do-astro)
 
-Com `ALLOY_ASTRO_EQ_WRITE=enabled`, o opt-in `ALLOY_ASTRO_EQ_SAVE=enabled` libera **Gravar no headset** na memória do equalizador. A gravação persistente só é enviada para a base `40372.43` e o fone `39964.43`, depois da confirmação dos riscos, das verificações de pendências e do registro privado da intenção. [Gravação integrada](TESTING.md#integração-da-gravação-persistente-no-alloy)
+Com `ALLOY_ASTRO_EQ_WRITE=enabled`, o opt-in `ALLOY_ASTRO_EQ_SAVE=enabled` libera **Gravar no headset** na memória do equalizador e, com `ALLOY_ASTRO_HID_NATIVE=enabled`, a gravação automática do Retorno de voz, do Noise Gate e do Volume dos alertas. A gravação persistente só é enviada para a base `40372.43` e o fone `39964.43`, depois da confirmação dos riscos, das verificações de pendências e do registro privado da intenção. [Gravação integrada](TESTING.md#integração-da-gravação-persistente-no-alloy)
 
 O opt-in adicional `ALLOY_ASTRO_HID_NATIVE=enabled` libera Sidetone, Noise Gate e volume dos alertas na mesma execução com acesso HID autorizado. Cada gesto concluído altera somente o valor ativo e depende de confirmação por releitura. A execução padrão inicia sem esse opt-in. A regra udev permanece uma configuração opcional do ambiente, sob autorização própria.
 

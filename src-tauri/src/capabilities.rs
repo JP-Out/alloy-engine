@@ -10,7 +10,9 @@
 //! Every operation still checks, at the moment it runs, the identity and
 //! firmware of the device, the ACL, the USB/HID generations, the shared
 //! physical safety (root, device lock, quarantines and `pending` records) and,
-//! for `SAVE_VALUES`, the per-operation confirmation and risk acceptance.
+//! for `SAVE_VALUES`, the exact list of what else is pending: accepted by the
+//! user in the Equalizer or, for the headset settings alone, everything pending
+//! was changed in the Alloy on this connection (REF-058).
 
 use std::sync::OnceLock;
 

@@ -204,3 +204,7 @@ PR #86. [Decisões](docs/NOTAS-USO.md#ref-056--ativar-e-editar-o-slot-do-a50-com
 ## REF-060 · Ouvir o preset com um clique · 22/12/2026
 
 PR #87. [Decisões](docs/NOTAS-USO.md#ref-060--ouvir-o-preset-ao-selecioná-lo-na-biblioteca-do-a50). [Validação e ensaio](TESTING.md#ref-060--ouvir-o-preset-com-um-clique), só com headset simulado. O merge espera o ensaio no A50 e a aprovação do usuário.
+
+## REF-058 · Gravar os ajustes do headset sozinho · 22/12/2026
+
+PR #NNN, em cima do PR #87. [Decisões](docs/NOTAS-USO.md#ref-058--gravar-os-ajustes-do-headset-sem-editar-o-equalizador). [Validação e ensaio](TESTING.md#ref-058--gravar-os-ajustes-do-headset-sozinho), só com headset simulado. O merge espera o ensaio de cinco gravações no A50 e a aprovação do usuário.

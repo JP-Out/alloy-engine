@@ -1457,14 +1457,15 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
 - **Decisão visual:** [Protótipo](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/?node-id=867-53342) aprovado pelo usuário em 22/12/2026. Ajustes primeiro ("Será gravado"), depois os slots ("Pode ser gravado junto com o slot NN"). O "pode" vem do ensaio único da bancada. Com quatro itens ou mais, só a lista rola, e **Cancelar** e **Gravar tudo** ficam à vista. Os espaçamentos do diálogo não mudaram.
 - **Status:** Concluída (22/12/2026, PR #85). Merge aprovado pelo usuário. Validada no WebKitGTK e no Hyprland do usuário, com headset simulado, sem ensaio no aparelho. Pendência à parte: a simulação grava só o slot pedido, e o headset gravou também o slot 01 na bancada. Ver a [validação](../TESTING.md#ref-057--lista-única-em-gravar-no-headset).
 
-### REF-058 — Avaliar a gravação de ajustes nativos sem editar o equalizador
+### REF-058 — Gravar os ajustes do headset sem editar o Equalizador
 
 - **Área:** A50 → Controles e memória do headset.
 - **Observação:** O Retorno de voz muda na hora, mas o PR #77 só habilita a gravação quando há alteração no slot selecionado. O comando de gravação do headset é global. Sensibilidade e silêncio do microfone no PipeWire ficam fora dessa operação.
-- **Preferência do usuário:** Manter um único botão de gravação na área de presets e memória do Equalizador. Os ajustes em Controles continuam valendo na hora, sem botão de gravação nessa tela.
-- **Critérios de aceite propostos:** Avaliar em protótipo como usar o botão existente quando só houver ajustes nativos pendentes, sem exigir edição de bandas. Deixar claro o que será gravado, permitir cancelar e listar as pendências conforme REF-057. Antes de liberar, validar em bancada autorizada a persistência com apenas o Retorno de voz pendente e conferir que os três slots permaneceram intactos.
+- **Decisão (22/12/2026):** O usuário escolheu a gravação automática, alguns segundos depois da última mudança e só sem slot pendente. Com slot pendente, a gravação é pelo botão do Equalizador. Ele aprovou o [protótipo](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/?node-id=867-53687), que substitui a preferência anterior de não haver botão em Controles: há botão só depois de uma falha ou para uma pendência encontrada ao abrir ou reconectar.
+- **Regra:** Retorno de voz, Noise Gate e Volume dos alertas são gravados 5 segundos depois da última mudança. Com slot alterado, prévia de preset ou qualquer pendência que não foi feita no Alloy nesta conexão, nada é gravado sozinho. [Regras completas](../ASTRO_A50.md#gravação-dos-ajustes-do-headset).
+- **Escolhas da implementação, para o usuário avaliar:** Segurar um controle ou deixar a lista do Noise Gate aberta adia a gravação. Durante a gravação, "Gravando…" aparece nas duas telas, porque os ajustes ficam travados nas duas. Na janela de 360 px, o estado fica abaixo do título, porque os dois não cabem na mesma linha com o tamanho de texto atual.
 - **Evidência:** Dúvida durante o passo 7 do PR #77 em 22/12/2026, condição de habilitação em `memory.tsx` e bancada da REF-013.
-- **Status:** Pendente de avaliação e aprovação, sem onda definida.
+- **Status:** Em revisão (22/12/2026, PR #NNN). Validada só com headset simulado. O merge espera o [ensaio no A50](../TESTING.md#ensaio-da-gravação-automática-no-a50), que o usuário autorizou uma única vez e fará ele mesmo, e a aprovação dele. [Validação](../TESTING.md#ref-058--gravar-os-ajustes-do-headset-sozinho).
 
 ### REF-060 — Ouvir o preset ao selecioná-lo na biblioteca do A50
 
