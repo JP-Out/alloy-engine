@@ -1661,8 +1661,8 @@ Nove passos executados no Alloy Dev do PR #77. O usuário conferiu a interface e
 | 360, 420, 544 e 560 px, Básico e Avançado, dois temas e idiomas | Nenhum texto ou controle sobreposto ou fora do cartão; sem rolagem horizontal |
 | 360 px, Avançado, frequência "15000" | Número e unidade inteiros no campo |
 | 545, 560 e 800 px, antes e depois | Básico com as mesmas alturas e posições dos cartões; Avançado 16 px mais alto, pelo intervalo recuperado entre o gráfico e os campos |
-| 1920 × 1080, zero, um, três, cinco e oito presets pessoais, Básico e Avançado, tema escuro em português e claro em inglês | Painéis de 736 px alinhados; memória sempre no mesmo lugar e visível; sem rolagem da página |
-| 1920 × 1080, estado anterior | Editor com 374 px; Presets com 448 e 616 px; memória 168 px mais baixa com a lista cheia, como nas capturas do usuário |
+| 1920 × 1080, zero, um, três, cinco e oito presets pessoais, Básico e Avançado, tema escuro em português e claro em inglês | Painéis de 524 px alinhados; editor com 742 px de largura; três presets pessoais inteiros; memória sempre no mesmo lugar e visível; sem rolagem da página |
+| 1920 × 1080, estado anterior | Editor com 982 × 374 px; Presets com 448 e 616 px; memória 168 px mais baixa com a lista cheia, como nas capturas do usuário |
 | 1024 × 768, 1280 × 720 e 1366 × 768, cinco presets | Painéis de 524 px alinhados; a página rola |
 | Oito presets, foco no último item e menu aberto pelo teclado | Contorno e menu inteiros |
 
@@ -1673,4 +1673,4 @@ Nove passos executados no Alloy Dev do PR #77. O usuário conferiu a interface e
 | Estreitar a janela até o mínimo, em Básico e Avançado | Cinco bandas legíveis; Desfazer, Restaurar e seletor ao alcance |
 | Editar um ganho pelo campo e pelo trilho na janela estreita | O valor muda e continua legível |
 | Maximizar a janela e criar ou excluir presets | Os painéis e a memória não se movem |
-| Avaliar o tamanho dos trilhos com a janela maximizada | A altura agrada; o limite dos painéis é 800 px |
+| Avaliar o tamanho do equalizador com a janela maximizada | Altura e largura agradam |
