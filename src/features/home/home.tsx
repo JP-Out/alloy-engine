@@ -157,7 +157,7 @@ export function Home({
             <Button
               variant="ghost"
               size="icon"
-              title={t("Buscar dispositivos")}
+              data-tooltip={t("Buscar dispositivos")}
               aria-label={t("Buscar dispositivos")}
               aria-disabled={loading || undefined}
               onClick={() => {
@@ -172,7 +172,7 @@ export function Home({
               key={choice}
               variant="ghost"
               size="icon"
-              title={t(label)}
+              data-tooltip={t(label)}
               aria-label={t(label)}
               aria-pressed={choice === view}
               aria-disabled={viewBusy || undefined}
