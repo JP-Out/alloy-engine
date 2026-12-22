@@ -172,3 +172,7 @@ PR #77. [Decisões](docs/NOTAS-USO.md#ref-013--reorganizar-as-ações-dos-slots-
 ## REF-052 e REF-061 · Layout do Equalizador · 22/12/2026
 
 PR #78. [Decisões](docs/NOTAS-USO.md#ref-052--equalizador-sem-sobreposição-na-janela-estreita-360-px). [Validação](TESTING.md#ref-052-e-ref-061--equalizador-estreito-e-altura-dos-painéis) no WebKitGTK com headset simulado. Tamanho aprovado pelo usuário pelas capturas, sem ensaio na janela real.
+
+## REF-025 · Layouts e formatos de teclado · 22/12/2026
+
+Investigação concluída e [protótipo no Figma](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=858-72005) com 15 pares, aguardando aprovação. [Resultado e decisões](docs/NOTAS-USO.md#ref-025--ampliar-as-opções-de-layout-e-formato-padrão-de-teclado). Sem código de produto.
