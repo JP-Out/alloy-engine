@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Evitar textos explicativos sobre o funcionamento interno da interface (tooltips e notas do tipo "como isso funciona"): manter apenas mensagens curtas que informem um fato ou um estado úteis ao usuário. Manter tudo padronizado: usar somente as cores, os tamanhos e os espaçamentos já definidos no Design System (quadro Foundations do Figma: https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65), sem inventar valores novos; se faltar um valor, defini-lo primeiro no Figma a partir dos tokens existentes. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 23 referências pendentes — 1 de interface, 10 de lógica e 12 de prototipação.
+**Resumo:** 24 referências pendentes — 1 de interface, 10 de lógica e 13 de prototipação.
 
 ## Ordem de execução
 
@@ -1394,3 +1394,12 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
   - Validar a leitura da lista e o acesso a “Cancelar” e “Gravar tudo” com vários itens, nos dois temas e idiomas.
 - **Evidência:** Captura e sugestão do usuário durante o passo 7 do PR #77, em 22/12/2026. Ver REF-013 e REF-017.
 - **Status:** Pendente de prototipação e aprovação, sem onda definida.
+
+### REF-058 — Avaliar a gravação de ajustes nativos sem editar o equalizador
+
+- **Área:** A50 → Controles e memória do headset.
+- **Observação:** O Retorno de voz muda na hora, mas o PR #77 só habilita a gravação quando há alteração no slot selecionado. O comando de gravação do headset é global. Sensibilidade e silêncio do microfone no PipeWire ficam fora dessa operação.
+- **Preferência do usuário:** Manter um único botão de gravação na área de presets e memória do Equalizador. Os ajustes em Controles continuam valendo na hora, sem botão de gravação nessa tela.
+- **Critérios de aceite propostos:** Avaliar em protótipo como usar o botão existente quando só houver ajustes nativos pendentes, sem exigir edição de bandas. Deixar claro o que será gravado, permitir cancelar e listar as pendências conforme REF-057. Antes de liberar, validar em bancada autorizada a persistência com apenas o Retorno de voz pendente e conferir que os três slots permaneceram intactos.
+- **Evidência:** Dúvida durante o passo 7 do PR #77 em 22/12/2026, condição de habilitação em `memory.tsx` e bancada da REF-013.
+- **Status:** Pendente de avaliação e aprovação, sem onda definida.
