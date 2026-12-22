@@ -1414,6 +1414,8 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
 - **Conflito e investigação:** O ASTRO_A50.md separa biblioteca e memória. A bancada confirmou o efeito audível no canal Jogo ao editar o slot em uso. Investigar se é possível ouvir um preset sem alterar esse slot. Se for necessária uma edição temporária, avaliar a reversão e a proteção das edições pendentes antes de aprovar o fluxo. Ver REF-047, REF-056 e REF-058.
 - **Critérios de aceite propostos:**
   - Ao alternar entre presets com equalizações distintas, o usuário ouve a mudança no canal Jogo sem escolher um slot nem acionar “Aplicar ao slot”.
+  - Ao passar de ASTRO para PRO, o som e as bandas do editor acompanham o novo preset. Ajustar uma banda durante a pré-escuta muda o som imediatamente.
+  - Identificar qual preset está sendo ouvido e distinguir a pré-escuta da aplicação ao slot e da gravação permanente. Avaliar o rótulo “Em prévia” no protótipo.
   - Encerrar a pré-escuta sem aplicar preserva a equalização anterior, inclusive edições ainda não gravadas. A comparação não dispara gravação permanente.
   - Se a pré-escuta estiver indisponível, o editor deixa isso claro. Validar também troca pelo botão do headset, suspensão e interrupção da comunicação.
 - **Status:** Pendente de investigação, prototipação e aprovação, sem onda definida.
