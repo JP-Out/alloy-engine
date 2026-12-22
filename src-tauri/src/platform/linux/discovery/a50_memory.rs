@@ -1912,7 +1912,7 @@ mod save_tests {
         assert_eq!(bench.session.preview_slot(), Some(slot as u8 + 1));
         assert_eq!(bench.device.borrow().saves, 0);
         // The slot has its bands back, so it is a pending slot like any other.
-        bench.end().unwrap();
+        bench.restore().unwrap();
         assert_eq!(bench.save_settings(35).0, SettingsAttempt::Refused);
         assert_eq!(bench.session.pending_slots().unwrap().len(), 1);
         assert_eq!(bench.device.borrow().saves, 0);
