@@ -88,9 +88,21 @@ Alinhar a lista à caixa de valor que originou a abertura. Preferir abrir abaixo
 | Padrão | Trilho de 6 px, preenchimento de realce desde o mínimo e alça circular. O realce usa o azul primário no escuro e o azul de foco com contraste no claro. Limites indicados quando ajudam a interpretar a faixa |
 | Áudio | Trilho de 8 px, alça tipo fader com cantos suaves e marca de pega, marcas discretas em quartos para percentuais contínuos. Volume de Game, volume de Chat, avisos do dispositivo e sensibilidade do microfone usam a mesma família |
 | Balanço | Trilho bipolar com marca fixa no ponto neutro. Preencher apenas entre o centro e a posição selecionada. No centro, a alça e a marca permanecem visíveis e a faixa lateral tem largura zero. As extremidades têm nomes semânticos |
-| Stepped | Variante do padrão com posições legais explícitas e encaixe no valor escolhido. Em um domínio uniforme, usar os incrementos declarados. Em domínio irregular, posicionar em ordem discreta e rotular os valores reais. Para poucas escolhas curtas recorrer a segmentos ou seletor, conforme a largura |
+| Stepped | Variante do padrão com posições legais explícitas e encaixe no valor escolhido. Níveis sem unidade física, como brilho e velocidade, usam a [escala percentual](#níveis-em-escala-percentual). Grandezas com unidade (DPI, Hz, dB) mantêm a unidade: em um domínio uniforme, usar os incrementos declarados; em domínio irregular, posicionar em ordem discreta e rotular os valores reais. Para poucas escolhas curtas recorrer a segmentos ou seletor, conforme a largura |
 
 As marcas de áudio orientam a leitura do intervalo. Elas não restringem o gesto a quartos do domínio. Em Stepped, as marcas correspondem às posições legais e não se oferecem valores intermediários. Se o número de marcas comprometer a leitura, rotular um subconjunto com os extremos e sempre mostrar o valor corrente. Preservar ordem e rótulos declarados pelo backend. Em estado indisponível, renderizar um travessão ou mensagem e o trilho sem posição ativa. Em somente leitura, manter valor válido e alça sem affordance de arraste. Em disabled, manter a causa local visível quando necessária. Normal, hover, focus e pressed usam o mesmo trilho e área de interação, com contraste, contorno visível no focus e mudança de estado sem salto de geometria.
+
+### Níveis em escala percentual
+
+REF-040, [protótipo aprovado em 18/12/2026](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=689-8906). Vale para todo nível sem unidade física, sem regra por modelo.
+
+- **Escala.** O núcleo informa os níveis legais em ordem crescente. 0% é o menor e 100% o maior. Cada nível tem uma marca na posição `100 × (nível − menor) / (maior − menor)`, exibida como inteiro. A interface mostra só a porcentagem; o leitor de tela anuncia também o nível ("40%, nível 2 de 0 a 5").
+- **Gesto.** O ponto escolhido vai ao nível legal mais próximo. Em empate, vale o sentido do gesto; num clique, o menor. Nenhum valor fora da lista é exibido ou enviado.
+- **Teclado.** Setas vão ao nível vizinho, Home e End aos extremos, Page Up/Down andam um quarto da escala e pelo menos um nível.
+- **Casos especiais.** Um só nível: somente leitura, em 100%. Nenhum nível liberado: desabilitado, com o último valor confirmado situado no domínio documentado. Valor fora da lista: travessão e trilho sem posição, sem escrita.
+- **Brilho.** Onde zero apaga a iluminação, o menor nível é o primeiro positivo e apagar cabe só ao interruptor (REF-039). Apagada sem referência para religar, o controle mostra o travessão e aceita a escolha de um nível.
+
+### Exibição do valor
 
 O valor aparece uma vez, no campo compacto à direita do rótulo. Formatar em pt-BR com agrupamento de milhar, vírgula decimal e precisão do domínio. Exemplos de exibição: `72%`, `1.600 DPI`, `1.000 Hz`, `+3 dB` e `50 / 50`. Usar a unidade também nos extremos quando depender dela a interpretação. Em ajuste bipolar, rotular as pontas e o centro. Valor, extremos e medição ao vivo têm papéis distintos.
 

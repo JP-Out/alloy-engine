@@ -1583,3 +1583,22 @@ O preview usa dados fixos. Rode `npm test` para cobrir também as transições c
 | VATA PRO em Iluminação e Configurações | Sucesso silencioso. Diferenciar recusa de aplicação e resultado incerto nos dois idiomas |
 
 Para alterações no contrato, execute também `npm run contracts:check`. Para a interface, execute `npm run typecheck`, `npm run lint` e `npm run format:check`. Registre separadamente o que foi verificado por simulação e em bancada.
+
+## REF-039 e REF-040
+
+Verificado com dados simulados: `tests/level-scale.test.mjs` cobre a conversão com domínios 1–5, 0–5, 1–25, 0–50, [4, 5], [1, 4, 5] e de um só nível; `tests/dom/level-slider.test.mjs`, o controle e a tela; `vata::control`, o contrato do núcleo. A tela também foi exercitada no WebKitGTK fora de tela, com ponteiro e teclas reais e IPC simulado, nos dois temas. Nada foi enviado a um teclado.
+
+### Validação no teclado
+
+Exige a unidade no perfil 1 e a escrita habilitada. Anote efeito, brilho e velocidade antes de começar e restaure ao final.
+
+| Passo | Resultado esperado |
+| --- | --- |
+| Spectrum: levar o brilho até 0% | O teclado fica no nível mais fraco, aceso, e os controles seguem editáveis |
+| Brilho em 0%, 25%, 50%, 75% e 100% | Cinco intensidades crescentes; as de 50% a 100% diferem menos entre si |
+| Velocidade de 0% a 100% | O ciclo acelera para a direita |
+| Desligar e ligar pelo interruptor | Apaga, mostra o brilho anterior desabilitado e volta a ele |
+| Sólido: repetir brilho e interruptor | Mesmo comportamento, com a cor preservada |
+| Apagar pelos atalhos do próprio teclado e voltar à janela | Interruptor desligado e possibilidade de religar pela tela |
+| Ajustar com as setas, uma após a outra | Cada seta anda um nível e o foco continua no controle |
+| Corrida das Sombras | Brilho e velocidade visíveis e desabilitados (REF-037) |
