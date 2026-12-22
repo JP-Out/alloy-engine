@@ -39,6 +39,9 @@ use alloy_core::{
     safety::{PhysicalSafety, ReleaseChannel},
 };
 
+/// Next background read after another process held the device.
+const BACKGROUND_RETRY: Duration = Duration::from_secs(30);
+
 #[derive(Clone, PartialEq, Eq)]
 struct Target {
     path: NodePath,
@@ -74,6 +77,8 @@ fn equalizer_visible(activity: &AstroActivity, context: &Context) -> bool {
 struct Input {
     targets: Vec<Target>,
     activity: AstroActivity,
+    /// A notification needs the telemetry while no view asks for it (REF-026).
+    monitoring: bool,
     stop: bool,
     version: u64,
     view_epoch: u64,
@@ -165,6 +170,10 @@ impl ReadTargets {
         });
     }
 
+    pub(super) fn set_monitoring(&self, monitoring: bool) {
+        self.modify(|state| std::mem::replace(&mut state.monitoring, monitoring) != monitoring);
+    }
+
     fn modify(&self, update: impl FnOnce(&mut Input) -> bool) {
         let (input, wake) = &*self.0;
         let mut input = input.lock().unwrap();
@@ -211,7 +220,7 @@ impl ReadTargets {
                     && a50_edit::matches_command(active.change, request)
             }),
             Some(_) if active.is_some() => true,
-            _ => scope(&input.activity, &target.context) != ReadScope::Hidden,
+            _ => scope(&input.activity, input.monitoring, &target.context) != ReadScope::Hidden,
         }
     }
 }
@@ -353,6 +362,8 @@ struct ReadSession {
     telemetry: Telemetry,
     opening_failure: Option<Availability>,
     retry: Option<Instant>,
+    /// Applies only to background reads: an open view does not wait for it.
+    background_retry: Option<Instant>,
     backoff: Option<Duration>,
     expired: bool,
     memory: MemorySession,
@@ -386,7 +397,7 @@ fn run(
     loop {
         blocks.sync(&mut retired_usb, &interrupted_usb);
         release_idle(&mut sessions, &blocks, &retired_usb);
-        let (activity, targets, version, edit, memory) = {
+        let (activity, monitoring, targets, version, edit, memory) = {
             let mut input = state.lock().unwrap();
             if input.stop {
                 break;
@@ -411,6 +422,7 @@ fn run(
             }
             (
                 input.activity.clone(),
+                input.monitoring,
                 input.targets.clone(),
                 input.version,
                 edit,
@@ -626,7 +638,7 @@ fn run(
             .filter_map(|(target, session)| {
                 session.poll(
                     target,
-                    scope(&activity, &target.context),
+                    scope(&activity, monitoring, &target.context),
                     Link {
                         control,
                         shared,
@@ -653,7 +665,7 @@ fn run(
     }
 }
 
-fn scope(activity: &AstroActivity, context: &Context) -> ReadScope {
+fn scope(activity: &AstroActivity, monitoring: bool, context: &Context) -> ReadScope {
     match activity {
         AstroActivity::Home => ReadScope::Home,
         AstroActivity::Device { id, generation, .. }
@@ -671,6 +683,7 @@ fn scope(activity: &AstroActivity, context: &Context) -> ReadScope {
         {
             ReadScope::Home
         }
+        _ if monitoring => ReadScope::Background,
         _ => ReadScope::Hidden,
     }
 }
@@ -720,6 +733,12 @@ impl ReadSession {
             self.handle = None;
             return expiry(self);
         }
+        // Between background reads the node and the device lock are released, as
+        // in a hidden window, so another channel can still use the headset.
+        let background = scope == ReadScope::Background;
+        if background {
+            self.handle = None;
+        }
         let epoch = control.retry_epoch();
         if self.seen_epoch != epoch {
             self.seen_epoch = epoch;
@@ -729,21 +748,41 @@ impl ReadSession {
         let next = self
             .schedule
             .next_poll(now, scope, self.telemetry.headset)?;
-        let due = self.retry.map_or(next, |retry| retry.max(next));
+        let due = self
+            .retry
+            .into_iter()
+            .chain(self.background_retry.filter(|_| background))
+            .fold(next, Instant::max);
         if now < due {
             return expiry(self).into_iter().chain([due]).min();
         }
         if !control.authorizes(target, None) {
             return expiry(self);
         }
-        // Held by another process: only a new user action tries again.
-        if self
-            .busy
-            .is_some_and(|(epoch, _)| epoch == control.retry_epoch())
+        // Held by another process: only a new user action tries again. The
+        // background has no user to ask and tries at its own rhythm.
+        let was_busy = self.busy.is_some();
+        if !background
+            && self
+                .busy
+                .is_some_and(|(epoch, _)| epoch == control.retry_epoch())
         {
             return expiry(self);
         }
         if let Err(error) = self.connect(target, link, gates) {
+            if background && self.busy.is_some() {
+                // The other process is not a problem to report to the user here.
+                if !was_busy {
+                    self.busy = None;
+                    shared.lock().unwrap().set_physical_busy(
+                        &target.context.device,
+                        target.context.usb_generation,
+                        None,
+                    );
+                }
+                self.background_retry = Some(now + BACKGROUND_RETRY);
+                return expiry(self).into_iter().chain(self.background_retry).min();
+            }
             if self.busy.is_some() {
                 self.telemetry.invalidate();
                 self.schedule = ReadSchedule::default();
@@ -768,6 +807,9 @@ impl ReadSession {
             },
         );
         self.track_headset();
+        if background {
+            self.handle = None;
+        }
         let now = Instant::now();
         self.expired = self
             .telemetry
@@ -1799,6 +1841,51 @@ mod shared_block_tests {
         assert!(session.retry.unwrap() < Instant::now() + Duration::from_secs(3));
     }
 
+    /// Dev in use must not leave Stable "in use" when its window comes back,
+    /// and the headset returns to the background reads without a user action.
+    #[test]
+    fn a_background_read_waits_for_the_other_channel_without_reporting_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let (stable, dev) = pair(dir.path());
+        let selected = Target {
+            usb_token: TOKEN.into(),
+            ..target()
+        };
+        let control = ReadTargets::default();
+        control.modify(|state| {
+            state.targets = vec![selected.clone()];
+            state.monitoring = true;
+            true
+        });
+        let shared = Mutex::new(Published::for_tests());
+        let link = Link {
+            control: &control,
+            shared: &shared,
+            safety: Some(&stable),
+        };
+        let mut retired = BTreeSet::new();
+        let mut session = ReadSession::default();
+        let held = dev.acquire(TOKEN).unwrap();
+        let gates = Gates::default();
+        let next = session.poll(&selected, ReadScope::Background, link, gates, &mut retired);
+        assert!(next.unwrap() > Instant::now() + Duration::from_secs(20));
+        assert!(session.busy.is_none() && session.retry.is_none() && session.guard.is_none());
+        // An open view does not wait for the background: it finds the owner.
+        control.set_activity(AstroActivity::Home);
+        session.poll(&selected, ReadScope::Home, link, gates, &mut retired);
+        assert!(session.busy.is_some());
+        // Back to the background, the mark stays for the user until it is free.
+        control.set_activity(AstroActivity::Hidden);
+        session.background_retry = None;
+        session.poll(&selected, ReadScope::Background, link, gates, &mut retired);
+        assert!(session.busy.is_some());
+        drop(held);
+        session.background_retry = None;
+        session.poll(&selected, ReadScope::Background, link, gates, &mut retired);
+        assert!(session.busy.is_none());
+        assert!(retired.is_empty());
+    }
+
     #[test]
     fn a_retry_is_an_explicit_epoch() {
         let control = ReadTargets::default();
@@ -1859,14 +1946,18 @@ mod view_tests {
         let id = target.context.device.clone();
         let equalizer = |id, generation| AstroActivity::Equalizer { id, generation };
         assert_eq!(
-            scope(&equalizer(id.clone(), 1), &target.context),
+            scope(&equalizer(id.clone(), 1), false, &target.context),
             ReadScope::Home
         );
         // Another unit or another USB generation is not this view.
-        assert_eq!(scope(&equalizer(id, 2), &target.context), ReadScope::Hidden);
+        assert_eq!(
+            scope(&equalizer(id, 2), false, &target.context),
+            ReadScope::Hidden
+        );
         assert_eq!(
             scope(
                 &equalizer(DeviceId::from_verified_key("outro").unwrap(), 1),
+                false,
                 &target.context
             ),
             ReadScope::Hidden
@@ -1889,7 +1980,7 @@ mod view_tests {
             },
             AstroActivity::Equalizer { id, generation: 1 },
         ] {
-            let polled = scope(&activity, &target.context) != ReadScope::Hidden;
+            let polled = scope(&activity, false, &target.context) != ReadScope::Hidden;
             control.modify(|state| {
                 state.targets = vec![target.clone()];
                 state.activity = activity;
@@ -1907,6 +1998,39 @@ mod view_tests {
             // The passive reads of the scope stay allowed.
             assert_eq!(control.authorizes(&target, Some(Request::Status)), polled);
         }
+    }
+
+    #[test]
+    fn a_hidden_window_is_read_only_while_a_notification_needs_it() {
+        let target = target();
+        let control = ReadTargets::default();
+        control.modify(|state| {
+            state.targets = vec![target.clone()];
+            true
+        });
+        assert!(!control.authorizes(&target, Some(Request::Status)));
+        control.set_monitoring(true);
+        assert_eq!(
+            scope(&AstroActivity::Hidden, true, &target.context),
+            ReadScope::Background
+        );
+        // An open view keeps its own scope.
+        assert_eq!(
+            scope(&AstroActivity::Home, true, &target.context),
+            ReadScope::Home
+        );
+        assert!(control.authorizes(&target, Some(Request::Status)));
+        assert!(control.authorizes(&target, Some(Request::Battery)));
+        for request in [
+            Request::SetSidetone(1),
+            Request::SetAlerts(35),
+            Request::Equalizer(EqReport::Activate(2)),
+            READ,
+        ] {
+            assert!(!control.authorizes(&target, Some(request)), "{request:?}");
+        }
+        control.set_monitoring(false);
+        assert!(!control.authorizes(&target, Some(Request::Status)));
     }
 
     #[test]

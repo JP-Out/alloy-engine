@@ -53,8 +53,9 @@ fn source_commit() {
 
 fn main() {
     source_commit();
-    // `include_image!` embeds a decoded copy, so Cargo would not notice a new tray icon.
+    // `include_image!` embeds a decoded copy, so Cargo would not notice a new icon.
     println!("cargo:rerun-if-changed=icons/tray.png");
+    println!("cargo:rerun-if-changed=icons/notifications");
     let manifest = tauri_build::AppManifest::new().commands(&[
         "get_release_channel",
         "list_inventory",

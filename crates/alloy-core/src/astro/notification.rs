@@ -6,8 +6,8 @@ use std::{
 };
 
 use crate::{
-    DeviceId, InventorySource,
-    settings::{BatteryEpisode, BatteryPreference, GlobalSettings},
+    InventorySource,
+    settings::{BatteryEpisode, BatteryPreference, GlobalSettings, PreferenceOwner},
 };
 
 use super::{AstroBattery, HeadsetState};
@@ -27,7 +27,8 @@ fn next_revision() -> Option<u64> {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Delivery {
     pub id: u64,
-    pub device: DeviceId,
+    /// The unit with a persistent identity or, without one, its model.
+    pub owner: PreferenceOwner,
     pub threshold: u8,
 }
 
@@ -40,7 +41,7 @@ pub struct EpisodeCheckpoint {
 #[derive(Debug, Default)]
 pub struct BatteryDelivery {
     episode: BatteryEpisode,
-    device: Option<DeviceId>,
+    owner: Option<PreferenceOwner>,
     in_flight: Option<Delivery>,
     retry_after: Option<Instant>,
     checkpoint: Option<EpisodeCheckpoint>,
@@ -80,7 +81,7 @@ impl BatteryDelivery {
     pub fn observe(&mut self, observation: BatteryObservation<'_>) -> Option<Delivery> {
         let BatteryObservation {
             source,
-            persistent_device,
+            owner,
             authorized,
             settings,
             preference,
@@ -91,11 +92,11 @@ impl BatteryDelivery {
         if source != InventorySource::System || !authorized {
             return None;
         }
-        let device = persistent_device?;
-        if self.device.as_ref().is_some_and(|known| known != device) {
+        let owner = owner?;
+        if self.owner.as_ref().is_some_and(|known| known != owner) {
             return None;
         }
-        self.device.get_or_insert_with(|| device.clone());
+        self.owner.get_or_insert_with(|| owner.clone());
         let threshold = preference.threshold(settings);
         let sample = battery.notification_sample(headset);
         if self.in_flight.as_ref().is_some_and(|delivery| {
@@ -121,7 +122,7 @@ impl BatteryDelivery {
         let threshold = threshold?;
         let delivery = Delivery {
             id: next_revision()?,
-            device: device.clone(),
+            owner: owner.clone(),
             threshold,
         };
         self.in_flight = Some(delivery.clone());
@@ -154,7 +155,8 @@ impl BatteryDelivery {
 
 pub struct BatteryObservation<'a> {
     pub source: InventorySource,
-    pub persistent_device: Option<&'a DeviceId>,
+    /// Key of the episode. `None` without a recognized model: no alert.
+    pub owner: Option<&'a PreferenceOwner>,
     pub authorized: bool,
     pub settings: &'a GlobalSettings,
     pub preference: BatteryPreference,
@@ -166,7 +168,7 @@ pub struct BatteryObservation<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{ValueFreshness, astro::BatteryPower};
+    use crate::{DeviceModel, ValueFreshness, astro::BatteryPower};
 
     #[test]
     fn delivery_requires_authority_and_survives_failure_and_reloads() {
@@ -179,7 +181,8 @@ mod tests {
             alert_battery: false,
             ..settings.clone()
         };
-        let id = DeviceId::from_verified_key("verified-fixture").unwrap();
+        // A real unit without a unique identifier is deduplicated by its model.
+        let id = PreferenceOwner::Model(DeviceModel::AstroA50Gen4PcXbox);
         let mut guard = BatteryDelivery::default();
         let battery = AstroBattery {
             percent: 5,
@@ -187,17 +190,16 @@ mod tests {
             freshness: ValueFreshness::Current,
             observed_at_ms: 6000.0,
         };
-        let observation =
-            |settings, source, persistent_device, authorized, battery, now| BatteryObservation {
-                source,
-                persistent_device,
-                authorized,
-                settings,
-                preference: BatteryPreference::Global,
-                headset: HeadsetState::On,
-                battery,
-                now,
-            };
+        let observation = |settings, source, owner, authorized, battery, now| BatteryObservation {
+            source,
+            owner,
+            authorized,
+            settings,
+            preference: BatteryPreference::Global,
+            headset: HeadsetState::On,
+            battery,
+            now,
+        };
         assert!(
             guard
                 .observe(observation(

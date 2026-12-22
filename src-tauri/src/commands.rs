@@ -48,6 +48,20 @@ impl Preferences {
 }
 
 impl Preferences {
+    /// Short local access outside the commands. `None` if the store is closed
+    /// or the operation fails.
+    #[cfg(target_os = "linux")]
+    pub fn access<T>(
+        &self,
+        operation: impl FnOnce(&PreferenceStore) -> Result<T, CommandError>,
+    ) -> Option<T> {
+        let mut slot = self.store.lock().ok()?;
+        if slot.is_none() {
+            *slot = PreferenceStore::open(self.directory.as_ref().ok()?).ok();
+        }
+        operation(slot.as_ref()?).ok()
+    }
+
     /// Records, by name only, the Development variables that a Stable process
     /// ignored (D7). Never their values. Failures stay silent, like the others.
     pub fn record_ignored_variables(&self, names: &[&'static str]) {

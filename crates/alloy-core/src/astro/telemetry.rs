@@ -19,6 +19,9 @@ const HOME_BATTERY_INTERVAL: Duration = Duration::from_secs(45);
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ReadScope {
     Hidden,
+    /// No view needs the headset, but a notification does (REF-026): status and
+    /// battery only, at the Home rhythm.
+    Background,
     Home,
     Device,
 }
@@ -27,7 +30,7 @@ impl ReadScope {
     fn intervals(self) -> Option<(Duration, Duration)> {
         match self {
             Self::Hidden => None,
-            Self::Home => Some((HOME_STATUS_INTERVAL, HOME_BATTERY_INTERVAL)),
+            Self::Home | Self::Background => Some((HOME_STATUS_INTERVAL, HOME_BATTERY_INTERVAL)),
             Self::Device => Some((STATUS_INTERVAL, BATTERY_INTERVAL)),
         }
     }
