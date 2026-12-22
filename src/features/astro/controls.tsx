@@ -481,8 +481,8 @@ export function NoiseGateControl({
   firmwareUnvalidated?: boolean;
   visible: boolean;
   interactionRevision: number;
-  locked: boolean;
-  onAdjusting: (adjusting: boolean) => void;
+  locked?: boolean;
+  onAdjusting?: (adjusting: boolean) => void;
 }) {
   const t = useText();
   const [openFor, setOpenFor] = useState<number | null>(null);
@@ -511,7 +511,7 @@ export function NoiseGateControl({
           open={visible && openFor === interactionRevision}
           onOpenChange={(open) => {
             setOpenFor(open ? interactionRevision : null);
-            onAdjusting(open);
+            onAdjusting?.(open);
           }}
           restoreFocus={visible}
           onChange={onChange}

@@ -15,7 +15,7 @@ import type {
 } from "../../lib/contracts";
 import { useText, type Text } from "../../lib/i18n";
 import { Help, SafetyBlocked } from "./controls";
-import { pendingSetting } from "./equalizer/memory-state";
+import { pendingSetting, settingValue } from "./equalizer/memory-state";
 import { SaveDialog } from "./equalizer/save-dialog";
 import { slotNumber } from "./equalizer/slot-session";
 import { savesDirectly, shownSave } from "./settings-save-state";
@@ -62,8 +62,8 @@ function message(
         return t(
           "Os ajustes não foram gravados e voltaram aos valores anteriores.",
         );
-      const { label, saved } = pendingSetting(settings[0]!, t);
-      return `${label} ${t("não foi gravado e voltou a")} ${saved}.`;
+      const [item] = settings;
+      return `${pendingSetting(item!, t).label} ${t("não foi gravado e voltou a")} ${settingValue(item!.setting, item!.saved, t)}.`;
     }
     case "firmware_unvalidated":
       return t(

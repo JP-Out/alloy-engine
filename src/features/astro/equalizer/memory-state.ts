@@ -78,20 +78,26 @@ const settingLabel: Record<NativeSetting, Text> = {
 
 const noiseGates: Text[] = ["Transmissão", "Noturno", "Casa", "Torneio"];
 
+/** Um valor lido do headset, como os controles do Alloy o mostram. */
+export function settingValue(
+  setting: NativeSetting,
+  raw: number,
+  t: (text: Text) => string,
+) {
+  if (setting === "noise_gate" && noiseGates[raw]) return t(noiseGates[raw]);
+  // Valores de fábrica do microfone e do balanço não têm unidade conhecida.
+  if (["noise_gate", "mic_eq", "default_balance"].includes(setting))
+    return String(raw);
+  return `${raw}%`;
+}
+
 export function pendingSetting(
   { setting, active, saved }: PendingNative,
   t: (text: Text) => string,
 ) {
-  const value = (raw: number) => {
-    if (setting === "noise_gate" && noiseGates[raw]) return t(noiseGates[raw]);
-    // Valores de fábrica do microfone e do balanço não têm unidade conhecida.
-    if (["noise_gate", "mic_eq", "default_balance"].includes(setting))
-      return String(raw);
-    return `${raw}%`;
-  };
+  const value = (raw: number) => settingValue(setting, raw, t);
   return {
     label: t(settingLabel[setting]),
-    saved: value(saved),
     detail: `${t("Será gravado")} · ${t("agora")} ${value(active)} · ${t("gravado")} ${value(saved)}`,
   };
 }
