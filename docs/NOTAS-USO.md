@@ -424,6 +424,7 @@ Ajustes de aparência, layout e padronização de componentes com referência vi
 - **Área:** A50 → Equalizador, layout em duas colunas.
 - **Evidência:** Duas capturas do usuário em 22/12/2026, a 1920 × 1080 no modo Básico. O editor mede 374 px. O painel Presets mede 448 px sem presets pessoais e 616 px com a lista cheia. A memória do headset desce 168 px entre os dois estados.
 - **Causa:** Em `equalizer.css`, a biblioteca tem altura mínima de 448 px e o alinhamento inicial da grade deixa os painéis com alturas independentes. A lista pessoal cresce até o limite de 220 px ou 40% da altura da janela antes de rolar.
+- **Preferência do usuário:** Buscar uma altura comum intermediária em duas colunas. Ampliar um pouco a área vertical das bandas no modo Básico, aproveitando o espaço nos trilhos e na escala. Reduzir a altura do painel de Presets cheio sem comprimir demais a lista. Avaliar a proporção nas duas situações antes de fixar medidas.
 - **Critérios de aceite:**
   - Em duas colunas, alinhar as bordas superiores e inferiores dos dois painéis. A quantidade de presets não deve deslocar a memória nem criar uma faixa vazia abaixo do editor.
   - Manter os cabeçalhos e ações de criação e importação acessíveis. Usar rolagem interna quando necessário, sem cortar menus ou foco do teclado. Preservar a rolagem vertical da página no layout empilhado da REF-052.
