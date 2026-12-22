@@ -1,9 +1,10 @@
 import { Pencil, RotateCcw } from "lucide-react";
 import { useId, useRef, useState, type FormEvent, type RefObject } from "react";
+import { DeviceImage } from "../../components/device-image";
 import { Button } from "../../components/ui/button";
 import type { DeviceModel } from "../../lib/contracts";
+import { deviceVisuals } from "../../lib/device-visuals";
 import { useText, type Text } from "../../lib/i18n";
-import { deviceVisuals } from "../home/device-card";
 import { SettingsDialog } from "./controls";
 import { nameForSave, type DeviceNameDraft } from "./name";
 
@@ -85,7 +86,7 @@ export function DeviceSettingsTop({
         {t("Configurações")}
       </h1>
       <div className="device-identity" data-size={visual.width}>
-        <img src={visual.source} {...identityImage[visual.width]} alt="" />
+        <DeviceImage model={model} {...identityImage[visual.width]} />
         <DeviceName
           editable={editable}
           original={original}

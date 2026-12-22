@@ -4,25 +4,16 @@ import {
   BatteryLow,
   BatteryMedium,
   Radio,
-  Cable,
   Unplug,
 } from "lucide-react";
+import { DeviceImage } from "../../components/device-image";
 import { UsbIcon } from "../../components/icons/usb";
 import { useId, type DragEvent, type KeyboardEvent } from "react";
+import { deviceVisuals } from "../../lib/device-visuals";
 import { useText } from "../../lib/i18n";
-import type { DeviceModel, DeviceSnapshot } from "../../lib/contracts";
-import headsetImage from "../../assets/headset-demo.webp";
-import keyboardImage from "../../assets/keyboard-demo.webp";
+import type { DeviceSnapshot } from "../../lib/contracts";
 import { inventoryStatus } from "../device-status";
 import { batteryFor } from "./model";
-
-export const deviceVisuals = {
-  astro_a50_gen4_pc_xbox: { source: headsetImage, width: "compact" },
-  redragon_vata_pro_abnt2: { source: keyboardImage, width: "wide" },
-} as const satisfies Record<
-  Exclude<DeviceModel, "unknown">,
-  { source: string; width: string }
->;
 
 function DeviceStatus({ device }: { device: DeviceSnapshot }) {
   const t = useText();
@@ -96,14 +87,13 @@ interface DeviceCardProps {
 export function DeviceCard({ device, onOpen, reorder }: DeviceCardProps) {
   const titleId = useId();
   const detailsId = useId();
-  const visual =
-    device.model === "unknown" ? null : deviceVisuals[device.model];
+  const known = device.model !== "unknown";
   const t = useText();
   const content = (
     <>
       <span className="device-card-copy">
         <span id={titleId} className="device-card-name">
-          {visual ? device.displayName : t("Dispositivo USB")}
+          {known ? device.displayName : t("Dispositivo USB")}
         </span>
         <span id={detailsId}>
           <DeviceStatus device={device} />
@@ -115,18 +105,14 @@ export function DeviceCard({ device, onOpen, reorder }: DeviceCardProps) {
           device.connection === "disconnected" ? "" : undefined
         }
       >
-        {visual ? (
-          <img src={visual.source} alt="" draggable={false} decoding="async" />
-        ) : (
-          <Cable className="text-muted" size={48} aria-hidden />
-        )}
+        <DeviceImage model={device.model} draggable={false} decoding="async" />
       </span>
     </>
   );
 
   return (
-    <li className="device-entry" data-size={visual?.width ?? "compact"}>
-      {onOpen && visual ? (
+    <li className="device-entry" data-size={deviceVisuals[device.model].width}>
+      {onOpen && known ? (
         <button
           type="button"
           className="device-card device-card-action"

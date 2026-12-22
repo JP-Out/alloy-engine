@@ -184,3 +184,7 @@ PR #81. [Causa e decisão](docs/NOTAS-USO.md#ref-023--investigar-e-implementar-a
 ## REF-062 · Texto de Meus presets vazio · 22/12/2026
 
 [Decisões](docs/NOTAS-USO.md#ref-062--texto-quando-não-há-presets-em-meus-presets). [Validação](TESTING.md#ref-062--texto-de-meus-presets-vazio) no WebKitGTK com IPC simulado. PR #82 mesclado, com os textos aprovados pelo usuário.
+
+## REF-045 · Imagem do teclado que some · 22/12/2026
+
+PR #83. [Causa e correção](docs/NOTAS-USO.md#ref-045--investigar-a-imagem-do-teclado-ausente-em-uma-sessão-do-aplicativo). [Validação](TESTING.md#ref-045--foto-do-periférico-que-não-carrega) com a falha original reproduzida no contêiner, antes e depois. No computador do usuário, a falha não se repetiu nem houve regressão.

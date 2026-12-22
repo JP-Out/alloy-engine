@@ -18,6 +18,7 @@ A seção _Não publicado_ acumula o que já está na `main`. O PR _Prepara a re
 - Configurações: no Hyprland, **Sempre exibir** passa a mostrar uma barra de título, com o botão Fechar, sem reiniciar o Alloy. Quando a opção não pode ser aplicada, a tela informa o motivo.
 - ASTRO A50: o Equalizador não sobrepõe mais bandas, valores e controles na janela estreita.
 - ASTRO A50: em duas colunas, o editor e os presets têm a mesma altura, e a visão ficou mais estreita em telas grandes. A quantidade de presets não desloca mais a memória do headset.
+- A foto de um periférico não fica mais em branco em algumas aberturas do aplicativo. Se ela não carregar, ou se o periférico não tiver foto, aparece **Imagem indisponível**. A falha fica nos registros do aplicativo.
 
 ### Removido
 

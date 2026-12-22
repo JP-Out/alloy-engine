@@ -4,6 +4,8 @@ import {
   type DesktopInfo,
   type BatteryPreference,
   type DeviceId,
+  type DeviceImageOutcome,
+  type DeviceModel,
   type DiagnosticEntry,
   type ImportAssociation,
   type KeyboardPreference,
@@ -123,6 +125,10 @@ export const discardSettingsImport = (token: number) =>
   invoke<void>("discard_settings_import", { token });
 export const listDiagnostics = (days: number) =>
   invoke<DiagnosticEntry[]>("list_diagnostics", { days });
+export const reportDeviceImage = (
+  model: DeviceModel,
+  outcome: DeviceImageOutcome,
+) => invoke<void>("report_device_image", { model, outcome });
 export const exportDiagnostics = (days: number) =>
   invoke<boolean>("export_diagnostics", { days });
 

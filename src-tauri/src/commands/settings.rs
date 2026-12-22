@@ -11,9 +11,9 @@ use std::{
 use alloy_core::{
     CommandError, DeviceId, DeviceModel, ErrorCode, InventorySource, decode_request,
     settings::{
-        DesktopInfo, DiagnosticEntry, IMPORT_LIMIT, ImportAssociation, LocalDevicePreference,
-        PendingImport, PreferenceOwner, SessionRoute, SettingsSnapshot, SettingsUpdate,
-        preview_import, project_model_preferences,
+        DesktopInfo, DeviceImageOutcome, DiagnosticEntry, IMPORT_LIMIT, ImportAssociation,
+        LocalDevicePreference, PendingImport, PreferenceOwner, SessionRoute, SettingsSnapshot,
+        SettingsUpdate, preview_import, project_model_preferences,
     },
 };
 use serde::Deserialize;
@@ -476,6 +476,39 @@ pub async fn list_diagnostics(
     with_store(app, move |store| store.records(days)).await
 }
 
+/// Records a failed (or recovered) device photo. Only the codes below are
+/// written: no path, address or text from the window.
+#[tauri::command]
+pub async fn report_device_image(
+    app: tauri::AppHandle,
+    model: DeviceModel,
+    outcome: DeviceImageOutcome,
+) -> Result<(), CommandError> {
+    let (level, component, code) =
+        device_image_entry(model, outcome).ok_or(ErrorCode::InvalidValue)?;
+    with_store(app, move |store| store.record(level, component, code)).await
+}
+
+fn device_image_entry(
+    model: DeviceModel,
+    outcome: DeviceImageOutcome,
+) -> Option<(&'static str, &'static str, &'static str)> {
+    let component = match model {
+        DeviceModel::AstroA50Gen4PcXbox => "image_astro_a50",
+        DeviceModel::RedragonVataProAbnt2 => "image_vata_pro",
+        DeviceModel::Unknown => return None,
+    };
+    let (level, code) = match outcome {
+        DeviceImageOutcome::LoadFailed => ("warning", "load_failed"),
+        DeviceImageOutcome::DecodeFailed => ("warning", "decode_failed"),
+        DeviceImageOutcome::FrameIncomplete => ("warning", "frame_incomplete"),
+        DeviceImageOutcome::TimedOut => ("warning", "timed_out"),
+        DeviceImageOutcome::Recovered => ("info", "recovered"),
+        DeviceImageOutcome::Unavailable => ("warning", "unavailable"),
+    };
+    Some((level, component, code))
+}
+
 #[tauri::command]
 pub async fn export_diagnostics(window: WebviewWindow, days: u8) -> Result<bool, CommandError> {
     let app = window.app_handle().clone();
@@ -545,6 +578,44 @@ mod tests {
         )
         .unwrap();
         assert!(changed && !policy.allows_hide(|| true));
+    }
+
+    #[test]
+    fn device_image_records_name_the_model_and_refuse_an_unknown_one() {
+        let directory = tempfile::tempdir().unwrap();
+        let store = PreferenceStore::open(directory.path()).unwrap();
+        for (model, outcome) in [
+            (
+                DeviceModel::RedragonVataProAbnt2,
+                DeviceImageOutcome::DecodeFailed,
+            ),
+            (
+                DeviceModel::AstroA50Gen4PcXbox,
+                DeviceImageOutcome::Recovered,
+            ),
+        ] {
+            let (level, component, code) = device_image_entry(model, outcome).unwrap();
+            store.record(level, component, code).unwrap();
+        }
+        let records = store.records(1).unwrap();
+        let entries: Vec<_> = records
+            .iter()
+            .map(|entry| {
+                (
+                    entry.level.as_str(),
+                    entry.component.as_str(),
+                    entry.code.as_str(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            entries,
+            [
+                ("info", "image_astro_a50", "recovered"),
+                ("warning", "image_vata_pro", "decode_failed"),
+            ]
+        );
+        assert!(device_image_entry(DeviceModel::Unknown, DeviceImageOutcome::LoadFailed).is_none());
     }
 
     #[test]

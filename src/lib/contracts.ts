@@ -124,6 +124,7 @@ export type DesktopInfo = { version: string,
  */
 commit: string | null, system: string, architecture: string, session: string, decoration: WindowDecoration, trayAvailable: boolean, trayEffective: boolean, };
 export type DiagnosticEntry = { occurredAt: number, level: string, component: string, code: string, };
+export type DeviceImageOutcome = "load_failed" | "decode_failed" | "frame_incomplete" | "timed_out" | "recovered" | "unavailable";
 export type PendingImport = { token: number, revision: number, preview: ImportPreview, };
 export type FieldKind = "brightness" | "speed" | "direction" | "color" | "palette";
 export type Compatibility = "compatible" | "conditional";

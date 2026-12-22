@@ -13,6 +13,7 @@ const english = {
   "Sem permissão": "No permission",
   "Não identificado": "Unidentified",
   "Sem suporte": "Unsupported",
+  "Imagem indisponível": "Image unavailable",
   Demonstração: "Demo data",
   "Carregando dados…": "Loading data…",
   "Conexão não identificada.": "Unidentified connection.",

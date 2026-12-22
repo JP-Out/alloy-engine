@@ -1743,3 +1743,40 @@ Hyprland 0.57.2 do computador do usuário, com o commit `9f4254c`, dispositivos 
 | 1440 × 900, zero, um e cinco presets pessoais | Painéis de 524 px e lista de 136 px em todos; texto no centro da lista |
 | 700 px, zero e um preset pessoal | Painel de Presets com 436 px nos dois |
 | 360 px, português no Básico e inglês no Avançado | Texto inteiro e centralizado, sem rolagem horizontal |
+
+## REF-045 · Foto do periférico que não carrega
+
+**Automatizado.** `tests/dom/device-image.test.mjs` cobre `load` com dados incompletos, quadro em branco aceito por `decode()`, pintura só depois do `load`, erro, falta de resposta, todos os modelos com foto nas duas telas, periférico desconhecido ou sem foto, limite de tentativas, reaproveitamento do endereço que funcionou, saída da tela durante a decodificação e independência entre os periféricos. O happy-dom não busca imagens: a carga, a decodificação e os pixels são simulados. O teste `device_image_records_name_the_model_and_refuse_an_unknown_one` cobre os registros.
+
+**WebKitGTK 2.52.6, em 22/12/2026.** Build web real com IPC simulado e falha injetada só na foto do teclado; Home em grade e em lista e Configurações. Capturas fora do Git.
+
+| Cenário | Resultado |
+| --- | --- |
+| `main`, primeira carga incompleta | Teclado vazio nas três telas, uma só carga, nenhum erro; headset normal |
+| Correção, primeira carga incompleta, com erro ou sem resposta | Imagem recuperada na segunda carga (após 5 s, sem resposta) e presente nas três telas |
+| Correção, toda carga incompleta, nos dois temas e a 360 px | "Imagem indisponível" nas três telas, sem mudar o tamanho dos cartões |
+| Correção, imagem íntegra, nos dois temas | Uma carga, nenhum registro |
+| Aplicativo Dev compilado com a foto cortada ao meio | "Image unavailable" na Home; `decode_failed` e `unavailable` no banco |
+| Correção, nenhuma foto carrega, mais um aparelho sem suporte | Substituto com o ícone de cada tipo, na grade, na lista e nas Configurações do teclado e do headset |
+
+**Falha original, sem nada injetado (22/12/2026).** Aplicativo Dev compilado, demonstração, perfil novo a cada abertura, três aberturas simultâneas, `WEBKIT_DISABLE_DMABUF_RENDERER=1`.
+
+| Versão | Resultado |
+| --- | --- |
+| Antes da correção de origem (primeira versão do PR #83) | Teclado vazio em 4 de 42 aberturas, sem registro |
+| Só com a detecção de quadro em branco (build de ensaio) | 3 quadros em branco em 60 aberturas (dois do headset, um do teclado), todos recuperados, com `frame_incomplete` e `recovered` no banco |
+| Correção completa | 102 aberturas com o teclado presente e nenhum registro |
+
+### Conferência no computador do usuário em 22/12/2026
+
+WebKitGTK 2.54.4, dispositivos simulados e perfil novo em cada abertura. Medida só na Home em grade, cerca de 1 s depois de a janela aparecer.
+
+| Versão | Aberturas normais | Com `WEBKIT_DISABLE_DMABUF_RENDERER=1` |
+| --- | --- | --- |
+| `main` (`ca55bd4`) | 0 falhas em 50 | 0 falhas em 50 |
+| PR #83 (`56c0545`) | 0 falhas em 50 | 0 falhas em 50 |
+
+- **Aprovado.** Com a correção, teclado e headset apareceram em todas as aberturas, sem nenhum registro. Num build de ensaio, "Imagem indisponível" apareceu certo em grade e em lista, nos dois temas, para aparelho desconhecido, headset sem foto e teclado com endereço inexistente.
+- **Limites.** A falha não se repetiu nesse computador nem antes nem depois da correção: o resultado indica ausência de regressão, e a prova da correção é a do WebKitGTK 2.52.6, acima. As Configurações do dispositivo não foram conferidas lá. O commit `c07e6ff`, que traz a `main`, não foi aberto lá.
+
+Se a imagem sumir, abrir **Configurações → Registros do aplicativo** e procurar `image_vata_pro` ou `image_astro_a50`.
