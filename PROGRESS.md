@@ -171,4 +171,4 @@ PR #77. [Decisões](docs/NOTAS-USO.md#ref-013--reorganizar-as-ações-dos-slots-
 
 ## REF-052 e REF-061 · Layout do Equalizador · 22/12/2026
 
-Janela estreita e altura dos painéis, num PR próprio. [Decisões](docs/NOTAS-USO.md#ref-052--equalizador-sem-sobreposição-na-janela-estreita-360-px). [Validação](TESTING.md#ref-052-e-ref-061--equalizador-estreito-e-altura-dos-painéis) no WebKitGTK com headset simulado. Falta a conferência do usuário na janela real.
+PR #78. [Decisões](docs/NOTAS-USO.md#ref-052--equalizador-sem-sobreposição-na-janela-estreita-360-px). [Validação](TESTING.md#ref-052-e-ref-061--equalizador-estreito-e-altura-dos-painéis) no WebKitGTK com headset simulado. Tamanho aprovado pelo usuário pelas capturas, sem ensaio na janela real.

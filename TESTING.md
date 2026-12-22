@@ -1666,7 +1666,9 @@ Nove passos executados no Alloy Dev do PR #77. O usuário conferiu a interface e
 | 1024 × 768, 1280 × 720 e 1366 × 768, cinco presets | Painéis de 524 px alinhados; a página rola |
 | Oito presets, foco no último item e menu aberto pelo teclado | Contorno e menu inteiros |
 
-### Conferência do usuário
+### Conferência na janela real
+
+O usuário aprovou o tamanho pelas capturas em 22/12/2026. Este roteiro ainda não foi executado.
 
 | Passo | Resultado esperado |
 | --- | --- |
