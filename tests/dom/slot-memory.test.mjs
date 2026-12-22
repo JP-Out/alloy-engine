@@ -17,6 +17,7 @@ import {
 let server;
 let EqualizerPage;
 let EqualizerLibrary;
+let LocaleContext;
 
 const bands = (gainDb = 0) =>
   [0, 1, 2, 3, 4].map((i) => ({
@@ -62,6 +63,7 @@ before(async () => {
   ({ EqualizerLibrary } = await server.ssrLoadModule(
     "/src/features/astro/equalizer/model.ts",
   ));
+  ({ LocaleContext } = await server.ssrLoadModule("/src/lib/i18n.ts"));
 });
 
 after(async () => {
@@ -70,7 +72,7 @@ after(async () => {
   window.close();
 });
 
-async function mount({ writable = true, onSave } = {}) {
+async function mount({ writable = true, onSave, locale = "pt-BR" } = {}) {
   const slot = (name, saved = 0) => ({
     active: { name, bands: bands() },
     saved: { name, bands: bands(saved) },
@@ -127,18 +129,22 @@ async function mount({ writable = true, onSave } = {}) {
   const root = createRoot(container);
   await act(async () =>
     root.render(
-      createElement(EqualizerPage, {
-        library,
-        heading: { current: null },
-        demo: false,
-        device,
-        active: true,
-      }),
+      createElement(
+        LocaleContext.Provider,
+        { value: locale },
+        createElement(EqualizerPage, {
+          library,
+          heading: { current: null },
+          demo: false,
+          device,
+          active: true,
+        }),
+      ),
     ),
   );
   await settle();
   const memory = container.querySelector(".eq-memory");
-  await click(button(memory, "Ler memória"));
+  await click(button(memory, locale === "en" ? "Read memory" : "Ler memória"));
   return {
     container,
     memory,
@@ -165,6 +171,14 @@ async function click(element) {
   await act(async () => element.click());
   await settle();
 }
+const rows = (dialog) =>
+  [...dialog.querySelectorAll("li")].map((row) => {
+    assert.ok(row.querySelector(".eq-unsaved-dot"), "todo item tem marcador");
+    return [
+      row.querySelector("strong").textContent,
+      row.querySelector("small").textContent,
+    ];
+  });
 async function until(check, message) {
   for (let tries = 0; tries < 60 && !check(); tries += 1)
     await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
@@ -292,9 +306,15 @@ test("o diálogo lista o que mais será gravado; cancelar não grava e a falha f
     await click(save());
     await until(() => container.querySelector("dialog"));
     const dialog = () => container.querySelector("dialog");
-    assert.match(dialog().textContent, /Junto com o slot 03, também/);
-    assert.match(dialog().textContent, /Retorno de vozAgora 100% · gravado 0%/);
-    assert.match(dialog().textContent, /O slot 02 também tem alterações/);
+    assert.equal(
+      dialog().querySelector("p").textContent,
+      "O headset grava tudo de uma vez. Além do slot 03, estas alterações estão pendentes:",
+    );
+    assert.deepEqual(rows(dialog()), [
+      ["Retorno de voz", "Será gravado · agora 100% · gravado 0%"],
+      ["Slot 02", "Pode ser gravado junto com o slot 03"],
+    ]);
+    assert.equal(dialog().querySelectorAll("p").length, 1, "uma lista só");
     assert.ok(button(dialog(), "Cancelar").hasAttribute("data-autofocus"));
     await click(button(dialog(), "Cancelar"));
     assert.equal(dialog(), null);
@@ -315,6 +335,42 @@ test("o diálogo lista o que mais será gravado; cancelar não grava e a falha f
     await unmount();
   }
 });
+
+const introductions = {
+  "pt-BR":
+    "O headset grava tudo de uma vez. Além do slot 03, estas alterações estão pendentes:",
+  en: "The headset saves everything at once. Besides slot 03, these changes are pending:",
+};
+for (const [locale, detail] of [
+  ["pt-BR", "Pode ser gravado junto com o slot 03"],
+  ["en", "May be saved along with slot 03"],
+])
+  test(`só com outros slots pendentes, cada um tem o seu item (${locale})`, async () => {
+    const { cards, memory, container, unmount } = await mount({
+      locale,
+      onSave: (_, view) =>
+        view({
+          saveBlock: "confirmation_required",
+          savePending: { native: [], slots: [1, 2] },
+        }),
+    });
+    try {
+      await click(cards()[2].querySelector(".eq-slot-open"));
+      await click(memory.querySelector(".eq-save"));
+      await until(() => container.querySelector("dialog"));
+      const dialog = container.querySelector("dialog");
+      assert.equal(
+        dialog.querySelector("p").textContent,
+        introductions[locale],
+      );
+      assert.deepEqual(rows(dialog), [
+        ["Slot 01", detail],
+        ["Slot 02", detail],
+      ]);
+    } finally {
+      await unmount();
+    }
+  });
 
 test("sem escrita habilitada, os slots só podem ser vistos", async () => {
   const { cards, memory, container, sent, unmount } = await mount({

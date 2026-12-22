@@ -1812,3 +1812,38 @@ Commit `b5699d9`, Wayland, dispositivos simulados, perfil novo e teclado virtual
 
 - **Aprovado.** Sem falha no que foi verificado.
 - **Não verificado lá.** Teclado físico e VATA real, ANSI e ISO, fileira de números, F1 a F12, Esc, Tab, Enter, Espaço, Backspace, travas, bloco de navegação, Enter numérico, Super em combinação, movimento reduzido e o interruptor na janela estreita.
+
+## REF-057 · Lista única em Gravar no headset
+
+**Automatizado.** `tests/dom/slot-memory.test.mjs` cobre a introdução, a ordem e o texto de cada item, o marcador em todos, o caso só com outros slots nos dois idiomas, Cancelar e Gravar tudo. `tests/memory.test.mjs` cobre os valores dos ajustes. O happy-dom não calcula layout.
+
+**WebKitGTK 2.52.6, com headset simulado (22/12/2026).** Aplicativo web completo com IPC simulado, sem o aplicativo Tauri. Capturas fora do Git.
+
+| Cenário | Resultado |
+| --- | --- |
+| 1100 × 800, Retorno de voz e slot 01, nos dois temas e idiomas | Diálogo de 296 px de altura, como antes; os dois itens com o mesmo marcador e alinhamento |
+| 1100 × 800, só os slots 01 e 02, nos dois temas | Dois itens, sem ajustes |
+| 1100 × 800, três ajustes e dois slots, nos dois temas e idiomas | Lista de 176 px com rolagem; diálogo de 380 px, botões à vista |
+| 360 × 640, Retorno de voz e slot 01, nos dois temas | Texto inteiro, sem rolagem |
+| 360 × 460 (janela mínima), dez ajustes e dois slots | Só a lista rola, até o último item; botões à vista |
+| 700 × 300, abaixo do mínimo, doze itens | A lista encolhe para 48 px; botões à vista |
+| 1600 × 1200, dois itens | Diálogo de 296 px, sem esticar |
+| Teclado, com a lista maior que o espaço | Tab chega à lista com contorno, as setas rolam, e o foco inicial continua em **Cancelar** |
+| Gravar tudo, em todos os cenários | O pedido leva exatamente a lista mostrada |
+
+A revisão repetiu o fluxo no aplicativo Tauri compilado, com o A50 simulado: slots 01 e 02 pendentes ao gravar o 03. Textos, foco inicial, Esc e Gravar tudo corretos. A simulação não produz ajustes nativos pendentes.
+
+### Conferência da REF-057 no Hyprland do usuário em 22/12/2026
+
+Commit `f81d581`, A50 simulado.
+
+| Cenário | Resultado |
+| --- | --- |
+| Gravar o slot 03 com 01 e 02 pendentes | Slot 01 e Slot 02 na lista |
+| Tela cheia e 420 × 900, nos dois temas; 360 × 640 e 800 × 460, no claro | Diálogo sem esticar; Cancelar e Gravar tudo à vista |
+| Esc e Cancelar | Não gravam |
+| Gravar tudo | Conclui a gravação |
+
+- **Aprovado.** Sem falha no que foi verificado.
+- **Não verificado lá.** Retorno de voz, lista rolando, inglês, modo Avançado e o A50 real.
+- **Pendência da simulação, fora da REF-057.** No simulado, Gravar tudo grava só o slot pedido. Na bancada do PR #77, o headset gravou também o slot 01.

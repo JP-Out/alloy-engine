@@ -9,7 +9,13 @@ import {
   RefreshCw,
   X,
 } from "lucide-react";
-import { useId, useState, useSyncExternalStore } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { Button } from "../../../components/ui/button";
 import type { DeviceSnapshot, SavePending } from "../../../lib/contracts";
 import { errorText, useText, type Text } from "../../../lib/i18n";
@@ -40,7 +46,31 @@ function SaveDialog({
   onSave: () => void;
 }) {
   const t = useText();
-  const numbers = pending.slots.map(slotNumber);
+  const introId = useId();
+  const list = useRef<HTMLUListElement>(null);
+  const [scrolls, setScrolls] = useState(false);
+  const items = [
+    ...pending.native.map((item) => ({
+      key: item.setting as string,
+      ...pendingSetting(item, t),
+    })),
+    ...pending.slots.map((other) => ({
+      key: `slot-${other}`,
+      label: `${t("Slot")} ${slotNumber(other)}`,
+      detail: `${t("Pode ser gravado junto com o slot")} ${slotNumber(slot)}`,
+    })),
+  ];
+  // Só a lista rola. Ela entra na ordem do Tab quando não cabe, para as setas
+  // alcançarem os últimos itens.
+  useEffect(() => {
+    const element = list.current;
+    if (!element) return;
+    const observer = new ResizeObserver(() =>
+      setScrolls(element.scrollHeight > element.clientHeight),
+    );
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
   return (
     <SettingsDialog
       label="Gravar no headset"
@@ -57,33 +87,28 @@ function SaveDialog({
       >
         <X size={20} aria-hidden />
       </Button>
-      <p>
+      <p id={introId}>
         {t("O headset grava tudo de uma vez.")}
-        {pending.native.length > 0 &&
-          ` ${t("Junto com o slot")} ${slotNumber(slot)}, ${t("também serão gravados:")}`}
+        {items.length > 0 &&
+          ` ${t("Além do slot")} ${slotNumber(slot)}, ${t("estas alterações estão pendentes:")}`}
       </p>
-      {pending.native.length > 0 && (
-        <ul className="eq-save-pending">
-          {pending.native.map((item) => {
-            const { label, values } = pendingSetting(item, t);
-            return (
-              <li key={item.setting}>
-                <span className="eq-unsaved-dot" aria-hidden="true" />
-                <span>
-                  <strong>{label}</strong>
-                  <small>{values}</small>
-                </span>
-              </li>
-            );
-          })}
+      {items.length > 0 && (
+        <ul
+          ref={list}
+          className="eq-save-pending"
+          aria-labelledby={introId}
+          tabIndex={scrolls ? 0 : undefined}
+        >
+          {items.map(({ key, label, detail }) => (
+            <li key={key}>
+              <span className="eq-unsaved-dot" aria-hidden="true" />
+              <span>
+                <strong>{label}</strong>
+                <small>{detail}</small>
+              </span>
+            </li>
+          ))}
         </ul>
-      )}
-      {numbers.length > 0 && (
-        <p className="eq-caption">
-          {numbers.length === 1
-            ? `${t("O slot")} ${numbers[0]} ${t("também tem alterações não gravadas, que podem ser gravadas junto.")}`
-            : `${t("Os slots")} ${numbers.join(` ${t("e")} `)} ${t("também têm alterações não gravadas, que podem ser gravadas junto.")}`}
-        </p>
       )}
       <div className="settings-dialog-actions">
         <Button type="button" data-autofocus onClick={onCancel}>

@@ -45,16 +45,19 @@ test("pending native settings show the app names and both values", () => {
   const t = (text) => text;
   assert.deepEqual(
     pendingSetting({ setting: "sidetone", active: 100, saved: 0 }, t),
-    { label: "Retorno de voz", values: "Agora 100% · gravado 0%" },
+    {
+      label: "Retorno de voz",
+      detail: "Será gravado · agora 100% · gravado 0%",
+    },
   );
   assert.equal(
-    pendingSetting({ setting: "noise_gate", active: 1, saved: 3 }, t).values,
-    "Agora Noturno · gravado Torneio",
+    pendingSetting({ setting: "noise_gate", active: 1, saved: 3 }, t).detail,
+    "Será gravado · agora Noturno · gravado Torneio",
   );
   // Unknown units stay raw instead of claiming a percentage.
   assert.equal(
-    pendingSetting({ setting: "mic_eq", active: 2, saved: 0 }, t).values,
-    "Agora 2 · gravado 0",
+    pendingSetting({ setting: "mic_eq", active: 2, saved: 0 }, t).detail,
+    "Será gravado · agora 2 · gravado 0",
   );
 });
 
