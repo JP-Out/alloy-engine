@@ -77,7 +77,7 @@ Prototipar com os componentes e tokens do Foundations, nos dois temas, e entrega
 
 **3a. Só software (sem dispositivo físico):**
 
-**Situação em 21/12/2026:** concluídas a REF-020 (PR #48) e a REF-044 (PR #67). Pendentes: REF-023 e REF-045. REF-025: investigação concluída em 22/12/2026, com o protótipo aguardando aprovação.
+**Situação em 21/12/2026:** concluídas a REF-020 (PR #48) e a REF-044 (PR #67). Pendentes: REF-023 e REF-045. REF-025: investigação e protótipo aprovados e implementados em 22/12/2026 (PR #79, aguardando merge).
 
 | Ordem | REF     | O que investigar                                                       | Destrava                |
 | ----- | ------- | ---------------------------------------------------------------------- | ----------------------- |
@@ -617,7 +617,7 @@ Ajustes de regras, estados, navegação e interação. Inclui, futuramente, regr
 ### REF-025 — Ampliar as opções de layout e formato padrão de teclado
 
 - **Data:** 13/12/2026
-- **Status:** Investigação concluída em 22/12/2026. Protótipo aguardando a aprovação do usuário; sem código de produto
+- **Status:** Implementada em 22/12/2026, aguardando a revisão e o merge do PR #79. O usuário aprovou os 15 teclados do protótipo no mesmo dia, com a condição, cumprida, de a revisão não apontar correções
 - **Área:** Configurações / Teclados / Layout padrão e Formato padrão
 - **Categoria:** Lógica e comportamento funcional
 - **Comportamento atual:** Na seção Teclados das Configurações, o seletor Layout padrão oferece apenas ABNT2 e o seletor Formato padrão oferece apenas Full Size. Pela leitura inicial do código, cada conjunto de opções tem um único valor (`Abnt2` e `FullSize`), o que torna os seletores efetivamente sem alternativa.
@@ -635,15 +635,16 @@ Ajustes de regras, estados, navegação e interação. Inclui, futuramente, regr
 - **Resultado da investigação (22/12/2026):**
   - **Proposta:** ABNT2, ANSI e ISO em Full Size, TKL, 75%, 65% e 60%. São 15 pares, todos com desenho, então nenhuma combinação dos seletores fica incompatível. O 96% (pouca diferença para o Full Size) e o 40% (sem arranjo comum entre fabricantes) ficam fora.
   - **Protótipo:** [prancha REF-025](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=858-72005), com os 15 teclados e os seletores nos dois temas. Medidas e conferência em [experimentos/teclado-layouts](../experimentos/teclado-layouts/README.md).
-  - **Hoje:** só existe o par ABNT2 / Full Size. Os seletores das Preferências já filtram pelos pares do renderer; os das Configurações globais listam todas as opções do catálogo. O contorno em L do Enter, as cores do Spectrum e a persistência aceitam outras geometrias sem mudança de estrutura.
+  - **Antes:** só existia o par ABNT2 / Full Size. Os seletores das Preferências já filtram pelos pares do renderer; os das Configurações globais listam todas as opções do catálogo. O contorno em L do Enter, as cores do Spectrum e a persistência aceitam outras geometrias sem mudança de estrutura.
   - **Relação com a REF-020:** o bloqueio dos seletores vinha da falta de identidade persistente, resolvida no PR #48. Ter uma única opção não os desabilitava, só os deixava sem alternativa.
-- **Decisões a validar:**
-  - ABNT2 em 75% e 65%: com a seta para cima na linha do Shift, não sobra espaço para a tecla `/ ?`. A proposta desenha sem ela, com Shift direito de 1,75u. A evidência é indireta: um [relato de usuários do RK84](https://www.clubedohardware.com.br/forums/topic/1644534-como-usar-o-no-teclado-rk-royal-kludge-rk84-75-abnt/) e um [artigo sobre a tecla](https://typingsafari.com/blog/tecla-extra-abnt2-barra-interrogacao-intlro). A alternativa é não oferecer esses dois pares, o que exige tratar a combinação incompatível nos seletores.
+- **Decisões aprovadas (22/12/2026):**
+  - ABNT2 em 75% e 65%: com a seta para cima na linha do Shift, não sobra espaço para a tecla `/ ?`. A proposta desenha sem ela, com Shift direito de 1,75u. A evidência é indireta: um [relato de usuários do RK84](https://www.clubedohardware.com.br/forums/topic/1644534-como-usar-o-no-teclado-rk-royal-kludge-rk84-75-abnt/) e um [artigo sobre a tecla](https://typingsafari.com/blog/tecla-extra-abnt2-barra-interrogacao-intlro).
   - ISO com as legendas do Reino Unido.
-  - Teclas do mesmo tamanho em todos os formatos, com o teclado centralizado. Hoje o CSS estica qualquer geometria até 864 px, e o 60% ficaria 1,5 vez maior.
+  - Teclas do mesmo tamanho em todos os formatos, com o teclado centralizado. O CSS anterior esticava qualquer geometria até 864 px, e o 60% ficaria 1,5 vez maior.
   - Texto de ajuda em Layout padrão e Formato padrão: "Usado com a detecção desligada ou quando o layout não é identificado." (e "o formato"). Com a detecção ligada, o VATA PRO é sempre reconhecido como ABNT2 Full Size e trocar o padrão não muda a prévia dele.
-- **Cuidados na implementação:**
-  - Um valor novo gravado faz uma versão anterior do app falhar ao ler as configurações (`from_json` e `patched` em `src-tauri/src/persistence/settings.rs`). Pela [RELEASE_POLICY.md](../RELEASE_POLICY.md), a mudança não cabe em uma PATCH.
+- **Implementação:** `keyboard_geometry` em `crates/alloy-core/src/keyboard.rs` gera os 15 pares, exportados em `KEYBOARD_GEOMETRIES`. A largura natural do desenho vem da geometria e só encolhe em janela estreita. Pause, Home, AltGr e Enter em tecla de 1u usam legenda de 10 px. A nota "A prévia visual será aplicada quando o renderer estiver disponível." foi para junto das opções de animação, as únicas ainda sem efeito. [Validação](../TESTING.md#ref-025--layouts-e-formatos-de-teclado).
+- **Limitações e dependências:**
+  - Um valor novo gravado ou exportado não é lido por versões anteriores do app. A versão 0.2.0 já recusa o banco atual (schema 7). Pela [RELEASE_POLICY.md](../RELEASE_POLICY.md), a mudança não cabe em uma PATCH.
   - A REF-043 (tecla pressionada) precisa associar `KeyboardEvent.code` às teclas de cada layout, não só do ABNT2.
 
 ### REF-029 — Ocultar o botão Desfazer depois de Restaurar os parâmetros do preset

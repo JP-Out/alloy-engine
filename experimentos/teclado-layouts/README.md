@@ -1,13 +1,13 @@
 # Layouts e formatos de teclado · REF-025
 
-Geometrias propostas para a prévia de teclado: ABNT2, ANSI e ISO em Full Size, TKL, 75%, 65% e 60%. O aplicativo não usa este diretório. O [protótipo no Figma](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=858-72005) tem as mesmas teclas, medidas e legendas.
+Geometrias do protótipo da prévia de teclado: ABNT2, ANSI e ISO em Full Size, TKL, 75%, 65% e 60%. O aplicativo gera as suas em `crates/alloy-core/src/keyboard.rs`; este diretório é a referência independente usada para conferi-las. O [protótipo no Figma](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=858-72005) tem as mesmas teclas, medidas e legendas.
 
 ```sh
 python3 gerar_geometrias.py             # JSON na estrutura de KeyboardGeometry
 python3 gerar_geometrias.py --conferir  # valida os 15 pares
 ```
 
-`--conferir` verifica IDs únicos, ausência de sobreposição, dimensões e total de teclas, e exige que o ABNT2 Full Size seja igual ao de `src/lib/contracts.ts`.
+`--conferir` verifica IDs únicos, ausência de sobreposição, dimensões e total de teclas, e exige que os 15 pares sejam iguais aos de `src/lib/contracts.ts`.
 
 | Formato | Largura × altura das teclas | ABNT2 | ANSI | ISO |
 | --- | --- | --- | --- | --- |

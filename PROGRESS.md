@@ -175,4 +175,4 @@ PR #78. [Decisões](docs/NOTAS-USO.md#ref-052--equalizador-sem-sobreposição-na
 
 ## REF-025 · Layouts e formatos de teclado · 22/12/2026
 
-Investigação concluída e [protótipo no Figma](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=858-72005) com 15 pares, aguardando aprovação. [Resultado e decisões](docs/NOTAS-USO.md#ref-025--ampliar-as-opções-de-layout-e-formato-padrão-de-teclado). Sem código de produto.
+PR #79. ABNT2, ANSI e ISO em Full Size, TKL, 75%, 65% e 60%, conforme o [protótipo aprovado](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=858-72005). [Resultado e decisões](docs/NOTAS-USO.md#ref-025--ampliar-as-opções-de-layout-e-formato-padrão-de-teclado). [Validação](TESTING.md#ref-025--layouts-e-formatos-de-teclado) no WebKitGTK com teclado simulado.

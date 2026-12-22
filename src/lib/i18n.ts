@@ -353,7 +353,17 @@ const english = {
   "Layout padrão": "Default layout",
   "Formato padrão": "Default form factor",
   ABNT2: "ABNT2",
+  ANSI: "ANSI",
+  ISO: "ISO",
   "Full Size": "Full Size",
+  TKL: "TKL",
+  "75%": "75%",
+  "65%": "65%",
+  "60%": "60%",
+  "Usado com a detecção desligada ou quando o layout não é identificado.":
+    "Used when detection is off or the layout is not identified.",
+  "Usado com a detecção desligada ou quando o formato não é identificado.":
+    "Used when detection is off or the form factor is not identified.",
   "Animações da prévia RGB": "RGB preview animations",
   "Fluidez da prévia": "Preview frame rate",
   Econômica: "Economy",

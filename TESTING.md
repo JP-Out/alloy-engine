@@ -1676,3 +1676,27 @@ O usuário aprovou o tamanho pelas capturas em 22/12/2026. Este roteiro ainda n�
 | Editar um ganho pelo campo e pelo trilho na janela estreita | O valor muda e continua legível |
 | Maximizar a janela e criar ou excluir presets | Os painéis e a memória não se movem |
 | Avaliar o tamanho do equalizador com a janela maximizada | Altura e largura agradam |
+
+## REF-025 · Layouts e formatos de teclado
+
+**Automatizado.** `crates/alloy-core/src/keyboard.rs` cobre total de teclas, dimensões, IDs únicos e ausência de sobreposição nos 15 pares, e as diferenças em torno do Enter e do Shift. `tests/vata.test.mjs` exige um desenho para cada combinação dos seletores e confere a precedência da detecção sobre o padrão global. `tests/dom/identity.test.mjs` cobre as opções e a troca de um campo sem alterar o outro. `experimentos/teclado-layouts/gerar_geometrias.py --conferir` compara os 15 pares com o protótipo.
+
+**WebKitGTK 2.52.6, com teclado simulado (22/12/2026).** Página real com IPC simulado, sem o aplicativo Tauri. Capturas fora do Git.
+
+| Cenário | Resultado |
+| --- | --- |
+| 15 pares em Iluminação, 1440 × 900 | Prévia de 864, 702, 612, 612 e 576 px, centralizada; nenhuma legenda mais larga que a tecla |
+| 15 pares em Iluminação, 360 px | Prévia inteira, reduzida na proporção; sem rolagem horizontal |
+| Preferências do teclado, dois temas | Listas com três layouts e cinco formatos; ISO 65% escolhido aparece em Iluminação |
+| Configurações globais, dois temas | Textos de ajuda nos dois padrões, sem cortes |
+
+### Conferência na janela real
+
+Este roteiro ainda não foi executado.
+
+| Passo | Resultado esperado |
+| --- | --- |
+| Personalizar a representação e trocar layout e formato | A prévia de Iluminação muda; o teclado não recebe nenhum comando |
+| Fechar e reabrir o Alloy | A escolha continua |
+| Voltar a Usar padrão global com a detecção ligada | A prévia volta a ABNT2 Full Size |
+| Desligar a detecção e trocar os padrões globais | A prévia segue os padrões escolhidos |

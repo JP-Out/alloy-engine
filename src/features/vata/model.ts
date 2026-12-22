@@ -6,7 +6,7 @@
  * nunca é apresentado como estado do hardware.
  */
 import {
-  ABNT2_FULL_SIZE,
+  KEYBOARD_GEOMETRIES,
   VATA_EFFECTS,
   VATA_LEVEL_MAX,
   VATA_PALETTE_POSITIONS,
@@ -265,7 +265,7 @@ export function isDemoInventory(
 }
 
 /** Renderizadores implementados. Cada par de layout e formato tem a sua geometria. */
-const renderers: ReadonlyArray<KeyboardGeometry> = [ABNT2_FULL_SIZE];
+const renderers: ReadonlyArray<KeyboardGeometry> = KEYBOARD_GEOMETRIES;
 
 export const supportedKeyboards = renderers.map(({ layout, format }) => ({
   layout,

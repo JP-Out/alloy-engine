@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Geometrias propostas para a REF-025 (protótipo, sem uso pelo aplicativo).
+"""Geometrias do protótipo da REF-025 (referência, sem uso pelo aplicativo).
 
 Escreve na saída padrão, em JSON, os 15 pares de layout e formato na mesma
 estrutura do contrato KeyboardGeometry (crates/alloy-core/src/keyboard.rs).
-`--conferir` valida os pares e compara o ABNT2 Full Size com o contrato atual.
+`--conferir` valida os pares e os compara com o contrato gerado do Rust.
 """
 
 import json
@@ -214,7 +214,7 @@ def geometria(layout, formato):
         "id": f"{layout}-{formato.replace('_', '-')}",
         "revision": 1,
         "layout": layout,
-        "format": formato if formato.isalpha() or "_" in formato else f"percent_{formato}",
+        "format": formato if formato.isalpha() or "_" in formato else f"percent{formato}",
         "width": max(r["x"] + r["w"] for r in rects),
         "height": max(r["y"] + r["h"] for r in rects),
         "paddingX": 20,
@@ -235,7 +235,7 @@ ALTURAS = (220, 220, 212, 176, 176)
 
 def conferir(todas):
     for g in todas:
-        layout, formato = g["layout"], g["format"].removeprefix("percent_")
+        layout, formato = g["layout"], g["format"].removeprefix("percent")
         i = FORMATOS.index(formato)
         ids = [t["id"] for t in g["keys"]]
         assert len(ids) == len(set(ids)), (g["id"], "ids repetidos")
@@ -250,18 +250,20 @@ def conferir(todas):
                 )
                 assert a == b or separadas, (g["id"], a, b)
     texto = CONTRATO.read_text(encoding="utf-8")
-    inicio = texto.index("ABNT2_FULL_SIZE")
-    atual, _ = json.JSONDecoder().raw_decode(texto, texto.index("{", inicio))
-    novo = todas[0]
+    inicio = texto.index("[\n", texto.index("const KEYBOARD_GEOMETRIES")) + 2
+    linhas = texto[inicio : texto.index("\n];", inicio)].splitlines()
+    atuais = [json.loads(linha.strip().removesuffix(",")) for linha in linhas]
     chave = lambda t: t["id"]
-    assert sorted(atual["keys"], key=chave) == sorted(novo["keys"], key=chave)
-    assert {**atual, "keys": 0} == {**novo, "keys": 0}
+    assert len(atuais) == len(todas)
+    for atual, novo in zip(atuais, todas):
+        assert {**atual, "keys": 0} == {**novo, "keys": 0}, novo["id"]
+        assert sorted(atual["keys"], key=chave) == sorted(novo["keys"], key=chave)
 
 
 if __name__ == "__main__":
     todas = [geometria(l, f) for l in LAYOUTS for f in FORMATOS]
     if "--conferir" in sys.argv:
         conferir(todas)
-        print(f"{len(todas)} pares conferidos; ABNT2 Full Size igual ao contrato atual")
+        print(f"{len(todas)} pares conferidos e iguais aos do contrato")
     else:
         print(json.dumps(todas, ensure_ascii=False, indent=2))

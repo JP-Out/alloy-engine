@@ -22,8 +22,14 @@ export const choices = {
     last_access: "Último acesso",
     custom: "Ordem personalizada",
   },
-  keyboardLayout: { abnt2: "ABNT2" },
-  keyboardFormat: { full_size: "Full Size" },
+  keyboardLayout: { abnt2: "ABNT2", ansi: "ANSI", iso: "ISO" },
+  keyboardFormat: {
+    full_size: "Full Size",
+    tkl: "TKL",
+    percent75: "75%",
+    percent65: "65%",
+    percent60: "60%",
+  },
   previewRate: { economy: "Econômica", balanced: "Equilibrada", high: "Alta" },
 } as const;
 

@@ -383,14 +383,20 @@ export function SettingsPage({
               {card(
                 3,
                 <>
+                  {toggle("detectKeyboard")}
+                  {select(
+                    "keyboardLayout",
+                    "Usado com a detecção desligada ou quando o layout não é identificado.",
+                  )}
+                  {select(
+                    "keyboardFormat",
+                    "Usado com a detecção desligada ou quando o formato não é identificado.",
+                  )}
                   <p className="settings-section-note">
                     {t(
                       "A prévia visual será aplicada quando o renderer estiver disponível.",
                     )}
                   </p>
-                  {toggle("detectKeyboard")}
-                  {select("keyboardLayout")}
-                  {select("keyboardFormat")}
                   {toggle("animateRgb")}
                   {select(
                     "previewRate",
