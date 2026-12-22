@@ -1,6 +1,10 @@
+/* REF-061: a página ocupa pelo menos a altura útil da janela; em duas colunas,
+   o editor e os presets dividem o que sobra acima da memória. */
 .eq-page {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 24px;
+  min-block-size: 100%;
   max-inline-size: 1280px;
   margin-inline: auto;
   container-type: inline-size;
@@ -337,9 +341,27 @@
   height: 18px;
 }
 
+.eq-editor-body {
+  display: grid;
+  gap: 16px;
+  min-inline-size: 0;
+}
+
+/* O gráfico cresce com o editor; os campos da banda mantêm a altura. */
+.eq-editor-body:has(> .eq-curve) {
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+
+.eq-curve {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+
 .eq-chart {
   position: relative;
-  block-size: 234px;
+  flex: 1 0 auto;
+  min-block-size: 234px;
   background: var(--alloy-background);
   border: 1px solid var(--alloy-outline);
   border-radius: 8px;
@@ -530,8 +552,12 @@
   min-inline-size: 0;
 }
 
+/* O recuo de 4 px deixa o contorno de foco da primeira e da última linha
+   inteiro dentro da área que rola; a margem o compensa. */
 .eq-custom-list {
-  max-block-size: min(40dvh, 220px);
+  padding: 4px;
+  margin: -4px;
+  scroll-padding-block: 4px;
   overflow: auto;
   scrollbar-width: thin;
 }
@@ -577,6 +603,7 @@
 }
 
 .eq-preset-check {
+  flex: none;
   color: var(--alloy-muted);
 }
 
@@ -836,9 +863,43 @@
   .eq-library {
     min-block-size: 0;
   }
+}
+
+/* REF-061: painéis com a mesma altura, dada pela janela. A lista de presets não
+   entra na conta: ela ocupa o que sobra (três linhas, no mínimo) e rola. Em
+   janelas baixas, a página rola como antes. */
+@container (width > 880px) {
+  .eq-columns {
+    flex: 1 0 auto;
+    align-items: stretch;
+    max-block-size: 800px;
+  }
+
+  .eq-editor {
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .eq-fader-track,
+  .eq-fader-labels > div {
+    align-self: stretch;
+    block-size: auto;
+    min-block-size: 144px;
+  }
+
+  .eq-library,
+  .eq-library-group:last-child {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .eq-library-group:last-child {
+    flex: 1 0 auto;
+  }
 
   .eq-custom-list {
-    max-block-size: none;
+    flex: 1 0 0;
+    align-content: start;
+    min-block-size: 136px;
   }
 }
 

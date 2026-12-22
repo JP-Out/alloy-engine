@@ -1,4 +1,4 @@
-// REF-052: o Equalizador em janela estreita.
+// REF-052 e REF-061: o Equalizador em janela estreita e a altura dos painéis.
 // O happy-dom não calcula layout; aqui ficam a estrutura, os nomes acessíveis
 // e as regras de CSS que sustentam a validação visual feita no WebKitGTK.
 // Roda em processo próprio (veja o script `test`): registra globais de DOM.
@@ -181,4 +181,49 @@ test("REF-052: a composição estreita vale só até 440 px de contêiner", () =
   const wide = base();
   assert.doesNotMatch(wide, /\.eq-wide-label/);
   assert.match(block(wide, ".eq-fader-hz"), /display: none/);
+});
+
+test("REF-061: a quantidade de presets não define a altura dos painéis", () => {
+  // Sem teto fixo em nenhuma largura; em duas colunas a lista tem base zero.
+  for (const [, body] of css.matchAll(/\.eq-custom-list\s*\{([^{}]*)\}/g))
+    assert.doesNotMatch(body, /max-block-size/);
+  const columns = block(css, "@container (width > 880px)");
+  assert.match(block(columns, ".eq-columns"), /align-items: stretch/);
+  assert.match(block(columns, ".eq-columns"), /flex: 1 0 auto/);
+  const list = block(columns, ".eq-custom-list");
+  assert.match(list, /flex: 1 0 0/);
+  assert.match(list, /min-block-size: 136px/);
+  assert.match(block(css, ".eq-page"), /min-block-size: 100%/);
+});
+
+test("REF-061: o gráfico cresce e fica separado dos campos da banda", () => {
+  const wide = base();
+  assert.match(block(wide, ".eq-editor-body"), /display: grid;\s*gap: 16px/);
+  assert.match(
+    block(wide, ".eq-editor-body:has(> .eq-curve)"),
+    /grid-template-rows: minmax\(0, 1fr\) auto/,
+  );
+  assert.match(block(wide, ".eq-chart"), /min-block-size: 234px/);
+});
+
+test("REF-061: criar e importar ficam fora da área que rola", async () => {
+  for (const count of [0, 1, 8])
+    await mount(count, (container) => {
+      const list = container.querySelector(".eq-custom-list");
+      assert.equal(list.querySelectorAll(".eq-preset-row").length, count);
+      const library = container.querySelector(".eq-library");
+      for (const name of [/Importar/, /Criar|Novo/]) {
+        const button = [...library.querySelectorAll("button")].find((b) =>
+          name.test(b.getAttribute("aria-label") ?? b.textContent),
+        );
+        assert.ok(button, String(name));
+        assert.ok(!list.contains(button));
+      }
+    });
+});
+
+test("REF-061: o contorno de foco cabe na lista que rola", () => {
+  const list = block(base(), ".eq-custom-list");
+  assert.match(list, /padding: 4px/);
+  assert.match(list, /margin: -4px/);
 });
