@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Evitar textos explicativos sobre o funcionamento interno da interface (tooltips e notas do tipo "como isso funciona"): manter apenas mensagens curtas que informem um fato ou um estado úteis ao usuário. Manter tudo padronizado: usar somente as cores, os tamanhos e os espaçamentos já definidos no Design System (quadro Foundations do Figma: https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65), sem inventar valores novos; se faltar um valor, defini-lo primeiro no Figma a partir dos tokens existentes. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 19 referências pendentes — nenhuma de interface, 9 de lógica e 10 de prototipação.
+**Resumo:** 20 referências pendentes — 1 de interface, 9 de lógica e 10 de prototipação.
 
 ## Ordem de execução
 
@@ -433,6 +433,19 @@ Ajustes de aparência, layout e padronização de componentes com referência vi
 - **Ajuste pedido pelo usuário (22/12/2026):** A primeira versão esticava os painéis até 736 px a 1920 × 1080, e o usuário achou o equalizador grande demais e largo demais. A altura deixou de seguir a janela e a largura máxima da visão passou de 1280 para 1040 px (editor de 982 para 742 px). Ele confirmou que achava a visão larga demais e estranhou a lista ainda não rolar com cinco presets pessoais; agora ela rola a partir do quarto.
 - **Correção incluída:** Desde o PR #77, o gráfico do modo Avançado encostava nos campos da banda. O intervalo de 16 px voltou em todas as larguras.
 - **Status:** Concluída (22/12/2026, merge do PR #78, junto com a REF-052). Tamanho aprovado pelo usuário: 1040 px de largura e trilhos de 294 px. Validada no WebKitGTK com headset simulado; o usuário aprovou pelas capturas, sem ensaio na janela real. Revisada em outra sessão do Claude, sem DuoForge. Ver a [validação no WebKitGTK](../TESTING.md#ref-052-e-ref-061--equalizador-estreito-e-altura-dos-painéis).
+
+### REF-062 — Texto quando não há presets em Meus presets
+
+- **Área:** A50 → Equalizador → Presets → Meus presets.
+- **Pedido do usuário (22/12/2026):** Mostrar um texto centralizado quando não houver nenhum preset personalizado. Prototipar no Figma e implementar em seguida.
+- **Comportamento anterior:** Sem presets pessoais, a área abaixo de Meus presets ficava vazia.
+- **Decisão visual:** Uma linha no centro da área da lista, com "Nenhum preset personalizado" em português e "No custom presets" em inglês. Usa Control Caption (13/18) e Text Secondary. [Protótipo no Figma](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=863-74542).
+- **Critérios de aceite:**
+  - O texto aparece só quando a biblioteca carregou e não há preset pessoal. Some ao criar, duplicar ou importar o primeiro e volta ao excluir o último.
+  - Não aparece durante o carregamento nem quando a carga falha.
+  - Em duas colunas, os painéis mantêm os 524 px da REF-061. Com os painéis empilhados, o texto ocupa a altura de um item, e criar o primeiro preset não desloca a memória do headset.
+  - Texto inteiro e centralizado nos dois temas e idiomas, até 360 px de janela.
+- **Status:** Implementada em 22/12/2026, aguardando revisão e a confirmação do texto pelo usuário antes do merge. Validada no WebKitGTK com a página real e IPC simulado, sem ensaio na janela real. Ver a [validação](../TESTING.md#ref-062--texto-de-meus-presets-vazio).
 
 ## Lógica e comportamento funcional
 

@@ -1676,3 +1676,15 @@ O usuário aprovou o tamanho pelas capturas em 22/12/2026. Este roteiro ainda n�
 | Editar um ganho pelo campo e pelo trilho na janela estreita | O valor muda e continua legível |
 | Maximizar a janela e criar ou excluir presets | Os painéis e a memória não se movem |
 | Avaliar o tamanho do equalizador com a janela maximizada | Altura e largura agradam |
+
+## REF-062 · Texto de Meus presets vazio
+
+**Automatizado.** `tests/dom/equalizer-layout.test.mjs` cobre o texto nos dois idiomas, a troca ao criar o primeiro preset e excluir o último, e a ausência do texto durante o carregamento e na falha.
+
+**WebKitGTK, com IPC simulado (22/12/2026).** Página real do Equalizador, sem o aplicativo Tauri. Capturas fora do Git.
+
+| Cenário | Resultado |
+| --- | --- |
+| 1440 × 900, zero, um e cinco presets pessoais | Painéis de 524 px e lista de 136 px em todos; texto no centro da lista |
+| 700 px, zero e um preset pessoal | Painel de Presets com 436 px nos dois |
+| 360 px, português no Básico e inglês no Avançado | Texto inteiro e centralizado, sem rolagem horizontal |
