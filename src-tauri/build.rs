@@ -93,6 +93,7 @@ fn main() {
         "discard_settings_import",
         "list_diagnostics",
         "export_diagnostics",
+        "report_device_image",
         "list_eq_presets",
         "create_eq_preset",
         "edit_eq_preset",

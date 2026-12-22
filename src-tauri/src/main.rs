@@ -179,6 +179,7 @@ fn main() {
             commands::settings::discard_settings_import,
             commands::settings::list_diagnostics,
             commands::settings::export_diagnostics,
+            commands::settings::report_device_image,
             commands::equalizer::list_eq_presets,
             commands::equalizer::create_eq_preset,
             commands::equalizer::edit_eq_preset,

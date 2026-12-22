@@ -608,6 +608,22 @@ pub struct DiagnosticEntry {
     pub code: String,
 }
 
+/// What happened to the photo of a device in the window (REF-045).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum DeviceImageOutcome {
+    /// The resource did not arrive.
+    LoadFailed,
+    /// It arrived, with the right size, but its data does not decode.
+    DecodeFailed,
+    /// Neither loaded nor failed within the limit.
+    TimedOut,
+    /// A later attempt worked.
+    Recovered,
+    /// Every attempt failed and the placeholder took its place.
+    Unavailable,
+}
+
 #[derive(Debug, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct PendingImport {

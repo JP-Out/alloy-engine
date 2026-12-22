@@ -15,6 +15,7 @@ A seção _Não publicado_ acumula o que já está na `main`. O PR _Prepara a re
 
 - ASTRO A50: o Equalizador não sobrepõe mais bandas, valores e controles na janela estreita.
 - ASTRO A50: em duas colunas, o editor e os presets têm a mesma altura, e a visão ficou mais estreita em telas grandes. A quantidade de presets não desloca mais a memória do headset.
+- A foto de um periférico que chega incompleta é carregada de novo, em vez de deixar a área vazia até fechar o aplicativo. Se não carregar, aparece **Imagem indisponível**. A falha fica nos registros do aplicativo.
 
 ### Removido
 

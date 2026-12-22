@@ -1676,3 +1676,20 @@ O usuário aprovou o tamanho pelas capturas em 22/12/2026. Este roteiro ainda n�
 | Editar um ganho pelo campo e pelo trilho na janela estreita | O valor muda e continua legível |
 | Maximizar a janela e criar ou excluir presets | Os painéis e a memória não se movem |
 | Avaliar o tamanho do equalizador com a janela maximizada | Altura e largura agradam |
+
+## REF-045 · Foto do periférico que não carrega
+
+**Automatizado.** `tests/dom/device-image.test.mjs` cobre `load` com dados incompletos, erro, falta de resposta, limite de tentativas, reaproveitamento do endereço que funcionou, saída da tela durante a decodificação e independência entre os periféricos. O happy-dom não busca imagens: a carga e a decodificação são simuladas. O teste `device_image_records_name_the_model_and_refuse_an_unknown_one` cobre os registros.
+
+**WebKitGTK 2.52.6, em 22/12/2026.** Build web real com IPC simulado e falha injetada só na foto do teclado; Home em grade e em lista e Configurações. Capturas fora do Git.
+
+| Cenário | Resultado |
+| --- | --- |
+| `main`, primeira carga incompleta | Teclado vazio nas três telas, uma só carga, nenhum erro; headset normal |
+| Correção, primeira carga incompleta, com erro ou sem resposta | Imagem recuperada na segunda carga (após 5 s, sem resposta) e presente nas três telas |
+| Correção, toda carga incompleta, nos dois temas e a 360 px | "Imagem indisponível" nas três telas, sem mudar o tamanho dos cartões |
+| Correção, imagem íntegra, nos dois temas | Uma carga, nenhum registro |
+| Aplicativo Dev compilado, demonstração, 24 aberturas com perfil novo | Imagem presente em todas, nenhum registro |
+| Aplicativo Dev compilado com a foto cortada ao meio | "Image unavailable" na Home; `decode_failed` e `unavailable` no banco |
+
+Falta observar o uso normal no WebKitGTK 2.54 do usuário. Se a imagem sumir, abrir **Configurações → Registros do aplicativo** e procurar `image_vata_pro`.

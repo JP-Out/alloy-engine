@@ -401,8 +401,12 @@
 }
 
 /* Imagem larga (teclado): altura fixa, como antes; a largura cede à janela. */
-.device-identity[data-size="wide"] img {
+.device-identity[data-size="wide"] :is(img, .device-image-missing) {
   block-size: 166px;
+}
+
+.device-identity[data-size="compact"] .device-image-missing {
+  block-size: 125px;
 }
 
 .device-identity .device-local-name {

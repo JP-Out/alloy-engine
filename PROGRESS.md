@@ -172,3 +172,7 @@ PR #77. [Decisões](docs/NOTAS-USO.md#ref-013--reorganizar-as-ações-dos-slots-
 ## REF-052 e REF-061 · Layout do Equalizador · 22/12/2026
 
 PR #78. [Decisões](docs/NOTAS-USO.md#ref-052--equalizador-sem-sobreposição-na-janela-estreita-360-px). [Validação](TESTING.md#ref-052-e-ref-061--equalizador-estreito-e-altura-dos-painéis) no WebKitGTK com headset simulado. Tamanho aprovado pelo usuário pelas capturas, sem ensaio na janela real.
+
+## REF-045 · Imagem do teclado que some · 22/12/2026
+
+Em revisão. [Causa provável, limites e correção](docs/NOTAS-USO.md#ref-045--investigar-a-imagem-do-teclado-ausente-em-uma-sessão-do-aplicativo). [Validação](TESTING.md#ref-045--foto-do-periférico-que-não-carrega) com falha injetada; a falha original não se repetiu.

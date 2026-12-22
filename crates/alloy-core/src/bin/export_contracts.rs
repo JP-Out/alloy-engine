@@ -116,6 +116,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         WindowDecoration::decl(&config),
         DesktopInfo::decl(&config),
         DiagnosticEntry::decl(&config),
+        DeviceImageOutcome::decl(&config),
         PendingImport::decl(&config),
         FieldKind::decl(&config),
         Compatibility::decl(&config),

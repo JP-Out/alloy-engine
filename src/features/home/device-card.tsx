@@ -7,6 +7,7 @@ import {
   Cable,
   Unplug,
 } from "lucide-react";
+import { DeviceImage } from "../../components/device-image";
 import { UsbIcon } from "../../components/icons/usb";
 import { useId, type DragEvent, type KeyboardEvent } from "react";
 import { useText } from "../../lib/i18n";
@@ -115,8 +116,13 @@ export function DeviceCard({ device, onOpen, reorder }: DeviceCardProps) {
           device.connection === "disconnected" ? "" : undefined
         }
       >
-        {visual ? (
-          <img src={visual.source} alt="" draggable={false} decoding="async" />
+        {visual && device.model !== "unknown" ? (
+          <DeviceImage
+            model={device.model}
+            source={visual.source}
+            draggable={false}
+            decoding="async"
+          />
         ) : (
           <Cable className="text-muted" size={48} aria-hidden />
         )}

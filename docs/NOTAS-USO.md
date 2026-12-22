@@ -77,7 +77,7 @@ Prototipar com os componentes e tokens do Foundations, nos dois temas, e entrega
 
 **3a. Só software (sem dispositivo físico):**
 
-**Situação em 21/12/2026:** concluídas a REF-020 (PR #48) e a REF-044 (PR #67). Pendentes: REF-023, REF-025 e REF-045.
+**Situação em 21/12/2026:** concluídas a REF-020 (PR #48) e a REF-044 (PR #67). Pendentes: REF-023 e REF-025. REF-045 em revisão.
 
 | Ordem | REF     | O que investigar                                                       | Destrava                |
 | ----- | ------- | ---------------------------------------------------------------------- | ----------------------- |
@@ -773,7 +773,11 @@ Ajustes de regras, estados, navegação e interação. Inclui, futuramente, regr
 ### REF-045 — Investigar a imagem do teclado ausente em uma sessão do aplicativo
 
 - **Data:** 16/12/2026
-- **Status:** Pendente — investigação de falha intermitente
+- **Status:** Em revisão (22/12/2026). A falha original não se repetiu e a origem dela não está comprovada; o sintoma foi reproduzido e a interface passou a detectar, recuperar e registrar a falha.
+  - **Comprovado (WebKitGTK 2.52.6, falha injetada):** se a foto chega incompleta, o WebKit dispara `load`, informa o tamanho certo (680 px) e não pinta nada, nem a parte recebida. Ele guarda essa imagem na sessão e a repete em qualquer tela com o mesmo endereço, sem nova carga. Com uma única carga incompleta, a versão anterior mostra o relatado: teclado vazio na Home, na grade e na lista, e nas Configurações, com o headset normal. Só `decode()` acusa o defeito. Um erro comum de carga (`error`) não explica o relato, porque a tela seguinte carrega de novo e recupera. Uma carga sem resposta também deixaria a área vazia.
+  - **Hipótese:** na sessão de 16/12/2026 o WebKit ficou com dados incompletos ou não decodificados da foto. O que causaria isso é desconhecido: o Tauri e o wry entregam o arquivo inteiro da memória. O atributo `decoding="async"` não basta como causa, pois as Configurações não o usam. Uma falha de pintura na aceleração gráfica do WebKitGTK 2.54 não foi descartada, e a interface não teria como detectá-la.
+  - **Não reproduzido:** 24 aberturas do aplicativo Dev compilado, com perfil novo em cada uma, sempre com a imagem e sem registro.
+  - **Correção:** `src/components/device-image.tsx`, usado na Home e nas Configurações, confere a decodificação, espera até 5 s pela carga e tenta mais duas vezes com outro endereço; a tela seguinte já usa o endereço que funcionou. Se nada funcionar, um ícone com "Imagem indisponível" ocupa o lugar da foto. Cada desfecho entra uma vez por sessão em **Registros do aplicativo** (`image_vata_pro` ou `image_astro_a50`; `load_failed`, `decode_failed`, `timed_out`, `recovered`, `unavailable`). Se a imagem sumir de novo sem nenhum desses registros, a falha é de pintura.
 - **Área:** Home / Configurações do dispositivo / Imagens dos periféricos
 - **Categoria:** Lógica e comportamento funcional
 - **Comportamento atual:** Na primeira abertura do `npm run preview` depois de uma nova compilação (branch da REF-001, canal Dev, demonstração), o cartão do Redragon VATA PRO na Home mostrou o nome e o estado, mas a área da imagem ficou vazia, com o espaço reservado. A imagem também faltou nas Configurações do teclado e não voltou com hover, troca entre grade e lista ou redimensionamento da janela. Em cerca de dez aberturas seguintes não se repetiu, e o usuário nunca a tinha visto na `main`.
