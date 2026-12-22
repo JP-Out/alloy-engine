@@ -191,4 +191,4 @@ PR #83. [Causa e correção](docs/NOTAS-USO.md#ref-045--investigar-a-imagem-do-t
 
 ## REF-057 · Lista única em Gravar no headset · 22/12/2026
 
-Em revisão. [Decisões](docs/NOTAS-USO.md#ref-057--listar-os-slots-e-os-ajustes-pendentes-juntos-em-gravar-no-headset). [Validação](TESTING.md#ref-057--lista-única-em-gravar-no-headset) no WebKitGTK com headset simulado.
+PR #85 em revisão. [Decisões](docs/NOTAS-USO.md#ref-057--listar-os-slots-e-os-ajustes-pendentes-juntos-em-gravar-no-headset). [Validação](TESTING.md#ref-057--lista-única-em-gravar-no-headset) no WebKitGTK com headset simulado.
