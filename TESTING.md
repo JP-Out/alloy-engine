@@ -1793,6 +1793,6 @@ Se a imagem sumir, abrir **Configurações → Registros do aplicativo** e procu
 | ANSI 60% (escuro), 106 códigos | 106 conferidos; as teclas sem desenho não acendem nada |
 | Linha do tempo nos dois temas, com efeito e com a iluminação apagada | Acesa, a meio do esmaecimento em 2,3 s e normal em 2,9 s |
 | Animações da interface desligadas | Acesa em 1,75 s e apagada em 2,2 s, sem esmaecer |
-| Ligar a opção, fechar e abrir o aplicativo | Continua ligada |
+| Ligar a opção e abrir o aplicativo com ela já gravada | Valor gravado no banco; o destaque funciona desde a abertura |
 
 O ensaio achou que o WebKitGTK envia `OSLeft` e `OSRight` para o Super, já corrigido. **Falta:** Wayland (Hyprland) e o VATA real.
