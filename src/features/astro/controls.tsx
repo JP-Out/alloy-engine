@@ -24,6 +24,7 @@ import {
   type NoiseGate,
 } from "../../lib/contracts";
 import { Select } from "../../components/ui/select";
+import { Switch } from "../settings/controls";
 import { LocaleContext, useText, type Text } from "../../lib/i18n";
 import { rangeKeys, useRangeGesture } from "../../lib/range-gesture";
 
@@ -332,38 +333,31 @@ export function LevelMeter({
   const id = useId();
   const level = frame.state === "level" ? frame : null;
   const active = frame.state === "waiting" || frame.state === "level";
+  // Desligar continua possível enquanto o microfone não responde.
+  const usable = active || available;
+  const status = active
+    ? level
+      ? "O medidor está usando o microfone."
+      : "Aguardando o microfone…"
+    : !usable || frame.state === "unavailable"
+      ? "Medição indisponível"
+      : null;
   const lit = level ? Math.ceil((level.dbfs + 60) / 3) : 0;
   return (
     <div className="astro-meter">
       <div className="astro-row">
-        <span id={id}>{t("Nível de entrada")}</span>
-        {active || available ? (
-          <button
-            type="button"
-            className="astro-meter-button"
-            onClick={onToggle}
-          >
-            {t(active ? "Parar medição" : "Ativar medição")}
-          </button>
-        ) : (
-          <span className="astro-caption" role="status">
-            {t(
-              frame.state === "unavailable"
-                ? "Medição indisponível"
-                : "Medição desativada",
-            )}
-          </span>
-        )}
+        <label id={id} htmlFor={`${id}-switch`}>
+          {t("Nível de entrada")}
+        </label>
+        <Switch
+          id={`${id}-switch`}
+          label={t("Medir nível de entrada")}
+          describedBy={`${id}-status`}
+          checked={active}
+          disabled={!usable}
+          onChange={onToggle}
+        />
       </div>
-      {active && (
-        <span className="astro-caption" role="status">
-          {t(
-            level
-              ? "O medidor está usando o microfone."
-              : "Aguardando o microfone…",
-          )}
-        </span>
-      )}
       <div
         className="astro-level"
         role={level ? "meter" : undefined}
@@ -390,6 +384,13 @@ export function LevelMeter({
         <span>−60 dBFS</span>
         <span>0 dBFS</span>
       </div>
+      <span
+        className="astro-caption astro-meter-status"
+        id={`${id}-status`}
+        role="status"
+      >
+        {status && t(status)}
+      </span>
     </div>
   );
 }

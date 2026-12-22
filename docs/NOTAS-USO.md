@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Evitar textos explicativos sobre o funcionamento interno da interface (tooltips e notas do tipo "como isso funciona"): manter apenas mensagens curtas que informem um fato ou um estado úteis ao usuário. Manter tudo padronizado: usar somente as cores, os tamanhos e os espaçamentos já definidos no Design System (quadro Foundations do Figma: https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65), sem inventar valores novos; se faltar um valor, defini-lo primeiro no Figma a partir dos tokens existentes. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 22 referências pendentes — 1 de interface, 10 de lógica e 11 de prototipação.
+**Resumo:** 21 referências pendentes — 1 de interface, 10 de lógica e 10 de prototipação.
 
 ## Ordem de execução
 
@@ -102,7 +102,7 @@ Prototipar com os componentes e tokens do Foundations, nos dois temas, e entrega
 
 ### Onda 4 — Implementar o que foi aprovado e investigado
 
-**Situação em 22/12/2026:** concluídas a REF-034 (PR #49), a REF-035/036 (PR #59), a REF-044 (PR #67), a REF-009/019 (PR #66), a REF-053 (PR #62), a REF-014 (PR #72) e a REF-002 (PR #73). Pendentes: REF-013/017, REF-015, REF-026, REF-040 e REF-052.
+**Situação em 22/12/2026:** concluídas a REF-034 (PR #49), a REF-035/036 (PR #59), a REF-044 (PR #67), a REF-009/019 (PR #66), a REF-053 (PR #62), a REF-014 (PR #72), a REF-002 (PR #73) e a REF-015 (PR #74). Pendentes: REF-013/017, REF-026, REF-040 e REF-052.
 
 | Ordem | REF                       | O que é                                                                                                    | Depende de                              |
 | ----- | ------------------------- | ---------------------------------------------------------------------------------------------------------- | --------------------------------------- |
@@ -869,7 +869,7 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
 ### REF-015 — Redesenhar o controle de ativação da medição do microfone
 
 - **Data:** 12/12/2026
-- **Status:** Protótipo aprovado em 18/12/2026, como está. [Quadro REF-015](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=687-7275). O botão Ativar medição vira o interruptor "Nível de entrada" no próprio medidor, com os estados Desligado, Ligado ("Microfone em uso pelo medidor"), Ligado aguardando o microfone ("Aguardando o microfone…", podendo desligar) e Indisponível. Sem botão de ícone `activity` e sem outros controles. Pronta para implementação na Onda 4.
+- **Status:** Concluída (22/12/2026, merge do PR #74). Implementada em 21/12/2026. Revisão DuoForge aprovada em 22/12/2026 na 2/5 (`2870ec8`, com as REF-014, REF-002 e REF-015; revisão estática), sem achados nesta referência. Validada pelo usuário no `npm run preview` em 22/12/2026. O botão de texto deu lugar ao interruptor "Nível de entrada" (nome acessível "Medir nível de entrada"), o mesmo componente das Configurações, com os quatro estados do quadro e a legenda abaixo da escala. As regras da medição não mudaram: nada liga sozinho. Diferença em relação ao quadro: a legenda do estado ligado é "O medidor está usando o microfone.", texto padronizado depois pela REF-055. Conferido no WebKitGTK (fora de tela, dados simulados) nos dois temas, a 1440 e 360 px. Pendência registrada: conferir com o microfone real do A50. Testes: `tests/dom/meter-switch.test.mjs`. Protótipo aprovado em 18/12/2026, como está. [Quadro REF-015](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=687-7275). O botão Ativar medição vira o interruptor "Nível de entrada" no próprio medidor, com os estados Desligado, Ligado ("Microfone em uso pelo medidor"), Ligado aguardando o microfone ("Aguardando o microfone…", podendo desligar) e Indisponível. Sem botão de ícone `activity` e sem outros controles. Pronta para implementação na Onda 4.
 - **Área:** ASTRO A50 / Microfone / Nível de entrada
 - **Categoria:** Prototipação e Design System
 - **Comportamento atual:** O botão `Ativar medição` do nível de entrada do microfone é visualmente discreto, tornando difícil perceber que a medição pode ser ativada por esse controle.
@@ -1191,7 +1191,7 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
     - Figma: só o cabeçalho "Teclado conectado", o tipo "USB", a prévia "Ligada" e "Apagada", o status de aplicação ("Aguardando confirmação", "Confirmado" e "Falha de aplicação"), "Editor indisponível" e "Sem modelo visual para este efeito".
     - No app: os estados da iluminação "Estado desconhecido", "Estado da iluminação desconhecido", "Sem modelo visual", "Efeito desconhecido", "Lendo a iluminação…", "Iluminação ainda não lida.", "Aplicando a alteração no teclado…", "Somente leitura", "Indisponível" e os "Em validação" ("Leitura em validação", "Cor em validação para este efeito.", "Sentido físico em validação"), além de 9 motivos de falha de leitura, 7 vereditos de identidade com aviso, 24 recusas e 6 falhas de alteração.
   - **Mouse (DEX), levantamento de 21/12/2026 (só Figma; sem código de produto):** cabeçalho "Mouse conectado" e "Mouse desconectado"; conexão "Receptor USB" e "Cabo USB"; estado nas Configurações "Respondendo" e "Sem sinal"; "Em uso" (perfil), "Somente leitura" (níveis de DPI) e "Não disponível"; tipo na Home "Sem fio" e "USB".
-  - **Só no Figma, ainda não implementado:** notificações da REF-026, memória e slots da REF-013/017 e medição do microfone da REF-015. Entram na padronização dos textos, mas a implementação continua nessas referências.
+  - **Só no Figma, ainda não implementado:** notificações da REF-026 e memória e slots da REF-013/017 (a medição do microfone foi implementada depois, na REF-015). Entram na padronização dos textos, mas a implementação continua nessas referências.
 - **Comportamento desejado (pedido do usuário em 21/12/2026):**
   - Documentar no Figma todos os estados de cada periférico, inclusive os que o app já tem, os do mouse e os do teclado, como base para implementá-los depois.
   - Um único texto por estado, igual no Figma e no app, e igual entre periféricos quando o estado é o mesmo.

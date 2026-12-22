@@ -68,7 +68,7 @@ O opt-in adicional `ALLOY_ASTRO_HID_NATIVE=enabled` libera Sidetone, Noise Gate 
 
 No inventário real, `ALLOY_ASTRO_AUDIO_WRITE=enabled` habilita volumes Game e Chat, sensibilidade e mute do microfone e balanço Experimental para a execução atual. A escrita PipeWire é independente do HID e depende de gesto explícito e confirmação dos valores na instância verificada.
 
-`ALLOY_ASTRO_METER=enabled` disponibiliza **Ativar medição** nos Controles do ASTRO quando o microfone verificado está disponível. O botão inicia captura local de nível e clipping. A captura termina ao desativar, sair da tela, abrir Configurações, perder visibilidade ou foco, silenciar ou perder a fonte. A aplicação não grava nem transmite amostras.
+`ALLOY_ASTRO_METER=enabled` disponibiliza o interruptor **Nível de entrada** nos Controles do ASTRO quando o microfone verificado está disponível. Ligá-lo inicia captura local de nível e clipping. A captura termina ao desativar, sair da tela, abrir Configurações, perder visibilidade ou foco, silenciar ou perder a fonte. A aplicação não grava nem transmite amostras.
 
 Para ver o checkout atual em demonstração no canal Dev, use `npm run preview`. Ele mostra o último commit e o que a branch muda, compila o Dev e abre o app com um perfil descartável em `$XDG_CACHE_HOME/alloy-engine-preview` (padrão `~/.cache/`). Funcionamento e limites:
 
