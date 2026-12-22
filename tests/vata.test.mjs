@@ -29,6 +29,7 @@ import {
   isLit,
   keyboardName,
   keyboardView,
+  levelsFor,
   lightingView,
   selectEffect,
   spectrumColor,
@@ -79,6 +80,29 @@ test("a seleção só aceita efeitos do catálogo", () => {
   assert.equal(selectEffect(initialDraft, 6).mode, 6);
   assert.equal(selectEffect(initialDraft, 19), initialDraft);
   assert.equal(selectEffect(initialDraft, 0), initialDraft);
+});
+
+test("o brilho começa em 1 onde zero apaga; a velocidade inclui o zero", () => {
+  assert.deepEqual(levelsFor(4, "brightness"), [1, 2, 3, 4, 5]);
+  assert.deepEqual(levelsFor(6, "brightness"), [1, 2, 3, 4, 5]);
+  assert.deepEqual(levelsFor(4, "speed"), [0, 1, 2, 3, 4, 5]);
+  assert.deepEqual(levelsFor(16, "brightness"), [4, 5]);
+  // Sem nível liberado (ou efeito desconhecido): só o domínio documentado.
+  for (const mode of [12, 99]) {
+    const levels = levelsFor(mode, "brightness");
+    assert.equal(levels[0], 0);
+    assert.equal(levels.at(-1), VATA_LEVEL_MAX);
+  }
+});
+
+test("trocar de efeito na demonstração leva os níveis aos do novo efeito", () => {
+  const dim = withBrightness({ ...initialDraft, mode: 12, speed: 20 }, 0);
+  const spectrum = selectEffect(dim, 4);
+  assert.equal(spectrum.brightness, 1);
+  assert.equal(spectrum.speed, 5);
+  assert.equal(isLit(spectrum), true);
+  assert.equal(selectEffect(initialDraft, 16).brightness, 5);
+  assert.equal(selectEffect(dim, 16).brightness, 4);
 });
 
 test("níveis e paleta são limitados aos domínios brutos", () => {

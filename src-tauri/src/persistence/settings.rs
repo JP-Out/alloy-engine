@@ -3,12 +3,12 @@ use std::collections::HashSet;
 use alloy_core::{
     CommandError, DeviceId, DeviceModel, ErrorCode,
     settings::{
-        DiagnosticEntry, GlobalSettings, ImportAssociation, LocalDevicePreference, ModelPreference,
-        PortableException, PreferenceOwner, PreferenceScope, SessionRoute, SettingsSnapshot,
-        SettingsUpdate, preview_import, validated_name,
+        BatteryEpisode, DiagnosticEntry, GlobalSettings, ImportAssociation, LocalDevicePreference,
+        ModelPreference, PortableException, PreferenceOwner, PreferenceScope, SessionRoute,
+        SettingsSnapshot, SettingsUpdate, preview_import, validated_name,
     },
 };
-use rusqlite::{Connection, Transaction, TransactionBehavior, params};
+use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, params};
 use serde_json::{Value, json};
 
 use super::{PreferenceStore, read_theme, storage_error, theme_key};
@@ -109,6 +109,14 @@ pub(super) fn model_key(model: DeviceModel) -> Result<String, CommandError> {
         Ok(Value::String(key)) if model != DeviceModel::Unknown => Ok(key),
         _ => Err(ErrorCode::InvalidValue.into()),
     }
+}
+
+/// Chave do episódio de bateria: o mesmo dono das preferências.
+fn episode_key(owner: &PreferenceOwner) -> Result<String, CommandError> {
+    Ok(match owner {
+        PreferenceOwner::Unit(id) => format!("unit:{}", id.as_str()),
+        PreferenceOwner::Model(model) => format!("model:{}", model_key(*model)?),
+    })
 }
 
 /// Grava uma preferência no dono resolvido: unidade com identidade
@@ -303,6 +311,39 @@ impl PreferenceStore {
         let result = snapshot(&transaction)?;
         transaction.commit().map_err(storage_error)?;
         Ok(result)
+    }
+
+    pub fn battery_episode(&self, owner: &PreferenceOwner) -> Result<BatteryEpisode, CommandError> {
+        let stored: Option<String> = self
+            .0
+            .query_row(
+                "SELECT episode_json FROM battery_episodes WHERE owner = ?1",
+                [episode_key(owner)?],
+                |row| row.get(0),
+            )
+            .optional()
+            .map_err(storage_error)?;
+        Ok(stored
+            .as_deref()
+            .map(from_json)
+            .transpose()?
+            .unwrap_or_default())
+    }
+
+    /// Não é uma preferência: a revisão das configurações não muda.
+    pub fn save_battery_episode(
+        &self,
+        owner: &PreferenceOwner,
+        episode: BatteryEpisode,
+    ) -> Result<(), CommandError> {
+        self.0
+            .execute(
+                "INSERT INTO battery_episodes(owner, episode_json) VALUES (?1, ?2)
+                ON CONFLICT(owner) DO UPDATE SET episode_json = excluded.episode_json",
+                (episode_key(owner)?, json!(episode).to_string()),
+            )
+            .map_err(storage_error)?;
+        Ok(())
     }
 
     pub fn rename_device(
@@ -1045,8 +1086,8 @@ mod tests {
             store
                 .0
                 .execute_batch(
-                    "DROP TABLE eq_slot_names; DROP TABLE model_preferences;
-                     PRAGMA user_version = 4;",
+                    "DROP TABLE eq_slot_names; DROP TABLE battery_episodes;
+                     DROP TABLE model_preferences; PRAGMA user_version = 4;",
                 )
                 .unwrap();
         }
@@ -1066,6 +1107,76 @@ mod tests {
                 .unwrap()
                 .any(|entry| entry.unwrap().file_name().to_string_lossy().contains("v4")),
             "cópia de segurança antes da migração"
+        );
+    }
+
+    #[test]
+    fn a_battery_episode_survives_a_restart_and_keeps_the_revision() {
+        let directory = tempfile::tempdir().unwrap();
+        let model = PreferenceOwner::Model(DeviceModel::AstroA50Gen4PcXbox);
+        let unit = PreferenceOwner::Unit(DeviceId::from_verified_key("unit").unwrap());
+        let store = PreferenceStore::open(directory.path()).unwrap();
+        let revision = store.settings().unwrap().revision;
+        assert_eq!(
+            store.battery_episode(&model).unwrap(),
+            BatteryEpisode::default()
+        );
+        let mut episode = BatteryEpisode::default();
+        episode.accepted(20);
+        store.save_battery_episode(&model, episode).unwrap();
+        assert_eq!(store.settings().unwrap().revision, revision);
+        drop(store);
+
+        let store = PreferenceStore::open(directory.path()).unwrap();
+        assert_eq!(store.battery_episode(&model).unwrap(), episode);
+        assert_eq!(
+            store.battery_episode(&unit).unwrap(),
+            BatteryEpisode::default()
+        );
+        store
+            .save_battery_episode(&model, BatteryEpisode::default())
+            .unwrap();
+        assert_eq!(
+            store.battery_episode(&model).unwrap(),
+            BatteryEpisode::default()
+        );
+    }
+
+    #[test]
+    fn migration_to_slot_names_preserves_the_battery_episodes_of_schema_6() {
+        let directory = tempfile::tempdir().unwrap();
+        let model = PreferenceOwner::Model(DeviceModel::AstroA50Gen4PcXbox);
+        let mut episode = BatteryEpisode::default();
+        episode.accepted(20);
+        let revision = {
+            let mut store = PreferenceStore::open(directory.path()).unwrap();
+            let named = store
+                .rename_device(model.clone(), Some("Antes"), 0)
+                .unwrap();
+            store.save_battery_episode(&model, episode).unwrap();
+            store
+                .0
+                .execute_batch("DROP TABLE eq_slot_names; PRAGMA user_version = 6;")
+                .unwrap();
+            named.revision
+        };
+        let mut store = PreferenceStore::open(directory.path()).unwrap();
+        let version: u32 = store
+            .0
+            .pragma_query_value(None, "user_version", |row| row.get(0))
+            .unwrap();
+        assert_eq!(version, 7);
+        assert_eq!(store.battery_episode(&model).unwrap(), episode);
+        let settings = store.settings().unwrap();
+        assert_eq!(settings.revision, revision);
+        assert_eq!(settings.models[0].custom_name.as_deref(), Some("Antes"));
+        assert_eq!(store.eq_slot_names(&model).unwrap(), [None, None, None]);
+        store.eq_rename_slot(&model, 1, Some("Jogos")).unwrap();
+        assert_eq!(store.battery_episode(&model).unwrap(), episode);
+        assert!(
+            std::fs::read_dir(directory.path().join("backups"))
+                .unwrap()
+                .any(|entry| entry.unwrap().file_name().to_string_lossy().contains("v6"))
         );
     }
 }

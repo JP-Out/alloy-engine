@@ -1,5 +1,7 @@
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+#[cfg(target_os = "linux")]
+use alloy_core::notification::LinkState;
 use alloy_core::{
     AudioRole, Availability, CONTRACT_VERSION, ConnectionState, DeviceSnapshot, InventorySource,
     ServiceStatus, SimulationScenario, TransportAccess, ValueFreshness,
@@ -95,6 +97,18 @@ impl HidReading {
             noise_gate: telemetry.noise_gate,
             alerts: telemetry.alerts,
         }
+    }
+
+    /// Only a failure of the communication itself starts an episode: a denied
+    /// permission or a device in use is not solved by reconnecting the base.
+    #[cfg(target_os = "linux")]
+    pub(super) fn notice(&self) -> (HeadsetState, Option<AstroBattery>, LinkState) {
+        let link = match self.status {
+            Availability::Available => LinkState::Healthy,
+            Availability::CommunicationFailure => LinkState::Failing,
+            _ => LinkState::Unknown,
+        };
+        (self.headset, self.battery, link)
     }
 
     pub(super) fn reflect_inventory(reading: Option<&Self>, device: &mut DeviceSnapshot) {

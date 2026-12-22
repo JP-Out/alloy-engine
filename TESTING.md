@@ -133,6 +133,15 @@ A PSS inicial da Home ficou 38,16 MiB acima da referência da Etapa 02. Nesta s�
 - Exercitar fechamento pelo botão nativo, atalho ou comando normal do compositor e botão Alloy. Para **Encerrar**, confirmar saída limpa. Para **Minimizar para a bandeja**, confirmar interceptação, janela ocultada e retorno por **Abrir** com bandeja funcional. Sem host, verificar encerramento com a preferência preservada. Simular falha de ocultação e perda do host com a janela oculta, garantindo uma janela recuperável. Verificar que **Sair** e o fim normal da sessão encerram de fato e que eventos repetidos não iniciam duas transições.
 - Confirmar persistência da escolha solicitada, reavaliação ao mudar de sessão, exportação/importação para outro ambiente, importação parcial sem o campo e restauração para **Automático**. Registrar versão do SO, compositor, backend, decoração efetiva e qualquer limitação de aplicação. [Política de janelas](ARCHITECTURE.md#decoração-e-controles-de-janela) · [Configuração de Aparência](APP_SETTINGS.md#aparência)
 
+## REF-026 · Notificações com a janela oculta
+
+Em 22/12/2026, no Arch/Hyprland com o Alloy Dev do PR #76 (`cbde2f3`), o usuário escolheu **Minimizar para a bandeja**. O processo permaneceu ativo, o ícone foi registrado no serviço de bandeja e a janela saiu da lista de janelas visíveis.
+
+- **Eventos simulados, entrega real.** O teste separado `approved_samples_on_the_current_session` enviou oito exemplos ao serviço da sessão, em português e inglês. O serviço aceitou os oito e o usuário confirmou a exibição. Os exemplos cobriram bateria baixa e falha de comunicação do A50 e conexão e desconexão do VATA.
+- **Automação.** Passaram 11 testes do núcleo e 13 do aplicativo com D-Bus privado e `XDG_DATA_DIRS` apontando para um diretório vazio. O sandbox impediu a abertura do barramento privado. Fora dele, o teste de serviço ausente falhou com o diretório padrão, que permite ativação automática do SwayNC. Isolar a descoberta de serviços resolveu o ensaio.
+- **Decisão aprovada.** Com a janela oculta e ao menos um dos avisos de bateria baixa ou erro de comunicação habilitado, consultar o estado do A50 a cada 30 s e a bateria a cada 45 s. Suspender essas consultas quando ambos estiverem desligados.
+- **Pendente.** Validar o fluxo completo desde os eventos físicos até os avisos com a janela oculta. O envio dos exemplos não exercitou os gatilhos de telemetria nem mediu os intervalos.
+
 ## Renomeação de dispositivos
 
 - Validar Unicode com acentos combinados e emoji, espaços internos, aparo externo, vazio e limites de 64 e 65 grafemas. Testar composição por IME, Enter, Escape, cancelamento ao perder contexto e restauração explícita do original.
@@ -1559,6 +1568,31 @@ Autorizada pelo responsável depois do merge do PR #23 (merge `8d4ed4f`, CI verd
 | Publicação | GitHub Releases `v0.2.0` (repositório privado, Latest), com o pacote e o `SHA256SUMS`. Os arquivos baixados da release conferem com o `SHA256SUMS` |
 
 **Sobre (13/12/2026).** Em **Configurações › Sobre**, a Stable instalada mostra `0.2.0 · 8d4ed4f` na linha *Versão do Alloy Engine*, conferida pelo responsável por captura de tela. O commit também foi conferido no binário instalado. O aceite funcional vale pelo candidato, cujo payload só difere no commit embutido.
+
+## REF-039 e REF-040
+
+Verificado com dados simulados: `tests/level-scale.test.mjs` cobre a conversão com domínios 1–5, 0–5, 1–25, 0–50, [4, 5], [1, 4, 5] e de um só nível; `tests/dom/level-slider.test.mjs`, o controle e a tela; `vata::control`, o contrato do núcleo. A tela também foi exercitada no WebKitGTK fora de tela, com ponteiro e teclas reais e IPC simulado, nos dois temas. Nada foi enviado a um teclado.
+
+### Validação no teclado
+
+Exige a unidade no perfil 1 e a escrita habilitada. Anote efeito, brilho e velocidade antes de começar e restaure ao final.
+
+| Passo | Resultado esperado |
+| --- | --- |
+| Spectrum: levar o brilho até 0% | O teclado fica no nível mais fraco, aceso, e os controles seguem editáveis |
+| Brilho em 0%, 25%, 50%, 75% e 100% | Cinco intensidades crescentes; as de 50% a 100% diferem menos entre si |
+| Velocidade de 0% a 100% | O ciclo acelera para a direita |
+| Desligar e ligar pelo interruptor | Apaga, mostra o brilho anterior desabilitado e volta a ele |
+| Sólido: repetir brilho e interruptor | Mesmo comportamento, com a cor preservada |
+| Apagar pelos atalhos do próprio teclado e voltar à janela | Interruptor desligado e possibilidade de religar pela tela |
+| Ajustar com as setas, uma após a outra | Cada seta anda um nível e o foco continua no controle |
+| Corrida das Sombras | Brilho e velocidade visíveis e desabilitados (REF-037) |
+
+### Resultado no VATA PRO em 22/12/2026
+
+No Alloy Dev do PR #75 (`4136f6a`), o usuário confirmou no teclado, perfil 1, que o brilho em 0% manteve a iluminação acesa em Sólido e Spectrum. Nos dois efeitos, o interruptor apagou e restaurou a iluminação no mínimo. Em Sólido o usuário retornou manualmente a 100% antes da releitura. Em Spectrum confirmou a aceleração do ciclo ao aumentar a velocidade.
+
+A leitura final pelo auxiliar confirmou o perfil, o efeito Sólido, o brilho e a cor originais. O comportamento no mínimo foi observado visualmente. Esta rodada não aferiu cada degrau de brilho, atalhos físicos, foco das setas ou Corrida das Sombras.
 
 ## REF-055
 

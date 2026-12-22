@@ -167,4 +167,4 @@ PR #70 em revisão. [Pranchas e critérios](docs/NOTAS-USO.md#ref-055--textos-de
 
 ## REF-013/017 · Slots e memória do A50 · 22/12/2026
 
-Implementadas, em revisão. [Decisões](docs/NOTAS-USO.md#ref-013--reorganizar-as-ações-dos-slots-de-memória-do-headset-em-um-menu-de-contexto). Verificadas só com headset simulado; falta a [validação no A50](TESTING.md#ref-013017--slots-e-memória-do-a50).
+PR #77. [Decisões](docs/NOTAS-USO.md#ref-013--reorganizar-as-ações-dos-slots-de-memória-do-headset-em-um-menu-de-contexto). Nove passos do [roteiro](TESTING.md#ref-013017--slots-e-memória-do-a50) executados no A50. Sem ensaio no aparelho: "Aplicar ao slot NN" e a sobrevivência de uma edição não gravada ao ciclo de energia.

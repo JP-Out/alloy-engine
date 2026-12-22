@@ -338,6 +338,38 @@ pub struct SettingsSnapshot {
     pub models: Vec<ModelPreference>,
 }
 
+impl SettingsSnapshot {
+    /// Some notification depends on the headset telemetry, so it stays being
+    /// read, sparsely, while no view of the window asks for it (REF-026).
+    /// Physical units have no persistent identity: their policy is the model's.
+    pub fn monitors_headset(&self) -> bool {
+        let battery = self
+            .models
+            .iter()
+            .find(|item| item.model == DeviceModel::AstroA50Gen4PcXbox)
+            .map(|item| item.battery)
+            .unwrap_or_default();
+        self.settings.alert_communication || battery.threshold(&self.settings).is_some()
+    }
+
+    /// Preferences of a resolved owner: custom name and battery policy.
+    pub fn owned_by(&self, owner: &PreferenceOwner) -> (Option<&str>, BatteryPreference) {
+        match owner {
+            PreferenceOwner::Unit(id) => self
+                .devices
+                .iter()
+                .find(|item| item.id == *id && item.scope == PreferenceScope::Unit)
+                .map(|item| (item.custom_name.as_deref(), item.battery)),
+            PreferenceOwner::Model(model) => self
+                .models
+                .iter()
+                .find(|item| item.model == *model)
+                .map(|item| (item.custom_name.as_deref(), item.battery)),
+        }
+        .unwrap_or_default()
+    }
+}
+
 #[derive(Debug, Deserialize, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct SettingsUpdate {

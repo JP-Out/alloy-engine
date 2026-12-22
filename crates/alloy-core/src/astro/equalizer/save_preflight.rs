@@ -104,8 +104,8 @@ pub struct PendingNative {
 #[serde(deny_unknown_fields)]
 pub struct SavePending {
     pub native: Vec<PendingNative>,
-    /// Other slots whose active bank differs from the saved one. The bench did
-    /// not measure whether the global save persists them.
+    /// Other slots whose active bank differs from the saved one. The global
+    /// save persisted one of them on the bench of 2026-12-22.
     pub slots: Vec<u8>,
 }
 

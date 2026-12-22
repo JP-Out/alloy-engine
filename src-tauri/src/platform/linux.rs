@@ -1,6 +1,7 @@
 pub(crate) mod audio;
 pub(crate) mod discovery;
 pub(crate) mod instance;
+pub(crate) mod notifications;
 pub(crate) mod safety;
 mod sysfs;
 
@@ -293,6 +294,7 @@ pub(super) fn close_requested(window: &tauri::Window, api: &tauri::CloseRequestA
     if matches!(window.is_visible(), Ok(false)) || window.hide().is_err() {
         return;
     }
+    notifications::set_window_in_use(false);
     window
         .state::<crate::inventory::Inventory>()
         .set_astro_activity(alloy_core::astro::AstroActivity::Hidden);

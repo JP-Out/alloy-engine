@@ -112,6 +112,9 @@ fn main() {
                 recovery_directory,
             ));
 
+            #[cfg(target_os = "linux")]
+            platform::linux::notifications::start(app.handle());
+
             let window = app
                 .get_webview_window("main")
                 .ok_or("janela principal ausente")?;
@@ -125,6 +128,10 @@ fn main() {
             Ok(())
         })
         .on_window_event(|window, event| {
+            #[cfg(target_os = "linux")]
+            if let tauri::WindowEvent::Focused(focused) = event {
+                platform::linux::notifications::set_window_in_use(*focused);
+            }
             if matches!(event, tauri::WindowEvent::Focused(false))
                 && let Some(inventory) = window.try_state::<inventory::Inventory>()
             {

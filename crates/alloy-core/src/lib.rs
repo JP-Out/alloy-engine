@@ -1,6 +1,7 @@
 pub mod astro;
 pub mod inventory;
 pub mod keyboard;
+pub mod notification;
 pub mod operations;
 pub mod safety;
 pub mod settings;

@@ -17,7 +17,7 @@ A seção _Não publicado_ acumula o que já está na `main`. O PR _Prepara a re
 
 ### Retorno para versões anteriores
 
-- O banco de preferências passa ao schema 6. Uma versão anterior o recusa e o preserva; a cópia anterior à migração fica em `backups/`.
+- O banco de preferências passa ao schema 7. Uma versão anterior o recusa e o preserva; a cópia anterior à migração fica em `backups/`.
 
 ## [0.2.0] - 2026-12-12
 
