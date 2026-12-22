@@ -54,6 +54,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         ReleaseChannel::decl(&config),
         SafetyFailure::decl(&config),
         PhysicalSafety::decl(&config),
+        SettingsSaveState::decl(&config),
+        SettingsSave::decl(&config),
         AstroSnapshot::decl(&config),
         AstroActivity::decl(&config),
         AstroMeterFrame::decl(&config),
