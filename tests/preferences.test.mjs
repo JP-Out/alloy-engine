@@ -23,6 +23,7 @@ const preference = (id, scope, customName = null) => ({
   lastAccess: null,
   battery: { mode: "global" },
   keyboard: { mode: "global" },
+  highlightKeys: false,
 });
 
 test("unidade sem identidade usa o nome salvo no modelo", () => {

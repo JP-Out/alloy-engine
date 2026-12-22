@@ -111,10 +111,14 @@ export type LocalDevicePreference = { id: DeviceId,
 /**
  * Onde a preferência está guardada: na unidade ou no modelo.
  */
-scope: PreferenceScope, customName: string | null, lastAccess: number | null, battery: BatteryPreference, keyboard: KeyboardPreference, };
+scope: PreferenceScope, customName: string | null, lastAccess: number | null, battery: BatteryPreference, keyboard: KeyboardPreference, 
+/**
+ * Destacar na prévia a tecla pressionada (REF-043). Só a escolha é guardada.
+ */
+highlightKeys: boolean, };
 export type SettingsSnapshot = { settings: GlobalSettings, revision: number, devices: Array<LocalDevicePreference>, customOrder: Array<DeviceId>, sessionRoute: SessionRoute | null, };
 export type SettingsUpdate = { expectedRevision: number, patch: Partial<GlobalSettings>, };
-export type PortableException = { reference: string, customName?: string | null, battery?: BatteryPreference, keyboard?: KeyboardPreference, };
+export type PortableException = { reference: string, customName?: string | null, battery?: BatteryPreference, keyboard?: KeyboardPreference, highlightKeys?: boolean, };
 export type ImportPreview = { patch: Partial<GlobalSettings>, ignoredFields: Array<string>, exceptions: Array<PortableException>, };
 export type ImportAssociation = { reference: string, id: DeviceId, };
 export type WindowDecoration = "system" | "compositor" | "titlebar" | "unconfirmed" | "kept" | "failed";

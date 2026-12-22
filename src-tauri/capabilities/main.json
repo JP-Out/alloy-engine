@@ -30,6 +30,7 @@
     "allow-rename-device",
     "allow-set-device-battery",
     "allow-set-device-keyboard",
+    "allow-set-device-highlight-keys",
     "allow-save-device-order",
     "allow-save-session-route",
     "allow-get-desktop-info",

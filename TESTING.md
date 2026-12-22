@@ -1781,6 +1781,38 @@ WebKitGTK 2.54.4, dispositivos simulados e perfil novo em cada abertura. Medida 
 
 Se a imagem sumir, abrir **Configurações → Registros do aplicativo** e procurar `image_vata_pro` ou `image_astro_a50`.
 
+## REF-043 · Teclas pressionadas na prévia
+
+**Automatizado.** `tests/dom/pressed-keys.test.mjs` confere, nos 15 pares, que cada tecla desenhada responde a um único `code` (só a Fn fica de fora), os tempos (2,0 s e 600 ms), o recomeço da contagem, a tecla mantida, os campos de texto, o evento não consumido, a ausência de ouvinte com a opção desligada e a opção nas Preferências. No Rust, `highlighting_pressed_keys_…` cobre o padrão, a revisão, a exportação, a importação e a restauração, e `migration_to_highlight_keys_…`, a passagem do schema 7 ao 8.
+
+**Alloy Dev compilado, WebKitGTK 2.52.6 em X11, teclado simulado, em 22/12/2026.** Cada tecla, menos o Esc, foi injetada pelo código físico (evdev), e a tecla acesa foi conferida pelos pixels da prévia. Capturas fora do Git.
+
+| Cenário | Resultado |
+| --- | --- |
+| ABNT2 Full Size (escuro) e ISO TKL (claro), 106 códigos em cada | 105 conferidos; F5 recarrega a interface |
+| ANSI 60% (escuro), 106 códigos | 106 conferidos; as teclas sem desenho não acendem nada |
+| Linha do tempo nos dois temas, com efeito e com a iluminação apagada | Acesa, a meio do esmaecimento em 2,3 s e normal em 2,9 s |
+| Animações da interface desligadas | Acesa em 1,75 s e apagada em 2,2 s, sem esmaecer |
+| Preferências do teclado a 360 px, em português (escuro) e inglês (claro) | O interruptor fica à direita, como os seletores |
+| Ligar a opção e abrir o aplicativo com ela já gravada | Valor gravado no banco; o destaque funciona desde a abertura |
+
+O Esc ficou fora da varredura: na Iluminação ele volta à Home na hora, e o destaque dele não chega a ser visto. A revisão confirmou esse retorno. O ensaio achou que o WebKitGTK envia `OSLeft` e `OSRight` para o Super, já corrigido.
+
+### Conferência da REF-043 no Hyprland do usuário em 22/12/2026
+
+Commit `b5699d9`, Wayland, dispositivos simulados, perfil novo e teclado virtual ABNT2.
+
+| Cenário | Resultado |
+| --- | --- |
+| Opção nas Preferências | Vem desligada, funciona e continua ligada depois de reiniciar |
+| Letras, Ç, acentos e pontuação, setas, Ctrl, Shift, Alt, AltGr, Print Screen e, no bloco numérico, dígitos, "." "," e operadores | Só a tecla certa acende e depois apaga |
+| Super, dos dois lados | Acende; o Hyprland não o retém sozinho |
+| Tempo, medido na tecla A | Acesa por inteiro até 2,01 s; some em cerca de 2,65 s |
+| Outra janela em foco, ou Configurações por cima | Nada acende |
+
+- **Aprovado.** Sem falha no que foi verificado.
+- **Não verificado lá.** Teclado físico e VATA real, ANSI e ISO, fileira de números, F1 a F12, Esc, Tab, Enter, Espaço, Backspace, travas, bloco de navegação, Enter numérico, Super em combinação, movimento reduzido e o interruptor na janela estreita.
+
 ## REF-057 · Lista única em Gravar no headset
 
 **Automatizado.** `tests/dom/slot-memory.test.mjs` cobre a introdução, a ordem e o texto de cada item, o marcador em todos, o caso só com outros slots nos dois idiomas, Cancelar e Gravar tudo. `tests/memory.test.mjs` cobre os valores dos ajustes. O happy-dom não calcula layout.
@@ -1798,3 +1830,20 @@ Se a imagem sumir, abrir **Configurações → Registros do aplicativo** e procu
 | 1600 × 1200, dois itens | Diálogo de 296 px, sem esticar |
 | Teclado, com a lista maior que o espaço | Tab chega à lista com contorno, as setas rolam, e o foco inicial continua em **Cancelar** |
 | Gravar tudo, em todos os cenários | O pedido leva exatamente a lista mostrada |
+
+A revisão repetiu o fluxo no aplicativo Tauri compilado, com o A50 simulado: slots 01 e 02 pendentes ao gravar o 03. Textos, foco inicial, Esc e Gravar tudo corretos. A simulação não produz ajustes nativos pendentes.
+
+### Conferência da REF-057 no Hyprland do usuário em 22/12/2026
+
+Commit `f81d581`, A50 simulado.
+
+| Cenário | Resultado |
+| --- | --- |
+| Gravar o slot 03 com 01 e 02 pendentes | Slot 01 e Slot 02 na lista |
+| Tela cheia e 420 × 900, nos dois temas; 360 × 640 e 800 × 460, no claro | Diálogo sem esticar; Cancelar e Gravar tudo à vista |
+| Esc e Cancelar | Não gravam |
+| Gravar tudo | Conclui a gravação |
+
+- **Aprovado.** Sem falha no que foi verificado.
+- **Não verificado lá.** Retorno de voz, lista rolando, inglês, modo Avançado e o A50 real.
+- **Pendência da simulação, fora da REF-057.** No simulado, Gravar tudo grava só o slot pedido. Na bancada do PR #77, o headset gravou também o slot 01.
