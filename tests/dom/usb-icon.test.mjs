@@ -123,9 +123,12 @@ test("tridente na conexão por cabo dos cartões e na categoria Dispositivos", a
         const row = document.querySelector(
           `[data-device-id="${id}"] .device-status`,
         );
-        assert.equal(row.firstElementChild.firstChild, status(id), view);
+        const [connection, ...details] = row.children;
+        const [icon, ...texts] = connection.children;
+        assert.equal(icon, status(id), view);
+        assert.equal(texts.length, 2, view);
         assert.deepEqual(
-          [...row.children].map((item) => item.textContent),
+          [...texts, ...details].map((item) => item.textContent),
           labels,
           view,
         );

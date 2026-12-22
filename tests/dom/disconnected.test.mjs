@@ -171,7 +171,7 @@ test("foto esmaecida só no desconectado, na grade e na lista, até reconectar",
       await act(async () => byLabel("Buscar dispositivos").click());
       await settle();
       assert.equal(
-        card(astro.id).querySelector(".device-status span").textContent,
+        card(astro.id).querySelector(".device-status span span").textContent,
         label,
       );
       assert.equal(document.querySelector(".home-summary").textContent, count);
