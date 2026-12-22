@@ -196,6 +196,20 @@ pub async fn set_device_keyboard(
 }
 
 #[tauri::command]
+pub async fn set_device_highlight_keys(
+    app: tauri::AppHandle,
+    id: DeviceId,
+    enabled: bool,
+    expected_revision: u32,
+) -> Result<SettingsSnapshot, CommandError> {
+    let owner = preference_owner(&app.state::<Inventory>(), &id, false, true)?;
+    with_settings_snapshot(app, move |store| {
+        store.set_device_highlight_keys(owner, enabled, expected_revision)
+    })
+    .await
+}
+
+#[tauri::command]
 pub async fn save_device_order(
     app: tauri::AppHandle,
     request: Value,
@@ -430,9 +444,10 @@ impl ImportDraft {
                 .iter()
                 .find(|item| item.reference == association.reference)
                 .ok_or(ErrorCode::InvalidValue)?;
-            if !model
-                .supports_preferences(exception.battery.is_some(), exception.keyboard.is_some())
-            {
+            if !model.supports_preferences(
+                exception.battery.is_some(),
+                exception.keyboard.is_some() || exception.highlight_keys.is_some(),
+            ) {
                 return Err(ErrorCode::InvalidValue.into());
             }
         }

@@ -7,6 +7,7 @@ import type {
 import { useText, type Text } from "../../lib/i18n";
 import { emissionTones, type Rgb } from "./color";
 import { spectrumColor, type Emission } from "./model";
+import { usePressedKeys } from "./pressed-keys";
 
 const RADIUS = 6;
 
@@ -131,6 +132,25 @@ function Key({
   );
 }
 
+/** Teclas pressionadas, por cima do efeito. Só existe com o destaque ligado. */
+function PressedKeys({ geometry }: { geometry: KeyboardGeometry }) {
+  const pressed = usePressedKeys(geometry.layout);
+  return geometry.keys.map((key) => {
+    const phase = pressed.get(key.id);
+    return (
+      phase && (
+        <path
+          key={key.id}
+          className="vata-key-pressed"
+          data-key={key.id}
+          data-phase={phase}
+          d={keyPath(key.rects)}
+        />
+      )
+    );
+  });
+}
+
 const statusLabel = {
   off: "Apagada",
   unknown: "Sem leitura",
@@ -143,10 +163,13 @@ export function KeyboardPreview({
   geometry,
   emission,
   layoutName,
+  highlight = false,
 }: {
   geometry: KeyboardGeometry;
   emission: Emission;
   layoutName: string;
+  /** Destacar as teclas pressionadas com a janela em foco (REF-043). */
+  highlight?: boolean;
 }) {
   const t = useText();
   const width = geometry.width + 2 * geometry.paddingX;
@@ -188,6 +211,7 @@ export function KeyboardPreview({
           {geometry.keys.map((key, index) => (
             <Key key={key.id} geometry={key} color={colors[index] ?? null} />
           ))}
+          {highlight && <PressedKeys key={geometry.id} geometry={geometry} />}
         </g>
       </svg>
       <figcaption className="vata-preview-caption">

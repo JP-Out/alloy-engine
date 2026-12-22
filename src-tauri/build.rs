@@ -83,6 +83,7 @@ fn main() {
         "rename_device",
         "set_device_battery",
         "set_device_keyboard",
+        "set_device_highlight_keys",
         "save_device_order",
         "save_session_route",
         "get_desktop_info",

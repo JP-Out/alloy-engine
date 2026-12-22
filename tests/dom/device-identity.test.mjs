@@ -112,6 +112,7 @@ test("headset e teclado usam o mesmo topo, com o título", async () => {
       device: vata,
       originalName: vata.displayName,
       onKeyboard: async () => true,
+      onHighlightKeys: async () => true,
     }),
     keyboardRef,
   );

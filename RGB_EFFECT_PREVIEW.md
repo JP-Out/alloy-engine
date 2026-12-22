@@ -122,7 +122,7 @@ Os IDs e os campos continuam na [matriz de efeitos](diagnosticos/redragon/MATRIZ
 | 18 · Vulto do Espectro | Campo de propagação para dentro ou para fora, se confirmado. | Ícones oficiais indicam convergência/dispersão. Medir origem e se a direção é radial, axial ou por grupos. |
 | 20 · Customizável | Cor RGB estática por índice aprovado, com a máscara do emissor correspondente. | Paleta lida. Esc confirmado em magenta e ciano. Pode estrear estático para Esc. Estender após confirmar o restante do mapa e as regras de intensidade. |
 
-O ID 19 segue fora do catálogo. Efeito desconhecido, parâmetro ilegível ou mapa parcial conservam o último valor conhecido com sua procedência quando fizer sentido, ou exibem indisponibilidade. Para demonstrar um efeito reativo, usar cliques ou teclas direcionados à prévia enquanto ela tem foco. Ao sair, descartar pulsos pendentes. Esse fluxo funciona com eventos locais da interface.
+O ID 19 segue fora do catálogo. Efeito desconhecido, parâmetro ilegível ou mapa parcial conservam o último valor conhecido com sua procedência quando fizer sentido, ou exibem indisponibilidade. Para demonstrar um efeito reativo, usar cliques ou teclas direcionados à prévia enquanto ela tem foco. Ao sair, descartar pulsos pendentes. Esse fluxo funciona com eventos locais da interface. O destaque das teclas pressionadas (REF-043) é outra camada: indica o uso do teclado e não simula um efeito.
 
 ### Calibração dos parâmetros
 

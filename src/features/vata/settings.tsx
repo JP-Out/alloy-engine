@@ -10,7 +10,7 @@ import type {
 import { useText, type Text } from "../../lib/i18n";
 import { AstroCard } from "../astro/controls";
 import { DeviceInformation } from "../astro/page";
-import { Choice } from "../settings/controls";
+import { Choice, Switch } from "../settings/controls";
 import { DeviceSettingsTop } from "../settings/device-name";
 import { choices } from "../settings/options";
 import { personalizable } from "../settings/preferences";
@@ -38,6 +38,7 @@ export interface VataSettingsProps {
   preferencesError: Text | null;
   onRename: (name: string | null) => Promise<boolean>;
   onKeyboard: (keyboard: KeyboardPreference) => Promise<boolean>;
+  onHighlightKeys: (enabled: boolean) => Promise<boolean>;
 }
 
 function Row({ title, value }: { title: Text; value: string | null }) {
@@ -65,6 +66,7 @@ export function VataSettings({
   preferencesError,
   onRename,
   onKeyboard,
+  onHighlightKeys,
 }: VataSettingsProps) {
   const t = useText();
   // Só a identidade: Configurações nunca pede a leitura da iluminação.
@@ -75,6 +77,7 @@ export function VataSettings({
   const modeId = useId();
   const layoutId = useId();
   const formatId = useId();
+  const highlightId = useId();
   const preference: KeyboardPreference = preferences?.keyboard ?? {
     mode: "global",
   };
@@ -186,6 +189,19 @@ export function VataSettings({
               {`${t("Combinação indisponível. A prévia usa")} ${view.name}.`}
             </p>
           )}
+          <div className="astro-row">
+            <label htmlFor={highlightId}>
+              {t("Destacar teclas pressionadas")}
+            </label>
+            <Switch
+              id={highlightId}
+              describedBy={undefined}
+              checked={preferences?.highlightKeys ?? false}
+              disabled={!allowed}
+              busy={preferencesBusy}
+              onChange={(enabled) => void onHighlightKeys(enabled)}
+            />
+          </div>
           {allowed && preferencesError && (
             <p role="alert" className="astro-capability">
               {t(preferencesError)}
