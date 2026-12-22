@@ -131,6 +131,7 @@
 }
 
 .device-status {
+  text-transform: capitalize;
   display: flex;
   min-block-size: 16px;
   flex-wrap: wrap;
