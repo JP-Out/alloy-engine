@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Evitar textos explicativos sobre o funcionamento interno da interface (tooltips e notas do tipo "como isso funciona"): manter apenas mensagens curtas que informem um fato ou um estado úteis ao usuário. Manter tudo padronizado: usar somente as cores, os tamanhos e os espaçamentos já definidos no Design System (quadro Foundations do Figma: https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65), sem inventar valores novos; se faltar um valor, defini-lo primeiro no Figma a partir dos tokens existentes. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 16 referências pendentes — nenhuma de interface, 6 de lógica e 10 de prototipação.
+**Resumo:** 15 referências pendentes — nenhuma de interface, 6 de lógica e 9 de prototipação.
 
 ## Ordem de execução
 
@@ -123,7 +123,7 @@ Prototipar com os componentes e tokens do Foundations, nos dois temas, e entrega
 | ----- | ------- | --------------------------------------------------------------- | ----------------------------------------- |
 | 1     | REF-041 | Novos efeitos de iluminação, um efeito validado por vez         | REF-037, bancada                          |
 | 2     | REF-042 | Prévia animada, efeito por efeito                               | REF-041, Onda 2                           |
-| 3     | REF-043 | Tecla pressionada acende e esmaece na prévia (PR #84, em revisão) | Onda 2                                    |
+| 3     | REF-043 | Tecla pressionada acende e esmaece na prévia (PR #84, concluída) | Onda 2                                    |
 | 4     | REF-025 | Novos layouts e formatos de teclado                             | Onda 3a                                   |
 | 5     | REF-048 | Tela do mouse Logitech DEX: prototipar só o que ele controla    | Aprovação no Figma                        |
 | 6     | REF-049 | Não exibir o P/N do periférico na interface                     | Aplicar a todas as telas de Identificação |
@@ -1076,7 +1076,7 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
 ### REF-043 — Feedback de tecla pressionada na prévia do teclado (acende e esmaece), com opção para ligar ou desligar
 
 - **Data:** 13/12/2026
-- **Status:** Protótipo aprovado em 18/12/2026, como está. [Quadro REF-043](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=690-9972). Linha do tempo da tecla pressionada (acende, 2,0 s aceso, 600 ms de esmaecimento) com o efeito ligado e com a iluminação apagada, e a opção "Destacar teclas pressionadas" nas Preferências do teclado. Decisões: desligada por padrão; destaque com os tokens de emissão do protótipo; reage também com a iluminação apagada; só teclados, sem ampliar a função. Implementada em 22/12/2026 (PR #84), em revisão. O código fica em `src/features/vata/pressed-keys.ts` (mapa e tempos) e na camada `PressedKeys` de `preview.tsx`; a escolha, na migração 008. Decisões da implementação:
+- **Status:** Concluída (22/12/2026, merge do PR #84, autorizado pelo usuário). A revisão independente no projeto terminou sem defeito pendente em `b5699d9`, conferido também no Hyprland do usuário com teclado virtual; falta o uso com o VATA real. Protótipo aprovado em 18/12/2026, como está. [Quadro REF-043](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=690-9972). Linha do tempo da tecla pressionada (acende, 2,0 s aceso, 600 ms de esmaecimento) com o efeito ligado e com a iluminação apagada, e a opção "Destacar teclas pressionadas" nas Preferências do teclado. Decisões: desligada por padrão; destaque com os tokens de emissão do protótipo; reage também com a iluminação apagada; só teclados, sem ampliar a função. O código fica em `src/features/vata/pressed-keys.ts` (mapa e tempos) e na camada `PressedKeys` de `preview.tsx`; a escolha, na migração 008. Decisões da implementação:
   - O mapa segue a posição física em cada um dos três layouts e cobre os 15 pares da REF-025. No bloco numérico do ABNT2, a tecla "." é a `NumpadComma` e a "," é a `NumpadDecimal`. O WebKitGTK envia `OSLeft` e `OSRight` para o Super.
   - Uma tecla mantida continua acesa enquanto o sistema a repete. Modificadores não se repetem e apagam no tempo normal.
   - Com o teclado desconectado não há destaque: o evento viria de outro teclado.

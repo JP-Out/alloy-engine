@@ -1796,4 +1796,19 @@ Se a imagem sumir, abrir **Configurações → Registros do aplicativo** e procu
 | Preferências do teclado a 360 px, em português (escuro) e inglês (claro) | O interruptor fica à direita, como os seletores |
 | Ligar a opção e abrir o aplicativo com ela já gravada | Valor gravado no banco; o destaque funciona desde a abertura |
 
-O Esc ficou fora da varredura: na Iluminação ele volta à Home na hora, e o destaque dele não chega a ser visto. A revisão confirmou esse retorno. O ensaio achou que o WebKitGTK envia `OSLeft` e `OSRight` para o Super, já corrigido. **Falta:** Wayland (Hyprland) e o VATA real.
+O Esc ficou fora da varredura: na Iluminação ele volta à Home na hora, e o destaque dele não chega a ser visto. A revisão confirmou esse retorno. O ensaio achou que o WebKitGTK envia `OSLeft` e `OSRight` para o Super, já corrigido.
+
+### Conferência da REF-043 no Hyprland do usuário em 22/12/2026
+
+Commit `b5699d9`, Wayland, dispositivos simulados, perfil novo e teclado virtual ABNT2.
+
+| Cenário | Resultado |
+| --- | --- |
+| Opção nas Preferências | Vem desligada, funciona e continua ligada depois de reiniciar |
+| Letras, Ç, acentos e pontuação, setas, Ctrl, Shift, Alt, AltGr, Print Screen e, no bloco numérico, dígitos, "." "," e operadores | Só a tecla certa acende e depois apaga |
+| Super, dos dois lados | Acende; o Hyprland não o retém sozinho |
+| Tempo, medido na tecla A | Acesa por inteiro até 2,01 s; some em cerca de 2,65 s |
+| Outra janela em foco, ou Configurações por cima | Nada acende |
+
+- **Aprovado.** Sem falha no que foi verificado.
+- **Não verificado lá.** Teclado físico e VATA real, ANSI e ISO, fileira de números, F1 a F12, Esc, Tab, Enter, Espaço, Backspace, travas, bloco de navegação, Enter numérico, Super em combinação, movimento reduzido e o interruptor na janela estreita.
