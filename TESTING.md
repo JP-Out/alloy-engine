@@ -1692,7 +1692,10 @@ O usuário aprovou o tamanho pelas capturas em 22/12/2026. Este roteiro ainda n�
 
 ### Conferência na janela real
 
-Este roteiro ainda não foi executado.
+Executada em 22/12/2026 no computador do usuário, com o commit `76f64e7` e teclado simulado.
+
+- **Aprovado.** As 15 combinações nos dois temas, sem legenda cortada ou sobreposta, e todos os passos do roteiro abaixo.
+- **Limites.** Conferida só com o efeito Spectrum e em português. A 360 px, as legendas do ABNT2 Full Size ficam muito pequenas.
 
 | Passo | Resultado esperado |
 | --- | --- |
@@ -1700,3 +1703,43 @@ Este roteiro ainda não foi executado.
 | Fechar e reabrir o Alloy | A escolha continua |
 | Voltar a Usar padrão global com a detecção ligada | A prévia volta a ABNT2 Full Size |
 | Desligar a detecção e trocar os padrões globais | A prévia segue os padrões escolhidos |
+
+## REF-023 · Sempre exibir
+
+**Automatizado.** O teste da política em `src-tauri/src/platform/mod.rs` cobre as nove combinações de sessão e preferência, além do Hyprland sem barra própria. `tests/dom/window-controls.test.mjs` cobre a aplicação imediata, a releitura ao mudar o tema e o texto de cada motivo.
+
+**Alloy Dev real, com dispositivos simulados (22/12/2026).** WebKitGTK 2.52.6 no Wayland, com `XDG_CURRENT_DESKTOP=Hyprland`. O Hyprland não rodou no contêiner. O Sway 1.9 sem bordas reproduziu o defeito, porque também promete a decoração e não a desenha; o labwc 0.7.1 serviu para maximizar.
+
+| Cenário | Resultado |
+| --- | --- |
+| Automático e Ocultar | Sem barra; “O compositor gerencia a janela.” |
+| Sempre exibir | A barra aparece na hora e continua após reiniciar |
+| Trocar o tema com a barra visível | A barra acompanha |
+| Arrastar pela barra; Fechar | Funcionam |
+| Alternar Ocultar e Sempre exibir com a janela maximizada | A barra some e volta; o Hyprland trata toda janela Wayland como maximizada |
+| Janela de 360 × 460 px | Barra inteira, com o botão Fechar |
+| Compositor que desenha a própria barra (labwc) | Uma barra só |
+| Sessão não reconhecida, Sempre exibir e Ocultar | Sem barra própria; a tela informa o motivo |
+
+Com a barra visível, arrastar a borda da janela não a redimensionou no Sway. No Hyprland o redimensionamento é do compositor.
+
+### Ensaio no Hyprland em 22/12/2026
+
+Hyprland 0.57.2 do computador do usuário, com o commit `9f4254c`, dispositivos simulados e perfil novo.
+
+- **Aprovado.** A barra aparece na hora e após reiniciar, e acompanha os dois temas. Automático e Ocultar ficam sem barra. Fechar e arrastar funcionam.
+- **Reprovado.** Maximizar não teve efeito, em janela flutuante ou lado a lado, e o ícone ficou em “restaurar”. Com `WAYLAND_DEBUG`, cada clique enviou `unset_maximized`. A configuração tem `suppress_event = maximize` para todas as janelas, regra que também vem no arquivo de exemplo do Hyprland. O botão foi removido em seguida.
+- **Versão final, `e95f897`.** A barra aparece na hora, só com Fechar. Fechar e arrastar funcionam, e os dois temas estão corretos. Ocultar e Sempre exibir se mantêm após reiniciar.
+- **Limites.** Automático só foi ensaiado no `9f4254c`. A convivência com um plugin que desenha barras segue sem ensaio, por falta de plugin.
+
+## REF-062 · Texto de Meus presets vazio
+
+**Automatizado.** `tests/dom/equalizer-layout.test.mjs` cobre o texto nos dois idiomas, a troca ao criar o primeiro preset e excluir o último, e a ausência do texto durante o carregamento e na falha.
+
+**WebKitGTK, com IPC simulado (22/12/2026).** Página real do Equalizador, sem o aplicativo Tauri. Capturas fora do Git.
+
+| Cenário | Resultado |
+| --- | --- |
+| 1440 × 900, zero, um e cinco presets pessoais | Painéis de 524 px e lista de 136 px em todos; texto no centro da lista |
+| 700 px, zero e um preset pessoal | Painel de Presets com 436 px nos dois |
+| 360 px, português no Básico e inglês no Avançado | Texto inteiro e centralizado, sem rolagem horizontal |

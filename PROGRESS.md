@@ -176,3 +176,11 @@ PR #78. [Decisões](docs/NOTAS-USO.md#ref-052--equalizador-sem-sobreposição-na
 ## REF-025 · Layouts e formatos de teclado · 22/12/2026
 
 PR #79. ABNT2, ANSI e ISO em Full Size, TKL, 75%, 65% e 60%, conforme o [protótipo aprovado](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=858-72005). [Resultado e decisões](docs/NOTAS-USO.md#ref-025--ampliar-as-opções-de-layout-e-formato-padrão-de-teclado). [Validação](TESTING.md#ref-025--layouts-e-formatos-de-teclado) no WebKitGTK com teclado simulado.
+
+## REF-023 · Sempre exibir · 22/12/2026
+
+PR #81. [Causa e decisão](docs/NOTAS-USO.md#ref-023--investigar-e-implementar-a-opção-sempre-exibir-do-controle-de-janela). [Validação](TESTING.md#ref-023--sempre-exibir) no Alloy Dev com compositores substitutos e no Hyprland do usuário. Maximizar removido após o ensaio.
+
+## REF-062 · Texto de Meus presets vazio · 22/12/2026
+
+[Decisões](docs/NOTAS-USO.md#ref-062--texto-quando-não-há-presets-em-meus-presets). [Validação](TESTING.md#ref-062--texto-de-meus-presets-vazio) no WebKitGTK com IPC simulado. PR #82 mesclado, com os textos aprovados pelo usuário.

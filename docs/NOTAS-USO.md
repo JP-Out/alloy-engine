@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Evitar textos explicativos sobre o funcionamento interno da interface (tooltips e notas do tipo "como isso funciona"): manter apenas mensagens curtas que informem um fato ou um estado úteis ao usuário. Manter tudo padronizado: usar somente as cores, os tamanhos e os espaçamentos já definidos no Design System (quadro Foundations do Figma: https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65), sem inventar valores novos; se faltar um valor, defini-lo primeiro no Figma a partir dos tokens existentes. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 19 referências pendentes — nenhuma de interface, 9 de lógica e 10 de prototipação.
+**Resumo:** 17 referências pendentes — nenhuma de interface, 7 de lógica e 10 de prototipação.
 
 ## Ordem de execução
 
@@ -77,7 +77,7 @@ Prototipar com os componentes e tokens do Foundations, nos dois temas, e entrega
 
 **3a. Só software (sem dispositivo físico):**
 
-**Situação em 21/12/2026:** concluídas a REF-020 (PR #48) e a REF-044 (PR #67). Pendentes: REF-023 e REF-045. REF-025: investigação e protótipo aprovados e implementados em 22/12/2026 (PR #79, aguardando merge).
+**Situação em 22/12/2026:** concluídas a REF-020 (PR #48), a REF-044 (PR #67), a REF-023 (PR #81) e a REF-025 (PR #79). Pendente: REF-045.
 
 | Ordem | REF     | O que investigar                                                       | Destrava                |
 | ----- | ------- | ---------------------------------------------------------------------- | ----------------------- |
@@ -434,6 +434,19 @@ Ajustes de aparência, layout e padronização de componentes com referência vi
 - **Correção incluída:** Desde o PR #77, o gráfico do modo Avançado encostava nos campos da banda. O intervalo de 16 px voltou em todas as larguras.
 - **Status:** Concluída (22/12/2026, merge do PR #78, junto com a REF-052). Tamanho aprovado pelo usuário: 1040 px de largura e trilhos de 294 px. Validada no WebKitGTK com headset simulado; o usuário aprovou pelas capturas, sem ensaio na janela real. Revisada em outra sessão do Claude, sem DuoForge. Ver a [validação no WebKitGTK](../TESTING.md#ref-052-e-ref-061--equalizador-estreito-e-altura-dos-painéis).
 
+### REF-062 — Texto quando não há presets em Meus presets
+
+- **Área:** A50 → Equalizador → Presets → Meus presets.
+- **Pedido do usuário (22/12/2026):** Mostrar um texto centralizado quando não houver nenhum preset personalizado. Prototipar no Figma e implementar em seguida.
+- **Comportamento anterior:** Sem presets pessoais, a área abaixo de Meus presets ficava vazia.
+- **Decisão visual:** Uma linha no centro da área da lista, com "Nenhum preset personalizado" em português e "No custom presets" em inglês. Usa Control Caption (13/18) e Text Secondary. [Protótipo no Figma](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=863-74542).
+- **Critérios de aceite:**
+  - O texto aparece só quando a biblioteca carregou e não há preset pessoal. Some ao criar, duplicar ou importar o primeiro e volta ao excluir o último.
+  - Não aparece durante o carregamento nem quando a carga falha.
+  - Em duas colunas, os painéis mantêm os 524 px da REF-061. Com os painéis empilhados, o texto ocupa a altura de um item, e criar o primeiro preset não desloca a memória do headset.
+  - Texto inteiro e centralizado nos dois temas e idiomas, até 360 px de janela.
+- **Status:** Concluída (22/12/2026, merge do PR #82). Textos aprovados pelo usuário em 22/12/2026. Validada no WebKitGTK com dispositivos simulados, sem ensaio no computador do usuário. Ver a [validação](../TESTING.md#ref-062--texto-de-meus-presets-vazio).
+
 ## Lógica e comportamento funcional
 
 Ajustes de regras, estados, navegação e interação. Inclui, futuramente, regras de funcionamento de controles, reset, volume e outros componentes; esses exemplos não são novas pendências.
@@ -599,7 +612,9 @@ Ajustes de regras, estados, navegação e interação. Inclui, futuramente, regr
 ### REF-023 — Investigar e implementar a opção "Sempre exibir" do controle de janela
 
 - **Data:** 13/12/2026
-- **Status:** Pendente — investigação funcional
+- **Status:** Concluída (22/12/2026, PR #81). Versão final ensaiada no Hyprland 0.57.2 do computador do usuário, em simulação. Ver a [validação](../TESTING.md#ref-023--sempre-exibir).
+- **Causa comprovada:** A preferência era gravada e chegava à plataforma. O Hyprland responde aos dois protocolos de decoração do Wayland com “decoração do servidor”, mas não desenha barra de título. O GTK 3 acredita nessa resposta e deixa de desenhar a dele. Pedir a decoração nativa, portanto, não mostrava nada.
+- **Decisão:** No Hyprland, a janela nasce com uma barra GTK própria, escondida em Automático e Ocultar e mostrada na hora em Sempre exibir. Barra compacta, nas cores do tema do Alloy, só com Fechar. O Hyprland não anuncia Minimizar, e Maximizar não teve efeito no ensaio, porque a regra `suppress_event = maximize` o anula. Em sessões não reconhecidas não há barra própria, para não duplicar a do ambiente. Quando a opção não tem efeito, a tela informa o motivo.
 - **Área:** Configurações / Aparência / Controle de janela
 - **Categoria:** Lógica e comportamento funcional
 - **Comportamento atual:** Em Aparência, a opção Controle de janela oferece Automático, Sempre exibir e Ocultar, e informa que a decoração padrão da janela foi mantida para preservar o acesso a ela (provavelmente os botões de fechar, minimizar e maximizar do sistema). Ao selecionar Sempre exibir, nenhuma decoração aparece na janela. O usuário avalia que a opção não está implementada.
@@ -617,7 +632,7 @@ Ajustes de regras, estados, navegação e interação. Inclui, futuramente, regr
 ### REF-025 — Ampliar as opções de layout e formato padrão de teclado
 
 - **Data:** 13/12/2026
-- **Status:** Implementada em 22/12/2026, aguardando a revisão e o merge do PR #79. O usuário aprovou os 15 teclados do protótipo no mesmo dia, com a condição, cumprida, de a revisão não apontar correções
+- **Status:** Concluída (22/12/2026, merge do PR #79). O usuário aprovou os 15 teclados do protótipo no mesmo dia. Versão final, `76f64e7`, conferida no computador dele, com teclado simulado. Ver a [validação](../TESTING.md#ref-025--layouts-e-formatos-de-teclado).
 - **Área:** Configurações / Teclados / Layout padrão e Formato padrão
 - **Categoria:** Lógica e comportamento funcional
 - **Comportamento atual:** Na seção Teclados das Configurações, o seletor Layout padrão oferece apenas ABNT2 e o seletor Formato padrão oferece apenas Full Size. Pela leitura inicial do código, cada conjunto de opções tem um único valor (`Abnt2` e `FullSize`), o que torna os seletores efetivamente sem alternativa.

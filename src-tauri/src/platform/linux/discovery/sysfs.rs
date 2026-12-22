@@ -235,7 +235,14 @@ impl Scanner {
                 let access = if recognition == alloy_core::Recognition::Recognized {
                     usb.raw
                         .as_deref()
-                        .map(|raw| check_access(raw, vata.is_some()))
+                        .map(|raw| {
+                            let direct = check_access(raw, vata.is_some());
+                            if vata.is_some() {
+                                vata_access(crate::capabilities::process().vata_read, direct)
+                            } else {
+                                direct
+                            }
+                        })
                         .unwrap_or(TransportAccess::Missing)
                 } else {
                     TransportAccess::Unknown
@@ -328,6 +335,18 @@ pub(super) fn descriptor_bytes(hid: &Path) -> Option<Vec<u8>> {
     (1..=4096).contains(&data.len()).then_some(data)
 }
 
+/// Acesso publicado para o VATA. O nó é do root e o usuário nunca o abre, salvo
+/// na leitura direta do Dev: fora dela, a recusa do nó é o estado esperado e não
+/// indica falta de permissão. Quem lê é o auxiliar, e a falha dele aparece em
+/// Iluminação.
+fn vata_access(mode: crate::inventory::vata::ReadMode, direct: TransportAccess) -> TransportAccess {
+    use crate::inventory::vata::ReadMode;
+    match (mode, direct) {
+        (ReadMode::Device, _) | (_, TransportAccess::Missing) => direct,
+        _ => TransportAccess::Unknown,
+    }
+}
+
 fn check_access(path: &Path, write: bool) -> TransportAccess {
     if !fs::symlink_metadata(path).is_ok_and(|metadata| metadata.file_type().is_char_device()) {
         return TransportAccess::Missing;
@@ -342,5 +361,25 @@ fn check_access(path: &Path, write: bool) -> TransportAccess {
         Err(Errno::ACCESS | Errno::PERM) => TransportAccess::PermissionDenied,
         Err(Errno::NOENT) => TransportAccess::Missing,
         Err(_) => TransportAccess::Unknown,
+    }
+}
+
+#[cfg(test)]
+mod access_tests {
+    use super::*;
+    use crate::inventory::vata::ReadMode;
+
+    /// O nó do VATA é `root` com o auxiliar instalado: a Home não pode anunciar
+    /// "Sem permissão" enquanto Iluminação lê o teclado.
+    #[test]
+    fn the_node_of_the_vata_only_matters_when_the_app_opens_it() {
+        use TransportAccess::{Missing, PermissionDenied, PermittedByMetadata, Unknown};
+        for mode in [ReadMode::Helper, ReadMode::Disabled, ReadMode::BenchFixture] {
+            assert_eq!(vata_access(mode, PermissionDenied), Unknown);
+            assert_eq!(vata_access(mode, Missing), Missing);
+        }
+        for direct in [PermissionDenied, PermittedByMetadata, Missing] {
+            assert_eq!(vata_access(ReadMode::Device, direct), direct);
+        }
     }
 }
