@@ -173,6 +173,10 @@ PR #77. [Decisões](docs/NOTAS-USO.md#ref-013--reorganizar-as-ações-dos-slots-
 
 PR #78. [Decisões](docs/NOTAS-USO.md#ref-052--equalizador-sem-sobreposição-na-janela-estreita-360-px). [Validação](TESTING.md#ref-052-e-ref-061--equalizador-estreito-e-altura-dos-painéis) no WebKitGTK com headset simulado. Tamanho aprovado pelo usuário pelas capturas, sem ensaio na janela real.
 
+## REF-023 · Sempre exibir · 22/12/2026
+
+PR #81. [Causa e decisão](docs/NOTAS-USO.md#ref-023--investigar-e-implementar-a-opção-sempre-exibir-do-controle-de-janela). [Validação](TESTING.md#ref-023--sempre-exibir) no Alloy Dev com compositores substitutos e no Hyprland do usuário. Maximizar removido após o ensaio.
+
 ## REF-062 · Texto de Meus presets vazio · 22/12/2026
 
-[Decisões](docs/NOTAS-USO.md#ref-062--texto-quando-não-há-presets-em-meus-presets). [Validação](TESTING.md#ref-062--texto-de-meus-presets-vazio) no WebKitGTK com IPC simulado. Aguarda revisão e a confirmação do texto pelo usuário.
+[Decisões](docs/NOTAS-USO.md#ref-062--texto-quando-não-há-presets-em-meus-presets). [Validação](TESTING.md#ref-062--texto-de-meus-presets-vazio) no WebKitGTK com IPC simulado. PR #82 mesclado, com os textos aprovados pelo usuário.

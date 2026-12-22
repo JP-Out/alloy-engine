@@ -117,7 +117,7 @@ export type SettingsUpdate = { expectedRevision: number, patch: Partial<GlobalSe
 export type PortableException = { reference: string, customName?: string | null, battery?: BatteryPreference, keyboard?: KeyboardPreference, };
 export type ImportPreview = { patch: Partial<GlobalSettings>, ignoredFields: Array<string>, exceptions: Array<PortableException>, };
 export type ImportAssociation = { reference: string, id: DeviceId, };
-export type WindowDecoration = "system" | "compositor" | "fallback";
+export type WindowDecoration = "system" | "compositor" | "titlebar" | "unconfirmed" | "kept" | "failed";
 export type DesktopInfo = { version: string, 
 /**
  * Short commit the build came from, or `None` when it is unknown.

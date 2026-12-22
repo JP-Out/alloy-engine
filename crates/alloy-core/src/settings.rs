@@ -579,10 +579,18 @@ mod tests {
     }
 }
 
+// Who draws the window controls, or why the preference could not be applied.
 options!(WindowDecoration {
     System,
     Compositor,
-    Fallback
+    // The application's own GTK title bar.
+    Titlebar,
+    // "Always show" in a session that may not draw the requested decoration.
+    Unconfirmed,
+    // "Hide" where no other way to close the window is guaranteed.
+    Kept,
+    // The window system refused the change.
+    Failed
 });
 
 #[derive(Debug, Clone, Serialize, TS)]

@@ -27,6 +27,7 @@ export function useSettings() {
   // Termina quando não há gravação em andamento.
   const written = useRef<Promise<void>>(Promise.resolve());
   const language = snapshot?.settings.language;
+  const theme = snapshot?.settings.theme;
   const controls = snapshot?.settings.windowControls;
   const close = snapshot?.settings.closeAction;
 
@@ -85,7 +86,7 @@ export function useSettings() {
   }, [attempt, accept]);
 
   useEffect(() => {
-    if (!language || !controls || !close) return;
+    if (!language || !theme || !controls || !close) return;
     let active = true;
     const refresh = () => {
       loadDesktopInfo().then(
@@ -103,7 +104,7 @@ export function useSettings() {
       active = false;
       window.removeEventListener("focus", refresh);
     };
-  }, [language, controls, close]);
+  }, [language, theme, controls, close]);
 
   function reload() {
     setError(null);

@@ -337,8 +337,14 @@ const english = {
   "O compositor gerencia a janela.": "The compositor manages the window.",
   "A decoração padrão da plataforma está em uso.":
     "The platform’s default decorations are in use.",
-  "A decoração padrão foi mantida para preservar o acesso à janela.":
-    "Default decorations were kept to preserve access to the window.",
+  "O Alloy mostra a própria barra de título, porque o compositor não desenha uma.":
+    "Alloy shows its own title bar because the compositor does not draw one.",
+  "O Alloy pediu a barra de título, mas não reconhece esta sessão e ela pode não aparecer.":
+    "Alloy requested the title bar, but it does not recognize this session and the bar may not appear.",
+  "Sem efeito nesta sessão: a decoração padrão foi mantida, porque pode não haver outro modo de fechar a janela.":
+    "No effect in this session: the default decorations were kept because there may be no other way to close the window.",
+  "O sistema recusou a mudança. A decoração padrão foi mantida.":
+    "The system refused the change. The default decorations were kept.",
   "Detecção automática": "Automatic detection",
   "Preferência para a descoberta física futura.":
     "Preference for future hardware discovery.",
