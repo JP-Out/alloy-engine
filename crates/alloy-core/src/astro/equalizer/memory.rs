@@ -383,9 +383,12 @@ pub enum EqPhysicalIntent {
         bands: EqBands,
         preset: String,
     },
-    /// Gives the slot back the bands it had before the preview. Also the explicit
-    /// restore of an interrupted one. The backend owns the values.
+    /// Gives the slot back the bands it had before the preview. An interrupted
+    /// preview is left as it is. The backend owns the values.
     EndPreview,
+    /// The user asked for the bands of an interrupted preview, over whatever the
+    /// slot has now.
+    RestorePreview,
     /// Leaves the previewed bands in the slot, as an edit not yet saved.
     KeepPreview,
 }
@@ -399,6 +402,7 @@ impl EqPhysicalIntent {
             | Self::Save { .. }
             | Self::Preview { .. }
             | Self::EndPreview
+            | Self::RestorePreview
             | Self::KeepPreview => return Err(OperationError::Invalid),
         };
         if !self::slot(slot) {

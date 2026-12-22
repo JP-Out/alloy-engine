@@ -75,6 +75,7 @@ type Intent =
   | { kind: "save"; slot: number; accepted: SavePending }
   | { kind: "preview"; slot: number; bands: EqBands; preset: string }
   | { kind: "end_preview" }
+  | { kind: "restore_preview" }
   | { kind: "keep_preview" };
 
 const notApplied: Text =
@@ -312,8 +313,9 @@ export class SlotSession {
 
   private play() {
     const id = this.asked;
-    const { busy, inUse, snapshot, preview } = this.state;
-    if (!id || busy || !this.live) return;
+    const { busy, inUse, snapshot, preview, confirming } = this.state;
+    // O aceite da gravação vem antes: a prévia impediria gravar.
+    if (!id || busy || confirming || !this.live) return;
     this.asked = null;
     if (preview) return this.tune();
     // Uma prévia interrompida espera a decisão do usuário.
@@ -371,7 +373,18 @@ export class SlotSession {
       const { preview, busy, inUse } = this.state;
       const entry = this.opened;
       if (!this.live || busy || !preview || !entry || this.hears(entry)) return;
-      if (inUse !== preview.slot) return void this.endPreview();
+      // A releitura mostrou outra alteração no slot: só o usuário decide.
+      if (this.state.snapshot?.preview?.live === false) {
+        this.heard = null;
+        this.publish({ preview: null });
+        return;
+      }
+      if (inUse !== preview.slot) {
+        // Nada tocou ainda: a prévia começa no slot que o headset passou a usar.
+        if (this.state.snapshot?.preview || !inUse)
+          return void this.endPreview();
+        this.publish({ preview: { ...preview, slot: inUse } });
+      }
       if (await this.hear(entry)) {
         retried = false;
         continue;
@@ -435,13 +448,16 @@ export class SlotSession {
   /** Devolve as bandas de uma prévia interrompida, a pedido do usuário. */
   restorePreview = () =>
     this.run("restore", async () => {
-      if (!(await this.giveBack())) this.publish({ error: notConfirmed });
+      if (!(await this.giveBack("restore_preview")))
+        this.publish({ error: notConfirmed });
     });
 
-  private async giveBack() {
+  private async giveBack(
+    kind: "end_preview" | "restore_preview" = "end_preview",
+  ) {
     let next: EqMemorySnapshot | null = null;
     try {
-      next = await this.send({ kind: "end_preview" });
+      next = await this.send({ kind });
     } catch {
       // Tratado abaixo como devolução não confirmada.
     }
@@ -544,11 +560,14 @@ export class SlotSession {
     const { device, state } = this;
     // O backend sabe o que devolver, mesmo sem uma leitura atual aqui.
     const revision =
-      intent.kind === "end_preview" ? 0 : state.snapshot?.revision;
+      intent.kind === "end_preview" || intent.kind === "restore_preview"
+        ? 0
+        : state.snapshot?.revision;
     if (!device || revision == null || !state.memory)
       throw new Error("a memória do headset não foi lida");
     if (this.demo) {
-      if (intent.kind === "restore") throw new Error("sem uso na simulação");
+      if (intent.kind === "restore" || intent.kind === "restore_preview")
+        throw new Error("sem uso na simulação");
       return this.api.simulate(
         device.id,
         device.generation,
@@ -804,5 +823,8 @@ export class SlotSession {
       }
     });
 
-  cancelSave = () => this.publish({ confirming: null });
+  cancelSave = () => {
+    this.publish({ confirming: null });
+    this.play();
+  };
 }

@@ -192,7 +192,7 @@ O A50 só toca o que está no banco ativo de um slot, então a prévia (REF-060)
 - **Aplicar ao slot NN** mantém as bandas do preset como edição comum, "Não gravado", que **Desfazer** reverte.
 - **Durante a prévia**, a gravação é recusada, porque `SAVE_VALUES` é global. Nenhum outro comando escreve nos slots.
 - **Queda ou encerramento forçado:** nada é reescrito sozinho. A próxima leitura mostra o aviso e **Restaurar slot NN**. Até lá, não há nova prévia nem gravação. Uma edição nesse slot, ou o slot já com as bandas originais, encerra o aviso.
-- **Alteração feita por outro programa** no slot em prévia não é sobrescrita: a prévia termina e o aviso aparece.
+- **Alteração feita por outro programa** no slot em prévia não é sobrescrita: a prévia termina e o aviso aparece. A devolução automática nunca escreve sobre uma prévia interrompida; só **Restaurar slot NN** faz isso.
 
 **Exceção à regra de encerramento.** Fechar o Alloy ou sair da tela durante uma prévia escreve no headset, para devolver as bandas que estavam nele. É a única escrita de encerramento, acontece uma vez, sem nova tentativa, e nunca grava na memória permanente. A regra de não reaplicar configurações na conexão, na inicialização ou no encerramento continua valendo para todo o resto.
 

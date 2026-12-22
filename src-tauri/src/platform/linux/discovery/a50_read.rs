@@ -68,7 +68,9 @@ impl MemoryJob {
         matches!(
             self.request,
             MemoryRequest::Change {
-                intent: EqPhysicalIntent::Preview { .. } | EqPhysicalIntent::EndPreview,
+                intent: EqPhysicalIntent::Preview { .. }
+                    | EqPhysicalIntent::EndPreview
+                    | EqPhysicalIntent::RestorePreview,
                 ..
             }
         )
@@ -703,7 +705,7 @@ fn run(
             let ending = matches!(
                 job.request,
                 MemoryRequest::Change {
-                    intent: EqPhysicalIntent::EndPreview,
+                    intent: EqPhysicalIntent::EndPreview | EqPhysicalIntent::RestorePreview,
                     ..
                 }
             );
