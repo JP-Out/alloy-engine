@@ -49,7 +49,7 @@ export type SlotState = {
   memory: EqMemory | null;
   names: SlotNames;
   /** Operação que bloqueia o editor e os menus dos slots. */
-  busy: "read" | "activate" | "restore" | "save" | null;
+  busy: "read" | "activate" | "restore" | "save" | "preview" | null;
   /** Slot em uso confirmado; nulo quando nem a releitura pôde confirmá-lo. */
   inUse: number | null;
   /** Slot que o headset está passando a usar, ainda sem confirmação. */
@@ -62,6 +62,8 @@ export type SlotState = {
   saved: number | null;
   /** Slot cuja gravação não foi confirmada e pode ser pedida de novo. */
   failed: number | null;
+  /** Preset em prévia e o slot que o toca (REF-060). */
+  preview: { slot: number; id: string } | null;
   /** Outros ajustes que a gravação global também levaria, à espera do aceite. */
   confirming: { slot: number; pending: SavePending } | null;
 };
@@ -70,10 +72,15 @@ type Intent =
   | { kind: "activate"; slot: number }
   | { kind: "apply"; slot: number; bands: EqBands }
   | { kind: "restore" }
-  | { kind: "save"; slot: number; accepted: SavePending };
+  | { kind: "save"; slot: number; accepted: SavePending }
+  | { kind: "preview"; slot: number; bands: EqBands; preset: string }
+  | { kind: "end_preview" }
+  | { kind: "keep_preview" };
 
 const notApplied: Text =
   "A alteração não foi aplicada. O editor mostra os valores lidos do headset.";
+
+const notConfirmed: Text = "Não foi possível confirmar a alteração.";
 
 const nothing: SavePending = { native: [], slots: [] };
 
@@ -86,6 +93,10 @@ export const slotNumber = (slot: number) => String(slot).padStart(2, "0");
  * no banco ativo do headset, uma escrita por vez e sempre com o valor mais
  * recente; gravar é uma ação à parte. O que a tela mostra vem da releitura: uma
  * escrita não confirmada devolve o editor aos valores lidos.
+ *
+ * A prévia (REF-060) toca o preset aberto no slot em uso e acompanha o editor.
+ * O backend guarda as bandas do slot e as devolve ao sair da tela ou fechar o
+ * Alloy; aqui, `memory` mostra sempre o slot como ele fica depois da prévia.
  */
 export class SlotSession {
   private state: SlotState = {
@@ -99,6 +110,7 @@ export class SlotSession {
     error: null,
     saved: null,
     failed: null,
+    preview: null,
     confirming: null,
   };
   private listeners = new Set<() => void>();
@@ -106,6 +118,12 @@ export class SlotSession {
   private draining: Promise<void> | null = null;
   /** Última edição de cada slot ainda não confirmada no headset. */
   private wanted = new Map<number, EqBands>();
+  /** Escritas da prévia em andamento. */
+  private playing: Promise<void> | null = null;
+  /** O que a prévia confirmou por último no headset. */
+  private heard: { id: string; bands: EqBands } | null = null;
+  /** Preset clicado durante outra operação, que toca quando ela terminar. */
+  private asked: string | null = null;
   private lastWrite = -Infinity;
   private live = false;
   private savedTimer: ReturnType<typeof setTimeout> | undefined;
@@ -147,6 +165,7 @@ export class SlotSession {
       const slot = this.slotOf(id);
       if (slot) this.edit(slot, bands);
     });
+    const unfollow = this.library.subscribe(() => this.tune());
     if (this.device)
       this.api.names(this.device.id).then(
         (names) => this.setNames(names),
@@ -159,6 +178,12 @@ export class SlotSession {
     return () => {
       this.live = false;
       unsubscribe();
+      unfollow();
+      // No headset, o backend devolve o slot ao sair da tela.
+      if (this.demo && this.state.preview)
+        void Promise.resolve(this.playing)
+          .then(() => this.send({ kind: "end_preview" }))
+          .catch(() => {});
       clearInterval(timer);
       clearTimeout(this.savedTimer);
     };
@@ -215,7 +240,17 @@ export class SlotSession {
   }
 
   private accept(snapshot: EqMemorySnapshot) {
-    const { memory } = snapshot;
+    let { memory } = snapshot;
+    const { preview } = snapshot;
+    if (memory && preview?.live) {
+      const slots: EqMemory["slots"] = [...memory.slots];
+      const banks = slots[preview.slot - 1]!;
+      slots[preview.slot - 1] = {
+        ...banks,
+        active: { ...banks.active, bands: preview.original },
+      };
+      memory = { ...memory, slots };
+    }
     const { inUse, notActivated } = this.state;
     this.publish({
       snapshot,
@@ -254,8 +289,10 @@ export class SlotSession {
    */
   open = async (slot: number) => {
     if (!this.live || this.state.busy) return;
+    const { preview } = this.state;
     this.show(slot);
-    if (this.stale || (this.writable && slot !== this.state.inUse))
+    if (preview && slot === this.state.inUse) await this.endPreview();
+    else if (this.stale || (this.writable && slot !== this.state.inUse))
       await this.activate(slot);
   };
 
@@ -264,6 +301,209 @@ export class SlotSession {
     if (!this.writable || this.state.busy || slot !== this.state.inUse) return;
     this.library.applyToSlot(`${this.prefix}${slot}`, bands);
     this.show(slot);
+  }
+
+  /** Um clique no preset: abre-o no editor e o toca no slot em uso. */
+  listen(id: string) {
+    this.library.select(id);
+    this.asked = id;
+    this.play();
+  }
+
+  private play() {
+    const id = this.asked;
+    const { busy, inUse, snapshot, preview } = this.state;
+    if (!id || busy || !this.live) return;
+    this.asked = null;
+    if (preview) return this.tune();
+    // Uma prévia interrompida espera a decisão do usuário.
+    if (!this.writable || !inUse || snapshot?.preview) return;
+    if (this.library.snapshot().selected !== id) return;
+    clearTimeout(this.savedTimer);
+    this.publish({
+      preview: { slot: inUse, id },
+      error: null,
+      notActivated: null,
+      saved: null,
+      failed: null,
+    });
+    this.tune();
+  }
+
+  /** Preset aberto no editor, que a prévia toca com as edições em andamento. */
+  private get opened() {
+    const { selected } = this.library.snapshot();
+    return selected && !isSlot(selected)
+      ? this.library.get(selected)
+      : undefined;
+  }
+
+  /** A prévia segue o editor: outro preset ou outra banda mudam o som. */
+  private tune() {
+    const { preview, busy } = this.state;
+    const entry = this.opened;
+    if (!preview || !entry || busy || !this.live) return;
+    if (preview.id !== entry.preset.id)
+      this.publish({ preview: { ...preview, id: entry.preset.id } });
+    if (this.playing || this.hears(entry)) return;
+    this.playing = this.perform().finally(() => {
+      this.playing = null;
+      this.tune();
+    });
+  }
+
+  private hears({ preset, draft }: { preset: { id: string }; draft: EqBands }) {
+    return this.heard?.id === preset.id && sameBands(this.heard.bands, draft);
+  }
+
+  private async perform() {
+    await Promise.resolve();
+    // A última edição do slot faz parte do que a prévia devolve depois.
+    await this.draining;
+    let retried = false;
+    for (;;) {
+      // Sem nada novo a tocar, quem espera a prévia não aguarda o intervalo.
+      const current = this.opened;
+      if (current && this.hears(current)) return;
+      const wait = this.lastWrite + WRITE_INTERVAL - performance.now();
+      if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
+      await this.observing;
+      const { preview, busy, inUse } = this.state;
+      const entry = this.opened;
+      if (!this.live || busy || !preview || !entry || this.hears(entry)) return;
+      if (inUse !== preview.slot) return void this.endPreview();
+      if (await this.hear(entry)) {
+        retried = false;
+        continue;
+      }
+      // Uma operação já em espera cuida da prévia, inclusive de encerrá-la.
+      if (!this.live || this.state.busy) return;
+      const unsent =
+        this.state.snapshot?.availability === "stale" &&
+        !this.state.snapshot.recovery?.interrupted;
+      if (unsent && !retried && (await this.reread())) {
+        retried = true;
+        continue;
+      }
+      await this.endPreview(notConfirmed);
+      return;
+    }
+  }
+
+  /** Leva ao slot em uso as bandas do preset; falso se não foi confirmado. */
+  private async hear({
+    preset,
+    draft,
+  }: {
+    preset: { id: string; name: string };
+    draft: EqBands;
+  }) {
+    this.lastWrite = performance.now();
+    let next: EqMemorySnapshot;
+    try {
+      next = await this.send({
+        kind: "preview",
+        slot: this.state.preview!.slot,
+        bands: draft,
+        preset: preset.name,
+      });
+    } catch {
+      return false;
+    }
+    if (next.availability !== "available" || !next.preview?.live) {
+      this.publish({ snapshot: next });
+      return false;
+    }
+    this.heard = { id: preset.id, bands: draft };
+    this.accept(next);
+    return true;
+  }
+
+  /** Devolve ao slot as bandas de antes da prévia e o abre no editor. */
+  endPreview = async (reason: Text | null = null) => {
+    // Chamada pela própria escrita da prévia, que já terminou o que fazia.
+    if (reason) this.playing = null;
+    await this.run("preview", async () => {
+      await this.giveBack();
+      if (reason && this.state.snapshot?.availability === "available")
+        this.publish({ error: reason });
+    });
+    if (this.live && this.writable && this.state.inUse)
+      this.show(this.state.inUse);
+  };
+
+  /** Devolve as bandas de uma prévia interrompida, a pedido do usuário. */
+  restorePreview = () =>
+    this.run("restore", async () => {
+      if (!(await this.giveBack())) this.publish({ error: notConfirmed });
+    });
+
+  private async giveBack() {
+    let next: EqMemorySnapshot | null = null;
+    try {
+      next = await this.send({ kind: "end_preview" });
+    } catch {
+      // Tratado abaixo como devolução não confirmada.
+    }
+    this.heard = null;
+    this.publish({ preview: null });
+    if (next) this.accept(next);
+    // Só leitura: mostra em que estado o headset ficou.
+    if (next?.availability !== "available") {
+      const interrupted = next?.preview ?? null;
+      if (!(await this.reread()) && this.state.snapshot && interrupted)
+        this.publish({
+          snapshot: { ...this.state.snapshot, preview: interrupted },
+        });
+    }
+    const { snapshot } = this.state;
+    return snapshot?.availability === "available" && !snapshot.preview;
+  }
+
+  /** "Aplicar ao slot" durante a prévia: o slot fica com o preset, sem gravar. */
+  keepPreview = (id?: string) => {
+    if (this.state.busy) return;
+    if (id) this.library.select(id);
+    return this.run("preview", async () => {
+      const { preview } = this.state;
+      const entry = this.opened;
+      if (!preview || !entry) return;
+      const { draft } = entry;
+      let next: EqMemorySnapshot | null = null;
+      if (this.hears(entry) || (await this.hear(entry)))
+        next = await this.send({ kind: "keep_preview" }).catch(() => null);
+      if (next?.availability !== "available") {
+        await this.giveBack();
+        this.publish({ error: notConfirmed });
+        return;
+      }
+      this.heard = null;
+      this.publish({ preview: null });
+      // Uma edição comum, que o Desfazer reverte; ela já está no headset.
+      const target = `${this.prefix}${preview.slot}`;
+      this.library.applyToSlot(target, draft);
+      this.show(preview.slot);
+      this.accept(next);
+    });
+  };
+
+  /** Compara a prévia com a última leitura feita fora dela. */
+  private settle() {
+    const { preview, snapshot, busy, inUse } = this.state;
+    if (busy || !this.live) return;
+    const known = snapshot?.preview;
+    const available = snapshot?.availability === "available";
+    if (preview && this.heard && (known ? !known.live : available)) {
+      // Interrompida, ou já devolvida enquanto a janela estava oculta.
+      this.heard = null;
+      this.publish({ preview: null });
+    } else if (
+      // Sem dono depois de uma recarga, sem leitura ou com o botão do headset.
+      (preview ?? known?.live) &&
+      (!preview || !available || inUse !== preview.slot)
+    ) {
+      void this.endPreview();
+    }
   }
 
   private observe() {
@@ -276,6 +516,7 @@ export class SlotSession {
       state.busy ||
       state.confirming ||
       this.draining ||
+      this.playing ||
       this.observing
     )
       return;
@@ -288,6 +529,7 @@ export class SlotSession {
       )
       .then(() => {
         this.observing = null;
+        if (!this.playing) this.settle();
       });
   }
 
@@ -300,7 +542,9 @@ export class SlotSession {
 
   private async send(intent: Intent): Promise<EqMemorySnapshot> {
     const { device, state } = this;
-    const revision = state.snapshot?.revision;
+    // O backend sabe o que devolver, mesmo sem uma leitura atual aqui.
+    const revision =
+      intent.kind === "end_preview" ? 0 : state.snapshot?.revision;
     if (!device || revision == null || !state.memory)
       throw new Error("a memória do headset não foi lida");
     if (this.demo) {
@@ -445,18 +689,21 @@ export class SlotSession {
     });
     try {
       await this.draining;
+      await this.playing;
       await this.observing;
       // Uma edição que falhou agora já trocou a leitura e explicou o motivo.
-      if (busy === "read" || !this.state.error) await work();
+      if (busy === "read" || busy === "preview" || !this.state.error)
+        await work();
     } catch (reason) {
       this.publish({ error: this.api.errorText(reason) });
     } finally {
       this.publish({ busy: null });
+      this.play();
     }
   }
 
-  read = () =>
-    this.run("read", async () => {
+  read = async () => {
+    await this.run("read", async () => {
       try {
         await this.refresh();
       } catch (reason) {
@@ -464,6 +711,8 @@ export class SlotSession {
         throw reason;
       }
     });
+    this.settle();
+  };
 
   private async activate(slot: number) {
     this.publish({ activating: slot });
@@ -474,6 +723,11 @@ export class SlotSession {
   }
 
   private async change(slot: number) {
+    // O slot em prévia recebe as bandas de volta antes da troca.
+    if (this.state.preview) {
+      if (!(await this.giveBack())) return this.reportChange(slot);
+      if (this.state.inUse === slot) return;
+    }
     // Depois de uma leitura instável, a troca só sai com uma releitura
     // confirmada, que pode mostrar o slot já em uso ou só permitir ver.
     if (this.stale) {
@@ -521,7 +775,7 @@ export class SlotSession {
     // Só leitura: mostra em que estado o headset ficou.
     if (!next.recovery?.interrupted) await this.refresh();
     if (this.state.snapshot?.availability === "available")
-      this.publish({ error: "Não foi possível confirmar a alteração." });
+      this.publish({ error: notConfirmed });
   }
 
   save = (slot: number, accepted: SavePending = nothing) =>
