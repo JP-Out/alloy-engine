@@ -6,7 +6,18 @@ A seção _Não publicado_ acumula o que já está na `main`. O PR _Prepara a re
 
 ## [Não publicado]
 
-Nada ainda.
+### Adicionado
+
+- ASTRO A50: menu em cada slot do headset, com **Ativar slot** e **Renomear slot** (o nome fica só no Alloy), e **Aplicar ao slot** no menu dos presets.
+- ASTRO A50: edição do slot em tempo real, inclusive do slot em uso, com os estados **Em uso**, **Não gravado**, **Gravando…** e **Gravado**. **Gravar slot** vale para o slot selecionado e só pede confirmação quando o headset também gravaria outros ajustes pendentes, listados no diálogo.
+
+### Removido
+
+- ASTRO A50: seletor **Inspecionar**, **Slot de destino**, aplicação e renomeação temporárias e o aceite de riscos da gravação.
+
+### Retorno para versões anteriores
+
+- O banco de preferências passa ao schema 7. Uma versão anterior o recusa e o preserva; a cópia anterior à migração fica em `backups/`.
 
 ## [0.2.0] - 2026-12-12
 

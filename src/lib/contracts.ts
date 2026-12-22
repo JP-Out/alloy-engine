@@ -71,12 +71,20 @@ export type EqResponsePoint = { frequencyHz: number, calculatedGainDb: number, }
 export type EqSlotValues = { name: string, bands: EqBands, };
 export type EqSlotBanks = { active: EqSlotValues, saved: EqSlotValues, };
 export type EqMemory = { activeSlot: number, slots: [EqSlotBanks, EqSlotBanks, EqSlotBanks], };
-export type EqMemorySnapshot = { availability: Availability, memory: EqMemory | null, revision: number | null, writable: boolean, savable: boolean, saveBlock: SaveBlock | null, renameableSlots: Array<number>, recovery: EqRecovery | null, recordFailure: EqRecordFailure | null, firmwareUnvalidated: boolean, physicalSafety: PhysicalSafety, };
-export type EqMemoryIntent = { "kind": "activate", slot: number, } | { "kind": "apply", slot: number, values: EqSlotValues, } | { "kind": "save", slot: number, } | { "kind": "power_cycle" };
-export type EqPhysicalIntent = { "kind": "activate", slot: number, } | { "kind": "apply_bands", slot: number, bands: EqBands, } | { "kind": "rename", slot: number, name: string, } | { "kind": "restore" } | { "kind": "save", slot: number, };
+export type EqMemorySnapshot = { availability: Availability, memory: EqMemory | null, revision: number | null, writable: boolean, savable: boolean, saveBlock: SaveBlock | null, savePending: SavePending | null, recovery: EqRecovery | null, recordFailure: EqRecordFailure | null, firmwareUnvalidated: boolean, physicalSafety: PhysicalSafety, };
+export type EqMemoryIntent = { "kind": "activate", slot: number, } | { "kind": "apply", slot: number, values: EqSlotValues, } | { "kind": "save", slot: number, accepted: SavePending, } | { "kind": "power_cycle" };
+export type EqPhysicalIntent = { "kind": "activate", slot: number, } | { "kind": "apply_bands", slot: number, bands: EqBands, } | { "kind": "restore" } | { "kind": "save", slot: number, accepted: SavePending, };
 export type EqRecovery = { canRestore: boolean, interrupted: boolean, confirmedWrites: number, pendingWrite: boolean, persistent: boolean, };
 export type EqRecordFailure = "backup" | "outcome" | "abort" | "usb_block";
-export type SaveBlock = "unstable_read" | "native_pending" | "invalid_target" | "pending_outside_target" | "protected_name" | "nothing_to_save" | "active_slot_changed" | "pending_record";
+export type SaveBlock = "unstable_read" | "native_unread" | "invalid_target" | "confirmation_required" | "protected_name" | "nothing_to_save" | "pending_record" | "not_persisted";
+export type NativeSetting = "sidetone" | "alerts" | "noise_gate" | "mic_eq" | "default_balance" | "mic_level" | "chat_level" | "game_level" | "aux_level" | "mic_gain";
+export type PendingNative = { setting: NativeSetting, active: number, saved: number, };
+export type SavePending = { native: Array<PendingNative>, 
+/**
+ * Other slots whose active bank differs from the saved one. The global
+ * save persisted one of them on the bench of 2026-12-22.
+ */
+slots: Array<number>, };
 export type SessionServices = { contractVersion: number, pipewire: ServiceStatus, wireplumber: ServiceStatus, notifications: ServiceStatus, tray: ServiceStatus, appearance: ServiceStatus, autostart: ServiceStatus, graphicalSession: ServiceStatus, audioEndpoints: Array<AudioEndpoint>, };
 export type ErrorCode = "invalid_value" | "stale_revision" | "storage_failure" | "incompatible_schema" | "newer_database" | "backup_failure" | "simulation_failure" | "platform_unavailable" | "file_failure";
 export type CommandError = { code: ErrorCode, retryable: boolean, };

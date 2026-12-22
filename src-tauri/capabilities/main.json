@@ -53,6 +53,8 @@
     "allow-read-eq-memory",
     "allow-change-eq-memory",
     "allow-simulate-eq-memory",
+    "allow-list-eq-slot-names",
+    "allow-rename-eq-slot",
     "allow-retry-astro-hardware"
   ]
 }

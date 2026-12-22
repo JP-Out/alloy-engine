@@ -5,7 +5,10 @@ use ts_rs::TS;
 
 use crate::operations::OperationError;
 
-use super::{EqBand, EqBands, factory_presets};
+use super::{
+    EqBand, EqBands, factory_presets,
+    save_preflight::{SaveBlock, SavePending},
+};
 use crate::astro::{
     HeadsetState,
     protocol::{Bank, Reply, Request},
@@ -210,6 +213,11 @@ impl EqSlotBanks {
         self.unverified_name_payloads[0] == self.unverified_name_payloads[1]
     }
 
+    /// Whether another reading kept the opaque name bytes of both banks.
+    pub fn opaque_names_equal(&self, other: &Self) -> bool {
+        self.unverified_name_payloads == other.unverified_name_payloads
+    }
+
     pub fn active_matches_saved(&self) -> bool {
         self.active == self.saved
             && self.unverified_name_payloads[0] == self.unverified_name_payloads[1]
@@ -328,9 +336,18 @@ pub fn read_memory(
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, TS)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum EqMemoryIntent {
-    Activate { slot: u8 },
-    Apply { slot: u8, values: EqSlotValues },
-    Save { slot: u8 },
+    Activate {
+        slot: u8,
+    },
+    Apply {
+        slot: u8,
+        values: EqSlotValues,
+    },
+    Save {
+        slot: u8,
+        #[serde(default)]
+        accepted: SavePending,
+    },
     PowerCycle,
 }
 
@@ -344,39 +361,28 @@ pub enum EqPhysicalIntent {
         slot: u8,
         bands: EqBands,
     },
-    Rename {
-        slot: u8,
-        name: String,
-    },
     Restore,
-    /// One SAVE_VALUES that may persist only this inactive slot.
+    /// One SAVE_VALUES to persist this slot, in use or not. It is only sent when
+    /// `accepted` is exactly what else the readings before it show as pending.
     Save {
         slot: u8,
+        #[serde(default)]
+        accepted: SavePending,
     },
 }
 
 impl EqPhysicalIntent {
     pub fn volatile_intent(&self, memory: &EqMemory) -> Result<EqMemoryIntent, OperationError> {
-        let (slot, bands, name) = match self {
+        let (slot, bands) = match self {
             Self::Activate { slot } => return Ok(EqMemoryIntent::Activate { slot: *slot }),
-            Self::ApplyBands { slot, bands } => (*slot, Some(bands), None),
-            Self::Rename { slot, name } => (*slot, None, Some(name)),
+            Self::ApplyBands { slot, bands } => (*slot, *bands),
             Self::Restore | Self::Save { .. } => return Err(OperationError::Invalid),
         };
-        if !self::slot(slot) || slot == memory.active_slot {
+        if !self::slot(slot) {
             return Err(OperationError::Invalid);
         }
-        let banks = &memory.slots[usize::from(slot - 1)];
-        let mut values = banks.active.clone();
-        if let Some(bands) = bands {
-            values.bands = *bands;
-        }
-        if let Some(name) = name {
-            if !banks.can_rename() {
-                return Err(OperationError::NotAuthorized);
-            }
-            values.name.clone_from(name);
-        }
+        let mut values = memory.slots[usize::from(slot - 1)].active.clone();
+        values.bands = bands;
         Ok(EqMemoryIntent::Apply { slot, values })
     }
 }
@@ -466,8 +472,9 @@ pub struct EqMemorySnapshot {
     // SAVE_VALUES is enabled for this process and the observed firmware was validated.
     pub savable: bool,
     // Why the last requested save was refused before any transmission.
-    pub save_block: Option<super::save_preflight::SaveBlock>,
-    pub renameable_slots: Vec<u8>,
+    pub save_block: Option<SaveBlock>,
+    // What the global save would also persist, with `ConfirmationRequired`.
+    pub save_pending: Option<SavePending>,
     pub recovery: Option<EqRecovery>,
     // A private recovery record could not be written to disk.
     pub record_failure: Option<EqRecordFailure>,
@@ -515,7 +522,7 @@ impl EqMemorySnapshot {
             writable: false,
             savable: false,
             save_block: None,
-            renameable_slots: Vec::new(),
+            save_pending: None,
             recovery: None,
             record_failure: None,
             firmware_unvalidated: false,
@@ -528,16 +535,12 @@ pub struct EqSimulation {
     pub memory: EqMemory,
     pub revision: u32,
     pub other_changes: bool,
-    /// Slot in use when the simulated session started or after a power cycle.
-    pub reference_slot: u8,
 }
 
 impl Default for EqSimulation {
     fn default() -> Self {
-        let memory = demo_memory();
         Self {
-            reference_slot: memory.active_slot,
-            memory,
+            memory: demo_memory(),
             revision: 0,
             other_changes: false,
         }
@@ -553,7 +556,7 @@ impl EqSimulation {
             writable: false,
             savable: true,
             save_block: None,
-            renameable_slots: Vec::new(),
+            save_pending: None,
             recovery: None,
             record_failure: None,
             firmware_unvalidated: false,
@@ -571,7 +574,10 @@ impl EqSimulation {
         }
         let mut next = self.memory.clone();
         match intent {
-            EqMemoryIntent::Save { slot: destination } => {
+            EqMemoryIntent::Save {
+                slot: destination,
+                accepted,
+            } => {
                 if self.other_changes {
                     return Err(OperationError::NotAuthorized);
                 }
@@ -580,28 +586,29 @@ impl EqSimulation {
                     eq: self.memory.clone(),
                     native: Some(super::save_preflight::simulated_native()),
                 };
-                match super::save_preflight::check_save(
+                let blocked = match super::save_preflight::check_save(
                     [&observation, &observation],
                     destination,
-                    self.reference_slot,
                 ) {
-                    Ok(expected) => {
-                        Request::Equalizer(EqReport::Save).encode()?;
-                        next = expected;
-                    }
-                    Err(block) => {
-                        let mut snapshot = self.snapshot();
-                        snapshot.save_block = Some(block);
-                        return Ok(snapshot);
-                    }
+                    Ok(pending) if pending == accepted => None,
+                    Ok(pending) => Some((SaveBlock::ConfirmationRequired, Some(pending))),
+                    Err(block) => Some((block, None)),
+                };
+                if let Some((block, pending)) = blocked {
+                    let mut snapshot = self.snapshot();
+                    snapshot.save_block = Some(block);
+                    snapshot.save_pending = pending;
+                    return Ok(snapshot);
                 }
+                Request::Equalizer(EqReport::Save).encode()?;
+                // The effect on another pending slot was never measured, so the
+                // simulation persists only the destination.
+                next = super::save_preflight::saved_slot(&self.memory, destination);
             }
             EqMemoryIntent::PowerCycle => {
                 for banks in &mut next.slots {
                     banks.active = banks.saved.clone();
                 }
-                // A new session: the observed selection becomes the reference.
-                self.reference_slot = next.active_slot;
                 // Slot selection is independent. This model makes no claim about its retention by firmware.
             }
             intent => {
@@ -980,30 +987,58 @@ mod tests {
         .unwrap();
         assert_eq!(demo.memory.active_slot, original.active_slot);
         assert_eq!(demo.memory.slots[2].saved, original.slots[2].saved);
+        let save = |slot| EqMemoryIntent::Save {
+            slot,
+            accepted: SavePending::default(),
+        };
+        assert_eq!(demo.operate(0, save(3)), Err(OperationError::Stale));
         assert_eq!(
-            demo.operate(0, EqMemoryIntent::Save { slot: 3 }),
-            Err(OperationError::Stale)
-        );
-        assert_eq!(
-            demo.operate(1, EqMemoryIntent::Save { slot: 2 })
-                .unwrap()
-                .save_block,
-            Some(super::super::save_preflight::SaveBlock::InvalidTarget)
+            demo.operate(1, save(2)).unwrap().save_block,
+            Some(SaveBlock::NothingToSave)
         );
         assert_eq!(demo.revision, 1);
         demo.other_changes = true;
-        assert_eq!(
-            demo.operate(1, EqMemoryIntent::Save { slot: 3 }),
-            Err(OperationError::NotAuthorized)
-        );
+        assert_eq!(demo.operate(1, save(3)), Err(OperationError::NotAuthorized));
         demo.other_changes = false;
-        demo.operate(1, EqMemoryIntent::Save { slot: 3 }).unwrap();
+        demo.operate(1, save(3)).unwrap();
         demo.operate(2, EqMemoryIntent::Activate { slot: 1 })
             .unwrap();
         demo.operate(3, EqMemoryIntent::PowerCycle).unwrap();
         assert_eq!(demo.memory.slots[2].saved, values);
         assert_eq!(demo.memory.slots[2].active, values);
         assert_eq!(demo.memory.active_slot, 1);
+    }
+
+    #[test]
+    fn a_simulated_save_reaches_the_slot_in_use_and_asks_about_other_slots() {
+        let mut demo = EqSimulation::default();
+        let in_use = demo.memory.active_slot;
+        let edit = |demo: &mut EqSimulation, slot: u8| {
+            let mut values = demo.memory.slots[usize::from(slot - 1)].active.clone();
+            let mut bands = *values.bands.as_array();
+            bands[2].gain_db -= 1;
+            values.bands = EqBands::try_from(bands).unwrap();
+            demo.operate(demo.revision, EqMemoryIntent::Apply { slot, values })
+                .unwrap();
+        };
+        edit(&mut demo, in_use);
+        edit(&mut demo, 3);
+        let save = |accepted| EqMemoryIntent::Save {
+            slot: in_use,
+            accepted,
+        };
+        let asked = demo
+            .operate(demo.revision, save(SavePending::default()))
+            .unwrap();
+        assert_eq!(asked.save_block, Some(SaveBlock::ConfirmationRequired));
+        let pending = asked.save_pending.unwrap();
+        assert_eq!(pending.slots, [3]);
+        assert!(!demo.memory.slots[1].active_matches_saved());
+
+        let saved = demo.operate(demo.revision, save(pending)).unwrap();
+        assert_eq!((saved.save_block, saved.save_pending), (None, None));
+        assert!(demo.memory.slots[1].active_matches_saved());
+        assert!(!demo.memory.slots[2].active_matches_saved());
     }
 
     #[test]
@@ -1081,18 +1116,14 @@ mod tests {
         bands[2].bandwidth_raw += 1;
         let bands = EqBands::try_from(bands).unwrap();
         let apply = EqPhysicalIntent::ApplyBands { slot: 1, bands };
-        let rename = EqPhysicalIntent::Rename {
-            slot: 1,
-            name: "TEST".into(),
-        };
+        // The slot in use is edited live like the others; unknown slots are not.
+        assert!(matches!(
+            EqPhysicalIntent::ApplyBands { slot: 2, bands }.volatile_intent(&original),
+            Ok(EqMemoryIntent::Apply { slot: 2, values }) if values.bands == bands
+        ));
         assert_eq!(
-            rename.volatile_intent(&original),
-            Err(OperationError::NotAuthorized)
-        );
-        assert!(
-            EqPhysicalIntent::ApplyBands { slot: 2, bands }
-                .volatile_intent(&original)
-                .is_err()
+            EqPhysicalIntent::ApplyBands { slot: 4, bands }.volatile_intent(&original),
+            Err(OperationError::Invalid)
         );
 
         let intent = apply.volatile_intent(&original).unwrap();
@@ -1170,7 +1201,7 @@ mod tests {
         protected.active_slot = 3;
         let read = observe(&protected);
         assert_eq!(
-            super::super::save_preflight::check_save([&read, &read], 1, read.eq.active_slot),
+            super::super::save_preflight::check_save([&read, &read], 1),
             Err(super::super::save_preflight::SaveBlock::ProtectedName)
         );
         equal_text.unverified_name_payloads[1] = equal_text.unverified_name_payloads[0];
@@ -1180,7 +1211,7 @@ mod tests {
         protected.slots[0].active.name = "OTHER".into();
         let read = observe(&protected);
         assert_eq!(
-            super::super::save_preflight::check_save([&read, &read], 1, read.eq.active_slot),
+            super::super::save_preflight::check_save([&read, &read], 1),
             Err(super::super::save_preflight::SaveBlock::ProtectedName)
         );
         assert!(

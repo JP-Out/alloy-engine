@@ -2,7 +2,7 @@
 
 use super::{EqBands, memory::EqMemory};
 use crate::astro::{NativeNoiseGate, NativePercent};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Deserialize, Serialize)]
@@ -27,6 +27,91 @@ impl KnownNativeBanks {
             && self.mic_eq[0] == self.mic_eq[1]
             && self.mic_eq[0] <= 2
             && self.default_balance[0] == self.default_balance[1]
+    }
+
+    /// Active and saved values inside the domains this module can describe.
+    fn valid(&self) -> bool {
+        self.sliders
+            .iter()
+            .chain([&self.sidetone, &self.alerts])
+            .all(|pair| pair.active <= 100 && pair.saved <= 100)
+            && self.mic_eq.iter().all(|preset| *preset <= 2)
+    }
+
+    fn pairs(&self) -> [(NativeSetting, [u8; 2]); 10] {
+        use NativeSetting::*;
+        let percent = |pair: &NativePercent| [pair.active, pair.saved];
+        let [mic, chat, game, aux, gain] = &self.sliders;
+        [
+            (Sidetone, percent(&self.sidetone)),
+            (Alerts, percent(&self.alerts)),
+            (
+                NoiseGate,
+                [self.noise_gate.active as u8, self.noise_gate.saved as u8],
+            ),
+            (MicEq, self.mic_eq),
+            (DefaultBalance, self.default_balance),
+            (MicLevel, percent(mic)),
+            (ChatLevel, percent(chat)),
+            (GameLevel, percent(game)),
+            (AuxLevel, percent(aux)),
+            (MicGain, percent(gain)),
+        ]
+    }
+
+    /// Known settings whose active value the global save would also persist.
+    fn pending(&self) -> Vec<PendingNative> {
+        self.pairs()
+            .into_iter()
+            .filter(|(_, [active, saved])| active != saved)
+            .map(|(setting, [active, saved])| PendingNative {
+                setting,
+                active,
+                saved,
+            })
+            .collect()
+    }
+}
+
+/// Native settings read around SAVE_VALUES.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum NativeSetting {
+    Sidetone,
+    Alerts,
+    NoiseGate,
+    MicEq,
+    DefaultBalance,
+    MicLevel,
+    ChatLevel,
+    GameLevel,
+    AuxLevel,
+    MicGain,
+}
+
+/// One known setting changed without being saved, in the raw wire values.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+pub struct PendingNative {
+    pub setting: NativeSetting,
+    pub active: u8,
+    pub saved: u8,
+}
+
+/// Everything known to be pending besides the destination. SAVE_VALUES is
+/// global, so the interface lists it and the user accepts exactly this content.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+pub struct SavePending {
+    pub native: Vec<PendingNative>,
+    /// Other slots whose active bank differs from the saved one. The global
+    /// save persisted one of them on the bench of 2026-12-22.
+    pub slots: Vec<u8>,
+}
+
+impl SavePending {
+    pub fn is_empty(&self) -> bool {
+        self.native.is_empty() && self.slots.is_empty()
     }
 }
 
@@ -149,51 +234,92 @@ mod tests {
     }
 
     #[test]
-    fn save_check_allows_only_the_pending_inactive_destination() {
+    fn save_check_accepts_any_pending_slot_and_lists_everything_else() {
         use SaveBlock::*;
         let clean = clean();
-        assert_eq!(
-            check_save([&clean, &clean], 1, clean.eq.active_slot),
-            Err(NothingToSave)
-        );
-        assert_eq!(
-            check_save([&clean, &clean], 2, clean.eq.active_slot),
-            Err(InvalidTarget)
-        );
-        assert_eq!(
-            check_save([&clean, &clean], 4, clean.eq.active_slot),
-            Err(InvalidTarget)
-        );
+        let in_use = clean.eq.active_slot;
+        for slot in 1..=3 {
+            assert_eq!(check_save([&clean, &clean], slot), Err(NothingToSave));
+            let mut candidate = clean.clone();
+            pending_gain(&mut candidate, usize::from(slot - 1), -1);
+            // The slot in use is a destination like any other.
+            assert_eq!(
+                check_save([&candidate, &candidate], slot),
+                Ok(SavePending::default()),
+                "slot {slot}, in use {in_use}"
+            );
+            assert_eq!(check_save([&clean, &candidate], slot), Err(UnstableRead));
+        }
+        for slot in [0, 4] {
+            assert_eq!(check_save([&clean, &clean], slot), Err(InvalidTarget));
+        }
 
         let mut candidate = clean.clone();
         pending_gain(&mut candidate, 0, 1);
-        let expected = check_save([&candidate, &candidate], 1, candidate.eq.active_slot).unwrap();
-        assert_eq!(expected.slots[0].saved, candidate.eq.slots[0].active);
-        assert_eq!(expected.slots[1..], candidate.eq.slots[1..]);
+        pending_gain(&mut candidate, 2, 1);
+        let native = candidate.native.as_mut().unwrap();
+        native.sidetone.active = 100;
+        native.noise_gate.active = NoiseGate::Night;
+        native.sliders[4].active = 21;
+        let pending = |setting, active, saved| PendingNative {
+            setting,
+            active,
+            saved,
+        };
         assert_eq!(
-            check_save([&clean, &candidate], 1, clean.eq.active_slot),
-            Err(UnstableRead)
+            check_save([&candidate, &candidate], 1),
+            Ok(SavePending {
+                native: vec![
+                    pending(NativeSetting::Sidetone, 100, 20),
+                    pending(NativeSetting::NoiseGate, 1, 2),
+                    pending(NativeSetting::MicGain, 21, 20),
+                ],
+                slots: vec![3],
+            })
         );
         assert_eq!(
-            check_save([&candidate, &candidate], 3, candidate.eq.active_slot),
-            Err(PendingOutsideTarget)
+            check_save([&candidate, &candidate], 2),
+            Err(NothingToSave),
+            "another pending slot never stands in for the destination"
         );
 
-        let mut native = candidate.clone();
-        native.native.as_mut().unwrap().default_balance[0] = 120;
-        assert_eq!(
-            check_save([&native, &native], 1, native.eq.active_slot),
-            Err(NativePending)
-        );
-        native.native = None;
-        assert_eq!(
-            check_save([&native, &native], 1, native.eq.active_slot),
-            Err(NativePending)
-        );
+        let mut invalid = candidate.clone();
+        invalid.native.as_mut().unwrap().sliders[0].active = 101;
+        assert_eq!(check_save([&invalid, &invalid], 1), Err(NativeUnread));
+        invalid.native = None;
+        assert_eq!(check_save([&invalid, &invalid], 1), Err(NativeUnread));
+    }
 
-        let mut renamed = candidate.clone();
-        renamed.eq.slots[0].active.name = "ALLOY".into();
-        assert!(check_save([&renamed, &renamed], 1, renamed.eq.active_slot).is_ok());
+    #[test]
+    fn the_reading_after_a_save_confirms_the_destination_and_nothing_unexpected() {
+        let mut before = clean();
+        pending_gain(&mut before, 1, -1);
+        pending_gain(&mut before, 2, 1);
+        before.native.as_mut().unwrap().alerts.active = 30;
+        assert!(!save_confirmed(&before, &before, 2));
+
+        let mut after = before.clone();
+        after.eq = saved_slot(&after.eq, 2);
+        // Another pending slot and native pair, persisted or not.
+        assert!(save_confirmed(&before, &after, 2));
+        assert!(!save_confirmed(&before, &after, 3));
+        after.eq = saved_slot(&after.eq, 3);
+        after.native.as_mut().unwrap().alerts.saved = 30;
+        assert!(save_confirmed(&before, &after, 2));
+
+        let changes: [fn(&mut SaveObservation); 6] = [
+            |o| o.eq.active_slot = 1,
+            |o| o.eq.slots[0].saved.name.push('X'),
+            |o| pending_gain(o, 1, 1),
+            |o| o.native.as_mut().unwrap().alerts.saved = 31,
+            |o| o.native.as_mut().unwrap().mic_eq = [1, 1],
+            |o| o.native = None,
+        ];
+        for change in changes {
+            let mut other = after.clone();
+            change(&mut other);
+            assert!(!save_confirmed(&before, &other, 2));
+        }
     }
 
     #[test]
@@ -236,22 +362,23 @@ pub const VALIDATED_HEADSET_FIRMWARE: (u32, u8) = (39964, 43);
 pub enum SaveBlock {
     /// The two reads before the save were not identical.
     UnstableRead,
-    /// A known native pair is pending, out of range or unread.
-    NativePending,
-    /// The destination is missing or currently in use.
+    /// A known native pair is out of range or unread.
+    NativeUnread,
+    /// The destination does not exist.
     InvalidTarget,
-    /// Another slot holds active values that the global save would persist.
-    PendingOutsideTarget,
+    /// Other settings are pending and the user has not accepted this exact list.
+    /// The snapshot carries it in `save_pending`.
+    ConfirmationRequired,
     /// Opaque name bytes differ between banks, or a protected name would change.
     ProtectedName,
     /// The destination already matches its saved bank.
     NothingToSave,
-    /// The slot in use differs from the authorized reference: an activation is
-    /// unresolved. SAVE_VALUES is global and its effect on the selection is unproven.
-    ActiveSlotChanged,
     /// The shared safety root holds a pending save of this boot without an
     /// outcome, written by this or another process or channel.
     PendingRecord,
+    /// SAVE_VALUES was acknowledged, but two identical readings show the same
+    /// state as before it. The changes are still pending.
+    NotPersisted,
 }
 
 /// Clean native banks for the explicitly simulated inventory only.
@@ -273,53 +400,77 @@ pub fn simulated_native() -> KnownNativeBanks {
     }
 }
 
-/// Decide whether a single SAVE_VALUES may persist only `slot`. Both complete
-/// observations must be identical. Returns the memory expected after the save:
-/// the destination's saved bank equals its active bank and nothing else changes.
-/// `reference_slot` is the slot in use in the authorized reference (the backup
-/// of an unresolved operation, otherwise the confirmed observation).
+/// Decide whether a single SAVE_VALUES may persist `slot`, in use or not. Both
+/// complete observations must be identical. Returns what else is known to be
+/// pending: the caller only transmits once the user accepted exactly that.
 pub fn check_save(
     [first, second]: [&SaveObservation; 2],
     slot: u8,
-    reference_slot: u8,
-) -> Result<EqMemory, SaveBlock> {
+) -> Result<SavePending, SaveBlock> {
     use SaveBlock::*;
     if first != second {
         return Err(UnstableRead);
     }
-    if !first
-        .native
-        .as_ref()
-        .is_some_and(KnownNativeBanks::valid_and_clean)
-    {
-        return Err(NativePending);
-    }
-    let memory = &first.eq;
-    if memory.active_slot != reference_slot {
-        return Err(ActiveSlotChanged);
-    }
-    if !(1..=3).contains(&slot) || slot == memory.active_slot {
+    let Some(native) = first.native.as_ref().filter(|native| native.valid()) else {
+        return Err(NativeUnread);
+    };
+    if !(1..=3).contains(&slot) {
         return Err(InvalidTarget);
     }
-    let index = usize::from(slot - 1);
-    if memory
-        .slots
-        .iter()
-        .enumerate()
-        .any(|(other, banks)| other != index && !banks.active_matches_saved())
-    {
-        return Err(PendingOutsideTarget);
-    }
-    let target = &memory.slots[index];
-    if !target.opaque_names_match()
-        || (target.active.name != target.saved.name && !target.can_rename())
-    {
+    let pending = || {
+        (1..=3u8)
+            .zip(&first.eq.slots)
+            .filter(|(_, banks)| !banks.active_matches_saved())
+    };
+    // The global save may reach every pending slot, so names are protected in all.
+    if pending().any(|(_, banks)| {
+        !banks.opaque_names_match()
+            || (banks.active.name != banks.saved.name && !banks.can_rename())
+    }) {
         return Err(ProtectedName);
     }
-    if target.active_matches_saved() {
+    if !pending().any(|(other, _)| other == slot) {
         return Err(NothingToSave);
     }
+    Ok(SavePending {
+        native: native.pending(),
+        slots: pending()
+            .map(|(other, _)| other)
+            .filter(|other| *other != slot)
+            .collect(),
+    })
+}
+
+/// The memory with the destination persisted and nothing else changed.
+pub fn saved_slot(memory: &EqMemory, slot: u8) -> EqMemory {
     let mut expected = memory.clone();
-    expected.slots[index].saved = target.active.clone();
-    Ok(expected)
+    if let Some(banks) = expected.slots.get_mut(usize::from(slot).wrapping_sub(1)) {
+        banks.saved = banks.active.clone();
+    }
+    expected
+}
+
+/// Whether the reading after SAVE_VALUES confirms the destination. Active banks,
+/// the slot in use and everything that was not pending must be intact. Each other
+/// pending value may have been persisted or not: its effect was not measured for
+/// every field, and the interface shows whatever the reading returned.
+pub fn save_confirmed(before: &SaveObservation, after: &SaveObservation, slot: u8) -> bool {
+    let (Some(native), Some(native_after)) = (&before.native, &after.native) else {
+        return false;
+    };
+    let index = usize::from(slot).wrapping_sub(1);
+    before.eq.active_slot == after.eq.active_slot
+        && before.eq.slots.iter().zip(&after.eq.slots).enumerate().all(
+            |(other, (before, after))| {
+                before.active == after.active
+                    && before.opaque_names_equal(after)
+                    && (after.saved == before.active
+                        || other != index && after.saved == before.saved)
+            },
+        )
+        && native.pairs().into_iter().zip(native_after.pairs()).all(
+            |((_, [active, saved]), (_, [active_after, saved_after]))| {
+                active_after == active && (saved_after == active || saved_after == saved)
+            },
+        )
 }

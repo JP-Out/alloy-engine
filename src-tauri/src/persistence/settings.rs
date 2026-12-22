@@ -104,7 +104,7 @@ impl Column {
 }
 
 /// Chave do modelo na tabela: o mesmo identificador do catálogo usado no IPC.
-fn model_key(model: DeviceModel) -> Result<String, CommandError> {
+pub(super) fn model_key(model: DeviceModel) -> Result<String, CommandError> {
     match serde_json::to_value(model) {
         Ok(Value::String(key)) if model != DeviceModel::Unknown => Ok(key),
         _ => Err(ErrorCode::InvalidValue.into()),
@@ -576,10 +576,19 @@ impl PreferenceStore {
             transaction
                 .execute("DELETE FROM home_custom_order WHERE id = ?1", [id])
                 .map_err(storage_error)?;
+            transaction
+                .execute(
+                    "DELETE FROM eq_slot_names WHERE owner = 'unit:' || ?1",
+                    [id],
+                )
+                .map_err(storage_error)?;
         }
         if models {
             transaction
                 .execute("DELETE FROM model_preferences", [])
+                .map_err(storage_error)?;
+            transaction
+                .execute("DELETE FROM eq_slot_names WHERE owner LIKE 'model:%'", [])
                 .map_err(storage_error)?;
         }
         write_global(&transaction, &GlobalSettings::default(), revision)?;
@@ -1076,7 +1085,10 @@ mod tests {
             store.rename_device(&astro, Some("Antes"), 0).unwrap();
             store
                 .0
-                .execute_batch("DROP TABLE battery_episodes; DROP TABLE model_preferences; PRAGMA user_version = 4;")
+                .execute_batch(
+                    "DROP TABLE eq_slot_names; DROP TABLE battery_episodes;
+                     DROP TABLE model_preferences; PRAGMA user_version = 4;",
+                )
                 .unwrap();
         }
         let mut store = PreferenceStore::open(temp.path()).unwrap();
@@ -1127,6 +1139,44 @@ mod tests {
         assert_eq!(
             store.battery_episode(&model).unwrap(),
             BatteryEpisode::default()
+        );
+    }
+
+    #[test]
+    fn migration_to_slot_names_preserves_the_battery_episodes_of_schema_6() {
+        let directory = tempfile::tempdir().unwrap();
+        let model = PreferenceOwner::Model(DeviceModel::AstroA50Gen4PcXbox);
+        let mut episode = BatteryEpisode::default();
+        episode.accepted(20);
+        let revision = {
+            let mut store = PreferenceStore::open(directory.path()).unwrap();
+            let named = store
+                .rename_device(model.clone(), Some("Antes"), 0)
+                .unwrap();
+            store.save_battery_episode(&model, episode).unwrap();
+            store
+                .0
+                .execute_batch("DROP TABLE eq_slot_names; PRAGMA user_version = 6;")
+                .unwrap();
+            named.revision
+        };
+        let mut store = PreferenceStore::open(directory.path()).unwrap();
+        let version: u32 = store
+            .0
+            .pragma_query_value(None, "user_version", |row| row.get(0))
+            .unwrap();
+        assert_eq!(version, 7);
+        assert_eq!(store.battery_episode(&model).unwrap(), episode);
+        let settings = store.settings().unwrap();
+        assert_eq!(settings.revision, revision);
+        assert_eq!(settings.models[0].custom_name.as_deref(), Some("Antes"));
+        assert_eq!(store.eq_slot_names(&model).unwrap(), [None, None, None]);
+        store.eq_rename_slot(&model, 1, Some("Jogos")).unwrap();
+        assert_eq!(store.battery_episode(&model).unwrap(), episode);
+        assert!(
+            std::fs::read_dir(directory.path().join("backups"))
+                .unwrap()
+                .any(|entry| entry.unwrap().file_name().to_string_lossy().contains("v6"))
         );
     }
 }

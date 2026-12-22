@@ -355,6 +355,47 @@ mod delivery_tests {
     }
 }
 
+/// Names of the slots kept in the Alloy, by the owner of the device preferences.
+#[tauri::command]
+pub async fn list_eq_slot_names(
+    app: AppHandle,
+    id: DeviceId,
+) -> Result<[Option<String>; 3], CommandError> {
+    let owner = slot_owner(&app, &id)?;
+    with_store(app, move |store| store.eq_slot_names(&owner)).await
+}
+
+/// Renames a slot only in the Alloy. No device command exists for it.
+#[tauri::command]
+pub async fn rename_eq_slot(
+    app: AppHandle,
+    id: DeviceId,
+    slot: u8,
+    name: Option<String>,
+) -> Result<[Option<String>; 3], CommandError> {
+    let owner = slot_owner(&app, &id)?;
+    with_store(app, move |store| {
+        store.eq_rename_slot(&owner, slot, name.as_deref())
+    })
+    .await
+}
+
+fn slot_owner(
+    app: &AppHandle,
+    id: &DeviceId,
+) -> Result<alloy_core::settings::PreferenceOwner, CommandError> {
+    let inventory = app.state::<Inventory>();
+    if !inventory
+        .snapshot()
+        .devices
+        .iter()
+        .any(|device| device.id == *id && device.model == DeviceModel::AstroA50Gen4PcXbox)
+    {
+        return Err(ErrorCode::InvalidValue.into());
+    }
+    super::settings::preference_owner(&inventory, id, false, false)
+}
+
 #[tauri::command]
 pub async fn simulate_eq_memory(
     window: WebviewWindow,

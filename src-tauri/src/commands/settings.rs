@@ -141,7 +141,7 @@ pub async fn update_settings(
 }
 
 /// Dono das preferências do dispositivo, se o modelo aceita as pedidas.
-fn preference_owner(
+pub(super) fn preference_owner(
     inventory: &Inventory,
     id: &DeviceId,
     battery: bool,

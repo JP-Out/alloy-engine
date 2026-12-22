@@ -2,11 +2,11 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   canChangeMemory,
-  confirmAllowed,
   firmwareText,
   indeterminateText,
   memoryAlerts,
   memoryReadable,
+  pendingSetting,
   recordFailureText,
   saveBlockText,
   saveOutcome,
@@ -24,7 +24,7 @@ const snapshot = (fields = {}) => ({
   writable: true,
   savable: true,
   saveBlock: null,
-  renameableSlots: [],
+  savePending: null,
   recovery: null,
   recordFailure: null,
   firmwareUnvalidated: false,
@@ -41,16 +41,27 @@ const recovery = (fields = {}) => ({
   ...fields,
 });
 
-test("the save confirmation requires accepting the residual risks", () => {
-  assert.equal(confirmAllowed("save", false), false);
-  assert.equal(confirmAllowed("save", true), true);
-  assert.equal(confirmAllowed("activate", false), true);
+test("pending native settings show the app names and both values", () => {
+  const t = (text) => text;
+  assert.deepEqual(
+    pendingSetting({ setting: "sidetone", active: 100, saved: 0 }, t),
+    { label: "Retorno de voz", values: "Agora 100% · gravado 0%" },
+  );
+  assert.equal(
+    pendingSetting({ setting: "noise_gate", active: 1, saved: 3 }, t).values,
+    "Agora Noturno · gravado Torneio",
+  );
+  // Unknown units stay raw instead of claiming a percentage.
+  assert.equal(
+    pendingSetting({ setting: "mic_eq", active: 2, saved: 0 }, t).values,
+    "Agora 2 · gravado 0",
+  );
 });
 
 test("a save ends confirmed, blocked, aborted before sending or indeterminate", () => {
   assert.equal(saveOutcome(snapshot()), "confirmed");
   assert.equal(
-    saveOutcome(snapshot({ saveBlock: "active_slot_changed" })),
+    saveOutcome(snapshot({ saveBlock: "native_unread" })),
     "blocked",
   );
   // A failure without a persistent recovery never transmitted SAVE_VALUES.
@@ -67,7 +78,7 @@ test("a save ends confirmed, blocked, aborted before sending or indeterminate", 
     ),
     "indeterminate",
   );
-  assert.ok(saveBlockText.active_slot_changed.includes("Nada foi gravado"));
+  assert.ok(saveBlockText.native_unread.includes("Nada foi gravado"));
 });
 
 test("record failures and indeterminate saves stay visible as alerts", () => {

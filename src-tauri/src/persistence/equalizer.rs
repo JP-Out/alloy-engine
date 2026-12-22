@@ -4,14 +4,71 @@ use alloy_core::{
         EqBand, EqBands, EqPreset, EqPresetDraft, EqPresetKey, EqPresetOrigin,
         PRESET_SCHEMA_VERSION, factory_presets,
     },
-    settings::validated_name,
+    settings::{PreferenceOwner, validated_name},
 };
 use rusqlite::{Connection, OptionalExtension, TransactionBehavior};
 use uuid::Uuid;
 
-use super::{PreferenceStore, storage_error};
+use super::{PreferenceStore, settings::model_key, storage_error};
+
+fn slot_owner(owner: &PreferenceOwner) -> Result<String, CommandError> {
+    Ok(match owner {
+        PreferenceOwner::Unit(id) => format!("unit:{}", id.as_str()),
+        PreferenceOwner::Model(model) => format!("model:{}", model_key(*model)?),
+    })
+}
 
 impl PreferenceStore {
+    /// Names given in the Alloy to the headset slots. They never reach the device.
+    pub fn eq_slot_names(
+        &self,
+        owner: &PreferenceOwner,
+    ) -> Result<[Option<String>; 3], CommandError> {
+        let mut statement = self
+            .0
+            .prepare("SELECT slot, name FROM eq_slot_names WHERE owner = ?1")
+            .map_err(storage_error)?;
+        let rows = statement
+            .query_map([slot_owner(owner)?], |row| {
+                Ok((row.get::<_, u8>(0)?, row.get(1)?))
+            })
+            .map_err(storage_error)?;
+        let mut names = [const { None }; 3];
+        for row in rows {
+            let (slot, name) = row.map_err(storage_error)?;
+            if let Some(entry) = names.get_mut(usize::from(slot).wrapping_sub(1)) {
+                *entry = Some(name);
+            }
+        }
+        Ok(names)
+    }
+
+    /// Without a name, the slot shows again the one read from the headset.
+    pub fn eq_rename_slot(
+        &mut self,
+        owner: &PreferenceOwner,
+        slot: u8,
+        name: Option<&str>,
+    ) -> Result<[Option<String>; 3], CommandError> {
+        if !(1..=3).contains(&slot) {
+            return Err(ErrorCode::InvalidValue.into());
+        }
+        let key = slot_owner(owner)?;
+        match name.map(validated_name).transpose()? {
+            Some(name) => self.0.execute(
+                "INSERT INTO eq_slot_names (owner, slot, name) VALUES (?1, ?2, ?3)
+                 ON CONFLICT (owner, slot) DO UPDATE SET name = excluded.name",
+                (key, slot, name),
+            ),
+            None => self.0.execute(
+                "DELETE FROM eq_slot_names WHERE owner = ?1 AND slot = ?2",
+                (key, slot),
+            ),
+        }
+        .map_err(storage_error)?;
+        self.eq_slot_names(owner)
+    }
+
     pub fn eq_presets(&mut self) -> Result<Vec<EqPreset>, CommandError> {
         let transaction = self.0.transaction().map_err(storage_error)?;
         let mut presets = Vec::from(factory_presets());
@@ -404,5 +461,41 @@ mod tests {
                 .unwrap(),
             crate::persistence::SCHEMA_VERSION
         );
+    }
+
+    #[test]
+    fn slot_names_belong_to_their_owner_and_survive_reopening() {
+        use alloy_core::{DeviceId, DeviceModel};
+        let directory = tempfile::tempdir().unwrap();
+        let mut store = PreferenceStore::open(directory.path()).unwrap();
+        let model = PreferenceOwner::Model(DeviceModel::AstroA50Gen4PcXbox);
+        let unit = PreferenceOwner::Unit(DeviceId::from_verified_key("unit").unwrap());
+        store.eq_rename_slot(&model, 3, Some("  Jogos ")).unwrap();
+        store.eq_rename_slot(&unit, 1, Some("Outro")).unwrap();
+        assert!(store.eq_rename_slot(&model, 1, Some("  ")).is_err());
+        assert!(store.eq_rename_slot(&model, 0, Some("X")).is_err());
+        assert!(store.eq_rename_slot(&model, 4, None).is_err());
+        drop(store);
+
+        let mut store = PreferenceStore::open(directory.path()).unwrap();
+        assert_eq!(
+            store.eq_slot_names(&model).unwrap(),
+            [None, None, Some("Jogos".into())]
+        );
+        assert_eq!(
+            store.eq_rename_slot(&model, 3, Some("Filmes")).unwrap()[2].as_deref(),
+            Some("Filmes")
+        );
+        // Each mode restores only what is its own.
+        store.reset_settings(0, &["unit"], false).unwrap();
+        assert_eq!(store.eq_slot_names(&unit).unwrap(), [None, None, None]);
+        assert!(store.eq_slot_names(&model).unwrap()[2].is_some());
+        assert_eq!(
+            store.eq_rename_slot(&model, 3, None).unwrap(),
+            [None, None, None]
+        );
+        store.eq_rename_slot(&model, 2, Some("X")).unwrap();
+        store.reset_settings(1, &[], true).unwrap();
+        assert_eq!(store.eq_slot_names(&model).unwrap(), [None, None, None]);
     }
 }

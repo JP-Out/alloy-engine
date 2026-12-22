@@ -42,6 +42,13 @@ export const exportEqPreset = (request: EqPresetKey) =>
 export const calculateEqResponse = (request: EqResponseRequest) =>
   invoke<EqResponsePoint[]>("calculate_eq_response", { request });
 
+export const listEqSlotNames = (id: string) =>
+  invoke<(string | null)[]>("list_eq_slot_names", { id });
+
+/** Guarda o nome só no Alloy; sem nome, volta a valer o lido do headset. */
+export const renameEqSlot = (id: string, slot: number, name: string | null) =>
+  invoke<(string | null)[]>("rename_eq_slot", { id, slot, name });
+
 export const readEqMemory = (id: string, generation: number, observe = false) =>
   invoke<EqMemorySnapshot>("read_eq_memory", { id, generation, observe });
 

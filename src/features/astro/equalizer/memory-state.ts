@@ -2,23 +2,28 @@ import type {
   DeviceSnapshot,
   EqMemorySnapshot,
   EqRecordFailure,
+  EqSlotBanks,
+  NativeSetting,
+  PendingNative,
   SaveBlock,
 } from "../../../lib/contracts";
 import type { Text } from "../../../lib/i18n";
+import { sameBands } from "./model.ts";
 
-export const saveBlockText: Record<SaveBlock, Text> = {
+/** Motivos de recusa. O diálogo cuida de `confirmation_required`, e a falha na
+ * gravação, com o número do slot, de `not_persisted`. */
+export const saveBlockText: Record<
+  Exclude<SaveBlock, "confirmation_required" | "not_persisted">,
+  Text
+> = {
   unstable_read:
     "A memória mudou entre as leituras. Nada foi gravado. Leia a memória novamente.",
-  native_pending:
-    "Há ajustes nativos com valor ativo diferente do gravado. Nada foi gravado.",
-  invalid_target: "Escolha um slot fora de uso. Nada foi gravado.",
-  pending_outside_target:
-    "Outro slot tem alterações pendentes. Nada foi gravado.",
+  native_unread:
+    "Os ajustes do headset não puderam ser conferidos. Nada foi gravado.",
+  invalid_target: "Este slot não existe no headset. Nada foi gravado.",
   protected_name:
     "O nome deste slot tem dados adicionais protegidos. Nada foi gravado.",
   nothing_to_save: "Este slot não tem alterações pendentes.",
-  active_slot_changed:
-    "O slot em uso mudou desde o backup da operação. Restaure o slot original antes de gravar. Nada foi gravado.",
   pending_record:
     "Há uma gravação pendente sem desfecho registrado nesta inicialização do sistema, feita por esta ou por outra instância do Alloy Engine. Nada foi gravado.",
 };
@@ -48,13 +53,6 @@ export function saveOutcome(next: EqMemorySnapshot): SaveOutcome {
   return next.availability === "available" ? "confirmed" : "aborted";
 }
 
-export const saveOutcomeText: Record<"confirmed" | "aborted", Text> = {
-  confirmed:
-    "Gravação confirmada por releitura. Para confirmar a persistência, desligue o headset, reconecte a base e leia a memória.",
-  aborted:
-    "A gravação foi cancelada antes do envio. Nenhum comando foi enviado ao headset.",
-};
-
 /** Alerts that stay visible while the snapshot describes them. */
 export function memoryAlerts(state: EqMemorySnapshot | null): Text[] {
   const alerts: Text[] = [];
@@ -63,9 +61,42 @@ export function memoryAlerts(state: EqMemorySnapshot | null): Text[] {
   return alerts;
 }
 
-/** SAVE_VALUES needs the explicit acceptance of the residual risks. */
-export const confirmAllowed = (kind: string, acknowledged: boolean) =>
-  kind !== "save" || acknowledged;
+/** Ajustes nativos, com os nomes que os controles do Alloy usam. */
+const settingLabel: Record<NativeSetting, Text> = {
+  sidetone: "Retorno de voz",
+  alerts: "Volume dos alertas",
+  noise_gate: "Noise Gate",
+  mic_eq: "Equalizador do microfone",
+  default_balance: "Balanço padrão",
+  mic_level: "Nível do microfone",
+  chat_level: "Nível do Chat",
+  game_level: "Nível do Game",
+  aux_level: "Nível do auxiliar",
+  mic_gain: "Ganho do microfone",
+};
+
+const noiseGates: Text[] = ["Transmissão", "Noturno", "Casa", "Torneio"];
+
+export function pendingSetting(
+  { setting, active, saved }: PendingNative,
+  t: (text: Text) => string,
+) {
+  const value = (raw: number) => {
+    if (setting === "noise_gate" && noiseGates[raw]) return t(noiseGates[raw]);
+    // Valores de fábrica do microfone e do balanço não têm unidade conhecida.
+    if (["noise_gate", "mic_eq", "default_balance"].includes(setting))
+      return String(raw);
+    return `${raw}%`;
+  };
+  return {
+    label: t(settingLabel[setting]),
+    values: `${t("Agora")} ${value(active)} · ${t("gravado")} ${value(saved)}`,
+  };
+}
+
+/** O banco ativo do slot difere do gravado, conforme a última leitura. */
+export const unsaved = ({ active, saved }: EqSlotBanks) =>
+  active.name !== saved.name || !sameBands(active.bands, saved.bands);
 
 /** **Ler memória** stays available while the access is unknown or permitted:
  * a failed attempt explains itself and can be repeated. A denial already known
