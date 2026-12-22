@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Evitar textos explicativos sobre o funcionamento interno da interface (tooltips e notas do tipo "como isso funciona"): manter apenas mensagens curtas que informem um fato ou um estado úteis ao usuário. Manter tudo padronizado: usar somente as cores, os tamanhos e os espaçamentos já definidos no Design System (quadro Foundations do Figma: https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65), sem inventar valores novos; se faltar um valor, defini-lo primeiro no Figma a partir dos tokens existentes. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 25 referências pendentes — 1 de interface, 10 de lógica e 14 de prototipação.
+**Resumo:** 26 referências pendentes — 2 de interface, 10 de lógica e 14 de prototipação.
 
 ## Ordem de execução
 
@@ -102,7 +102,7 @@ Prototipar com os componentes e tokens do Foundations, nos dois temas, e entrega
 
 ### Onda 4 — Implementar o que foi aprovado e investigado
 
-**Situação em 22/12/2026:** concluídas a REF-034 (PR #49), a REF-035/036 (PR #59), a REF-044 (PR #67), a REF-009/019 (PR #66), a REF-053 (PR #62), a REF-014 (PR #72), a REF-002 (PR #73) e a REF-015 (PR #74). Pendentes: REF-013/017, REF-026, REF-040 e REF-052.
+**Situação em 22/12/2026:** concluídas a REF-034 (PR #49), a REF-035/036 (PR #59), a REF-044 (PR #67), a REF-009/019 (PR #66), a REF-053 (PR #62), a REF-014 (PR #72), a REF-002 (PR #73) e a REF-015 (PR #74). Pendentes: REF-013/017, REF-026, REF-040, REF-052 e REF-061.
 
 | Ordem | REF                       | O que é                                                                                                    | Depende de                              |
 | ----- | ------------------------- | ---------------------------------------------------------------------------------------------------------- | --------------------------------------- |
@@ -114,7 +114,7 @@ Prototipar com os componentes e tokens do Foundations, nos dois temas, e entrega
 | 6     | REF-002, REF-014, REF-015 | Tooltip, ícone de importar e microfone                                                                     | Onda 2                                  |
 | 7     | REF-026                   | Notificações do sistema                                                                                    | Onda 2                                  |
 | 8     | REF-040                   | Controle deslizante percentual                                                                             | Onda 2, REF-039                         |
-| 9     | REF-052                   | Equalizador em janela estreita (360 px)                                                                    | protótipo da variante estreita aprovado |
+| 9     | REF-052, REF-061          | Equalizador estreito e alinhamento do painel de presets na versão desktop                                  | variante estreita aprovada, REF-013/017 |
 | 10    | REF-053                   | Estado e bateria do headset lidos também no Equalizador                                                    | REF-035/036                             |
 
 ### Onda 5 — Funcionalidades futuras (graduais)
@@ -418,6 +418,17 @@ Ajustes de aparência, layout e padronização de componentes com referência vi
   - Sem mudança visual acima da largura em que a variante estreita entra.
 - **Dependências e referências:** REF-028 (campo de ganho e lugar fixo do Desfazer), DEVICE_UI_SPEC.md (janela estreita e rolagem), ASTRO_A50.md (Equalizador).
 - **Evidência:** Capturas da validação do usuário de 20/12/2026 (`base-bands.png`, `en-eq360-360x600.png`), fora do Git.
+
+### REF-061 — Alinhar a altura dos painéis do Equalizador e de Presets
+
+- **Área:** A50 → Equalizador, layout em duas colunas.
+- **Evidência:** Duas capturas do usuário em 22/12/2026, a 1920 × 1080 no modo Básico. O editor mede 374 px. O painel Presets mede 448 px sem presets pessoais e 616 px com a lista cheia. A memória do headset desce 168 px entre os dois estados.
+- **Causa:** Em `equalizer.css`, a biblioteca tem altura mínima de 448 px e o alinhamento inicial da grade deixa os painéis com alturas independentes. A lista pessoal cresce até o limite de 220 px ou 40% da altura da janela antes de rolar.
+- **Critérios de aceite:**
+  - Em duas colunas, alinhar as bordas superiores e inferiores dos dois painéis. A quantidade de presets não deve deslocar a memória nem criar uma faixa vazia abaixo do editor.
+  - Manter os cabeçalhos e ações de criação e importação acessíveis. Usar rolagem interna quando necessário, sem cortar menus ou foco do teclado. Preservar a rolagem vertical da página no layout empilhado da REF-052.
+  - Comparar zero, um, cinco e mais de cinco presets pessoais, incluindo nomes longos, nos modos Básico e Avançado, nos dois temas e idiomas no WebKitGTK. Reproduzir as duas capturas de referência.
+- **Status:** Correção solicitada junto com a REF-052 na Onda 4. Implementação e validação pendentes. Ver [biblioteca do equalizador](../DEVICE_UI_SPEC.md).
 
 ## Lógica e comportamento funcional
 
