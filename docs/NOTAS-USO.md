@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Evitar textos explicativos sobre o funcionamento interno da interface (tooltips e notas do tipo "como isso funciona"): manter apenas mensagens curtas que informem um fato ou um estado úteis ao usuário. Manter tudo padronizado: usar somente as cores, os tamanhos e os espaçamentos já definidos no Design System (quadro Foundations do Figma: https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65), sem inventar valores novos; se faltar um valor, defini-lo primeiro no Figma a partir dos tokens existentes. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 20 referências pendentes — 1 de interface, 9 de lógica e 10 de prototipação.
+**Resumo:** 18 referências pendentes — nenhuma de interface, 8 de lógica e 10 de prototipação.
 
 ## Ordem de execução
 
@@ -445,7 +445,7 @@ Ajustes de aparência, layout e padronização de componentes com referência vi
   - Não aparece durante o carregamento nem quando a carga falha.
   - Em duas colunas, os painéis mantêm os 524 px da REF-061. Com os painéis empilhados, o texto ocupa a altura de um item, e criar o primeiro preset não desloca a memória do headset.
   - Texto inteiro e centralizado nos dois temas e idiomas, até 360 px de janela.
-- **Status:** Implementada em 22/12/2026, aguardando revisão e a confirmação do texto pelo usuário antes do merge. Validada no WebKitGTK com a página real e IPC simulado, sem ensaio na janela real. Ver a [validação](../TESTING.md#ref-062--texto-de-meus-presets-vazio).
+- **Status:** Concluída (22/12/2026, merge do PR #82). Textos aprovados pelo usuário em 22/12/2026. Validada no WebKitGTK com dispositivos simulados, sem ensaio no computador do usuário. Ver a [validação](../TESTING.md#ref-062--texto-de-meus-presets-vazio).
 
 ## Lógica e comportamento funcional
 

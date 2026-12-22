@@ -179,4 +179,4 @@ PR #81. [Causa e decisão](docs/NOTAS-USO.md#ref-023--investigar-e-implementar-a
 
 ## REF-062 · Texto de Meus presets vazio · 22/12/2026
 
-[Decisões](docs/NOTAS-USO.md#ref-062--texto-quando-não-há-presets-em-meus-presets). [Validação](TESTING.md#ref-062--texto-de-meus-presets-vazio) no WebKitGTK com IPC simulado. Aguarda revisão e a confirmação do texto pelo usuário.
+[Decisões](docs/NOTAS-USO.md#ref-062--texto-quando-não-há-presets-em-meus-presets). [Validação](TESTING.md#ref-062--texto-de-meus-presets-vazio) no WebKitGTK com IPC simulado. PR #82 mesclado, com os textos aprovados pelo usuário.
