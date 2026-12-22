@@ -1370,15 +1370,17 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
 - **Justificativa:** Antes da REF-055, o Figma cobria poucos estados e o mesmo estado aparecia com textos diferentes entre telas.
 - **Evidência:** Levantamento de 21/12/2026 no código e no Figma (páginas 02, 03, 05 e 06, incluindo as consultas específicas do teclado e do mouse); pedido do usuário por voz em 21/12/2026.
 
-### REF-056 — Distinguir o slot em uso do preset ou slot aberto no editor
+### REF-056 — Ativar e editar o slot do A50 com um único clique
 
 - **Área:** A50 → Equalizador → Presets e Memória do headset.
 - **Observação:** Ao ativar os três slots pelo menu, o usuário ouviu a troca, mas o editor continuou mostrando o preset ASTRO (+6, −5, 0, +7, +7 dB). Esperava editar o que estava ouvindo. Só após orientação descobriu que precisava clicar no cartão do slot para carregar suas bandas. A primeira tentativa de ajustar o ganho ficou inconclusiva.
-- **Objetivo:** Tornar claro qual slot determina o som, o que está aberto no editor e onde uma alteração de ganho terá efeito. Avaliar no Figma antes de implementar.
-- **Critérios de aceite:**
-  - Sem orientação, com um preset aberto, o usuário ativa outro slot e identifica tanto o slot em uso quanto o conteúdo do editor.
-  - Antes de alterar o ganho, consegue abrir o slot em uso e conferir que está editando esse slot. Também identifica quando o slot selecionado é diferente do que está ouvindo.
-  - A troca pelo menu ou pelo botão do headset preserva a seleção e as edições pendentes. Selecionar um cartão continua sem ativar ou gravar o slot.
+- **Proposta do usuário (22/12/2026):** Ao clicar no cartão, ouvir e editar o mesmo slot em uma única ação. Eliminar a etapa separada “Ativar slot”. Manter “Aplicar ao slot” como opção extra no menu dos presets.
+- **Conflito com a especificação vigente:** A REF-013/017 e o ASTRO_A50.md separam seleção e ativação e permitem editar um slot fora de uso. Revisar o fluxo no Figma antes de alterar esse comportamento. A mudança também afeta o passo 7 do roteiro de bancada.
+- **Critérios de aceite propostos:**
+  - Um clique no cartão ativa o slot e abre suas bandas no editor. Se já estiver em uso, basta abrir suas bandas. A troca não grava nada na memória permanente.
+  - O editor só permite alterar um slot confirmado como “Em uso”. Se a ativação falhar, a interface informa a falha e impede edições no destino incorreto.
+  - Ao trocar pelo botão do headset durante a edição de um slot, o editor acompanha o slot confirmado e preserva as alterações pendentes de cada slot.
+  - “Aplicar ao slot” copia as bandas para o slot em uso sem renomeá-lo. Abrir o menu ou selecionar um cartão não aplica um preset.
 - **Evidência:** Bancada do PR #77, passo 2, em 22/12/2026. Ver REF-013 e REF-017.
 - **Status:** Pendente de prototipação e aprovação, sem onda definida.
 
