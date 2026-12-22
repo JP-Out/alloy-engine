@@ -191,4 +191,4 @@ PR #83. [Causa e correção](docs/NOTAS-USO.md#ref-045--investigar-a-imagem-do-t
 
 ## REF-056 · Ativar e editar o slot com um clique · 22/12/2026
 
-[Decisões](docs/NOTAS-USO.md#ref-056--ativar-e-editar-o-slot-do-a50-com-um-único-clique). [Validação e roteiro](TESTING.md#ref-056--ativar-e-editar-o-slot-com-um-clique) só com headset simulado. Aguarda revisão, aprovação do usuário e ensaio no A50.
+PR #86. [Decisões](docs/NOTAS-USO.md#ref-056--ativar-e-editar-o-slot-do-a50-com-um-único-clique). [Validação e roteiro](TESTING.md#ref-056--ativar-e-editar-o-slot-com-um-clique) só com headset simulado. Aguarda revisão, aprovação do usuário e ensaio no A50.

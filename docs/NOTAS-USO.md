@@ -1436,7 +1436,7 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
 - **Decisão (22/12/2026):** O usuário manteve “Ativar slot” no menu, desabilitado no slot já em uso; a ação faz o mesmo que clicar no cartão. [Protótipo no Figma](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/?node-id=867-52234). O destino de “Aplicar ao slot” e a troca pelo botão do headset seguem os itens 2 e 3 da prancha, que o usuário ainda não comentou.
 - **Edição durante a troca pelo botão:** Antes, uma edição ainda não enviada era reenviada ao slot anterior. Agora ela não é enviada, porque aquele slot saiu de uso, e a tela avisa. O que o headset já havia confirmado continua no slot anterior.
 - **Evidência:** Bancada do PR #77, passo 2, em 22/12/2026. Ver REF-013 e REF-017.
-- **Status:** Implementada em 22/12/2026 com headset simulado, aguardando revisão, aprovação do usuário e ensaio no A50. [Validação](../TESTING.md#ref-056--ativar-e-editar-o-slot-com-um-clique).
+- **Status:** Implementada em 22/12/2026 no PR #86 com headset simulado, aguardando revisão, aprovação do usuário e ensaio no A50. [Validação](../TESTING.md#ref-056--ativar-e-editar-o-slot-com-um-clique).
 
 ### REF-057 — Listar os slots e os ajustes pendentes juntos em “Gravar no headset”
 
