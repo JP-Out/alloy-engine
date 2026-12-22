@@ -200,3 +200,7 @@ PR #85. [Decisões](docs/NOTAS-USO.md#ref-057--listar-os-slots-e-os-ajustes-pend
 ## REF-056 · Ativar e editar o slot com um clique · 22/12/2026
 
 PR #86. [Decisões](docs/NOTAS-USO.md#ref-056--ativar-e-editar-o-slot-do-a50-com-um-único-clique). [Validação e roteiro](TESTING.md#ref-056--ativar-e-editar-o-slot-com-um-clique) no WebKitGTK e no Hyprland do usuário, só com headset simulado. Merge aprovado pelo usuário; o ensaio no A50 continua pendente.
+
+## REF-060 · Ouvir o preset com um clique · 22/12/2026
+
+PR #87. [Decisões](docs/NOTAS-USO.md#ref-060--ouvir-o-preset-ao-selecioná-lo-na-biblioteca-do-a50). [Validação e ensaio](TESTING.md#ref-060--ouvir-o-preset-com-um-clique), só com headset simulado. O merge espera o ensaio no A50 e a aprovação do usuário.

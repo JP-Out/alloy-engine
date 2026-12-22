@@ -1890,3 +1890,45 @@ Nenhum passo grava na memória permanente. Substitui os passos 1 e 4 do [roteiro
 | 4. Repetir com um preset aberto | Só "Em uso" muda de cartão |
 | 5. Com um preset aberto, **Aplicar ao slot NN** | NN é o slot em uso; o som muda e o slot abre no editor |
 | 6. Abrir o menu do slot em uso e o de outro | **Ativar slot** desabilitado no primeiro; no outro, faz o mesmo que o clique |
+
+## REF-060 · Ouvir o preset com um clique
+
+**Automatizado, sempre com headset simulado.**
+
+- **Backend** (`a50_memory.rs`, `a50_read.rs`): devolução com edição não gravada, troca de preset, "Aplicar ao slot", gravação e outros comandos recusados durante a prévia, botão do headset antes e no meio da escrita e da devolução, resposta perdida em cada relatório, registro sem permissão de escrita, encerramento forçado, outro headset, alteração por fora, e a devolução antes de qualquer outra operação ao sair da tela ou fechar.
+- **Tela** (`tests/preset-preview.test.mjs`): cliques seguidos, edição durante a prévia, edição do slot ainda a caminho, encerrar no meio da primeira escrita, aplicar e desfazer, clique em cartões, botão do headset, falha ao começar, queda ao encerrar, aplicar ou trocar de slot, headset desligado, recarga e demonstração. `tests/dom/slot-memory.test.mjs` cobre rótulos, botões, aviso, **Restaurar slot** e inglês.
+
+**Aplicativo Dev compilado, WebKitGTK 2.52.6, em 22/12/2026.** Demonstração, sem aparelho. Capturas fora do Git.
+
+| Cenário | Resultado |
+| --- | --- |
+| Abrir o Equalizador e ler a memória | "Leia a memória para ouvir" some; nenhuma prévia começa |
+| Clicar em PRO e em MEDIA | "Em prévia" no editor e no slot 02; botões da prévia |
+| **Encerrar prévia** | O slot 02 abre com as bandas de antes |
+| **Aplicar ao slot 02** | "Não gravado" e **Desfazer** disponível |
+| Prévia sobre essa edição, sair da tela, voltar e ler | A edição não gravada continua no slot 02 |
+| Clicar em outro slot durante a prévia | O slot 02 mantém a edição; o 01 fica em uso |
+| Abrir as Configurações durante a prévia e voltar | O slot volta ao que era |
+| Fechar a janela durante a prévia | O aplicativo encerra em cerca de 0,1 s |
+
+**Chromium, com IPC simulado.** Em prévia, interrompida e indisponível; prévia e interrompida nos dois temas, em inglês e a 360 px.
+
+**Não simulado.** USB e HID reais, som, suspensão do computador, tempo real de cada troca e o worker completo com um A50. O contêiner não oferece `/dev/uhid`. A devolução ao fechar foi testada nas funções que o worker usa, não com o aparelho.
+
+### Ensaio da prévia no A50
+
+Nenhum passo grava na memória permanente. Antes de começar, anotar as bandas dos três slots. Usar som no canal Jogo.
+
+| Passo | Resultado esperado |
+| --- | --- |
+| 1. **Ler memória**, mudar um ganho no slot em uso e clicar em PRO | O som muda; "Em prévia" no editor e no cartão |
+| 2. Clicar em MEDIA, em um preset personalizado e mudar um ganho | O som acompanha cada mudança, sem falhas nem demora incômoda |
+| 3. **Encerrar prévia** | Voltam o som e o ganho mudado no passo 1; o cartão mostra "Não gravado" |
+| 4. Clicar em PRO e em **Aplicar ao slot NN**; depois **Desfazer** | O slot fica com PRO, "Não gravado"; **Desfazer** traz as bandas do passo 1 |
+| 5. Clicar em PRO e sair do Equalizador; voltar e ler | O som volta ao sair; a leitura mostra o passo 1 |
+| 6. Clicar em PRO e fechar o Alloy pela janela; abrir e ler | O som volta ao fechar; nenhum aviso |
+| 7. Clicar em PRO e trocar de slot pelo botão do headset | Em cerca de dois segundos, o editor abre o novo slot; o anterior tem as bandas do passo 1 |
+| 8. Clicar em PRO e suspender o computador; retomar e ler | O slot volta ao passo 1, ou aparece o aviso com **Restaurar slot NN**, que o devolve |
+| 9. Clicar em PRO e desconectar o USB da base; reconectar e ler | Aviso e **Restaurar slot NN**; nada muda antes do clique |
+| 10. Clicar em PRO e encerrar à força (`kill -9`); abrir e ler | Mesmo resultado do passo 9 |
+| 11. Desfazer o ganho do passo 1 e conferir os três slots | Iguais aos anotados |
