@@ -195,4 +195,4 @@ PR #84. [Decisões](docs/NOTAS-USO.md#ref-043--feedback-de-tecla-pressionada-na-
 
 ## REF-057 · Lista única em Gravar no headset · 22/12/2026
 
-PR #85 em revisão. [Decisões](docs/NOTAS-USO.md#ref-057--listar-os-slots-e-os-ajustes-pendentes-juntos-em-gravar-no-headset). [Validação](TESTING.md#ref-057--lista-única-em-gravar-no-headset) no WebKitGTK e no Hyprland do usuário, com headset simulado. Sem ensaio no A50 real.
+PR #85. [Decisões](docs/NOTAS-USO.md#ref-057--listar-os-slots-e-os-ajustes-pendentes-juntos-em-gravar-no-headset). [Validação](TESTING.md#ref-057--lista-única-em-gravar-no-headset) no WebKitGTK e no Hyprland do usuário, com headset simulado. Sem ensaio no A50 real.
