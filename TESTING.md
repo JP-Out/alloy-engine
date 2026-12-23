@@ -1618,17 +1618,19 @@ sudo -g alloy-hid python3 diagnosticos/redragon/testes/efeitos_vata.py --executa
 sudo -g alloy-hid python3 diagnosticos/redragon/testes/efeitos_vata.py --executar catalogo
 ```
 
-O grupo é o do auxiliar, sem root. O roteiro guarda os três registros em `~/.local/share/alloy-engine/ensaio-iluminacao/`, usa a trava do auxiliar para o Alloy não escrever ao mesmo tempo, para na primeira resposta ou releitura diferente do pedido e devolve o estado original ao terminar, com `q` ou com Ctrl+C. Se o cabo sair no meio, a devolução não é confirmada e o arquivo guardado é a referência.
+O grupo é o do auxiliar, sem root. O roteiro guarda os três registros em `~/.local/share/alloy-engine/ensaio-iluminacao/`, usa a trava do auxiliar para o Alloy não escrever ao mesmo tempo e recusa uma conexão que o auxiliar tenha bloqueado. Para na primeira resposta ou releitura diferente do pedido e devolve o estado original em qualquer saída: fim, `q`, Ctrl+C, erro ou terminal fechado. Se a devolução não for confirmada, por exemplo porque o cabo saiu, reconecte o cabo do teclado antes de abrir o Alloy; o arquivo guardado, com `"devolvido": false`, é a referência.
+
+Usa só amostras: brilho 0, 1 e 5, velocidade 0 e 5, os dois sentidos e duas cores. São até 9 transações na corrida e até 117 no catálogo, contando a devolução; repetir um efeito com `r` soma até 8. Segue os limites do auxiliar, com 500 ms entre escritas e no máximo 20 por minuto, e para em 180 por execução. O catálogo leva cerca de 6 minutos, sem contar as respostas.
 
 | O que libera | Critério |
 | --- | --- |
-| Brilho 1 a 5 e interruptor | Seis níveis relidos, com 0 apagado e subida vista a olho |
-| Velocidade | Seis bytes relidos e a mais rápida identificada. "Iguais" mantém o controle fechado |
+| Brilho 1 a 5 e interruptor | 0, 1 e 5 relidos, com apagado, fraco e forte vistos a olho. Os níveis 2 a 4 seguem a tabela única do firmware, já usada em Spectrum e Sólido |
+| Velocidade | Os dois extremos relidos e o mais rápido identificado. "Iguais" mantém o controle fechado |
 | Direção | Os dois sentidos vistos como a tela do roteiro disse |
 | Cor | Vermelho e azul vistos |
 | Efeito no seletor | Todos os controles dele aprovados |
 
-Conferido sem teclado em 23/12/2026: vetores documentados, recusa de relatórios fora do escopo, falha em cada escrita, byte alheio alterado, interrupção e retomada.
+Conferido sem teclado em 23/12/2026: vetores documentados, recusa de relatórios fora do escopo, falha em cada escrita, byte alheio alterado, terminal fechado com a pergunta aberta (pty real, com e sem SIGHUP), falha ao escrever na tela, conexão bloqueada, limites de frequência, interrupção e retomada.
 
 ## REF-055
 

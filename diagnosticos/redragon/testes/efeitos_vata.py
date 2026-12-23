@@ -2,8 +2,10 @@
 
 Percorre um efeito por vez e, em cada um, seleciona, varia brilho, velocidade,
 direção e cor (só o que o configurador oficial oferece para ele), relê o teclado
-depois de cada escrita e faz uma pergunta no fim. O estado original é guardado
-em disco antes da primeira escrita e devolvido ao sair, também com Ctrl+C.
+depois de cada escrita e faz uma ou duas perguntas no fim. Usa só amostras de
+cada controle e respeita os limites de frequência do auxiliar. O estado original
+é guardado em disco antes da primeira escrita e devolvido ao sair, inclusive com
+Ctrl+C, erro ou terminal fechado.
 
 Sem argumentos, só confere os relatórios e a lógica com um teclado falso.
 `--executar` escreve no teclado e exige autorização: a seleção de efeito, e
@@ -16,6 +18,7 @@ fechado e com o grupo que acessa a interface de controle:
 `catalogo` continua de onde parou. Nada aqui toca paleta, teclas ou macros.
 """
 import argparse
+from collections import deque
 import contextlib
 import fcntl
 import json
@@ -30,7 +33,7 @@ import tty
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from leitura_vata import exchange, locate_vata
-from hid_probe import open_hid
+from hid_probe import attr, open_hid
 
 EFFECT, BRIGHTNESS, SPEED, DIRECTION, FLAG, COLOR = 0, 1, 2, 3, 4, 5
 RECORDS = (0, 42, 84)
@@ -58,11 +61,14 @@ EFFECTS = {
     20: ("Customizável", "", None),
 }
 CATALOG = tuple(mode for mode in EFFECTS if mode != 12)
-# Tabela de brilho do firmware 0105: níveis 0 a 5.
-LEVELS = range(6)
+# Amostras: apagado, mínimo e máximo do brilho; extremos da velocidade.
+BRIGHTNESSES, SPEEDS = (0, 1, 5), (0, 5)
 RED, BLUE = b"\xff\x00\x00", b"\x00\x00\xff"
-GAP = 0.3  # Intervalo mínimo entre transações.
-MAX_WRITES = 400
+# Limites do auxiliar (store.rs): 500 ms entre escritas, 20 por minuto e 200
+# por hora. O teto por execução fica abaixo do último.
+GAP, PER_MINUTE, MAX_WRITES = 0.5, 20, 180
+STATE = "/run/alloy-hid/vata.state"
+SIGNALS = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP, signal.SIGQUIT, signal.SIGTSTP)
 
 
 class Stop(Exception):
@@ -92,8 +98,17 @@ def report(command, offset=0, data=b""):
 class Keyboard:
     """Troca relatórios por `transfer(pedido) -> resposta` e confere cada passo."""
 
-    def __init__(self, transfer, sleep=time.sleep):
-        self.transfer, self.sleep, self.writes = transfer, sleep, 0
+    def __init__(self, transfer, sleep=time.sleep, clock=time.monotonic):
+        self.transfer, self.sleep, self.clock = transfer, sleep, clock
+        self.writes, self.recent = 0, deque(maxlen=PER_MINUTE)
+
+    def pace(self):
+        """Espera o que faltar para respeitar os limites de frequência."""
+        if self.recent:
+            ready = self.recent[-1] + GAP
+            if len(self.recent) == PER_MINUTE:
+                ready = max(ready, self.recent[0] + 60)
+            self.sleep(max(0, ready - self.clock()))
 
     def ask(self, *arguments):
         packet = report(*arguments)
@@ -113,11 +128,16 @@ class Keyboard:
         """Grava `(offset, bytes)` numa transação e devolve o estado relido."""
         if self.writes >= MAX_WRITES:
             raise RuntimeError("Limite de escritas do ensaio atingido.")
+        self.pace()
+        return self.commit(*fields)
+
+    def commit(self, *fields):
         before = self.read()
         record = bytearray(before[0])
         for offset, data in fields:
             record[offset:offset + len(data)] = data
         self.writes += 1
+        self.recent.append(self.clock())
         self.ask(1)
         try:
             for offset, data in fields:
@@ -126,7 +146,6 @@ class Keyboard:
             self.sleep(0.010)
             self.ask(2)
         after = self.read()
-        self.sleep(GAP)
         if after != (bytes(record), *before[1:]):
             raise RuntimeError(
                 f"Releitura diferente do pedido: {after[0].hex(' ')} "
@@ -143,8 +162,8 @@ class Keyboard:
                                        (DIRECTION, 1), (FLAG, 1), (COLOR, 3))
                   if current[0][offset:offset + size] != original[0][offset:offset + size]]
         if fields:
-            self.writes = min(self.writes, MAX_WRITES - 1)
-            self.write(*fields)
+            # Uma transação só, que não espera nem depende do teto de escritas.
+            self.commit(*fields)
         if self.read() != original:
             raise RuntimeError("A releitura final difere do estado original.")
 
@@ -165,13 +184,21 @@ class Person:
             termios.tcflush(fd, termios.TCIFLUSH)
             while True:
                 select.select([fd], [], [])
-                key = os.read(fd, 1).decode("ascii", "ignore").lower()
+                data = os.read(fd, 1)
+                if not data:
+                    raise EOFError("O terminal foi fechado.")
+                key = data.decode("ascii", "ignore").lower()
                 if key in ("\r", "\n"):
                     key = "\n"
                 if key and key in options:
                     return key
         finally:
             termios.tcsetattr(fd, termios.TCSADRAIN, previous)
+
+    def discard(self):
+        """Joga fora o que foi digitado, para não cair no shell ao sair."""
+        with contextlib.suppress(Exception):
+            termios.tcflush(sys.stdin.fileno(), termios.TCIFLUSH)
 
 
 def tour(keyboard, person, mode, wait):
@@ -189,19 +216,17 @@ def tour(keyboard, person, mode, wait):
     if mode == 20:
         person.say("Este usa as cores gravadas por tecla. Se tudo ficar apagado, responda p.")
     wait(5)
-    person.say("Brilho: apaga e sobe em cinco passos.")
-    for level in LEVELS:
+    person.say("Brilho: apaga, acende fraco e fica forte.")
+    for level in BRIGHTNESSES:
         keyboard.write((BRIGHTNESS, bytes((level,))))
         done["brilho"].append(level)
-        wait(1.6 if level == 0 else 0.7)
+        wait(1.6)
     if "V" in controls:
-        for value in LEVELS:
+        for value, label in zip(SPEEDS, "AB"):
             keyboard.write((SPEED, bytes((value,))))
             done["velocidade"].append(value)
-            if value in (0, 5):
-                person.say(f"Velocidade {'A' if value == 0 else 'B'}.")
-                wait(5)
-        keyboard.write((SPEED, b"\x03"))
+            person.say(f"Velocidade {label}.")
+            wait(5)
     if directions:
         for value, label in zip((0xFF, 0x00), directions):
             if keyboard.read()[0][DIRECTION] != value:
@@ -224,7 +249,7 @@ def judge(person, mode):
     answer = {}
     if "V" in controls:
         key = person.choose("Qual velocidade foi mais RÁPIDA?  1 = A   2 = B   0 = iguais", "120")
-        answer["mais_rapida"] = {"1": 0, "2": 5, "0": None}[key]
+        answer["mais_rapida"] = {"1": SPEEDS[0], "2": SPEEDS[1], "0": None}[key]
     key = person.choose("O resto fez o que a tela disse?  Enter = sim   n = não   "
                         "r = repetir   p = pular   q = parar", "\nnrpq")
     if key == "q":
@@ -252,11 +277,12 @@ def session(keyboard, person, modes, folder, wait=time.sleep):
     original = keyboard.read()
     folder.mkdir(parents=True, exist_ok=True)
     stamp = time.strftime("%Y%m%d-%H%M%S")
-    save(folder / f"antes-{stamp}.json", {"registros": [data.hex() for data in original]})
+    copy = folder / f"antes-{stamp}.json"
+    backup = {"registros": [data.hex() for data in original], "devolvido": False}
+    save(copy, backup)
     results_path = folder / "efeitos.json"
     results = json.loads(results_path.read_text()) if results_path.exists() else {}
     pending = [mode for mode in modes if str(mode) not in results] or list(modes)
-    error = None
     try:
         for index, mode in enumerate(pending, 1):
             person.say(f"\n[{index} de {len(pending)}]")
@@ -270,62 +296,91 @@ def session(keyboard, person, modes, folder, wait=time.sleep):
                                       "visto": answer, "quando": stamp}
                 save(results_path, results)
     except (Stop, KeyboardInterrupt):
-        person.say("Parando.")
-    except (OSError, RuntimeError) as failure:
-        error = failure
-    # A devolução não pode ser interrompida por um segundo Ctrl+C.
-    with uninterrupted():
-        try:
-            keyboard.restore(original)
-        except (OSError, RuntimeError) as failure:
-            raise RuntimeError(f"O estado original NÃO foi confirmado: {failure} "
-                               f"Cópia em {folder / f'antes-{stamp}.json'}.") from error
+        pass
+    finally:
+        # Vale para qualquer saída. Daqui até o fim nenhum sinal interrompe, e
+        # nada é escrito na tela antes de a devolução ser conferida.
+        with uninterrupted():
+            try:
+                keyboard.restore(original)
+            except Exception as failure:
+                raise RuntimeError(
+                    f"O estado original NÃO foi confirmado: {failure} Desconecte e reconecte "
+                    f"o cabo do teclado antes de abrir o Alloy. Cópia em {copy}.") from failure
+            with contextlib.suppress(OSError):
+                save(copy, {**backup, "devolvido": True})
     person.say(f"\nTeclado devolvido e conferido. {keyboard.writes} escritas. "
                f"Respostas em {results_path}.")
-    if error:
-        raise error
     return results
 
 
 @contextlib.contextmanager
 def uninterrupted():
-    names = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
-    previous = [signal.signal(name, signal.SIG_IGN) for name in names]
+    previous = [signal.signal(name, signal.SIG_IGN) for name in SIGNALS]
     try:
         yield
     finally:
-        for name, handler in zip(names, previous):
+        for name, handler in zip(SIGNALS, previous):
             signal.signal(name, handler)
 
 
 def interrupt(*_):
+    """Só o primeiro sinal interrompe; os seguintes não alcançam a devolução."""
+    for name in SIGNALS:
+        signal.signal(name, signal.SIG_IGN)
     raise KeyboardInterrupt
 
 
+def connection(raw):
+    """Conexão USB no formato do auxiliar (`Unit::connection`, device.rs)."""
+    device = (raw / "device").resolve(strict=True).parents[1]
+    return f"b{int(attr(device, 'busnum'))}d{int(attr(device, 'devnum'))}:{device.name}"
+
+
+def refuse_blocked(state, unit):
+    """Recusa a conexão que o auxiliar bloqueou (`History::blocks`, store.rs)."""
+    header, *lines = state.splitlines() or ["alloy-hid v1"]
+    if header != "alloy-hid v1" or any(line[:2] not in ("r ", "w ", "q ") for line in lines):
+        raise RuntimeError("Registro do auxiliar ilegível. Nada foi escrito.")
+    if any(line[2:] == unit or line[2:].startswith(unit + ":")
+           for line in lines if line.startswith("q ")):
+        raise RuntimeError("O Alloy bloqueou esta conexão depois de uma escrita sem confirmação. "
+                           "Desconecte e reconecte o cabo do teclado antes do ensaio.")
+
+
 def run(modes, folder):
-    for name in (signal.SIGTERM, signal.SIGHUP):
+    for name in SIGNALS:
         signal.signal(name, interrupt)
     # A mesma trava do auxiliar: com ela, o Alloy vê o teclado ocupado.
-    with open("/run/alloy-hid/vata.state", "r+b") as state:
+    with open(STATE, "rb") as state:
         try:
             fcntl.flock(state, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             raise RuntimeError("O Alloy está usando o teclado. Feche o aplicativo.") from None
-        fd = open_hid(locate_vata())
+        raw = locate_vata()
+        refuse_blocked(state.read().decode("ascii"), connection(raw))
+        fd, person = open_hid(raw), Person()
         try:
             fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
 
             def transfer(packet):
-                return exchange(fd, packet,
-                                lambda data: len(data) == 64 and data[:7] == packet[:7])
+                # Um sinal espera a resposta, para ela não sobrar na fila.
+                previous = signal.pthread_sigmask(signal.SIG_BLOCK, SIGNALS)
+                try:
+                    return exchange(fd, packet,
+                                    lambda data: len(data) == 64 and data[:7] == packet[:7])
+                finally:
+                    signal.pthread_sigmask(signal.SIG_SETMASK, previous)
 
-            session(Keyboard(transfer), Person(), modes, folder)
+            session(Keyboard(transfer), person, modes, folder)
         finally:
+            person.discard()
             os.close(fd)
 
 
 def self_test():
     """Vetores de RESULTADOS.md/PROTOCOL.md e o roteiro num teclado falso."""
+    import pty
     import tempfile
 
     for arguments, prefix in (
@@ -377,7 +432,8 @@ def self_test():
             self.keys = list(keys)
 
         def say(self, text):
-            pass
+            if self.keys and isinstance(self.keys[0], Exception):
+                raise self.keys[0]
 
         def choose(self, text, options):
             key = self.keys.pop(0) if self.keys else ("1" if "1" in options else "\n")
@@ -386,13 +442,23 @@ def self_test():
             assert key in options, (key, options)
             return key
 
+    now = 0.0
+
+    def advance(seconds):
+        nonlocal now
+        now += seconds
+
     def play(modes, person, folder, **faults):
         fake = Fake(**faults)
         before = bytes(fake.data)
-        keyboard = Keyboard(fake, sleep=lambda _: None)
+        fake.keyboard = Keyboard(fake, sleep=advance, clock=lambda: now)
+        starts = []
+        commit = fake.keyboard.commit
+        fake.keyboard.commit = lambda *fields: (starts.append(now), commit(*fields))[1]
+        fake.starts = starts
         try:
-            return session(keyboard, person, modes, Path(folder), wait=lambda _: None), fake, before
-        except (OSError, RuntimeError) as failure:
+            return session(fake.keyboard, person, modes, Path(folder), wait=advance), fake, before
+        except Exception as failure:
             return failure, fake, before
 
     with tempfile.TemporaryDirectory() as folder:
@@ -401,28 +467,129 @@ def self_test():
                                           "direcao": False}
         assert results["12"]["escrito_e_relido"]["direcao"] == [0xFF, 0x00]
         assert bytes(fake.data) == before
+        race = fake.keyboard.writes
         # Para no segundo efeito e depois continua dele.
         results, fake, before = play(CATALOG, Script("\n", "1", "q"), folder)
         assert set(results) == {"12", "1"} and bytes(fake.data) == before
         results, fake, before = play(CATALOG, Script(), folder)
         assert set(results) == {str(mode) for mode in EFFECTS} and bytes(fake.data) == before
-        total = fake.count
+    with tempfile.TemporaryDirectory() as folder:
+        began = now
+        results, fake, before = play(CATALOG, Script(), folder)
+        assert len(results) == len(CATALOG) and bytes(fake.data) == before
+        total, minutes = fake.keyboard.writes, (now - began) / 60
+        # A última é a devolução, que não espera.
+        paced = fake.starts[:-1]
+        assert all(b - a >= GAP - 1e-6 for a, b in zip(paced, paced[1:]))
+        assert all(b - a >= 60 - 1e-6 for a, b in zip(paced, paced[PER_MINUTE:]))
+        # Mesmo sem nenhuma pausa para olhar, o limite por minuto segura.
+        keyboard = Keyboard(Fake(), sleep=advance, clock=lambda: now)
+        began = now
+        for index in range(PER_MINUTE + 1):
+            keyboard.write((BRIGHTNESS, bytes((index % 6,))))
+        assert now - began >= 60 - 1e-6
     with tempfile.TemporaryDirectory() as folder:
         _, fake, before = play((12,), Script("1", "r", "^C"), folder)
         assert bytes(fake.data) == before
-        for step in range(1, 17):
+        # Cada campo gravado na ida falha uma vez; o último é o da devolução.
+        _, fake, _ = play((12,), Script(), folder)
+        fields = fake.count
+        out = fields - 4  # Efeito, brilho, velocidade e direção na devolução.
+        for step in range(1, out + 1):
             failure, fake, before = play((12,), Script(), folder, fail_at=step)
             assert isinstance(failure, TimeoutError) and bytes(fake.data) == before, step
         # Falha já na devolução: não insiste, avisa e aponta a cópia.
-        failure, fake, before = play((12,), Script(), folder, fail_at=18)
+        failure, fake, before = play((12,), Script(), folder, fail_at=out + 1)
         assert "NÃO foi confirmado" in str(failure) and "antes-" in str(failure)
+        assert "reconecte" in str(failure)
+        # A tela falhar não impede a devolução, qualquer que seja a exceção.
+        for broken in (OSError(5, "EIO"), termios.error(5, "EIO"),
+                       UnicodeEncodeError("ascii", "é", 0, 1, "x"), ValueError("fechado")):
+            with tempfile.TemporaryDirectory() as clean:
+                failure, fake, before = play((12, 1), Script("1", "\n", broken), clean)
+            assert failure is broken and fake.count and bytes(fake.data) == before
         # Um byte alheio mudou: para sem escrever mais nada e avisa.
         failure, fake, before = play((12,), Script(), folder, clobber=4)
         assert "NÃO foi confirmado" in str(failure) and fake.count == 4
         copies = list(Path(folder).glob("antes-*.json"))
         assert json.loads(copies[0].read_text())["registros"][0] == before[:42].hex()
-    print(f"Conferido sem teclado: 9 vetores, recusas, falhas e {len(EFFECTS)} efeitos "
-          f"({total} campos gravados no catálogo inteiro).")
+
+    def closed_terminal(action, hangup):
+        """Um pty de verdade: `action` age no terminal com a pergunta aberta."""
+        reader, writer = os.pipe()
+        child, master = pty.fork()
+        if not child:
+            verdict = b"erro"
+            try:
+                os.close(reader)
+                for name in SIGNALS:
+                    signal.signal(name, interrupt)
+                if not hangup:
+                    signal.signal(signal.SIGHUP, signal.SIG_IGN)
+                fake, person = Fake(), Person()
+                before = bytes(fake.data)
+                with tempfile.TemporaryDirectory() as folder, contextlib.suppress(BaseException):
+                    session(Keyboard(fake, sleep=lambda _: None), person, (12,), Path(folder),
+                            wait=lambda _: None)
+                person.discard()
+                left = False
+                with contextlib.suppress(Exception):
+                    tty.setcbreak(0, termios.TCSANOW)
+                    left = bool(select.select([0], [], [], 0)[0])
+                    if left and not os.read(0, 1):
+                        left = False
+                if fake.count and bytes(fake.data) == before and not left:
+                    verdict = b"devolvido"
+            finally:
+                os.write(writer, verdict)
+                os._exit(0)
+        os.close(writer)
+        seen = b""
+        while "Qual velocidade".encode() not in seen or not seen.endswith(b"\n"):
+            assert select.select([master], [], [], 10)[0], seen
+            seen += os.read(master, 4096)
+        time.sleep(0.2)
+        master = action(master)
+        assert select.select([reader], [], [], 10)[0], "A devolução não terminou."
+        verdict = os.read(reader, 16)
+        os.close(reader)
+        if master is not None:
+            os.close(master)
+        os.waitpid(child, 0)
+        assert verdict == b"devolvido", (action.__name__, hangup, verdict)
+
+    def close(master):
+        os.close(master)
+
+    def twice(master):
+        os.write(master, b"\x03\x03")
+        return master
+
+    def leftovers(master):
+        os.write(master, b"\x03rm x\n")
+        return master
+
+    closed_terminal(close, hangup=True)
+    closed_terminal(close, hangup=False)
+    closed_terminal(twice, hangup=True)
+    closed_terminal(leftovers, hangup=True)
+
+    # Bloqueio do auxiliar: mesma conexão, também no formato antigo com o nó.
+    for state in ("", "alloy-hid v1\nr 5\nw 9\n", "alloy-hid v1\nq b3d6:3-4\n",
+                  "alloy-hid v1\nq b3d5:3-41\n"):
+        refuse_blocked(state, "b3d5:3-4")
+    for state, reason in (("alloy-hid v1\nw 9\nq b3d5:3-4\n", "bloqueou"),
+                          ("alloy-hid v1\nq b3d5:3-4:240:7\n", "bloqueou"),
+                          ("alloy-hid v2\n", "ilegível"), ("alloy-hid v1\nx\n", "ilegível")):
+        try:
+            refuse_blocked(state, "b3d5:3-4")
+        except RuntimeError as refusal:
+            assert reason in str(refusal), state
+            continue
+        raise AssertionError(state)
+    print(f"Conferido sem teclado: vetores, recusas, falhas, terminal fechado e {len(EFFECTS)} "
+          f"efeitos. Escritas, com a devolução: {race} na corrida e {total} no catálogo, "
+          f"que leva {minutes:.0f} min sem contar as respostas.")
 
 
 def main():
@@ -443,5 +610,6 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except (OSError, RuntimeError, ValueError, KeyboardInterrupt) as exc:
+    except (OSError, RuntimeError, ValueError, EOFError, termios.error,
+            KeyboardInterrupt) as exc:
         sys.exit(str(exc) or "Ensaio interrompido.")
