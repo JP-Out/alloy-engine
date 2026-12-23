@@ -81,34 +81,60 @@
   fill-opacity: 0.78;
 }
 
-/* Emissão: legenda e frestas na cor calculada; o halo só amplia o contorno. */
+/* Transições da REF-042: a duração vem do componente (300 ms ao ligar e
+   apagar, 200 ms nas demais mudanças). Com movimento reduzido, a duração zero
+   do `data-motion` prevalece. */
+.vata-key :is(.vata-key-cap, .vata-key-halo, .vata-legend) {
+  transition-property: fill, stroke, stroke-opacity;
+  transition-duration: var(--vata-transition);
+  transition-timing-function: linear;
+}
+
+/* Emissão: legenda e frestas na cor calculada; o halo só amplia o contorno. O
+   ganho do brilho enfraquece as frestas e aproxima a legenda da cor neutra. */
 .vata-key[data-lit="true"] .vata-key-cap {
-  stroke: var(--glow-dark);
+  stroke: color-mix(
+    in srgb,
+    var(--glow-dark) calc(var(--vata-gain) * 100%),
+    var(--vata-key-edge)
+  );
   stroke-opacity: 0.5;
 }
 
 .vata-key[data-lit="true"] .vata-key-halo {
   stroke: var(--glow-dark);
   stroke-width: 5;
-  stroke-opacity: 0.12;
+  stroke-opacity: calc(0.12 * var(--vata-gain));
 }
 
 .vata-key[data-lit="true"] .vata-legend {
-  fill: var(--legend-dark);
+  fill: color-mix(
+    in srgb,
+    var(--legend-dark) calc(var(--vata-gain) * 100%),
+    var(--alloy-text)
+  );
 }
 
 :root[data-theme="light"] .vata-key[data-lit="true"] .vata-key-cap {
-  stroke: var(--glow-light);
+  stroke: color-mix(
+    in srgb,
+    var(--glow-light) calc(var(--vata-gain) * 100%),
+    var(--vata-key-edge)
+  );
   stroke-opacity: 0.55;
 }
 
 :root[data-theme="light"] .vata-key[data-lit="true"] .vata-key-halo {
   stroke: var(--glow-light);
-  stroke-opacity: 0.1;
+  stroke-opacity: calc(0.1 * var(--vata-gain));
 }
 
 :root[data-theme="light"] .vata-key[data-lit="true"] .vata-legend {
-  fill: var(--legend-light);
+  fill: color-mix(
+    in srgb,
+    var(--legend-light) calc(var(--vata-gain) * 100%),
+    var(--alloy-text)
+  );
 }
 
 /* Tecla pressionada (REF-043): tokens Teclado/Fresta iluminada e

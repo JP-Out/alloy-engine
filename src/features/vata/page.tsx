@@ -143,6 +143,8 @@ export function VataLighting({
         <KeyboardPreview
           geometry={keyboard.geometry}
           emission={view.emission}
+          reading={connected && read?.kind === "reading"}
+          animate={global?.animateRgb ?? true}
           layoutName={keyboard.name}
           highlight={
             active && connected && (preferences?.highlightKeys ?? false)

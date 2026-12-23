@@ -257,3 +257,46 @@ for (const locale of ["pt-BR", "en"]) {
     );
   });
 }
+
+test("REF-042 · transição por tipo de mudança, sem piscar durante a leitura", async () => {
+  const host = document.createElement("div");
+  const root = createRoot(host);
+  const red = { kind: "uniform", color: { r: 255, g: 0, b: 0 }, gain: 1 };
+  const blue = { ...red, color: { r: 0, g: 0, b: 255 } };
+  const show = async (emission, props = {}) => {
+    await act(async () =>
+      root.render(
+        createElement(KeyboardPreview, {
+          geometry: KEYBOARD_GEOMETRIES[0],
+          emission: structuredClone(emission),
+          layoutName: "ABNT2",
+          ...props,
+        }),
+      ),
+    );
+    const figure = host.querySelector("figure");
+    return {
+      kind: figure.getAttribute("data-emission"),
+      duration: figure.style.getPropertyValue("--vata-transition"),
+      lit: host.querySelectorAll('.vata-key[data-lit="true"]').length > 0,
+    };
+  };
+  const lit = (duration) => ({ kind: "uniform", duration, lit: true });
+  assert.deepEqual(await show(red), lit("0ms"), "abre sem animar");
+  assert.deepEqual(await show(blue), lit("200ms"));
+  assert.deepEqual(await show({ kind: "off" }), {
+    kind: "off",
+    duration: "300ms",
+    lit: false,
+  });
+  assert.deepEqual(await show(red), lit("300ms"));
+  // Reler ao focar a janela não apaga a prévia; perder a leitura, sim.
+  assert.deepEqual(
+    await show({ kind: "unknown" }, { reading: true }),
+    lit("300ms"),
+  );
+  assert.equal((await show({ kind: "unknown" })).lit, false);
+  // Preferência "Animações da prévia RGB" desligada.
+  assert.deepEqual(await show(red, { animate: false }), lit("0ms"));
+  await act(async () => root.unmount());
+});
