@@ -35,7 +35,7 @@ class Dex:
         self.imagem = bytearray(imagem)
         self.radio, self.instancia, self.ligado = False, 1, True
         self.gravacoes, self.avisos, self.ajustes = 0, [], []
-        self.falha = None
+        self.falha, self.carga = None, 80
         self.recebidos = None
         self.partir()
 
@@ -90,7 +90,7 @@ class Dex:
                 fw = e.FW[dados[0]]
                 return bytes.fromhex(fw.replace("c0a0", "40b8") if self.radio else fw)
             case 0x1004, 1:
-                return bytes([80, 8, 0 if self.radio else 1])
+                return bytes([self.carga, 8, 0 if self.radio else 1])
             case 0x2202, 5:
                 x, y, lod = self.sensor
                 return struct.pack(">BHHHHB", 0, x, x, y, y, lod)
@@ -221,6 +221,49 @@ class Niveis(unittest.TestCase):
                 for repetir in (self.executar, n.Ensaio(None, self.raiz).restaurar):
                     with self.assertRaises(RuntimeError):
                         repetir()
+
+    def parar_na_segunda_gravacao(self):
+        self.dex.falha = (1, 3)
+        with self.assertRaises(RuntimeError):
+            self.executar()
+        self.dex.falha = None
+
+    def test_restauracao_que_nao_enviou_pode_ser_repetida(self):
+        self.parar_na_segunda_gravacao()
+        restaurar = n.Ensaio(None, self.raiz).restaurar
+        self.dex.carga = 20
+        with self.assertRaisesRegex(RuntimeError, "Carga"):
+            restaurar()
+        self.dex.carga, self.dex.modo = 80, 2
+        with self.assertRaisesRegex(RuntimeError, "temporário"):
+            restaurar()
+        self.assertEqual(self.dex.gravacoes, 1)
+        self.dex.partir()
+        restaurar()
+        self.assertEqual(bytes(self.dex.imagem), self.base)
+        # As tentativas sem envio continuam guardadas.
+        self.assertEqual(len(list((self.raiz / "restaurar").glob("sem-envio-*"))), 2)
+
+    def test_restauracao_que_caiu_no_envio_nao_se_repete(self):
+        self.parar_na_segunda_gravacao()
+        self.dex.falha = (1, 5)
+        with self.assertRaisesRegex(RuntimeError, "Timeout"):
+            n.Ensaio(None, self.raiz).restaurar()
+        self.dex.falha = None
+        with self.assertRaisesRegex(RuntimeError, "Não repetir"):
+            n.Ensaio(None, self.raiz).restaurar()
+        self.assertEqual(self.dex.gravacoes, 1)
+
+    def test_fase_que_parou_antes_do_envio_recomeca(self):
+        self.dex.carga = 20
+        with self.assertRaisesRegex(RuntimeError, "Carga"):
+            self.executar()
+        self.dex.carga = 80
+        with self.assertRaisesRegex(RuntimeError, "não gravou nada"):
+            n.Ensaio(None, self.raiz).restaurar()
+        self.assertEqual(self.dex.gravacoes, 0)
+        self.executar()
+        self.assertEqual((bytes(self.dex.imagem), self.dex.gravacoes), (self.base, n.GRAVACOES))
 
     def test_memoria_diferente_da_referencia_nao_recebe_nada(self):
         self.dex.imagem[300] ^= 1

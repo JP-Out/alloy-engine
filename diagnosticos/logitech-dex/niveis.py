@@ -3,8 +3,9 @@
 Grava os níveis 2 a 5 pelo cabo e pelo receptor, confere depois de religar,
 escolhe níveis ao vivo e devolve a memória original. O script avisa cada ação
 física, espera por ela e segue sozinho. São quatro gravações do setor 1, já
-contando a restauração. Uma falha interrompe tudo, sem reenvio, e só
-`--restaurar`, com autorização própria, volta a gravar.
+contando a restauração. Uma falha interrompe tudo. Antes de qualquer envio, basta
+repetir o comando; depois, sem reenvio, só `--restaurar`, com autorização
+própria, volta a gravar.
 """
 import argparse
 import binascii
@@ -155,9 +156,17 @@ class Ensaio:
         self.autorizadas = {b.sha(imagem) for imagem in self.imagens.values()}
         self.raiz = raiz or raiz_padrao()
 
+    def diario(self, fase):
+        return self.raiz / fase / (fase + ".jsonl")
+
+    def eventos(self, fase, *nomes):
+        """O registro de `transacao` chega ao disco antes do primeiro envio."""
+        texto = self.diario(fase).read_text() if self.diario(fase).exists() else ""
+        return any(f'"evento": "{nome}"' in texto for nome in nomes)
+
     def feita(self, fase):
-        """Confirmada antes. Uma fase começada e não concluída bloqueia o ensaio."""
-        if not (self.raiz / fase / (fase + ".jsonl")).exists():
+        """Confirmada antes. Uma fase que enviou e não concluiu bloqueia o ensaio."""
+        if not self.eventos(fase, "transacao", "confirmada"):
             return False
         anterior(self.raiz, fase, self.unidade)
         return True
@@ -166,10 +175,20 @@ class Ensaio:
     def fase(self, conexao, nome):
         self.raiz.mkdir(mode=0o700, parents=True, exist_ok=True)
         e.privado(self.raiz, True)
+        self.guardar_tentativa(nome)
         with e.diario(self.raiz / nome, nome, conexao.instancia, self.unidade, "niveis",
                       (nome,)) as log:
             conexao.preparar(self.unidade)
             yield log
+
+    def guardar_tentativa(self, fase):
+        """Uma tentativa que parou antes do envio fica guardada e dá lugar a outra."""
+        diario = self.diario(fase)
+        if diario.exists() and not self.eventos(fase, "transacao", "confirmada"):
+            e.privado(diario)
+            numero = len(list(diario.parent.glob("sem-envio-*.jsonl"))) + 1
+            diario.rename(diario.with_name(f"sem-envio-{numero}.jsonl"))
+            e.sincronizar(diario.parent)
 
     def ler(self, conexao, imagem, log, etapa):
         """Duas leituras integrais iguais à imagem, guardadas na pasta privada."""
@@ -281,14 +300,20 @@ class Ensaio:
         print("\nPronto. Os 1.530 bytes do mouse são iguais aos do começo.", flush=True)
 
     def restaurar(self):
-        """Devolve o setor 1 depois de uma falha, uma vez, somente pelo cabo."""
-        exigir(any((self.raiz / fase).exists() for fase in FASES), "Não há ensaio a restaurar")
+        """Devolve o setor 1 depois de uma falha, com um envio só e pelo cabo."""
+        exigir(any(self.eventos(fase, "transacao") for fase in FASES),
+               "O ensaio não gravou nada. Não há o que restaurar")
+        exigir(not self.eventos("restaurar", "confirmada"), "A restauração já foi feita")
+        exigir(not self.eventos("restaurar", "transacao"),
+               "A restauração já foi enviada e não terminou. Não repetir")
         trocar("Tire o receptor e ligue o mouse pelo cabo.", radio=False)
         with conectar(False) as c, self.fase(c, "restaurar") as log:
             fw = tuple(c.q.get(3, 1, bytes([i])).hex() for i in (0, 1))
             exigir(fw == e.FW, "Firmware divergente")
-            exigir((c.q.get(0x8100), c.q.get(0x8100, 2), c.q.get(0x8100, 4)) == e.CONTEXTO[:3],
-                   "Modo ou perfil divergente")
+            exigir(c.q.get(0x8100, 2) == e.CONTEXTO[1],
+                   "Mouse em modo temporário. Desligue, ligue e repita o comando")
+            exigir((c.q.get(0x8100), c.q.get(0x8100, 4)) == (e.CONTEXTO[0], e.CONTEXTO[2]),
+                   "Perfil divergente")
             atual = setor_bruto(c.q, 1)
             exigir(setor_bruto(c.q, 1) == atual, "Leituras divergentes")
             for i in (0, 2, 3, 4, 5):

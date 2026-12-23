@@ -160,8 +160,13 @@ O script avisa cada ação física (cabo, receptor e interruptor), percebe quand
 
 **Aprovado se** cada imagem for relida igual, continuar igual depois de religar, os níveis escolhidos aparecerem no estado do sensor e a memória terminar igual ao backup. O deslocamento em DPI e a altura do LOD não são medidos.
 
-**Se parar no meio.** As fases concluídas são puladas ao rodar de novo. Uma fase começada e não concluída bloqueia o ensaio, sem reenvio. A recuperação é um comando à parte, uma única vez, só pelo cabo e com autorização própria. Ela não grava se a memória já for a original nem se outro setor tiver mudado.
+**Se parar no meio.** As fases concluídas são puladas ao rodar de novo.
+
+- **Antes de qualquer envio** (carga baixa, outro programa aberto, mouse em modo temporário): resolver a causa e repetir o mesmo comando. O diário da tentativa fica guardado.
+- **Depois de um envio:** o ensaio fica bloqueado, sem reenvio. A recuperação é um comando à parte, só pelo cabo e com autorização própria. Só o envio gasta a tentativa: se ela parar antes, pode ser repetida. Ela não grava se a memória já for a original nem se outro setor tiver mudado.
 
 ```
 python3 niveis.py <pasta do backup D41> --restaurar --confirmacao niveis-restaurar
 ```
+
+**Se a restauração cair durante o envio,** o script não envia de novo. Manter o mouse no cabo, não abrir outro programa de mouse e guardar a pasta privada do ensaio. O próximo passo é só leitura: duas leituras dos seis setores, para comparar com o backup D41. Memória igual ao backup encerra o caso. Se só o setor 1 estiver diferente, com leituras iguais entre si, uma nova gravação do backup pede análise do diário e outra autorização. Leituras instáveis, CRC inválido persistente ou outro setor alterado impedem gravar. O backup não garante recuperação se o mouse deixar de responder.
