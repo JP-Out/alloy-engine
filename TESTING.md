@@ -2153,11 +2153,22 @@ Executado no `73faacd`, com autorização de João Pedro, que ouviu e respondeu.
 
 ### Ensaio das REFs 012 e 016 no A50
 
-Para execução automática no computador do usuário, com autorização prévia. Nada é gravado na memória permanente. O script guarda o slot em uso no início, devolve-o no fim e compara os três slots com a leitura inicial. Os scripts que clicavam em **Ler memória** precisam apenas esperar os slots.
+Exige autorização, Alloy fechado, headset ligado e nenhum slot com "Não gravado". Nada é gravado na memória permanente. O roteiro muda só o slot em uso, guarda um backup antes e compara os slots e os ajustes no fim.
 
-| Passo | Quem faz | Resultado esperado |
+```sh
+python3 diagnosticos/astro_eq_acustica/slots.py --preparar                        # só compila, sem headset
+python3 diagnosticos/astro_eq_acustica/slots.py <diretório privado novo>          # as duas partes
+python3 diagnosticos/astro_eq_acustica/slots.py --simular <diretório novo>        # a parte 1, sem headset
+python3 diagnosticos/astro_eq_acustica/slots.py --restaurar <diretório da parte 1 interrompida>
+```
+
+| Parte | Quem faz | Resultado esperado |
 | --- | --- | --- |
-| 1. Abrir o Alloy no Equalizador, com o headset ligado | Script | Os três slots aparecem sem clique; anotar o tempo |
-| 2. Esconder a janela, voltar e clicar logo em outro slot; cinco vezes | Script | "Em uso" muda para o slot clicado, sem aviso, nas cinco |
-| 3. Voltar ao slot inicial e reabrir o Equalizador três vezes | Script | Os slots aparecem a cada vez, com os mesmos valores |
-| 4. Desligar o headset, esperar o aviso e ligar de novo | Usuário | Os slots voltam sozinhos, sem **Ler memória** |
+| 1. Leitura ao abrir e seis trocas de slot, cada uma logo depois de reabrir a interface HID, com a leitura vencida | Script, menos de um minuto | Leitura igual ao backup, com o tempo; as seis trocas confirmadas, com um comando cada |
+| 1. Uma troca feita por fora com a sessão ausente | Script | O pedido seguinte é recusado como conflito, sem nada enviado |
+| 2. O Alloy Dev aberto só para leitura, com perfil à parte; abrir o Equalizador | Usuário, uma resposta | Os três slots aparecem sem clique |
+| 2. Desligar o headset, esperar e ligar de novo | Usuário, uma resposta | Os slots voltam sozinhos |
+
+A parte 1 usa a mesma sessão de memória do aplicativo sobre o HID real, mas não a janela: a reabertura é feita pela bancada. Com Ctrl+C, com o terminal fechado ou com o roteiro encerrado à força, a bancada devolve o slot e termina; os três casos foram ensaiados com o headset simulado. Se a própria bancada for encerrada, ou se o headset sumir no meio, `--restaurar` devolve o slot e não escreve nada se os slots diferirem do backup.
+
+**Situação em 23/12/2026.** Roteiro pronto e ensaiado só em simulação. Falta executá-lo no A50.
