@@ -77,6 +77,7 @@ async function mount({
   onSave,
   onActivate,
   onRead,
+  onPreview,
   locale = "pt-BR",
 } = {}) {
   const slot = (name, saved = 0) => ({
@@ -89,6 +90,7 @@ async function mount({
   };
   let names = [null, null, null];
   let revision = 1;
+  let preview = null;
   const sent = [];
   const view = (fields = {}) => ({
     availability: "available",
@@ -99,15 +101,27 @@ async function mount({
     saveBlock: null,
     savePending: null,
     recovery: null,
+    preview: structuredClone(preview),
     recordFailure: null,
     firmwareUnvalidated: false,
     physicalSafety: { state: "ready" },
     ...fields,
   });
+  const added = (id, gainDb) => ({
+    ...preset,
+    id,
+    name: id,
+    bands: bands(gainDb),
+  });
   mockIPC(async (command, args) => {
     if (command === "calculate_eq_response") return [];
     if (command === "read_eq_memory") return onRead?.(view) || view();
     if (command === "list_eq_slot_names") return names;
+    if (command === "preview_astroeq")
+      return { text: "eq", draft: { ...preset, name: "importado" } };
+    if (command === "create_eq_preset") return added("novo", 0);
+    if (command === "duplicate_eq_preset") return added("copia", 5);
+    if (command === "import_astroeq") return added("importado", 4);
     if (command === "rename_eq_slot")
       return (names = names.map((name, i) =>
         i === args.slot - 1 ? args.name : name,
@@ -121,6 +135,20 @@ async function mount({
       if (other) return other;
       headset.activeSlot = intent.slot;
     }
+    if (intent.kind === "preview") {
+      const { active } = target;
+      const original = preview?.original ?? active.bands;
+      preview = { slot: intent.slot, preset: intent.preset, original };
+      preview.live = true;
+      active.bands = intent.bands;
+    }
+    if (/preview$/.test(intent.kind)) {
+      const other = await onPreview?.(intent, view, preview);
+      if (other) return other;
+    }
+    if (["end_preview", "restore_preview"].includes(intent.kind) && preview)
+      headset.slots[preview.slot - 1].active.bands = preview.original;
+    if (/^(end|restore|keep)_preview$/.test(intent.kind)) preview = null;
     if (intent.kind === "apply_bands") target.active.bands = intent.bands;
     if (intent.kind === "save") {
       const other = await onSave?.(intent, view);
@@ -137,22 +165,27 @@ async function mount({
   const container = document.createElement("div");
   document.body.append(container);
   const root = createRoot(container);
-  await act(async () =>
-    root.render(
-      createElement(
-        LocaleContext.Provider,
-        { value: locale },
-        createElement(EqualizerPage, {
-          library,
-          heading: { current: null },
-          demo: false,
-          device,
-          active: true,
-        }),
+  /** Mostra o Equalizador ou, sem ele, outra tela do Alloy. */
+  const show = async (open) => {
+    await act(async () =>
+      root.render(
+        createElement(
+          LocaleContext.Provider,
+          { value: locale },
+          open &&
+            createElement(EqualizerPage, {
+              library,
+              heading: { current: null },
+              demo: false,
+              device,
+              active: true,
+            }),
+        ),
       ),
-    ),
-  );
-  await settle();
+    );
+    await settle();
+  };
+  await show(true);
   const memory = container.querySelector(".eq-memory");
   await click(button(memory, locale === "en" ? "Read memory" : "Ler memória"));
   return {
@@ -161,6 +194,12 @@ async function mount({
     headset,
     sent,
     library,
+    show,
+    /** O worker devolve o slot quando a tela sai. */
+    giveBack: () => {
+      headset.slots[preview.slot - 1].active.bands = preview.original;
+      preview = null;
+    },
     cards: () => [...memory.querySelectorAll(".eq-slot")],
     unmount: async () => {
       await act(async () => root.unmount());
@@ -271,10 +310,11 @@ test("aplicar um preset ao slot e gravar mostra Não gravado, Gravando… e Grav
     // O destino é o slot em uso, também com um preset aberto.
     await click(presetRow().querySelector(".eq-preset-name"));
     assert.equal(cards()[0].dataset.selected, "false");
+    await until(() => headset.slots[0].active.bands[0].gainDb === 5);
     await openMenu(presetRow());
     assert.equal(items()[0].textContent, "Aplicar ao slot 01");
     await click(items()[0]);
-    assert.equal(cards()[0].dataset.selected, "true", "abre o slot");
+    await until(() => cards()[0].dataset.selected === "true", "abre o slot");
     await until(() => /Não gravado/.test(cards()[0].textContent));
     assert.equal(headset.slots[0].active.bands[0].gainDb, 5);
     assert.equal(save().disabled, false);
@@ -460,6 +500,202 @@ test("sem a troca, o editor volta ao slot em uso e um aviso explica", async () =
     await until(() => /Em uso/.test(cards()[1].textContent));
     assert.equal(memory.querySelector(".eq-save-failure"), null);
     assert.equal(cards()[1].dataset.selected, "true");
+  } finally {
+    await unmount();
+  }
+});
+
+test("a prévia troca o rótulo e os botões, e encerrar devolve o slot", async () => {
+  const { cards, memory, container, headset, sent, unmount } = await mount();
+  try {
+    const state = () => container.querySelector(".eq-preview-state");
+    const gain = () => headset.slots[1].active.bands[0].gainDb;
+    const listen = () =>
+      click(container.querySelector(".eq-preset-row .eq-preset-name"));
+    const buttons = () =>
+      [...memory.querySelectorAll(".eq-memory-actions button")].map((item) =>
+        item.textContent.trim(),
+      );
+    const idle = ["Ler memória", "Gravar no headset"];
+    // O preset já aberto só toca depois do clique.
+    assert.equal(state().textContent, "");
+    assert.deepEqual(buttons(), idle);
+    assert.equal(sent.length, 0);
+
+    await listen();
+    await until(() => gain() === 5);
+    assert.equal(state().getAttribute("role"), "status");
+    assert.equal(state().textContent, "Em prévia");
+    assert.deepEqual(buttons(), ["Encerrar prévia", "Aplicar ao slot 02"]);
+    assert.match(cards()[1].textContent, /Em usoEm prévia/);
+    assert.doesNotMatch(cards()[1].textContent, /Não gravado/);
+    assert.ok(container.querySelector(".eq-preset-row .eq-preview-icon"));
+
+    await click(button(memory, "Encerrar prévia"));
+    await until(() => cards()[1].dataset.selected === "true");
+    assert.equal(gain(), 0);
+    assert.equal(state().textContent, "");
+    assert.deepEqual(buttons(), ["Ler memória", "Gravar slot 02"]);
+    assert.doesNotMatch(cards()[1].textContent, /prévia|Não gravado/);
+    assert.equal(container.querySelector(".eq-preview-icon"), null);
+
+    await listen();
+    await until(() => gain() === 5);
+    await click(button(memory, "Aplicar ao slot 02"));
+    await until(() => /Não gravado/.test(cards()[1].textContent));
+    assert.equal(gain(), 5, "o slot fica com o preset");
+    assert.equal(cards()[1].dataset.selected, "true");
+    assert.ok(!sent.some(({ kind }) => kind === "save"));
+  } finally {
+    await unmount();
+  }
+});
+
+test("prévia interrompida: o aviso cita o slot e Restaurar slot devolve", async () => {
+  let down = false;
+  const { cards, memory, container, headset, sent, unmount } = await mount({
+    onRead: (view) =>
+      down && view({ availability: "communication_failure", memory: null }),
+    onPreview: (_intent, view, preview) => {
+      if (!down) return null;
+      preview.live = false;
+      return view({ availability: "communication_failure", memory: null });
+    },
+  });
+  try {
+    await click(container.querySelector(".eq-preset-row .eq-preset-name"));
+    await until(() => headset.slots[1].active.bands[0].gainDb === 5);
+    down = true;
+    await click(button(memory, "Encerrar prévia"));
+    await until(() => button(memory, "Restaurar slot 02"));
+    assert.equal(button(memory, "Restaurar slot 02").disabled, true);
+    down = false;
+    await click(button(memory, "Ler memória"));
+    const notice = memory.querySelector('.eq-save-failure[role="alert"]');
+    assert.equal(
+      notice.textContent,
+      "A prévia de Rock foi interrompida. O slot 02 pode estar com as bandas dela.",
+    );
+    assert.equal(
+      container.querySelector(".eq-preview-state").textContent,
+      "Prévia indisponível",
+    );
+    const before = sent.length;
+    await click(container.querySelector(".eq-preset-row .eq-preset-name"));
+    assert.equal(sent.length, before, "nada toca antes de restaurar");
+    await click(button(memory, "Restaurar slot 02"));
+    await until(() => !button(memory, "Restaurar slot 02"));
+    assert.equal(headset.slots[1].active.bands[0].gainDb, 0);
+    assert.equal(memory.querySelector(".eq-save-failure"), null);
+    assert.doesNotMatch(cards()[1].textContent, /Não gravado/);
+  } finally {
+    await unmount();
+  }
+});
+
+test("a prévia em inglês", async () => {
+  const { memory, container, unmount } = await mount({ locale: "en" });
+  try {
+    await click(container.querySelector(".eq-preset-row .eq-preset-name"));
+    await until(() => button(memory, "End preview"));
+    assert.ok(button(memory, "Apply to slot 02"));
+    assert.equal(
+      container.querySelector(".eq-preview-state").textContent,
+      "Previewing",
+    );
+    await click(button(memory, "End preview"));
+    await until(() => button(memory, "Save slot 02"));
+  } finally {
+    await unmount();
+  }
+});
+
+const addPreset = {
+  async novo(container) {
+    await click(container.querySelector('[aria-label="Novo preset"]'));
+    const input = container.querySelector("dialog form input");
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(
+        window.HTMLInputElement.prototype,
+        "value",
+      ).set.call(input, "novo");
+      input.dispatchEvent(new window.Event("input", { bubbles: true }));
+    });
+  },
+  async copia(container) {
+    await openMenu(container.querySelector(".eq-preset-row"));
+    await click(items().find((item) => item.textContent === "Duplicar"));
+  },
+  async importado(container) {
+    await click(container.querySelector('[aria-label="Importar .astroeq"]'));
+    await click(
+      button(container.querySelector("dialog"), "Selecionar arquivo"),
+    );
+  },
+};
+const submit = (container) =>
+  click(container.querySelector('dialog form button[type="submit"]'));
+const plays = (sent) =>
+  sent.filter(({ kind }) => kind === "preview").map(({ preset }) => preset);
+
+for (const [name, fill] of Object.entries(addPreset)) {
+  test(`preset adicionado (${name}) toca uma vez, também durante uma prévia`, async () => {
+    for (const during of [false, true]) {
+      const { container, library, sent, unmount } = await mount();
+      try {
+        if (during) {
+          await click(container.querySelector(".eq-preset-name"));
+          await until(() => plays(sent).length === 1);
+        }
+        await fill(container);
+        await submit(container);
+        await until(() => plays(sent).includes(name), "o novo preset toca");
+        await act(() => new Promise((resolve) => setTimeout(resolve, 250)));
+        assert.equal(library.snapshot().selected, name);
+        assert.deepEqual(plays(sent), during ? ["Rock", name] : [name]);
+      } finally {
+        await unmount();
+      }
+    }
+  });
+}
+
+test("preset adicionado sem permissão para tocar só é selecionado", async () => {
+  const { container, library, sent, unmount } = await mount({
+    writable: false,
+  });
+  try {
+    await addPreset.copia(container);
+    await submit(container);
+    assert.equal(library.snapshot().selected, "copia");
+    assert.equal(sent.length, 0);
+  } finally {
+    await unmount();
+  }
+});
+
+test("ir a Controles durante uma prévia, voltar e ler abre o slot em uso", async () => {
+  const { container, headset, library, show, giveBack, unmount } =
+    await mount();
+  try {
+    // Como depois de abrir o Alloy: edição pendente no slot 02, preset aberto.
+    headset.slots[1].active.bands = bands(-7);
+    await click(button(container, "Ler memória"));
+    assert.equal(library.snapshot().selected, "custom");
+    await click(container.querySelector(".eq-preset-name"));
+    await until(() => headset.slots[1].active.bands[0].gainDb === 5);
+    await show(false);
+    giveBack();
+    await show(true);
+    assert.equal(library.snapshot().selected, "custom");
+    await click(button(container, "Ler memória"));
+    await until(() =>
+      container.querySelector('.eq-slot[data-selected="true"]'),
+    );
+    const card = container.querySelector('.eq-slot[data-selected="true"]');
+    assert.match(card.textContent, /02MUSICEm usoNão gravado/);
+    const { selected } = library.snapshot();
+    assert.equal(library.get(selected).draft[0].gainDb, -7);
   } finally {
     await unmount();
   }

@@ -1,4 +1,5 @@
 import {
+  AudioLines,
   Check,
   CircleAlert,
   CircleCheck,
@@ -7,6 +8,7 @@ import {
   LoaderCircle,
   Pencil,
   RefreshCw,
+  SlidersHorizontal,
   X,
 } from "lucide-react";
 import {
@@ -236,8 +238,21 @@ export function SlotMemory({
   const t = useText();
   const fieldId = useId();
   const state = useSyncExternalStore(session.subscribe, session.snapshot);
-  const { snapshot, memory, names, busy, inUse, activating, notActivated } =
-    state;
+  const {
+    snapshot,
+    memory,
+    names,
+    busy,
+    inUse,
+    activating,
+    notActivated,
+    preview,
+  } = state;
+  // REF-060: o slot pode ter ficado com as bandas de um preset.
+  const interrupted =
+    !preview && snapshot?.preview && !snapshot.preview.live
+      ? snapshot.preview
+      : null;
   // Sem saber qual slot está em uso, nenhum cartão aparece como aberto.
   const selected = notActivated && !notActivated.inUse ? null : open;
   const [renaming, setRenaming] = useState<number | null>(null);
@@ -272,32 +287,65 @@ export function SlotMemory({
         <div className="eq-memory-actions">
           <Button
             type="button"
-            disabled={!active || busy !== null || !readable}
-            onClick={() => void session.read()}
+            disabled={!active || busy !== null || (!preview && !readable)}
+            onClick={() =>
+              void (preview ? session.endPreview() : session.read())
+            }
           >
-            <RefreshCw size={16} aria-hidden />
-            {t("Ler memória")}
-          </Button>
-          <Button
-            type="button"
-            className="eq-save"
-            disabled={!canSave}
-            data-tooltip={saveBlocked}
-            aria-describedby={saveBlocked && `${fieldId}-save-blocked`}
-            onClick={() => selected && void session.save(selected)}
-          >
-            {busy === "save" ? (
-              <LoaderCircle size={20} aria-hidden className="eq-saving" />
+            {preview ? (
+              <X size={16} aria-hidden />
             ) : (
-              <HardDrive size={20} aria-hidden />
+              <RefreshCw size={16} aria-hidden />
             )}
-            {busy === "save"
-              ? t("Gravando…")
-              : selected
-                ? `${t("Gravar slot")} ${slotNumber(selected)}`
-                : t("Gravar no headset")}
+            {t(preview ? "Encerrar prévia" : "Ler memória")}
           </Button>
-          {saveBlocked && (
+          {preview ? (
+            <Button
+              type="button"
+              className="eq-save"
+              disabled={!active || busy !== null || !writable}
+              onClick={() => void session.keepPreview()}
+            >
+              <SlidersHorizontal size={16} aria-hidden />
+              {t("Aplicar ao slot")} {slotNumber(preview.slot)}
+            </Button>
+          ) : interrupted ? (
+            <Button
+              type="button"
+              className="eq-save"
+              disabled={
+                !active ||
+                busy !== null ||
+                !writable ||
+                snapshot?.recovery?.interrupted
+              }
+              onClick={() => void session.restorePreview()}
+            >
+              <RefreshCw size={16} aria-hidden />
+              {t("Restaurar slot")} {slotNumber(interrupted.slot)}
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              className="eq-save"
+              disabled={!canSave}
+              data-tooltip={saveBlocked}
+              aria-describedby={saveBlocked && `${fieldId}-save-blocked`}
+              onClick={() => selected && void session.save(selected)}
+            >
+              {busy === "save" ? (
+                <LoaderCircle size={20} aria-hidden className="eq-saving" />
+              ) : (
+                <HardDrive size={20} aria-hidden />
+              )}
+              {busy === "save"
+                ? t("Gravando…")
+                : selected
+                  ? `${t("Gravar slot")} ${slotNumber(selected)}`
+                  : t("Gravar no headset")}
+            </Button>
+          )}
+          {saveBlocked && !preview && !interrupted && (
             <span className="sr-only" id={`${fieldId}-save-blocked`}>
               {saveBlocked}
             </span>
@@ -334,13 +382,25 @@ export function SlotMemory({
           </span>
         </p>
       )}
+      {interrupted && (
+        <p role="alert" className="eq-save-failure">
+          <CircleAlert size={16} aria-hidden />
+          <span>
+            {t("A prévia de")} {interrupted.preset}{" "}
+            {t("foi interrompida. O slot")} {slotNumber(interrupted.slot)}{" "}
+            {t("pode estar com as bandas dela.")}
+          </span>
+        </p>
+      )}
       <div className="eq-slot-list">
         {[1, 2, 3].map((slot) => {
           const values = memory?.slots[slot - 1];
           const name = values ? nameOf(slot) : t("Indisponível");
           const current = inUse === slot;
           const starting = activating === slot;
-          const pending = values !== undefined && unsaved(values);
+          const previewing = preview?.slot === slot;
+          const pending =
+            !previewing && values !== undefined && unsaved(values);
           return (
             <ItemMenu
               key={slot}
@@ -380,7 +440,11 @@ export function SlotMemory({
                   <span className="eq-slot-name" data-tooltip={name}>
                     {name}
                   </span>
-                  {(current || starting || pending || state.saved === slot) && (
+                  {(current ||
+                    starting ||
+                    previewing ||
+                    pending ||
+                    state.saved === slot) && (
                     <span className="eq-slot-state">
                       {starting && (
                         <span>
@@ -396,6 +460,16 @@ export function SlotMemory({
                         <span>
                           <Headphones size={14} aria-hidden />
                           {t("Em uso")}
+                        </span>
+                      )}
+                      {previewing && (
+                        <span data-unsaved>
+                          <AudioLines
+                            size={14}
+                            aria-hidden
+                            className="eq-preview-icon"
+                          />
+                          {t("Em prévia")}
                         </span>
                       )}
                       {pending ? (

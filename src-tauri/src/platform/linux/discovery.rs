@@ -5,6 +5,7 @@ mod a50_edit;
 mod a50_hid;
 pub(crate) use a50_edit::Edit as NativeEdit;
 mod a50_memory;
+mod a50_preview;
 mod a50_read;
 pub(crate) use a50_memory::MemoryRequest;
 use a50_read::MemoryResult;
@@ -213,6 +214,9 @@ impl Worker {
 
 impl Drop for Worker {
     fn drop(&mut self) {
+        // First, while the discovery still vouches for the connection: a preview
+        // in progress gives the slot its bands back before the exit (REF-060).
+        drop(self.astro.take());
         self.signals.stop.store(true, Ordering::Release);
         self.notify();
         if let Some(thread) = self.thread.take() {

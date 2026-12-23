@@ -127,6 +127,15 @@ fn main() {
             }
             Ok(())
         })
+        .on_page_load(|webview, payload| {
+            // A reload starts without the state of the previous document: its
+            // view ends here, and with it a preview in progress (REF-060).
+            if matches!(payload.event(), tauri::webview::PageLoadEvent::Started)
+                && let Some(inventory) = webview.try_state::<inventory::Inventory>()
+            {
+                inventory.set_astro_activity(alloy_core::astro::AstroActivity::Hidden);
+            }
+        })
         .on_window_event(|window, event| {
             #[cfg(target_os = "linux")]
             if let tauri::WindowEvent::Focused(focused) = event {

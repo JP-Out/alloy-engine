@@ -71,10 +71,24 @@ export type EqResponsePoint = { frequencyHz: number, calculatedGainDb: number, }
 export type EqSlotValues = { name: string, bands: EqBands, };
 export type EqSlotBanks = { active: EqSlotValues, saved: EqSlotValues, };
 export type EqMemory = { activeSlot: number, slots: [EqSlotBanks, EqSlotBanks, EqSlotBanks], };
-export type EqMemorySnapshot = { availability: Availability, memory: EqMemory | null, revision: number | null, writable: boolean, savable: boolean, saveBlock: SaveBlock | null, savePending: SavePending | null, recovery: EqRecovery | null, recordFailure: EqRecordFailure | null, firmwareUnvalidated: boolean, physicalSafety: PhysicalSafety, };
-export type EqMemoryIntent = { "kind": "activate", slot: number, } | { "kind": "apply", slot: number, values: EqSlotValues, } | { "kind": "save", slot: number, accepted: SavePending, } | { "kind": "power_cycle" };
-export type EqPhysicalIntent = { "kind": "activate", slot: number, } | { "kind": "apply_bands", slot: number, bands: EqBands, } | { "kind": "restore" } | { "kind": "save", slot: number, accepted: SavePending, };
+export type EqMemorySnapshot = { availability: Availability, memory: EqMemory | null, revision: number | null, writable: boolean, savable: boolean, saveBlock: SaveBlock | null, savePending: SavePending | null, recovery: EqRecovery | null, preview: EqPreview | null, recordFailure: EqRecordFailure | null, firmwareUnvalidated: boolean, physicalSafety: PhysicalSafety, };
+export type EqMemoryIntent = { "kind": "activate", slot: number, } | { "kind": "apply", slot: number, values: EqSlotValues, } | { "kind": "save", slot: number, accepted: SavePending, } | { "kind": "power_cycle" } | { "kind": "preview", slot: number, bands: EqBands, preset: string, } | { "kind": "end_preview" } | { "kind": "keep_preview" };
+export type EqPhysicalIntent = { "kind": "activate", slot: number, } | { "kind": "apply_bands", slot: number, bands: EqBands, } | { "kind": "restore" } | { "kind": "save", slot: number, accepted: SavePending, } | { "kind": "preview", slot: number, bands: EqBands, preset: string, } | { "kind": "end_preview" } | { "kind": "restore_preview" } | { "kind": "keep_preview" };
 export type EqRecovery = { canRestore: boolean, interrupted: boolean, confirmedWrites: number, pendingWrite: boolean, persistent: boolean, };
+export type EqPreview = { slot: number, 
+/**
+ * Name of the preset, for the notice of an interrupted preview.
+ */
+preset: string, 
+/**
+ * The bands of the slot before the preview.
+ */
+original: EqBands, 
+/**
+ * False when the preview was interrupted: the slot may still have the bands
+ * of the preset, and only an explicit request writes to it.
+ */
+live: boolean, };
 export type EqRecordFailure = "backup" | "outcome" | "abort" | "usb_block";
 export type SaveBlock = "unstable_read" | "native_unread" | "invalid_target" | "confirmation_required" | "protected_name" | "nothing_to_save" | "pending_record" | "not_persisted";
 export type NativeSetting = "sidetone" | "alerts" | "noise_gate" | "mic_eq" | "default_balance" | "mic_level" | "chat_level" | "game_level" | "aux_level" | "mic_gain";

@@ -2,7 +2,7 @@
 
 use std::{
     collections::BTreeSet,
-    path::PathBuf,
+    path::{Path, PathBuf},
     sync::{
         Arc, Condvar, Mutex,
         mpsc::{Receiver, SyncSender, sync_channel},
@@ -42,6 +42,30 @@ use alloy_core::{
 /// Next background read after another process held the device.
 const BACKGROUND_RETRY: Duration = Duration::from_secs(30);
 
+/// How long a base is left alone after its USB enumeration. A failed exchange
+/// blocks the connection until the next one, and it left a query sent five seconds
+/// after the enumeration unanswered. Twenty were enough on the bench (REF-060).
+const SETTLE: Duration = Duration::from_secs(20);
+
+/// When a connection may be queried for the first time. Counted from the
+/// enumeration, so an application opened with the base connected does not wait.
+fn settled_at(usb: &Path, now: Instant) -> Instant {
+    let enumerated = udev::Device::from_syspath(usb).ok().and_then(|device| {
+        let micros = device.property_value("USEC_INITIALIZED")?.to_str()?;
+        micros.parse().ok().map(Duration::from_micros)
+    });
+    // The clock of the udev timestamp.
+    let clock = rustix::time::clock_gettime(rustix::time::ClockId::Monotonic);
+    let clock = Duration::new(clock.tv_sec as u64, clock.tv_nsec as u32);
+    now + settle_left(enumerated, clock)
+}
+
+/// An unknown or impossible timestamp waits the whole interval.
+fn settle_left(enumerated: Option<Duration>, clock: Duration) -> Duration {
+    let age = enumerated.and_then(|at| clock.checked_sub(at));
+    SETTLE.saturating_sub(age.unwrap_or_default())
+}
+
 #[derive(Clone, PartialEq, Eq)]
 struct Target {
     path: NodePath,
@@ -59,6 +83,20 @@ struct MemoryJob {
     response: SyncSender<MemoryResult>,
 }
 
+impl MemoryJob {
+    fn settles(&self) -> bool {
+        matches!(
+            self.request,
+            MemoryRequest::Change {
+                intent: EqPhysicalIntent::Preview { .. }
+                    | EqPhysicalIntent::EndPreview
+                    | EqPhysicalIntent::RestorePreview,
+                ..
+            }
+        )
+    }
+}
+
 struct ActiveMemory {
     context: Context,
     epoch: u64,
@@ -66,6 +104,10 @@ struct ActiveMemory {
     /// A modifying report was authorized. Its confirmation GETs no longer
     /// depend on the view: leaving the Equalizer must not strand a sent command.
     transmitted: bool,
+    /// REF-060: a preview write, or the return of the bands after it. Once taken
+    /// by the worker it completes without the view, also while the application
+    /// exits: stopping halfway would leave a mix of two equalizations.
+    settles: bool,
 }
 
 fn equalizer_visible(activity: &AstroActivity, context: &Context) -> bool {
@@ -186,7 +228,11 @@ impl ReadTargets {
     fn authorizes(&self, target: &Target, request: Option<Request>) -> bool {
         let mut input = self.0.0.lock().unwrap();
         let input = &mut *input;
-        if input.stop || !input.targets.contains(target) {
+        let settles = input
+            .active_memory
+            .as_ref()
+            .is_some_and(|memory| memory.settles && memory.context == target.context);
+        if input.stop && !settles || !input.targets.contains(target) {
             return false;
         }
         let active = input
@@ -197,8 +243,9 @@ impl ReadTargets {
             && memory.context == target.context
         {
             // Identity, generation and connection were checked above for every request.
-            let in_view = memory.epoch == input.view_epoch
-                && equalizer_visible(&input.activity, &target.context);
+            let in_view = settles
+                || memory.epoch == input.view_epoch
+                    && equalizer_visible(&input.activity, &target.context);
             return match request {
                 None => in_view || memory.transmitted,
                 // A new write always needs the original, still visible context.
@@ -289,7 +336,8 @@ impl Reader {
         self.targets.modify(move |state| {
             if state.stop
                 || state.memory_job.is_some()
-                || state.active_memory.is_some()
+                // Reopening the view right after a preview waits for the return.
+                || state.active_memory.as_ref().is_some_and(|memory| !memory.settles)
                 || !equalizer_visible(&state.activity, &context)
                 || !state.targets.iter().any(|target| target.context == context)
             {
@@ -374,6 +422,80 @@ struct ReadSession {
     guard: Option<DeviceGuard>,
     /// The last retry epoch seen: an explicit retry also ends the backoff.
     seen_epoch: u64,
+    /// The view that started the preview. Leaving it gives the slot back.
+    preview_epoch: u64,
+    /// Nothing is sent to a base that was just connected before this instant.
+    settled_at: Option<Instant>,
+}
+
+impl ReadSession {
+    /// The instant to wait for, while the base is still starting.
+    fn settling(&self, now: Instant) -> Option<Instant> {
+        self.settled_at.filter(|at| now < *at)
+    }
+
+    fn preview_ended(&self, view_epoch: u64, stop: bool) -> bool {
+        self.memory.preview_live() && (stop || self.preview_epoch != view_epoch)
+    }
+}
+
+/// The next operation of the worker, or `None` to stop. Leaving the Equalizer,
+/// hiding the window or exiting ends a preview before anything else, including
+/// the next operation and the exit itself.
+fn take_work(
+    input: &mut Input,
+    sessions: &[(Target, ReadSession)],
+) -> Option<(Option<Job>, Option<MemoryJob>)> {
+    if let Some((target, _)) = sessions.iter().find(|(target, session)| {
+        input.targets.contains(target) && session.preview_ended(input.view_epoch, input.stop)
+    }) {
+        let job = MemoryJob {
+            context: target.context.clone(),
+            epoch: input.view_epoch,
+            request: MemoryRequest::Change {
+                revision: 0,
+                intent: EqPhysicalIntent::EndPreview,
+            },
+            response: sync_channel(1).0,
+        };
+        return Some((None, Some(job)));
+    }
+    if input.stop {
+        return None;
+    }
+    if input.jobs.is_empty() {
+        Some((None, input.memory_job.take()))
+    } else {
+        Some((Some(input.jobs.remove(0)), None))
+    }
+}
+
+/// Returns the job to the queue while its base is starting: the reading waits for
+/// the base instead of failing. The next poll wakes the worker to take it again.
+fn hold_while_settling(
+    input: &mut Input,
+    sessions: &[(Target, ReadSession)],
+    retired_usb: &BTreeSet<String>,
+    job: MemoryJob,
+) -> Option<MemoryJob> {
+    let settling = sessions.iter().any(|(target, session)| {
+        // A blocked connection is not polled: its refusal is answered at once.
+        target.context == job.context
+            && !usb_quarantined(retired_usb, &target.usb_token)
+            && session.settling(Instant::now()).is_some()
+    });
+    if !settling {
+        return Some(job);
+    }
+    input.active_memory = None;
+    if input.stop || input.view_epoch != job.epoch {
+        let _ = job.response.send(EqMemorySnapshot::unavailable(
+            Availability::TemporarilyUnavailable,
+        ));
+    } else {
+        input.memory_job = Some(job);
+    }
+    None
 }
 
 fn run(
@@ -399,18 +521,8 @@ fn run(
         release_idle(&mut sessions, &blocks, &retired_usb);
         let (activity, monitoring, targets, version, edit, memory) = {
             let mut input = state.lock().unwrap();
-            if input.stop {
+            let Some((edit, memory)) = take_work(&mut input, &sessions) else {
                 break;
-            }
-            let edit = if input.jobs.is_empty() {
-                None
-            } else {
-                Some(input.jobs.remove(0))
-            };
-            let memory = if edit.is_none() {
-                input.memory_job.take()
-            } else {
-                None
             };
             if let Some(job) = &memory {
                 input.active_memory = Some(ActiveMemory {
@@ -418,6 +530,7 @@ fn run(
                     epoch: job.epoch,
                     report: None,
                     transmitted: false,
+                    settles: job.settles(),
                 });
             }
             (
@@ -432,9 +545,16 @@ fn run(
         sessions.retain(|(target, _)| targets.contains(target));
         for target in targets {
             if !sessions.iter().any(|(known, _)| *known == target) {
-                sessions.push((target, ReadSession::default()));
+                let session = ReadSession {
+                    settled_at: Some(settled_at(&target.path.usb, Instant::now())),
+                    ..ReadSession::default()
+                };
+                sessions.push((target, session));
             }
         }
+        let memory = memory.and_then(|job| {
+            hold_while_settling(&mut state.lock().unwrap(), &sessions, &retired_usb, job)
+        });
         if let Some(job) = edit {
             // A block that cannot be stored or read keeps physical writes closed.
             let outcome = if blocks.failure(&retired_usb) {
@@ -481,6 +601,21 @@ fn run(
             continue;
         }
         if let Some(job) = memory {
+            let ending = matches!(
+                job.request,
+                MemoryRequest::Change {
+                    intent: EqPhysicalIntent::EndPreview | EqPhysicalIntent::RestorePreview,
+                    ..
+                }
+            );
+            if job.settles()
+                && !ending
+                && let Some((_, session)) = sessions
+                    .iter_mut()
+                    .find(|(target, _)| target.context == job.context)
+            {
+                session.preview_epoch = job.epoch;
+            }
             let result = sessions
                 .iter_mut()
                 .find(|(target, _)| target.context == job.context)
@@ -598,6 +733,14 @@ fn run(
                         snapshot
                     },
                 );
+            // One attempt: a return that failed waits for the user.
+            if ending
+                && let Some((_, session)) = sessions
+                    .iter_mut()
+                    .find(|(target, _)| target.context == job.context)
+            {
+                session.memory.interrupt_preview();
+            }
             blocks.sync(&mut retired_usb, &interrupted_usb);
             release_idle(&mut sessions, &blocks, &retired_usb);
             let physical = sessions
@@ -733,6 +876,9 @@ impl ReadSession {
             self.handle = None;
             return expiry(self);
         }
+        if let Some(at) = self.settling(now) {
+            return expiry(self).into_iter().chain([at]).min();
+        }
         // Between background reads the node and the device lock are released, as
         // in a hidden window, so another channel can still use the headset.
         let background = scope == ReadScope::Background;
@@ -860,6 +1006,9 @@ impl ReadSession {
         link: Link<'_>,
         gates: Gates,
     ) -> Result<(), OperationError> {
+        if self.settling(Instant::now()).is_some() {
+            return Err(OperationError::NotAuthorized);
+        }
         if self.handle.is_none() {
             let Link {
                 control,
@@ -1390,8 +1539,9 @@ fn quarantine_after_exchange(
     if !matches!(
         error,
         OperationError::NotAuthorized | OperationError::PermissionDenied | OperationError::Stale
-    ) {
-        retired.insert(usb_token.to_owned());
+    ) && retired.insert(usb_token.to_owned())
+    {
+        eprintln!("Conexão USB do ASTRO bloqueada após falha de comunicação: {error:?}");
     }
 }
 
@@ -1841,6 +1991,57 @@ mod shared_block_tests {
         assert!(session.retry.unwrap() < Instant::now() + Duration::from_secs(3));
     }
 
+    #[test]
+    fn the_wait_counts_from_the_usb_enumeration() {
+        let at = Duration::from_secs;
+        assert_eq!(settle_left(Some(at(100)), at(101)), SETTLE - at(1));
+        // Connected long before the application opened: no wait.
+        assert_eq!(settle_left(Some(at(100)), at(100) + SETTLE), Duration::ZERO);
+        assert_eq!(settle_left(Some(at(100)), at(900)), Duration::ZERO);
+        // Unknown, or ahead of the clock.
+        assert_eq!(settle_left(None, at(900)), SETTLE);
+        assert_eq!(settle_left(Some(at(901)), at(900)), SETTLE);
+    }
+
+    #[test]
+    fn a_base_just_connected_is_neither_opened_nor_blocked() {
+        let control = ReadTargets::default();
+        control.modify(|state| {
+            state.targets = vec![target()];
+            state.activity = AstroActivity::Home;
+            true
+        });
+        let shared = Mutex::new(Published::for_tests());
+        let link = Link {
+            control: &control,
+            shared: &shared,
+            safety: None,
+        };
+        let mut retired = BTreeSet::new();
+        let ready = Instant::now() + Duration::from_secs(60);
+        let mut session = ReadSession {
+            settled_at: Some(ready),
+            ..ReadSession::default()
+        };
+        let gates = Gates::READ_ONLY;
+        let next = session.poll(&target(), ReadScope::Home, link, gates, &mut retired);
+        assert_eq!(next, Some(ready));
+        assert!(session.backoff.is_none(), "nenhuma tentativa");
+        assert_eq!(
+            session.connect(&target(), link, gates),
+            Err(OperationError::NotAuthorized)
+        );
+        // An explicit retry does not skip the wait.
+        control.retry();
+        let next = session.poll(&target(), ReadScope::Home, link, gates, &mut retired);
+        assert_eq!(next, Some(ready));
+        assert!(session.backoff.is_none() && retired.is_empty());
+        // Then the first attempt happens.
+        session.settled_at = Some(Instant::now());
+        session.poll(&target(), ReadScope::Home, link, gates, &mut retired);
+        assert!(session.backoff.is_some());
+    }
+
     /// Dev in use must not leave Stable "in use" when its window comes back,
     /// and the headset returns to the background reads without a user action.
     #[test]
@@ -1932,6 +2133,7 @@ mod view_tests {
                 epoch: state.view_epoch,
                 report: Some(report),
                 transmitted: false,
+                settles: false,
             });
             true
         });
@@ -2040,6 +2242,129 @@ mod view_tests {
         assert!(!control.authorizes(&target, Some(Request::Equalizer(EqReport::Activate(2)))));
         assert!(!control.authorizes(&target, Some(READ)));
         assert!(!control.authorizes(&target, None));
+    }
+
+    #[test]
+    fn a_preview_write_completes_after_leaving_the_view_or_stopping() {
+        let report = EqReport::SetGains(2, [1; 5]);
+        let (control, target) = running(report);
+        control.modify(|state| {
+            state.active_memory.as_mut().unwrap().settles = true;
+            false
+        });
+        control.set_activity(AstroActivity::Home);
+        control.modify(|state| {
+            state.stop = true;
+            false
+        });
+        assert!(control.authorizes(&target, Some(Request::Equalizer(report))));
+        assert!(control.authorizes(&target, Some(READ)));
+        // Only the report of the operation, never a save, and only on this connection.
+        for other in [EqReport::SetGains(1, [1; 5]), EqReport::Save] {
+            assert!(!control.authorizes(&target, Some(Request::Equalizer(other))));
+        }
+        control.clear();
+        assert!(!control.authorizes(&target, Some(Request::Equalizer(report))));
+        assert!(!control.authorizes(&target, Some(READ)));
+    }
+
+    #[test]
+    fn a_memory_reading_waits_for_the_base_to_start() {
+        let target = target();
+        let (response, answer) = sync_channel(1);
+        let job = MemoryJob {
+            context: target.context.clone(),
+            epoch: 4,
+            request: MemoryRequest::Read,
+            response,
+        };
+        let mut input = Input {
+            view_epoch: 4,
+            ..Input::default()
+        };
+        let session = ReadSession {
+            settled_at: Some(Instant::now() + Duration::from_secs(60)),
+            ..ReadSession::default()
+        };
+        let mut sessions = vec![(target, session)];
+        let blocked = BTreeSet::from([ALL_USB.to_owned()]);
+        let job = hold_while_settling(&mut input, &sessions, &blocked, job).unwrap();
+        let retired = BTreeSet::new();
+        assert!(hold_while_settling(&mut input, &sessions, &retired, job).is_none());
+        assert!(answer.try_recv().is_err(), "a leitura continua na fila");
+        // Settled: the same job runs.
+        sessions[0].1.settled_at = Some(Instant::now());
+        let job = input.memory_job.take().unwrap();
+        let job = hold_while_settling(&mut input, &sessions, &retired, job).unwrap();
+        // The view closed meanwhile: answered, not queued again.
+        sessions[0].1.settled_at = Some(Instant::now() + Duration::from_secs(60));
+        input.view_epoch = 5;
+        assert!(hold_while_settling(&mut input, &sessions, &retired, job).is_none());
+        assert!(input.memory_job.is_none());
+        assert_eq!(
+            answer.try_recv().unwrap().availability,
+            Availability::TemporarilyUnavailable
+        );
+    }
+
+    #[test]
+    fn leaving_the_view_or_exiting_ends_the_preview_before_any_other_work() {
+        let target = target();
+        let view = AstroActivity::Equalizer {
+            id: target.context.device.clone(),
+            generation: 1,
+        };
+        let ends = |work: Option<(Option<Job>, Option<MemoryJob>)>| {
+            let (edit, memory) = work.expect("o worker continua");
+            assert!(edit.is_none());
+            memory.is_some_and(|job| {
+                job.settles()
+                    && matches!(
+                        job.request,
+                        MemoryRequest::Change {
+                            intent: EqPhysicalIntent::EndPreview,
+                            ..
+                        }
+                    )
+            })
+        };
+        let mut input = Input {
+            targets: vec![target.clone()],
+            activity: view,
+            view_epoch: 4,
+            ..Input::default()
+        };
+        let mut session = ReadSession {
+            preview_epoch: 4,
+            ..ReadSession::default()
+        };
+        session.memory.assume_preview();
+        let mut sessions = vec![(target.clone(), session)];
+        assert!(
+            !ends(take_work(&mut input, &sessions)),
+            "a tela continua aberta"
+        );
+        // Another view, even if the Equalizer is already open again, with a
+        // reading queued: the slot is returned first and the reading waits.
+        input.cancel_edits();
+        input.memory_job = Some(MemoryJob {
+            context: target.context.clone(),
+            epoch: input.view_epoch,
+            request: MemoryRequest::Read,
+            response: sync_channel(1).0,
+        });
+        assert!(ends(take_work(&mut input, &sessions)));
+        assert!(input.memory_job.is_some());
+        // The exit waits for the return, then stops.
+        sessions[0].1.preview_epoch = input.view_epoch;
+        input.stop = true;
+        assert!(ends(take_work(&mut input, &sessions)));
+        sessions[0].1.memory.interrupt_preview();
+        assert!(take_work(&mut input, &sessions).is_none(), "uma tentativa");
+        // A lost connection has nothing to write to.
+        sessions[0].1.memory.assume_preview();
+        input.targets.clear();
+        assert!(take_work(&mut input, &sessions).is_none());
     }
 
     #[test]

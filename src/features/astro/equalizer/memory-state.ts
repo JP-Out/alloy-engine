@@ -1,5 +1,6 @@
 import type {
   DeviceSnapshot,
+  EqMemory,
   EqMemorySnapshot,
   EqRecordFailure,
   EqSlotBanks,
@@ -111,6 +112,36 @@ export const memoryReadable = (
 
 export const firmwareText: Text =
   "Firmware não validado para alterar a memória do headset.";
+
+/** Se o preset aberto pode ser ouvido (REF-060). `unread`: falta ler a memória,
+ * sem a qual não há o que devolver ao slot depois. */
+export function previewAccess(
+  device: Pick<DeviceSnapshot, "connection" | "access" | "headset"> | undefined,
+  demo: boolean,
+  {
+    snapshot,
+    memory,
+    inUse,
+    error,
+  }: {
+    snapshot: EqMemorySnapshot | null;
+    memory: EqMemory | null;
+    inUse: number | null;
+    error: Text | null;
+  },
+): "ready" | "unread" | "unavailable" {
+  if (!memoryReadable(device, demo) || device?.headset === "disconnected")
+    return "unavailable";
+  if (snapshot?.availability === "stale" || (!snapshot && !error))
+    return "unread";
+  return snapshot?.availability === "available" &&
+    memory &&
+    inUse &&
+    !snapshot.preview &&
+    (demo || canChangeMemory(snapshot))
+    ? "ready"
+    : "unavailable";
+}
 
 /** Physical changes need the gates, the shared safety, no interruption, no
  * unrecorded outcome and durable USB blocks. */

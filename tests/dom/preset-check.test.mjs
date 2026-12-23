@@ -78,6 +78,20 @@ test("a linha do preset separa o nome do botão de opções com 8 px", async () 
   assert.match(body(".eq-preset-name"), /justify-content: space-between;/);
 });
 
+test("ao sair da prévia, o foco do clique não mantém as opções visíveis", async () => {
+  const body = await styles();
+  assert.doesNotMatch(
+    body(".eq-preset-row:focus-within .eq-menu-trigger"),
+    /opacity: 1;/,
+  );
+  for (const selector of [
+    ".eq-preset-row:has(:focus-visible) .eq-menu-trigger",
+    '.eq-preset-row .eq-menu-trigger[data-state="open"]',
+  ]) {
+    assert.match(body(selector), /opacity: 1;/);
+  }
+});
+
 test("a marca de aplicado e o botão de opções são vizinhos separados pelo afastamento", async () => {
   const { PresetMenu } = await server.ssrLoadModule(
     "/src/features/astro/equalizer/preset-menu.tsx",

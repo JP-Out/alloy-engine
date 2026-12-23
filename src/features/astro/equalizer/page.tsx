@@ -1,4 +1,12 @@
-import { FileInput, Info, Plus, RotateCcw, Undo2, X } from "lucide-react";
+import {
+  AudioLines,
+  FileInput,
+  Info,
+  Plus,
+  RotateCcw,
+  Undo2,
+  X,
+} from "lucide-react";
 import {
   useEffect,
   useEffectEvent,
@@ -45,6 +53,7 @@ import {
   staleEq,
   type EqualizerLibrary,
 } from "./model";
+import { previewAccess } from "./memory-state";
 import { PresetMenu, type PresetAction } from "./preset-menu";
 import { DeviceHeader } from "../../navigation/device-header";
 import { AstroHeaderStatus, AstroWatched } from "../header-status";
@@ -134,6 +143,9 @@ export function EqualizerPage({
   // "Aplicar ao slot" vale para o slot em uso, mesmo com um preset aberto.
   const targetSlot =
     session.writable && slots.busy === null ? slots.inUse : null;
+  // REF-060: o rótulo ao lado do nome diz se o preset aberto está tocando.
+  const listening = !slotOpen && slots.preview !== null;
+  const access = previewAccess(device, demo, slots);
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
@@ -214,11 +226,12 @@ export function EqualizerPage({
     setDialog(next);
   }
 
-  /** Abre um preset, ou um slot, que também passa a ser usado no headset. */
+  /** Abre um preset, que começa a tocar em prévia, ou um slot, que passa a ser
+   * usado no headset. */
   function show(next: string) {
     const slot = session.slotOf(next);
     if (slot) void session.open(slot);
-    else library.select(next);
+    else session.listen(next);
   }
 
   function choose(next: string) {
@@ -285,6 +298,12 @@ export function EqualizerPage({
     }
   }
 
+  /** Um preset novo abre como num clique: toca, se o headset permitir. */
+  function add(preset: EqPreset) {
+    library.accept(preset);
+    session.listen(preset.id);
+  }
+
   async function submit() {
     if (!dialog || busy) return;
     setBusy(true);
@@ -292,16 +311,10 @@ export function EqualizerPage({
     try {
       switch (dialog.kind) {
         case "new":
-          library.accept(
-            await createEqPreset({ name, bands: dialog.bands }),
-            true,
-          );
+          add(await createEqPreset({ name, bands: dialog.bands }));
           break;
         case "duplicate":
-          library.accept(
-            await duplicateEqPreset({ preset: eqKey(dialog.preset), name }),
-            true,
-          );
+          add(await duplicateEqPreset({ preset: eqKey(dialog.preset), name }));
           break;
         case "rename":
           library.accept(
@@ -339,7 +352,7 @@ export function EqualizerPage({
         }
         case "import":
           if (!dialog.preview) return;
-          library.accept(await importAstroeq(dialog.preview.text), true);
+          add(await importAstroeq(dialog.preview.text));
           break;
       }
       setDialog(null);
@@ -403,9 +416,13 @@ export function EqualizerPage({
             factory={origin === "factory"}
             disabled={busy || saving}
             selected={id === preset.id}
+            previewing={listening && id === preset.id}
             slot={targetSlot}
             onSelect={() => choose(preset.id)}
-            onApply={(slot) => session.applyPreset(slot, completed)}
+            onApply={(slot) => {
+              if (slots.preview) void session.keepPreview(preset.id);
+              else session.applyPreset(slot, completed);
+            }}
             onAction={(kind) => void action(kind, preset)}
           />
           {error && (
@@ -470,14 +487,38 @@ export function EqualizerPage({
           onBlurCapture={() => adjusting.current.keys.clear()}
         >
           <div className="eq-toolbar">
-            <h2
-              className="text-section font-semibold"
-              data-tooltip={current?.preset.name}
-            >
-              {current
-                ? current.preset.name.trim() || t("Sem nome")
-                : t("Equalizador")}
-            </h2>
+            <div className="eq-title">
+              <h2
+                className="text-section font-semibold"
+                data-tooltip={current?.preset.name}
+              >
+                {current
+                  ? current.preset.name.trim() || t("Sem nome")
+                  : t("Equalizador")}
+              </h2>
+              <span className="eq-preview-state" role="status">
+                {current && !slotOpen && (listening || access !== "ready") && (
+                  <>
+                    {listening ? (
+                      <AudioLines
+                        size={16}
+                        aria-hidden
+                        className="eq-preview-icon"
+                      />
+                    ) : (
+                      <Info size={16} aria-hidden />
+                    )}
+                    {t(
+                      listening
+                        ? "Em prévia"
+                        : access === "unread"
+                          ? "Leia a memória para ouvir"
+                          : "Prévia indisponível",
+                    )}
+                  </>
+                )}
+              </span>
+            </div>
             <div className="eq-toolbar-actions">
               {/* REF-028: o espaço do Desfazer fica reservado à esquerda do
                   Restaurar, para a barra não se mover quando ele aparece. */}

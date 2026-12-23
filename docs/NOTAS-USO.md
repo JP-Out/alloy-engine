@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Evitar textos explicativos sobre o funcionamento interno da interface (tooltips e notas do tipo "como isso funciona"): manter apenas mensagens curtas que informem um fato ou um estado úteis ao usuário. Manter tudo padronizado: usar somente as cores, os tamanhos e os espaçamentos já definidos no Design System (quadro Foundations do Figma: https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65), sem inventar valores novos; se faltar um valor, defini-lo primeiro no Figma a partir dos tokens existentes. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 13 referências pendentes — nenhuma de interface, 6 de lógica e 7 de prototipação.
+**Resumo:** 12 referências pendentes — nenhuma de interface, 6 de lógica e 6 de prototipação.
 
 ## Ordem de execução
 
@@ -1475,6 +1475,14 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
 
 ### REF-060 — Ouvir o preset ao selecioná-lo na biblioteca do A50
 
+- **Bancada de 22/12/2026, passo 7:** Após trocar de slot pelo botão do A50 durante a prévia, o preset anterior mantinha os três pontos até um clique fora da linha. Corrigido o foco residual do clique. A opção permanece visível por seleção, ponteiro sobre o item, navegação por teclado, menu aberto e em telas sem hover. [Reprodução e validação](../TESTING.md#ref-060--troca-pelo-botão-do-headset).
+- **Achados da [bancada física](../TESTING.md#ref-060--bancada-física-da-prévia) em 22/12/2026:**
+  - Criar ou duplicar selecionava a nova entrada, mas exigia outro clique para ouvir. Corrigido, também em **Importar**: o novo preset toca como num clique.
+  - Após “Restaurar slot 02”, e ao voltar de Controles, PRO continuava selecionado apesar do fim da prévia. Corrigido: o editor abre o slot em uso, com o ganho pendente. Vale também quando a janela oculta encerra a prévia. Um preset que não tocava continua aberto.
+  - Reconectar a base com o Alloy aberto bloqueava a conexão 1 a 2 segundos após a enumeração e impedia a recuperação da prévia. Corrigido com uma espera de 20 segundos após a enumeração antes da primeira consulta, sem mudar o bloqueio. Confirmado no A50 em 22/12/2026; 5 segundos não bastaram.
+  - **Melhoria proposta, a decidir pelo usuário:** indicar na tela a espera de 20 segundos após reconectar a base. É uma mudança visual.
+  - Estalos nas trocas, em deslocamentos grandes no Avançado e ao encerrar: não são causados só pela prévia. Em 23/12/2026, ocorreram também na main `27ed460`, sem ela, em trocas de slot e numa edição ao vivo. O usuário acha que vêm do próprio fone, o que não está comprovado; falta apertar o botão do headset com o Alloy fechado. Não seguram o PR #87.
+  - Leve atraso nas trocas: não medido.
 - **Área:** A50 → Equalizador → Presets.
 - **Observação:** No PR #77, selecionar um preset atualiza o editor. Para ouvir a diferença, o usuário precisa aplicar as bandas ao slot em uso. Em 22/12/2026, pediu para comparar os presets pelo som com um clique.
 - **Proposta:** Selecionar um preset inicia a pré-escuta. Manter “Aplicar ao slot” como ação explícita para ficar com a edição. A gravação permanente continua separada.
@@ -1485,4 +1493,6 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
   - Identificar qual preset está sendo ouvido e distinguir a pré-escuta da aplicação ao slot e da gravação permanente. Avaliar o rótulo “Em prévia” no protótipo.
   - Encerrar a pré-escuta sem aplicar preserva a equalização anterior, inclusive edições ainda não gravadas. A comparação não dispara gravação permanente.
   - Se a pré-escuta estiver indisponível, o editor deixa isso claro. Validar também troca pelo botão do headset, suspensão e interrupção da comunicação.
-- **Status:** Pendente de investigação, prototipação e aprovação, sem onda definida.
+- **Decisão (22/12/2026):** O usuário aprovou o [protótipo](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/?node-id=867-54523). O headset só toca o que está em um slot, então a prévia ocupa o slot em uso, sem gravar, e devolve as bandas ao terminar, inclusive ao sair da tela e ao fechar o Alloy. Essa escrita ao fechar é uma exceção registrada no [ASTRO_A50.md](../ASTRO_A50.md#prévia-do-preset). Em 22/12/2026, depois da bancada, o usuário decidiu manter a devolução ao fechar ou sair do Equalizador e registrar a exceção no [AGENTS.md](../AGENTS.md).
+- **Escolhas da implementação, para o usuário avaliar:** Minimizar a janela ou abrir as Configurações também encerra a prévia. Abrir a tela ou editar um preset sem clicar nele não inicia a prévia. Depois de uma queda, a gravação e uma nova prévia esperam **Restaurar slot** ou uma edição naquele slot.
+- **Status:** Concluída (23/12/2026, PR #87). Merge aprovado pelo usuário depois da [bancada](../TESTING.md#ref-060--bancada-física-da-prévia) e da [repetição no A50](../TESTING.md#ref-060--repetição-no-a50), que passou nos seis passos sem gravação permanente. À parte: os estalos, também presentes sem a prévia, e a melhoria proposta para a espera de 20 segundos. [Validação](../TESTING.md#ref-060--ouvir-o-preset-com-um-clique).
