@@ -1594,6 +1594,22 @@ No Alloy Dev do PR #75 (`4136f6a`), o usuário confirmou no teclado, perfil 1, q
 
 A leitura final pelo auxiliar confirmou o perfil, o efeito Sólido, o brilho e a cor originais. O comportamento no mínimo foi observado visualmente. Esta rodada não aferiu cada degrau de brilho, atalhos físicos, foco das setas ou Corrida das Sombras.
 
+## REF-042 · Transições da prévia
+
+Primeira parte: ligar, apagar, cor e brilho no Spectrum e no Sólido. O movimento do Spectrum espera a medição da ordem das cores, da distribuição e do período.
+
+| Situação | Resultado esperado |
+| --- | --- |
+| Apagar e ligar | A luz esmaece e volta em 300 ms |
+| Trocar a cor do Sólido ou o brilho | Transição de 200 ms |
+| Brilho de 0% a 100% | Cinco intensidades crescentes; a de 0% continua visível |
+| Voltar o foco à janela | A prévia não pisca durante a releitura |
+| **Animações da prévia RGB** desligada ou movimento reduzido | As mudanças são imediatas |
+
+A intensidade usa a tabela de brilho do firmware 0105 com uma raiz de 2,2, que é escolha visual e não medição do teclado.
+
+Conferido em 23/12/2026 no WebKitGTK 2.52.6, com IPC simulado, nos temas escuro e claro: quadros parados no meio de cada transição, os cinco níveis de brilho e a releitura. Não conferido no computador do usuário nem medido o custo de CPU.
+
 ## REF-055
 
 ### Conferência da build
