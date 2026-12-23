@@ -1,5 +1,6 @@
 use alloy_core::{
     DeviceModel, Recognition,
+    dex::{self, DexLink},
     vata::identity::{self, IdentityVerdict},
 };
 
@@ -7,6 +8,8 @@ use alloy_core::{
 pub enum Candidate {
     Astro,
     Vata,
+    /// The mouse on the cable, or the receiver it is paired with.
+    Dex(DexLink),
 }
 
 /// ID USB (fabricante, produto) que identifica cada candidato.
@@ -18,7 +21,10 @@ impl Candidate {
         match (vendor, product) {
             ASTRO_USB => Some(Self::Astro),
             VATA_USB => Some(Self::Vata),
-            _ => None,
+            _ => [DexLink::Cable, DexLink::Receiver]
+                .into_iter()
+                .find(|link| (link.usb().vendor, link.usb().product) == (vendor, product))
+                .map(Self::Dex),
         }
     }
 
@@ -27,6 +33,7 @@ impl Candidate {
         let (vendor, product) = match self {
             Self::Astro => ASTRO_USB,
             Self::Vata => VATA_USB,
+            Self::Dex(link) => (link.usb().vendor, link.usb().product),
         };
         format!("{vendor:04x}:{product:04x}")
     }
@@ -35,6 +42,7 @@ impl Candidate {
         match self {
             Self::Astro => 6,
             Self::Vata => 1,
+            Self::Dex(_) => dex::CONTROL_INTERFACE,
         }
     }
 }
@@ -91,6 +99,33 @@ pub fn classify_vata(evidence: &identity::Evidence) -> (DeviceModel, Recognition
     (model, recognition, verdict)
 }
 
+/// The two ends share the descriptor, and the receiver is sold with other mice:
+/// it is recognized only after it says that it is paired with a DEX.
+pub fn classify_dex(
+    link: DexLink,
+    revision: Option<u16>,
+    interfaces: &[Interface],
+    descriptor: Option<&[u8; 32]>,
+    paired: Option<bool>,
+) -> (DeviceModel, Recognition) {
+    if revision.is_some_and(|revision| revision != link.usb().revision)
+        || descriptor.is_some_and(|descriptor| *descriptor != dex::DESCRIPTOR_SHA256)
+        || paired == Some(false)
+    {
+        return (DeviceModel::Unknown, Recognition::Unsupported);
+    }
+    let complete = revision.is_some()
+        && descriptor.is_some()
+        && interfaces
+            .iter()
+            .any(|i| i.number == dex::CONTROL_INTERFACE && i.class == 3);
+    if complete && (link == DexLink::Cable || paired == Some(true)) {
+        (DeviceModel::LogitechSuperlight2Dex, Recognition::Recognized)
+    } else {
+        (DeviceModel::Unknown, Recognition::Inconclusive)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -126,7 +161,12 @@ mod tests {
     #[test]
     fn the_displayed_usb_id_is_the_one_that_recognized_the_candidate() {
         // REF-044: a Identificação mostra o ID da detecção, não um texto da tela.
-        for candidate in [Candidate::Astro, Candidate::Vata] {
+        for candidate in [
+            Candidate::Astro,
+            Candidate::Vata,
+            Candidate::Dex(DexLink::Cable),
+            Candidate::Dex(DexLink::Receiver),
+        ] {
             let id = candidate.usb_id();
             let (vendor, product) = id.split_once(':').unwrap();
             let vendor = u16::from_str_radix(vendor, 16).unwrap();
@@ -135,6 +175,44 @@ mod tests {
         }
         assert_eq!(Candidate::Astro.usb_id(), "9886:002c");
         assert_eq!(Candidate::Vata.usb_id(), "0c45:5004");
+    }
+
+    #[test]
+    fn a_receiver_is_the_mouse_only_after_it_names_the_dex() {
+        use DexLink::{Cable, Receiver};
+        use Recognition::{Inconclusive, Recognized, Unsupported};
+        let control = [Interface {
+            number: 2,
+            class: 3,
+            subclass: 0,
+            protocol: 0,
+        }];
+        let known = Some(&dex::DESCRIPTOR_SHA256);
+        for (link, revision, descriptor, paired, expected) in [
+            (Cable, Some(0x3703), known, None, Recognized),
+            (Cable, Some(0x3704), known, None, Unsupported),
+            (Cable, Some(0x3703), None, None, Inconclusive),
+            (
+                Cable,
+                Some(0x3703),
+                Some(&ASTRO_DESCRIPTOR),
+                None,
+                Unsupported,
+            ),
+            (Receiver, Some(0x1404), known, None, Inconclusive),
+            (Receiver, Some(0x1404), known, Some(false), Unsupported),
+            (Receiver, Some(0x1404), known, Some(true), Recognized),
+            (Receiver, Some(0x3703), known, Some(true), Unsupported),
+        ] {
+            let (model, recognition) = classify_dex(link, revision, &control, descriptor, paired);
+            assert_eq!(recognition, expected);
+            assert_eq!(
+                model == DeviceModel::LogitechSuperlight2Dex,
+                expected == Recognized
+            );
+        }
+        let (_, partial) = classify_dex(Cable, Some(0x3703), &[], known, None);
+        assert_eq!(partial, Inconclusive);
     }
 
     #[test]

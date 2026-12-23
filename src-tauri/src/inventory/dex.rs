@@ -1,10 +1,14 @@
-//! The simulated Logitech DEX of the demonstration (REF-050). The real mouse
-//! is not opened: its transport waits for the rehearsal of the levels.
+//! The simulated Logitech DEX of the demonstration (REF-050). Adjusting and
+//! saving exist only here until the rehearsal of the levels passes on the real
+//! mouse, which `board` only reads.
+
+pub mod board;
 
 use alloy_core::astro::{AstroBattery, BatteryPower};
 use alloy_core::dex::{
     DPI, DexIdentity, DexIntent, DexLink, DexSave, DexSnapshot, LODS,
     fixture::{SimulatedMouse, WriteFault},
+    hidpp,
     session::{ChangeError, SaveGate, Session},
 };
 use alloy_core::{
@@ -31,6 +35,8 @@ pub enum DexScenario {
     Idle,
     /// Every level can be saved, as after the rehearsal on the real mouse.
     Released,
+    /// The real mouse for now: values at sight, no adjustment.
+    ReadOnly,
 }
 
 impl DexScenario {
@@ -45,6 +51,7 @@ impl DexScenario {
             "save_unconfirmed" => Self::SaveUnconfirmed,
             "idle" => Self::Idle,
             "released" => Self::Released,
+            "read_only" => Self::ReadOnly,
             _ => return None,
         })
     }
@@ -52,17 +59,14 @@ impl DexScenario {
 
 /// The versions read from the mouse on the bench (LOGITECH_DEX.md).
 fn identity(link: DexLink, answers: bool) -> DexIdentity {
-    let (usb_id, usb_revision) = match link {
-        DexLink::Cable => ("046d:c0a0", "37.03"),
-        DexLink::Receiver => ("046d:c54d", "14.04"),
-    };
     DexIdentity {
-        link,
-        usb_id: usb_id.into(),
-        usb_revision: usb_revision.into(),
         application: answers.then(|| "MPM 37.03.0007".into()),
         bootloader: answers.then(|| "BL2 38.03.0007".into()),
-        receiver: (link == DexLink::Receiver).then(|| "07.02.B0011".into()),
+        ..hidpp::identity(
+            link,
+            (link == DexLink::Receiver).then(|| "07.02.B0011".into()),
+            None,
+        )
     }
 }
 
@@ -137,6 +141,7 @@ impl DemoDex {
             lods: LODS.to_vec(),
             settings: None,
             save: DexSave::Idle,
+            adjustable: scenario != DexScenario::ReadOnly,
             change_failed: false,
         };
         let mut demo = Self {
@@ -187,7 +192,8 @@ impl DemoDex {
 
     /// One finished gesture, made on this revision.
     pub fn apply(&mut self, revision: u32, intent: DexIntent, now: Instant) {
-        if self.saving.is_some() || revision != self.snapshot.revision {
+        if !self.snapshot.adjustable || self.saving.is_some() || revision != self.snapshot.revision
+        {
             return;
         }
         let Some(session) = &mut self.session else {
@@ -341,6 +347,16 @@ mod tests {
         assert!(demo.tick(now + IDLE_TIME));
         assert_eq!(demo.mouse.sensor.x, 800);
         assert_eq!(first_level(&demo), (850, true));
+    }
+
+    #[test]
+    fn a_read_only_mouse_takes_no_gesture() {
+        let (_, mut demo) = demo(DexScenario::ReadOnly);
+        let revision = demo.snapshot().revision;
+        demo.apply(revision, FASTER, Instant::now());
+        demo.save(revision, Instant::now());
+        assert_eq!((first_level(&demo), demo.mouse.writes), ((800, false), 0));
+        assert_eq!(demo.snapshot().revision, revision);
     }
 
     #[test]

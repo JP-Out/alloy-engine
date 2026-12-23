@@ -9,6 +9,7 @@ mod a50_preview;
 mod a50_read;
 pub(crate) use a50_memory::MemoryRequest;
 use a50_read::MemoryResult;
+mod dex;
 mod sysfs;
 mod vata;
 mod vata_write;
@@ -62,6 +63,7 @@ pub struct Worker {
     audio: Option<audio::Observer>,
     astro: Option<Reader>,
     vata: Option<vata::Reader>,
+    dex: Option<dex::Reader>,
 }
 
 impl Worker {
@@ -78,6 +80,7 @@ impl Worker {
             ..Signal::default()
         });
         let targets = UsbTargets::default();
+        let dex_safety = safety.clone();
         let vata = cfg!(not(test))
             .then(|| {
                 vata::Reader::start(
@@ -90,15 +93,22 @@ impl Worker {
         let astro = (cfg!(not(test)) && crate::capabilities::process().hid_read)
             .then(|| Reader::start(shared.clone(), safety))
             .flatten();
+        let dex = (cfg!(not(test)) && crate::capabilities::process().dex_read)
+            .then(|| {
+                let rescan = wake.try_clone().ok()?;
+                dex::Reader::start(shared.clone(), dex_safety, rescan)
+            })
+            .flatten();
         let thread = {
             let signals = signals.clone();
             let shared = shared.clone();
             let targets = targets.clone();
             let astro = astro.as_ref().map(|reader| reader.targets.clone());
             let vata = vata.as_ref().map(|reader| reader.handle.clone());
+            let dex = dex.as_ref().map(|reader| reader.handle.clone());
             thread::Builder::new()
                 .name("alloy-udev".into())
-                .spawn(move || run(incoming, signals, shared, targets, astro, vata))
+                .spawn(move || run(incoming, signals, shared, targets, astro, vata, dex))
                 .ok()?
         };
         let audio = audio::Observer::start(shared, targets);
@@ -109,6 +119,7 @@ impl Worker {
             audio,
             astro,
             vata,
+            dex,
         })
     }
 
@@ -159,6 +170,24 @@ impl Worker {
                 crate::capabilities::process().vata_read,
                 crate::inventory::vata::ReadMode::Device | crate::inventory::vata::ReadMode::Helper
             )
+    }
+
+    /// The reader of the DEX opens the device node.
+    pub fn reads_dex(&self) -> bool {
+        self.dex.is_some()
+    }
+
+    pub fn refresh_dex(&self, id: &alloy_core::DeviceId) {
+        if let Some(reader) = &self.dex {
+            reader.handle.refresh(id);
+        }
+    }
+
+    /// The mouse on the open screen, or none.
+    pub fn watch_dex(&self, id: Option<alloy_core::DeviceId>) {
+        if let Some(reader) = &self.dex {
+            reader.handle.watch(id);
+        }
     }
 
     /// Queues one validated VATA intent. `Err` gives it back when this
@@ -300,11 +329,12 @@ fn run(
     targets: UsbTargets,
     astro: Option<ReadTargets>,
     vata: Option<vata::Handle>,
+    dex: Option<dex::Handle>,
 ) {
     let mut supervisor = Supervisor::new(uuid::Uuid::new_v4().simple().to_string());
     let mut socket = monitor().ok();
     let mut continuity_lost = false;
-    let mut scanner = sysfs::Scanner::default();
+    let mut scanner = sysfs::Scanner::new(dex.as_ref().map(|dex| dex.pairings.clone()));
     shared
         .lock()
         .unwrap()
@@ -343,12 +373,17 @@ fn run(
                 let astro_devices = astro.as_ref().map(|_| devices.clone());
                 let (observations, vata_targets) =
                     vata_view(&scanner.vata_units, &supervisor, &devices);
+                let (mice, dex_targets) = dex_view(&scanner.dex_units, &supervisor, &devices);
                 let rereads = {
                     let mut state = shared.lock().unwrap();
+                    state.dex_observe(mice);
                     state.update_astro_ports(&supervisor);
                     state.replace(status, devices);
                     state.vata_observe(observations)
                 };
+                if let Some(dex) = &dex {
+                    dex.replace(dex_targets);
+                }
                 if let Some(vata) = &vata {
                     vata.replace(vata_targets);
                     for key in rereads {
@@ -481,6 +516,46 @@ fn vata_view(
         })
         .collect();
     (observations, targets)
+}
+
+/// The recognized DEX sessions and what the reader may open now, including the
+/// receivers that have not said which mouse they have.
+fn dex_view(
+    units: &[dex::DexUnit],
+    supervisor: &Supervisor,
+    devices: &[DeviceSnapshot],
+) -> (
+    Vec<(crate::inventory::vata::ReadKey, alloy_core::dex::DexLink)>,
+    Vec<dex::Target>,
+) {
+    let sessions = supervisor.sessions_of(alloy_core::DeviceModel::LogitechSuperlight2Dex);
+    let targets: Vec<_> = units
+        .iter()
+        .map(|unit| {
+            let session = sessions
+                .get(&unit.key)
+                .filter(|session| session.incarnation == unit.usb_token);
+            let key = session.and_then(|session| {
+                let device = devices.iter().find(|device| device.id == session.id)?;
+                Some(crate::inventory::vata::ReadKey {
+                    id: device.id.clone(),
+                    generation: device.generation,
+                    hid_generation: device.hid_generation?,
+                })
+            });
+            dex::Target {
+                key,
+                link: unit.link,
+                path: unit.path.clone(),
+                usb_token: unit.usb_token.clone(),
+            }
+        })
+        .collect();
+    let mice = targets
+        .iter()
+        .filter_map(|target| Some((target.key.clone()?, target.link)))
+        .collect();
+    (mice, targets)
 }
 
 fn discovery_state(monitor_available: bool, devices: &[DeviceSnapshot]) -> DiscoveryState {

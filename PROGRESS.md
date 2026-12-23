@@ -217,8 +217,12 @@ PR #92. Menos mudanças audíveis e menos leituras por troca de preset. [Decisõ
 
 ## REF-050 · Controles do mouse DEX · 23/12/2026
 
-PR #97. Tela Controles com mouse simulado, conforme o protótipo aprovado. [Decisões](docs/NOTAS-USO.md#ref-050--tela-de-controles-do-mouse-em-dois-cards-sem-card-de-perfis). [Validação](TESTING.md#ref-050--controles-do-mouse-dex) no WebKitGTK. [Roteiro do ensaio dos níveis](diagnosticos/logitech-dex/PERFIL.md#ensaio-dos-níveis-de-dpi--ref-050) pronto e não executado. O app ainda não acessa o mouse real.
+PR #97. Tela Controles com mouse simulado, conforme o protótipo aprovado. [Decisões](docs/NOTAS-USO.md#ref-050--tela-de-controles-do-mouse-em-dois-cards-sem-card-de-perfis). [Validação](TESTING.md#ref-050--controles-do-mouse-dex) no WebKitGTK. [Roteiro do ensaio dos níveis](diagnosticos/logitech-dex/PERFIL.md#ensaio-dos-níveis-de-dpi--ref-050) pronto e não executado.
 
 ## REF-048 · Configurações do mouse DEX · 23/12/2026
 
 Identificação, bateria e notificações com mouse simulado, conforme as imagens aprovadas. [Decisões](docs/NOTAS-USO.md#ref-048--prototipar-a-tela-do-mouse-logitech-dex-com-apenas-os-controles-efetivos-sem-expor-o-modo-host). [Validação](TESTING.md#ref-048--configurações-do-mouse-dex) no WebKitGTK.
+
+## Leitura do mouse DEX pelo app · 23/12/2026
+
+O app encontra o DEX pelo cabo ou pelo receptor e lê identificação, bateria e níveis de DPI, sem ajustar nem gravar. Só no Dev, com `ALLOY_DEX_READ=read-only`. [Escopo liberado](IMPLEMENTATION_PLAN.md#mouse-dex--escopo-liberado). [Validação e roteiro](TESTING.md#leitura-do-mouse-dex-pelo-app), com o teste no aparelho pendente.

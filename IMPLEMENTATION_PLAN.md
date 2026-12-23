@@ -24,11 +24,18 @@ A etapa entrega grade, lista, inventário simulado, persistência da apresentaç
 
 ## MVP mínimo e exclusões
 
-Home e configurações aprovadas, inventário de A50/VATA, identificação e leituras seguras, biblioteca EQ local, representação RGB universal e integração de controles apenas conforme os gates. Estados pendentes de Figma não são automaticamente aceitos. Escrita nativa, animações não calibradas e persistência do hardware podem ser entregas posteriores; não simular sucesso. Fora: DEX (interface e código), firmware, macros/remapeamento, editor por tecla, perfis globais, serviços independentes e atualização automática. Recursos globais não ganham controle físico implícito.
+Home e configurações aprovadas, inventário de A50/VATA, identificação e leituras seguras, biblioteca EQ local, representação RGB universal e integração de controles apenas conforme os gates. Estados pendentes de Figma não são automaticamente aceitos. Escrita nativa, animações não calibradas e persistência do hardware podem ser entregas posteriores; não simular sucesso. Fora: ajuste e gravação no DEX real, firmware, macros/remapeamento, editor por tecla, perfis globais, serviços independentes e atualização automática. Recursos globais não ganham controle físico implícito.
 
-## Retomada do mouse — bloqueio explícito
+## Mouse DEX · escopo liberado
 
-Não criar tela, rota, adapter, schema específico, comandos ou integração física DEX agora. Preservar pesquisa e plano de bancada em DEVICE_CAPABILITIES. Quando o dispositivo chegar: confirmar SKU e firmware, transporte cabo/receptor, features, bateria, domínios e escritas reversíveis autorizadas; avaliar persistência e conflitos com ferramentas; atualizar matriz; aprovar escopo de UI; só então prototipar e implementar. O suporte futuro deve reutilizar contratos comuns, sem pressupor capacidades do DEX.
+Liberado pelo usuário, por partes:
+
+- **Telas Controles e Configurações** (REFs 050 e 048), conforme os protótipos aprovados. O ajuste e a gravação existem só com mouse simulado.
+- **Encontrar e ler o mouse real, só leitura** (23/12/2026): identificação, bateria e níveis de DPI, pelo cabo e pelo receptor. Só no canal Dev, com `ALLOY_DEX_READ=read-only`, até a leitura passar no aparelho.
+
+Continuam bloqueados, cada um com autorização própria: instalar a regra de acesso ou testar no computador do usuário, ajustar o mouse real pelo app, gravar na memória dele e ligar a leitura no Stable. A gravação dos níveis depende também do [ensaio](diagnosticos/logitech-dex/PERFIL.md#ensaio-dos-níveis-de-dpi--ref-050).
+
+O suporte futuro deve reutilizar contratos comuns, sem pressupor capacidades do DEX.
 
 ## Configurações globais · Etapa 03
 

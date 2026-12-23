@@ -16,8 +16,14 @@ use rustix::{
 };
 use sha2::{Digest, Sha256};
 
-use super::{super::sysfs::UsbWitness, a50_hid::NodePath, vata::VataUnit};
-use crate::inventory::catalog::{Candidate, Interface, classify, classify_vata};
+use super::{
+    super::sysfs::UsbWitness,
+    a50_hid::NodePath,
+    dex::{DexUnit, Pairings},
+    vata::VataUnit,
+};
+use crate::inventory::catalog::{Candidate, Interface, classify, classify_dex, classify_vata};
+use alloy_core::dex::DexLink;
 use alloy_core::vata::identity::{self, ConfigNode, DescriptorEvidence};
 
 struct Usb {
@@ -42,12 +48,25 @@ pub(super) struct Scanner {
     witnesses: BTreeMap<String, UsbWitness>,
     pub(super) astro_targets: Vec<NodePath>,
     pub(super) vata_units: Vec<VataUnit>,
+    /// Ends of the DEX that the reader may open: the mouse on the cable and the
+    /// receivers, also the ones that have not said which mouse they have.
+    pub(super) dex_units: Vec<DexUnit>,
+    /// Without a reader the DEX is not looked for.
+    dex_pairings: Option<Pairings>,
 }
 
 impl Scanner {
+    pub(super) fn new(dex_pairings: Option<Pairings>) -> Self {
+        Self {
+            dex_pairings,
+            ..Self::default()
+        }
+    }
+
     pub(super) fn enumerate(&mut self) -> std::io::Result<Scan> {
         self.astro_targets.clear();
         self.vata_units.clear();
+        self.dex_units.clear();
         let mut scan = udev::Enumerator::new()?;
         scan.match_subsystem("usb")?;
         let mut candidates = BTreeMap::new();
@@ -63,6 +82,9 @@ impl Scanner {
                     let Some(candidate) = hex(&node, "idVendor")
                         .zip(hex(&node, "idProduct"))
                         .and_then(|(vid, pid)| Candidate::from_usb(vid, pid))
+                        .filter(|candidate| {
+                            !matches!(candidate, Candidate::Dex(_)) || self.dex_pairings.is_some()
+                        })
                     else {
                         continue;
                     };
@@ -162,6 +184,13 @@ impl Scanner {
             if byte(&interface, "bInterfaceNumber") != Some(device.candidate.config_interface()) {
                 continue;
             }
+            // The receiver driver of the kernel adds one HID node per paired
+            // mouse under the interface. Only the node of the interface counts.
+            if matches!(device.candidate, Candidate::Dex(_))
+                && node.syspath().parent() != Some(interface.syspath())
+            {
+                continue;
+            }
             device.config_count += 1;
             if device.config_count > 1 {
                 device.ambiguous_hid = true;
@@ -194,7 +223,14 @@ impl Scanner {
             }
         }
 
-        let observed = candidates
+        let pairings = self
+            .dex_pairings
+            .as_ref()
+            .map(|pairings| pairings.lock().unwrap().clone())
+            .unwrap_or_default();
+        let mut receivers = BTreeSet::new();
+        let mut on_cable = false;
+        let mut observed: Vec<_> = candidates
             .into_iter()
             .filter_map(|(path, usb)| {
                 let key = path.to_str()?.to_owned();
@@ -225,18 +261,35 @@ impl Scanner {
                         (model, recognition, Some(verdict))
                     }
                     None => {
-                        let (model, recognition) =
-                            classify(usb.candidate, usb.revision, &usb.interfaces, descriptor);
+                        let (model, recognition) = match usb.candidate {
+                            Candidate::Dex(link) => {
+                                let paired = usb
+                                    .hid_incarnation
+                                    .as_ref()
+                                    .and_then(|token| pairings.get(token).copied());
+                                classify_dex(
+                                    link,
+                                    usb.revision,
+                                    &usb.interfaces,
+                                    descriptor,
+                                    paired,
+                                )
+                            }
+                            candidate => {
+                                classify(candidate, usb.revision, &usb.interfaces, descriptor)
+                            }
+                        };
                         (model, recognition, None)
                     }
                 };
-                // O nó do VATA recebe GET como relatório de saída: leitura e
-                // escrita no nó são necessárias mesmo para consultas.
+                // Os nós do VATA e do DEX recebem GET como relatório de saída:
+                // leitura e escrita no nó são necessárias mesmo para consultas.
                 let access = if recognition == alloy_core::Recognition::Recognized {
                     usb.raw
                         .as_deref()
                         .map(|raw| {
-                            let direct = check_access(raw, vata.is_some());
+                            let output = usb.candidate != Candidate::Astro;
+                            let direct = check_access(raw, output);
                             if vata.is_some() {
                                 vata_access(crate::capabilities::process().vata_read, direct)
                             } else {
@@ -269,6 +322,38 @@ impl Scanner {
                         hid,
                         raw,
                         hid_token: hid_token.clone(),
+                    });
+                }
+                match usb.candidate {
+                    Candidate::Dex(DexLink::Receiver) => {
+                        receivers.insert(key.clone());
+                    }
+                    Candidate::Dex(DexLink::Cable) => {
+                        on_cable |= recognition == alloy_core::Recognition::Recognized;
+                    }
+                    _ => {}
+                }
+                if let Candidate::Dex(link) = usb.candidate
+                    && usb.revision == Some(link.usb().revision)
+                    && descriptor == Some(&alloy_core::dex::DESCRIPTOR_SHA256)
+                    && let (Some(usb_token), Some(hid), Some(raw), Some(hid_token)) = (
+                        incarnation.clone(),
+                        usb.hid_path.clone(),
+                        usb.raw.clone(),
+                        usb.hid_incarnation.clone(),
+                    )
+                    && check_access(&raw, true) == TransportAccess::PermittedByMetadata
+                {
+                    self.dex_units.push(DexUnit {
+                        key: key.clone(),
+                        link,
+                        path: NodePath {
+                            usb: path.clone(),
+                            hid,
+                            raw,
+                            hid_token,
+                        },
+                        usb_token,
                     });
                 }
                 if let (Some(evidence), Some(verdict)) = (&vata, verdict) {
@@ -310,6 +395,13 @@ impl Scanner {
                 })
             })
             .collect();
+        // The mouse uses the cable while it is there. The receiver left behind
+        // is the other end of the same mouse, not a second one.
+        if on_cable {
+            observed.retain(|item| !receivers.contains(&item.key));
+            self.dex_units.retain(|unit| unit.link == DexLink::Cable);
+            present.retain(|key| !receivers.contains(key));
+        }
         self.witnesses.retain(|key, _| present.contains(key));
         Ok(Scan { observed, present })
     }

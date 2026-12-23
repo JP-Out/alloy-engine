@@ -1,0 +1,23 @@
+# Alloy Engine — acesso do usuário da sessão ativa ao hidraw de controle do
+# Logitech G PRO X SUPERLIGHT 2 DEX, somente a interface 02 do mouse no cabo
+# (USB 046d:c0a0, revisão 3703) e do receptor (USB 046d:c54d, revisão 1404).
+# As interfaces 00 e 01, com movimento, botões e teclas, não recebem ACL.
+#
+# Não faz parte do pacote: a leitura do DEX só existe no canal Development
+# (ALLOY_DEX_READ=read-only). Instalar exige autorização específica.
+#
+# O receptor c54d também acompanha outros mouses. A regra não os distingue; o
+# Alloy só reconhece o receptor que informa um DEX pareado (WPID 40b8).
+#
+# Mesmo mecanismo de packaging/arch/70-alloy-engine.rules: uaccess, processada
+# por 73-seat-late.rules, com as propriedades que o usb_id grava no hidraw.
+# Vale quando o mouse ou o receptor é (re)conectado.
+ACTION=="remove", GOTO="alloy_engine_dex_end"
+SUBSYSTEM!="hidraw", GOTO="alloy_engine_dex_end"
+SUBSYSTEMS=="usb", ENV{ID_BUS}=="", IMPORT{builtin}="usb_id"
+ENV{ID_BUS}!="usb", GOTO="alloy_engine_dex_end"
+ENV{ID_VENDOR_ID}!="046d", GOTO="alloy_engine_dex_end"
+ENV{ID_USB_INTERFACE_NUM}!="02", GOTO="alloy_engine_dex_end"
+ENV{ID_MODEL_ID}=="c0a0", ENV{ID_REVISION}=="3703", TAG+="uaccess"
+ENV{ID_MODEL_ID}=="c54d", ENV{ID_REVISION}=="1404", TAG+="uaccess"
+LABEL="alloy_engine_dex_end"

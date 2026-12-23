@@ -62,6 +62,7 @@ const reading = {
     savable: false,
   },
   save: "idle",
+  adjustable: true,
   changeFailed: false,
 };
 
@@ -287,6 +288,19 @@ test("uma gravação sem confirmação bloqueia os ajustes", async () => {
   assert.equal(saveState(), "Gravação não confirmada");
   assert.equal(host.querySelector('input[type="range"]').disabled, true);
   await click(level(1));
+  assert.deepEqual(sent, []);
+});
+
+test("o mouse real é só lido: valores à vista, nenhum pedido enviado", async () => {
+  Object.assign(current, { source: "system", adjustable: false });
+  await open();
+  assert.match(host.textContent, /Mouse conectado.*82%/);
+  assert.doesNotMatch(host.textContent, /Demonstração/);
+  assert.equal(level(2).textContent, "031.600 DPI");
+  await click(level(2));
+  const [slider] = host.querySelectorAll('input[type="range"]');
+  assert.equal(slider.disabled, true);
+  assert.equal(saveButton().disabled, true);
   assert.deepEqual(sent, []);
 });
 

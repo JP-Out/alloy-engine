@@ -83,7 +83,10 @@ export function DexPage({
   const Icon = state !== "connected" ? Unlink : wired ? UsbIcon : Radio;
   const settings = current?.settings ?? null;
   const locked =
-    !settings || current?.save === "saving" || current?.save === "unconfirmed";
+    !settings ||
+    !current?.adjustable ||
+    current.save === "saving" ||
+    current.save === "unconfirmed";
   return (
     <div className="astro-page dex-page">
       <DeviceHeader heading={heading} title="Controles">

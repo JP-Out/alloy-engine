@@ -1,0 +1,637 @@
+//! Reading of the Logitech DEX, by cable or through its receiver (REF-050).
+//!
+//! The node is opened only during one reading, after the same checks as the
+//! other devices (USB IDs, revision, control interface, report descriptor and
+//! the inode of the `hidraw`). What is sent comes only from
+//! `alloy_core::dex::hidpp`, which has no request that changes the mouse.
+//! Movement and buttons travel on other interfaces, never opened here.
+
+use std::{
+    collections::BTreeMap,
+    fs::File,
+    io::{self, Read, Write},
+    os::unix::net::UnixStream,
+    sync::{
+        Arc, Condvar, Mutex,
+        atomic::{AtomicBool, Ordering},
+    },
+    thread::{self, JoinHandle},
+    time::{Duration, Instant, SystemTime},
+};
+
+use alloy_core::{
+    DeviceId,
+    dex::{
+        self, DexLink,
+        hidpp::{
+            Failure, LONG_SIZE, Reply, ReportIo, Request, paired_with_dex, read_mouse,
+            receiver_firmware,
+        },
+    },
+};
+use rustix::{
+    event::{PollFd, PollFlags, Timespec, poll},
+    fs::{FlockOperation, Mode, OFlags, flock, open},
+    io::Errno,
+};
+
+use super::a50_hid::{NodePath, NodeSpec, VerifiedNode};
+use crate::{
+    inventory::{Published, dex::board::Outcome, vata::ReadKey},
+    platform::linux::safety::{DeviceGuard, HardwareSafety, Refusal},
+};
+
+/// Limit of each exchange, the one used on the bench.
+const EXCHANGE_TIMEOUT: Duration = Duration::from_millis(1_200);
+/// How often a wait looks for the end of the process.
+const STOP_CHECK: Duration = Duration::from_millis(100);
+/// Reports of other origins tolerated in one exchange.
+const MAX_FOREIGN_REPORTS: usize = 512;
+
+static CABLE_NODE: NodeSpec = NodeSpec {
+    vendor: "046d",
+    product: "c0a0",
+    bcd: "3703",
+    interface: "02",
+    descriptor: dex::DESCRIPTOR_SHA256,
+};
+static RECEIVER_NODE: NodeSpec = NodeSpec {
+    vendor: "046d",
+    product: "c54d",
+    bcd: "1404",
+    interface: "02",
+    descriptor: dex::DESCRIPTOR_SHA256,
+};
+
+/// Whether each receiver is paired with a DEX, by the token of its HID node.
+/// The scanner recognizes a receiver only with this answer.
+pub(super) type Pairings = Arc<Mutex<BTreeMap<String, bool>>>;
+
+/// An end of the DEX that the scanner saw and the reader may open.
+#[derive(Debug, Clone)]
+pub(super) struct DexUnit {
+    pub key: String,
+    pub link: DexLink,
+    pub path: NodePath,
+    pub usb_token: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct Target {
+    /// `None` for a receiver that has not said which mouse it has.
+    pub key: Option<ReadKey>,
+    pub link: DexLink,
+    pub path: NodePath,
+    pub usb_token: String,
+}
+
+#[derive(Default)]
+struct Queue {
+    /// Each target with the time of its next reading.
+    targets: Vec<(Target, Instant)>,
+    /// The mouse on the open screen, read more often.
+    watched: Option<DeviceId>,
+}
+
+#[derive(Default)]
+struct Shared {
+    queue: Mutex<Queue>,
+    wake: Condvar,
+    stop: AtomicBool,
+}
+
+#[derive(Clone)]
+pub(super) struct Handle {
+    shared: Arc<Shared>,
+    pub(super) pairings: Pairings,
+}
+
+pub(super) struct Reader {
+    pub(super) handle: Handle,
+    thread: Option<JoinHandle<()>>,
+}
+
+impl Reader {
+    /// `rescan` wakes the discovery when a receiver says which mouse it has.
+    pub(super) fn start(
+        published: Arc<Mutex<Published>>,
+        safety: Option<Arc<HardwareSafety>>,
+        rescan: UnixStream,
+    ) -> Option<Self> {
+        let handle = Handle {
+            shared: Arc::default(),
+            pairings: Pairings::default(),
+        };
+        let worker = handle.clone();
+        let thread = thread::Builder::new()
+            .name("alloy-dex-read".into())
+            .spawn(move || run(&worker, &published, safety.as_deref(), &rescan))
+            .ok()?;
+        Some(Self {
+            handle,
+            thread: Some(thread),
+        })
+    }
+}
+
+impl Drop for Reader {
+    fn drop(&mut self) {
+        {
+            let _queue = self.handle.shared.queue.lock().unwrap();
+            self.handle.shared.stop.store(true, Ordering::Release);
+            self.handle.shared.wake.notify_one();
+        }
+        if let Some(thread) = self.thread.take() {
+            let _ = thread.join();
+        }
+    }
+}
+
+impl Handle {
+    /// The readable targets of the last scan. A new one is read at once.
+    pub(super) fn replace(&self, targets: Vec<Target>) {
+        self.pairings
+            .lock()
+            .unwrap()
+            .retain(|token, _| targets.iter().any(|target| target.path.hid_token == *token));
+        self.shared.queue.lock().unwrap().replace(targets);
+        self.shared.wake.notify_one();
+    }
+
+    /// Reads this mouse now.
+    pub(super) fn refresh(&self, id: &DeviceId) {
+        self.shared.queue.lock().unwrap().refresh(id);
+        self.shared.wake.notify_one();
+    }
+
+    /// Opens or closes the screen of a mouse. Opening reads it now.
+    pub(super) fn watch(&self, id: Option<DeviceId>) {
+        let mut queue = self.shared.queue.lock().unwrap();
+        if let Some(id) = &id {
+            queue.refresh(id);
+        }
+        queue.watched = id;
+        self.shared.wake.notify_one();
+    }
+}
+
+impl Queue {
+    fn replace(&mut self, targets: Vec<Target>) {
+        let known = std::mem::take(&mut self.targets);
+        self.targets = targets
+            .into_iter()
+            .map(|target| {
+                let due = known
+                    .iter()
+                    .find(|(other, _)| *other == target)
+                    .map_or_else(Instant::now, |(_, due)| *due);
+                (target, due)
+            })
+            .collect();
+    }
+
+    fn refresh(&mut self, id: &DeviceId) {
+        for (target, due) in &mut self.targets {
+            if target.key.as_ref().is_some_and(|key| key.id == *id) {
+                *due = Instant::now();
+            }
+        }
+    }
+
+    /// Schedules the next reading, unless one was asked during this one.
+    fn finished(&mut self, target: &Target, started_due: Instant, failure: Option<Failure>) {
+        let watched = target
+            .key
+            .as_ref()
+            .is_some_and(|key| self.watched.as_ref() == Some(&key.id));
+        if let Some((_, due)) = self
+            .targets
+            .iter_mut()
+            .find(|(other, due)| other == target && *due == started_due)
+        {
+            *due = Instant::now() + pause(watched, failure);
+        }
+    }
+}
+
+/// How long to wait for the next reading. A sleeping mouse says nothing when it
+/// wakes up, so the open screen asks again soon.
+fn pause(watched: bool, failure: Option<Failure>) -> Duration {
+    Duration::from_secs(match (watched, failure) {
+        (_, Some(Failure::Busy)) => 2,
+        (true, Some(_)) => 5,
+        (true, None) => 30,
+        (false, Some(_)) => 60,
+        (false, None) => 300,
+    })
+}
+
+fn run(
+    handle: &Handle,
+    published: &Mutex<Published>,
+    safety: Option<&HardwareSafety>,
+    rescan: &UnixStream,
+) {
+    let shared = &handle.shared;
+    let mut reported = None;
+    loop {
+        let (target, due) = {
+            let mut queue = shared.queue.lock().unwrap();
+            loop {
+                if shared.stop.load(Ordering::Acquire) {
+                    return;
+                }
+                let next = queue.targets.iter().min_by_key(|(_, due)| *due).cloned();
+                let now = Instant::now();
+                queue = match next {
+                    Some((target, due)) if due <= now => break (target, due),
+                    Some((_, due)) => shared.wake.wait_timeout(queue, due - now).unwrap().0,
+                    None => shared.wake.wait(queue).unwrap(),
+                };
+            }
+        };
+        let outcome = read(&target, safety, &shared.stop);
+        if shared.stop.load(Ordering::Acquire) {
+            return;
+        }
+        let failure = match &outcome {
+            Reading::Paired(_) => None,
+            Reading::Mouse(outcome) => outcome.mouse.as_ref().err().copied(),
+            Reading::Failed(failure) => Some(*failure),
+        };
+        // Sleeping is not a failure. The rest helps a bench report, once each.
+        let unusual = failure.filter(|failure| *failure != Failure::Unanswered);
+        if unusual != reported {
+            if let Some(failure) = unusual {
+                eprintln!("Leitura do mouse DEX não concluída: {failure:?}");
+            }
+            reported = unusual;
+        }
+        shared.queue.lock().unwrap().finished(&target, due, failure);
+        match (outcome, target.key) {
+            (Reading::Paired(paired), _) => {
+                let previous = handle
+                    .pairings
+                    .lock()
+                    .unwrap()
+                    .insert(target.path.hid_token, paired);
+                if previous != Some(paired) {
+                    let _ = (&*rescan).write(&[1]);
+                }
+            }
+            (Reading::Mouse(outcome), Some(key)) => publish(published, &key, outcome),
+            (Reading::Failed(failure), Some(key)) => publish(
+                published,
+                &key,
+                Outcome {
+                    receiver: None,
+                    mouse: Err(failure),
+                },
+            ),
+            (_, None) => {}
+        }
+    }
+}
+
+fn publish(published: &Mutex<Published>, key: &ReadKey, outcome: Outcome) {
+    let now = SystemTime::now()
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .map_or(0.0, |now| now.as_millis() as f64);
+    published.lock().unwrap().dex_complete(key, outcome, now);
+}
+
+enum Reading {
+    /// Which mouse the receiver has, when that is what was missing or changed.
+    Paired(bool),
+    Mouse(Outcome),
+    /// Nothing answered: the node did not open or the receiver failed.
+    Failed(Failure),
+}
+
+fn read(target: &Target, safety: Option<&HardwareSafety>, stop: &AtomicBool) -> Reading {
+    let mut node = match Hidraw::open(target, safety, stop) {
+        Ok(node) => node,
+        Err(failure) => return Reading::Failed(failure),
+    };
+    read_unit(&mut node, target.link, target.key.is_some())
+}
+
+fn read_unit(io: &mut impl ReportIo, link: DexLink, recognized: bool) -> Reading {
+    let receiver = match link {
+        DexLink::Cable => None,
+        DexLink::Receiver => match paired_with_dex(io) {
+            Err(failure) => return Reading::Failed(failure),
+            Ok(paired) if !paired || !recognized => return Reading::Paired(paired),
+            Ok(_) => match receiver_firmware(io) {
+                Err(failure) => return Reading::Failed(failure),
+                Ok(version) => Some(version),
+            },
+        },
+    };
+    // One lost answer over the air is not a mouse that went to sleep.
+    let mouse = match read_mouse(io, link) {
+        Err(Failure::Unanswered) => read_mouse(io, link),
+        other => other,
+    };
+    Reading::Mouse(Outcome { receiver, mouse })
+}
+
+/// The verified control interface, open for one reading.
+struct Hidraw<'a> {
+    node: VerifiedNode,
+    file: File,
+    stop: &'a AtomicBool,
+    _guard: DeviceGuard,
+}
+
+fn failure(error: Errno) -> Failure {
+    match error {
+        Errno::ACCESS | Errno::PERM => Failure::PermissionDenied,
+        Errno::NODEV | Errno::NOENT | Errno::NXIO | Errno::PIPE | Errno::SHUTDOWN => {
+            Failure::Disconnected
+        }
+        _ => Failure::Io,
+    }
+}
+
+fn io_failure(error: io::Error) -> Failure {
+    error
+        .raw_os_error()
+        .map_or(Failure::Io, |code| failure(Errno::from_raw_os_error(code)))
+}
+
+impl<'a> Hidraw<'a> {
+    fn open(
+        target: &Target,
+        safety: Option<&HardwareSafety>,
+        stop: &'a AtomicBool,
+    ) -> Result<Self, Failure> {
+        // Never as root: the access comes from the rule of the package.
+        if rustix::process::geteuid().as_raw() == 0 {
+            return Err(Failure::PermissionDenied);
+        }
+        // Shared by Stable and Development. Still being prepared counts as busy.
+        let guard = safety
+            .ok_or(Failure::Busy)?
+            .acquire(&target.usb_token)
+            .map_err(|refusal| match refusal {
+                Refusal::InUse(_) | Refusal::Quarantined | Refusal::Unavailable(_) => Failure::Busy,
+            })?;
+        let node = VerifiedNode::pin(
+            target.path.clone(),
+            target.usb_token.clone(),
+            &target.path.hid_token,
+            match target.link {
+                DexLink::Cable => &CABLE_NODE,
+                DexLink::Receiver => &RECEIVER_NODE,
+            },
+        )
+        .ok_or(Failure::Disconnected)?;
+        // A query is an output report, so reading also needs the write access.
+        let file = File::from(
+            open(
+                node.raw(),
+                OFlags::RDWR | OFlags::CLOEXEC | OFlags::NOFOLLOW | OFlags::NONBLOCK,
+                Mode::empty(),
+            )
+            .map_err(failure)?,
+        );
+        flock(&file, FlockOperation::NonBlockingLockExclusive).map_err(|error| {
+            if error == Errno::WOULDBLOCK {
+                Failure::Busy
+            } else {
+                failure(error)
+            }
+        })?;
+        if !node.matches_fd(&file) {
+            return Err(Failure::Disconnected);
+        }
+        Ok(Self {
+            node,
+            file,
+            stop,
+            _guard: guard,
+        })
+    }
+}
+
+impl ReportIo for Hidraw<'_> {
+    fn exchange(&mut self, request: &Request) -> Result<Reply, Failure> {
+        if !self.node.matches_fd(&self.file) {
+            return Err(Failure::Disconnected);
+        }
+        exchange(&self.file, request, EXCHANGE_TIMEOUT, self.stop)
+    }
+}
+
+/// Sends the request once and returns its answer. Any other report is ignored.
+fn exchange(
+    mut file: &File,
+    request: &Request,
+    timeout: Duration,
+    stop: &AtomicBool,
+) -> Result<Reply, Failure> {
+    let deadline = Instant::now() + timeout;
+    match file.write(request.bytes()) {
+        Ok(length) if length == request.bytes().len() => {}
+        Ok(_) => return Err(Failure::Io),
+        Err(error) => return Err(io_failure(error)),
+    }
+    let mut buffer = [0; LONG_SIZE + 1];
+    let mut foreign = 0;
+    while foreign <= MAX_FOREIGN_REPORTS {
+        let wait = deadline
+            .checked_duration_since(Instant::now())
+            .filter(|_| !stop.load(Ordering::Acquire))
+            .ok_or(Failure::Unanswered)?
+            .min(STOP_CHECK);
+        let wait = Timespec {
+            tv_sec: 0,
+            tv_nsec: wait.subsec_nanos().into(),
+        };
+        let mut ready = [PollFd::new(file, PollFlags::IN)];
+        match poll(&mut ready, Some(&wait)) {
+            Ok(0) | Err(Errno::INTR) => continue,
+            Ok(_) if !ready[0].revents().contains(PollFlags::IN) => {
+                return Err(Failure::Disconnected);
+            }
+            Ok(_) => {}
+            Err(error) => return Err(failure(error)),
+        }
+        match file.read(&mut buffer) {
+            Ok(0) => return Err(Failure::Disconnected),
+            Ok(length) => match request.answer(&buffer[..length]) {
+                Some(outcome) => return outcome,
+                None => foreign += 1,
+            },
+            Err(error)
+                if matches!(
+                    error.kind(),
+                    io::ErrorKind::WouldBlock | io::ErrorKind::Interrupted
+                ) => {}
+            Err(error) => return Err(io_failure(error)),
+        }
+    }
+    Err(Failure::Io)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::os::{fd::OwnedFd, unix::net::UnixDatagram};
+
+    fn target(key: Option<u32>) -> Target {
+        Target {
+            key: key.map(|generation| ReadKey {
+                id: DeviceId::from_verified_key("mouse").unwrap(),
+                generation,
+                hid_generation: generation,
+            }),
+            link: DexLink::Receiver,
+            path: NodePath {
+                usb: "/invalid-usb".into(),
+                hid: "/invalid-hid".into(),
+                raw: "/nonexistent".into(),
+                hid_token: "1:2:3:4:5".into(),
+            },
+            usb_token: "3:5:21:4242".into(),
+        }
+    }
+
+    /// The first thing asked to a receiver, and what the bench got back.
+    fn pairing_request() -> Request {
+        struct Capture(Option<Request>);
+        impl ReportIo for Capture {
+            fn exchange(&mut self, request: &Request) -> Result<Reply, Failure> {
+                self.0 = Some(*request);
+                Err(Failure::Unanswered)
+            }
+        }
+        let mut capture = Capture(None);
+        let _ = paired_with_dex(&mut capture);
+        capture.0.unwrap()
+    }
+
+    fn pairing_answer() -> [u8; LONG_SIZE] {
+        let mut report = [0; LONG_SIZE];
+        report[..9].copy_from_slice(&[0x11, 0xff, 0x83, 0xb5, 0x20, 0, 0, 0x40, 0xb8]);
+        report
+    }
+
+    fn node() -> (UnixDatagram, File) {
+        let (device, node) = UnixDatagram::pair().unwrap();
+        node.set_nonblocking(true).unwrap();
+        (device, File::from(OwnedFd::from(node)))
+    }
+
+    #[test]
+    fn an_exchange_skips_foreign_reports_and_sends_once() {
+        let (device, node) = node();
+        device.send(&[0x11, 0x01, 0x41, 0x0c, 0]).unwrap();
+        device.send(&[0x10, 0x01, 0x41, 0x0c, 0, 0, 0]).unwrap();
+        device.send(&pairing_answer()).unwrap();
+        let request = pairing_request();
+        let running = AtomicBool::new(false);
+        let reply = exchange(&node, &request, EXCHANGE_TIMEOUT, &running).unwrap();
+        assert_eq!(reply[3..5], [0x40, 0xb8]);
+        let mut sent = [0; 32];
+        assert_eq!(device.recv(&mut sent).unwrap(), request.bytes().len());
+        assert_eq!(&sent[..7], request.bytes());
+        device.set_nonblocking(true).unwrap();
+        assert!(device.recv(&mut sent).is_err(), "o pedido não é repetido");
+    }
+
+    #[test]
+    fn an_exchange_ends_with_the_time_the_process_or_the_device() {
+        let request = pairing_request();
+        let limit = Duration::from_millis(30);
+        let (device, silent) = node();
+        let running = AtomicBool::new(false);
+        let result = exchange(&silent, &request, limit, &running);
+        assert_eq!(result, Err(Failure::Unanswered));
+        let started = Instant::now();
+        let result = exchange(&silent, &request, EXCHANGE_TIMEOUT, &AtomicBool::new(true));
+        assert_eq!(result, Err(Failure::Unanswered));
+        assert!(started.elapsed() < STOP_CHECK);
+        drop(device);
+        assert!(exchange(&silent, &request, limit, &running).is_err());
+    }
+
+    #[test]
+    fn a_reading_asked_during_another_is_not_lost() {
+        let mut queue = Queue::default();
+        let mouse = target(Some(1));
+        queue.replace(vec![mouse.clone()]);
+        let started = queue.targets[0].1;
+        queue.finished(&mouse, started, None);
+        assert!(queue.targets[0].1 > Instant::now() + Duration::from_secs(200));
+        // The same target in the next scan keeps its time.
+        queue.replace(vec![mouse.clone()]);
+        assert!(queue.targets[0].1 > Instant::now() + Duration::from_secs(200));
+
+        thread::sleep(Duration::from_millis(1));
+        queue.refresh(&mouse.key.as_ref().unwrap().id);
+        let asked = queue.targets[0].1;
+        queue.finished(&mouse, started, None);
+        assert_eq!(queue.targets[0].1, asked);
+        // A new connection is read at once.
+        queue.finished(&mouse, asked, None);
+        queue.replace(vec![target(Some(2))]);
+        assert!(queue.targets[0].1 <= Instant::now());
+    }
+
+    #[test]
+    fn a_receiver_is_only_asked_for_its_mouse_until_it_is_recognized() {
+        struct Receiver([u8; 2], usize);
+        impl ReportIo for Receiver {
+            fn exchange(&mut self, request: &Request) -> Result<Reply, Failure> {
+                self.1 += 1;
+                assert_eq!(request, &pairing_request());
+                let mut report = pairing_answer();
+                report[7..9].copy_from_slice(&self.0);
+                request.answer(&report).unwrap()
+            }
+        }
+        for (wireless_id, recognized, expected) in [
+            ([0x40, 0xb8], false, true),
+            ([0x40, 0xa9], false, false),
+            ([0x40, 0xa9], true, false),
+        ] {
+            let mut receiver = Receiver(wireless_id, 0);
+            let reading = read_unit(&mut receiver, DexLink::Receiver, recognized);
+            assert!(matches!(reading, Reading::Paired(paired) if paired == expected));
+            assert_eq!(receiver.1, 1);
+        }
+    }
+
+    #[test]
+    fn nothing_is_opened_without_the_lock_or_an_unverified_path() {
+        use crate::platform::linux::safety::{STABLE_IDENTIFIER, test_safety};
+        use alloy_core::safety::{PhysicalSafety, ReleaseChannel};
+        let running = AtomicBool::new(false);
+        let failure =
+            |safety: Option<&HardwareSafety>| match read(&target(Some(1)), safety, &running) {
+                Reading::Failed(failure) => failure,
+                _ => panic!("leitura de um nó inexistente"),
+            };
+        if rustix::process::geteuid().as_raw() == 0 {
+            assert_eq!(failure(None), Failure::PermissionDenied);
+            return;
+        }
+        assert_eq!(failure(None), Failure::Busy);
+        let dir = tempfile::tempdir().unwrap();
+        let stable = test_safety(dir.path(), ReleaseChannel::Stable, STABLE_IDENTIFIER);
+        let dev = test_safety(
+            dir.path(),
+            ReleaseChannel::Development,
+            "com.alloyengine.desktop.dev",
+        );
+        assert_eq!(failure(Some(&dev)), Failure::Busy, "ainda não preparada");
+        assert_eq!(stable.prepare(), PhysicalSafety::Ready);
+        assert_eq!(dev.prepare(), PhysicalSafety::Ready);
+        let held = stable.acquire("3:5:21:4242").unwrap();
+        assert_eq!(failure(Some(&dev)), Failure::Busy);
+        drop(held);
+        assert_eq!(failure(Some(&dev)), Failure::Disconnected);
+    }
+}
