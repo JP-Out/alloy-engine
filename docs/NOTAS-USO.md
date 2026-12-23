@@ -128,7 +128,7 @@ Prototipar com os componentes e tokens do Foundations, nos dois temas, e entrega
 | 5     | REF-048 | Tela do mouse Logitech DEX: prototipar só o que ele controla    | Aprovada; tela em revisão                 |
 | 6     | REF-049 | Não exibir o P/N do periférico na interface                     | Aplicar a todas as telas de Identificação |
 | 7     | REF-050 | Controles do mouse em dois cards, com níveis de DPI na memória  | Tela na main; ensaio dos níveis           |
-| 8     | REF-051 | Perfis do mouse: faixa de perfis (ideia futura)                 | Ensaio de troca de perfil                 |
+| 8     | REF-051 | Perfis do mouse: faixa de perfis (ideia futura)                 | Guardada; depende de remapear botões      |
 
 ## Interface e consistência visual
 
@@ -1203,20 +1203,37 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
 ### REF-051 — Perfis do mouse: faixa de perfis (ideia futura)
 
 - **Data:** 20/12/2026
-- **Status:** Ideia registrada, não aprovada. Nenhum quadro, ensaio ou código a altera hoje. Os níveis de DPI saíram desta ideia em 22/12/2026 e estão no protótipo aprovado da REF-050.
+- **Status:** Guardada como ideia por decisão do usuário em 23/12/2026. Sem quadro, ensaio ou código previsto. Os níveis de DPI saíram desta ideia em 22/12/2026 e estão no protótipo aprovado da REF-050.
 - **Área:** Mouse (Logitech G PRO X SUPERLIGHT 2 DEX) / Controles
 - **Categoria:** Prototipação e Design System (nova função; exige ensaio de bancada antes do protótipo)
 - **Comportamento desejado (ideia do usuário em 20/12/2026):**
   - Faixa fixa de perfis (1 a 5) no topo dos Controles, com o ativo marcado. Selecionar um perfil faz os cartões abaixo mostrarem os valores dele, e o Gravar no mouse grava no perfil selecionado. O perfil abrange DPI, LOD, taxa e, no futuro, botões.
   - Cinco níveis de DPI por perfil, editáveis e alternáveis por clique na própria interface, sem botão físico (movido para a REF-050, no perfil ativo).
-- **Pontos de decisão:**
-  - A troca do perfil ativo não foi testada e a seleção de slot consta como excluída no projeto. Seria preciso um ensaio só de leitura para confirmar o comando e a reversibilidade.
-  - Só o perfil 1 está habilitado hoje. Os outros quatro usam valores de fábrica.
-  - Para a REF-050: alternar o nível por clique seria um ajuste ao vivo em modo host e volta ao nível inicial após cerca de 5 a 7 minutos parado, a menos que seja salvo.
-- **Critérios de aceite:** definir depois do ensaio.
-- **Dependências e referências:** REF-048, REF-050, `LOGITECH_DEX.md` (matriz de persistência), AGENTS.md (autorização de gravação em memória do dispositivo).
+- **Por que fica guardada (decisão do usuário em 23/12/2026):** o mouse não tem um botão dedicado à troca de perfil. Para trocar pelo próprio mouse, seria preciso antes remapear botões, com algo como o G-Shift. Os cinco níveis de DPI da REF-050 atendem ao uso atual.
+- **Formas de trocar de perfil, se a ideia voltar:**
+  - **Botão lateral dedicado:** o botão passa a trocar de perfil e perde a função atual. Depende do remapeamento.
+  - **G-Shift:** segurar um botão dá uma segunda função aos outros, e uma dessas combinações troca o perfil. Só o botão segurado perde a função atual. Também depende do remapeamento.
+  - **Pelo Alloy:** escolher o perfil na tela ou trocar conforme o programa aberto. Dispensa o remapeamento, mas exige o Alloy em execução e o comando de seleção comprovado.
+- **Lido na unidade (D04 e D10):**
+  - Cinco perfis na memória, só o 1 habilitado. Os perfis 2 a 5 têm os mesmos cinco níveis de DPI do perfil 1.
+  - Cada perfil guarda dois mapas para os cinco botões, o primário e o alternativo. O alternativo está vazio (`ffffffff`) em todos.
+  - O mouse não anuncia `1b04`, o recurso HID++ de remapeamento ao vivo. O caminho conhecido para remapear é gravar o mapa no perfil.
+- **Informado por fontes públicas, sem teste nesta unidade:**
+  - Em outro mouse da Logitech, o PRO X2 SUPERSTRIKE, o G HUB oferece a função "Onboard Profile Cycle", que ocupa um botão ou uma combinação com G-Shift e funciona sem o programa aberto ([PC Gamer](https://www.pcgamer.com/hardware/gaming-mice/you-dont-need-g-hub-running-to-keep-or-flick-between-the-logitech-g-pro-x2-superstrikes-settings)).
+  - No G600, a segunda função vale enquanto o botão de G-Shift está pressionado ([suporte da Logitech](https://support.logi.com/hc/articles/360023248894)).
+- **Hipóteses a comprovar em ensaio, cada uma com autorização própria:**
+  - O mapa alternativo é a camada usada pelo G-Shift.
+  - O DEX aceita as funções de G-Shift e de troca de perfil gravadas nos botões. Nenhum mapa de botões foi gravado até hoje.
+  - Os perfis 2 a 5 podem ser habilitados e desabilitados com segurança. Isso altera o diretório, que nunca foi gravado.
+  - O comando de seleção de perfil (`8100.3`) funciona e pode ser desfeito. Ele nunca foi enviado, e a seleção de perfil segue excluída do projeto.
+- **Relação com a REF-050:** alternar o nível por clique seria um ajuste ao vivo em modo host e volta ao nível inicial após cerca de 5 a 7 minutos parado, a menos que seja salvo.
+- **Critérios de aceite:** definir se a ideia for retomada, depois dos ensaios.
+- **Dependências e referências:**
+  - Trocar pelo mouse depende do remapeamento de botões, hoje excluído do projeto (`LOGITECH_DEX.md`) e sem REF própria.
+  - Com os perfis da memória do mouse, todas as formas dependem de habilitar mais de um; as do Alloy dependem também do comando de seleção.
+  - REF-048, REF-050, `LOGITECH_DEX.md` (matriz de persistência), `DEVICE_CAPABILITIES.md` (botões e perfis), `diagnosticos/logitech-dex/PROTOCOL.md` e AGENTS.md (autorização de gravação em memória do dispositivo).
 - **Justificativa:** O perfil é o contexto de toda a configuração do mouse. A ideia só vale se a troca for comprovada, então fica registrada e fora do protótipo atual.
-- **Evidência:** Decisão do usuário por voz em 20/12/2026.
+- **Evidência:** Decisão do usuário por voz em 20/12/2026; decisão por mensagem em 23/12/2026; leituras D04 e D10 em `diagnosticos/logitech-dex/RESULTADOS.md`.
 
 ### REF-054 — Configurações do teclado no Figma com os cartões lado a lado
 
