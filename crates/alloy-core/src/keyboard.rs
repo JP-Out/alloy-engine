@@ -360,6 +360,18 @@ pub fn keyboard_geometries() -> Vec<KeyboardGeometry> {
         .collect()
 }
 
+/// Desenho do VATA PRO: o ABNT2 Full Size com o bloco numérico do ANSI, de "0"
+/// largo e só a tecla ".". Esse teclado não tem a "," do ABNT2 genérico.
+pub fn vata_keyboard_geometry() -> KeyboardGeometry {
+    let numpad = |key: &KeyGeometry| key.block == KeyBlock::Numpad;
+    let mut geometry = keyboard_geometry(KeyboardLayout::Abnt2, KeyboardFormat::FullSize);
+    let ansi = keyboard_geometry(KeyboardLayout::Ansi, KeyboardFormat::FullSize);
+    geometry.id.push_str("-vata");
+    geometry.keys.retain(|key| !numpad(key));
+    geometry.keys.extend(ansi.keys.into_iter().filter(numpad));
+    geometry
+}
+
 /// Geometria de um par, com as medidas do protótipo (Figma, REF-025).
 pub fn keyboard_geometry(layout: KeyboardLayout, format: KeyboardFormat) -> KeyboardGeometry {
     use KeyBlock::{Main, Navigation};
@@ -610,6 +622,30 @@ mod tests {
             "key.num_comma",
         ] {
             assert!(ids.contains(required), "{required}");
+        }
+    }
+
+    #[test]
+    fn vata_has_a_double_zero_followed_only_by_the_period() {
+        let generic = keyboard_geometry(KeyboardLayout::Abnt2, KeyboardFormat::FullSize);
+        let vata = vata_keyboard_geometry();
+        assert_eq!((vata.width, vata.height), (generic.width, generic.height));
+        assert_eq!(vata.keys.len(), generic.keys.len() - 1);
+        let rect = |geometry: &KeyboardGeometry, id: &str| {
+            let key = geometry.keys.iter().find(|key| key.id == id);
+            key.map(|key| key.rects[0])
+        };
+        assert_eq!(rect(&vata, "key.num_comma"), None);
+        assert_eq!(
+            rect(&vata, "key.num_period"),
+            rect(&generic, "key.num_comma")
+        );
+        assert_eq!(rect(&vata, "key.num_0").unwrap().w, 2 * KEY_PITCH - KEY_GAP);
+        // As demais teclas são as do ABNT2 genérico.
+        for key in &generic.keys {
+            if !["key.num_0", "key.num_period", "key.num_comma"].contains(&key.id.as_str()) {
+                assert!(vata.keys.contains(key), "{}", key.id);
+            }
         }
     }
 
