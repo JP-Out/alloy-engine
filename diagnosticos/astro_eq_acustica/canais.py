@@ -11,7 +11,7 @@ gravar), o Alloy fechado e nenhum outro som no headset.
   estalo.py --restaurar DIRETORIO_PRIVADO SLOT_EM_USO
                                                 desfaz a segunda parte interrompida
 """
-import json, random, signal, subprocess, sys, time
+import json, random, shlex, signal, subprocess, sys, time
 from pathlib import Path
 
 import estalo
@@ -55,8 +55,9 @@ class Bench:
         self.ready()
 
 
-def part(path, run, message, sounds, body):
-    """Executa uma parte; ao sair, por qualquer motivo, a bancada desfaz o que mudou."""
+def part(path, run, message, sounds, body, returned, stopped):
+    """Executa uma parte; ao sair, por qualquer motivo, a bancada desfaz o que mudou e o
+    resultado disso aparece: `returned` se conferiu, `stopped(linhas do registro)` se não."""
     done = False
     with open(path, "w") as log:
         try:
@@ -69,12 +70,25 @@ def part(path, run, message, sounds, body):
             for sound in sounds:
                 sound.stop()
             signal.signal(signal.SIGINT, signal.default_int_handler)
-    if run.returncode:
-        print(f"BANCADA INTERROMPIDA, não repita: veja {path}.")
-        # O balanço tenta devolver os volumes sozinho; se não pôde, os originais estão aqui.
-        print(*(line for line in path.read_text().splitlines()
-                if line.startswith(("ORIGINAL", "RESTAURADO")) or "NÃO RESTAURADOS" in line), sep="\n")
+            if run.returncode:
+                print(f"BANCADA INTERROMPIDA, não repita: veja {path}.")
+                print(*stopped(path.read_text().splitlines()), sep="\n")
+            else:
+                print(returned)
     return done and run.returncode == 0
+
+
+def volumes(lines):
+    return ([line for line in lines if line.startswith("VOLUMES")]
+            or ["Nenhum volume foi alterado."])
+
+
+def undo(folder, slot):
+    if not (folder / "backup.json").exists():
+        return ["O headset não foi alterado."]
+    script = Path(estalo.__file__).resolve()
+    return ["Para devolver o slot, com o Alloy fechado:",
+            "  " + shlex.join(["python3", str(script), "--restaurar", str(folder), slot])]
 
 
 def balance(folder):
@@ -94,7 +108,8 @@ def balance(folder):
                 "O que você ouve agora: g (só o grave), a (só o agudo), d (os dois) ou n (nenhum)? ", HEARD)
 
     run = estalo.start(BALANCE, {"ALLOY_ASTRO_PIPEWIRE_BENCH": "approved-balance-range"})
-    done = part(folder / "balanco.log", run, "Devolvendo os volumes.", (low, high), body)
+    done = part(folder / "balanco.log", run, "Devolvendo os volumes.", (low, high), body,
+                "Volumes iguais aos do início.", volumes)
     return done, answers
 
 
@@ -125,7 +140,7 @@ def equalizer(folder, slot):
     # bancada.log e backup.json são os nomes que o estalo.py --restaurar procura.
     run = estalo.bench("approved-comparar", folder, slot)
     done = part(folder / "bancada.log", run, "Devolvendo o slot. Não desligue o headset.",
-                sounds.values(), body)
+                sounds.values(), body, "Slots iguais ao backup.", lambda _: undo(folder, slot))
     return done, answers
 
 
@@ -167,7 +182,7 @@ def main(args):
         if not done:
             return 1
         verdicts.append(verdict(result[name]))
-    print("\nVolumes e slots iguais aos do início.\n" + "\n".join(verdicts))
+    print("\n" + "\n".join(verdicts))
     return 0
 
 

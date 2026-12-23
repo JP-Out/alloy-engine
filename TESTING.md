@@ -2166,6 +2166,6 @@ python3 diagnosticos/astro_eq_acustica/estalo.py --restaurar <diretório do ensa
 | Mudou no Game e no Chat | O equalizador atua também no Chat; o aviso e a legenda precisam mudar |
 | Não mudou no Game, ou mudou sem o teste mexer | Inconclusivo; os controles do ensaio falharam |
 
-Ao terminar, ou com Ctrl+C, as bancadas devolvem os volumes e o slot e conferem. Se outro programa mudar um volume no meio, a bancada para sem sobrescrevê-lo e mostra os valores originais.
+Ao terminar, ou com Ctrl+C, as bancadas devolvem os volumes e o slot e conferem. Se outro programa mudar um volume no meio, a bancada para, deixa esse volume como está, devolve o outro e mostra os valores do início. Em qualquer interrupção, o roteiro diz o que voltou; se o slot não voltou, mostra o comando que o devolve.
 
 **Limites.** O ensaio não cobre os botões Game/Voice do headset, a troca de perfil de áudio no meio de um gesto, a perda de uma saída nem a tela do Alloy com o headset real.

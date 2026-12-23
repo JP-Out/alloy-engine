@@ -11,8 +11,8 @@ use crate::inventory::Inventory;
 use alloy_core::{
     AudioRole, DeviceModel,
     astro::audio::{
-        BalanceSession, COALESCE_INTERVAL, PairOutcome, PairWriter, RouteReading, apply_pair,
-        mix_gains, peak, same_gains,
+        BalanceSession, COALESCE_INTERVAL, PairOutcome, PairRoute, PairWriter, RouteReading,
+        apply_pair, mix_gains, peak, same_gains,
     },
 };
 
@@ -270,6 +270,54 @@ fn authorized_astro_pipewire_balance_range() {
     );
 }
 
+fn say(line: &str) {
+    let mut out = std::io::stdout();
+    writeln!(out, "{line}").and_then(|()| out.flush()).ok();
+}
+
+// After an interruption, each route still at a gain this bench wrote returns to its
+// original one. A gain changed elsewhere stays, and does not hold the other route.
+fn give_back(
+    writer: &mut impl PairWriter,
+    original: &[RouteReading; 2],
+    written: &[&[Vec<f64>; 2]],
+    sleep: impl Fn(Duration),
+    say: impl Fn(&str),
+) {
+    let deadline = || Instant::now() + Duration::from_millis(500);
+    for (index, (route, name)) in [(PairRoute::Game, "Game"), (PairRoute::Chat, "Chat")]
+        .into_iter()
+        .enumerate()
+    {
+        // An unanswered write drops the reading, which takes a moment to return.
+        let mut live = writer.read_pair(deadline());
+        for _ in 0..30 {
+            if live.is_ok() {
+                break;
+            }
+            sleep(Duration::from_millis(100));
+            live = writer.read_pair(deadline());
+        }
+        let start = &original[index].gains;
+        let state = match live {
+            Err(_) => "NÃO devolvido: a saída ficou sem leitura",
+            Ok(live) if same_gains(&live[index].gains, start) => "igual ao do início",
+            Ok(live)
+                if written
+                    .iter()
+                    .any(|gains| same_gains(&live[index].gains, &gains[index])) =>
+            {
+                match writer.write_gain(route, &live, start, deadline()) {
+                    Ok(end) if same_gains(&end.gains, start) => "devolvido ao do início",
+                    _ => "NÃO devolvido: a escrita não foi confirmada",
+                }
+            }
+            Ok(_) => "mudado por outro programa durante o teste; ficou como ele deixou",
+        };
+        say(&format!("VOLUMES {name}: {state}."));
+    }
+}
+
 // `next` asks for the whole range, "percorrer", or for one end, "jogo" or "chat".
 // Anything else, or the end of the input, returns the gains and finishes.
 fn balance_range(
@@ -278,13 +326,14 @@ fn balance_range(
     sleep: impl Fn(Duration),
     mut next: impl FnMut() -> Option<String>,
 ) {
-    let say = |line: &str| {
-        let mut out = std::io::stdout();
-        writeln!(out, "{line}").and_then(|()| out.flush()).ok();
-    };
     // The test harness leaves its own line open.
     say("");
     say(&format!("ORIGINAL: {original:?}"));
+    say(&format!(
+        "VOLUMES do início, na escala do Alloy: Game {:.0}%, Chat {:.0}%.",
+        peak(&original[0].gains) * 100.0,
+        peak(&original[1].gains) * 100.0
+    ));
     assert!(
         original
             .iter()
@@ -295,32 +344,14 @@ fn balance_range(
     let references = session.references.clone();
     let mut slowest = Duration::ZERO;
     let mut go = |session: &mut BalanceSession, position: i16| {
+        let previous = session.confirmed.clone().map(|route| route.gains);
         let targets = mix_gains(&references[0], &references[1], position).unwrap();
         let started = Instant::now();
         let outcome = apply_pair(writer, &session.confirmed, &targets, started);
         slowest = slowest.max(started.elapsed());
         let PairOutcome::Confirmed(confirmed) = outcome else {
             say(&format!("SEM CONFIRMAÇÃO em {position}: {outcome:?}"));
-            // Only gains this bench wrote are taken back, and only once.
-            let live = writer.read_pair(Instant::now() + Duration::from_millis(500));
-            let own = live.as_ref().is_ok_and(|live| {
-                (0..2).all(|i| {
-                    live[i].instance == original[i].instance
-                        && live[i].muted == original[i].muted
-                        && (same_gains(&live[i].gains, &targets[i])
-                            || same_gains(&live[i].gains, &session.confirmed[i].gains))
-                })
-            });
-            let back = own
-                && matches!(
-                    apply_pair(writer, &live.unwrap(), &references, Instant::now()),
-                    PairOutcome::Confirmed(_)
-                );
-            say(if back {
-                "RESTAURADO: volumes iguais aos do início."
-            } else {
-                "VOLUMES NÃO RESTAURADOS: ver ORIGINAL acima."
-            });
+            give_back(writer, original, &[&targets, &previous], &sleep, say);
             panic!("balanço sem confirmação em {position}; não repetir");
         };
         session.confirm(position, references.clone(), confirmed);
@@ -333,11 +364,13 @@ fn balance_range(
         if let Ok(live) = writer.read_pair(Instant::now() + Duration::from_millis(500)) {
             session.observe(live);
         }
-        assert!(
-            session.position == position && !session.reset_external,
-            "o volume mudou depois da confirmação em {position}: {:?}; VOLUMES NÃO RESTAURADOS",
-            session.confirmed
-        );
+        if session.position != position || session.reset_external {
+            say(&format!(
+                "MUDOU depois de confirmar {position}: {session:?}"
+            ));
+            give_back(writer, original, &[&targets, &previous], &sleep, say);
+            panic!("o volume mudou depois da confirmação em {position}; não repetir");
+        }
     };
     loop {
         say("PRONTO");
@@ -368,9 +401,10 @@ fn balance_range(
 
 #[test]
 fn the_balance_range_bench_returns_the_gains_even_when_a_write_is_lost() {
-    use alloy_core::astro::audio::{PairRoute, WriteError};
+    use alloy_core::astro::audio::WriteError;
+    use std::cell::Cell;
 
-    struct Fake {
+    struct Fake<'a> {
         live: [RouteReading; 2],
         writes: usize,
         /// Applied without an answer, as a readback that never arrives.
@@ -378,9 +412,21 @@ fn the_balance_range_bench_returns_the_gains_even_when_a_write_is_lost() {
         /// The same write also meets another program changing the volume.
         external: bool,
         ends: Vec<[f64; 2]>,
+        /// Another program changes this route before the next reading.
+        intruder: &'a Cell<Option<usize>>,
+        /// Readings that fail after the lost write.
+        blind: usize,
     }
-    impl PairWriter for Fake {
+    impl PairWriter for Fake<'_> {
         fn read_pair(&mut self, _: Instant) -> Result<[RouteReading; 2], WriteError> {
+            if let Some(index) = self.intruder.take() {
+                self.live[index].gains = vec![0.33; 2];
+                self.live[index].revision += 1;
+            }
+            if self.lost.is_some_and(|lost| self.writes >= lost) && self.blind > 0 {
+                self.blind -= 1;
+                return Err(WriteError::Conflict);
+            }
             Ok(self.live.clone())
         }
         fn write_gain(
@@ -412,42 +458,72 @@ fn the_balance_range_bench_returns_the_gains_even_when_a_write_is_lost() {
         gains: vec![gain, gain / 2.0],
         muted: false,
     });
-    let run = |lost, external| {
+    // `during` is the request, or the pause, in which another program changes a route.
+    let run = |lost, external, during: Option<(&str, usize)>, pause: Option<usize>| {
+        let intruder = Cell::new(None);
+        let pauses = Cell::new(0);
         let mut fake = Fake {
             live: original.clone(),
             writes: 0,
             lost,
             external,
             ends: Vec::new(),
+            intruder: &intruder,
+            blind: 2,
         };
         let mut asked = ["percorrer", "chat", "jogo"].into_iter();
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             balance_range(
                 &mut fake,
                 &original,
-                |_| {},
-                || asked.next().map(String::from),
+                |_| {
+                    pauses.set(pauses.get() + 1);
+                    if pause == Some(pauses.get()) {
+                        intruder.set(Some(1));
+                    }
+                },
+                || {
+                    let next = asked.next();
+                    if let Some((request, route)) = during
+                        && next == Some(request)
+                    {
+                        intruder.set(Some(route));
+                    }
+                    next.map(String::from)
+                },
             );
         }));
-        let same = (0..2).all(|i| same_gains(&fake.live[i].gains, &original[i].gains));
-        (result.is_ok(), same, fake)
+        let same = [0, 1].map(|i| same_gains(&fake.live[i].gains, &original[i].gains));
+        (result.is_ok(), same, fake.live.clone(), fake.ends)
     };
-    let (finished, same, fake) = run(None, false);
-    assert!(finished && same);
-    assert!(fake.ends.contains(&[0.0, 0.6]) && fake.ends.contains(&[0.8, 0.0]));
-    assert!(
-        fake.ends
-            .iter()
-            .all(|[game, chat]| *game <= 0.8 && *chat <= 0.6)
-    );
+    let (finished, same, _, ends) = run(None, false, None, None);
+    assert!(finished && same == [true; 2]);
+    assert!(ends.contains(&[0.0, 0.6]) && ends.contains(&[0.8, 0.0]));
+    assert!(ends.iter().all(|[game, chat]| *game <= 0.8 && *chat <= 0.6));
+    // Someone else changed one volume: it stays, and the other one still returns.
+    let one_left = |same: [bool; 2], live: &[RouteReading; 2]| {
+        let changed = usize::from(same[0]);
+        assert!(same[1 - changed] && !same[changed]);
+        assert_eq!(live[changed].gains, [0.33; 2]);
+    };
     for lost in [1, 20, 50] {
-        let (finished, same, _) = run(Some(lost), false);
-        assert!(!finished && same, "escrita {lost}");
-        // Someone else changed it: that volume is not overwritten.
-        let (finished, _, fake) = run(Some(lost), true);
+        let (finished, same, ..) = run(Some(lost), false, None, None);
+        assert!(!finished && same == [true; 2], "escrita {lost}");
+        let (finished, same, live, _) = run(Some(lost), true, None, None);
         assert!(!finished);
-        assert!(fake.live.iter().any(|route| route.gains == [0.33; 2]));
-        assert_eq!(fake.writes, lost);
+        one_left(same, &live);
+    }
+    // During the question at the Chat end, with Game silent: either volume.
+    for route in [0, 1] {
+        let (finished, same, live, _) = run(None, false, Some(("jogo", route)), None);
+        assert!(!finished);
+        one_left(same, &live);
+    }
+    // After a confirmation, with Game silent (20) and halfway (10).
+    for pause in [10, 20] {
+        let (finished, same, live, _) = run(None, false, None, Some(pause));
+        assert!(!finished);
+        one_left(same, &live);
     }
 }
 
