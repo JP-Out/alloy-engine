@@ -1935,6 +1935,56 @@ Nenhum passo grava na memória permanente. Antes de começar, anotar as bandas d
 | 10. Clicar em PRO e encerrar à força (`kill -9`); abrir e ler | Mesmo resultado do passo 9 |
 | 11. Desfazer o ganho do passo 1 e conferir os três slots | Iguais aos anotados |
 
+### REF-060 · Troca pelo botão do headset
+
+**Reprodução no A50, PR #87 em `3763218`, 22/12/2026.**
+
+1. Ler a memória, clicar no cartão 02 (REFERENCE+) e conferir o nome no editor.
+2. Ajustar a banda 4 para −7 dB e conferir “Não gravado” no slot 02.
+3. Clicar em PRO, confirmar “Em prévia” e tirar o ponteiro da linha sem clicar fora.
+4. Apertar uma vez o botão físico de equalização. A prévia terminou, o slot 03 ficou “Em uso” e o 02 manteve “Não gravado”. Nenhum preset estava selecionado. Os três pontos do PRO continuaram visíveis até um clique em uma área vazia.
+5. Voltar ao slot 02. O usuário confirmou a banda 4 em −7 dB.
+
+**Regressão visual com dados simulados.** O clique mantinha o foco no nome do preset. Em Chromium, retirar a seleção com esse foco preservado deixava a opacidade do botão em 1. Após a correção, o mesmo estado resulta em 0. O componente PresetMenu foi conferido em Chromium e WebKitGTK 2.54 nos dois temas. Em Chromium, conferir também o botão visível ao passar o ponteiro, navegar com Tab, abrir o menu ou usar uma tela sem hover. O teste de estilos fica em `tests/dom/preset-check.test.mjs`. Repetir no aplicativo recompilado com o botão físico para validar a integração.
+
+### REF-060 · Bancada física da prévia
+
+A50 Gen 4, canal Jogo, 22/12/2026. Passos 1 a 7 no Dev `3763218` e passos 8 a 11 em `2f656fc`. Gravação permanente desabilitada. Duas leituras GET iniciais coincidiram nos três slots, sem diferenças entre os bancos. Slot 02 em uso, banda 4 originalmente em +3 dB. Backup privado fora do Git.
+
+- **1 a 3.** O usuário percebeu a mudança de som em PRO e MEDIA com “Em prévia” e leve atraso. O preset pessoal acompanhou os ganhos após um clique adicional. Ao repetir sem usar Restaurar, Encerrar prévia devolveu a banda 4 a −7 dB e manteve “Não gravado”. Houve relato de estalos nas mudanças maiores, inclusive ao arrastar a banda 3 no Avançado e ao encerrar. Causa indeterminada. Tempos não cronometrados.
+- **4 e 5.** Aplicar ao slot 02 encerrou a prévia. Desfazer recuperou −7 dB. Um segundo Desfazer voltou ao padrão. Após refazer a edição e entrar em PRO, o som mudou ao sair para Controles. Ao voltar e ler a memória, o cartão 02 mostrava “Não gravado”, mas PRO permanecia selecionado. O cartão abriu as bandas editadas ao clique.
+- **6.** O usuário percebeu mudança sonora ao fechar com PRO em prévia. A leitura posterior coincidiu com o backup inicial. O usuário esclareceu que alterou outra banda na última tentativa. Sem conferência imediatamente antes da prévia, a preservação da edição nesse passo ficou inconclusiva. Repetir com valor confirmado.
+- **7.** Após a troca física descrita acima e o retorno ao slot 02, duas leituras confirmaram apenas a alteração temporária da banda 4 (−7 dB ativo e +3 dB gravado). Demais bandas e ajustes nativos verificados iguais ao backup.
+- **8.** O sistema suspendeu por 16 segundos com PRO em prévia. Na retomada, apareceu o aviso de interrupção. Após **Restaurar slot 02**, o aviso desapareceu e o cartão 02 mostrou “Em uso” e “Não gravado”. O editor continuou em PRO, com o preset marcado em azul. Ao clicar no cartão 02, o usuário confirmou −7 dB. Recuperação confirmada, seleção visual pendente de revisão.
+- **9, com o Alloy aberto: reprovado.** Ao reconectar a base durante PRO, o aplicativo mostrou “Sem resposta” e “Falha na leitura” da bateria, sem oferecer **Restaurar slot 02**. Ocorreu em outra porta e de novo na original. Nas duas vezes, o bloqueio da conexão foi criado 1 a 2 segundos após a enumeração USB. O registro da prévia foi preservado. O erro exato não foi registrado. Hipótese: a primeira consulta ocorre antes de a base inicializar, e uma falha nela bloqueia a conexão até a próxima reconexão. Essa regra de leitura é anterior ao PR #87.
+- **9, com o Alloy fechado: aprovado.** Base reconectada na mesma porta e aplicativo aberto mais de 10 segundos depois. A bateria e o aviso apareceram. **Restaurar slot 02** devolveu −7 dB com “Não gravado”.
+- **10.** `kill -9` com PRO em prévia. O registro foi preservado. Ao reabrir e ler, o aviso apareceu e o som não mudou antes do clique. **Restaurar slot 02** devolveu −7 dB com “Não gravado”.
+- **11.** Com a edição desfeita e o aplicativo fechado, uma leitura GET coincidiu com o backup inicial nos três slots, ativos e gravados, e nos ajustes nativos verificados. Nenhum registro de prévia restante.
+- **9, repetido com o Alloy aberto após a correção: aviso exibido.** A primeira consulta passou a esperar após a enumeração USB, inclusive em **Ler memória**. Com 5 segundos (`9706cc2`), a consulta terminou em `Timeout` e a conexão foi bloqueada. Com 20 segundos, a base reconectou sem falha nem bloqueio e **Restaurar slot 02** apareceu, sem reiniciar o aplicativo. O tempo mínimo entre 5 e 20 segundos não foi medido, nem se a demora é da base ou do enlace com o fone. O bloqueio por falha de comunicação não mudou, e o log passa a citar a consulta sem resposta.
+  - **Slots iguais ao backup depois: confirmado.** A leitura feita logo após fechar o aplicativo é idêntica à inicial: slot em uso, três slots e ajustes nativos. Nenhum registro de prévia restante.
+  - **Devolução dos −7 dB por Restaurar: não confirmada nesta repetição.** O registro da prévia foi apagado, o que sugere que a restauração terminou, mas o valor não foi anotado. Os −7 dB foram confirmados no passo 9 com o Alloy fechado e no passo 10.
+- **Estalos sem a prévia, 23/12/2026.** O usuário testou no A50 a main `27ed460`, que não tem a prévia, com trocas de slot e uma edição ao vivo, e o estalo continuou. A prévia não é a causa única. O usuário acha que vem do próprio fone; não comprovado. Falta apertar o botão do headset com o Alloy fechado.
+- **Pendente:** a [repetição no A50](#ref-060--repetição-no-a50).
+
+### REF-060 · Correções depois da bancada
+
+Só com headset simulado. `tests/preset-preview.test.mjs`: **Restaurar slot** abre o slot em uso e, se falhar, não troca o que está aberto; voltar à tela, ou encerrar a prévia com a janela oculta, abre o slot em uso; um preset que não tocava, ou escolhido depois, continua aberto; com a prévia interrompida, o editor espera a restauração. `tests/dom/slot-memory.test.mjs`: **Novo preset**, **Duplicar** e **Importar** tocam uma única vez, com ou sem outra prévia, e só selecionam quando o headset não aceita alterações. Sem cada correção, o teste correspondente falha.
+
+No aplicativo Dev compilado, com WebKitGTK: voltar de Controles depois de uma prévia e ler a memória abre o slot 02; duplicar PRO deixa a cópia "Em prévia".
+
+### REF-060 · Repetição no A50
+
+Nenhum passo grava na memória permanente. Antes de começar, ler e guardar os três slots. Usar som no canal Jogo.
+
+| Passo | Resultado esperado |
+| --- | --- |
+| 1. No slot em uso, mudar a banda 4 para −7 dB e conferir o valor. Clicar em PRO, fechar o Alloy, abrir e ler | O slot mostra −7 dB e "Não gravado" |
+| 2. Clicar em PRO, ir a Controles, voltar e ler | O editor abre o slot em uso, com −7 dB, sem outro clique |
+| 3. Duplicar PRO e mudar um ganho da cópia | A cópia toca ao ser criada; o som acompanha a mudança |
+| 4. Clicar em PRO, desconectar o USB da base com o Alloy aberto, reconectar, esperar 20 segundos e ler | Aviso e **Restaurar slot NN** |
+| 5. **Restaurar slot NN** e, antes de desfazer a edição, ler os slots | O editor abre o slot, com −7 dB lidos do headset |
+| 6. Desfazer a edição, fechar o Alloy e ler os slots | Iguais aos guardados |
+
 ## REF-058 · Gravar os ajustes do headset sozinho
 
 **Automatizado, sempre com headset simulado.**

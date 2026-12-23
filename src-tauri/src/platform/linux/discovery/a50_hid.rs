@@ -237,8 +237,8 @@ impl HidRaw {
     }
 }
 
-impl ReportIo for HidRaw {
-    fn exchange(
+impl HidRaw {
+    fn transfer(
         &mut self,
         expected: &Context,
         request: Request,
@@ -327,6 +327,24 @@ impl ReportIo for HidRaw {
                 }
             }
         }
+    }
+}
+
+impl ReportIo for HidRaw {
+    fn exchange(
+        &mut self,
+        expected: &Context,
+        request: Request,
+        deadline: Instant,
+    ) -> Result<[u8; REPORT_SIZE], OperationError> {
+        self.transfer(expected, request, deadline)
+            .inspect_err(|error| {
+                // Base and headset answer different queries: the name tells which one
+                // is missing. Writes may carry a name typed by the user.
+                if *error == OperationError::Timeout && !request.modifies() {
+                    eprintln!("Consulta ao ASTRO sem resposta: {request:?}");
+                }
+            })
     }
 
     fn close(&mut self) {

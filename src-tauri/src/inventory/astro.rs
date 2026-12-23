@@ -1096,6 +1096,43 @@ mod tests {
     }
 
     #[test]
+    fn ending_a_simulated_preview_restarts_the_wait_or_points_to_the_edited_slot() {
+        for edited in [false, true] {
+            let mut demo = fixture(DemoScenario::On);
+            let memory = demo.memory().memory.unwrap();
+            let slot = memory.active_slot;
+            if edited {
+                let mut values = memory.slots[usize::from(slot - 1)].active.clone();
+                values.bands = memory.slots[usize::from(slot % 3)].active.bands;
+                let revision = demo.memory().revision.unwrap();
+                let edit = EqMemoryIntent::Apply { slot, values };
+                demo.operate(revision, edit, later(0)).unwrap();
+            }
+            change(&mut demo, 35);
+            let preset = &alloy_core::astro::equalizer::factory_presets()[3];
+            let play = EqMemoryIntent::Preview {
+                slot,
+                bands: preset.bands,
+                preset: preset.name.clone(),
+            };
+            let revision = demo.memory().revision.unwrap();
+            demo.operate(revision, play, later(1)).unwrap();
+            assert_eq!(save_state(&demo), Some(SettingsSaveState::PreviewPending));
+            demo.tick(later(30));
+            assert_eq!(demo.snapshot.sidetone.unwrap().saved, 0);
+            demo.operate(0, EqMemoryIntent::EndPreview, later(30))
+                .unwrap();
+            let save = demo.snapshot.settings_save.clone().unwrap();
+            if edited {
+                assert_eq!(save.state, SettingsSaveState::SlotsPending);
+                assert_eq!(save.slots, [slot]);
+            } else {
+                assert_eq!(save.state, SettingsSaveState::Waiting);
+            }
+        }
+    }
+
+    #[test]
     fn a_pending_setting_found_on_open_waits_for_the_user() {
         let mut demo = fixture(DemoScenario::Unsaved);
         assert_eq!(save_state(&demo), Some(SettingsSaveState::Found));

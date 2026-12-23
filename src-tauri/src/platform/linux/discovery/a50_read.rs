@@ -2,7 +2,7 @@
 
 use std::{
     collections::BTreeSet,
-    path::PathBuf,
+    path::{Path, PathBuf},
     sync::{
         Arc, Condvar, Mutex,
         mpsc::{Receiver, SyncSender, sync_channel},
@@ -45,6 +45,30 @@ use alloy_core::{
 
 /// Next background read after another process held the device.
 const BACKGROUND_RETRY: Duration = Duration::from_secs(30);
+
+/// How long a base is left alone after its USB enumeration. A failed exchange
+/// blocks the connection until the next one, and it left a query sent five seconds
+/// after the enumeration unanswered. Twenty were enough on the bench (REF-060).
+const SETTLE: Duration = Duration::from_secs(20);
+
+/// When a connection may be queried for the first time. Counted from the
+/// enumeration, so an application opened with the base connected does not wait.
+fn settled_at(usb: &Path, now: Instant) -> Instant {
+    let enumerated = udev::Device::from_syspath(usb).ok().and_then(|device| {
+        let micros = device.property_value("USEC_INITIALIZED")?.to_str()?;
+        micros.parse().ok().map(Duration::from_micros)
+    });
+    // The clock of the udev timestamp.
+    let clock = rustix::time::clock_gettime(rustix::time::ClockId::Monotonic);
+    let clock = Duration::new(clock.tv_sec as u64, clock.tv_nsec as u32);
+    now + settle_left(enumerated, clock)
+}
+
+/// An unknown or impossible timestamp waits the whole interval.
+fn settle_left(enumerated: Option<Duration>, clock: Duration) -> Duration {
+    let age = enumerated.and_then(|at| clock.checked_sub(at));
+    SETTLE.saturating_sub(age.unwrap_or_default())
+}
 
 #[derive(Clone, PartialEq, Eq)]
 struct Target {
@@ -447,9 +471,16 @@ struct ReadSession {
     viewed: Option<bool>,
     /// The last published availability, to publish the save again without a reading.
     status: Option<Availability>,
+    /// Nothing is sent to a base that was just connected before this instant.
+    settled_at: Option<Instant>,
 }
 
 impl ReadSession {
+    /// The instant to wait for, while the base is still starting.
+    fn settling(&self, now: Instant) -> Option<Instant> {
+        self.settled_at.filter(|at| now < *at)
+    }
+
     fn preview_ended(&self, view_epoch: u64, stop: bool) -> bool {
         self.memory.preview_live() && (stop || self.preview_epoch != view_epoch)
     }
@@ -591,7 +622,11 @@ fn take_settings_save(
     let request = input.settings_request.take();
     sessions
         .iter()
-        .filter(|(target, _)| input.targets.contains(target))
+        // A base that is still starting answers nothing, and a refused attempt would
+        // look like a failed save.
+        .filter(|(target, session)| {
+            input.targets.contains(target) && session.settling(now).is_none()
+        })
         .find_map(|(target, session)| {
             let accepted = match &request {
                 Some((context, accepted)) if *context == target.context => {
@@ -607,6 +642,34 @@ fn take_settings_save(
                 response: sync_channel(1).0,
             })
         })
+}
+
+/// Returns the job to the queue while its base is starting: the reading waits for
+/// the base instead of failing. The next poll wakes the worker to take it again.
+fn hold_while_settling(
+    input: &mut Input,
+    sessions: &[(Target, ReadSession)],
+    retired_usb: &BTreeSet<String>,
+    job: MemoryJob,
+) -> Option<MemoryJob> {
+    let settling = sessions.iter().any(|(target, session)| {
+        // A blocked connection is not polled: its refusal is answered at once.
+        target.context == job.context
+            && !usb_quarantined(retired_usb, &target.usb_token)
+            && session.settling(Instant::now()).is_some()
+    });
+    if !settling {
+        return Some(job);
+    }
+    input.active_memory = None;
+    if input.stop || input.view_epoch != job.epoch {
+        let _ = job.response.send(EqMemorySnapshot::unavailable(
+            Availability::TemporarilyUnavailable,
+        ));
+    } else {
+        input.memory_job = Some(job);
+    }
+    None
 }
 
 fn run(
@@ -665,6 +728,7 @@ fn run(
             if !sessions.iter().any(|(known, _)| *known == target) {
                 let session = ReadSession {
                     savable: a50_memory::savable(gates),
+                    settled_at: Some(settled_at(&target.path.usb, Instant::now())),
                     ..ReadSession::default()
                 };
                 sessions.push((target, session));
@@ -688,6 +752,9 @@ fn run(
                 session.saver.dismiss();
             }
         }
+        let memory = memory.and_then(|job| {
+            hold_while_settling(&mut state.lock().unwrap(), &sessions, &retired_usb, job)
+        });
         if let Some(job) = edit {
             // A block that cannot be stored or read keeps physical writes closed.
             let outcome = if blocks.failure(&retired_usb) {
@@ -1032,6 +1099,9 @@ impl ReadSession {
             self.handle = None;
             return expiry(self);
         }
+        if let Some(at) = self.settling(now) {
+            return expiry(self).into_iter().chain([at]).min();
+        }
         // Between background reads the node and the device lock are released, as
         // in a hidden window, so another channel can still use the headset.
         let background = scope == ReadScope::Background;
@@ -1159,6 +1229,9 @@ impl ReadSession {
         link: Link<'_>,
         gates: Gates,
     ) -> Result<(), OperationError> {
+        if self.settling(Instant::now()).is_some() {
+            return Err(OperationError::NotAuthorized);
+        }
         if self.handle.is_none() {
             let Link {
                 control,
@@ -1701,8 +1774,9 @@ fn quarantine_after_exchange(
     if !matches!(
         error,
         OperationError::NotAuthorized | OperationError::PermissionDenied | OperationError::Stale
-    ) {
-        retired.insert(usb_token.to_owned());
+    ) && retired.insert(usb_token.to_owned())
+    {
+        eprintln!("Conexão USB do ASTRO bloqueada após falha de comunicação: {error:?}");
     }
 }
 
@@ -2152,6 +2226,57 @@ mod shared_block_tests {
         assert!(session.retry.unwrap() < Instant::now() + Duration::from_secs(3));
     }
 
+    #[test]
+    fn the_wait_counts_from_the_usb_enumeration() {
+        let at = Duration::from_secs;
+        assert_eq!(settle_left(Some(at(100)), at(101)), SETTLE - at(1));
+        // Connected long before the application opened: no wait.
+        assert_eq!(settle_left(Some(at(100)), at(100) + SETTLE), Duration::ZERO);
+        assert_eq!(settle_left(Some(at(100)), at(900)), Duration::ZERO);
+        // Unknown, or ahead of the clock.
+        assert_eq!(settle_left(None, at(900)), SETTLE);
+        assert_eq!(settle_left(Some(at(901)), at(900)), SETTLE);
+    }
+
+    #[test]
+    fn a_base_just_connected_is_neither_opened_nor_blocked() {
+        let control = ReadTargets::default();
+        control.modify(|state| {
+            state.targets = vec![target()];
+            state.activity = AstroActivity::Home;
+            true
+        });
+        let shared = Mutex::new(Published::for_tests());
+        let link = Link {
+            control: &control,
+            shared: &shared,
+            safety: None,
+        };
+        let mut retired = BTreeSet::new();
+        let ready = Instant::now() + Duration::from_secs(60);
+        let mut session = ReadSession {
+            settled_at: Some(ready),
+            ..ReadSession::default()
+        };
+        let gates = Gates::READ_ONLY;
+        let next = session.poll(&target(), ReadScope::Home, link, gates, &mut retired);
+        assert_eq!(next, Some(ready));
+        assert!(session.backoff.is_none(), "nenhuma tentativa");
+        assert_eq!(
+            session.connect(&target(), link, gates),
+            Err(OperationError::NotAuthorized)
+        );
+        // An explicit retry does not skip the wait.
+        control.retry();
+        let next = session.poll(&target(), ReadScope::Home, link, gates, &mut retired);
+        assert_eq!(next, Some(ready));
+        assert!(session.backoff.is_none() && retired.is_empty());
+        // Then the first attempt happens.
+        session.settled_at = Some(Instant::now());
+        session.poll(&target(), ReadScope::Home, link, gates, &mut retired);
+        assert!(session.backoff.is_some());
+    }
+
     /// Dev in use must not leave Stable "in use" when its window comes back,
     /// and the headset returns to the background reads without a user action.
     #[test]
@@ -2381,6 +2506,45 @@ mod view_tests {
     }
 
     #[test]
+    fn a_memory_reading_waits_for_the_base_to_start() {
+        let target = target();
+        let (response, answer) = sync_channel(1);
+        let job = MemoryJob {
+            context: target.context.clone(),
+            epoch: 4,
+            request: MemoryRequest::Read,
+            response,
+        };
+        let mut input = Input {
+            view_epoch: 4,
+            ..Input::default()
+        };
+        let session = ReadSession {
+            settled_at: Some(Instant::now() + Duration::from_secs(60)),
+            ..ReadSession::default()
+        };
+        let mut sessions = vec![(target, session)];
+        let blocked = BTreeSet::from([ALL_USB.to_owned()]);
+        let job = hold_while_settling(&mut input, &sessions, &blocked, job).unwrap();
+        let retired = BTreeSet::new();
+        assert!(hold_while_settling(&mut input, &sessions, &retired, job).is_none());
+        assert!(answer.try_recv().is_err(), "a leitura continua na fila");
+        // Settled: the same job runs.
+        sessions[0].1.settled_at = Some(Instant::now());
+        let job = input.memory_job.take().unwrap();
+        let job = hold_while_settling(&mut input, &sessions, &retired, job).unwrap();
+        // The view closed meanwhile: answered, not queued again.
+        sessions[0].1.settled_at = Some(Instant::now() + Duration::from_secs(60));
+        input.view_epoch = 5;
+        assert!(hold_while_settling(&mut input, &sessions, &retired, job).is_none());
+        assert!(input.memory_job.is_none());
+        assert_eq!(
+            answer.try_recv().unwrap().availability,
+            Availability::TemporarilyUnavailable
+        );
+    }
+
+    #[test]
     fn leaving_the_view_or_exiting_ends_the_preview_before_any_other_work() {
         let target = target();
         let view = AstroActivity::Equalizer {
@@ -2593,6 +2757,43 @@ mod view_tests {
             save_state(&mut session, now),
             Some(SettingsSaveState::Waiting)
         );
+    }
+
+    #[test]
+    fn a_base_still_starting_is_neither_tried_nor_reported_as_a_failed_save() {
+        let start = Instant::now();
+        let after = |seconds| start + Duration::from_secs(seconds);
+        let mut session = changed(start);
+        session.settled_at = Some(after(20));
+        let mut sessions = vec![(target(), session)];
+        let mut input = Input {
+            targets: vec![target()],
+            ..Input::default()
+        };
+        // Neither the end of the wait nor the button starts an attempt.
+        for seconds in [5, 19] {
+            input.settings_request = Some((target().context, vec![pending(30)]));
+            assert_eq!(
+                saves(take_work(&mut input, &sessions, after(seconds))),
+                None
+            );
+            // Nothing stays queued, where it would hold the reading of the memory.
+            assert!(input.memory_job.is_none() && input.settings_request.is_none());
+        }
+        let state = save_state(&mut sessions[0].1, after(19));
+        assert_eq!(state, Some(SettingsSaveState::Waiting));
+        // The first reading of the settings comes after it, then the save.
+        let due = Some(vec![pending(30)]);
+        assert_eq!(saves(take_work(&mut input, &sessions, after(20))), due);
+
+        // A connection just made has no reading, so it has nothing to say or save.
+        let mut fresh = ReadSession {
+            savable: true,
+            settled_at: Some(after(20)),
+            ..ReadSession::default()
+        };
+        assert_eq!(save_state(&mut fresh, after(6)), None);
+        assert_eq!(fresh.saver.next(), None);
     }
 
     #[test]

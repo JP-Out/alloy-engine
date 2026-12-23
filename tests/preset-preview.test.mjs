@@ -32,8 +32,8 @@ const device = {
 };
 const wait = (time = 0) => new Promise((resolve) => setTimeout(resolve, time));
 
-let stop = () => {};
-afterEach(() => stop());
+const started = [];
+afterEach(() => started.splice(0).forEach((stop) => stop()));
 
 /** O slot 02 em uso tem uma edição não gravada: ativo −3, gravado 0. */
 async function connect({ reply, demo = false, read = true } = {}) {
@@ -118,23 +118,38 @@ async function connect({ reply, demo = false, read = true } = {}) {
     }),
   });
   await library.load();
-  const session = new SlotSession(library, device, demo, {
-    read: async () => sim.offline ?? view(),
-    change: (_id, _generation, _hid, expected, intent) =>
-      demo ? assert.fail("simulação") : change(expected, intent),
-    simulate: (_id, _generation, expected, intent) =>
-      demo ? change(expected, intent) : assert.fail("sessão física"),
-    names: async () => [null, null, null],
-    rename: () => assert.fail("sem renomear"),
-    errorText: () => "falha",
-  });
+  const create = () =>
+    new SlotSession(library, device, demo, {
+      read: async () => sim.offline ?? view(),
+      change: (_id, _generation, _hid, expected, intent) =>
+        demo ? assert.fail("simulação") : change(expected, intent),
+      simulate: (_id, _generation, expected, intent) =>
+        demo ? change(expected, intent) : assert.fail("sessão física"),
+      names: async () => [null, null, null],
+      rename: () => assert.fail("sem renomear"),
+      errorText: () => "falha",
+    });
+  const session = create();
   const end = session.start();
-  stop = end;
+  started.push(end);
+  /** Sai da tela, onde o backend devolve o slot, e volta a ela. */
+  const reenter = (interrupted = false) => {
+    end();
+    if (interrupted) sim.preview.live = false;
+    else if (sim.preview) {
+      headset.slots[sim.preview.slot - 1].active.bands = sim.preview.original;
+      sim.preview = null;
+    }
+    const next = create();
+    started.push(next.start());
+    return next;
+  };
   if (read) await session.read();
   return {
     ...sim,
     sim,
     end,
+    reenter,
     session,
     library,
     id: (target) => `${session.prefix}${target}`,
@@ -351,9 +366,20 @@ for (const [name, act] of [
     session.listen("media");
     await wait(250);
     assert.equal(calls.length, before, "nem começa outra prévia por cima");
+    // Uma restauração que falha não troca o que está aberto.
+    const open = bench.selected();
+    assert.equal(open, "media");
+    down = true;
+    await session.restorePreview();
+    assert.equal(bench.selected(), open);
+    down = false;
+    sim.offline = null;
+    await session.read();
+    assert.equal(bench.selected(), open);
     await session.restorePreview();
     returned(bench);
     assert.equal(session.snapshot().snapshot.preview, null);
+    assert.equal(bench.selected(), bench.id(2), "o slot restaurado abre");
   });
 
 test("o headset desligado durante a prévia é percebido na observação", async () => {
@@ -384,7 +410,7 @@ test("depois de uma devolução feita pelo backend, o rótulo some", async () =>
   await bench.session.read();
   returned(bench);
   assert.deepEqual(bench.kinds(), ["preview"]);
-  assert.equal(bench.selected(), "pro");
+  assert.equal(bench.selected(), bench.id(2), "o slot devolvido abre");
 });
 
 test("uma prévia sem dono, depois de recarregar, termina na leitura", async () => {
@@ -543,3 +569,46 @@ for (const accept of [false, true])
     assert.equal(sound(), 5, "o clique toca depois da resposta");
     assert.ok(!accept || kinds()[1] === "save");
   });
+
+test("voltar à tela depois de uma prévia abre o slot em uso", async () => {
+  const bench = await connect();
+  bench.session.listen("pro");
+  await wait(30);
+  const session = bench.reenter();
+  assert.equal(bench.selected(), "pro", "falta ler a memória");
+  await session.read();
+  returned({ ...bench, session });
+  assert.equal(bench.selected(), bench.id(2));
+  // Só vale para essa volta.
+  bench.library.select("media");
+  await session.read();
+  assert.equal(bench.selected(), "media");
+});
+
+test("voltar à tela mantém um preset que não tocava ou foi escolhido depois", async () => {
+  const bench = await connect();
+  bench.library.select("pro");
+  let session = bench.reenter();
+  await session.read();
+  assert.equal(bench.selected(), "pro");
+
+  const other = await connect();
+  other.session.listen("pro");
+  await wait(30);
+  session = other.reenter();
+  session.listen("pro");
+  await session.read();
+  assert.equal(other.selected(), "pro");
+});
+
+test("voltar à tela com a prévia interrompida espera a restauração", async () => {
+  const bench = await connect();
+  bench.session.listen("pro");
+  await wait(30);
+  const session = bench.reenter(true);
+  await session.read();
+  assert.equal(bench.selected(), "pro");
+  await session.restorePreview();
+  returned({ ...bench, session });
+  assert.equal(bench.selected(), bench.id(2));
+});

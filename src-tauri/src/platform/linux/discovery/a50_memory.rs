@@ -1932,6 +1932,39 @@ mod save_tests {
     }
 
     #[test]
+    fn a_slot_given_back_by_a_preview_is_judged_by_what_it_had_before() {
+        for restored in [false, true] {
+            for edited in [false, true] {
+                let mut device = device();
+                device.native.sidetone.active = 35;
+                let slot = usize::from(device.memory.active_slot - 1);
+                if edited {
+                    gain(&mut device.memory, slot, 2);
+                }
+                let mut bench = Bench::new(device);
+                bench.run(MemoryRequest::Read).unwrap();
+                bench.play(1).unwrap();
+                if restored {
+                    bench.session.interrupt_preview();
+                    bench.restore().unwrap();
+                } else {
+                    bench.end().unwrap();
+                }
+                let pending = if edited { vec![slot as u8 + 1] } else { vec![] };
+                assert_eq!(bench.session.preview_slot(), None);
+                assert_eq!(bench.session.pending_slots(), Some(pending));
+                let (attempt, _) = bench.save_settings(35);
+                let expected = if edited {
+                    SettingsAttempt::Refused
+                } else {
+                    SettingsAttempt::Saved
+                };
+                assert_eq!(attempt, expected);
+            }
+        }
+    }
+
+    #[test]
     fn a_save_of_the_settings_reports_each_way_it_can_fail() {
         let run = |change: fn(&mut Device)| {
             let mut bench = settings_bench(35);
