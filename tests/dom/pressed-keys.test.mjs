@@ -20,6 +20,7 @@ let server,
   VataSettings,
   KeyboardPreview,
   GEOMETRIES,
+  VATA_GEOMETRY,
   LocaleContext,
   pressedKeyId;
 before(async () => {
@@ -29,7 +30,8 @@ before(async () => {
   ({ VataSettings } = await load("/src/features/vata/settings.tsx"));
   ({ KeyboardPreview } = await load("/src/features/vata/preview.tsx"));
   ({ pressedKeyId } = await load("/src/features/vata/pressed-keys.ts"));
-  ({ KEYBOARD_GEOMETRIES: GEOMETRIES } = await load("/src/lib/contracts.ts"));
+  ({ KEYBOARD_GEOMETRIES: GEOMETRIES, VATA_KEYBOARD_GEOMETRY: VATA_GEOMETRY } =
+    await load("/src/lib/contracts.ts"));
   ({ LocaleContext } = await load("/src/lib/i18n.ts"));
 });
 after(async () => {
@@ -99,10 +101,11 @@ const CODES = [
   ),
 ];
 
-test("nos 15 pares, cada tecla desenhada tem um único code e só a Fn fica de fora", () => {
+test("nos 15 pares e no VATA, cada tecla desenhada tem um único code e só a Fn fica de fora", () => {
   assert.equal(GEOMETRIES.length, 15);
-  for (const { id, layout, keys } of GEOMETRIES) {
-    const reached = CODES.map((code) => pressedKeyId(code, layout)).filter(
+  for (const geometry of [...GEOMETRIES, VATA_GEOMETRY]) {
+    const { id, keys } = geometry;
+    const reached = CODES.map((code) => pressedKeyId(code, geometry)).filter(
       (key) => keys.some((item) => item.id === key),
     );
     assert.equal(new Set(reached).size, reached.length, `${id}: repetida`);
@@ -115,7 +118,8 @@ test("nos 15 pares, cada tecla desenhada tem um único code e só a Fn fica de f
 });
 
 test("o code segue a posição física de cada layout, não a legenda americana", () => {
-  const at = (layout, codes) => codes.map((code) => pressedKeyId(code, layout));
+  const at = (layout, codes) =>
+    codes.map((code) => pressedKeyId(code, { id: layout, layout }));
   const around = [
     "Backquote",
     "BracketLeft",
@@ -174,7 +178,7 @@ test("o code segue a posição física de cada layout, não a legenda americana"
     "key.super_right",
   ]);
   for (const code of ["", "Unidentified", "AudioVolumeUp", "constructor"]) {
-    assert.equal(pressedKeyId(code, "abnt2"), null, code);
+    assert.equal(pressedKeyId(code, VATA_GEOMETRY), null, code);
   }
 });
 
@@ -294,6 +298,33 @@ test("desligar tira o destaque e os ouvintes; ligar de novo começa limpo", asyn
   await render(preview(geometryOf("ansi-tkl")));
   assert.deepEqual(lit(), []);
   listeners.mock.restore();
+});
+
+test("na Iluminação do VATA, o ponto e o zero largo do bloco numérico acendem", async () => {
+  await render(
+    createElement(VataLighting, {
+      device: vata,
+      heading: { current: null },
+      demo: false,
+      active: true,
+      preferences: {
+        id: vata.id,
+        scope: "model",
+        customName: null,
+        lastAccess: null,
+        battery: { mode: "global" },
+        keyboard: { mode: "global" },
+        highlightKeys: true,
+      },
+    }),
+  );
+  await settle();
+  // `NumpadComma` é a posição que só o ABNT2 genérico tem.
+  await press("NumpadComma");
+  assert.deepEqual(lit(), []);
+  await press("NumpadDecimal");
+  await press("Numpad0");
+  assert.deepEqual(lit().sort(), ["num_0:lit", "num_period:lit"]);
 });
 
 test("na Iluminação, depende da preferência, da conexão e da tela visível", async () => {
