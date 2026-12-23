@@ -1960,4 +1960,5 @@ A50 Gen 4, canal Jogo, 22/12/2026. Passos 1 a 7 no Dev `3763218` e passos 8 a 11
 - **9, com o Alloy fechado: aprovado.** Base reconectada na mesma porta e aplicativo aberto mais de 10 segundos depois. A bateria e o aviso apareceram. **Restaurar slot 02** devolveu −7 dB com “Não gravado”.
 - **10.** `kill -9` com PRO em prévia. O registro foi preservado. Ao reabrir e ler, o aviso apareceu e o som não mudou antes do clique. **Restaurar slot 02** devolveu −7 dB com “Não gravado”.
 - **11.** Com a edição desfeita e o aplicativo fechado, uma leitura GET coincidiu com o backup inicial nos três slots, ativos e gravados, e nos ajustes nativos verificados. Nenhum registro de prévia restante.
-- **Pendentes:** corrigir a reconexão com o Alloy aberto e repetir o passo 9, rever a seleção do editor após Restaurar slot e repetir o passo 6 com valor confirmado.
+- **Correção da reconexão, ainda sem ensaio no A50.** O aplicativo espera 5 segundos após a enumeração USB antes da primeira consulta, inclusive em **Ler memória**. O bloqueio por falha de comunicação não mudou e agora registra o erro no log. Testes em `a50_read.rs`, com horários simulados. O prazo de 5 segundos é uma estimativa a confirmar no aparelho.
+- **Pendentes:** repetir o passo 9 com o Alloy aberto, rever a seleção do editor após Restaurar slot e repetir o passo 6 com valor confirmado.
