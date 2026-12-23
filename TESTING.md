@@ -2202,7 +2202,7 @@ A demonstração usa `ALLOY_SIMULATION_SCENARIO=present` e, opcionalmente, `ALLO
 
 **Roteiro no aparelho, não executado.** Só leitura, sem ajuste nem gravação. Instalar a regra e abrir o app no computador do usuário pedem autorização.
 
-1. Copiar `packaging/logitech-dex/72-alloy-engine-dex.rules` para `/etc/udev/rules.d/`, executar `udevadm control --reload` e reconectar o receptor. Conferir com `getfacl` que só a interface 02 recebeu acesso.
+1. Copiar `packaging/logitech-dex/72-alloy-engine-dex.rules` para `/etc/udev/rules.d/`, executar `udevadm control --reload` e reconectar o receptor. Conferir com `getfacl` que só o nó da interface 02 recebeu acesso. Se o kernel tiver criado um nó próprio para o mouse pareado, abaixo do nó do receptor, ele também deve ficar sem acesso.
 2. Abrir o Dev com `ALLOY_DEX_READ=read-only` e perfil descartável. O mouse aparece na Home, sem fio, com a carga.
 3. Em Controles, comparar os cinco níveis, o LOD e a taxa com `python -B sonda.py cabo` ou `receptor.py --mouse`. Em Configurações, comparar as versões. Nada pode ser ajustado.
 4. Desligar o mouse: "Sem resposta" em até 35 s, sem valores antigos. Ligar: volta em até 10 s com a tela aberta.

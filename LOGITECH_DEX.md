@@ -105,9 +105,9 @@ O protocolo fica em `crates/alloy-core/src/dex/hidpp.rs` e a abertura do nó em 
 - **Só consultas.** Os pedidos são os GET da tabela de `sonda.py` e `receptor.py`. Não existe no app um pedido de modo, ajuste ou gravação, e o que a sessão tentar mudar é recusado antes do envio.
 - **Identidade.** Interface 02, revisões 3703 (cabo) e 1404 (receptor), o descritor conhecido e o modelo `40b8c0a00000`. O receptor só é reconhecido depois de informar o WPID `40b8`: o mesmo c54d acompanha outros mouses. Sem permissão de acesso ele não pode informar, e aparece como dispositivo USB não identificado.
 - **O que é lido.** Versões, carga e, com o perfil 1 ativo e a memória no formato conhecido, os cinco níveis e a taxa. O setor é lido duas vezes e o CRC conferido. Fora disso, os níveis ficam indisponíveis. O número único da unidade não é guardado nem mostrado.
-- **Quando.** Ao conectar, ao abrir a tela e ao voltar o foco. Com a tela aberta, a cada 30 s, ou 5 s enquanto o mouse não responde; fora dela, a cada 5 min, ou 1 min sem resposta. O nó fica aberto só durante cada leitura, com a mesma trava de segurança do A50.
+- **Quando.** Ao conectar, ao abrir a tela e ao voltar o foco. Com a tela aberta, a cada 30 s, ou 5 s enquanto o mouse não responde; fora dela ou com a janela oculta, a cada 5 min, ou 1 min sem resposta. O nó fica aberto só durante cada leitura, com a mesma trava de segurança do A50.
 - **Sem resposta** é o mouse dormindo, desligado ou fora de alcance. Os últimos valores não ficam na tela.
-- **Acesso.** [Regra udev](packaging/logitech-dex/72-alloy-engine-dex.rules) só para a interface 02, fora do pacote e não instalada.
+- **Acesso.** [Regra udev](packaging/logitech-dex/72-alloy-engine-dex.rules) só para o nó da interface 02, sem o nó que o kernel pode criar para o mouse pareado, fora do pacote e não instalada.
 
 ## Recorte para o Figma
 

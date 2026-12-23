@@ -18,6 +18,9 @@ SUBSYSTEMS=="usb", ENV{ID_BUS}=="", IMPORT{builtin}="usb_id"
 ENV{ID_BUS}!="usb", GOTO="alloy_engine_dex_end"
 ENV{ID_VENDOR_ID}!="046d", GOTO="alloy_engine_dex_end"
 ENV{ID_USB_INTERFACE_NUM}!="02", GOTO="alloy_engine_dex_end"
+# O driver do receptor no kernel cria um nó por mouse pareado, abaixo do nó da
+# interface e com as mesmas propriedades. Por ele passam os movimentos.
+DEVPATH=="*/*:046D:C54D.*/*:046D:*", GOTO="alloy_engine_dex_end"
 ENV{ID_MODEL_ID}=="c0a0", ENV{ID_REVISION}=="3703", TAG+="uaccess"
 ENV{ID_MODEL_ID}=="c54d", ENV{ID_REVISION}=="1404", TAG+="uaccess"
 LABEL="alloy_engine_dex_end"
