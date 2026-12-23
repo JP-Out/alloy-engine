@@ -444,6 +444,48 @@ pub fn demo_memory() -> EqMemory {
     }
 }
 
+/// Orders the band writes to change the sound as few times as possible. A band at
+/// 0 dB does not filter, by the calculated response: its frequency and width change
+/// before its gain rises, or after it reaches 0 dB. With more than two audible writes
+/// left, the bands go through 0 dB in one write and take their gains in another. A
+/// live edit of a single band never needs that, so it is not interrupted.
+fn plan_bands(slot: u8, active: &EqBands, target: &EqBands, ops: &mut Vec<EqReport>) {
+    let gains = |bands: &EqBands| bands.as_array().map(|band| band.gain_db);
+    let (from, to) = (gains(active), gains(target));
+    let moved: Vec<EqBand> = active
+        .as_array()
+        .iter()
+        .zip(target.as_array())
+        .filter(|(before, after)| {
+            before.frequency_hz != after.frequency_hz || before.bandwidth_raw != after.bandwidth_raw
+        })
+        .map(|(_, after)| *after)
+        .collect();
+    let index = |band: &EqBand| usize::from(band.index - 1);
+    let (silent, sounding): (Vec<_>, Vec<_>) =
+        moved.into_iter().partition(|band| from[index(band)] == 0);
+    let audible: Vec<_> = sounding
+        .iter()
+        .map(index)
+        .filter(|&band| to[band] != 0)
+        .collect();
+    let mut first = to;
+    if audible.len() + usize::from(from != to) > 2 {
+        for band in audible {
+            first[band] = 0;
+        }
+    }
+    let set = |band| EqReport::SetBand(slot, band);
+    ops.extend(silent.into_iter().map(set));
+    if first != from {
+        ops.push(EqReport::SetGains(slot, first));
+    }
+    ops.extend(sounding.into_iter().map(set));
+    if to != first {
+        ops.push(EqReport::SetGains(slot, to));
+    }
+}
+
 pub fn plan_volatile(
     memory: &EqMemory,
     intent: &EqMemoryIntent,
@@ -472,17 +514,7 @@ pub fn plan_volatile(
                 name[..bytes.len()].copy_from_slice(bytes);
                 ops.push(EqReport::SetName(*n, name));
             }
-            let gains = values.bands.as_array().map(|band| band.gain_db);
-            if gains != active.bands.as_array().map(|band| band.gain_db) {
-                ops.push(EqReport::SetGains(*n, gains));
-            }
-            for (before, after) in active.bands.as_array().iter().zip(values.bands.as_array()) {
-                if before.frequency_hz != after.frequency_hz
-                    || before.bandwidth_raw != after.bandwidth_raw
-                {
-                    ops.push(EqReport::SetBand(*n, *after));
-                }
-            }
+            plan_bands(*n, &active.bands, &values.bands, &mut ops);
             ops
         }
         _ => return Err(OperationError::Invalid),
@@ -853,6 +885,8 @@ pub fn await_active_slot(
 }
 
 /// Verify each intermediate state. No operation is retried on uncertain results.
+/// The memory is observed twice before the first write and once after each write:
+/// that readback also authorizes the next one.
 pub fn verify_volatile(
     expected: &EqMemory,
     intent: &EqMemoryIntent,
@@ -899,8 +933,10 @@ fn verify_reports(
         };
         let mut desired = confirmed.clone();
         update_volatile(&mut desired, report).map_err(|error| failure(error, false))?;
-        if observe().map_err(|error| failure(error, false))? != confirmed {
-            return Err(failure(OperationError::Stale, false));
+        // Later writes follow the readback of the previous one immediately. Reading
+        // everything again would only make the intermediate sound last longer.
+        if confirmed_writes == 0 && observe().map_err(VolatileFailure::BeforeWrite)? != confirmed {
+            return Err(VolatileFailure::BeforeWrite(OperationError::Stale));
         }
         transmit(report).map_err(|error| {
             // The adapter only returns these three after a proven pre-send rejection.
@@ -1463,19 +1499,16 @@ mod tests {
             values: draft,
         };
         let own = std::cell::RefCell::new(backup.clone());
-        let mut reads = 0;
         let mut writes = 0;
         let failure = verify_volatile(
             &backup,
             &intent,
-            || {
-                reads += 1;
-                if reads == 4 {
+            || Ok(own.borrow().clone()),
+            |report| {
+                // Proven pre-send rejection of the second write.
+                if writes == 1 {
                     return Err(OperationError::PermissionDenied);
                 }
-                Ok(own.borrow().clone())
-            },
-            |report| {
                 writes += 1;
                 update_volatile(&mut own.borrow_mut(), report)
             },
@@ -1492,6 +1525,143 @@ mod tests {
                 pending_write: false,
             }
         );
+    }
+
+    fn edited(memory: &EqMemory, change: impl FnOnce(&mut [EqBand; 5])) -> EqMemoryIntent {
+        let mut values = memory.slots[1].active.clone();
+        let mut bands = *values.bands.as_array();
+        change(&mut bands);
+        values.bands = EqBands::try_from(bands).unwrap();
+        EqMemoryIntent::Apply { slot: 2, values }
+    }
+
+    #[test]
+    fn a_preset_changes_the_sound_at_most_twice_and_ends_with_its_bands() {
+        let mut library: Vec<_> = factory_presets()
+            .iter()
+            .map(|preset| preset.bands)
+            .collect();
+        library.push(demo_memory().slots[1].active.bands);
+        for from in &library {
+            for to in &library {
+                let mut memory = demo_memory();
+                memory.slots[1].active.bands = *from;
+                let intent = edited(&memory, |bands| *bands = *to.as_array());
+                let mut audible = 0;
+                for report in plan_volatile(&memory, &intent).unwrap() {
+                    let before = *memory.slots[1].active.bands.as_array();
+                    audible += usize::from(match report {
+                        EqReport::SetGains(..) => true,
+                        EqReport::SetBand(_, band) => {
+                            before[usize::from(band.index - 1)].gain_db != 0
+                        }
+                        report => panic!("{report:?}"),
+                    });
+                    update_volatile(&mut memory, report).unwrap();
+                }
+                assert_eq!(memory.slots[1].active.bands, *to);
+                assert!(
+                    audible <= 2,
+                    "{audible} mudanças audíveis: {from:?} → {to:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_live_edit_of_one_band_never_mutes_it() {
+        let memory = demo_memory();
+        let plan = |change: fn(&mut [EqBand; 5])| {
+            plan_volatile(&memory, &edited(&memory, change)).unwrap()
+        };
+        assert!(matches!(
+            plan(|bands| bands[1].gain_db = 5)[..],
+            [EqReport::SetGains(2, [7, 5, 1, 3, 2])]
+        ));
+        assert!(matches!(
+            plan(|bands| bands[1].frequency_hz = 300)[..],
+            [EqReport::SetBand(2, EqBand { index: 2, .. })]
+        ));
+        // Dragging a point changes both.
+        assert!(matches!(
+            plan(|bands| {
+                bands[1].gain_db = 5;
+                bands[1].frequency_hz = 300;
+            })[..],
+            [
+                EqReport::SetGains(2, [7, 5, 1, 3, 2]),
+                EqReport::SetBand(2, EqBand { index: 2, .. })
+            ]
+        ));
+    }
+
+    #[test]
+    fn a_band_at_zero_moves_before_it_sounds() {
+        let mut memory = demo_memory();
+        let flat = edited(&memory, |bands| bands[2].gain_db = 0);
+        for report in plan_volatile(&memory, &flat).unwrap() {
+            update_volatile(&mut memory, report).unwrap();
+        }
+        let raise = edited(&memory, |bands| {
+            bands[2].gain_db = 4;
+            bands[2].frequency_hz = 1000;
+        });
+        assert!(matches!(
+            plan_volatile(&memory, &raise).unwrap()[..],
+            [
+                EqReport::SetBand(2, EqBand { index: 3, .. }),
+                EqReport::SetGains(..)
+            ]
+        ));
+    }
+
+    #[test]
+    fn each_write_is_confirmed_by_one_readback_that_also_precedes_the_next() {
+        use std::cell::{Cell, RefCell};
+
+        let backup = demo_memory();
+        let intent = edited(&backup, |bands| {
+            *bands = *factory_presets()[4].bands.as_array()
+        });
+        let writes = plan_volatile(&backup, &intent).unwrap().len();
+        assert!(writes > 2);
+        // An external change after a readback is never confirmed as our own.
+        for external in [None, Some(2)] {
+            let hardware = RefCell::new(backup.clone());
+            let (reads, sent) = (Cell::new(0), Cell::new(0));
+            let result = verify_volatile(
+                &backup,
+                &intent,
+                || {
+                    reads.set(reads.get() + 1);
+                    assert!(reads.get() <= 2 + sent.get());
+                    Ok(hardware.borrow().clone())
+                },
+                |report| {
+                    assert_eq!(reads.get(), 2 + sent.get());
+                    sent.set(sent.get() + 1);
+                    if external == Some(sent.get()) {
+                        hardware.borrow_mut().active_slot = 3;
+                    }
+                    update_volatile(&mut hardware.borrow_mut(), report)
+                },
+            );
+            if external.is_none() {
+                assert_eq!(result, Ok(hardware.into_inner()));
+                assert_eq!((sent.get(), reads.get()), (writes, 2 + writes));
+            } else {
+                assert!(matches!(
+                    result,
+                    Err(VolatileFailure::Interrupted {
+                        cause: OperationError::Partial,
+                        confirmed_writes: 1,
+                        pending_write: true,
+                        ..
+                    })
+                ));
+                assert_eq!(sent.get(), 2);
+            }
+        }
     }
 
     #[test]

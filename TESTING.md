@@ -2083,3 +2083,57 @@ No passo 1, se o headset ainda estiver ligado 3 segundos depois da mudança, dev
 - **Não verificado:** Dolby, brilho, desligamento automático e a perda de energia da base com um ajuste pendente.
 - **Condição do teste:** havia outra sessão de usuário aberta em segundo plano no computador. Não deu para ver se algum navegador dela usava o headset, mas nada mudou sem ter sido pedido.
 - **Não testado no aparelho:** a volta depois de uma falha, com outro ajuste pendente ou com uma prévia pendente, coberta só com headset simulado.
+
+## REF-063 · Estalos ao mudar a equalização
+
+**Automatizado, sempre com headset simulado.** `memory.rs` cobre a ordem das escritas entre os cinco presets de fábrica e o REFERENCE+, o ajuste ao vivo de uma banda, a banda em 0 dB, a quantidade de leituras e a mudança externa no meio do lote. `a50_bench.rs` percorre a comparação abaixo inteira no headset simulado, sem `SAVE_VALUES`, a restauração depois de uma resposta perdida em três pontos e a recusa de restaurar sem o backup daquele headset.
+
+Contagem pelo planejador real, nas 30 trocas entre esses seis conjuntos de bandas. "Audível" é o comando que muda a resposta calculada:
+
+| Por troca | Antes | Depois |
+| --- | --- | --- |
+| Comandos audíveis, média e máximo | 4,6 e 6 | 2 e 2 |
+| Comandos, média e máximo | 5,1 e 6 | 6,1 e 7 |
+| Consultas entre a primeira e a última mudança, máximo | 325 | 198 |
+
+### Comparação de ouvido no A50
+
+Sem gravação na memória e sem microfone: João Pedro previu que medir pelo microfone do headset não funcionaria bem. Exige autorização, Alloy fechado e slots sem "Não gravado". O roteiro guarda um backup, compara tudo no fim e para na primeira dúvida.
+
+```sh
+python3 diagnosticos/astro_eq_acustica/estalo.py --preparar          # só compila, sem headset
+python3 diagnosticos/astro_eq_acustica/estalo.py <diretório privado novo> <slot em uso>
+python3 diagnosticos/astro_eq_acustica/estalo.py --botao             # à parte: botão do headset, sem HID
+python3 diagnosticos/astro_eq_acustica/estalo.py --restaurar <diretório da comparação interrompida> <slot em uso>
+```
+
+1. **Comparação, cerca de 3 minutos.** São cinco rodadas com um tom contínuo. Em cada uma, o slot em uso vai do PRO a outro preset de fábrica e volta, em A e de novo em B: uma vez com a ordem antiga dos comandos e outra com a nova, em sorteio. A pergunta é uma só: em qual estalou menos. O sorteio só aparece no fim. Para usar uma música no lugar do tom, passar o arquivo depois do slot.
+2. **Botão, com o Alloy fechado.** Apertar o botão de equalização até voltar ao slot inicial, com o tom e depois em silêncio, e dizer se estala.
+
+| Resultado | O que decide |
+| --- | --- |
+| Ordem nova escolhida nas cinco rodadas | A mudança reduz os estalos; por acaso, uma escolha unânime sairia 1 vez em 16 |
+| Escolhas divididas, "igual" ou ordem antiga | A redução não fica comprovada; manter ou não a mudança é escolha do usuário |
+| Botão estala com o tom | O headset também estala sozinho, e o Alloy não alcança esse estalo |
+| Botão estala em silêncio | O estalo não vem só do som tocado; baixar o volume durante a troca não basta |
+
+Durante a comparação, não tocar outro som nem apertar o botão do headset, que a interrompe. Ctrl+C cancela: a bancada termina a troca em curso, devolve o slot e sai. O `--restaurar` só serve para uma comparação que não devolveu o slot: exige o diretório dela e não escreve nada se os slots gravados diferirem do backup.
+
+**Limites.** A comparação não mede o tamanho do estalo, nem se ele cresce com o salto de ganho.
+
+#### Resultado no A50 · 23/12/2026
+
+Executado no `73faacd`, com autorização de João Pedro, que ouviu e respondeu. Nada foi gravado na memória, e os slots e ajustes terminaram iguais ao backup.
+
+| Rodada | A | B | Estalou menos |
+| --- | --- | --- | --- |
+| 1 | nova | antiga | nova |
+| 2 | antiga | nova | nova |
+| 3 | antiga | nova | nova |
+| 4 | nova | antiga | nova |
+| 5 | nova | antiga | nova |
+
+- **Troca de preset:** a ordem nova estalou menos nas cinco rodadas. Por acaso, uma escolha unânime sairia 1 vez em 16. Entre o primeiro e o último comando de cada troca, ela levou cerca de 1,1 s, contra 1,9 s da antiga.
+- **Botão do headset, com o Alloy fechado:** estalou com o tom e não estalou em silêncio. O headset também estala sozinho quando há som tocando, e o Alloy não alcança esse estalo.
+- **Relato a confirmar:** a transcrição automática de uma ligação, sem conferência, registra que, com o tom, o botão só estalou do slot 2 para o 3, e não do 1 para o 2. Se for assim, o estalo depende de quais slots são trocados, talvez da diferença entre as bandas. É hipótese.
+- **O que isso não prova:** que o estalo sumiu, nem a causa dele. A ordem nova foi a que estalou menos, não a que não estalou. Foram uma pessoa, um tom e um par de presets. A rodada 1 foi repetida uma vez, com o mesmo sorteio. Havia Spotify e mpv tocando antes do teste, e não se conferiu se foram pausados.

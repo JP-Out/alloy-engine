@@ -1118,7 +1118,7 @@ impl MemorySession {
 
 /// Simulated A50 behind the real session logic. No HID access.
 #[cfg(test)]
-mod save_tests {
+pub(super) mod save_tests {
     use super::*;
     use alloy_core::{
         DeviceId,
@@ -1183,6 +1183,24 @@ mod save_tests {
             lose_answer_at: None,
             edit_at_request: None,
             on_write: None,
+        }
+    }
+
+    /// The simulated headset alone, for a bench that has its own logic.
+    pub(in super::super) struct SimulatedHeadset(RefCell<Device>);
+
+    pub(in super::super) fn simulated_headset() -> SimulatedHeadset {
+        SimulatedHeadset(RefCell::new(device()))
+    }
+
+    impl SimulatedHeadset {
+        pub(in super::super) fn answer(&self, request: Request) -> Result<Reply, OperationError> {
+            reply(&mut self.0.borrow_mut(), Path::new(""), request)
+        }
+
+        pub(in super::super) fn state(&self) -> (EqMemory, KnownNativeBanks) {
+            let device = self.0.borrow();
+            (device.memory.clone(), device.native.clone())
         }
     }
 
