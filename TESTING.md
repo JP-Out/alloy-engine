@@ -617,7 +617,7 @@ Não comprovado:
 - Que o EQ não atua no canal Bate-papo. A evidência é a percepção do usuário, sem medição acústica nesse canal.
 - O efeito de `SAVE_VALUES` sobre edições pendentes de outro slot. O preflight do Alloy e esta bancada nunca enviaram o comando com outro slot pendente. Pelo comportamento global, é provável que também sejam gravadas.
 - O efeito em campos sem leitura: Dolby, brilho e desligamento automático.
-- Se edições do EQ não gravadas sobrevivem a um ciclo de energia.
+- Se edições do EQ não gravadas sobrevivem a um ciclo de energia que inclui a base. A desligar só o fone, sobreviveram no [teste de 23/12/2026](#retomada-da-gravação-quando-o-headset-volta).
 - A latência e a taxa de escrita aceitáveis durante o arrasto contínuo de uma banda.
 
 O ensaio enviou dois `0x61`, um por autorização, e não altera as travas do aplicativo. O produto continua recusando escrita e gravação no slot em uso e gravação com ajuste nativo pendente até a implementação aprovada das REFs 013 e 017.
@@ -2075,9 +2075,11 @@ No passo 1, se o headset ainda estiver ligado 3 segundos depois da mudança, dev
 
 | Passo | Resultado |
 | --- | --- |
-| 1 | **Aprovado.** O headset voltou com o ajuste pendente; o Alloy esperou 5 segundos e gravou uma única vez |
-| 2 | **Aprovado.** Nada foi gravado com o slot alterado, e o Alloy pediu para gravar ou restaurar o slot |
-| 3 | **Aprovado.** Slot restaurado, uma única gravação depois de 5 segundos. Slots, Retorno de voz, Noise Gate e Volume dos alertas iguais ao backup |
+| 1 | **Aprovado.** Retorno de voz de 0% para 1%. Desligamento percebido 3,4 s depois da mudança; o headset voltou 31 s depois, com "Não gravado". "Gravando…" começou 5,0 s depois da volta e durou 3,5 s. Uma gravação confirmada, sem outra nos 8 s seguintes, e os três slots iguais |
+| 2 | **Aprovado.** Banda 4 do slot 02 de +3 para +2 dB, sem gravar, e Retorno de voz de volta a 0%. Depois de 30 s desligado e 15 s da volta, nada foi gravado; a tela mostrava "Grave ou restaure o slot 02 para gravar este ajuste." |
+| 3 | **Aprovado.** Com o slot restaurado, "Gravando…" começou 5,0 s depois e durou 3,4 s. Uma gravação confirmada, sem outra nos 8 s seguintes. Valores gravados e ativos iguais ao backup: slot 02 em uso, Retorno de voz 0%, Noise Gate Casa e alertas 35% |
 
-- **Edição de slot não gravada:** continuou no headset depois de desligar só ele, pois o Alloy ainda a encontrou no passo 2. Foi observado uma vez; reconectar a base com uma edição pendente não fez parte do teste.
+- **Edição de slot não gravada:** medido pela primeira vez que ela sobrevive a desligar e ligar só o fone, com a base ligada. Uma observação.
+- **Não verificado:** Dolby, brilho, desligamento automático e a perda de energia da base com um ajuste pendente.
+- **Condição do teste:** havia outra sessão de usuário aberta em segundo plano no computador. Não deu para ver se algum navegador dela usava o headset, mas nada mudou sem ter sido pedido.
 - **Não testado no aparelho:** a volta depois de uma falha, com outro ajuste pendente ou com uma prévia pendente, coberta só com headset simulado.
