@@ -88,8 +88,8 @@ class Consulta:
         exigir(self.get(3) == d, "Identidade mudou")
 
 
-def localizar_cabo():
-    return localizar("c0a0", "3703", "PRO X 2 DEX")
+def localizar_cabo(*, requer_acesso=True):
+    return localizar("c0a0", "3703", "PRO X 2 DEX", requer_acesso=requer_acesso)
 
 
 def localizar(pid, revisao, produto, *, requer_acesso=True):

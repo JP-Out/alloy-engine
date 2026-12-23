@@ -61,6 +61,7 @@ import {
   effectiveDevices,
   personalizable,
 } from "./features/settings/preferences";
+import { DexPage } from "./features/dex/page";
 import { isDemoInventory } from "./features/vata/model";
 import { VataLighting } from "./features/vata/page";
 import { VataSettings } from "./features/vata/settings";
@@ -763,6 +764,14 @@ function AppContent({
                     global={prefs}
                   />
                 )
+              ) : device?.model === "logitech_superlight2_dex" &&
+                route.view === "controls" ? (
+                <DexPage
+                  key={`${device.id}:${device.generation}`}
+                  device={device}
+                  visible={!settingsOpen}
+                  heading={heading}
+                />
               ) : (
                 <div
                   className={

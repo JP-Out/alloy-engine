@@ -2,7 +2,7 @@
 export const CONTRACT_VERSION = 3 as const;
 export const ASTRO_AUDIO_UPDATE_INTERVAL_MS = 50 as const;
 export type DeviceId = string;
-export type DeviceModel = "astro_a50_gen4_pc_xbox" | "redragon_vata_pro_abnt2" | "unknown";
+export type DeviceModel = "astro_a50_gen4_pc_xbox" | "redragon_vata_pro_abnt2" | "logitech_superlight2_dex" | "unknown";
 export type ConnectionState = "connected" | "disconnected" | "unknown";
 export type DeviceTransport = "wireless" | "usb";
 export type CapabilityOrigin = "hardware" | "system" | "alloy";
@@ -109,6 +109,42 @@ export type SavePending = { native: Array<PendingNative>,
  * save persisted one of them on the bench of 2026-12-22.
  */
 slots: Array<number>, };
+export type DexLink = "cable" | "receiver";
+export type DpiRange = { from: number, to: number, step: number, };
+export type DexLevel = { x: number, y: number, lod: number, 
+/**
+ * Differs from the memory of the mouse.
+ */
+pending: boolean, };
+export type DexSettings = { levels: Array<DexLevel>, 
+/**
+ * Index of the level in use, open for editing.
+ */
+selected: number, 
+/**
+ * Report rate of the current link, in Hz.
+ */
+rate: number, ratePending: boolean, rates: Array<number>, 
+/**
+ * Something pending can be saved. False with a pending value only where
+ * the save is not proven on the bench yet, or after an unconfirmed one.
+ */
+savable: boolean, };
+export type DexSave = "idle" | "saving" | "failed" | "unconfirmed";
+export type DexSnapshot = { source: InventorySource, id: DeviceId, generation: number, revision: number, 
+/**
+ * `None` while the mouse does not answer.
+ */
+link: DexLink | null, battery: AstroBattery | null, dpi: Array<DpiRange>, lods: Array<number>, 
+/**
+ * Only from the current reading, never the last known values.
+ */
+settings: DexSettings | null, save: DexSave, 
+/**
+ * The last adjustment was not confirmed by the mouse.
+ */
+changeFailed: boolean, };
+export type DexIntent = { "kind": "select_level", level: number, } | { "kind": "dpi", level: number, x: number, y: number, } | { "kind": "lod", level: number, lod: number, } | { "kind": "rate", hz: number, };
 export type SessionServices = { contractVersion: number, pipewire: ServiceStatus, wireplumber: ServiceStatus, notifications: ServiceStatus, tray: ServiceStatus, appearance: ServiceStatus, autostart: ServiceStatus, graphicalSession: ServiceStatus, audioEndpoints: Array<AudioEndpoint>, };
 export type ErrorCode = "invalid_value" | "stale_revision" | "storage_failure" | "incompatible_schema" | "newer_database" | "backup_failure" | "simulation_failure" | "platform_unavailable" | "file_failure";
 export type CommandError = { code: ErrorCode, retryable: boolean, };
