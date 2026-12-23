@@ -209,4 +209,4 @@ PR #87. [Decisões](docs/NOTAS-USO.md#ref-060--ouvir-o-preset-ao-selecioná-lo-n
 
 PR #88. [Decisões](docs/NOTAS-USO.md#ref-058--gravar-os-ajustes-do-headset-sem-editar-o-equalizador). [Validação e ensaio](TESTING.md#ref-058--gravar-os-ajustes-do-headset-sozinho). No A50, sete dos oito passos do ensaio passaram, com cinco gravações e o headset igual ao backup no fim; o 6 corrigiu a expectativa sobre desligar o headset. Merge aprovado pelo usuário em 23/12/2026.
 
-**Retomada quando o headset volta (23/12/2026).** Decidida pelo usuário e implementada em PR próprio, só com headset simulado. O [teste no A50](TESTING.md#retomada-da-gravação-quando-o-headset-volta) usa duas gravações e ainda precisa de autorização.
+**Retomada quando o headset volta (23/12/2026).** Decidida pelo usuário e implementada no PR #91. O [teste no A50](TESTING.md#retomada-da-gravação-quando-o-headset-volta) passou nos três passos, com duas gravações e o headset igual ao backup no fim. O merge espera a aprovação do usuário.

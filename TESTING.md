@@ -2061,7 +2061,7 @@ Parar, sem repetir, se uma gravação não for confirmada ou se um slot mudar se
 - volta depois de uma gravação que falhou: nada é repetido sozinho;
 - duas tentativas seguidas sem alcançar o headset: não há uma terceira sem o usuário.
 
-**Teste no A50, ainda sem autorização.** Usa **duas gravações**: a retomada e a devolução do valor original. Com backup antes, sem outro programa do headset aberto e com o roteiro automático; o usuário só desliga e liga o headset. Com a gravação, valem as [mesmas condições do ensaio](#ensaio-da-gravação-automática-no-a50).
+**Teste no A50.** Autorizado pelo usuário em 23/12/2026, só para esta vez. Usa **duas gravações**: a retomada e a devolução do valor original. Com backup antes, sem outro programa do headset aberto e com o roteiro automático; o usuário só desliga e liga o headset. Com a gravação, valem as [mesmas condições do ensaio](#ensaio-da-gravação-automática-no-a50).
 
 | Passo | Resultado esperado | Gravação |
 | --- | --- | --- |
@@ -2069,4 +2069,15 @@ Parar, sem repetir, se uma gravação não for confirmada ou se um slot mudar se
 | 2. Mudar uma banda do slot em uso e depois devolver o Retorno de voz ao valor do backup; desligar e ligar o headset e esperar 15 segundos | Nada é gravado enquanto o slot estiver alterado; o Alloy pede para gravar ou restaurar o slot | |
 | 3. Restaurar o slot e esperar | Uma única gravação; slots e ajustes iguais ao backup | 2 |
 
-No passo 1, se o headset ainda estiver ligado 3 segundos depois da mudança, devolver o valor e repetir, como no passo 6 do ensaio. No passo 2, a ordem importa: com o slot já alterado, a mudança do Retorno de voz não inicia contagem. Se a edição do slot se perder ao desligar, o que ainda não foi medido, o Alloy grava o valor do backup já nesse passo: anotar, conferir os slots e encerrar, sem uma terceira gravação. Parar se houver qualquer gravação a mais.
+No passo 1, se o headset ainda estiver ligado 3 segundos depois da mudança, devolver o valor e repetir, como no passo 6 do ensaio. No passo 2, a ordem importa: com o slot já alterado, a mudança do Retorno de voz não inicia contagem. Se a edição do slot se perder ao desligar, o Alloy grava o valor do backup já nesse passo: anotar, conferir os slots e encerrar, sem uma terceira gravação. Parar se houver qualquer gravação a mais.
+
+**Executado em 23/12/2026, no `231f288`: aprovado nos três passos.** Duas gravações no total, as duas autorizadas; qualquer outra pede nova autorização.
+
+| Passo | Resultado |
+| --- | --- |
+| 1 | **Aprovado.** O headset voltou com o ajuste pendente; o Alloy esperou 5 segundos e gravou uma única vez |
+| 2 | **Aprovado.** Nada foi gravado com o slot alterado, e o Alloy pediu para gravar ou restaurar o slot |
+| 3 | **Aprovado.** Slot restaurado, uma única gravação depois de 5 segundos. Slots, Retorno de voz, Noise Gate e Volume dos alertas iguais ao backup |
+
+- **Edição de slot não gravada:** continuou no headset depois de desligar só ele, pois o Alloy ainda a encontrou no passo 2. Foi observado uma vez; reconectar a base com uma edição pendente não fez parte do teste.
+- **Não testado no aparelho:** a volta depois de uma falha, com outro ajuste pendente ou com uma prévia pendente, coberta só com headset simulado.
