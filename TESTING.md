@@ -2186,4 +2186,6 @@ A demonstração usa `ALLOY_SIMULATION_SCENARIO=present` e, opcionalmente, `ALLO
 - **Automatizado** (`src-tauri/src/inventory/dex.rs`, `tests/dom/dex.test.mjs`): identificação pelo receptor, pelo cabo, sem resposta e desconectado; nenhum ajuste enviado ao abrir.
 - **Aplicativo Dev compilado, WebKitGTK, em 23/12/2026:** receptor nos dois temas; cabo e sem resposta no tema Claro. Tudo cabe a 1440 × 900 sem rolar.
 
+**Correção de 23/12/2026.** Na versão do PR #99, mudar **Notificações de bateria** dava "O valor ou arquivo informado é inválido.", porque o núcleo só aceitava a preferência no A50. Agora aceita no DEX: "Personalizar" foi salvo no app compilado, e um teste cobre as preferências de cada modelo.
+
 **Falta no aparelho:** ler identificação e bateria do mouse real, depois do acesso do app a ele.
