@@ -203,4 +203,4 @@ PR #86. [Decisões](docs/NOTAS-USO.md#ref-056--ativar-e-editar-o-slot-do-a50-com
 
 ## REF-060 · Ouvir o preset com um clique · 22/12/2026
 
-PR #87. [Decisões](docs/NOTAS-USO.md#ref-060--ouvir-o-preset-ao-selecioná-lo-na-biblioteca-do-a50). [Validação e ensaio](TESTING.md#ref-060--ouvir-o-preset-com-um-clique). Bancada no A50 em andamento. Passos 1 a 8 registrados, preservação da edição no passo 6 inconclusiva. Pendentes os passos 9 a 11 e a revisão dos achados da REF-060.
+PR #87. [Decisões](docs/NOTAS-USO.md#ref-060--ouvir-o-preset-ao-selecioná-lo-na-biblioteca-do-a50). [Validação e ensaio](TESTING.md#ref-060--ouvir-o-preset-com-um-clique). Bancada no A50 percorrida até o passo 11, com os slots iguais ao backup no fim. O passo 9 foi reprovado com o Alloy aberto e aprovado com ele fechado; preservação da edição no passo 6 inconclusiva. Pendentes a correção da reconexão, a repetição dos passos 6 e 9 e a revisão dos achados da REF-060.
