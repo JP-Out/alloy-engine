@@ -238,6 +238,8 @@ export class EqualizerLibrary {
   };
   private listeners = new Set<() => void>();
   private slotEdits = new Set<SlotEdit>();
+  /** Preset que tocava em prévia quando a tela fechou (REF-060). */
+  leftPreview: string | null = null;
 
   private api: {
     list: () => Promise<EqPreset[]>;

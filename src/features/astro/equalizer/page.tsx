@@ -298,6 +298,12 @@ export function EqualizerPage({
     }
   }
 
+  /** Um preset novo abre como num clique: toca, se o headset permitir. */
+  function add(preset: EqPreset) {
+    library.accept(preset);
+    session.listen(preset.id);
+  }
+
   async function submit() {
     if (!dialog || busy) return;
     setBusy(true);
@@ -305,16 +311,10 @@ export function EqualizerPage({
     try {
       switch (dialog.kind) {
         case "new":
-          library.accept(
-            await createEqPreset({ name, bands: dialog.bands }),
-            true,
-          );
+          add(await createEqPreset({ name, bands: dialog.bands }));
           break;
         case "duplicate":
-          library.accept(
-            await duplicateEqPreset({ preset: eqKey(dialog.preset), name }),
-            true,
-          );
+          add(await duplicateEqPreset({ preset: eqKey(dialog.preset), name }));
           break;
         case "rename":
           library.accept(
@@ -352,7 +352,7 @@ export function EqualizerPage({
         }
         case "import":
           if (!dialog.preview) return;
-          library.accept(await importAstroeq(dialog.preview.text), true);
+          add(await importAstroeq(dialog.preview.text));
           break;
       }
       setDialog(null);

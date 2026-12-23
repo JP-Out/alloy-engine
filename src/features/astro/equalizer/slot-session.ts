@@ -180,6 +180,8 @@ export class SlotSession {
       this.live = false;
       unsubscribe();
       unfollow();
+      // A próxima sessão abre o slot devolvido no lugar deste preset.
+      if (this.state.preview) this.library.leftPreview = this.state.preview.id;
       // No headset, o backend devolve o slot ao sair da tela.
       if (this.demo && this.state.preview)
         void Promise.resolve(this.playing)
@@ -265,7 +267,21 @@ export class SlotSession {
     });
     if (!memory) return;
     this.sync();
+    if (!snapshot.preview) this.reopen();
     if (this.writable) this.follow();
+  }
+
+  /** Depois de sair da tela durante uma prévia, abre o slot em uso no lugar do
+   * preset, que não toca mais. Outro preset escolhido depois fica aberto. */
+  private reopen() {
+    const { leftPreview } = this.library;
+    this.library.leftPreview = null;
+    if (
+      leftPreview &&
+      leftPreview === this.library.snapshot().selected &&
+      this.state.inUse
+    )
+      this.show(this.state.inUse);
   }
 
   /** Mostra no editor o slot em uso, se um slot estiver aberto. */
@@ -306,6 +322,7 @@ export class SlotSession {
 
   /** Um clique no preset: abre-o no editor e o toca no slot em uso. */
   listen(id: string) {
+    this.library.leftPreview = null;
     this.library.select(id);
     this.asked = id;
     this.play();
@@ -450,6 +467,7 @@ export class SlotSession {
     this.run("restore", async () => {
       if (!(await this.giveBack("restore_preview")))
         this.publish({ error: notConfirmed });
+      else if (this.live && this.state.inUse) this.show(this.state.inUse);
     });
 
   private async giveBack(
@@ -513,6 +531,7 @@ export class SlotSession {
       // Interrompida, ou já devolvida enquanto a janela estava oculta.
       this.heard = null;
       this.publish({ preview: null });
+      if (!known && inUse) this.show(inUse);
     } else if (
       // Sem dono depois de uma recarga, sem leitura ou com o botão do headset.
       (preview ?? known?.live) &&

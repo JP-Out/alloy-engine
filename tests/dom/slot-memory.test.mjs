@@ -107,10 +107,21 @@ async function mount({
     physicalSafety: { state: "ready" },
     ...fields,
   });
+  const added = (id, gainDb) => ({
+    ...preset,
+    id,
+    name: id,
+    bands: bands(gainDb),
+  });
   mockIPC(async (command, args) => {
     if (command === "calculate_eq_response") return [];
     if (command === "read_eq_memory") return onRead?.(view) || view();
     if (command === "list_eq_slot_names") return names;
+    if (command === "preview_astroeq")
+      return { text: "eq", draft: { ...preset, name: "importado" } };
+    if (command === "create_eq_preset") return added("novo", 0);
+    if (command === "duplicate_eq_preset") return added("copia", 5);
+    if (command === "import_astroeq") return added("importado", 4);
     if (command === "rename_eq_slot")
       return (names = names.map((name, i) =>
         i === args.slot - 1 ? args.name : name,
@@ -583,6 +594,70 @@ test("a prévia em inglês", async () => {
     );
     await click(button(memory, "End preview"));
     await until(() => button(memory, "Save slot 02"));
+  } finally {
+    await unmount();
+  }
+});
+
+const addPreset = {
+  async novo(container) {
+    await click(container.querySelector('[aria-label="Novo preset"]'));
+    const input = container.querySelector("dialog form input");
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(
+        window.HTMLInputElement.prototype,
+        "value",
+      ).set.call(input, "novo");
+      input.dispatchEvent(new window.Event("input", { bubbles: true }));
+    });
+  },
+  async copia(container) {
+    await openMenu(container.querySelector(".eq-preset-row"));
+    await click(items().find((item) => item.textContent === "Duplicar"));
+  },
+  async importado(container) {
+    await click(container.querySelector('[aria-label="Importar .astroeq"]'));
+    await click(
+      button(container.querySelector("dialog"), "Selecionar arquivo"),
+    );
+  },
+};
+const submit = (container) =>
+  click(container.querySelector('dialog form button[type="submit"]'));
+const plays = (sent) =>
+  sent.filter(({ kind }) => kind === "preview").map(({ preset }) => preset);
+
+for (const [name, fill] of Object.entries(addPreset)) {
+  test(`preset adicionado (${name}) toca uma vez, também durante uma prévia`, async () => {
+    for (const during of [false, true]) {
+      const { container, library, sent, unmount } = await mount();
+      try {
+        if (during) {
+          await click(container.querySelector(".eq-preset-name"));
+          await until(() => plays(sent).length === 1);
+        }
+        await fill(container);
+        await submit(container);
+        await until(() => plays(sent).includes(name), "o novo preset toca");
+        await act(() => new Promise((resolve) => setTimeout(resolve, 250)));
+        assert.equal(library.snapshot().selected, name);
+        assert.deepEqual(plays(sent), during ? ["Rock", name] : [name]);
+      } finally {
+        await unmount();
+      }
+    }
+  });
+}
+
+test("preset adicionado sem permissão para tocar só é selecionado", async () => {
+  const { container, library, sent, unmount } = await mount({
+    writable: false,
+  });
+  try {
+    await addPreset.copia(container);
+    await submit(container);
+    assert.equal(library.snapshot().selected, "copia");
+    assert.equal(sent.length, 0);
   } finally {
     await unmount();
   }
