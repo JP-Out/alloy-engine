@@ -1,7 +1,7 @@
 //! Escritas semânticas da iluminação do VATA PRO (Etapa 07.5).
 //!
-//! Só existem quatro mudanças ([`Change`]): seleção de efeito, brilho,
-//! velocidade e cor global das teclas. Cada uma é validada contra o estado
+//! Só existem cinco mudanças ([`Change`]): seleção de efeito, brilho,
+//! velocidade, direção e cor global das teclas. Cada uma é validada contra o estado
 //! **lido** do teclado e contra a evidência de bancada do modo, do campo e do
 //! valor ([`plan`]). Não há construtor de relatório a partir de bytes livres:
 //! o único caminho de escrita é a transação documentada `01 → 06 → 02`, com o
@@ -27,7 +27,7 @@ use super::{
     FieldKind, ModeFields, fields_for,
     identity::REPORT_ID,
     protocol::{RECORD_LENGTH, REPORT_SIZE},
-    reading::{RawLighting, ReportTransport, read_raw},
+    reading::{DirectionChoice, RawLighting, ReportTransport, read_raw},
 };
 
 /// Único slot com escrita ensaiada.
@@ -44,6 +44,7 @@ const SET: u8 = 0x06;
 const EFFECT: u8 = 0;
 const BRIGHTNESS: u8 = 1;
 const SPEED: u8 = 2;
+const DIRECTION: u8 = 3;
 const COLOR_FLAG: u8 = 4;
 const COLOR: u8 = 5;
 
@@ -55,6 +56,7 @@ pub enum Change {
     Effect { id: u8 },
     Brightness { value: u8 },
     Speed { value: u8 },
+    Direction { choice: DirectionChoice },
     Color { r: u8, g: u8, b: u8 },
 }
 
@@ -80,6 +82,13 @@ pub fn level_domain(mode: u8, kind: FieldKind) -> &'static [u8] {
 /// caminho de cor fixa do configurador, confirmado com vermelho e azul).
 pub fn color_writable(mode: u8) -> bool {
     mode == 6
+}
+
+/// Direção: só na Corrida das Sombras, o único efeito em que o par
+/// `0xff`/`0x00` foi escrito, relido e restaurado (RESULTADOS.md). Um byte lido
+/// fora do par não é substituído, porque a interface não saberia devolvê-lo.
+pub fn direction_writable(mode: u8, raw: u8) -> bool {
+    mode == 12 && DirectionChoice::of(raw).is_some()
 }
 
 pub use super::zero_turns_off;
@@ -249,6 +258,16 @@ pub fn plan(change: Change, before: &RawLighting) -> Result<Plan, Refusal> {
         }
         Change::Brightness { value } => level(FieldKind::Brightness, BRIGHTNESS, value)?,
         Change::Speed { value } => level(FieldKind::Speed, SPEED, value)?,
+        Change::Direction { choice } => {
+            let raw = record[usize::from(DIRECTION)];
+            if !direction_writable(mode, raw) {
+                return Err(Refusal::NotPermitted);
+            }
+            if raw == choice.raw() {
+                return Err(Refusal::NoChange);
+            }
+            vec![(DIRECTION, vec![choice.raw()])]
+        }
         Change::Color { r, g, b } => {
             if !color_writable(mode) {
                 return Err(Refusal::NotPermitted);
@@ -592,6 +611,10 @@ mod tests {
             run(&mut device, Change::Effect { id: 12 }).records[0][0],
             12
         );
+        for choice in [DirectionChoice::Second, DirectionChoice::First] {
+            let after = run(&mut device, Change::Direction { choice });
+            assert_eq!(after.records[0][..4], [12, 5, 4, choice.raw()]);
+        }
         assert_eq!(
             run(&mut device, Change::Effect { id: 20 }).records[0][0],
             20

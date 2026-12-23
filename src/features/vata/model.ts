@@ -561,6 +561,7 @@ export type WriteView = {
   effects: readonly number[] | null;
   brightness: readonly number[];
   speed: readonly number[];
+  direction: boolean;
   color: boolean;
   /** Intenção do interruptor; `null` quando indisponível. */
   toggle: VataIntent | null;
@@ -586,6 +587,7 @@ export function writeView(state: VataState | null): WriteView {
     effects: access ? access.effects : null,
     brightness: access?.brightness ?? [],
     speed: access?.speed ?? [],
+    direction: !!access?.direction,
     color: !!access?.color,
     toggle: !toggle
       ? null

@@ -152,12 +152,30 @@ impl LevelReading {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 #[ts(rename = "VataDirectionChoice")]
 pub enum DirectionChoice {
     First,
     Second,
+}
+
+impl DirectionChoice {
+    /// Opção do byte `+3`; `None` fora do par documentado.
+    pub fn of(raw: u8) -> Option<Self> {
+        match raw {
+            DIRECTION_FIRST => Some(Self::First),
+            DIRECTION_SECOND => Some(Self::Second),
+            _ => None,
+        }
+    }
+
+    pub fn raw(self) -> u8 {
+        match self {
+            Self::First => DIRECTION_FIRST,
+            Self::Second => DIRECTION_SECOND,
+        }
+    }
 }
 
 /// Direção lida. O par `0xff`/`0x00` corresponde aos rótulos do configurador;
@@ -255,11 +273,7 @@ pub fn interpret(raw: &RawLighting) -> LightingReading {
     let direction = field(FieldKind::Direction).map(|support| Field {
         value: DirectionReading {
             raw: record[3],
-            choice: match record[3] {
-                DIRECTION_FIRST => Some(DirectionChoice::First),
-                DIRECTION_SECOND => Some(DirectionChoice::Second),
-                _ => None,
-            },
+            choice: DirectionChoice::of(record[3]),
             physical_confirmed: false,
         },
         read: support.read,

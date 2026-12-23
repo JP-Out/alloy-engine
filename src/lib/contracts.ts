@@ -236,10 +236,10 @@ rawInfo: string, rawRecords: Array<string>, };
 export type VataReadingOrigin = "device" | "bench_fixture";
 export type VataLightingSnapshot = { hidGeneration: number, revision: number, origin: VataReadingOrigin, reading: VataLightingReading, };
 export type VataReadState = { "kind": "disabled" } | { "kind": "blocked" } | { "kind": "safety_unavailable" } | { "kind": "idle" } | { "kind": "in_use", channel: ReleaseChannel | null, } | { "kind": "reading" } | { "kind": "confirmed", snapshot: VataLightingSnapshot, } | { "kind": "failed", reason: VataReadFailure, } | { "kind": "refused", reason: VataWriteRefusal, } | { "kind": "quarantined" };
-export type VataChange = { "kind": "effect", id: number, } | { "kind": "brightness", value: number, } | { "kind": "speed", value: number, } | { "kind": "color", r: number, g: number, b: number, };
+export type VataChange = { "kind": "effect", id: number, } | { "kind": "brightness", value: number, } | { "kind": "speed", value: number, } | { "kind": "direction", choice: VataDirectionChoice, } | { "kind": "color", r: number, g: number, b: number, };
 export type VataWriteRefusal = "unreadable" | "stale" | "slot" | "unknown_effect" | "not_permitted" | "out_of_domain" | "no_change" | "color_flag" | "identity" | "unavailable" | "ambiguous" | "busy" | "rate_limited" | "no_session" | "environment" | "usage" | "no_restore" | "lighting_off" | "safety_unavailable" | "in_use" | "quarantined" | "record" | "helper_unavailable" | "pending";
 export type VataWriteFault = "transport" | "response" | "device_status" | "readback" | "mismatch" | "interrupted";
-export type VataIntent = { "kind": "effect", id: number, } | { "kind": "brightness", value: number, } | { "kind": "speed", value: number, } | { "kind": "color", r: number, g: number, b: number, } | { "kind": "lighting", on: boolean, };
+export type VataIntent = { "kind": "effect", id: number, } | { "kind": "brightness", value: number, } | { "kind": "speed", value: number, } | { "kind": "direction", choice: VataDirectionChoice, } | { "kind": "color", r: number, g: number, b: number, } | { "kind": "lighting", on: boolean, };
 export type VataToggleAccess = { 
 /**
  * Brilho lido acima de zero.
@@ -263,6 +263,10 @@ brightness: Array<number>,
  * indisponível.
  */
 speed: Array<number>, 
+/**
+ * Direção na Corrida das Sombras.
+ */
+direction: boolean, 
 /**
  * Cor global das teclas no Sólido.
  */

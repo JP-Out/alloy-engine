@@ -30,11 +30,11 @@ use ts_rs::TS;
 
 use super::{
     FieldKind,
-    reading::RawLighting,
+    reading::{DirectionChoice, RawLighting},
     speed_level, speed_raw,
     writing::{
-        self, Change, Fault, Refusal, SELECTABLE_EFFECTS, WRITE_SLOT, color_writable, level_domain,
-        zero_turns_off,
+        self, Change, Fault, Refusal, SELECTABLE_EFFECTS, WRITE_SLOT, color_writable,
+        direction_writable, level_domain, zero_turns_off,
     },
 };
 
@@ -53,6 +53,9 @@ pub enum Intent {
     /// núcleo o converte no byte bruto antes de validar.
     Speed {
         value: u8,
+    },
+    Direction {
+        choice: DirectionChoice,
     },
     Color {
         r: u8,
@@ -88,6 +91,8 @@ pub struct WriteAccess {
     /// Níveis de velocidade exibidos, crescentes com a rapidez. Vazio:
     /// indisponível.
     pub speed: Vec<u8>,
+    /// Direção na Corrida das Sombras.
+    pub direction: bool,
     /// Cor global das teclas no Sólido.
     pub color: bool,
     pub toggle: Option<ToggleAccess>,
@@ -196,6 +201,7 @@ pub fn access(raw: &RawLighting, restore: Option<u8>) -> Option<WriteAccess> {
         effects: SELECTABLE_EFFECTS.to_vec(),
         brightness: offered_levels(mode, FieldKind::Brightness),
         speed: offered_levels(mode, FieldKind::Speed),
+        direction: direction_writable(mode, record[3]),
         color: color_writable(mode) && record[4] == 0,
         toggle,
         locked: locked(toggle),
@@ -225,6 +231,7 @@ pub fn resolve(intent: Intent, raw: &RawLighting, restore: Option<u8>) -> Result
         Intent::Speed { value } => Change::Speed {
             value: speed_raw(record[0], value).ok_or(Refusal::OutOfDomain)?,
         },
+        Intent::Direction { choice } => Change::Direction { choice },
         Intent::Color { r, g, b } => Change::Color { r, g, b },
     };
     writing::plan(change, raw)?;
@@ -355,6 +362,9 @@ mod tests {
                 Intent::Effect { id: 12 },
                 Intent::Brightness { value: 3 },
                 Intent::Speed { value: 4 },
+                Intent::Direction {
+                    choice: DirectionChoice::Second,
+                },
                 Intent::Color { r: 1, g: 2, b: 3 },
             ] {
                 assert_eq!(
@@ -419,6 +429,10 @@ mod tests {
         intents.extend(SELECTABLE_EFFECTS.map(|id| Intent::Effect { id }));
         intents.extend((0..=5).map(|value| Intent::Brightness { value }));
         intents.extend((0..=5).map(|value| Intent::Speed { value }));
+        intents.extend(
+            [DirectionChoice::First, DirectionChoice::Second]
+                .map(|choice| Intent::Direction { choice }),
+        );
         let mut seen = HashSet::new();
         let mut queue = VecDeque::from([(start.clone(), restore)]);
         while let Some((raw, restore)) = queue.pop_front() {
@@ -452,6 +466,9 @@ mod tests {
             (with(&target, [6, 0, 3, 0xff, 0, 0, 0, 0xff]), Some(3)),
             (with(&target, [12, 0, 3, 0xff, 0, 0xff, 0xff, 0xff]), None),
             (with(&target, [20, 5, 3, 0xff, 0, 0xff, 0xff, 0xff]), None),
+            // Direção trocada na Corrida das Sombras, ainda nela ou já fora.
+            (with(&target, [12, 5, 3, 0, 0, 0xff, 0xff, 0xff]), None),
+            (with(&target, [4, 5, 3, 0, 0, 0xff, 0xff, 0xff]), Some(5)),
             // O próprio original, com e sem referência.
             (target.clone(), Some(5)),
             (target.clone(), None),
@@ -541,6 +558,39 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// REF-037: a direção só é liberada onde o par foi escrito e relido, e só
+    /// a partir de um byte que a interface sabe devolver.
+    #[test]
+    fn direction_is_released_only_in_the_shadow_race() {
+        use DirectionChoice::{First, Second};
+        let toward = |choice| Intent::Direction { choice };
+        for id in crate::vata::EFFECT_IDS {
+            let raw = with(&original(), [id, 5, 3, 0xff, 0, 0xff, 0, 0]);
+            assert_eq!(access(&raw, None).unwrap().direction, id == 12, "{id}");
+            assert_eq!(
+                resolve(toward(Second), &raw, None),
+                if id == 12 {
+                    Ok(Change::Direction { choice: Second })
+                } else {
+                    Err(Refusal::NotPermitted)
+                },
+                "{id}"
+            );
+        }
+        let up = with(&original(), [12, 5, 3, 0xff, 0, 0xff, 0, 0]);
+        assert_eq!(resolve(toward(First), &up, None), Err(Refusal::NoChange));
+        let odd = with(&original(), [12, 5, 3, 0x7f, 0, 0xff, 0, 0]);
+        assert!(!access(&odd, None).unwrap().direction);
+        assert_eq!(
+            resolve(toward(First), &odd, None),
+            Err(Refusal::NotPermitted)
+        );
+        // Brilho, velocidade e interruptor seguem sem evidência neste efeito.
+        let access = access(&up, Some(5)).unwrap();
+        assert!(access.brightness.is_empty() && access.speed.is_empty());
+        assert_eq!(access.toggle, None);
     }
 
     #[test]

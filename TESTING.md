@@ -1586,13 +1586,49 @@ Exige a unidade no perfil 1 e a escrita habilitada. Anote efeito, brilho e veloc
 | Sólido: repetir brilho e interruptor | Mesmo comportamento, com a cor preservada |
 | Apagar pelos atalhos do próprio teclado e voltar à janela | Interruptor desligado e possibilidade de religar pela tela |
 | Ajustar com as setas, uma após a outra | Cada seta anda um nível e o foco continua no controle |
-| Corrida das Sombras | Brilho e velocidade visíveis e desabilitados (REF-037) |
+| Corrida das Sombras | Brilho e velocidade visíveis e desabilitados; direção editável (REF-037) |
 
 ### Resultado no VATA PRO em 22/12/2026
 
 No Alloy Dev do PR #75 (`4136f6a`), o usuário confirmou no teclado, perfil 1, que o brilho em 0% manteve a iluminação acesa em Sólido e Spectrum. Nos dois efeitos, o interruptor apagou e restaurou a iluminação no mínimo. Em Sólido o usuário retornou manualmente a 100% antes da releitura. Em Spectrum confirmou a aceleração do ciclo ao aumentar a velocidade.
 
 A leitura final pelo auxiliar confirmou o perfil, o efeito Sólido, o brilho e a cor originais. O comportamento no mínimo foi observado visualmente. Esta rodada não aferiu cada degrau de brilho, atalhos físicos, foco das setas ou Corrida das Sombras.
+
+## REF-037 e REF-041 · Efeitos do VATA PRO
+
+### Causa do bloqueio na Corrida das Sombras (23/12/2026)
+
+Leitura do código e dos registros, sem teclado. A leitura do efeito 12 funciona. O que a tela bloqueava vinha de quatro pontos do Alloy:
+
+| Na tela | Causa |
+| --- | --- |
+| "Sem leitura" no lugar do interruptor | `zero_turns_off` só inclui Spectrum e Sólido; nos demais efeitos o estado aceso ou apagado fica desconhecido. O texto estava errado: havia leitura |
+| Brilho desabilitado | `level_domain(12, Brightness)` vazio. O brilho nunca foi escrito com esse efeito ativo |
+| Velocidade desabilitada | `level_domain(12, Speed)` vazio, pelo mesmo motivo. O sentido da escala também não é conhecido |
+| Direção desabilitada | Não existia operação de direção no núcleo nem no auxiliar, embora `ff → 00 → ff` já estivesse escrito, relido e restaurado em bancada |
+
+O Customizável tem o mesmo bloqueio de brilho e interruptor, pela mesma causa. Correção sem teclado: direção liberada e "Em validação" quando houve leitura. Brilho, velocidade e interruptor dependem do roteiro abaixo.
+
+### Roteiro automático
+
+`diagnosticos/redragon/testes/efeitos_vata.py`. Exige autorização: escreve no teclado e a seleção de efeito fica na memória do aparelho. Com o Alloy fechado e o perfil 1 ativo:
+
+```sh
+sudo -g alloy-hid python3 diagnosticos/redragon/testes/efeitos_vata.py --executar corrida
+sudo -g alloy-hid python3 diagnosticos/redragon/testes/efeitos_vata.py --executar catalogo
+```
+
+O grupo é o do auxiliar, sem root. O roteiro guarda os três registros em `~/.local/share/alloy-engine/ensaio-iluminacao/`, usa a trava do auxiliar para o Alloy não escrever ao mesmo tempo, para na primeira resposta ou releitura diferente do pedido e devolve o estado original ao terminar, com `q` ou com Ctrl+C. Se o cabo sair no meio, a devolução não é confirmada e o arquivo guardado é a referência.
+
+| O que libera | Critério |
+| --- | --- |
+| Brilho 1 a 5 e interruptor | Seis níveis relidos, com 0 apagado e subida vista a olho |
+| Velocidade | Seis bytes relidos e a mais rápida identificada. "Iguais" mantém o controle fechado |
+| Direção | Os dois sentidos vistos como a tela do roteiro disse |
+| Cor | Vermelho e azul vistos |
+| Efeito no seletor | Todos os controles dele aprovados |
+
+Conferido sem teclado em 23/12/2026: vetores documentados, recusa de relatórios fora do escopo, falha em cada escrita, byte alheio alterado, interrupção e retomada.
 
 ## REF-055
 

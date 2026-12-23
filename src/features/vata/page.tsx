@@ -111,7 +111,6 @@ export function VataLighting({
       }
     : demoView;
   const { available, locked, shows } = view;
-  const ignore = () => {};
   // Escala do controle: os níveis liberados agora ou, sem acesso (só leitura,
   // alteração pendente), os do catálogo para o efeito.
   const scale = (kind: "brightness" | "speed") =>
@@ -194,7 +193,7 @@ export function VataLighting({
             />
           ) : (
             <span className="vata-toggle-unavailable" role="status">
-              {t("Sem leitura")}
+              {t(reading ? "Em validação" : "Sem leitura")}
             </span>
           )}
         </div>
@@ -300,12 +299,19 @@ export function VataLighting({
               <FieldLabel id={ids.direction} text="Direção" />
               <DirectionControl
                 set={direction.domain.set}
-                value={reading?.raw.direction != null ? null : draft.direction}
-                disabled={locked}
+                value={
+                  pending?.kind === "direction"
+                    ? pending.choice
+                    : reading?.raw.direction != null
+                      ? null
+                      : draft.direction
+                }
+                disabled={reading ? !write.direction || write.dark : locked}
                 labelId={ids.direction}
                 onChange={(value) =>
                   reading
-                    ? ignore()
+                    ? value !== draft.direction &&
+                      physical.apply({ kind: "direction", choice: value })
                     : update((previous) => ({ ...previous, direction: value }))
                 }
               />
