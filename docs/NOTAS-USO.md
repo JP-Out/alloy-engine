@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Evitar textos explicativos sobre o funcionamento interno da interface (tooltips e notas do tipo "como isso funciona"): manter apenas mensagens curtas que informem um fato ou um estado úteis ao usuário. Manter tudo padronizado: usar somente as cores, os tamanhos e os espaçamentos já definidos no Design System (quadro Foundations do Figma: https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65), sem inventar valores novos; se faltar um valor, defini-lo primeiro no Figma a partir dos tokens existentes. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 13 referências pendentes — nenhuma de interface, 6 de lógica e 7 de prototipação.
+**Resumo:** 12 referências pendentes — nenhuma de interface, 6 de lógica e 6 de prototipação.
 
 ## Ordem de execução
 
@@ -127,8 +127,8 @@ Prototipar com os componentes e tokens do Foundations, nos dois temas, e entrega
 | 4     | REF-025 | Novos layouts e formatos de teclado                             | Onda 3a                                   |
 | 5     | REF-048 | Tela do mouse Logitech DEX: prototipar só o que ele controla    | Aprovação no Figma                        |
 | 6     | REF-049 | Não exibir o P/N do periférico na interface                     | Aplicar a todas as telas de Identificação |
-| 7     | REF-050 | Controles do mouse em dois cards, sem card de Perfis            | Aprovação no Figma                        |
-| 8     | REF-051 | Perfis do mouse: faixa de perfis e níveis de DPI (ideia futura) | Ensaio de troca de perfil e de nível      |
+| 7     | REF-050 | Controles do mouse em dois cards, com níveis de DPI na memória  | Protótipo aprovado; ensaio dos níveis     |
+| 8     | REF-051 | Perfis do mouse: faixa de perfis (ideia futura)                 | Ensaio de troca de perfil                 |
 
 ## Interface e consistência visual
 
@@ -1081,6 +1081,7 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
   - Uma tecla mantida continua acesa enquanto o sistema a repete. Modificadores não se repetem e apagam no tempo normal.
   - Com o teclado desconectado não há destaque: o evento viria de outro teclado.
   - F5 recarrega a interface (REF-011) e Esc volta à Home (REF-004). As duas ações são imediatas, então o destaque dessas teclas não chega a ser visto.
+  - Correção em 23/12/2026, no primeiro uso com o VATA real: o bloco numérico dele tem o "0" largo e só a tecla ".", e o desenho mostrava "." e ",". O VATA passou a ter desenho próprio (`VATA_KEYBOARD_GEOMETRY`), e a tecla "." acende com `NumpadDecimal`. Os 15 pares genéricos não mudaram. O usuário aprovou as imagens e o merge do PR #90 em 23/12/2026; falta repetir o "0" e o "." no VATA real.
   - [Validação](../TESTING.md#ref-043--teclas-pressionadas-na-prévia).
 - **Área:** Teclado / Iluminação / Prévia do teclado; Teclado / Preferências
 - **Categoria:** Prototipação e Design System (nova função e novo controle ainda não prototipados; exige aprovação no Figma antes de implementar)
@@ -1117,7 +1118,7 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
   - Em Configurações, mostrar **Receptor USB** ou **Cabo USB** em Identificação › Conexão. O cartão Bateria informa a carga, o carregamento e o estado do mouse. Seguir o A50 e evitar repetir esses dados no cabeçalho dessa tela.
 - **Escopo da tela (conforme a matriz de bancada):**
   - Entram: identidade e firmware; bateria e carregamento; DPI de 100 a 44.000, com X e Y independentes e passo variável por faixa; LOD; taxa de relatórios (125 a 1.000 Hz no cabo, até 8.000 Hz pelo receptor, conforme o transporte).
-  - Perfis onboard: fora do protótipo (decisão de 20/12/2026, REF-050). Faixa de perfis e níveis de DPI editáveis ficam como ideia futura na REF-051.
+  - Perfis onboard: fora do protótipo (decisão de 20/12/2026, REF-050). A faixa de perfis fica como ideia futura na REF-051. Os cinco níveis de DPI do perfil ativo entraram em 22/12/2026 (REF-050).
   - Fora: RGB e LED, macros, remapeamento, pareamento, firmware e escrita em flash.
 - **Pontos de decisão (a definir com o usuário e no Figma):**
   - Rótulos do LOD: a bancada leu os códigos 1 e 2 e não confirmou a unidade; o código 0 está pendente.
@@ -1156,15 +1157,22 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
 ### REF-050 — Tela de Controles do mouse em dois cards, sem card de Perfis
 
 - **Data:** 20/12/2026
-- **Status:** Pendente (prototipação). Ajuste do protótipo da REF-048 nos quadros "Logitech DEX · Controles", Escuro e Claro; exige aprovação no Figma antes de implementar.
+- **Status:** Protótipo aprovado pelo usuário em 22/12/2026, nos dois temas: [Escuro](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=743-30305), [Claro](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=743-31096) e nível não gravado ([Escuro](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=907-25366), [Claro](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=907-26089)). Código não iniciado. A gravação dos níveis 2 a 5 depende do ensaio no mouse real descrito abaixo.
 - **Área:** Mouse (Logitech G PRO X SUPERLIGHT 2 DEX) / Controles
 - **Categoria:** Prototipação e Design System (estrutura da tela e botão Gravar no mouse, reutilizando componente existente)
 - **Comportamento atual:** O protótipo empilha o cartão Sensibilidade e sensor sobre o cartão Perfis. Ao expandir o Ajuste avançado de DPI, o cartão Perfis é deslocado, e a área entre os dois fica vazia quando o ajuste está recolhido. O cartão Perfis só mostra o perfil em uso, sem controle associado.
 - **Comportamento desejado (decisão do usuário em 20/12/2026):**
   - Duas colunas com a grade dos cartões de Configurações e do A50. Esquerda: cartão **Sensibilidade**, com o slider de DPI e o Ajuste avançado de DPI (X e Y). Direita: cartão **Sensor**, com LOD e Taxa de relatórios, uma linha cada.
-  - Expandir o Ajuste avançado aumenta só o cartão da esquerda; nada é deslocado.
-  - Sem cartão Perfis, sem linha de níveis de DPI e sem indicador de somente leitura.
+  - Expandir o Ajuste avançado aumenta só o cartão da esquerda. Substituído em parte em 22/12/2026: a barra "Memória do mouse", abaixo dos cartões, desce junto.
+  - Sem cartão Perfis e sem indicador de somente leitura. A linha de níveis de DPI, antes excluída, entrou em 22/12/2026.
   - Cabeçalho de estado conforme a REF-048.
+- **Níveis de DPI e memória do mouse (decisão do usuário em 22/12/2026):**
+  - Barra **Memória do mouse** abaixo dos dois cartões, como a "Memória do headset" no Equalizador, com os cinco níveis de DPI do perfil ativo e o botão **Gravar no mouse**. O botão saiu do cartão Sensor, onde parecia valer só para LOD e taxa. O nível 01 mostra "Ao ligar".
+  - Clicar num nível o aplica na hora e abre para edição: DPI, X, Y e LOD mostrados são os dele.
+  - O LOD é de cada nível. A dica diz "Altura em que o sensor desliga. Vale para o nível selecionado." A taxa de relatórios vale para o mouse todo.
+  - Com qualquer ajuste pendente, **Não gravado** aparece ao lado do botão. Mudar DPI, X, Y ou LOD marca também o nível editado; mudar a taxa não marca nível. No nível 01, "Ao ligar" e "Não gravado" podem aparecer juntos; nenhum quadro mostra essa combinação.
+  - Sem foto nem nome do mouse nesta tela.
+- **Ensaio antes de liberar a gravação dos níveis:** só o nível 1 (X, Y e LOD) e o X do nível 2 tiveram a gravação provada. Falta gravar, reler e restaurar Y e LOD do nível 2 e os níveis 3 a 5, com LOD diferente em cada um, e confirmar que escolher um nível muda o DPI na hora. Cada gravação exige backup e autorização própria.
 - **Padronização pendente no mesmo ajuste:**
   - Tema Claro: incluir a linha Firmware do receptor em Identificação, igual ao Escuro.
   - Conferir os textos ocultos dos ícones de ajuda: só mensagem curta com fato útil.
@@ -1172,34 +1180,33 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
   - Usar só cores, tamanhos e espaçamentos do Foundations e componentes existentes.
 - **Valores que a interface pode oferecer:** apenas os validados em bancada (matriz de `LOGITECH_DEX.md`), conforme a conexão ativa. O passo do DPI varia por faixa e não foi validado em todas. A unidade do LOD é desconhecida, então os rótulos ficam numéricos.
 - **Estados indisponíveis:** sem resposta do mouse, receptor ausente e falta de permissão no hidraw usam o estado desabilitado dos componentes existentes e o estado de capacidade do Alloy, sem texto explicativo novo.
-- **Gravar no mouse (decisão do usuário em 20/12/2026):** o ajuste de DPI, LOD e taxa vale ao vivo na hora, e o botão **Gravar no mouse** grava no perfil ativo da memória do mouse. A gravação não é automática. Reutilizar o botão "Gravar no headset" e os estados dele (Não gravado, Gravando, Gravado, Falha), com o mesmo componente e a mesma posição relativa. Sem texto explicativo e sem aviso de ajuste temporário.
+- **Gravar no mouse (decisão do usuário em 20/12/2026):** o ajuste de DPI, LOD e taxa vale ao vivo na hora, e o botão **Gravar no mouse** grava no perfil ativo da memória do mouse. A gravação não é automática. Reutilizar o botão "Gravar no headset" e os estados dele (Não gravado, Gravando, Gravado, Falha), com a mesma aparência e a mesma posição relativa. No Figma, o botão do headset é um quadro solto, então os quatro estados do mouse formam um conjunto próprio, criado a partir dele. Sem texto explicativo e sem aviso de ajuste temporário.
   - Alternativa registrada e não adotada: gravar sozinho após alguns segundos sem mexer no slider. Evitaria o botão, mas exigiria definir o intervalo e um ensaio do comportamento. Cada gravação reescreve o setor do perfil na memória flash, que tem número limitado de ciclos, então regravar a cada movimento do slider está fora de cogitação.
   - Pendente de definição na implementação: o que o estado Não gravado indica quando o mouse volta ao modo onboard sem o ajuste ter sido salvo, e o comportamento quando a gravação falha (restaurar o valor anterior conforme o backup do setor).
-- **Fora desta etapa:** a troca de perfil, a faixa de perfis e os níveis de DPI estão na REF-051.
+- **Fora desta etapa:** a troca de perfil e a faixa de perfis estão na REF-051.
 - **Critérios de aceite:**
   - Os dois temas têm a mesma estrutura e o mesmo conteúdo.
-  - Expandir o Ajuste avançado não desloca nenhum outro cartão.
+  - Expandir o Ajuste avançado não desloca o cartão Sensor; a barra Memória do mouse desce, e a tela a 1440 × 900 continua sem rolar.
   - Nenhum valor, cor ou espaçamento fora do Foundations.
   - Nenhum controle que a matriz não comprove.
-  - O botão Gravar no mouse reutiliza o componente e os estados do headset, sem componente novo.
+  - O botão Gravar no mouse reutiliza, no código, o componente e os estados do headset.
 - **Dependências e referências:** REF-048, REF-049, `LOGITECH_DEX.md`, quadros do A50 (Controles) e do VATA PRO.
 - **Justificativa:** O cartão Perfis ocupava espaço sem oferecer controle, e a pilha vertical quebrava o layout quando o DPI expandia.
-- **Evidência:** Decisão do usuário por voz em 20/12/2026.
+- **Evidência:** Decisão do usuário por voz em 20/12/2026; pedidos e aprovação da tela em 22/12/2026.
 
-### REF-051 — Perfis do mouse: faixa de perfis e níveis de DPI editáveis (ideia futura)
+### REF-051 — Perfis do mouse: faixa de perfis (ideia futura)
 
 - **Data:** 20/12/2026
-- **Status:** Ideia registrada, não aprovada. Nenhum quadro, ensaio ou código a altera hoje.
+- **Status:** Ideia registrada, não aprovada. Nenhum quadro, ensaio ou código a altera hoje. Os níveis de DPI saíram desta ideia em 22/12/2026 e estão no protótipo aprovado da REF-050.
 - **Área:** Mouse (Logitech G PRO X SUPERLIGHT 2 DEX) / Controles
 - **Categoria:** Prototipação e Design System (nova função; exige ensaio de bancada antes do protótipo)
 - **Comportamento desejado (ideia do usuário em 20/12/2026):**
   - Faixa fixa de perfis (1 a 5) no topo dos Controles, com o ativo marcado. Selecionar um perfil faz os cartões abaixo mostrarem os valores dele, e o Gravar no mouse grava no perfil selecionado. O perfil abrange DPI, LOD, taxa e, no futuro, botões.
-  - Cinco níveis de DPI por perfil, editáveis e alternáveis por clique na própria interface, sem botão físico.
+  - Cinco níveis de DPI por perfil, editáveis e alternáveis por clique na própria interface, sem botão físico (movido para a REF-050, no perfil ativo).
 - **Pontos de decisão:**
   - A troca do perfil ativo não foi testada e a seleção de slot consta como excluída no projeto. Seria preciso um ensaio só de leitura para confirmar o comando e a reversibilidade.
   - Só o perfil 1 está habilitado hoje. Os outros quatro usam valores de fábrica.
-  - A edição dos níveis 2 a 4 não foi provada. O nível 1 persistiu sem ser aplicado.
-  - Alternar o nível por clique seria um ajuste ao vivo em modo host e volta ao nível inicial após cerca de 5 a 7 minutos parado, a menos que seja salvo.
+  - Para a REF-050: alternar o nível por clique seria um ajuste ao vivo em modo host e volta ao nível inicial após cerca de 5 a 7 minutos parado, a menos que seja salvo.
 - **Critérios de aceite:** definir depois do ensaio.
 - **Dependências e referências:** REF-048, REF-050, `LOGITECH_DEX.md` (matriz de persistência), AGENTS.md (autorização de gravação em memória do dispositivo).
 - **Justificativa:** O perfil é o contexto de toda a configuração do mouse. A ideia só vale se a troca for comprovada, então fica registrada e fora do protótipo atual.
@@ -1489,4 +1496,4 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
   - Se a pré-escuta estiver indisponível, o editor deixa isso claro. Validar também troca pelo botão do headset, suspensão e interrupção da comunicação.
 - **Decisão (22/12/2026):** O usuário aprovou o [protótipo](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/?node-id=867-54523). O headset só toca o que está em um slot, então a prévia ocupa o slot em uso, sem gravar, e devolve as bandas ao terminar, inclusive ao sair da tela e ao fechar o Alloy. Essa escrita ao fechar é uma exceção registrada no [ASTRO_A50.md](../ASTRO_A50.md#prévia-do-preset). Em 22/12/2026, depois da bancada, o usuário decidiu manter a devolução ao fechar ou sair do Equalizador e registrar a exceção no [AGENTS.md](../AGENTS.md).
 - **Escolhas da implementação, para o usuário avaliar:** Minimizar a janela ou abrir as Configurações também encerra a prévia. Abrir a tela ou editar um preset sem clicar nele não inicia a prévia. Depois de uma queda, a gravação e uma nova prévia esperam **Restaurar slot** ou uma edição naquele slot.
-- **Status:** Em revisão (22/12/2026, PR #87). [Bancada no A50](../TESTING.md#ref-060--bancada-física-da-prévia) percorrida em 22/12/2026. As correções de seleção e de novos presets foram validadas só com headset simulado. O merge espera a [repetição no A50](../TESTING.md#ref-060--repetição-no-a50) e a aprovação do usuário. [Validação](../TESTING.md#ref-060--ouvir-o-preset-com-um-clique).
+- **Status:** Concluída (23/12/2026, PR #87). Merge aprovado pelo usuário depois da [bancada](../TESTING.md#ref-060--bancada-física-da-prévia) e da [repetição no A50](../TESTING.md#ref-060--repetição-no-a50), que passou nos seis passos sem gravação permanente. À parte: os estalos, também presentes sem a prévia, e a melhoria proposta para a espera de 20 segundos. [Validação](../TESTING.md#ref-060--ouvir-o-preset-com-um-clique).

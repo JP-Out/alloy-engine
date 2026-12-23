@@ -120,7 +120,11 @@ async function connect({ reply, demo = false, read = true } = {}) {
   await library.load();
   const create = () =>
     new SlotSession(library, device, demo, {
-      read: async () => sim.offline ?? view(),
+      read: async () => {
+        // Como no headset, a leitura espera a devolução em andamento.
+        await sim.returning;
+        return sim.offline ?? view();
+      },
       change: (_id, _generation, _hid, expected, intent) =>
         demo ? assert.fail("simulação") : change(expected, intent),
       simulate: (_id, _generation, expected, intent) =>
@@ -133,13 +137,16 @@ async function connect({ reply, demo = false, read = true } = {}) {
   const end = session.start();
   started.push(end);
   /** Sai da tela, onde o backend devolve o slot, e volta a ela. */
-  const reenter = (interrupted = false) => {
+  const reenter = (interrupted = false, delay = 0) => {
     end();
-    if (interrupted) sim.preview.live = false;
-    else if (sim.preview) {
+    const giveBack = () => {
+      if (!sim.preview) return;
       headset.slots[sim.preview.slot - 1].active.bands = sim.preview.original;
       sim.preview = null;
-    }
+    };
+    if (interrupted) sim.preview.live = false;
+    else if (delay) sim.returning = wait(delay).then(giveBack);
+    else giveBack();
     const next = create();
     started.push(next.start());
     return next;
@@ -583,6 +590,19 @@ test("voltar à tela depois de uma prévia abre o slot em uso", async () => {
   bench.library.select("media");
   await session.read();
   assert.equal(bench.selected(), "media");
+});
+
+test("ler a memória com a devolução ainda em andamento abre o slot em uso", async () => {
+  const bench = await connect();
+  bench.session.listen("pro");
+  await wait(30);
+  // No A50, a devolução ao sair da tela levou cerca de 0,75 s.
+  const session = bench.reenter(false, 750);
+  await wait(100);
+  assert.equal(bench.sound(), 5, "a devolução ainda não terminou");
+  await session.read();
+  returned({ ...bench, session });
+  assert.equal(bench.selected(), bench.id(2));
 });
 
 test("voltar à tela mantém um preset que não tocava ou foi escolhido depois", async () => {

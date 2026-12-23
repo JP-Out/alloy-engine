@@ -8,6 +8,7 @@
 import {
   KEYBOARD_GEOMETRIES,
   VATA_EFFECTS,
+  VATA_KEYBOARD_GEOMETRY,
   VATA_LEVEL_MAX,
   VATA_PALETTE_POSITIONS,
   type DirectionSet,
@@ -281,8 +282,10 @@ export function geometryFor(layout: KeyboardLayout, format: KeyboardFormat) {
 }
 
 /**
- * Representação a desenhar. O valor pedido (armazenado) é preservado; quando
- * não há renderizador para ele, a prévia usa o par detectado e `limited` avisa.
+ * Representação a desenhar. O par do próprio VATA usa o desenho do modelo, que
+ * não tem a tecla "," do bloco numérico; os demais, o desenho genérico. O valor
+ * pedido (armazenado) é preservado; quando não há renderizador para ele, a
+ * prévia usa o desenho do modelo e `limited` avisa.
  */
 export function keyboardView(
   preference: KeyboardPreference | undefined,
@@ -291,8 +294,10 @@ export function keyboardView(
 ) {
   const requested = effectiveKeyboard(preference, global, detected);
   const exact = geometryFor(requested.layout, requested.format);
-  const geometry = exact ?? geometryFor(detected.layout, detected.format);
-  if (!geometry) throw new Error("sem renderizador para o teclado detectado");
+  const own =
+    requested.layout === detected.layout &&
+    requested.format === detected.format;
+  const geometry = exact && !own ? exact : VATA_KEYBOARD_GEOMETRY;
   return {
     requested,
     geometry,

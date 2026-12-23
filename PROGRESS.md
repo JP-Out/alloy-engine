@@ -191,7 +191,7 @@ PR #83. [Causa e correção](docs/NOTAS-USO.md#ref-045--investigar-a-imagem-do-t
 
 ## REF-043 · Teclas pressionadas na prévia · 22/12/2026
 
-PR #84. [Decisões](docs/NOTAS-USO.md#ref-043--feedback-de-tecla-pressionada-na-prévia-do-teclado-acende-e-esmaece-com-opção-para-ligar-ou-desligar). [Validação](TESTING.md#ref-043--teclas-pressionadas-na-prévia) no Alloy Dev com teclado simulado, no contêiner e no Hyprland do usuário. Sem ensaio com o VATA real.
+PR #84. [Decisões](docs/NOTAS-USO.md#ref-043--feedback-de-tecla-pressionada-na-prévia-do-teclado-acende-e-esmaece-com-opção-para-ligar-ou-desligar). [Validação](TESTING.md#ref-043--teclas-pressionadas-na-prévia) no Alloy Dev com teclado simulado, no contêiner e no Hyprland do usuário. No primeiro uso com o VATA real, o bloco numérico não correspondia; corrigido no PR #90, com merge aprovado pelo usuário. Falta repetir o "0" e o "." no teclado real.
 
 ## REF-057 · Lista única em Gravar no headset · 22/12/2026
 
@@ -203,8 +203,8 @@ PR #86. [Decisões](docs/NOTAS-USO.md#ref-056--ativar-e-editar-o-slot-do-a50-com
 
 ## REF-060 · Ouvir o preset com um clique · 22/12/2026
 
-PR #87. [Decisões](docs/NOTAS-USO.md#ref-060--ouvir-o-preset-ao-selecioná-lo-na-biblioteca-do-a50). [Validação e ensaio](TESTING.md#ref-060--ouvir-o-preset-com-um-clique). Bancada no A50 percorrida até o passo 11, com os slots iguais ao backup no fim. O passo 9 foi reprovado com o Alloy aberto e corrigido com uma espera de 20 segundos após a enumeração, confirmada no aparelho; preservação da edição no passo 6 inconclusiva. A seleção do editor após a prévia e a escuta de presets recém-criados foram corrigidas depois da bancada, com headset simulado. Pendente a [repetição no A50](TESTING.md#ref-060--repetição-no-a50).
+PR #87. [Decisões](docs/NOTAS-USO.md#ref-060--ouvir-o-preset-ao-selecioná-lo-na-biblioteca-do-a50). [Validação e ensaio](TESTING.md#ref-060--ouvir-o-preset-com-um-clique). Bancada no A50 percorrida até o passo 11, com os slots iguais ao backup no fim. O passo 9 foi reprovado com o Alloy aberto e corrigido com uma espera de 20 segundos após a enumeração, confirmada no aparelho. A seleção do editor após a prévia e a escuta de presets recém-criados foram corrigidas depois da bancada. A [repetição no A50](TESTING.md#ref-060--repetição-no-a50) passou nos seis passos, com a edição preservada ao fechar e os slots iguais ao backup. Merge aprovado pelo usuário.
 
 ## REF-058 · Gravar os ajustes do headset sozinho · 22/12/2026
 
-PR #88, em cima do PR #87. [Decisões](docs/NOTAS-USO.md#ref-058--gravar-os-ajustes-do-headset-sem-editar-o-equalizador). [Validação e ensaio](TESTING.md#ref-058--gravar-os-ajustes-do-headset-sozinho), só com headset simulado. O merge espera o ensaio de cinco gravações no A50 e a aprovação do usuário.
+PR #88. [Decisões](docs/NOTAS-USO.md#ref-058--gravar-os-ajustes-do-headset-sem-editar-o-equalizador). [Validação e ensaio](TESTING.md#ref-058--gravar-os-ajustes-do-headset-sozinho), só com headset simulado. O merge espera o ensaio de cinco gravações no A50 e a aprovação do usuário.
