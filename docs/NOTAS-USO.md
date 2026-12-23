@@ -132,11 +132,11 @@ Prototipar com os componentes e tokens do Foundations, nos dois temas, e entrega
 
 ### Onda 6 — Personalizar a imagem dos periféricos
 
-Uma referência por PR, nesta ordem. Antes do código, o usuário aprova o protótipo e os quadros que faltam nele, reunidos numa só entrega no Figma.
+Uma referência por PR, nesta ordem. Antes do código, o usuário aprova o protótipo e a [prancha de estados complementares](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=927-80598), desenhada em 23/12/2026.
 
 | Ordem | REF     | O que é                                                          | Depende de                                      |
 | ----- | ------- | ---------------------------------------------------------------- | ----------------------------------------------- |
-| 1     | REF-065 | Janela Editar dispositivo, com nome e 70 desenhos Alloy Core     | Aprovação do protótipo e dos quadros que faltam |
+| 1     | REF-065 | Janela Editar dispositivo, com nome e 70 desenhos Alloy Core     | Aprovação do protótipo e da prancha complementar |
 | 2     | REF-066 | Imagem personalizada: importar, guardar e remover                | REF-065; teste de arrastar arquivo no WebKitGTK |
 | 3     | REF-067 | Enquadramento da imagem: escala, rotação e posição               | REF-066                                         |
 
@@ -1600,11 +1600,16 @@ As cores são do desenho, não da interface: registrar as amostras no Foundation
 1. **Imagem inicial.** No protótipo, o desenho Alloy Core petróleo substitui a ilustração atual de todos os aparelhos, e não há opção para mantê-la. Recomendação: seguir o protótipo, porque as ilustrações atuais são provisórias (HOME_SPEC.md).
 2. **Tamanho nas Configurações.** O protótipo difere da REF-046 (125 px; 418 × 166 px no teclado). Recomendação: manter as áreas da REF-046 e encaixar o desenho nelas, para os cartões não mudarem de lugar.
 
-**O que falta no Figma, antes do código**
+**Estados complementares no Figma (página 06, a aprovar)**
 
-- Janela estreita: a mínima do app é 360 × 460 px e só existe o quadro de 896 px. Proposta: uma coluna, prévia primeiro, rolagem interna e ações sempre visíveis.
-- Textos em inglês, nome inválido, falha ao salvar, gravação em andamento e foco pelo teclado nas amostras de cor.
-- Nos quadros claros do teclado, o cartão Preferências aparece escuro atrás da janela, e o título da visão quase some. Parece defeito do quadro; não reproduzir.
+A [prancha complementar](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=927-80598) cobre as REFs 065 a 067 nos dois temas, sem mudar os quadros da página 03:
+
+- **Janela estreita:** com o app a 360 px, uma coluna de 328 px, prévia primeiro, conteúdo com rolagem e **Cancelar** e **Confirmar** sempre visíveis. **Restaurar padrão** vai para o fim do conteúdo. Há um quadro com a altura mínima.
+- **Nome inválido** e **falha ao salvar** usam os textos que o app já tem. Durante a gravação, as ações ficam desabilitadas e **Confirmar** mostra "Salvando…".
+- **Foco pelo teclado** nas cores e **textos em inglês**, com tabela no fim da prancha.
+- No tema claro, o texto de erro usa a cor do app (`--alloy-error`, `#b3263e`), não o token do Figma (`#ff4564`), menos legível.
+
+Nos quadros claros do teclado, na página 03, o cartão Preferências aparece escuro atrás da janela e o título da visão quase some. Parece defeito do quadro; não reproduzir.
 
 **Critérios de aceite**
 
@@ -1667,10 +1672,11 @@ Resultado salvo: [Home](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Allo
 - **Arquivo perdido:** se a cópia sumir ou não abrir, mostrar o desenho Alloy Core salvo e registrar o código da falha, sem nome nem caminho do arquivo.
 - **Exportação:** a imagem fica fora do JSON portátil (limite de 128 KiB) e dos registros.
 
-**O que falta no Figma, antes do código**
+**Estados complementares no Figma (a aprovar)**, na mesma [prancha](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=927-80598), seção 2:
 
-- Arquivo sobre a área, importação em andamento e erros: formato não aceito, arquivo grande demais, arquivo corrompido e falha ao salvar.
-- Textos em inglês e janela estreita, junto com a REF-065.
+- Arquivo sobre a área ("Solte a imagem aqui") e "Importando…".
+- Erros abaixo da área: "Use uma imagem PNG, JPEG ou WebP.", "Use uma imagem de até 10 MB e 40 megapixels.", "Não foi possível abrir a imagem." e "Use uma imagem por vez.".
+- Se já havia uma imagem, ela continua no rascunho depois do erro.
 
 **Critérios de aceite**
 
@@ -1730,7 +1736,7 @@ Resultado salvo: [Home](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Allo
 - Reaproveitar o controle deslizante e o campo numérico já usados nos ajustes percentuais (REF-040).
 - **Confirmar** com um campo inválido fica desabilitado.
 
-**O que falta no Figma, antes do código:** campo com valor inválido, foco na área de arraste, janela estreita e textos em inglês.
+**Estados complementares no Figma (a aprovar)**, na mesma [prancha](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=927-80598), seções 1, 3 e 4: "Use de 50 a 200%.", "Use de −180° a 180°.", foco na área de enquadramento, janela estreita e inglês.
 
 **Critérios de aceite**
 
