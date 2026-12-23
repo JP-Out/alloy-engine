@@ -7,7 +7,8 @@ troca de slot. Exige a autorização da bancada e o Alloy fechado.
   estalo.py DIRETORIO_PRIVADO SLOT_EM_USO SLOT_DE_PASSAGEM   mede e mostra a tabela
   estalo.py --preparar                                       só compila a bancada
   estalo.py --tom                                            30 s de tom, sem HID, para o botão
-  estalo.py --restaurar SLOT_EM_USO SLOT_DE_PASSAGEM         volta aos valores gravados
+  estalo.py --restaurar DIRETORIO_PRIVADO SLOT_EM_USO SLOT_DE_PASSAGEM
+                                                             desfaz essa medição interrompida
   estalo.py --analisar DIRETORIO_PRIVADO                     refaz a tabela
 """
 import json, os, re, signal, subprocess, sys, tempfile, time, wave
@@ -100,7 +101,7 @@ def analyse(folder):
             print(f"  {name:26} {len(rows):5} {int((count > 0).sum()):10} {np.median(peak):+9.0f} dB"
                   f" {np.mean(count):8.1f} {np.median(spread) * 1000:5.0f} ms")
     done = any(line.startswith("CONCLUIDO") for line in lines)
-    print("\n" + ("Slots iguais ao backup." if done else "BANCADA INTERROMPIDA: conferir e usar --restaurar."))
+    print("\n" + ("Slots iguais ao backup." if done else "BANCADA INTERROMPIDA: conferir bancada.log e usar --restaurar."))
     return done
 
 
@@ -113,8 +114,36 @@ def bench(mode, slots, folder):
     }
     command = ["cargo", "test", "--release", "--locked", "-p", "alloy-engine", TEST, "--",
                "--exact", "--ignored", "--nocapture"]
-    return subprocess.Popen(command, cwd=ROOT, env=env, text=True,
+    # Em outra sessão, o Ctrl+C do terminal não chega ao cargo nem à bancada.
+    return subprocess.Popen(command, cwd=ROOT, env=env, text=True, start_new_session=True,
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+
+
+def follow(run, log, show, silence=lambda: None):
+    """Acompanha a bancada até ela terminar sozinha; devolve se o Ctrl+C foi usado."""
+    def lines():
+        for line in run.stdout:
+            log.write(line), log.flush()
+            yield line
+
+    try:
+        for line in lines():
+            show(line)
+        run.wait()
+        return False
+    except BaseException as error:
+        # Parar a bancada poderia cortar uma escrita: ela termina e devolve o slot.
+        signal.signal(signal.SIGINT, signal.SIG_IGN)
+        silence()
+        print("\nEsperando a bancada terminar e devolver o slot. Pode levar alguns minutos;"
+              " não feche o terminal nem desligue o headset.", flush=True)
+        for line in lines():
+            print("." if line.startswith("MARCA ") else "", end="", flush=True)
+        run.wait()
+        print()
+        if not isinstance(error, KeyboardInterrupt):
+            raise
+        return True
 
 
 def prepare():
@@ -151,30 +180,48 @@ def measure(folder, slots):
              "--channels", "1", "--format", "s16", str(folder / "gravacao.wav")])
         time.sleep(1)
         run = bench("approved-medir", slots, folder)
+
+        def show(line):
+            nonlocal playing
+            if line.startswith("FASE "):
+                phase = line.split()[1]
+                stop(playing)
+                times["fases"][phase] = time.time()
+                if phase != "fim":
+                    playing = subprocess.Popen(
+                        ["pw-play", "--target", f"alsa_output.{NODE}.stereo-game",
+                         str(folder / f"{phase}.wav")])
+            elif not line.startswith("MARCA "):
+                print(line, end="")
+
         with open(folder / "bancada.log", "w") as log:
-            for line in run.stdout:
-                log.write(line), log.flush()
-                if line.startswith("FASE "):
-                    phase = line.split()[1]
-                    stop(playing)
-                    times["fases"][phase] = time.time()
-                    if phase != "fim":
-                        playing = subprocess.Popen(
-                            ["pw-play", "--target", f"alsa_output.{NODE}.stereo-game",
-                             str(folder / f"{phase}.wav")])
-                elif not line.startswith("MARCA "):
-                    print(line, end="")
-        run.wait()
+            interrupted = follow(run, log, show, lambda: (stop(playing), stop(recording)))
     finally:
-        # Não interrompe a bancada no meio de uma escrita: espera ela terminar.
-        if run and run.poll() is None:
-            run.communicate()
         stop(playing), stop(recording)
         times["fases"].setdefault("fim", time.time())
         (folder / "tempos.json").write_text(json.dumps(times))
+    if run.returncode and not (folder / "backup.json").exists():
+        sys.exit("A bancada parou antes de mudar o headset: veja bancada.log. Nada a restaurar.")
     if run.returncode:
         print("BANCADA INTERROMPIDA: veja bancada.log, não repita e use --restaurar.")
+    elif interrupted:
+        print("Medição cancelada. Slots iguais ao backup.")
+    if interrupted:
+        return False
     return analyse(folder) and run.returncode == 0
+
+
+def restore(folder, slots):
+    log = folder / "bancada.log"
+    if not (folder / "backup.json").is_file() or not log.is_file():
+        sys.exit("Sem backup de uma medição neste diretório: nada a restaurar.")
+    if re.search(r"^(CONCLUIDO|RESTAURADO)", log.read_text(), re.M):
+        sys.exit("Esta medição já devolveu os slots: nada a restaurar.")
+    closed()
+    run = bench("approved-restaurar", slots, folder)
+    with open(log, "a") as file:
+        follow(run, file, lambda line: print(line, end=""))
+    return run.returncode
 
 
 def main(args):
@@ -190,13 +237,8 @@ def main(args):
                 ["pw-play", "--target", f"alsa_output.{NODE}.stereo-game", str(path)]).returncode
     if len(args) == 2 and args[0] == "--analisar":
         return 0 if analyse(Path(args[1])) else 1
-    if len(args) == 3 and args[0] == "--restaurar":
-        closed()
-        folder = Path(f"/tmp/alloy-estalo-{os.getuid()}-{int(time.time())}")
-        run = bench("approved-restaurar", args[1:], folder)
-        for line in run.stdout:
-            print(line, end="")
-        return run.wait()
+    if len(args) == 4 and args[0] == "--restaurar":
+        return restore(Path(args[1]).resolve(), args[2:])
     if len(args) == 3 and not args[0].startswith("-"):
         return 0 if measure(Path(args[0]).resolve(), args[1:]) else 1
     sys.exit(__doc__)

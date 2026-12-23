@@ -1808,6 +1808,19 @@ fn click_bench(
     let saved = first.slots[index].saved.bands;
 
     if restore {
+        // Only undoes the measurement that wrote this backup: apart from the slot in
+        // use and its active bands, nothing may differ from it.
+        let backup = ref_load(records, "backup.json").expect("backup da medição interrompida");
+        let mut expected = first.clone();
+        expected.active_slot = slot;
+        expected.slots[index].active.bands = saved;
+        let expected = ref_state(&expected, &native);
+        for part in ["eq", "payloads"] {
+            assert_eq!(
+                expected[part], backup[part],
+                "slots diferentes do backup; nada foi escrito"
+            );
+        }
         let mut state = first;
         if state.active_slot != slot {
             assert_eq!(state.active_slot, other, "slot em uso inesperado");
@@ -1932,12 +1945,30 @@ fn the_click_bench_restores_the_simulated_headset_and_recovers_after_an_interrup
     run(false, records.path(), None);
     assert!(headset.state() == before);
 
+    // Without the backup of this headset, restoring writes nothing.
+    let refused = |records: &std::path::Path| {
+        let edited = headset.state();
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            run(true, records, Some(1));
+        }));
+        assert!(result.is_err());
+        assert!(headset.state() == edited);
+    };
+
     for lost in [3, 40, 110] {
         let records = tempfile::tempdir().unwrap();
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             run(false, records.path(), Some(lost));
         }));
         assert!(result.is_err());
+        assert!(headset.state() != before);
+        let foreign = tempfile::tempdir().unwrap();
+        refused(foreign.path());
+        let mut backup = ref_load(records.path(), "backup.json").unwrap();
+        let gain = &mut backup["eq"]["slots"][usize::from(slot - 1)]["saved"]["bands"][0]["gainDb"];
+        *gain = (gain.as_i64().unwrap() - 1).into();
+        ref_write(foreign.path(), "backup.json", &backup);
+        refused(foreign.path());
         run(true, records.path(), None);
         assert!(headset.state() == before);
     }

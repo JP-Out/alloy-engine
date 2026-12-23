@@ -2053,7 +2053,7 @@ Parar, sem repetir, se uma gravação não for confirmada ou se um slot mudar se
 
 ## REF-063 · Estalos ao mudar a equalização
 
-**Automatizado, sempre com headset simulado.** `memory.rs` cobre a ordem das escritas entre os cinco presets de fábrica e o REFERENCE+, o ajuste ao vivo de uma banda, a banda em 0 dB, a quantidade de leituras e a mudança externa no meio do lote. `a50_bench.rs` percorre a medição abaixo inteira no headset simulado, sem `SAVE_VALUES`, e a restauração depois de uma resposta perdida em três pontos.
+**Automatizado, sempre com headset simulado.** `memory.rs` cobre a ordem das escritas entre os cinco presets de fábrica e o REFERENCE+, o ajuste ao vivo de uma banda, a banda em 0 dB, a quantidade de leituras e a mudança externa no meio do lote. `a50_bench.rs` percorre a medição abaixo inteira no headset simulado, sem `SAVE_VALUES`, a restauração depois de uma resposta perdida em três pontos e a recusa de restaurar sem o backup daquele headset.
 
 Contagem pelo planejador real, nas 30 trocas entre esses seis conjuntos de bandas. "Audível" é o comando que muda a resposta calculada:
 
@@ -2067,11 +2067,15 @@ Contagem pelo planejador real, nas 30 trocas entre esses seis conjuntos de banda
 
 Sem gravação na memória. Exige autorização, Alloy fechado, slots sem "Não gravado" e, durante a medição, a concha encostada no microfone do headset. O roteiro guarda um backup, compara tudo no fim e para na primeira dúvida.
 
+Durante a medição, não tocar outro som no headset nem apertar o botão de equalização: o som se confunde com os estalos, e o botão interrompe a medição.
+
+Ctrl+C cancela o som, mas a bancada continua até devolver o slot, o que pode levar alguns minutos. O `--restaurar` só serve para uma medição que não chegou ao fim: exige o diretório dela e não escreve nada se os slots gravados diferirem do backup.
+
 ```sh
-diagnosticos/astro_eq_acustica/estalo.py --preparar          # só compila
-diagnosticos/astro_eq_acustica/estalo.py --tom               # 30 s de tom, para o botão do headset
-diagnosticos/astro_eq_acustica/estalo.py <diretório privado novo> <slot em uso> <outro slot>
-diagnosticos/astro_eq_acustica/estalo.py --restaurar <slot em uso> <outro slot>   # só após interrupção
+python3 diagnosticos/astro_eq_acustica/estalo.py --preparar          # só compila
+python3 diagnosticos/astro_eq_acustica/estalo.py --tom               # 30 s de tom, para o botão do headset
+python3 diagnosticos/astro_eq_acustica/estalo.py <diretório privado novo> <slot em uso> <outro slot>
+python3 diagnosticos/astro_eq_acustica/estalo.py --restaurar <diretório da medição interrompida> <slot em uso> <outro slot>
 ```
 
 1. **Com o ouvido:** durante o `--tom`, apertar o botão de equalização até voltar ao slot inicial, e repetir em silêncio. Estalar com o Alloy fechado mostra que o headset também estala sozinho.
