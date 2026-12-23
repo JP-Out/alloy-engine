@@ -43,9 +43,9 @@ use alloy_core::{
 const BACKGROUND_RETRY: Duration = Duration::from_secs(30);
 
 /// How long a base is left alone after its USB enumeration. A failed exchange
-/// blocks the connection until the next one, and the base failed the queries sent
-/// within its first two seconds (REF-060).
-const SETTLE: Duration = Duration::from_secs(5);
+/// blocks the connection until the next one, and it left a query sent five seconds
+/// after the enumeration unanswered. Twenty were enough on the bench (REF-060).
+const SETTLE: Duration = Duration::from_secs(20);
 
 /// When a connection may be queried for the first time. Counted from the
 /// enumeration, so an application opened with the base connected does not wait.
@@ -1994,9 +1994,9 @@ mod shared_block_tests {
     #[test]
     fn the_wait_counts_from_the_usb_enumeration() {
         let at = Duration::from_secs;
-        assert_eq!(settle_left(Some(at(100)), at(101)), at(4));
+        assert_eq!(settle_left(Some(at(100)), at(101)), SETTLE - at(1));
         // Connected long before the application opened: no wait.
-        assert_eq!(settle_left(Some(at(100)), at(105)), Duration::ZERO);
+        assert_eq!(settle_left(Some(at(100)), at(100) + SETTLE), Duration::ZERO);
         assert_eq!(settle_left(Some(at(100)), at(900)), Duration::ZERO);
         // Unknown, or ahead of the clock.
         assert_eq!(settle_left(None, at(900)), SETTLE);
