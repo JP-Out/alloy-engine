@@ -2038,14 +2038,15 @@ O usuário autorizou estas **cinco gravações** uma única vez, em 22/12/2026. 
 
 Parar, sem repetir, se uma gravação não for confirmada ou se um slot mudar sem ter sido pedido. O ensaio não mede o desgaste da memória nem confere Dolby, brilho e desligamento automático.
 
-**Execução parcial em 23/12/2026, no `8a02be2`.** A conferência simulada passou antes. O roteiro parou no passo 6, com quatro das cinco gravações usadas.
+**Executado em 23/12/2026, no `8a02be2`.** A conferência simulada passou antes. O roteiro parou no passo 6; os passos 7 e 8 rodaram depois, com novo ok do usuário. Cinco gravações no total, todas confirmadas: a autorização está esgotada, e qualquer outra gravação pede uma nova.
 
 | Passo | Resultado |
 | --- | --- |
-| 1 a 5 | **Aprovados.** Quatro gravações, todas confirmadas |
+| 1 a 5 | **Aprovados.** Quatro gravações |
 | 6 | **Não passou como estava escrito.** Retorno de voz de 4% para 5%, headset desligado pelo botão antes da gravação e religado cerca de 16 s depois. Nada foi gravado, como esperado. O valor ativo continuou em 5%, e não em 4%; o aplicativo mostrou "Não gravado" e **Gravar no headset** |
-| 7 e 8 | **Não executados.** A devolução dos valores anotados e a comparação final estão pendentes |
+| 7 e 8 | **Aprovados.** Quinta gravação. Slots, slot em uso e ajustes iguais ao backup, gravados e ativos, também depois de desligar e ligar o headset |
 
-- **Tempos:** a gravação automática começou de 4,9 a 5,1 s depois da última mudança. "Gravando…" durou de 3,3 a 3,5 s.
+- **Tempos:** a gravação automática começou de 4,9 a 5,1 s depois da última mudança. "Gravando…" durou de 3,3 a 3,5 s nas cinco gravações.
+- **Não verificado:** Dolby, brilho e desligamento automático, que o Alloy não lê, e o headset desligado bem no limite dos 5 segundos. No passo 6, o desligamento foi percebido 4,2 s depois da mudança.
 - **Expectativa corrigida:** o passo 6 previa a volta do valor anterior, a partir da [bancada da REF-013/017](#bancada-das-refs-013-e-017-18122026). Naquele ciclo, porém, o fone foi desligado e a base reconectada, e os ajustes não gravados se perderam. Não há registro anterior de desligar só o fone com um ajuste pendente.
 - **Hipótese, sem prova:** o valor não gravado ficaria na base e só se perderia quando ela perde energia. Os dois resultados são compatíveis com isso, mas falta reconectar só a base, com o fone ligado e um ajuste pendente.
