@@ -90,6 +90,11 @@
   transition-timing-function: linear;
 }
 
+/* Spectrum em movimento: cada passo já é um quadro, sem transição por cima. */
+[data-moving] > .vata-key :is(.vata-key-cap, .vata-key-halo, .vata-legend) {
+  transition-duration: 0ms;
+}
+
 /* Emissão: legenda e frestas na cor calculada; o halo só amplia o contorno. O
    ganho do brilho enfraquece as frestas e aproxima a legenda da cor neutra. */
 .vata-key[data-lit="true"] .vata-key-cap {

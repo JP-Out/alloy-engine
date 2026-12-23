@@ -1,15 +1,27 @@
-import { useId, useMemo, useState, type CSSProperties } from "react";
+import {
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type RefObject,
+} from "react";
 import type {
   KeyGeometry,
   KeyRect,
   KeyboardGeometry,
+  PreviewRate,
 } from "../../lib/contracts";
 import { useText, type Text } from "../../lib/i18n";
 import { emissionTones, type Rgb } from "./color";
 import {
+  SPECTRUM_STEPS,
   isEmitting,
+  previewFps,
   sameEmission,
   spectrumColor,
+  spectrumCycleColor,
   transitionMs,
   type Emission,
 } from "./model";
@@ -83,14 +95,17 @@ function tones(color: Rgb) {
     "--glow-dark": dark.glow,
     "--legend-light": light.legend,
     "--glow-light": light.glow,
-  } as CSSProperties;
+  };
 }
 
 function Key({
   geometry,
+  lit,
   color,
 }: {
   geometry: KeyGeometry;
+  lit: boolean;
+  /** Cor própria; `null` herda a do grupo (Spectrum em movimento). */
   color: Rgb | null;
 }) {
   const rects = geometry.rects;
@@ -103,8 +118,8 @@ function Key({
   return (
     <g
       className="vata-key"
-      data-lit={color ? "true" : "false"}
-      style={color ? tones(color) : undefined}
+      data-lit={lit}
+      style={color ? (tones(color) as CSSProperties) : undefined}
     >
       <path className="vata-key-halo" d={path} />
       <path className="vata-key-cap" d={path} />
@@ -181,12 +196,91 @@ function useShownEmission(emission: Emission, reading: boolean) {
   return next;
 }
 
+/**
+ * Movimento do Spectrum: pinta a cor do passo no grupo das teclas, sem passar
+ * pelo React. Espera a transição em curso, para e retoma do mesmo ponto e não
+ * agenda nada fora da tela. O `requestAnimationFrame` suspende sozinho com a
+ * janela oculta.
+ */
+function useSpectrumCycle(
+  keys: RefObject<SVGGElement | null>,
+  {
+    stepMs,
+    gain,
+    hold,
+    running,
+    rate,
+  }: {
+    /** `null`: sem ciclo. */
+    stepMs: number | null;
+    gain: number;
+    hold: number;
+    running: boolean;
+    rate: PreviewRate;
+  },
+) {
+  const step = useRef(0);
+  useLayoutEffect(() => {
+    const group = keys.current;
+    if (!group || stepMs === null) return;
+    const paint = () => {
+      const color = spectrumCycleColor(Math.floor(step.current));
+      for (const [name, value] of Object.entries(tones(color)))
+        group.style.setProperty(name, value);
+    };
+    paint();
+    if (!running) return;
+    const interval = Math.max(stepMs, 1000 / previewFps[rate]);
+    let timer: number | undefined;
+    let frame: number | undefined;
+    let last: number | null = null;
+    let onScreen = true;
+    const draw = () => {
+      const now = performance.now();
+      group.dataset.moving = "true";
+      // Depois de uma suspensão, continua de onde parou, sem saltar.
+      const elapsed = last === null ? 0 : Math.min(now - last, 2 * interval);
+      last = now;
+      step.current = (step.current + elapsed / stepMs) % SPECTRUM_STEPS;
+      paint();
+      next(interval);
+    };
+    const next = (delay: number) => {
+      timer = window.setTimeout(() => {
+        frame = requestAnimationFrame(draw);
+      }, delay);
+    };
+    const stop = () => {
+      window.clearTimeout(timer);
+      if (frame !== undefined) cancelAnimationFrame(frame);
+      last = null;
+    };
+    const observer = new IntersectionObserver((entries) => {
+      const visible = entries.at(-1)?.isIntersecting ?? true;
+      if (visible === onScreen) return;
+      onScreen = visible;
+      stop();
+      if (visible) next(0);
+    });
+    // O WebKitGTK dá um `<g>` sempre como fora da tela; o `<svg>`, não.
+    if (group.ownerSVGElement) observer.observe(group.ownerSVGElement);
+    next(hold);
+    return () => {
+      observer.disconnect();
+      stop();
+      delete group.dataset.moving;
+    };
+  }, [keys, stepMs, gain, hold, running, rate]);
+}
+
 export function KeyboardPreview({
   geometry,
   emission: requested,
   layoutName,
   reading = false,
   animate = true,
+  active = true,
+  rate = "balanced",
   highlight = false,
 }: {
   geometry: KeyboardGeometry;
@@ -194,8 +288,12 @@ export function KeyboardPreview({
   layoutName: string;
   /** Leitura do teclado em curso: a prévia mantém a última emissão. */
   reading?: boolean;
-  /** Preferência "Animações da prévia RGB". */
+  /** "Animações da prévia RGB", sem movimento reduzido. */
   animate?: boolean;
+  /** A tela está visível; fora dela o movimento para. */
+  active?: boolean;
+  /** "Fluidez da prévia". */
+  rate?: PreviewRate;
   /** Destacar as teclas pressionadas com a janela em foco (REF-043). */
   highlight?: boolean;
 }) {
@@ -203,16 +301,29 @@ export function KeyboardPreview({
   const { emission, duration } = useShownEmission(requested, reading);
   const width = geometry.width + 2 * geometry.paddingX;
   const height = geometry.height + 2 * geometry.paddingY;
+  const lit = isEmitting(emission);
+  const gain = lit ? emission.gain : 1;
+  const stepMs =
+    animate && emission.kind === "spectrum" ? emission.stepMs : null;
+  const cycling = stepMs !== null;
+  const keys = useRef<SVGGElement>(null);
+  useSpectrumCycle(keys, {
+    stepMs,
+    gain,
+    hold: duration,
+    running: active,
+    rate,
+  });
   const colors = useMemo(
     () =>
       geometry.keys.map((key): Rgb | null => {
         if (emission.kind === "uniform") return emission.color;
-        if (emission.kind !== "spectrum") return null;
+        if (emission.kind !== "spectrum" || cycling) return null;
         const xs = key.rects.map((rect) => rect.x + rect.w / 2);
         const center = (Math.min(...xs) + Math.max(...xs)) / 2;
         return spectrumColor(center / geometry.width);
       }),
-    [geometry, emission],
+    [geometry, emission, cycling],
   );
   const descriptionId = useId();
   return (
@@ -222,7 +333,7 @@ export function KeyboardPreview({
       style={
         {
           "--vata-transition": `${animate ? duration : 0}ms`,
-          "--vata-gain": isEmitting(emission) ? emission.gain : 1,
+          "--vata-gain": gain,
         } as CSSProperties
       }
     >
@@ -245,9 +356,17 @@ export function KeyboardPreview({
           height={height - 1}
           rx={12}
         />
-        <g transform={`translate(${geometry.paddingX} ${geometry.paddingY})`}>
+        <g
+          ref={keys}
+          transform={`translate(${geometry.paddingX} ${geometry.paddingY})`}
+        >
           {geometry.keys.map((key, index) => (
-            <Key key={key.id} geometry={key} color={colors[index] ?? null} />
+            <Key
+              key={key.id}
+              geometry={key}
+              lit={lit}
+              color={colors[index] ?? null}
+            />
           ))}
           {highlight && <PressedKeys key={geometry.id} geometry={geometry} />}
         </g>

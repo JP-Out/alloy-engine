@@ -38,6 +38,8 @@ import {
   lightingView,
   selectEffect,
   spectrumColor,
+  spectrumCycleColor,
+  spectrumStepMs,
   supportedKeyboards,
   toggleLighting,
   withBrightness,
@@ -193,9 +195,15 @@ test("REF-042 · brilho e duração das transições da prévia", () => {
   };
   const blue = { ...red, color: { r: 0, g: 0, b: 255 } };
   const off = { kind: "off" };
+  const spectrum = { kind: "spectrum", gain: 1, stepMs: 96 };
   assert.equal(transitionMs(red, blue), 200);
   assert.equal(transitionMs(red, { ...red, gain: 0.5 }), 200);
-  assert.equal(transitionMs({ kind: "spectrum", gain: 1 }, off), 300);
+  assert.equal(transitionMs(spectrum, off), 300);
+  // Mudar só a velocidade não tem transição, mas é outra emissão.
+  const faster = { ...spectrum, stepMs: 24 };
+  assert.equal(transitionMs(spectrum, faster), 0);
+  assert.equal(transitionMs(spectrum, { ...spectrum, gain: 0.5 }), 200);
+  assert.ok(!sameEmission(spectrum, faster));
   assert.equal(transitionMs(off, red), 300);
   assert.ok(sameEmission(red, structuredClone(red)));
   assert.ok(!sameEmission(red, blue));
@@ -330,6 +338,22 @@ test("o Spectrum varia do magenta ao laranja ao longo da posição", () => {
   assert.notDeepEqual(spectrumColor(0), spectrumColor(1));
   assert.deepEqual(spectrumColor(-5), spectrumColor(0));
   assert.deepEqual(spectrumColor(5), spectrumColor(1));
+});
+
+test("REF-042 · ciclo do Spectrum como no firmware 0105", () => {
+  // Nível 5 grava o byte 0 (40 tiques por passo); nível 0, o byte 5 (240).
+  assert.deepEqual([5, 2, 0].map(spectrumStepMs), [24, 96, 144]);
+  assert.deepEqual([null, -1, 6].map(spectrumStepMs), [null, null, null]);
+  const hex = (step) => rgbToHex(spectrumCycleColor(step));
+  assert.deepEqual([0, 32, 64, 96, 128, 160, 192].map(hex), [
+    "#FF0000",
+    "#FFFF00",
+    "#00FF00",
+    "#00FFFF",
+    "#0000FF",
+    "#FF00FF",
+    "#FF0000",
+  ]);
 });
 
 test("cor: HEX aceita só seis dígitos e faz ida e volta", () => {

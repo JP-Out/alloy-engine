@@ -56,7 +56,7 @@ test("a leitura confirmada vira valores somente leitura e prévia calculada", ()
   assert.equal(view.draft.brightness, 5);
   assert.equal(view.draft.speed, 3);
   assert.equal(view.toggle, "on");
-  assert.deepEqual(view.emission, { kind: "spectrum", gain: 1 });
+  assert.deepEqual(view.emission, { kind: "spectrum", gain: 1, stepMs: 72 });
   assert.equal(view.shows.brightness, true);
   assert.equal(view.shows.speed, true);
   assert.equal(view.shows.direction, false);

@@ -1596,7 +1596,7 @@ A leitura final pelo auxiliar confirmou o perfil, o efeito Sólido, o brilho e a
 
 ## REF-042 · Transições da prévia
 
-Primeira parte: ligar, apagar, cor e brilho no Spectrum e no Sólido. O movimento do Spectrum espera a medição da ordem das cores, da distribuição e do período.
+Primeira parte: ligar, apagar, cor e brilho no Spectrum e no Sólido.
 
 | Situação | Resultado esperado |
 | --- | --- |
@@ -1609,6 +1609,30 @@ Primeira parte: ligar, apagar, cor e brilho no Spectrum e no Sólido. O moviment
 A intensidade usa a tabela de brilho do firmware 0105 com uma raiz de 2,2, que é escolha visual e não medição do teclado.
 
 Conferido em 23/12/2026 no WebKitGTK 2.52.6, com IPC simulado, nos temas escuro e claro: quadros parados no meio de cada transição, os cinco níveis de brilho e a releitura. Não conferido no computador do usuário nem medido o custo de CPU.
+
+### Movimento do Spectrum
+
+A prévia segue o ciclo lido no firmware 0105: o teclado inteiro numa cor só, de vermelho a amarelo, verde, ciano, azul, magenta e de volta. As faixas do protótipo ficam só como quadro parado, sem animação.
+
+| Velocidade | Uma volta completa |
+| --- | --- |
+| 0% (nível 0) | 27,6 s |
+| 40% (nível 2) | 18,4 s |
+| 100% (nível 5) | 4,6 s |
+
+**Conferir no teclado, sem escrita do ensaio:** com o Spectrum ativo e a prévia aberta, ver se o teclado inteiro fica numa cor por vez, se a ordem é a mesma e se uma volta leva o tempo da tabela. A fase não coincide: o teclado não informa em que cor está.
+
+| Situação | Resultado esperado |
+| --- | --- |
+| Mudar a velocidade | O ritmo muda na hora, sem salto de cor |
+| Apagar e ligar | Esmaece a partir da cor atual e retoma dela |
+| Abrir as Configurações, rolar a prévia para fora ou ocultar a janela | O movimento para e depois continua do mesmo ponto |
+| **Animações da prévia RGB** desligada ou movimento reduzido | Faixas paradas |
+| **Fluidez da prévia** | Teto de 24, 30 ou 60 atualizações por segundo |
+
+Conferido em 23/12/2026 no WebKitGTK 2.52, com IPC simulado, nos dois temas: volta de 4,56 a 4,63 s no nível 5, apagar, religar e parar. Custo no contêiner, sem GPU e com o desenho emulado na CPU, em 1100 × 900: 100% a 126% de um núcleo no nível 5, 49% a 57% no nível 2 e menos de 1% parado. No nível 5, a emulação da GPU respondeu por cerca de metade e a linha principal por 23%. **O custo no computador do usuário não foi medido e precisa ser antes do merge.**
+
+Limites: o sentido da volta depende do byte de direção, que a leitura não publica no Spectrum; a prévia usa o valor visto nesta unidade (`ff`).
 
 ## REF-055
 
