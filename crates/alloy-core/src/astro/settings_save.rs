@@ -253,7 +253,10 @@ impl SettingsSaver {
                     .any(|item| is_pending(item) && *owned == (item.setting, item.active))
         });
         self.reading = Some(reading);
-        if !matches!(self.phase, Phase::Saving(_) | Phase::Unconfirmed(_)) {
+        // A failure stays while anything is pending, even if part of it was solved
+        // elsewhere: a notice in its place would let the rest be tried again.
+        let failed = matches!(self.phase, Phase::Failed) && !self.pending().is_empty();
+        if !failed && !matches!(self.phase, Phase::Saving(_) | Phase::Unconfirmed(_)) {
             if !reverted.is_empty() {
                 self.phase = Phase::Reverted(reverted);
             } else if !saved.is_empty() {
@@ -671,6 +674,46 @@ mod tests {
         found.observe(None, start + SECOND);
         found.observe(read([35, 0]), start + 9 * SECOND);
         assert_eq!((state(&found), found.next()), (Some(Found), None));
+    }
+
+    #[test]
+    fn a_failure_stays_while_part_of_it_is_solved_outside_the_alloy() {
+        let start = Instant::now();
+        // One of the two goes back to the saved value, or is saved, elsewhere.
+        for (alerts, notice) in [([40, 40], Reverted), ([60, 60], Saved)] {
+            let mut saver = saver(start);
+            saver.changed(sidetone(35), start);
+            saver.changed(item(NativeSetting::Alerts, 60, 40), start);
+            saver.start();
+            saver.finish(SettingsAttempt::Failed, start + 5 * SECOND);
+            for seconds in [10, 20] {
+                let rest = reading([35, 0], [2, 2], alerts);
+                saver.observe(Some(rest), start + seconds * SECOND);
+                assert_eq!((state(&saver), saver.next()), (Some(Failed), None));
+            }
+            assert!(saver.accepts(&[sidetone(35)]));
+            // With nothing left pending, the notice is shown as before.
+            let mut solved = saver;
+            let sidetone = if notice == Saved { [35, 35] } else { [0, 0] };
+            let rest = reading(sidetone, [2, 2], alerts);
+            solved.observe(Some(rest), start + 30 * SECOND);
+            assert_eq!(state(&solved), Some(notice));
+            assert_eq!(solved.pending(), []);
+        }
+    }
+
+    #[test]
+    fn a_new_change_after_a_partly_solved_failure_starts_the_wait() {
+        let start = Instant::now();
+        let mut saver = saver(start);
+        saver.changed(sidetone(35), start);
+        saver.changed(item(NativeSetting::Alerts, 60, 40), start);
+        saver.start();
+        saver.finish(SettingsAttempt::Failed, start + 5 * SECOND);
+        saver.observe(read([35, 0]), start + 10 * SECOND);
+        saver.changed(sidetone(36), start + 11 * SECOND);
+        assert_eq!(state(&saver), Some(Waiting));
+        assert!(!saver.due(start + 15 * SECOND) && saver.due(start + 16 * SECOND));
     }
 
     #[test]
