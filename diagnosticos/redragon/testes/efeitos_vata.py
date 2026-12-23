@@ -293,15 +293,20 @@ def pending_copies(folder):
             if json.loads(path.read_text()).get("devolvido") is not True]
 
 
+def restorable(original):
+    """O estado cabe no que a devolução aceita escrever."""
+    return ([len(data) for data in original] == [42] * len(RECORDS)
+            and original[0][EFFECT] in {4, 6, *EFFECTS}
+            and max(original[0][BRIGHTNESS], original[0][SPEED]) <= 25)
+
+
 def load_copy(path):
     """Lê e confere uma cópia antes de usá-la para escrever."""
     backup = json.loads(path.read_text())
     if backup.get("devolvido") is True:
         raise RuntimeError(f"A cópia {path} já foi devolvida. Nada foi escrito.")
     original = tuple(bytes.fromhex(data) for data in backup["registros"])
-    if ([len(data) for data in original] != [42] * len(RECORDS)
-            or original[0][EFFECT] not in {4, 6, *EFFECTS}
-            or max(original[0][BRIGHTNESS], original[0][SPEED]) > 25):
+    if not restorable(original):
         raise RuntimeError(f"Cópia inválida: {path}. Nada foi escrito.")
     return backup, original
 
@@ -341,6 +346,9 @@ def session(keyboard, person, modes, folder, wait=time.sleep):
         raise RuntimeError(f"Um ensaio anterior não devolveu o teclado: {copies[0]}. "
                            "Rode primeiro com --restaurar. Nada foi escrito.")
     original = keyboard.read()
+    if not restorable(original):
+        raise RuntimeError("O teclado está num estado que o ensaio não saberia devolver: "
+                           f"{original[0][:8].hex(' ')}. Nada foi escrito.")
     stamp = time.strftime("%Y%m%d-%H%M%S")
     copy = folder / f"antes-{stamp}.json"
     backup = {"registros": [data.hex() for data in original], "devolvido": False}
@@ -601,6 +609,20 @@ def self_test():
         assert "NÃO foi confirmado" in str(failure) and fake.count == 4
         copies = list(Path(folder).glob("antes-*.json"))
         assert json.loads(copies[0].read_text())["registros"][0] == before[:42].hex()
+
+    # Um original que a recuperação recusaria também impede o ensaio.
+    for offset, value in ((EFFECT, 0), (EFFECT, 19), (EFFECT, 21), (EFFECT, 23),
+                          (BRIGHTNESS, 26), (SPEED, 30)):
+        with tempfile.TemporaryDirectory() as folder:
+            fake = Fake()
+            fake.data[offset] = value
+            try:
+                session(Keyboard(fake), Script(), (12,), Path(folder))
+            except RuntimeError as refusal:
+                assert "não saberia devolver" in str(refusal)
+                assert not fake.count and not list(Path(folder).iterdir())
+                continue
+            raise AssertionError((offset, value))
 
     # Processo morto à força no meio: a cópia já está no disco e basta.
     with tempfile.TemporaryDirectory() as folder:
