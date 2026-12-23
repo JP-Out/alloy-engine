@@ -1,0 +1,82 @@
+/* REF-050: Controles do mouse. Cartões, sliders e barra da memória vêm dos
+   componentes do headset e do teclado; aqui só o que é da tela. */
+.dex-slider + .dex-slider {
+  margin-block-start: 0;
+}
+
+.dex-slider[data-off="true"] :is(.astro-label, .astro-scale, .astro-value) {
+  opacity: 0.45;
+}
+
+.dex-sensor {
+  gap: 24px;
+}
+
+.dex-sensor > h2 {
+  margin-block-end: -8px;
+}
+
+.dex-select {
+  inline-size: 113px;
+  min-inline-size: 0;
+}
+
+.dex-advanced-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  inline-size: 100%;
+  min-block-size: 40px;
+  padding-inline: 8px;
+  border-radius: 8px;
+  font-weight: 500;
+  text-align: start;
+}
+
+.dex-advanced-panel {
+  display: grid;
+  gap: 8px;
+  margin-block-start: 8px;
+}
+
+.dex-memory-actions,
+.dex-save-state {
+  display: flex;
+  align-items: center;
+}
+
+.dex-memory-actions {
+  flex: none;
+  gap: 12px;
+}
+
+.dex-save-state {
+  gap: 4px;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.dex-save-state:is([data-state="saving"], [data-state="saved"]) {
+  color: var(--alloy-muted);
+}
+
+.dex-save-state:is([data-state="failed"], [data-state="unconfirmed"]) svg {
+  color: var(--alloy-error);
+}
+
+.dex-levels {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+@container (max-width: 1040px) {
+  .dex-levels {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  }
+}
+
+@container (max-width: 480px) {
+  .dex-memory-actions {
+    flex-wrap: wrap;
+  }
+}
