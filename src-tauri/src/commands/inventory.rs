@@ -1,6 +1,7 @@
 use alloy_core::{
     CONTRACT_VERSION, CommandError, DeviceId, DeviceSnapshot, InventorySnapshot, InventorySource,
     ServiceStatus, SessionServices,
+    dex::{DexIntent, DexSnapshot},
 };
 use tauri::{AppHandle, Manager, State, ipc::Channel};
 
@@ -118,6 +119,53 @@ pub fn apply_vata(
     intent: alloy_core::vata::control::Intent,
 ) -> Option<alloy_core::vata::reading::VataState> {
     inventory.apply_vata(id, generation, revision, intent)
+}
+
+/// Controls of the Logitech DEX (REF-050). Only finished gestures cross the
+/// IPC, never HID bytes, and the memory changes only in `save_dex`.
+#[tauri::command]
+pub fn watch_dex(
+    inventory: State<'_, Inventory>,
+    id: DeviceId,
+    generation: u32,
+    changes: Channel<Option<DexSnapshot>>,
+) -> Option<DexSnapshot> {
+    inventory.watch_dex(id, generation, changes)
+}
+
+#[tauri::command]
+pub fn unwatch_dex(inventory: State<'_, Inventory>, id: u32) {
+    inventory.unwatch_dex(id);
+}
+
+#[tauri::command]
+pub fn refresh_dex(
+    inventory: State<'_, Inventory>,
+    id: DeviceId,
+    generation: u32,
+) -> Option<DexSnapshot> {
+    inventory.refresh_dex(id, generation)
+}
+
+#[tauri::command]
+pub fn apply_dex(
+    inventory: State<'_, Inventory>,
+    id: DeviceId,
+    generation: u32,
+    revision: u32,
+    intent: DexIntent,
+) -> Option<DexSnapshot> {
+    inventory.apply_dex(id, generation, revision, intent)
+}
+
+#[tauri::command]
+pub fn save_dex(
+    inventory: State<'_, Inventory>,
+    id: DeviceId,
+    generation: u32,
+    revision: u32,
+) -> Option<DexSnapshot> {
+    inventory.save_dex(id, generation, revision)
 }
 
 #[tauri::command]
