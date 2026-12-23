@@ -33,14 +33,19 @@ def lista(q, eixo):
     raise RuntimeError("Lista sem fim")
 
 
-def setor(q, numero):
+def setor_bruto(q, numero):
+    """Os 255 bytes como estão, mesmo com o CRC inválido."""
     exigir(0 <= numero <= 5, "Setor fora do ensaio")
     def bloco(offset):
         return q.get(0x8100, 5, struct.pack(">HH", numero, offset))
     dados = b"".join(bloco(i) for i in range(0, 240, 16))
     fim = bloco(239)
     exigir(dados[-1] == fim[0], "Sobreposição divergente")
-    dados += fim[1:]
+    return dados + fim[1:]
+
+
+def setor(q, numero):
+    dados = setor_bruto(q, numero)
     exigir(binascii.crc_hqx(dados[:-2], 0xffff) == int.from_bytes(dados[-2:], "big"),
            f"CRC divergente no setor {numero}")
     return dados

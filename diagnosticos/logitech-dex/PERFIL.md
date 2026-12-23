@@ -138,3 +138,30 @@ Cada ida valida o enlace, firmware, identidade, perfil, seis setores e CRCs em d
 A retenção é aferida em um ciclo pelo interruptor por lote. No A, a taxa do cabo é conferida com o transporte ativo na volta antes de restaurar. No B, 8061.2 seletor 01 mede a configuração do rádio. Comparar com o backup após a volta. Uma conferência imediata da restauração não demonstra sua retenção após novo ciclo. A fase final GET pode aproveitar uma reinicialização natural em nova instância do cabo. Não atribuir ao A um ciclo isolado se houver outra escrita entre a restauração e a conferência.
 
 [D87–D94](RESULTADOS.md#d87--20122026--lote-a-referências) registram as duas sequências concluídas. Todas as imagens previstas foram reproduzidas, inclusive a restauração imediata byte a byte nos dois lotes. As verificações de retenção ocorreram antes das restaurações. D95 verificou a referência final por GET após ciclo, com `conferencia_final.py`, sem reaplicar ajustes. Não repetir gravações.
+
+## Ensaio dos níveis de DPI · REF-050
+
+Preparado em 23/12/2026 e **não executado**. Prova a gravação dos níveis 2 a 5 (contados como na tela) e a escolha de um nível ao vivo. [Executor](niveis.py) e [simulações](test_niveis.py). Exige autorização específica para **quatro gravações do setor 1**, já contando a restauração.
+
+```
+python3 niveis.py <pasta do backup D41> --confirmacao niveis-4-gravacoes
+```
+
+| Fase | O que faz | Gravações |
+| --- | --- | --- |
+| cabo | Compara com o backup e grava X, Y e LOD dos níveis 2 a 5, com LODs alternados. A segunda gravação inverte os LODs | 2 |
+| ao-vivo | Depois de religar, confere a memória, escolhe os cinco níveis e um valor editado e alterna entre os níveis 1 e 5 | 0 |
+| receptor | Grava outros valores dos mesmos níveis e a taxa do rádio | 1 |
+| retencao | Desliga e liga pelo interruptor e confere pelo receptor | 0 |
+| volta | Pelo cabo, devolve os 1530 bytes originais | 1 |
+| final | Depois de religar, confere os 1530 bytes | 0 |
+
+O script avisa cada ação física (cabo, receptor e interruptor), percebe quando ela foi feita e segue. Só há uma pergunta: se a velocidade do ponteiro mudou. A permissão temporária de acesso é pedida a cada conexão. Antes de cada gravação ele confere unidade, firmware, seis setores, carga e ausência de outro programa no mouse, e depois lê a memória duas vezes.
+
+**Aprovado se** cada imagem for relida igual, continuar igual depois de religar, os níveis escolhidos aparecerem no estado do sensor e a memória terminar igual ao backup. O deslocamento em DPI e a altura do LOD não são medidos.
+
+**Se parar no meio.** As fases concluídas são puladas ao rodar de novo. Uma fase começada e não concluída bloqueia o ensaio, sem reenvio. A recuperação é um comando à parte, uma única vez, só pelo cabo e com autorização própria. Ela não grava se a memória já for a original nem se outro setor tiver mudado.
+
+```
+python3 niveis.py <pasta do backup D41> --restaurar --confirmacao niveis-restaurar
+```
