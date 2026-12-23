@@ -2137,3 +2137,35 @@ Executado no `73faacd`, com autorização de João Pedro, que ouviu e respondeu.
 - **Botão do headset, com o Alloy fechado:** estalou com o tom e não estalou em silêncio. O headset também estala sozinho quando há som tocando, e o Alloy não alcança esse estalo.
 - **Relato a confirmar:** a transcrição automática de uma ligação, sem conferência, registra que, com o tom, o botão só estalou do slot 2 para o 3, e não do 1 para o 2. Se for assim, o estalo depende de quais slots são trocados, talvez da diferença entre as bandas. É hipótese.
 - **O que isso não prova:** que o estalo sumiu, nem a causa dele. A ordem nova foi a que estalou menos, não a que não estalou. Foram uma pessoa, um tom e um par de presets. A rodada 1 foi repetida uma vez, com o mesmo sorteio. Havia Spotify e mpv tocando antes do teste, e não se conferiu se foram pausados.
+
+## REF-018 e REF-047 · Balanço e equalizador por canal
+
+**Automatizado, sem headset.** `audio_control.rs` cobre a posição publicada, o volume ajustado com o balanço numa ponta, a mudança externa de volume, a troca e a falta de uma saída e o bloqueio na Stable. `tests/dom/balance.test.mjs` cobre a tela: motivo do bloqueio, gesto, **Centralizar** e aviso de ajuste externo. As duas bancadas do ensaio abaixo rodam inteiras com saídas e headset simulados, inclusive com escrita sem confirmação e com outro programa mudando o volume no meio.
+
+### Ensaio no A50 · pendente
+
+Um roteiro só, de cerca de 3 minutos, com cinco perguntas de uma tecla, sem microfone. Exige autorização, Alloy fechado, slots sem "Não gravado", volumes Game e Chat entre 10% e 100% e nenhum outro som no headset, o que o roteiro confere.
+
+```sh
+python3 diagnosticos/astro_eq_acustica/canais.py --preparar          # só compila, sem headset
+python3 diagnosticos/astro_eq_acustica/canais.py <diretório privado novo> <slot em uso>
+python3 diagnosticos/astro_eq_acustica/canais.py --so-equalizador <diretório novo> <slot em uso>
+python3 diagnosticos/astro_eq_acustica/estalo.py --restaurar <diretório do ensaio interrompido> <slot em uso>
+```
+
+| Parte | O que muda | O que se pergunta |
+| --- | --- | --- |
+| 1. Balanço | Só os volumes Game e Chat do sistema, nunca acima dos atuais. Vai de ponta a ponta e volta, a cada 5 posições e 50 ms, com som nas duas saídas; confere cada posição por releitura e, nas pontas e no centro, de novo 1 s depois | Em cada ponta, em ordem sorteada: qual dos dois sons se ouve, o grave (Game) ou o agudo (Chat) |
+| 2. Equalizador | As cinco bandas do slot em uso, do PRO para −7 dB e de volta, sem `SAVE_VALUES` | Em três sons sorteados: o volume mudou no meio? Um no Game com mudança, um no Chat com mudança e um no Chat sem mudança |
+
+| Resultado | O que decide |
+| --- | --- |
+| Parte 1 sem interrupção, e cada ponta deixou só o som esperado | O balanço funciona em toda a faixa; pode ser liberado, com aprovação do usuário |
+| Parte 1 sem confirmação numa posição | O volume real não acompanha o pedido naquela posição; investigar antes de liberar |
+| Mudou no Game e não no Chat | O equalizador atua só no Game; o aviso atual está certo |
+| Mudou no Game e no Chat | O equalizador atua também no Chat; o aviso e a legenda precisam mudar |
+| Não mudou no Game, ou mudou sem o teste mexer | Inconclusivo; os controles do ensaio falharam |
+
+Ao terminar, ou com Ctrl+C, as bancadas devolvem os volumes e o slot e conferem. Se outro programa mudar um volume no meio, a bancada para sem sobrescrevê-lo e mostra os valores originais.
+
+**Limites.** O ensaio não cobre os botões Game/Voice do headset, a troca de perfil de áudio no meio de um gesto, a perda de uma saída nem a tela do Alloy com o headset real.

@@ -707,4 +707,145 @@ mod tests {
         // Nothing is granted before the process resolves its release grants.
         assert_eq!(AudioGates::for_process(), AudioGates::default());
     }
+
+    /// REF-018: what the page shows and may ask, from the published state alone.
+    #[test]
+    fn the_balance_follows_the_published_routes_and_never_survives_a_change_of_them() {
+        use crate::inventory::{AudioReading, AudioState};
+        use alloy_core::{
+            DeviceModel, DiscoveryState, Recognition, TransportAccess,
+            astro::AstroAccess,
+            inventory::{Observation, Scan, Supervisor},
+        };
+        use std::collections::BTreeSet;
+
+        let device = Supervisor::new("test".into())
+            .reconcile(
+                Scan {
+                    present: BTreeSet::from(["port".into()]),
+                    observed: vec![Observation {
+                        key: "port".into(),
+                        incarnation: Some("attachment".into()),
+                        hid_incarnation: Some("hid".into()),
+                        model: DeviceModel::AstroA50Gen4PcXbox,
+                        recognition: Recognition::Recognized,
+                        access: TransportAccess::Unknown,
+                    }],
+                },
+                &BTreeSet::new(),
+                true,
+            )
+            .remove(0);
+        let level = |role, instance, revision, gain: f64| AudioReading {
+            id: device.id.clone(),
+            generation: device.generation,
+            writable: true,
+            system_default: false,
+            idle: false,
+            last_nonzero: Some(vec![gain; 2]),
+            route: AstroAudioRoute {
+                role,
+                instance,
+                revision,
+                channels: Some(vec![gain; 2]),
+                reference_percent: Some(gain * 100.0),
+                muted: Some(false),
+                access: AstroAccess::unavailable(Availability::Available),
+                mute_access: AstroAccess::unavailable(Availability::Available),
+            },
+        };
+        let audio = |levels| AudioState {
+            levels,
+            ..Default::default()
+        };
+        let game =
+            |instance, revision, gain| level(AudioRole::GamePlayback, instance, revision, gain);
+        let chat = || level(AudioRole::ChatPlayback, 2, 1, 0.6);
+        let mut state = Published::for_tests();
+        state.audio_gates = AudioGates::RELEASED;
+        state.replace(DiscoveryState::Available, vec![device.clone()]);
+        state.audio_update(audio(vec![game(1, 1, 0.8), chat()]));
+        let shown = |state: &Published| {
+            let snapshot = state.astro_snapshot(&device.id, device.generation).unwrap();
+            let references: Vec<_> = snapshot
+                .routes
+                .iter()
+                .map(|route| route.reference_percent.unwrap().round())
+                .collect();
+            (
+                snapshot.balance,
+                snapshot.balance_reset_external,
+                references,
+            )
+        };
+        assert_eq!(shown(&state), (Some(0), false, vec![80.0, 60.0]));
+        let ask = |intent| AstroOperation {
+            contract_version: CONTRACT_VERSION,
+            id: device.id.clone(),
+            generation: device.generation,
+            hid_generation: None,
+            revision: 1,
+            operation_id: 1,
+            intent,
+        };
+        let to_chat = ask(AstroIntent::Balance {
+            game_instance: 1,
+            chat_instance: 2,
+            position: 100,
+        });
+        let Some(Plan::Pair { references, .. }) = prepare(&state, &to_chat, true) else {
+            panic!("balanço recusado com as duas saídas");
+        };
+
+        // The writer confirms the end: Game silent, both references kept.
+        let mut session = state
+            .balance_for(&device.id, device.generation)
+            .unwrap()
+            .clone();
+        let mut confirmed = session.confirmed.clone();
+        confirmed[0].gains = vec![0.0; 2];
+        confirmed[0].revision = 2;
+        state.audio = audio(vec![game(1, 2, 0.0), chat()]);
+        session.confirm(100, references, confirmed);
+        state.set_balance(&device.id, device.generation, session);
+        state.refresh_balances();
+        assert_eq!(shown(&state), (Some(100), false, vec![80.0, 60.0]));
+
+        // Volume Game at the silent end only changes its reference.
+        let volume = ask(AstroIntent::RouteGain {
+            role: AudioRole::GamePlayback,
+            instance: 1,
+            revision: 2,
+            percent: 40,
+        });
+        let Some(Plan::Pair {
+            references,
+            position: 100,
+            ..
+        }) = prepare(&state, &volume, true)
+        else {
+            panic!("o volume perdeu o balanço");
+        };
+        assert_eq!(references, [vec![0.4; 2], vec![0.6; 2]]);
+
+        // Another mixer raises Game: neutral, with the audible gains as references.
+        state.audio_update(audio(vec![game(1, 3, 0.5), chat()]));
+        assert_eq!(shown(&state), (Some(0), true, vec![50.0, 60.0]));
+        // A new instance of the route starts neutral, without the notice.
+        state.audio_update(audio(vec![game(3, 1, 0.5), chat()]));
+        assert_eq!(shown(&state), (Some(0), false, vec![50.0, 60.0]));
+        assert!(
+            prepare(&state, &to_chat, true).is_none(),
+            "instância antiga"
+        );
+        // Without one of the routes there is no balance, only its volume.
+        state.audio_update(audio(vec![chat()]));
+        assert_eq!(shown(&state), (None, false, vec![60.0]));
+
+        // Stable: the same routes, no position and nothing to ask for.
+        state.audio_gates = AudioGates::STABLE;
+        state.audio_update(audio(vec![game(1, 1, 0.8), chat()]));
+        assert_eq!(shown(&state), (None, false, vec![80.0, 60.0]));
+        assert!(prepare(&state, &to_chat, true).is_none());
+    }
 }

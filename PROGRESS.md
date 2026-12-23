@@ -214,3 +214,7 @@ PR #88. [Decisões](docs/NOTAS-USO.md#ref-058--gravar-os-ajustes-do-headset-sem-
 ## REF-063 · Reduzir os estalos ao mudar a equalização · 23/12/2026
 
 PR #92. Menos mudanças audíveis e menos leituras por troca de preset. [Decisões](docs/NOTAS-USO.md#ref-063--reduzir-os-estalos-ao-mudar-a-equalização-do-a50). [Validação e comparação](TESTING.md#ref-063--estalos-ao-mudar-a-equalização). Na comparação de ouvido no A50, às cegas, a ordem nova estalou menos nas cinco rodadas; o headset ainda estala sozinho ao trocar de slot pelo botão. A causa dos estalos não está comprovada. Merge aprovado pelo usuário em 23/12/2026.
+
+## REF-018 e REF-047 · Balanço e equalizador por canal · 23/12/2026
+
+[Causa do bloqueio](docs/NOTAS-USO.md#ref-018--investigar-e-validar-o-controle-de-balanço-gamechat-do-headset) identificada: o balanço existe e ficou fora da Stable por falta de ensaio em toda a faixa. [Roteiro único](TESTING.md#ref-018-e-ref-047--balanço-e-equalizador-por-canal) pronto e exercitado só com simulação; ensaio no A50 pendente. O controle continua bloqueado.
