@@ -207,8 +207,10 @@ PR #87. [Decisões](docs/NOTAS-USO.md#ref-060--ouvir-o-preset-ao-selecioná-lo-n
 
 ## REF-058 · Gravar os ajustes do headset sozinho · 22/12/2026
 
-PR #88. [Decisões](docs/NOTAS-USO.md#ref-058--gravar-os-ajustes-do-headset-sem-editar-o-equalizador). [Validação e ensaio](TESTING.md#ref-058--gravar-os-ajustes-do-headset-sozinho). No A50, sete dos oito passos do ensaio passaram, com cinco gravações e o headset igual ao backup no fim; o 6 corrigiu a expectativa sobre desligar o headset. O merge espera a aprovação do usuário.
+PR #88. [Decisões](docs/NOTAS-USO.md#ref-058--gravar-os-ajustes-do-headset-sem-editar-o-equalizador). [Validação e ensaio](TESTING.md#ref-058--gravar-os-ajustes-do-headset-sozinho). No A50, sete dos oito passos do ensaio passaram, com cinco gravações e o headset igual ao backup no fim; o 6 corrigiu a expectativa sobre desligar o headset. Merge aprovado pelo usuário em 23/12/2026.
+
+**Retomada quando o headset volta (23/12/2026).** Decidida pelo usuário e implementada no PR #91. O [teste no A50](TESTING.md#retomada-da-gravação-quando-o-headset-volta) passou nos três passos, com duas gravações e o headset igual ao backup no fim. Merge aprovado pelo usuário em 23/12/2026.
 
 ## REF-063 · Reduzir os estalos ao mudar a equalização · 23/12/2026
 
-Menos mudanças audíveis e menos leituras por troca de preset, com headset simulado. [Decisões](docs/NOTAS-USO.md#ref-063--reduzir-os-estalos-ao-mudar-a-equalização-do-a50). [Validação e comparação](TESTING.md#ref-063--estalos-ao-mudar-a-equalização). Na comparação de ouvido no A50, às cegas, a ordem nova estalou menos nas cinco rodadas; o headset ainda estala sozinho ao trocar de slot pelo botão. A causa dos estalos não está comprovada.
+PR #92. Menos mudanças audíveis e menos leituras por troca de preset. [Decisões](docs/NOTAS-USO.md#ref-063--reduzir-os-estalos-ao-mudar-a-equalização-do-a50). [Validação e comparação](TESTING.md#ref-063--estalos-ao-mudar-a-equalização). Na comparação de ouvido no A50, às cegas, a ordem nova estalou menos nas cinco rodadas; o headset ainda estala sozinho ao trocar de slot pelo botão. A causa dos estalos não está comprovada. Merge aprovado pelo usuário em 23/12/2026.

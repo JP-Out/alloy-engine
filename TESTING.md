@@ -617,7 +617,7 @@ Não comprovado:
 - Que o EQ não atua no canal Bate-papo. A evidência é a percepção do usuário, sem medição acústica nesse canal.
 - O efeito de `SAVE_VALUES` sobre edições pendentes de outro slot. O preflight do Alloy e esta bancada nunca enviaram o comando com outro slot pendente. Pelo comportamento global, é provável que também sejam gravadas.
 - O efeito em campos sem leitura: Dolby, brilho e desligamento automático.
-- Se edições do EQ não gravadas sobrevivem a um ciclo de energia.
+- Se edições do EQ não gravadas sobrevivem a um ciclo de energia que inclui a base. A desligar só o fone, sobreviveram no [teste de 23/12/2026](#retomada-da-gravação-quando-o-headset-volta).
 - A latência e a taxa de escrita aceitáveis durante o arrasto contínuo de uma banda.
 
 O ensaio enviou dois `0x61`, um por autorização, e não altera as travas do aplicativo. O produto continua recusando escrita e gravação no slot em uso e gravação com ajuste nativo pendente até a implementação aprovada das REFs 013 e 017.
@@ -2051,6 +2051,39 @@ Parar, sem repetir, se uma gravação não for confirmada ou se um slot mudar se
 - **Expectativa corrigida:** o passo 6 previa a volta do valor anterior, a partir da [bancada da REF-013/017](#bancada-das-refs-013-e-017-18122026). Naquele ciclo, porém, o fone foi desligado e a base reconectada, e os ajustes não gravados se perderam. Não há registro anterior de desligar só o fone com um ajuste pendente.
 - **Hipótese, sem prova:** o valor não gravado ficaria na base e só se perderia quando ela perde energia. Os dois resultados são compatíveis com isso, mas falta reconectar só a base, com o fone ligado e um ajuste pendente.
 
+### Retomada da gravação quando o headset volta
+
+**Automatizado, sempre com headset simulado** (`settings_save.rs` e `a50_read.rs`):
+
+- o headset volta com o mesmo valor pendente: uma espera inteira de 5 segundos, contada da volta, e uma única gravação;
+- volta com outro valor, com outro ajuste pendente ou com uma pendência que já não era do Alloy: espera o botão;
+- volta com um slot alterado: as leituras da tentativa o encontram e nada é gravado;
+- volta depois de uma gravação que falhou: nada é repetido sozinho;
+- duas tentativas seguidas sem alcançar o headset: não há uma terceira sem o usuário.
+
+**Teste no A50.** Autorizado pelo usuário em 23/12/2026, só para esta vez. Usa **duas gravações**: a retomada e a devolução do valor original. Com backup antes, sem outro programa do headset aberto e com o roteiro automático; o usuário só desliga e liga o headset. Com a gravação, valem as [mesmas condições do ensaio](#ensaio-da-gravação-automática-no-a50).
+
+| Passo | Resultado esperado | Gravação |
+| --- | --- | --- |
+| 1. Mudar o Retorno de voz em 1 ponto, desligar o headset antes de 5 segundos, contar até 10 e ligar | "Não gravado" ao voltar e, 5 segundos depois, uma única gravação; os três slots iguais | 1 |
+| 2. Mudar uma banda do slot em uso e depois devolver o Retorno de voz ao valor do backup; desligar e ligar o headset e esperar 15 segundos | Nada é gravado enquanto o slot estiver alterado; o Alloy pede para gravar ou restaurar o slot | |
+| 3. Restaurar o slot e esperar | Uma única gravação; slots e ajustes iguais ao backup | 2 |
+
+No passo 1, se o headset ainda estiver ligado 3 segundos depois da mudança, devolver o valor e repetir, como no passo 6 do ensaio. No passo 2, a ordem importa: com o slot já alterado, a mudança do Retorno de voz não inicia contagem. Se a edição do slot se perder ao desligar, o Alloy grava o valor do backup já nesse passo: anotar, conferir os slots e encerrar, sem uma terceira gravação. Parar se houver qualquer gravação a mais.
+
+**Executado em 23/12/2026, no `231f288`: aprovado nos três passos.** Duas gravações no total, as duas autorizadas; qualquer outra pede nova autorização.
+
+| Passo | Resultado |
+| --- | --- |
+| 1 | **Aprovado.** Retorno de voz de 0% para 1%. Desligamento percebido 3,4 s depois da mudança; o headset voltou 31 s depois, com "Não gravado". "Gravando…" começou 5,0 s depois da volta e durou 3,5 s. Uma gravação confirmada, sem outra nos 8 s seguintes, e os três slots iguais |
+| 2 | **Aprovado.** Banda 4 do slot 02 de +3 para +2 dB, sem gravar, e Retorno de voz de volta a 0%. Depois de 30 s desligado e 15 s da volta, nada foi gravado; a tela mostrava "Grave ou restaure o slot 02 para gravar este ajuste." |
+| 3 | **Aprovado.** Com o slot restaurado, "Gravando…" começou 5,0 s depois e durou 3,4 s. Uma gravação confirmada, sem outra nos 8 s seguintes. Valores gravados e ativos iguais ao backup: slot 02 em uso, Retorno de voz 0%, Noise Gate Casa e alertas 35% |
+
+- **Edição de slot não gravada:** medido pela primeira vez que ela sobrevive a desligar e ligar só o fone, com a base ligada. Uma observação.
+- **Não verificado:** Dolby, brilho, desligamento automático e a perda de energia da base com um ajuste pendente.
+- **Condição do teste:** havia outra sessão de usuário aberta em segundo plano no computador. Não deu para ver se algum navegador dela usava o headset, mas nada mudou sem ter sido pedido.
+- **Não testado no aparelho:** a volta depois de uma falha, com outro ajuste pendente ou com uma prévia pendente, coberta só com headset simulado.
+
 ## REF-063 · Estalos ao mudar a equalização
 
 **Automatizado, sempre com headset simulado.** `memory.rs` cobre a ordem das escritas entre os cinco presets de fábrica e o REFERENCE+, o ajuste ao vivo de uma banda, a banda em 0 dB, a quantidade de leituras e a mudança externa no meio do lote. `a50_bench.rs` percorre a comparação abaixo inteira no headset simulado, sem `SAVE_VALUES`, a restauração depois de uma resposta perdida em três pontos e a recusa de restaurar sem o backup daquele headset.
@@ -2102,4 +2135,5 @@ Executado no `73faacd`, com autorização de João Pedro, que ouviu e respondeu.
 
 - **Troca de preset:** a ordem nova estalou menos nas cinco rodadas. Por acaso, uma escolha unânime sairia 1 vez em 16. Entre o primeiro e o último comando de cada troca, ela levou cerca de 1,1 s, contra 1,9 s da antiga.
 - **Botão do headset, com o Alloy fechado:** estalou com o tom e não estalou em silêncio. O headset também estala sozinho quando há som tocando, e o Alloy não alcança esse estalo.
+- **Relato a confirmar:** a transcrição automática de uma ligação, sem conferência, registra que, com o tom, o botão só estalou do slot 2 para o 3, e não do 1 para o 2. Se for assim, o estalo depende de quais slots são trocados, talvez da diferença entre as bandas. É hipótese.
 - **O que isso não prova:** que o estalo sumiu, nem a causa dele. A ordem nova foi a que estalou menos, não a que não estalou. Foram uma pessoa, um tom e um par de presets. A rodada 1 foi repetida uma vez, com o mesmo sorteio. Havia Spotify e mpv tocando antes do teste, e não se conferiu se foram pausados.
