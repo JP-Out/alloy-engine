@@ -1934,3 +1934,15 @@ Nenhum passo grava na memória permanente. Antes de começar, anotar as bandas d
 | 9. Clicar em PRO e desconectar o USB da base; reconectar e ler | Aviso e **Restaurar slot NN**; nada muda antes do clique |
 | 10. Clicar em PRO e encerrar à força (`kill -9`); abrir e ler | Mesmo resultado do passo 9 |
 | 11. Desfazer o ganho do passo 1 e conferir os três slots | Iguais aos anotados |
+
+### REF-060 · Troca pelo botão do headset
+
+**Reprodução no A50, PR #87 em `3763218`, 22/12/2026.**
+
+1. Ler a memória, clicar no cartão 02 (REFERENCE+) e conferir o nome no editor.
+2. Ajustar a banda 4 para −7 dB e conferir “Não gravado” no slot 02.
+3. Clicar em PRO, confirmar “Em prévia” e tirar o ponteiro da linha sem clicar fora.
+4. Apertar uma vez o botão físico de equalização. A prévia terminou, o slot 03 ficou “Em uso” e o 02 manteve “Não gravado”. Nenhum preset estava selecionado. Os três pontos do PRO continuaram visíveis até um clique em uma área vazia.
+5. Voltar ao slot 02. O usuário confirmou a banda 4 em −7 dB.
+
+**Regressão visual com dados simulados.** O clique mantinha o foco no nome do preset. Em Chromium, retirar a seleção com esse foco preservado deixava a opacidade do botão em 1. Após a correção, o mesmo estado resulta em 0. O componente PresetMenu foi conferido em Chromium e WebKitGTK 2.54 nos dois temas. Em Chromium, conferir também o botão visível ao passar o ponteiro, navegar com Tab, abrir o menu ou usar uma tela sem hover. O teste de estilos fica em `tests/dom/preset-check.test.mjs`. Repetir no aplicativo recompilado com o botão físico para validar a integração.

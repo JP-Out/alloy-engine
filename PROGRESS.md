@@ -203,4 +203,4 @@ PR #86. [Decisões](docs/NOTAS-USO.md#ref-056--ativar-e-editar-o-slot-do-a50-com
 
 ## REF-060 · Ouvir o preset com um clique · 22/12/2026
 
-PR #87. [Decisões](docs/NOTAS-USO.md#ref-060--ouvir-o-preset-ao-selecioná-lo-na-biblioteca-do-a50). [Validação e ensaio](TESTING.md#ref-060--ouvir-o-preset-com-um-clique), só com headset simulado. O merge espera o ensaio no A50 e a aprovação do usuário.
+PR #87. [Decisões](docs/NOTAS-USO.md#ref-060--ouvir-o-preset-ao-selecioná-lo-na-biblioteca-do-a50). [Validação e ensaio](TESTING.md#ref-060--ouvir-o-preset-com-um-clique). Bancada no A50 em andamento. Passo 7 confirmado pelo usuário, correção visual verificada com dados simulados. Aguardando conclusão do ensaio e aprovação.

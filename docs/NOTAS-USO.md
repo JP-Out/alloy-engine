@@ -1468,6 +1468,7 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
 
 ### REF-060 — Ouvir o preset ao selecioná-lo na biblioteca do A50
 
+- **Bancada de 22/12/2026, passo 7:** Após trocar de slot pelo botão do A50 durante a prévia, o preset anterior mantinha os três pontos até um clique fora da linha. Corrigido o foco residual do clique. A opção permanece visível por seleção, ponteiro sobre o item, navegação por teclado, menu aberto e em telas sem hover. [Reprodução e validação](../TESTING.md#ref-060--troca-pelo-botão-do-headset).
 - **Área:** A50 → Equalizador → Presets.
 - **Observação:** No PR #77, selecionar um preset atualiza o editor. Para ouvir a diferença, o usuário precisa aplicar as bandas ao slot em uso. Em 22/12/2026, pediu para comparar os presets pelo som com um clique.
 - **Proposta:** Selecionar um preset inicia a pré-escuta. Manter “Aplicar ao slot” como ação explícita para ficar com a edição. A gravação permanente continua separada.
