@@ -1497,3 +1497,17 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
 - **Decisão (22/12/2026):** O usuário aprovou o [protótipo](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/?node-id=867-54523). O headset só toca o que está em um slot, então a prévia ocupa o slot em uso, sem gravar, e devolve as bandas ao terminar, inclusive ao sair da tela e ao fechar o Alloy. Essa escrita ao fechar é uma exceção registrada no [ASTRO_A50.md](../ASTRO_A50.md#prévia-do-preset). Em 22/12/2026, depois da bancada, o usuário decidiu manter a devolução ao fechar ou sair do Equalizador e registrar a exceção no [AGENTS.md](../AGENTS.md).
 - **Escolhas da implementação, para o usuário avaliar:** Minimizar a janela ou abrir as Configurações também encerra a prévia. Abrir a tela ou editar um preset sem clicar nele não inicia a prévia. Depois de uma queda, a gravação e uma nova prévia esperam **Restaurar slot** ou uma edição naquele slot.
 - **Status:** Concluída (23/12/2026, PR #87). Merge aprovado pelo usuário depois da [bancada](../TESTING.md#ref-060--bancada-física-da-prévia) e da [repetição no A50](../TESTING.md#ref-060--repetição-no-a50), que passou nos seis passos sem gravação permanente. À parte: os estalos, também presentes sem a prévia, e a melhoria proposta para a espera de 20 segundos. [Validação](../TESTING.md#ref-060--ouvir-o-preset-com-um-clique).
+
+### REF-063 — Reduzir os estalos ao mudar a equalização do A50
+
+- **Área:** A50 → Equalizador, prévia, "Aplicar ao slot" e troca de slot.
+- **Observação do usuário (23/12/2026):** O headset estala quando a equalização muda, com e sem a prévia. Pediu uma solução, se houver.
+- **O que o código mostrava:** Um preset ia ao headset em até seis comandos, os ganhos primeiro e depois cada banda, com misturas das duas equalizações no meio. Entre um comando e o seguinte havia duas leituras integrais, 64 consultas. A troca de slot é um comando só.
+- **Hipóteses, sem prova:** o headset troca o filtro sem suavizar, e cada comando audível pode estalar. Por isso, menos mudanças audíveis dariam menos estalos.
+- **Implementação:** Uma leitura integral entre comandos, em vez de duas, com a releitura mantida depois de cada escrita. Centro e largura mudam com a banda em 0 dB quando isso reduz as mudanças audíveis. O ajuste ao vivo de uma banda não passa por 0 dB.
+- **Limites:** O slot passa um instante com parte das bandas em 0 dB. Não muda a troca de slot, pelo Alloy ou pelo botão, nem o tamanho do salto numa edição. Um preset pode levar um comando a mais.
+- **Critérios de aceite:**
+  - Entre os presets de fábrica, o som muda no máximo duas vezes por troca.
+  - Toda escrita continua confirmada por releitura, sem reenvio, e uma mudança externa interrompe o lote.
+  - A [medição no A50](../TESTING.md#ref-063--estalos-ao-mudar-a-equalização) mostra menos estalos por troca de preset do que a ordem anterior.
+- **Status:** Implementada com headset simulado em 23/12/2026. Falta a medição no A50, que também decide se vale tentar uma transição gradual ou a redução do volume durante a troca.

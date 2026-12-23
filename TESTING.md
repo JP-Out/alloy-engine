@@ -2050,3 +2050,40 @@ Parar, sem repetir, se uma gravação não for confirmada ou se um slot mudar se
 - **Não verificado:** Dolby, brilho e desligamento automático, que o Alloy não lê, e o headset desligado bem no limite dos 5 segundos. No passo 6, o desligamento foi percebido 4,2 s depois da mudança.
 - **Expectativa corrigida:** o passo 6 previa a volta do valor anterior, a partir da [bancada da REF-013/017](#bancada-das-refs-013-e-017-18122026). Naquele ciclo, porém, o fone foi desligado e a base reconectada, e os ajustes não gravados se perderam. Não há registro anterior de desligar só o fone com um ajuste pendente.
 - **Hipótese, sem prova:** o valor não gravado ficaria na base e só se perderia quando ela perde energia. Os dois resultados são compatíveis com isso, mas falta reconectar só a base, com o fone ligado e um ajuste pendente.
+
+## REF-063 · Estalos ao mudar a equalização
+
+**Automatizado, sempre com headset simulado.** `memory.rs` cobre a ordem das escritas entre os cinco presets de fábrica e o REFERENCE+, o ajuste ao vivo de uma banda, a banda em 0 dB, a quantidade de leituras e a mudança externa no meio do lote. `a50_bench.rs` percorre a medição abaixo inteira no headset simulado, sem `SAVE_VALUES`, e a restauração depois de uma resposta perdida em três pontos.
+
+Contagem pelo planejador real, nas 30 trocas entre esses seis conjuntos de bandas. "Audível" é o comando que muda a resposta calculada:
+
+| Por troca | Antes | Depois |
+| --- | --- | --- |
+| Comandos audíveis, média e máximo | 4,6 e 6 | 2 e 2 |
+| Comandos, média e máximo | 5,1 e 6 | 6,1 e 7 |
+| Consultas entre a primeira e a última mudança, máximo | 325 | 198 |
+
+### Medição no A50
+
+Sem gravação na memória. Exige autorização, Alloy fechado, slots sem "Não gravado" e, durante a medição, a concha encostada no microfone do headset. O roteiro guarda um backup, compara tudo no fim e para na primeira dúvida.
+
+```sh
+diagnosticos/astro_eq_acustica/estalo.py --preparar          # só compila
+diagnosticos/astro_eq_acustica/estalo.py --tom               # 30 s de tom, para o botão do headset
+diagnosticos/astro_eq_acustica/estalo.py <diretório privado novo> <slot em uso> <outro slot>
+diagnosticos/astro_eq_acustica/estalo.py --restaurar <slot em uso> <outro slot>   # só após interrupção
+```
+
+1. **Com o ouvido:** durante o `--tom`, apertar o botão de equalização até voltar ao slot inicial, e repetir em silêncio. Estalar com o Alloy fechado mostra que o headset também estala sozinho.
+2. **Pelo roteiro:** cada som começa com dois estalos conhecidos. Se o microfone não captar os dois, a ausência de estalos não vale como resultado.
+
+| Evento medido | O que decide |
+| --- | --- |
+| Mesmos ganhos reenviados | Se todo comando estala, mesmo sem mudar nada |
+| Ganho de 1 dB e de 7 dB | Se o estalo cresce com o salto; só então uma transição gradual ajuda |
+| Frequência em 0 dB e em −7 dB | Se mover a banda em 0 dB é mesmo silencioso |
+| Preset na ordem anterior e na nova | Se a mudança reduz os estalos |
+| Troca de slot | O estalo que esta mudança não alcança |
+| Ganho e slot em silêncio | Se o estalo vem do sinal ou do próprio headset |
+
+**Limites.** A análise foi conferida só com uma gravação sintética. O Noise Gate do microfone pode esconder estalos fracos, sobretudo na fase em silêncio. O roteiro não foi executado no A50.
