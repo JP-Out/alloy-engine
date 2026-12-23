@@ -279,6 +279,23 @@ for (const [name, reply] of [
     assert.equal(session.snapshot().notActivated, null);
   });
 
+test("um conflito com o botão do headset não é apresentado como uma troca que falhou", async () => {
+  const { session, selected, calls } = await connect(
+    (_intent, { headset, view }) => {
+      headset.activeSlot = 1;
+      return view({ availability: "stale", memory: null });
+    },
+  );
+  await session.open(3);
+  assert.equal(calls.length, 1, "sem repetir a troca");
+  assert.deepEqual(session.snapshot().notActivated, {
+    slot: 3,
+    inUse: 1,
+    moved: true,
+  });
+  assert.equal(selected(), 1);
+});
+
 test("troca que a releitura confirma não é tratada como falha", async () => {
   const { session, selected } = await connect((intent, { headset, view }) => {
     headset.activeSlot = intent.slot;
@@ -434,6 +451,32 @@ test("uma gravação não confirmada mantém a alteração e permite tentar de n
   await session.save(2);
   assert.equal(session.snapshot().failed, null);
   assert.equal(session.snapshot().saved, 2);
+});
+
+test("com o headset sem responder, a tela aberta lê de novo de tempos em tempos", async (t) => {
+  globalThis.document = { visibilityState: "visible" };
+  t.after(() => delete globalThis.document);
+  let away = false;
+  let reads = 0;
+  const { session, calls } = await connect(undefined, ({ view }) => {
+    reads += 1;
+    return (
+      away && view({ availability: "temporarily_unavailable", memory: null })
+    );
+  });
+  away = true;
+  await session.read();
+  away = false;
+  const before = reads;
+  await wait(2100);
+  assert.equal(reads, before, "espera o intervalo entre as tentativas");
+  assert.equal(session.writable, false);
+  const now = performance.now.bind(performance);
+  t.mock.method(performance, "now", () => now() + 10_000);
+  await wait(2100);
+  assert.equal(reads, before + 1);
+  assert.equal(session.writable, true);
+  assert.equal(calls.length, 0);
 });
 
 test("renomear guarda o nome no Alloy, sem escrever no headset", async () => {

@@ -1886,7 +1886,7 @@ Nenhum passo grava na memória permanente. Substitui os passos 1 e 4 do [roteiro
 
 | Passo | Resultado esperado |
 | --- | --- |
-| 1. **Ler memória** e clicar em um slot fora de uso, com som no canal Jogo | "Ativando…", depois "Em uso" no cartão clicado; o som e o editor passam a ser os dele |
+| 1. Esperar os slots aparecerem e clicar em um slot fora de uso, com som no canal Jogo | "Ativando…", depois "Em uso" no cartão clicado; o som e o editor passam a ser os dele |
 | 2. Mudar um ganho e clicar em outro slot | O primeiro fica "Não gravado"; ao voltar a ele, a edição está no editor e no som |
 | 3. Trocar pelo botão do headset, com um slot aberto | Em cerca de dois segundos, "Em uso" e o editor vão para o novo slot |
 | 4. Repetir com um preset aberto | Só "Em uso" muda de cartão |
@@ -1904,7 +1904,7 @@ Nenhum passo grava na memória permanente. Substitui os passos 1 e 4 do [roteiro
 
 | Cenário | Resultado |
 | --- | --- |
-| Abrir o Equalizador e ler a memória | "Leia a memória para ouvir" some; nenhuma prévia começa |
+| Abrir o Equalizador e esperar os slots | "Lendo a memória…" some; nenhuma prévia começa |
 | Clicar em PRO e em MEDIA | "Em prévia" no editor e no slot 02; botões da prévia |
 | **Encerrar prévia** | O slot 02 abre com as bandas de antes |
 | **Aplicar ao slot 02** | "Não gravado" e **Desfazer** disponível |
@@ -2137,3 +2137,27 @@ Executado no `73faacd`, com autorização de João Pedro, que ouviu e respondeu.
 - **Botão do headset, com o Alloy fechado:** estalou com o tom e não estalou em silêncio. O headset também estala sozinho quando há som tocando, e o Alloy não alcança esse estalo.
 - **Relato a confirmar:** a transcrição automática de uma ligação, sem conferência, registra que, com o tom, o botão só estalou do slot 2 para o 3, e não do 1 para o 2. Se for assim, o estalo depende de quais slots são trocados, talvez da diferença entre as bandas. É hipótese.
 - **O que isso não prova:** que o estalo sumiu, nem a causa dele. A ordem nova foi a que estalou menos, não a que não estalou. Foram uma pessoa, um tom e um par de presets. A rodada 1 foi repetida uma vez, com o mesmo sorteio. Havia Spotify e mpv tocando antes do teste, e não se conferiu se foram pausados.
+
+## REF-012 e REF-016 · Leitura automática e ativação de slots
+
+**Automatizado, sempre com headset simulado.**
+
+- **Leitura ao abrir** (`tests/dom/slot-memory.test.mjs`): uma única leitura, sem clique e só depois de o backend saber que o Equalizador está aberto; "Lendo…" e "—" enquanto não há resposta; **Ler memória** só depois de falha; nova tentativa a cada 10 segundos com o headset fora de alcance; nova leitura ao voltar à janela; nenhuma leitura com acesso negado.
+- **Ativação** (`a50_memory.rs`): com a sessão reaberta e a memória igual, a troca segue com um único relatório; com um ganho ou o slot em uso alterados por fora, nada é enviado, nem na segunda tentativa; sem leitura anterior ou com o headset desligado, nada é enviado. Com a correção desligada, dois desses testes falham.
+- **Fila** (`a50_read.rs`): fechar e reabrir a tela depressa põe a nova leitura na fila, em vez de recusá-la.
+- **Conflito real** (`tests/slot-session.test.mjs`): a troca pelo botão do headset aparece como "O headset mudou de slot antes da troca", com o slot em uso.
+
+**No aplicativo aberto, em simulação** (Build Dev, WebKitGTK sob Xvfb, em inglês, 23/12/2026). Abrir o Equalizador mostrou os três slots sem clique. Minimizar, voltar e clicar logo em outro slot trocou o slot nas três tentativas, sem aviso. Sair e voltar à tela releu os slots. A simulação não passa pela interface HID: a correção da REF-016 está provada pelos testes de `a50_memory.rs`, não por este ensaio. As telas de leitura, falha, conflito e 360 px foram vistas no Chromium, nos dois temas, com respostas simuladas.
+
+**Não verificado.** O A50 real: tempo da leitura automática, volta da janela e volta do headset.
+
+### Ensaio das REFs 012 e 016 no A50
+
+Para execução automática no computador do usuário, com autorização prévia. Nada é gravado na memória permanente. O script guarda o slot em uso no início, devolve-o no fim e compara os três slots com a leitura inicial. Os scripts que clicavam em **Ler memória** precisam apenas esperar os slots.
+
+| Passo | Quem faz | Resultado esperado |
+| --- | --- | --- |
+| 1. Abrir o Alloy no Equalizador, com o headset ligado | Script | Os três slots aparecem sem clique; anotar o tempo |
+| 2. Esconder a janela, voltar e clicar logo em outro slot; cinco vezes | Script | "Em uso" muda para o slot clicado, sem aviso, nas cinco |
+| 3. Voltar ao slot inicial e reabrir o Equalizador três vezes | Script | Os slots aparecem a cada vez, com os mesmos valores |
+| 4. Desligar o headset, esperar o aviso e ligar de novo | Usuário | Os slots voltam sozinhos, sem **Ler memória** |
