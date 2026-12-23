@@ -35,6 +35,14 @@ const reading = {
     freshness: "current",
     observedAtMs: 0,
   },
+  identity: {
+    link: "receiver",
+    usbId: "046d:c54d",
+    usbRevision: "14.04",
+    application: "MPM 37.03.0007",
+    bootloader: "BL2 38.03.0007",
+    receiver: "07.02.B0011",
+  },
   dpi: [
     { from: 100, to: 200, step: 1 },
     { from: 200, to: 5000, step: 100 },
@@ -100,7 +108,7 @@ afterEach(async () => {
   clearMocks();
 });
 
-async function open(changes = {}) {
+async function open(changes = {}, view = {}) {
   await act(async () =>
     root.render(
       createElement(
@@ -110,6 +118,13 @@ async function open(changes = {}) {
           device: { ...device, ...changes },
           visible: true,
           heading: { current: null },
+          settings: false,
+          originalName: device.displayName,
+          preferencesBusy: false,
+          preferencesError: null,
+          onRename: async () => true,
+          onBattery: async () => true,
+          ...view,
         }),
       ),
     ),
@@ -283,4 +298,51 @@ test("sem resposta ou desconectado, nenhum valor anterior aparece", async () => 
   assert.equal(level(0).disabled, true);
   await open({ connection: "disconnected" });
   assert.match(host.textContent, /Mouse desconectado/);
+});
+
+const rows = () =>
+  Object.fromEntries(
+    [...host.querySelectorAll(".astro-details > .astro-row")].map((row) => [
+      row.querySelector("dt").textContent,
+      row.querySelector("dd").textContent,
+    ]),
+  );
+
+test("Configurações mostra a identificação e a bateria, sem P/N nem ajuste do mouse", async () => {
+  await open({}, { settings: true });
+  assert.deepEqual(rows(), {
+    Modelo: device.displayName,
+    Conexão: "Receptor USB",
+    "ID USB": "046d:c54d",
+    "Revisão USB": "14.04",
+    "Firmware da aplicação": "MPM 37.03.0007",
+    Bootloader: "BL2 38.03.0007",
+    "Firmware do receptor": "07.02.B0011",
+    Carga: "82%",
+    Carregamento: "Em descarga",
+    Mouse: "Conectado",
+  });
+  assert.match(host.textContent, /Notificações de bateria/);
+  assert.equal(saveButton(), null);
+  assert.deepEqual(sent, []);
+});
+
+test("Configurações sem resposta do mouse só afirma o que o receptor informa", async () => {
+  Object.assign(current, { link: null, battery: null, settings: null });
+  Object.assign(current.identity, { application: null, bootloader: null });
+  await open({}, { settings: true });
+  const shown = rows();
+  assert.equal(shown["ID USB"], "046d:c54d");
+  assert.equal(shown["Firmware da aplicação"], "Indisponível");
+  assert.equal(shown.Bootloader, "Indisponível");
+  assert.equal(shown.Carregamento, "Sem leitura");
+  assert.equal(shown.Mouse, "Sem resposta");
+});
+
+test("Configurações do mouse desconectado não mostra a última leitura", async () => {
+  await open({ connection: "disconnected" }, { settings: true });
+  const shown = rows();
+  assert.equal(shown.Conexão, "Indisponível");
+  assert.equal(shown["ID USB"], "Indisponível");
+  assert.equal(shown.Mouse, "Desconectado");
 });

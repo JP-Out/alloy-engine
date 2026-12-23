@@ -125,9 +125,9 @@ Prototipar com os componentes e tokens do Foundations, nos dois temas, e entrega
 | 2     | REF-042 | Prévia animada, efeito por efeito                               | REF-041, Onda 2                           |
 | 3     | REF-043 | Tecla pressionada acende e esmaece na prévia (PR #84, concluída) | Onda 2                                    |
 | 4     | REF-025 | Novos layouts e formatos de teclado                             | Onda 3a                                   |
-| 5     | REF-048 | Tela do mouse Logitech DEX: prototipar só o que ele controla    | Aprovada; código após a REF-050           |
+| 5     | REF-048 | Tela do mouse Logitech DEX: prototipar só o que ele controla    | Aprovada; tela em revisão                 |
 | 6     | REF-049 | Não exibir o P/N do periférico na interface                     | Aplicar a todas as telas de Identificação |
-| 7     | REF-050 | Controles do mouse em dois cards, com níveis de DPI na memória  | Tela em revisão; ensaio dos níveis        |
+| 7     | REF-050 | Controles do mouse em dois cards, com níveis de DPI na memória  | Tela na main; ensaio dos níveis           |
 | 8     | REF-051 | Perfis do mouse: faixa de perfis (ideia futura)                 | Ensaio de troca de perfil                 |
 
 ## Interface e consistência visual
@@ -1105,7 +1105,7 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
 ### REF-048 — Prototipar a tela do mouse Logitech DEX com apenas os controles efetivos, sem expor o modo host
 
 - **Data:** 18/12/2026
-- **Status:** Tela Configurações aprovada pelo usuário em 23/12/2026, nos dois temas, como está no Figma: [Escuro](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=743-30760), [Claro](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=743-31550). O código dela entra em um PR próprio, depois do PR da tela Controles (REF-050). Investigação de bancada concluída no PR #54, mesclado em 20/12/2026; a matriz está em `LOGITECH_DEX.md`.
+- **Status:** Tela Configurações aprovada pelo usuário em 23/12/2026, nos dois temas, como está no Figma: [Escuro](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=743-30760), [Claro](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=743-31550). Implementada em 23/12/2026 só com mouse simulado, em PR próprio, depois do PR da tela Controles (REF-050). Pelo cabo, Firmware do receptor aparece como "Indisponível"; sem resposta do mouse, só valem as linhas que o receptor informa. Investigação de bancada concluída no PR #54, mesclado em 20/12/2026; a matriz está em `LOGITECH_DEX.md`.
 - **Área:** Mouse (Logitech G PRO X SUPERLIGHT 2 DEX) / tela de controles e Configurações
 - **Categoria:** Prototipação e Design System (exige aprovação no Figma antes de implementar)
 - **Comportamento atual:** O DEX está suspenso para interface e código de produto. A bancada mostrou que DPI X/Y, LOD e taxa de relatórios só aceitam escrita no modo host, que é temporário: o mouse voltou ao modo onboard após cerca de 342 s sem uso, ao desligar e religar e, conforme o transporte, na troca de conexão. No modo onboard, os três ajustes foram recusados.
@@ -1157,7 +1157,7 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
 ### REF-050 — Tela de Controles do mouse em dois cards, sem card de Perfis
 
 - **Data:** 20/12/2026
-- **Status:** Protótipo aprovado pelo usuário em 22/12/2026, nos dois temas: [Escuro](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=743-30305), [Claro](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=743-31096) e nível não gravado ([Escuro](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=907-25366), [Claro](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=907-26089)). Tela implementada em 23/12/2026 só com mouse simulado, na branch `claude/project-thread-hv9411`: o Alloy ainda não conversa com o mouse real. A gravação do que não foi provado fica bloqueada até o ensaio descrito abaixo, que já tem [roteiro automático](../diagnosticos/logitech-dex/PERFIL.md#ensaio-dos-níveis-de-dpi--ref-050).
+- **Status:** Protótipo aprovado pelo usuário em 22/12/2026, nos dois temas: [Escuro](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=743-30305), [Claro](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=743-31096) e nível não gravado ([Escuro](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=907-25366), [Claro](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=907-26089)). Tela implementada só com mouse simulado no PR #97, mesclado em 23/12/2026 com o ok do usuário: o Alloy ainda não conversa com o mouse real. A gravação do que não foi provado fica bloqueada até o ensaio descrito abaixo, que já tem [roteiro automático](../diagnosticos/logitech-dex/PERFIL.md#ensaio-dos-níveis-de-dpi--ref-050).
 - **Área:** Mouse (Logitech G PRO X SUPERLIGHT 2 DEX) / Controles
 - **Categoria:** Prototipação e Design System (estrutura da tela e botão Gravar no mouse, reutilizando componente existente)
 - **Comportamento atual:** O protótipo empilha o cartão Sensibilidade e sensor sobre o cartão Perfis. Ao expandir o Ajuste avançado de DPI, o cartão Perfis é deslocado, e a área entre os dois fica vazia quando o ajuste está recolhido. O cartão Perfis só mostra o perfil em uso, sem controle associado.

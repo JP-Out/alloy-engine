@@ -122,6 +122,21 @@ pub enum DexSave {
     Unconfirmed,
 }
 
+/// What identifies the unit in use. The serial number never enters here.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct DexIdentity {
+    /// Of what is plugged into the computer: the receiver or the mouse.
+    pub link: DexLink,
+    pub usb_id: String,
+    pub usb_revision: String,
+    /// `None` while the mouse does not answer.
+    pub application: Option<String>,
+    pub bootloader: Option<String>,
+    /// `None` by cable: the receiver is not the one in use.
+    pub receiver: Option<String>,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct DexSnapshot {
@@ -132,6 +147,8 @@ pub struct DexSnapshot {
     /// `None` while the mouse does not answer.
     pub link: Option<DexLink>,
     pub battery: Option<AstroBattery>,
+    /// `None` with nothing plugged in.
+    pub identity: Option<DexIdentity>,
     pub dpi: Vec<DpiRange>,
     pub lods: Vec<u8>,
     /// Only from the current reading, never the last known values.
