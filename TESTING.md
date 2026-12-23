@@ -1946,3 +1946,14 @@ Nenhum passo grava na memória permanente. Antes de começar, anotar as bandas d
 5. Voltar ao slot 02. O usuário confirmou a banda 4 em −7 dB.
 
 **Regressão visual com dados simulados.** O clique mantinha o foco no nome do preset. Em Chromium, retirar a seleção com esse foco preservado deixava a opacidade do botão em 1. Após a correção, o mesmo estado resulta em 0. O componente PresetMenu foi conferido em Chromium e WebKitGTK 2.54 nos dois temas. Em Chromium, conferir também o botão visível ao passar o ponteiro, navegar com Tab, abrir o menu ou usar uma tela sem hover. O teste de estilos fica em `tests/dom/preset-check.test.mjs`. Repetir no aplicativo recompilado com o botão físico para validar a integração.
+
+### REF-060 · Bancada física até o passo 8
+
+A50 Gen 4, canal Jogo, 22/12/2026. Passos 1 a 7 no Dev `3763218` e passo 8 em `2f656fc`. Gravação permanente desabilitada. Duas leituras GET iniciais coincidiram nos três slots, sem diferenças entre os bancos. Slot 02 em uso, banda 4 originalmente em +3 dB. Backup privado fora do Git.
+
+- **1 a 3.** O usuário percebeu a mudança de som em PRO e MEDIA com “Em prévia” e leve atraso. O preset pessoal acompanhou os ganhos após um clique adicional. Ao repetir sem usar Restaurar, Encerrar prévia devolveu a banda 4 a −7 dB e manteve “Não gravado”. Houve relato de estalos nas mudanças maiores, inclusive ao arrastar a banda 3 no Avançado e ao encerrar. Causa indeterminada. Tempos não cronometrados.
+- **4 e 5.** Aplicar ao slot 02 encerrou a prévia. Desfazer recuperou −7 dB. Um segundo Desfazer voltou ao padrão. Após refazer a edição e entrar em PRO, o som mudou ao sair para Controles. Ao voltar e ler a memória, o cartão 02 mostrava “Não gravado”, mas PRO permanecia selecionado. O cartão abriu as bandas editadas ao clique.
+- **6.** O usuário percebeu mudança sonora ao fechar com PRO em prévia. A leitura posterior coincidiu com o backup inicial. O usuário esclareceu que alterou outra banda na última tentativa. Sem conferência imediatamente antes da prévia, a preservação da edição nesse passo ficou inconclusiva. Repetir com valor confirmado.
+- **7.** Após a troca física descrita acima e o retorno ao slot 02, duas leituras confirmaram apenas a alteração temporária da banda 4 (−7 dB ativo e +3 dB gravado). Demais bandas e ajustes nativos verificados iguais ao backup.
+- **8.** O sistema suspendeu por 16 segundos com PRO em prévia. Na retomada, apareceu o aviso de interrupção. Após **Restaurar slot 02**, o aviso desapareceu e o cartão 02 mostrou “Em uso” e “Não gravado”. O editor continuou em PRO, com o preset marcado em azul. Ao clicar no cartão 02, o usuário confirmou −7 dB. Recuperação confirmada, seleção visual pendente de revisão.
+- **Pendentes:** reconexão USB durante a prévia, encerramento forçado e comparação final com o backup (9 a 11).
