@@ -585,18 +585,18 @@ const english = {
   "A prévia de um preset foi interrompida. Restaure o slot":
     "A preset preview was interrupted. Restore slot",
   "Abrir Equalizador": "Open Equalizer",
-  "O ajuste não foi gravado. Ele continua valendo até desligar o headset.":
-    "The setting was not saved. It stays active until the headset is turned off.",
+  "O ajuste não foi gravado. Ele vale agora, mas pode se perder se a base for desconectada.":
+    "The setting was not saved. It is active now, but may be lost if the base is disconnected.",
   "Reconecte a base para conferir o que ficou gravado.":
     "Reconnect the base to check what was saved.",
   "não foi gravado e voltou a": "was not saved and went back to",
   "Os ajustes não foram gravados e voltaram aos valores anteriores.":
     "The settings were not saved and went back to their previous values.",
   "Estas alterações estão pendentes:": "These changes are pending:",
-  "Gravação não validada para este firmware. O ajuste vale até desligar o headset.":
-    "Saving is not validated for this firmware. The setting stays active until the headset is turned off.",
-  "Gravação desabilitada nesta execução. O ajuste vale até desligar o headset.":
-    "Saving is disabled for this session. The setting stays active until the headset is turned off.",
+  "Gravação não validada para este firmware. O ajuste vale agora, mas pode se perder se a base for desconectada.":
+    "Saving is not validated for this firmware. The setting is active now, but may be lost if the base is disconnected.",
+  "Gravação desabilitada nesta execução. O ajuste vale agora, mas pode se perder se a base for desconectada.":
+    "Saving is disabled for this session. The setting is active now, but may be lost if the base is disconnected.",
   Conectada: "Connected",
   Identificação: "Identification",
   "Firmware do headset": "Headset firmware",

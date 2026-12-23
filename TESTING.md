@@ -609,7 +609,7 @@ Comprovado nesta unidade e firmware:
 2. Ativar um slot preserva as edições não gravadas do banco ativo, pelo comando do Alloy (releitura) e pelo botão físico (escuta).
 3. `SAVE_VALUES` grava o slot em uso, e a gravação persiste após o ciclo de energia.
 4. `SAVE_VALUES` é global também na prática: grava os ajustes nativos pendentes (sidetone e alertas) junto com o EQ.
-5. Ajustes nativos não gravados voltam ao valor gravado num ciclo de energia.
+5. Ajustes nativos não gravados voltam ao valor gravado num ciclo de energia que inclui desligar o fone e reconectar a base. Desligar só o fone não bastou no [ensaio de 23/12/2026](#ensaio-da-gravação-automática-no-a50).
 6. O EQ atua no canal Jogo.
 
 Não comprovado:
@@ -2028,7 +2028,7 @@ O usuário autorizou estas **cinco gravações** uma única vez, em 22/12/2026. 
 | 3. Mudar Retorno de voz, Noise Gate e Volume dos alertas, com menos de 5 segundos entre eles | Uma única gravação com os três | 2 |
 | 4. Alterar uma banda do slot em uso, mudar o Retorno de voz e esperar 15 segundos; depois restaurar o slot | Nada é gravado durante os 15 segundos; com o slot restaurado, o ajuste é gravado sozinho e o slot fica como antes | 3 |
 | 5. Repetir a alteração do slot e do Retorno de voz e gravar pelo botão | Os dois gravados e os outros dois slots iguais | 4 |
-| 6. Mudar o Retorno de voz e desligar o headset antes de 5 segundos; ligar | Nada foi gravado e o valor anterior voltou | |
+| 6. Mudar o Retorno de voz e desligar o headset antes de 5 segundos; ligar | Nada foi gravado. Anotar o valor ativo: o anterior, com o aviso de que voltou, ou o novo, com "Não gravado" e **Gravar no headset** | |
 | 7. Devolver primeiro o slot em uso e depois os três ajustes aos valores anotados e gravar pelo botão | Tudo como no início | 5 |
 | 8. Desligar e ligar o headset e ler a memória | Slots, slot em uso e ajustes iguais aos anotados | |
 
@@ -2037,3 +2037,15 @@ O usuário autorizou estas **cinco gravações** uma única vez, em 22/12/2026. 
 **Passo 6, para não gastar uma gravação a mais.** Se o headset ainda estiver ligado 3 segundos depois da mudança, o roteiro devolve o Retorno de voz ao valor gravado, o que cancela a espera, e só então repete o passo. Se mesmo assim houver gravação, parar: a quinta é a que devolve tudo no passo 7.
 
 Parar, sem repetir, se uma gravação não for confirmada ou se um slot mudar sem ter sido pedido. O ensaio não mede o desgaste da memória nem confere Dolby, brilho e desligamento automático.
+
+**Execução parcial em 23/12/2026, no `8a02be2`.** A conferência simulada passou antes. O roteiro parou no passo 6, com quatro das cinco gravações usadas.
+
+| Passo | Resultado |
+| --- | --- |
+| 1 a 5 | **Aprovados.** Quatro gravações, todas confirmadas |
+| 6 | **Não passou como estava escrito.** Retorno de voz de 4% para 5%, headset desligado pelo botão antes da gravação e religado cerca de 16 s depois. Nada foi gravado, como esperado. O valor ativo continuou em 5%, e não em 4%; o aplicativo mostrou "Não gravado" e **Gravar no headset** |
+| 7 e 8 | **Não executados.** A devolução dos valores anotados e a comparação final estão pendentes |
+
+- **Tempos:** a gravação automática começou de 4,9 a 5,1 s depois da última mudança. "Gravando…" durou de 3,3 a 3,5 s.
+- **Expectativa corrigida:** o passo 6 previa a volta do valor anterior, a partir da [bancada da REF-013/017](#bancada-das-refs-013-e-017-18122026). Naquele ciclo, porém, o fone foi desligado e a base reconectada, e os ajustes não gravados se perderam. Não há registro anterior de desligar só o fone com um ajuste pendente.
+- **Hipótese, sem prova:** o valor não gravado ficaria na base e só se perderia quando ela perde energia. Os dois resultados são compatíveis com isso, mas falta reconectar só a base, com o fone ligado e um ajuste pendente.

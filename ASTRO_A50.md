@@ -207,7 +207,8 @@ Retorno de voz, Noise Gate e Volume dos alertas valem na hora e são gravados so
 - **Base recém-conectada:** nos 20 segundos em que a base ainda não é consultada, nada é tentado nem aparece como falha.
 - **O Alloy não grava ao abrir, ao conectar nem ao fechar.** Uma pendência que ele encontra, inclusive depois de uma queda, espera o botão **Gravar no headset**. Fechar o Alloy durante a espera a cancela.
 - **Falha:** nada é repetido sozinho; **Tentar novamente** ou outra mudança recomeça. **Sem confirmação:** os ajustes ficam travados até reconectar a base.
-- **Headset desligado durante a espera:** a espera é cancelada e o valor não é reaplicado.
+- **Headset desligado durante a espera:** a espera é cancelada e o valor não é reaplicado. Quando ele volta, o Alloy relê os ajustes. Se o valor voltou ao gravado, avisa. Se continua ativo sem estar gravado, como no [ensaio de 23/12/2026](TESTING.md#ensaio-da-gravação-automática-no-a50), mostra **Não gravado** e espera o botão **Gravar no headset**.
+- **Por quanto tempo um ajuste não gravado vale:** não medido por completo. Ele sobreviveu a desligar só o headset, uma vez, e se perdeu quando o headset foi desligado e a base reconectada. O que o apaga não foi isolado; por isso o texto diz apenas que ele pode se perder se a base for desconectada.
 
 Exige as mesmas condições de **Gravar slot NN**: capacidade ou opt-in de gravação, base `40372.43` e fone `39964.43`. Dolby, brilho e desligamento automático podem ir junto na gravação, e o Alloy não os lê; o ícone de informação ao lado do título diz isso.
 

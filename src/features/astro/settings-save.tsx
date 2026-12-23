@@ -53,7 +53,7 @@ function message(
       return `${t("A prévia de um preset foi interrompida. Restaure o slot")} ${slotNumber(slots[0]!)} ${t("para gravar este ajuste.")}`;
     case "failed":
       return t(
-        "O ajuste não foi gravado. Ele continua valendo até desligar o headset.",
+        "O ajuste não foi gravado. Ele vale agora, mas pode se perder se a base for desconectada.",
       );
     case "unconfirmed":
       return t("Reconecte a base para conferir o que ficou gravado.");
@@ -67,11 +67,11 @@ function message(
     }
     case "firmware_unvalidated":
       return t(
-        "Gravação não validada para este firmware. O ajuste vale até desligar o headset.",
+        "Gravação não validada para este firmware. O ajuste vale agora, mas pode se perder se a base for desconectada.",
       );
     case "disabled":
       return t(
-        "Gravação desabilitada nesta execução. O ajuste vale até desligar o headset.",
+        "Gravação desabilitada nesta execução. O ajuste vale agora, mas pode se perder se a base for desconectada.",
       );
     default:
       return null;

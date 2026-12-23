@@ -214,7 +214,7 @@ test("each state has the label, the text and the button of the board", async () 
       "failed",
       {},
       "Não gravado",
-      "O ajuste não foi gravado. Ele continua valendo até desligar o headset.",
+      "O ajuste não foi gravado. Ele vale agora, mas pode se perder se a base for desconectada.",
       "Tentar novamente",
     ],
     [
@@ -237,14 +237,14 @@ test("each state has the label, the text and the button of the board", async () 
       "firmware_unvalidated",
       {},
       "Não gravado",
-      "Gravação não validada para este firmware. O ajuste vale até desligar o headset.",
+      "Gravação não validada para este firmware. O ajuste vale agora, mas pode se perder se a base for desconectada.",
       null,
     ],
     [
       "disabled",
       {},
       "Não gravado",
-      "Gravação desabilitada nesta execução. O ajuste vale até desligar o headset.",
+      "Gravação desabilitada nesta execução. O ajuste vale agora, mas pode se perder se a base for desconectada.",
       null,
     ],
   ])
