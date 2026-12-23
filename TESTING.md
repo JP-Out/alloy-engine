@@ -2137,3 +2137,28 @@ Executado no `73faacd`, com autorização de João Pedro, que ouviu e respondeu.
 - **Botão do headset, com o Alloy fechado:** estalou com o tom e não estalou em silêncio. O headset também estala sozinho quando há som tocando, e o Alloy não alcança esse estalo.
 - **Relato a confirmar:** a transcrição automática de uma ligação, sem conferência, registra que, com o tom, o botão só estalou do slot 2 para o 3, e não do 1 para o 2. Se for assim, o estalo depende de quais slots são trocados, talvez da diferença entre as bandas. É hipótese.
 - **O que isso não prova:** que o estalo sumiu, nem a causa dele. A ordem nova foi a que estalou menos, não a que não estalou. Foram uma pessoa, um tom e um par de presets. A rodada 1 foi repetida uma vez, com o mesmo sorteio. Havia Spotify e mpv tocando antes do teste, e não se conferiu se foram pausados.
+
+## REF-050 · Controles do mouse DEX
+
+**Só com mouse simulado. O app ainda não abre o mouse real.**
+
+- **Núcleo** (`crates/alloy-core/src/dex/`): imagem do setor, CRC, faixas e passos do DPI, o que pode ser gravado por transporte e a sessão (ajuste, escolha de nível, gravação parcial, falha, falta de confirmação e volta ao onboard).
+- **Shell** (`src-tauri/src/inventory/dex.rs`): cenários, revisão, instância trocada e bloqueio.
+- **Tela** (`tests/dex.test.mjs`, `tests/dom/dex.test.mjs`): níveis, eixos, LOD, taxa, estados do botão, teclado e inglês.
+- **Roteiro da bancada** (`diagnosticos/logitech-dex/test_niveis.py`): sequência inteira, retomada, falha e restauração com um mouse em memória.
+
+A demonstração usa `ALLOY_SIMULATION_SCENARIO=present` e, opcionalmente, `ALLOY_DEX_DEMO`: `receiver` (padrão), `cable`, `disconnected`, `no_response`, `change_failure`, `save_failure`, `save_unconfirmed`, `idle` e `released`.
+
+**Aplicativo Dev compilado, WebKitGTK, em 23/12/2026.** Demonstração. A tela a 1440 × 900 foi conferida nos dois temas; os demais estados, em um deles. A volta ao onboard (`idle`) só tem teste automático. Capturas fora do Git.
+
+| Cenário | Resultado |
+| --- | --- |
+| 1440 × 900 com o Ajuste avançado aberto | Tudo cabe sem rolar; o cartão Sensor não se move |
+| 1024 × 720 e 400 × 900 | Sem corte; os cartões e os níveis quebram em linhas |
+| Mudar o DPI do nível 1 | Vale na hora; "Não gravado" no nível e ao lado do botão |
+| Mudar o DPI do nível 3 | "Não gravado", botão desabilitado e dica "Operação em validação." |
+| Gravar, falhar e não confirmar | "Gravando…" e o resultado; sem confirmação, os controles ficam bloqueados |
+| Cabo e sem resposta | Cabeçalho e controles conforme o estado |
+| Desconectado | O mouse não aparece na Home |
+
+**Falta no aparelho:** o [ensaio dos níveis](diagnosticos/logitech-dex/PERFIL.md#ensaio-dos-níveis-de-dpi--ref-050), com autorização própria, e depois o acesso do app ao mouse real.
