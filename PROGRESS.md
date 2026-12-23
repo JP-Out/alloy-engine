@@ -204,3 +204,7 @@ PR #86. [Decisões](docs/NOTAS-USO.md#ref-056--ativar-e-editar-o-slot-do-a50-com
 ## REF-060 · Ouvir o preset com um clique · 22/12/2026
 
 PR #87. [Decisões](docs/NOTAS-USO.md#ref-060--ouvir-o-preset-ao-selecioná-lo-na-biblioteca-do-a50). [Validação e ensaio](TESTING.md#ref-060--ouvir-o-preset-com-um-clique). Bancada no A50 percorrida até o passo 11, com os slots iguais ao backup no fim. O passo 9 foi reprovado com o Alloy aberto e corrigido com uma espera de 20 segundos após a enumeração, confirmada no aparelho. A seleção do editor após a prévia e a escuta de presets recém-criados foram corrigidas depois da bancada. A [repetição no A50](TESTING.md#ref-060--repetição-no-a50) passou nos seis passos, com a edição preservada ao fechar e os slots iguais ao backup. Merge aprovado pelo usuário.
+
+## REF-058 · Gravar os ajustes do headset sozinho · 22/12/2026
+
+PR #88. [Decisões](docs/NOTAS-USO.md#ref-058--gravar-os-ajustes-do-headset-sem-editar-o-equalizador). [Validação e ensaio](TESTING.md#ref-058--gravar-os-ajustes-do-headset-sozinho). No A50, sete dos oito passos do ensaio passaram, com cinco gravações e o headset igual ao backup no fim; o 6 corrigiu a expectativa sobre desligar o headset. O merge espera a aprovação do usuário.

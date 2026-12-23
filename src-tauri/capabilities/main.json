@@ -57,6 +57,8 @@
     "allow-simulate-eq-memory",
     "allow-list-eq-slot-names",
     "allow-rename-eq-slot",
-    "allow-retry-astro-hardware"
+    "allow-retry-astro-hardware",
+    "allow-save-astro-settings",
+    "allow-postpone-astro-save"
   ]
 }

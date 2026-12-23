@@ -15,10 +15,14 @@ use alloy_core::{
     Availability, ConnectionState, DeviceSnapshot, TransportAccess,
     astro::{
         AstroActivity, AstroOutcome,
-        equalizer::memory::{EqMemorySnapshot, EqPhysicalIntent, EqRecordFailure, EqReport},
+        equalizer::{
+            memory::{EqMemorySnapshot, EqPhysicalIntent, EqRecordFailure, EqReport},
+            save_preflight::PendingNative,
+        },
         protocol::Request,
+        settings_save::{SaveAccess, SettingsAttempt, SettingsSaver, settings_reading},
         telemetry::{ReadSchedule, ReadScope, Telemetry, observe},
-        transport::{Context, Gates, HidSession, NativeResult, NativeState},
+        transport::{Context, Gates, HidSession, NativeChange, NativeResult, NativeState},
     },
     inventory::Supervisor,
     operations::OperationError,
@@ -108,6 +112,18 @@ struct ActiveMemory {
     /// by the worker it completes without the view, also while the application
     /// exits: stopping halfway would leave a mix of two equalizations.
     settles: bool,
+    /// REF-058: a save of the headset settings. The change made in Controls or
+    /// Preferences asked for it, so it does not depend on an open view. Before
+    /// SAVE_VALUES leaves, an exit still cancels it; after, the readings that
+    /// confirm it complete.
+    settings: bool,
+}
+
+impl ActiveMemory {
+    /// Completes even while the application exits.
+    fn completes(&self) -> bool {
+        self.settles || self.settings && self.transmitted
+    }
 }
 
 fn equalizer_visible(activity: &AstroActivity, context: &Context) -> bool {
@@ -127,6 +143,10 @@ struct Input {
     jobs: Vec<Job>,
     active: Option<Active>,
     memory_job: Option<MemoryJob>,
+    /// The user asked to save these settings, on this connection.
+    settings_request: Option<(Context, Vec<PendingNative>)>,
+    /// A setting is being adjusted: the wait of the automatic save starts again.
+    adjusting: bool,
     active_memory: Option<ActiveMemory>,
     /// Increments on each explicit retry. A device in use by another process is
     /// only tried again after a new user action.
@@ -228,11 +248,11 @@ impl ReadTargets {
     fn authorizes(&self, target: &Target, request: Option<Request>) -> bool {
         let mut input = self.0.0.lock().unwrap();
         let input = &mut *input;
-        let settles = input
+        let completes = input
             .active_memory
             .as_ref()
-            .is_some_and(|memory| memory.settles && memory.context == target.context);
-        if input.stop && !settles || !input.targets.contains(target) {
+            .is_some_and(|memory| memory.completes() && memory.context == target.context);
+        if input.stop && !completes || !input.targets.contains(target) {
             return false;
         }
         let active = input
@@ -243,7 +263,8 @@ impl ReadTargets {
             && memory.context == target.context
         {
             // Identity, generation and connection were checked above for every request.
-            let in_view = settles
+            let in_view = memory.settles
+                || memory.settings
                 || memory.epoch == input.view_epoch
                     && equalizer_visible(&input.activity, &target.context);
             return match request {
@@ -336,8 +357,12 @@ impl Reader {
         self.targets.modify(move |state| {
             if state.stop
                 || state.memory_job.is_some()
-                // Reopening the view right after a preview waits for the return.
-                || state.active_memory.as_ref().is_some_and(|memory| !memory.settles)
+                // Reopening the view right after a preview waits for the return, and
+                // any operation waits for a save of the settings.
+                || state
+                    .active_memory
+                    .as_ref()
+                    .is_some_and(|memory| !memory.settles && !memory.settings)
                 || !equalizer_visible(&state.activity, &context)
                 || !state.targets.iter().any(|target| target.context == context)
             {
@@ -355,6 +380,20 @@ impl Reader {
             true
         });
         Some(receiver)
+    }
+
+    /// Saves exactly these headset settings, if nothing else is pending. The
+    /// result is published with the settings themselves.
+    pub(super) fn save_settings(&self, context: Context, accepted: Vec<PendingNative>) {
+        self.targets.modify(move |state| {
+            state.settings_request = Some((context, accepted));
+            true
+        });
+    }
+
+    pub(super) fn postpone_settings_save(&self) {
+        self.targets
+            .modify(|state| !std::mem::replace(&mut state.adjusting, true));
     }
 
     pub(super) fn submit(&self, edit: Edit) -> Option<Receiver<AstroOutcome>> {
@@ -424,6 +463,14 @@ struct ReadSession {
     seen_epoch: u64,
     /// The view that started the preview. Leaving it gives the slot back.
     preview_epoch: u64,
+    /// REF-058: the settings changed here and not saved yet.
+    saver: SettingsSaver,
+    /// The gates of this process allow SAVE_VALUES.
+    savable: bool,
+    /// The open view of this unit: Controls (`true`) or Settings.
+    viewed: Option<bool>,
+    /// The last published availability, to publish the save again without a reading.
+    status: Option<Availability>,
     /// Nothing is sent to a base that was just connected before this instant.
     settled_at: Option<Instant>,
 }
@@ -437,6 +484,98 @@ impl ReadSession {
     fn preview_ended(&self, view_epoch: u64, stop: bool) -> bool {
         self.memory.preview_live() && (stop || self.preview_epoch != view_epoch)
     }
+
+    /// Brings the saver up to date with the telemetry and the memory.
+    fn review_settings(&mut self, now: Instant) {
+        use crate::capabilities::FirmwareCheck;
+        let telemetry = &self.telemetry;
+        let check = FirmwareCheck::native(
+            telemetry.base_firmware.as_ref(),
+            telemetry.headset_firmware.as_ref(),
+        );
+        // An unknown firmware is read right before the save, which refuses it. That
+        // refusal holds until a poll reads the validated pair.
+        let refused = check == FirmwareCheck::Unvalidated
+            || check == FirmwareCheck::Unknown && self.memory.refused_firmware();
+        let access = if !self.savable {
+            SaveAccess::Disabled
+        } else if refused {
+            SaveAccess::FirmwareUnvalidated
+        } else {
+            SaveAccess::Allowed
+        };
+        let reading = match (telemetry.sidetone, telemetry.noise_gate, telemetry.alerts) {
+            (Some(sidetone), Some(gate), Some(alerts)) => {
+                Some(settings_reading(sidetone, gate, alerts))
+            }
+            _ => None,
+        };
+        self.saver.set_access(access, now);
+        self.saver.observe(reading, now);
+    }
+
+    /// The setting of a confirmed change, as the headset reports it now.
+    fn changed_setting(&self, change: NativeChange) -> Option<PendingNative> {
+        let telemetry = &self.telemetry;
+        let reading = settings_reading(
+            telemetry.sidetone?,
+            telemetry.noise_gate?,
+            telemetry.alerts?,
+        );
+        let index = match change {
+            NativeChange::Sidetone(_) => 0,
+            NativeChange::NoiseGate(_) => 1,
+            NativeChange::Alerts(_) => 2,
+        };
+        Some(reading[index])
+    }
+
+    /// Takes what a memory operation read: the slots and, around a save, the settings.
+    fn review_memory(&mut self, now: Instant) {
+        if let Some(native) = self.memory.take_native() {
+            self.telemetry.sidetone = Some(native.sidetone);
+            self.telemetry.noise_gate = Some(native.noise_gate);
+            self.telemetry.alerts = Some(native.alerts);
+            self.saver.observe_native(&native, now);
+        }
+        self.saver
+            .observe_slots(self.memory.pending_slots(), self.memory.preview_slot(), now);
+    }
+
+    fn start_settings_save(&mut self) {
+        // The save of a slot also leaves a result, which is not about this attempt.
+        let _ = self.memory.take_attempt();
+        self.saver.start();
+    }
+
+    fn finish_settings_save(&mut self, now: Instant) {
+        let attempt = self.memory.take_attempt();
+        // What the attempt found replaces the older telemetry, which the next
+        // publication would otherwise give back to the saver. The next poll reads it.
+        let telemetry = &mut self.telemetry;
+        match attempt {
+            SettingsAttempt::Unreachable => {
+                telemetry.sidetone = None;
+                telemetry.noise_gate = None;
+                telemetry.alerts = None;
+                self.schedule = ReadSchedule::default();
+            }
+            SettingsAttempt::FirmwareUnvalidated => {
+                telemetry.base_firmware = None;
+                telemetry.headset_firmware = None;
+                self.schedule = ReadSchedule::default();
+            }
+            _ => {}
+        }
+        self.saver.finish(attempt, now);
+    }
+
+    /// Publishes the last reading with the current state of the save.
+    fn republish(&mut self, target: &Target, shared: &Mutex<Published>) {
+        if let Some(status) = self.status {
+            self.publish(target, shared, status, Instant::now());
+        }
+    }
 }
 
 /// The next operation of the worker, or `None` to stop. Leaving the Equalizer,
@@ -445,6 +584,7 @@ impl ReadSession {
 fn take_work(
     input: &mut Input,
     sessions: &[(Target, ReadSession)],
+    now: Instant,
 ) -> Option<(Option<Job>, Option<MemoryJob>)> {
     if let Some((target, _)) = sessions.iter().find(|(target, session)| {
         input.targets.contains(target) && session.preview_ended(input.view_epoch, input.stop)
@@ -463,11 +603,45 @@ fn take_work(
     if input.stop {
         return None;
     }
-    if input.jobs.is_empty() {
-        Some((None, input.memory_job.take()))
-    } else {
-        Some((Some(input.jobs.remove(0)), None))
+    if !input.jobs.is_empty() {
+        return Some((Some(input.jobs.remove(0)), None));
     }
+    // An edit already asked for goes first, so the save finds it pending.
+    if let Some(job) = input.memory_job.take() {
+        return Some((None, Some(job)));
+    }
+    Some((None, take_settings_save(input, sessions, now)))
+}
+
+/// The save the user asked for or, without one, the one whose wait is over.
+fn take_settings_save(
+    input: &mut Input,
+    sessions: &[(Target, ReadSession)],
+    now: Instant,
+) -> Option<MemoryJob> {
+    let request = input.settings_request.take();
+    sessions
+        .iter()
+        // A base that is still starting answers nothing, and a refused attempt would
+        // look like a failed save.
+        .filter(|(target, session)| {
+            input.targets.contains(target) && session.settling(now).is_none()
+        })
+        .find_map(|(target, session)| {
+            let accepted = match &request {
+                Some((context, accepted)) if *context == target.context => {
+                    session.saver.accepts(accepted).then(|| accepted.clone())
+                }
+                _ => None,
+            }
+            .or_else(|| session.saver.due(now).then(|| session.saver.pending()))?;
+            Some(MemoryJob {
+                context: target.context.clone(),
+                epoch: input.view_epoch,
+                request: MemoryRequest::SaveSettings { accepted },
+                response: sync_channel(1).0,
+            })
+        })
 }
 
 /// Returns the job to the queue while its base is starting: the reading waits for
@@ -521,7 +695,13 @@ fn run(
         release_idle(&mut sessions, &blocks, &retired_usb);
         let (activity, monitoring, targets, version, edit, memory) = {
             let mut input = state.lock().unwrap();
-            let Some((edit, memory)) = take_work(&mut input, &sessions) else {
+            let now = Instant::now();
+            if std::mem::take(&mut input.adjusting) {
+                for (_, session) in &mut sessions {
+                    session.saver.postpone(now);
+                }
+            }
+            let Some((edit, memory)) = take_work(&mut input, &sessions, now) else {
                 break;
             };
             if let Some(job) = &memory {
@@ -531,6 +711,7 @@ fn run(
                     report: None,
                     transmitted: false,
                     settles: job.settles(),
+                    settings: matches!(job.request, MemoryRequest::SaveSettings { .. }),
                 });
             }
             (
@@ -546,10 +727,29 @@ fn run(
         for target in targets {
             if !sessions.iter().any(|(known, _)| *known == target) {
                 let session = ReadSession {
+                    savable: a50_memory::savable(gates),
                     settled_at: Some(settled_at(&target.path.usb, Instant::now())),
                     ..ReadSession::default()
                 };
                 sessions.push((target, session));
+            }
+        }
+        for (target, session) in &mut sessions {
+            let viewed = match &activity {
+                AstroActivity::Device {
+                    id,
+                    generation,
+                    controls,
+                } if *id == target.context.device
+                    && *generation == target.context.usb_generation =>
+                {
+                    Some(*controls)
+                }
+                _ => None,
+            };
+            let left = std::mem::replace(&mut session.viewed, viewed);
+            if left.is_some() && left != viewed {
+                session.saver.dismiss();
             }
         }
         let memory = memory.and_then(|job| {
@@ -616,15 +816,22 @@ fn run(
             {
                 session.preview_epoch = job.epoch;
             }
+            let settings = matches!(job.request, MemoryRequest::SaveSettings { .. });
+            if settings
+                && let Some((target, session)) = sessions
+                    .iter_mut()
+                    .find(|(target, _)| target.context == job.context)
+            {
+                session.start_settings_save();
+                session.republish(target, shared);
+            }
             let result = sessions
                 .iter_mut()
                 .find(|(target, _)| target.context == job.context)
                 .map_or_else(
                     || EqMemorySnapshot::unavailable(Availability::Disconnected),
                     |(target, session)| {
-                        if matches!(job.request, MemoryRequest::Change { .. })
-                            && blocks.failure(&retired_usb)
-                        {
+                        if job.request.changes() && blocks.failure(&retired_usb) {
                             return session.memory.snapshot(
                                 availability(OperationError::NotAuthorized),
                                 Gates::default(),
@@ -648,13 +855,8 @@ fn run(
                         }
                         // The shared root was reread after the lock: a pending save of
                         // another process or channel blocks this one.
-                        if matches!(
-                            job.request,
-                            MemoryRequest::Change {
-                                intent: EqPhysicalIntent::Save { .. },
-                                ..
-                            }
-                        ) && safety.is_some_and(|safety| safety.reread().save_blocked)
+                        if job.request.saves()
+                            && safety.is_some_and(|safety| safety.reread().save_blocked)
                         {
                             let mut snapshot =
                                 session.memory.snapshot(Availability::Available, gates);
@@ -662,7 +864,7 @@ fn run(
                             snapshot.save_block = Some(SaveBlock::PendingRecord);
                             return snapshot;
                         }
-                        let changing = matches!(job.request, MemoryRequest::Change { .. });
+                        let changing = job.request.changes();
                         // Stored before any write, so an exit or a crash mid-operation
                         // leaves the connection blocked after a restart.
                         if changing && !blocks.arm(&target.usb_token) {
@@ -741,6 +943,17 @@ fn run(
             {
                 session.memory.interrupt_preview();
             }
+            if let Some((target, session)) = sessions
+                .iter_mut()
+                .find(|(target, _)| target.context == job.context)
+            {
+                let now = Instant::now();
+                session.review_memory(now);
+                if settings {
+                    session.finish_settings_save(now);
+                }
+                session.republish(target, shared);
+            }
             blocks.sync(&mut retired_usb, &interrupted_usb);
             release_idle(&mut sessions, &blocks, &retired_usb);
             let physical = sessions
@@ -791,6 +1004,16 @@ fn run(
                     &mut retired_usb,
                 )
             })
+            .min();
+        let now = Instant::now();
+        for (target, session) in &mut sessions {
+            session.saver.tick(now);
+            session.republish(target, shared);
+        }
+        let next = sessions
+            .iter()
+            .filter_map(|(_, session)| session.saver.next())
+            .chain(next)
             .min();
         blocks.sync(&mut retired_usb, &interrupted_usb);
         release_idle(&mut sessions, &blocks, &retired_usb);
@@ -1080,16 +1303,21 @@ impl ReadSession {
     }
 
     fn publish(
-        &self,
+        &mut self,
         target: &Target,
         shared: &Mutex<Published>,
         status: Availability,
         now: Instant,
     ) {
-        shared.lock().unwrap().publish_hid(
-            &target.context,
-            HidReading::from_telemetry(&target.context, &self.telemetry, status, now),
-        );
+        let reading = self.reading(target, status, now);
+        shared.lock().unwrap().publish_hid(&target.context, reading);
+    }
+
+    fn reading(&mut self, target: &Target, status: Availability, now: Instant) -> HidReading {
+        self.status = Some(status);
+        self.review_settings(now);
+        HidReading::from_telemetry(&target.context, &self.telemetry, status, now)
+            .with_settings_save(self.saver.view(), self.saver.locks_settings())
     }
 }
 
@@ -1294,11 +1522,18 @@ fn apply_edit(
             (outcome, availability(error), None)
         }
     };
-    if !shared.lock().unwrap().publish_native_result(
-        &job.edit,
-        HidReading::from_telemetry(&target.context, &session.telemetry, status, Instant::now()),
-        operation,
-    ) && outcome == AstroOutcome::Confirmed
+    let now = Instant::now();
+    if outcome == AstroOutcome::Confirmed
+        && let Some(change) = session.changed_setting(job.edit.change)
+    {
+        session.saver.changed(change, now);
+    }
+    let reading = session.reading(target, status, now);
+    if !shared
+        .lock()
+        .unwrap()
+        .publish_native_result(&job.edit, reading, operation)
+        && outcome == AstroOutcome::Confirmed
     {
         return AstroOutcome::Unknown;
     }
@@ -2100,6 +2335,7 @@ mod shared_block_tests {
 mod view_tests {
     use super::*;
     use alloy_core::DeviceId;
+    use alloy_core::astro::settings_save::SettingsSaveState;
 
     fn target() -> Target {
         Target {
@@ -2134,6 +2370,7 @@ mod view_tests {
                 report: Some(report),
                 transmitted: false,
                 settles: false,
+                settings: false,
             });
             true
         });
@@ -2341,7 +2578,7 @@ mod view_tests {
         session.memory.assume_preview();
         let mut sessions = vec![(target.clone(), session)];
         assert!(
-            !ends(take_work(&mut input, &sessions)),
+            !ends(take_work(&mut input, &sessions, Instant::now())),
             "a tela continua aberta"
         );
         // Another view, even if the Equalizer is already open again, with a
@@ -2353,18 +2590,274 @@ mod view_tests {
             request: MemoryRequest::Read,
             response: sync_channel(1).0,
         });
-        assert!(ends(take_work(&mut input, &sessions)));
+        assert!(ends(take_work(&mut input, &sessions, Instant::now())));
         assert!(input.memory_job.is_some());
         // The exit waits for the return, then stops.
         sessions[0].1.preview_epoch = input.view_epoch;
         input.stop = true;
-        assert!(ends(take_work(&mut input, &sessions)));
+        assert!(ends(take_work(&mut input, &sessions, Instant::now())));
         sessions[0].1.memory.interrupt_preview();
-        assert!(take_work(&mut input, &sessions).is_none(), "uma tentativa");
+        assert!(
+            take_work(&mut input, &sessions, Instant::now()).is_none(),
+            "uma tentativa"
+        );
         // A lost connection has nothing to write to.
         sessions[0].1.memory.assume_preview();
         input.targets.clear();
-        assert!(take_work(&mut input, &sessions).is_none());
+        assert!(take_work(&mut input, &sessions, Instant::now()).is_none());
+    }
+
+    fn pending(active: u8) -> PendingNative {
+        PendingNative {
+            setting: alloy_core::astro::equalizer::save_preflight::NativeSetting::Sidetone,
+            active,
+            saved: 0,
+        }
+    }
+
+    /// A session whose sidetone was changed here to 30 % at `now`.
+    fn changed(now: Instant) -> ReadSession {
+        use alloy_core::astro::{NativeNoiseGate, NativePercent, NoiseGate};
+        let mut session = ReadSession {
+            savable: true,
+            ..ReadSession::default()
+        };
+        let percent = |value| NativePercent {
+            active: value,
+            saved: value,
+        };
+        session.telemetry.sidetone = Some(percent(0));
+        session.telemetry.noise_gate = Some(NativeNoiseGate {
+            active: NoiseGate::Home,
+            saved: NoiseGate::Home,
+        });
+        session.telemetry.alerts = Some(percent(40));
+        session.review_settings(now);
+        session.telemetry.sidetone = Some(NativePercent {
+            active: 30,
+            saved: 0,
+        });
+        session.saver.changed(pending(30), now);
+        session
+    }
+
+    fn saves(work: Option<(Option<Job>, Option<MemoryJob>)>) -> Option<Vec<PendingNative>> {
+        match work?.1?.request {
+            MemoryRequest::SaveSettings { accepted } => Some(accepted),
+            _ => None,
+        }
+    }
+
+    #[test]
+    fn the_settings_are_saved_after_the_wait_and_after_any_work_already_asked_for() {
+        let target = target();
+        let start = Instant::now();
+        let after = |seconds| start + Duration::from_secs(seconds);
+        let mut sessions = vec![(target.clone(), changed(start))];
+        // No view is needed: the wait goes on in another page or hidden.
+        let mut input = Input {
+            targets: vec![target.clone()],
+            ..Input::default()
+        };
+        assert_eq!(saves(take_work(&mut input, &sessions, after(4))), None);
+        let due = Some(vec![pending(30)]);
+        assert_eq!(saves(take_work(&mut input, &sessions, after(5))), due);
+        // An edit of a slot queued during the wait goes first.
+        input.memory_job = Some(MemoryJob {
+            context: target.context.clone(),
+            epoch: 0,
+            request: MemoryRequest::Read,
+            response: sync_channel(1).0,
+        });
+        let (_, first) = take_work(&mut input, &sessions, after(6)).unwrap();
+        assert!(matches!(first.unwrap().request, MemoryRequest::Read));
+        // It left the slot pending, so nothing is due anymore.
+        let saver = &mut sessions[0].1.saver;
+        saver.observe_slots(Some(vec![1]), None, after(6));
+        assert_eq!(saves(take_work(&mut input, &sessions, after(60))), None);
+        let saver = &mut sessions[0].1.saver;
+        saver.observe_slots(Some(Vec::new()), None, after(60));
+        assert_eq!(saves(take_work(&mut input, &sessions, after(64))), None);
+        assert_eq!(saves(take_work(&mut input, &sessions, after(65))), due);
+        // Neither the exit nor a lost connection saves.
+        input.stop = true;
+        assert!(take_work(&mut input, &sessions, after(66)).is_none());
+        input.stop = false;
+        input.targets.clear();
+        assert_eq!(saves(take_work(&mut input, &sessions, after(66))), None);
+    }
+
+    /// Every publication reviews the telemetry again, which may be older than the
+    /// attempt while no view reads the settings.
+    fn save_state(session: &mut ReadSession, now: Instant) -> Option<SettingsSaveState> {
+        session.review_settings(now);
+        session.saver.view().map(|save| save.state)
+    }
+
+    #[test]
+    fn a_headset_found_off_by_the_save_reports_the_lost_change_when_it_returns() {
+        let now = Instant::now();
+        let mut session = changed(now);
+        let (gate, alerts) = (session.telemetry.noise_gate, session.telemetry.alerts);
+        session.start_settings_save();
+        session.memory.assume_attempt(SettingsAttempt::Unreachable);
+        session.finish_settings_save(now);
+        assert_eq!(save_state(&mut session, now), None);
+        session.telemetry.sidetone = Some(alloy_core::astro::NativePercent {
+            active: 0,
+            saved: 0,
+        });
+        session.telemetry.noise_gate = gate;
+        session.telemetry.alerts = alerts;
+        assert_eq!(
+            save_state(&mut session, now),
+            Some(SettingsSaveState::Reverted)
+        );
+        assert_eq!(session.saver.view().unwrap().settings[0].active, 30);
+    }
+
+    #[test]
+    fn the_result_of_an_earlier_save_is_not_the_one_of_this_attempt() {
+        let now = Instant::now();
+        let mut session = changed(now);
+        session.memory.assume_attempt(SettingsAttempt::Saved);
+        session.start_settings_save();
+        // The attempt stops before reaching the memory.
+        session.finish_settings_save(now);
+        assert_eq!(
+            save_state(&mut session, now),
+            Some(SettingsSaveState::Failed)
+        );
+    }
+
+    #[test]
+    fn a_firmware_refused_by_the_save_is_not_tried_again_over_old_telemetry() {
+        use alloy_core::{ValueFreshness, astro::FirmwareReading};
+        let firmware = |version: &str| {
+            Some(FirmwareReading {
+                version: version.into(),
+                freshness: ValueFreshness::Current,
+            })
+        };
+        let now = Instant::now();
+        let mut session = changed(now);
+        session.telemetry.base_firmware = firmware("40372.43");
+        session.telemetry.headset_firmware = firmware("39964.43");
+        session.start_settings_save();
+        session
+            .memory
+            .assume_attempt(SettingsAttempt::FirmwareUnvalidated);
+        session.finish_settings_save(now);
+        let refused = Some(SettingsSaveState::FirmwareUnvalidated);
+        assert_eq!(save_state(&mut session, now), refused);
+        assert!(!session.saver.due(now + Duration::from_secs(60)));
+        session.telemetry.base_firmware = firmware("40372.43");
+        session.telemetry.headset_firmware = firmware("39964.43");
+        assert_eq!(
+            save_state(&mut session, now),
+            Some(SettingsSaveState::Waiting)
+        );
+    }
+
+    #[test]
+    fn a_base_still_starting_is_neither_tried_nor_reported_as_a_failed_save() {
+        let start = Instant::now();
+        let after = |seconds| start + Duration::from_secs(seconds);
+        let mut session = changed(start);
+        session.settled_at = Some(after(20));
+        let mut sessions = vec![(target(), session)];
+        let mut input = Input {
+            targets: vec![target()],
+            ..Input::default()
+        };
+        // Neither the end of the wait nor the button starts an attempt.
+        for seconds in [5, 19] {
+            input.settings_request = Some((target().context, vec![pending(30)]));
+            assert_eq!(
+                saves(take_work(&mut input, &sessions, after(seconds))),
+                None
+            );
+            // Nothing stays queued, where it would hold the reading of the memory.
+            assert!(input.memory_job.is_none() && input.settings_request.is_none());
+        }
+        let state = save_state(&mut sessions[0].1, after(19));
+        assert_eq!(state, Some(SettingsSaveState::Waiting));
+        // The first reading of the settings comes after it, then the save.
+        let due = Some(vec![pending(30)]);
+        assert_eq!(saves(take_work(&mut input, &sessions, after(20))), due);
+
+        // A connection just made has no reading, so it has nothing to say or save.
+        let mut fresh = ReadSession {
+            savable: true,
+            settled_at: Some(after(20)),
+            ..ReadSession::default()
+        };
+        assert_eq!(save_state(&mut fresh, after(6)), None);
+        assert_eq!(fresh.saver.next(), None);
+    }
+
+    #[test]
+    fn a_save_asked_for_by_the_user_needs_the_same_list_and_connection() {
+        let target = target();
+        let start = Instant::now();
+        let sessions = vec![(target.clone(), changed(start))];
+        let mut input = Input {
+            targets: vec![target.clone()],
+            ..Input::default()
+        };
+        let mut other = target.context.clone();
+        other.usb_generation = 2;
+        for (context, value, saved) in [
+            (target.context.clone(), 30, true),
+            (target.context.clone(), 31, false),
+            (other, 30, false),
+        ] {
+            input.settings_request = Some((context, vec![pending(value)]));
+            let work = saves(take_work(&mut input, &sessions, start));
+            assert_eq!(work.is_some(), saved);
+            assert!(input.settings_request.is_none(), "um pedido, uma tentativa");
+        }
+    }
+
+    #[test]
+    fn a_save_of_the_settings_needs_no_view_and_sends_nothing_else() {
+        let save = Request::Equalizer(EqReport::Save);
+        let start = || {
+            let (control, target) = running(EqReport::Save);
+            control.modify(|state| {
+                state.active_memory.as_mut().unwrap().settings = true;
+                false
+            });
+            control.set_activity(AstroActivity::Hidden);
+            (control, target)
+        };
+        let stop = |control: &ReadTargets| {
+            control.modify(|state| {
+                state.stop = true;
+                false
+            });
+        };
+        let (control, target) = start();
+        assert!(control.authorizes(&target, Some(READ)));
+        for other in [
+            Request::Equalizer(EqReport::SetGains(1, [1; 5])),
+            Request::Equalizer(EqReport::Activate(2)),
+            Request::SetSidetone(1),
+        ] {
+            assert!(!control.authorizes(&target, Some(other)), "{other:?}");
+        }
+        // An exit before SAVE_VALUES leaves cancels it.
+        stop(&control);
+        assert!(!control.authorizes(&target, Some(READ)));
+        assert!(!control.authorizes(&target, Some(save)));
+        // After it left, only the readings that confirm it complete.
+        let (control, target) = start();
+        assert!(control.authorizes(&target, Some(save)));
+        stop(&control);
+        assert!(control.authorizes(&target, Some(READ)));
+        control.clear();
+        assert!(!control.authorizes(&target, Some(READ)));
+        assert!(!control.authorizes(&target, Some(save)));
     }
 
     #[test]

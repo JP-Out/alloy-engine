@@ -17,6 +17,8 @@ import { DeviceSettingsTop } from "../settings/device-name";
 import { DeviceHeader } from "../navigation/device-header";
 import { personalizable } from "../settings/preferences";
 import { useAstro, useAstroMeter } from "./client";
+import { SettingsSaveHeader } from "./settings-save";
+import { lockedValue, saveLocks } from "./settings-save-state";
 import { AstroHeaderStatus, statuses } from "./header-status";
 import { PhysicalSafetyNotice } from "./safety";
 import { physicalAllowed } from "./safety-state";
@@ -42,6 +44,7 @@ type AstroProps = {
   preferencesError: Text | null;
   onRename: (name: string | null) => Promise<boolean>;
   onBattery: (battery: BatteryPreference) => Promise<boolean>;
+  onOpenEqualizer: () => void;
 };
 
 const power = {
@@ -55,6 +58,9 @@ const batteryPolicies = {
   custom: "Personalizar",
   disabled: "Desativar",
 } as const satisfies Record<string, Text>;
+/** Os ajustes do headset de cada tela (REF-058). */
+const controlSettings = ["sidetone", "noise_gate"] as const;
+const preferenceSettings = ["alerts"] as const;
 const limits = [5, 10, 15, 20, 25, 30, 35, 40, 45, 50] as const;
 
 export function AstroPage(props: AstroProps) {
@@ -111,7 +117,11 @@ export function AstroPage(props: AstroProps) {
         {settings ? (
           <AstroSettings {...props} controller={controller} />
         ) : (
-          <AstroControls controller={controller} visible={visible} />
+          <AstroControls
+            controller={controller}
+            visible={visible}
+            onOpenEqualizer={props.onOpenEqualizer}
+          />
         )}
       </SafetyBlocked.Provider>
       {snapshot?.source === "simulation" && (
@@ -126,14 +136,24 @@ type Controller = ReturnType<typeof useAstro>;
 function AstroControls({
   controller,
   visible,
+  onOpenEqualizer,
 }: {
   controller: Controller;
   visible: boolean;
+  onOpenEqualizer: () => void;
 }) {
   const t = useText();
   const micId = useId();
   const micHelp = useId();
-  const { snapshot, apply, cancel, interactionRevision } = controller;
+  const {
+    snapshot,
+    apply,
+    cancel,
+    interactionRevision,
+    settingsRevision,
+    setAdjusting,
+  } = controller;
+  const save = snapshot?.settingsSave;
   const route = (role: AudioRole) =>
     snapshot?.routes.find((item) => item.role === role);
   const game = route("game_playback");
@@ -348,12 +368,21 @@ function AstroControls({
           visible={visible}
         />
         <hr />
-        <h3>{t("Ajustes do headset")}</h3>
+        <SettingsSaveHeader
+          title={<h3>{t("Ajustes do headset")}</h3>}
+          label="Ajustes do headset"
+          save={save}
+          own={controlSettings}
+          onSave={(settings) => void controller.saveSettings(settings)}
+          onOpenEqualizer={onOpenEqualizer}
+        />
         <SliderControl
-          interactionRevision={interactionRevision}
+          interactionRevision={settingsRevision}
+          onAdjusting={setAdjusting}
+          locked={saveLocks(save)}
           onCancel={() => cancel("sidetone")}
           label="Retorno de voz"
-          value={snapshot?.sidetone?.active ?? null}
+          value={snapshot?.sidetone?.active ?? lockedValue(save, "sidetone")}
           allowed={sidetone?.canWrite === true}
           availability={sidetone?.availability ?? "unknown"}
           firmwareUnvalidated={snapshot?.firmwareUnvalidated}
@@ -366,15 +395,11 @@ function AstroControls({
             )
           }
         />
-        {snapshot?.sidetone &&
-          snapshot.sidetone.saved !== snapshot.sidetone.active && (
-            <p className="astro-capability">
-              {t("Valor salvo")} {snapshot.sidetone.saved}%
-            </p>
-          )}
         <NoiseGateControl
           visible={visible}
-          interactionRevision={interactionRevision}
+          interactionRevision={settingsRevision}
+          onAdjusting={setAdjusting}
+          locked={saveLocks(save)}
           value={snapshot?.noiseGate?.active ?? null}
           disabled={!noiseGate?.canWrite}
           availability={noiseGate?.availability ?? "unknown"}
@@ -388,12 +413,6 @@ function AstroControls({
             );
           }}
         />
-        {snapshot?.noiseGate &&
-          snapshot.noiseGate.saved !== snapshot.noiseGate.active && (
-            <p className="astro-capability">
-              {t("O modo ativo difere do modo salvo.")}
-            </p>
-          )}
       </AstroCard>
     </div>
   );
@@ -439,9 +458,12 @@ function AstroSettings({
   global,
   preferencesBusy,
   onBattery,
+  onOpenEqualizer,
 }: AstroProps & { controller: Controller }) {
   const t = useText();
-  const { snapshot, apply, cancel, interactionRevision } = controller;
+  const { snapshot, apply, cancel, settingsRevision, setAdjusting } =
+    controller;
+  const save = snapshot?.settingsSave;
   const preference = preferences?.battery ?? { mode: "global" as const };
   const allowed = personalizable(device, preferences);
   const state = snapshot?.headset ?? "unknown";
@@ -486,13 +508,27 @@ function AstroSettings({
               <Field title="ID USB">{snapshot?.usbId ?? unavailable}</Field>
             </DeviceInformation>
           </AstroCard>
-          <AstroCard title="Preferências">
+          <AstroCard
+            title="Preferências"
+            header={(heading) => (
+              <SettingsSaveHeader
+                title={heading}
+                label="Preferências"
+                save={save}
+                own={preferenceSettings}
+                onSave={(settings) => void controller.saveSettings(settings)}
+                onOpenEqualizer={onOpenEqualizer}
+              />
+            )}
+          >
             <SliderControl
-              interactionRevision={interactionRevision}
+              interactionRevision={settingsRevision}
+              onAdjusting={setAdjusting}
+              locked={saveLocks(save)}
               onCancel={() => cancel("alerts")}
               label="Volume dos alertas"
               help="Ajusta os alertas nativos do headset."
-              value={snapshot?.alerts?.active ?? null}
+              value={snapshot?.alerts?.active ?? lockedValue(save, "alerts")}
               allowed={alerts?.canWrite === true}
               availability={alerts?.availability ?? "unknown"}
               firmwareUnvalidated={snapshot?.firmwareUnvalidated}
@@ -505,12 +541,6 @@ function AstroSettings({
                 )
               }
             />
-            {snapshot?.alerts &&
-              snapshot.alerts.saved !== snapshot.alerts.active && (
-                <p className="astro-capability">
-                  {t("Valor salvo")} {snapshot.alerts.saved}%
-                </p>
-              )}
           </AstroCard>
         </div>
         <AstroCard title="Bateria">

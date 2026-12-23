@@ -8,6 +8,7 @@ A seção _Não publicado_ acumula o que já está na `main`. O PR _Prepara a re
 
 ### Adicionado
 
+- ASTRO A50: Retorno de voz, Noise Gate e Volume dos alertas são gravados sozinhos no headset, 5 segundos depois da última mudança. Com um slot alterado, nada é gravado sozinho e o ajuste vai junto com **Gravar slot**. O estado aparece ao lado do título, em Controles e em Configurações.
 - ASTRO A50: um clique em um preset o toca no headset, sem gravar. **Encerrar prévia**, sair da tela ou fechar o Alloy devolve o slot como estava; **Aplicar ao slot** fica com o preset. Se a conexão cair durante a prévia, **Restaurar slot** devolve as bandas.
 - ASTRO A50: um clique no cartão do slot o ativa no headset e abre suas bandas no editor, que também acompanha a troca pelo botão do headset. **Aplicar ao slot** usa o slot em uso.
 - ASTRO A50: menu em cada slot do headset, com **Ativar slot** e **Renomear slot** (o nome fica só no Alloy), e **Aplicar ao slot** no menu dos presets.

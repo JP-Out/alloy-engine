@@ -716,6 +716,7 @@ function AppContent({
                       saveDeviceBattery(device.id, battery, revision),
                     )
                   }
+                  onOpenEqualizer={() => chooseDeviceView("equalizer")}
                 />
               ) : device?.model === "redragon_vata_pro_abnt2" ? (
                 route.view === "settings" ? (

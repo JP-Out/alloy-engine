@@ -16,9 +16,11 @@ import {
   type AstroSnapshot,
   type AudioRole,
   type DeviceId,
+  type PendingNative,
 } from "../../lib/contracts";
 import type { Text } from "../../lib/i18n";
 import { acceptsAstroSnapshot } from "./model";
+import { onlySaveChanged, saveLocks } from "./settings-save-state";
 import { AstroRequests, type AstroView } from "./requests";
 
 const feedback = {
@@ -47,6 +49,9 @@ export function useAstro(
   const [error, setError] = useState<Text | null>(null);
   const [loading, setLoading] = useState(true);
   const [interaction, setInteraction] = useState({ view, revision: 0 });
+  // Counts the saves that locked the headset settings: only their gestures end.
+  const [locks, setLocks] = useState(0);
+  const adjusting = useRef<number | null>(null);
   if (interaction.view !== view) {
     setInteraction({ view, revision: interaction.revision + 1 });
   }
@@ -105,13 +110,21 @@ export function useAstro(
       if (
         current.current &&
         !fromResult &&
-        next.confirmedOperationId !== operation.current
+        next.confirmedOperationId !== operation.current &&
+        !onlySaveChanged(current.current, next)
       )
         invalidateIntents();
+      if (
+        saveLocks(next.settingsSave) &&
+        !saveLocks(current.current?.settingsSave)
+      ) {
+        for (const control of nativeControls) requests.cancel(control);
+        setLocks((count) => count + 1);
+      }
       current.current = next;
       setSnapshot(next);
     },
-    [id, generation, invalidateIntents],
+    [id, generation, invalidateIntents, requests],
   );
   useEffect(() => {
     const observation = { active: true };
@@ -205,17 +218,57 @@ export function useAstro(
     });
   }
 
+  const setAdjusting = useCallback((active: boolean) => {
+    if (adjusting.current !== null) window.clearInterval(adjusting.current);
+    adjusting.current = null;
+    if (!active) return;
+    const postpone = () =>
+      void invoke("postpone_astro_save").catch(() => undefined);
+    postpone();
+    adjusting.current = window.setInterval(postpone, ADJUSTING_INTERVAL_MS);
+  }, []);
+  // A gesture that ended without its last event must not hold the save.
+  useEffect(
+    () => () => setAdjusting(false),
+    [setAdjusting, interaction.revision, locks],
+  );
+
+  async function saveSettings(settings: PendingNative[]) {
+    const confirmed = current.current;
+    if (!confirmed) return;
+    setError(null);
+    try {
+      await invoke("save_astro_settings", {
+        id,
+        generation,
+        hidGeneration: confirmed.hidGeneration,
+        accepted: settings,
+      });
+    } catch {
+      if (session.current?.active) setError("A alteração não foi aplicada.");
+    }
+  }
+
   return {
     snapshot,
     error,
     loading,
     interactionRevision: interaction.revision,
+    /** Both counters only grow, so an earlier value never comes back. */
+    settingsRevision: interaction.revision + locks,
+    setAdjusting,
+    saveSettings,
     apply,
     cancel: (control: AstroControl) => requests.cancel(control),
   };
 }
 
 let operationSequence = 0;
+
+/** How often a gesture tells the backend that the setting is still changing:
+ * well under the wait of the automatic save (REF-058). */
+const ADJUSTING_INTERVAL_MS = 2_000;
+const nativeControls = ["sidetone", "noise_gate", "alerts"] as const;
 
 export function useAstroMeter(
   snapshot: AstroSnapshot | null,

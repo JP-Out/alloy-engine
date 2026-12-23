@@ -13,9 +13,17 @@ use alloy_core::{
             PairOutcome, PairRoute, PairWriter, RouteReading, WriteError, apply_pair, mix_gains,
             peak, resize_channels,
         },
+        equalizer::{
+            memory::{EqMemoryIntent, EqMemorySnapshot, EqSimulation},
+            save_preflight::{NativeSetting, PendingNative, SettingsRefusal, pending_slots},
+        },
+        settings_save::{
+            SaveAccess, SettingsAttempt, SettingsSave, SettingsSaver, settings_reading,
+        },
         telemetry::Telemetry,
         transport::Context,
     },
+    operations::OperationError,
 };
 
 use super::AudioState;
@@ -37,6 +45,13 @@ pub enum DemoScenario {
     External,
     Conflict,
     Timeout,
+    /// REF-058: a setting already pending when the application opens.
+    Unsaved,
+    /// The save is refused, never confirmed, not enabled or not validated.
+    SaveFailure,
+    SaveUnconfirmed,
+    SaveDisabled,
+    SaveFirmware,
 }
 
 impl DemoScenario {
@@ -56,6 +71,11 @@ impl DemoScenario {
             "external" => Self::External,
             "conflict" => Self::Conflict,
             "timeout" => Self::Timeout,
+            "unsaved" => Self::Unsaved,
+            "save_failure" => Self::SaveFailure,
+            "save_unconfirmed" => Self::SaveUnconfirmed,
+            "save_disabled" => Self::SaveDisabled,
+            "save_firmware" => Self::SaveFirmware,
             _ => return None,
         })
     }
@@ -75,6 +95,9 @@ pub struct HidReading {
     sidetone: Option<NativePercent>,
     noise_gate: Option<NativeNoiseGate>,
     alerts: Option<NativePercent>,
+    settings_save: Option<SettingsSave>,
+    /// A save in progress or without confirmation: no setting may change.
+    settings_locked: bool,
 }
 
 impl HidReading {
@@ -96,7 +119,20 @@ impl HidReading {
             sidetone: telemetry.sidetone,
             noise_gate: telemetry.noise_gate,
             alerts: telemetry.alerts,
+            settings_save: None,
+            settings_locked: false,
         }
+    }
+
+    #[cfg(target_os = "linux")]
+    pub fn with_settings_save(mut self, save: Option<SettingsSave>, locked: bool) -> Self {
+        self.settings_save = save;
+        self.settings_locked = locked;
+        self
+    }
+
+    pub(super) fn settings_locked(&self) -> bool {
+        self.settings_locked
     }
 
     /// Only a failure of the communication itself starts an episode: a denied
@@ -226,6 +262,7 @@ pub(super) fn physical_snapshot(
         noise_gate_access: setting(reading.is_some_and(|value| value.noise_gate.is_some())),
         alerts_access: setting(reading.is_some_and(|value| value.alerts.is_some())),
         firmware_unvalidated: false,
+        settings_save: reading.and_then(|value| value.settings_save.clone()),
         physical_safety: Default::default(),
     }
 }
@@ -235,7 +272,15 @@ pub(super) struct DemoAstro {
     pub(super) snapshot: AstroSnapshot,
     reference: [Vec<f64>; 3],
     last_nonzero: [Vec<f64>; 3],
+    /// The simulated headset memory: slots and settings, saved together.
+    memory: EqSimulation,
+    saver: SettingsSaver,
+    /// End of the simulated save in progress and what it was asked to persist.
+    saving: Option<(Instant, Vec<PendingNative>)>,
 }
+
+/// A save on the bench took about two seconds.
+const DEMO_SAVE_TIME: Duration = Duration::from_millis(1900);
 
 impl DemoAstro {
     pub(super) fn new(
@@ -311,7 +356,11 @@ impl DemoAstro {
             snapshot.battery = Some(sample.classify(device.hid_generation, snapshot.headset, now));
         }
         snapshot.sidetone = powered.then_some(NativePercent {
-            active: 0,
+            active: if scenario == DemoScenario::Unsaved {
+                35
+            } else {
+                0
+            },
             saved: 0,
         });
         snapshot.alerts = powered.then_some(NativePercent {
@@ -361,15 +410,176 @@ impl DemoAstro {
         } else {
             Availability::Disconnected
         };
-        Self {
+        let mut saver = SettingsSaver::default();
+        saver.set_access(
+            match scenario {
+                DemoScenario::SaveDisabled => SaveAccess::Disabled,
+                DemoScenario::SaveFirmware => SaveAccess::FirmwareUnvalidated,
+                _ => SaveAccess::Allowed,
+            },
+            Instant::now(),
+        );
+        let mut demo = Self {
             scenario,
             snapshot,
             last_nonzero: reference.clone(),
             reference,
+            memory: EqSimulation::default(),
+            saver,
+            saving: None,
+        };
+        demo.sync_memory();
+        demo.review(Instant::now());
+        demo
+    }
+
+    /// The settings of the controls belong to the same memory as the slots.
+    fn sync_memory(&mut self) {
+        let native = &mut self.memory.native;
+        if let Some(value) = self.snapshot.sidetone {
+            native.sidetone = value;
+        }
+        if let Some(value) = self.snapshot.noise_gate {
+            native.noise_gate = value;
+        }
+        if let Some(value) = self.snapshot.alerts {
+            native.alerts = value;
         }
     }
 
+    /// Reads the memory back into the controls and into the state of the save.
+    fn review(&mut self, now: Instant) {
+        let native = &self.memory.native;
+        // A headset turned off or without access shows no setting.
+        if self.snapshot.sidetone.is_some() {
+            self.snapshot.sidetone = Some(native.sidetone);
+            self.snapshot.noise_gate = Some(native.noise_gate);
+            self.snapshot.alerts = Some(native.alerts);
+            self.saver.observe_native(native, now);
+            self.saver.observe_slots(
+                Some(pending_slots(&self.memory.memory)),
+                self.memory.preview.as_ref().map(|preview| preview.slot),
+                now,
+            );
+        }
+        self.snapshot.settings_save = self.saver.view();
+        let writable = self.snapshot.hid_access.can_write && !self.saver.locks_settings();
+        for access in [
+            &mut self.snapshot.sidetone_access,
+            &mut self.snapshot.noise_gate_access,
+            &mut self.snapshot.alerts_access,
+        ] {
+            access.can_write = writable;
+        }
+    }
+
+    pub(super) fn next(&self) -> Option<Instant> {
+        self.saver
+            .next()
+            .into_iter()
+            .chain(self.saving.as_ref().map(|(until, _)| *until))
+            .min()
+    }
+
+    /// Starts or ends a save and its notices. True when the snapshot changed.
+    pub(super) fn tick(&mut self, now: Instant) -> bool {
+        let before = self.snapshot.settings_save.clone();
+        if self.saving.as_ref().is_some_and(|(until, _)| now >= *until) {
+            self.finish_save(now);
+        } else if self.saver.due(now) {
+            self.start_save(self.saver.pending(), now);
+        }
+        self.saver.tick(now);
+        self.review(now);
+        before != self.snapshot.settings_save
+    }
+
+    fn start_save(&mut self, accepted: Vec<PendingNative>, now: Instant) {
+        self.saver.start();
+        self.saving = Some((now + DEMO_SAVE_TIME, accepted));
+    }
+
+    fn finish_save(&mut self, now: Instant) {
+        let Some((_, accepted)) = self.saving.take() else {
+            return;
+        };
+        let attempt = match self.scenario {
+            DemoScenario::SaveFailure => SettingsAttempt::Failed,
+            DemoScenario::SaveUnconfirmed => SettingsAttempt::Unconfirmed,
+            _ => match self.memory.save_settings(&accepted) {
+                Ok(()) => SettingsAttempt::Saved,
+                Err(SettingsRefusal::OtherPending) => SettingsAttempt::Refused,
+                Err(_) => SettingsAttempt::Failed,
+            },
+        };
+        self.review(now);
+        self.saver.finish(attempt, now);
+        self.review(now);
+    }
+
+    pub(super) fn save_settings(&mut self, accepted: &[PendingNative], now: Instant) {
+        if self.saver.accepts(accepted) {
+            self.start_save(accepted.to_vec(), now);
+            self.review(now);
+        }
+    }
+
+    pub(super) fn postpone_save(&mut self, now: Instant) {
+        self.saver.postpone(now);
+    }
+
+    #[cfg(target_os = "linux")]
+    pub(super) fn dismiss_save(&mut self) -> bool {
+        self.saver.dismiss();
+        let view = self.saver.view();
+        std::mem::replace(&mut self.snapshot.settings_save, view.clone()) != view
+    }
+
+    pub(super) fn memory(&self) -> EqMemorySnapshot {
+        self.memory.snapshot()
+    }
+
+    /// One operation of the Equalizer. As in the headset, a save in progress ends first.
+    pub(super) fn operate(
+        &mut self,
+        revision: u32,
+        intent: EqMemoryIntent,
+        now: Instant,
+    ) -> Result<EqMemorySnapshot, OperationError> {
+        self.finish_save(now);
+        let cycle = intent == EqMemoryIntent::PowerCycle;
+        let result = self.memory.operate(revision, intent);
+        if cycle && result.is_ok() {
+            self.saver.observe(None, now);
+        }
+        self.review(now);
+        result
+    }
+
     pub(super) fn apply(&mut self, request: &AstroOperation) -> AstroOutcome {
+        let outcome = self.apply_intent(request);
+        let setting = match request.intent {
+            AstroIntent::Sidetone { .. } => NativeSetting::Sidetone,
+            AstroIntent::NoiseGate { .. } => NativeSetting::NoiseGate,
+            AstroIntent::Alerts { .. } => NativeSetting::Alerts,
+            _ => return outcome,
+        };
+        if outcome == AstroOutcome::Confirmed {
+            let now = Instant::now();
+            self.sync_memory();
+            let native = &self.memory.native;
+            let changed = settings_reading(native.sidetone, native.noise_gate, native.alerts)
+                .into_iter()
+                .find(|item| item.setting == setting);
+            if let Some(changed) = changed {
+                self.saver.changed(changed, now);
+            }
+            self.review(now);
+        }
+        outcome
+    }
+
+    fn apply_intent(&mut self, request: &AstroOperation) -> AstroOutcome {
         let identity = &self.snapshot;
         if request.contract_version != CONTRACT_VERSION
             || request.operation_id == 0
@@ -626,6 +836,8 @@ fn firmware(version: &str) -> FirmwareReading {
 mod tests {
     use super::*;
     use alloy_core::DeviceId;
+    use alloy_core::astro::equalizer::save_preflight::SavePending;
+    use alloy_core::astro::settings_save::SettingsSaveState;
 
     fn fixture(scenario: DemoScenario) -> DemoAstro {
         let device = crate::simulation::snapshot(SimulationScenario::Present)
@@ -820,5 +1032,141 @@ mod tests {
         let mic = demo.snapshot.routes.last().unwrap();
         assert_eq!(mic.channels, Some(vec![0.0]));
         assert_eq!(mic.muted, Some(true));
+    }
+    fn change(demo: &mut DemoAstro, percent: u8) {
+        let request = operation(demo, AstroIntent::Sidetone { percent });
+        assert_eq!(demo.apply(&request), AstroOutcome::Confirmed);
+    }
+
+    fn save_state(demo: &DemoAstro) -> Option<SettingsSaveState> {
+        demo.snapshot.settings_save.as_ref().map(|save| save.state)
+    }
+
+    fn later(seconds: u64) -> Instant {
+        Instant::now() + Duration::from_secs(seconds)
+    }
+
+    #[test]
+    fn a_changed_setting_is_saved_alone_after_the_wait() {
+        let mut demo = fixture(DemoScenario::On);
+        assert_eq!(save_state(&demo), None);
+        change(&mut demo, 35);
+        assert_eq!(save_state(&demo), Some(SettingsSaveState::Waiting));
+        demo.tick(later(4));
+        assert_eq!(save_state(&demo), Some(SettingsSaveState::Waiting));
+        demo.tick(later(6));
+        assert_eq!(save_state(&demo), Some(SettingsSaveState::Saving));
+        assert!(!demo.snapshot.sidetone_access.can_write);
+        demo.tick(later(9));
+        assert_eq!(save_state(&demo), Some(SettingsSaveState::Saved));
+        assert_eq!(demo.snapshot.sidetone.unwrap().saved, 35);
+        assert!(demo.snapshot.sidetone_access.can_write);
+        demo.tick(later(14));
+        assert_eq!(save_state(&demo), None);
+    }
+
+    #[test]
+    fn a_pending_slot_holds_the_simulated_save_whenever_it_appears() {
+        let mut demo = fixture(DemoScenario::On);
+        change(&mut demo, 35);
+        let revision = demo.memory().revision.unwrap();
+        let slots = demo.memory().memory.unwrap().slots;
+        let mut values = slots[1].active.clone();
+        values.bands = slots[0].active.bands;
+        assert_ne!(values, slots[1].active);
+        let edit = EqMemoryIntent::Apply { slot: 2, values };
+        demo.operate(revision, edit, later(4)).unwrap();
+        let save = demo.snapshot.settings_save.clone().unwrap();
+        assert_eq!(save.state, SettingsSaveState::SlotsPending);
+        assert_eq!(save.slots, [2]);
+        demo.tick(later(60));
+        assert_eq!(save_state(&demo), Some(SettingsSaveState::SlotsPending));
+        assert!(!demo.memory().memory.unwrap().slots[1].active_matches_saved());
+        assert_eq!(demo.snapshot.sidetone.unwrap().saved, 0);
+        // The save of the slot, by its button, takes the setting along.
+        let accepted = SavePending {
+            native: save.settings,
+            slots: Vec::new(),
+        };
+        let save = EqMemoryIntent::Save { slot: 2, accepted };
+        let revision = demo.memory().revision.unwrap();
+        demo.operate(revision, save, later(61)).unwrap();
+        assert_eq!(demo.snapshot.sidetone.unwrap().saved, 35);
+        assert_eq!(save_state(&demo), Some(SettingsSaveState::Saved));
+    }
+
+    #[test]
+    fn ending_a_simulated_preview_restarts_the_wait_or_points_to_the_edited_slot() {
+        for edited in [false, true] {
+            let mut demo = fixture(DemoScenario::On);
+            let memory = demo.memory().memory.unwrap();
+            let slot = memory.active_slot;
+            if edited {
+                let mut values = memory.slots[usize::from(slot - 1)].active.clone();
+                values.bands = memory.slots[usize::from(slot % 3)].active.bands;
+                let revision = demo.memory().revision.unwrap();
+                let edit = EqMemoryIntent::Apply { slot, values };
+                demo.operate(revision, edit, later(0)).unwrap();
+            }
+            change(&mut demo, 35);
+            let preset = &alloy_core::astro::equalizer::factory_presets()[3];
+            let play = EqMemoryIntent::Preview {
+                slot,
+                bands: preset.bands,
+                preset: preset.name.clone(),
+            };
+            let revision = demo.memory().revision.unwrap();
+            demo.operate(revision, play, later(1)).unwrap();
+            assert_eq!(save_state(&demo), Some(SettingsSaveState::PreviewPending));
+            demo.tick(later(30));
+            assert_eq!(demo.snapshot.sidetone.unwrap().saved, 0);
+            demo.operate(0, EqMemoryIntent::EndPreview, later(30))
+                .unwrap();
+            let save = demo.snapshot.settings_save.clone().unwrap();
+            if edited {
+                assert_eq!(save.state, SettingsSaveState::SlotsPending);
+                assert_eq!(save.slots, [slot]);
+            } else {
+                assert_eq!(save.state, SettingsSaveState::Waiting);
+            }
+        }
+    }
+
+    #[test]
+    fn a_pending_setting_found_on_open_waits_for_the_user() {
+        let mut demo = fixture(DemoScenario::Unsaved);
+        assert_eq!(save_state(&demo), Some(SettingsSaveState::Found));
+        demo.tick(later(60));
+        assert_eq!(save_state(&demo), Some(SettingsSaveState::Found));
+        let accepted = demo.snapshot.settings_save.clone().unwrap().settings;
+        demo.save_settings(&[], later(60));
+        assert_eq!(save_state(&demo), Some(SettingsSaveState::Found));
+        demo.save_settings(&accepted, later(60));
+        assert_eq!(save_state(&demo), Some(SettingsSaveState::Saving));
+        demo.tick(later(63));
+        assert_eq!(demo.snapshot.sidetone.unwrap().saved, 35);
+    }
+
+    #[test]
+    fn each_simulated_failure_keeps_the_setting_unsaved() {
+        for (scenario, expected) in [
+            (DemoScenario::SaveFailure, SettingsSaveState::Failed),
+            (
+                DemoScenario::SaveUnconfirmed,
+                SettingsSaveState::Unconfirmed,
+            ),
+            (DemoScenario::SaveDisabled, SettingsSaveState::Disabled),
+            (
+                DemoScenario::SaveFirmware,
+                SettingsSaveState::FirmwareUnvalidated,
+            ),
+        ] {
+            let mut demo = fixture(scenario);
+            change(&mut demo, 35);
+            for seconds in [6, 9, 60, 120] {
+                demo.tick(later(seconds));
+            }
+            assert_eq!(save_state(&demo), Some(expected));
+        }
     }
 }

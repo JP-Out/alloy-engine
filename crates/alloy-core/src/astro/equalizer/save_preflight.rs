@@ -59,8 +59,41 @@ impl KnownNativeBanks {
         ]
     }
 
+    /// The same banks after a save that persisted every known setting.
+    pub fn saved(&self) -> Self {
+        let percent = |pair: NativePercent| NativePercent {
+            saved: pair.active,
+            ..pair
+        };
+        Self {
+            sliders: self.sliders.map(percent),
+            sidetone: percent(self.sidetone),
+            alerts: percent(self.alerts),
+            noise_gate: NativeNoiseGate {
+                saved: self.noise_gate.active,
+                ..self.noise_gate
+            },
+            mic_eq: [self.mic_eq[0]; 2],
+            default_balance: [self.default_balance[0]; 2],
+        }
+    }
+
+    /// The same banks after a power cycle: only the saved values remain.
+    pub fn revert(&mut self) {
+        for pair in self
+            .sliders
+            .iter_mut()
+            .chain([&mut self.sidetone, &mut self.alerts])
+        {
+            pair.active = pair.saved;
+        }
+        self.noise_gate.active = self.noise_gate.saved;
+        self.mic_eq[0] = self.mic_eq[1];
+        self.default_balance[0] = self.default_balance[1];
+    }
+
     /// Known settings whose active value the global save would also persist.
-    fn pending(&self) -> Vec<PendingNative> {
+    pub fn pending(&self) -> Vec<PendingNative> {
         self.pairs()
             .into_iter()
             .filter(|(_, [active, saved])| active != saved)
@@ -323,6 +356,58 @@ mod tests {
     }
 
     #[test]
+    fn settings_are_saved_alone_only_with_every_slot_saved_and_the_exact_list() {
+        use SettingsRefusal::*;
+        let mut before = clean();
+        before.native.as_mut().unwrap().sidetone.active = 35;
+        let accepted = before.native.as_ref().unwrap().pending();
+        let check =
+            |observed: &SaveObservation| check_settings_save([observed, observed], &accepted);
+        assert_eq!(check(&before), Ok(()));
+        assert_eq!(check(&clean()), Err(OtherPending));
+        assert_eq!(
+            check_settings_save([&clean(), &clean()], &[]),
+            Err(OtherPending)
+        );
+        assert_eq!(
+            check_settings_save([&before, &clean()], &accepted),
+            Err(UnstableRead)
+        );
+        for slot in 0..3 {
+            let mut edited = before.clone();
+            pending_gain(&mut edited, slot, 1);
+            assert_eq!(check(&edited), Err(OtherPending));
+            assert_eq!(pending_slots(&edited.eq), [slot as u8 + 1]);
+        }
+        let changes: [fn(&mut KnownNativeBanks); 3] = [
+            |native| native.sidetone.active = 36,
+            |native| native.alerts.active = 30,
+            |native| native.sliders[2].active = 21,
+        ];
+        for change in changes {
+            let mut other = before.clone();
+            change(other.native.as_mut().unwrap());
+            assert_eq!(check(&other), Err(OtherPending));
+        }
+        let mut unread = before.clone();
+        unread.native = None;
+        assert_eq!(check(&unread), Err(NativeUnread));
+
+        let mut after = before.clone();
+        after.native = after.native.map(|native| native.saved());
+        assert!(settings_save_confirmed(&before, &after));
+        assert!(!settings_save_confirmed(&before, &before));
+        let mut other = after.clone();
+        pending_gain(&mut other, 1, 1);
+        assert!(!settings_save_confirmed(&before, &other));
+        other = after.clone();
+        other.native.as_mut().unwrap().alerts.saved = 21;
+        assert!(!settings_save_confirmed(&before, &other));
+        after.native = None;
+        assert!(!settings_save_confirmed(&before, &after));
+    }
+
+    #[test]
     fn only_the_approved_volatile_gain_matches_and_scope_stays_blocked() {
         use KnownScopeCheck::*;
         let mut baseline = clean();
@@ -439,6 +524,66 @@ pub fn check_save(
             .filter(|other| *other != slot)
             .collect(),
     })
+}
+
+/// Why a save of the headset settings alone was refused before any transmission.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SettingsRefusal {
+    UnstableRead,
+    NativeUnread,
+    ProtectedName,
+    /// A slot has an unsaved edit, or the pending settings are not the list
+    /// that was accepted.
+    OtherPending,
+}
+
+/// Slots whose active values differ from the saved ones.
+pub fn pending_slots(memory: &EqMemory) -> Vec<u8> {
+    (1..=3u8)
+        .zip(&memory.slots)
+        .filter(|(_, banks)| banks.active != banks.saved)
+        .map(|(slot, _)| slot)
+        .collect()
+}
+
+/// Decide whether a single SAVE_VALUES may persist headset settings and no slot
+/// (REF-058). It is global, so both identical observations must show every slot
+/// saved and exactly the `accepted` settings pending.
+pub fn check_settings_save(
+    [first, second]: [&SaveObservation; 2],
+    accepted: &[PendingNative],
+) -> Result<(), SettingsRefusal> {
+    use SettingsRefusal::*;
+    if first != second {
+        return Err(UnstableRead);
+    }
+    let Some(native) = first.native.as_ref().filter(|native| native.valid()) else {
+        return Err(NativeUnread);
+    };
+    if !pending_slots(&first.eq).is_empty() {
+        return Err(OtherPending);
+    }
+    if first
+        .eq
+        .slots
+        .iter()
+        .any(|banks| !banks.opaque_names_match())
+    {
+        return Err(ProtectedName);
+    }
+    let pending = native.pending();
+    let same =
+        pending.len() == accepted.len() && pending.iter().all(|item| accepted.contains(item));
+    if pending.is_empty() || !same {
+        return Err(OtherPending);
+    }
+    Ok(())
+}
+
+/// Whether the reading after that save shows every setting persisted and the
+/// slots exactly as they were.
+pub fn settings_save_confirmed(before: &SaveObservation, after: &SaveObservation) -> bool {
+    before.eq == after.eq && before.native.as_ref().map(KnownNativeBanks::saved) == after.native
 }
 
 /// The memory with the destination persisted and nothing else changed.

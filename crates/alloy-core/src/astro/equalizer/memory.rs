@@ -7,7 +7,7 @@ use crate::operations::OperationError;
 
 use super::{
     EqBand, EqBands, factory_presets,
-    save_preflight::{SaveBlock, SavePending},
+    save_preflight::{KnownNativeBanks, SaveBlock, SavePending},
 };
 use crate::astro::{
     HeadsetState,
@@ -579,6 +579,8 @@ pub struct EqSimulation {
     pub revision: u32,
     pub other_changes: bool,
     pub preview: Option<EqPreview>,
+    /// The headset settings, in the same memory that a save persists.
+    pub native: KnownNativeBanks,
 }
 
 impl Default for EqSimulation {
@@ -588,6 +590,7 @@ impl Default for EqSimulation {
             revision: 0,
             other_changes: false,
             preview: None,
+            native: super::save_preflight::simulated_native(),
         }
     }
 }
@@ -654,10 +657,10 @@ impl EqSimulation {
                 if self.other_changes {
                     return Err(OperationError::NotAuthorized);
                 }
-                // Same readiness rules as the physical save, with clean simulated native banks.
+                // Same readiness rules as the physical save.
                 let observation = super::save_preflight::SaveObservation {
                     eq: self.memory.clone(),
-                    native: Some(super::save_preflight::simulated_native()),
+                    native: Some(self.native.clone()),
                 };
                 let blocked = match super::save_preflight::check_save(
                     [&observation, &observation],
@@ -674,14 +677,15 @@ impl EqSimulation {
                     return Ok(snapshot);
                 }
                 Request::Equalizer(EqReport::Save).encode()?;
-                // The effect on another pending slot was never measured, so the
-                // simulation persists only the destination.
-                next = super::save_preflight::saved_slot(&self.memory, destination);
+                // Global, as measured on the bench: the accepted settings and the
+                // other pending slots are persisted with the destination.
+                next = self.persist();
             }
             EqMemoryIntent::PowerCycle => {
                 for banks in &mut next.slots {
                     banks.active = banks.saved.clone();
                 }
+                self.native.revert();
                 // Slot selection is independent. This model makes no claim about its retention by firmware.
             }
             intent => {
@@ -704,6 +708,31 @@ impl EqSimulation {
 }
 
 impl EqSimulation {
+    /// SAVE_VALUES: everything active becomes the saved configuration.
+    fn persist(&mut self) -> EqMemory {
+        self.native = self.native.saved();
+        (1..=3).fold(self.memory.clone(), |memory, slot| {
+            super::save_preflight::saved_slot(&memory, slot)
+        })
+    }
+
+    /// Saves the headset settings alone, with the rules of the physical save (REF-058).
+    pub fn save_settings(
+        &mut self,
+        accepted: &[super::save_preflight::PendingNative],
+    ) -> Result<(), super::save_preflight::SettingsRefusal> {
+        if self.preview.is_some() {
+            return Err(super::save_preflight::SettingsRefusal::OtherPending);
+        }
+        let observation = super::save_preflight::SaveObservation {
+            eq: self.memory.clone(),
+            native: Some(self.native.clone()),
+        };
+        super::save_preflight::check_settings_save([&observation, &observation], accepted)?;
+        self.memory = self.persist();
+        Ok(())
+    }
+
     fn play(
         &mut self,
         target: u8,
@@ -1201,7 +1230,7 @@ mod tests {
         let saved = demo.operate(demo.revision, save(pending)).unwrap();
         assert_eq!((saved.save_block, saved.save_pending), (None, None));
         assert!(demo.memory.slots[1].active_matches_saved());
-        assert!(!demo.memory.slots[2].active_matches_saved());
+        assert!(demo.memory.slots[2].active_matches_saved());
     }
 
     #[test]

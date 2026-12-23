@@ -19,6 +19,13 @@ use alloy_core::{
     AudioEndpoint, DeviceId, DeviceModel, DeviceSnapshot, DiscoveryState, InventorySnapshot,
     InventorySource, ServiceStatus, SimulationScenario, inventory::system_snapshot,
 };
+use alloy_core::{
+    astro::equalizer::{
+        memory::{EqMemoryIntent, EqMemorySnapshot},
+        save_preflight::PendingNative,
+    },
+    operations::OperationError,
+};
 use astro::{DemoAstro, DemoScenario, HidReading, physical_snapshot};
 use std::sync::{Arc, Mutex};
 use tauri::ipc::Channel;
@@ -114,6 +121,30 @@ pub struct HeadsetView {
     pub headset: alloy_core::astro::HeadsetState,
     pub battery: Option<alloy_core::astro::AstroBattery>,
     pub link: alloy_core::notification::LinkState,
+}
+
+/// Runs the waits of the simulated headset, which has no worker of its own.
+fn start_demo_clock(state: &Arc<Mutex<Published>>) {
+    let state = Arc::downgrade(state);
+    let clock = std::thread::Builder::new()
+        .name("alloy-demo-clock".into())
+        .spawn(move || {
+            loop {
+                std::thread::sleep(std::time::Duration::from_millis(100));
+                let Some(state) = state.upgrade() else { return };
+                let now = std::time::Instant::now();
+                let mut state = state.lock().unwrap();
+                if let Some(demo) = &mut state.demo
+                    && demo.next().is_some_and(|next| now >= next)
+                    && demo.tick(now)
+                {
+                    state.astro_changed(None);
+                }
+            }
+        });
+    if let Err(error) = clock {
+        eprintln!("Relógio da simulação não iniciado: {error}");
+    }
 }
 
 impl Inventory {
@@ -306,6 +337,9 @@ impl Inventory {
             #[cfg(target_os = "linux")]
             astro_activity: Mutex::new(AstroActivity::Hidden),
         };
+        if this.state.lock().unwrap().demo.is_some() {
+            start_demo_clock(&this.state);
+        }
         if mode.is_none() {
             #[cfg(target_os = "linux")]
             let unavailable = this.worker.lock().unwrap().is_none();
@@ -382,6 +416,83 @@ impl Inventory {
                 .astro_snapshot(&operation.id, operation.generation)
                 .filter(|snapshot| snapshot.generation == operation.generation),
         }
+    }
+
+    /// Saves exactly these headset settings (REF-058). The outcome arrives with
+    /// the published snapshot; a list that is no longer current saves nothing.
+    pub fn save_astro_settings(
+        &self,
+        id: DeviceId,
+        generation: u32,
+        hid_generation: u32,
+        accepted: Vec<PendingNative>,
+    ) {
+        let mut state = self.state.lock().unwrap();
+        let known = state
+            .astro_snapshot(&id, generation)
+            .is_some_and(|snapshot| {
+                snapshot.generation == generation && snapshot.hid_generation == Some(hid_generation)
+            });
+        if !known {
+            return;
+        }
+        if let Some(demo) = &mut state.demo {
+            demo.save_settings(&accepted, std::time::Instant::now());
+            state.astro_changed(None);
+            return;
+        }
+        drop(state);
+        #[cfg(target_os = "linux")]
+        if let Some(worker) = self.worker.lock().unwrap().as_ref() {
+            worker.save_settings(
+                Context {
+                    device: id,
+                    usb_generation: generation,
+                    hid_generation,
+                },
+                accepted,
+            );
+        }
+    }
+
+    /// A headset setting is being adjusted: the wait of its save starts again.
+    pub fn postpone_astro_save(&self) {
+        if let Some(demo) = &mut self.state.lock().unwrap().demo {
+            demo.postpone_save(std::time::Instant::now());
+        }
+        #[cfg(target_os = "linux")]
+        if let Some(worker) = self.worker.lock().unwrap().as_ref() {
+            worker.postpone_settings_save();
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    fn dismiss_demo_save(&self) {
+        let mut state = self.state.lock().unwrap();
+        if state.demo.as_mut().is_some_and(DemoAstro::dismiss_save) {
+            state.astro_changed(None);
+        }
+    }
+
+    /// The memory of the simulated headset. `None` outside the simulation.
+    pub fn simulated_memory(&self) -> Option<EqMemorySnapshot> {
+        let state = self.state.lock().unwrap();
+        state.demo.as_ref().map(DemoAstro::memory)
+    }
+
+    pub fn simulate_memory(
+        &self,
+        revision: u32,
+        intent: EqMemoryIntent,
+    ) -> Option<Result<EqMemorySnapshot, OperationError>> {
+        let mut state = self.state.lock().unwrap();
+        let demo = state.demo.as_mut()?;
+        let before = demo.snapshot.clone();
+        let result = demo.operate(revision, intent, std::time::Instant::now());
+        if demo.snapshot != before {
+            state.astro_changed(None);
+        }
+        Some(result)
     }
 
     pub fn refresh(&self) -> InventorySnapshot {
@@ -472,6 +583,9 @@ impl Inventory {
             {
                 let mut previous = self.astro_activity.lock().unwrap();
                 if *previous != activity {
+                    if matches!(&*previous, AstroActivity::Device { .. }) {
+                        self.dismiss_demo_save();
+                    }
                     *previous = activity.clone();
                     self.stop_astro_meter(None);
                 }
@@ -1183,7 +1297,10 @@ impl Published {
                 snapshot.firmware_unvalidated = locked
                     && check == crate::capabilities::FirmwareCheck::Unvalidated
                     && (gates.sidetone || gates.noise_gate || gates.alerts);
-                let native = |gate: bool| gate && firmware;
+                let locked = self
+                    .hid_reading(device)
+                    .is_some_and(HidReading::settings_locked);
+                let native = |gate: bool| gate && firmware && !locked;
                 snapshot.sidetone_access.can_write = native(self.native_gates.sidetone)
                     && snapshot.sidetone_access.availability == alloy_core::Availability::Available
                     && snapshot.sidetone.is_some();

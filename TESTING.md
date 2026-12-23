@@ -224,7 +224,7 @@ A primeira série do release em modo real usou três perfis XDG temporários, te
 
 ### Ensaios sem efeitos físicos
 
-O contrato ASTRO só recebe operações semânticas. A demonstração usa `ALLOY_SIMULATION_SCENARIO=present` e, opcionalmente, `ALLOY_ASTRO_DEMO`. Os casos são `on`, `off`, `disconnected`, `low_battery`, `charging`, `stale`, `permission_denied`, `no_game`, `no_chat`, `no_microphone`, `write_failure`, `external`, `conflict` e `timeout`. No modo normal, a escolha de uma fixture não modifica o inventário nem concede acesso. O núcleo testa decodificação, ecos, faixas, geração, falhas de acesso, silêncio, validade de amostra, escala linear e restauração simulada. O shell testa associação e revisão das instâncias, independência do mute, comportamento de falha e balanço simulado.
+O contrato ASTRO só recebe operações semânticas. A demonstração usa `ALLOY_SIMULATION_SCENARIO=present` e, opcionalmente, `ALLOY_ASTRO_DEMO`. Os casos são `on`, `off`, `disconnected`, `low_battery`, `charging`, `stale`, `permission_denied`, `no_game`, `no_chat`, `no_microphone`, `write_failure`, `external`, `conflict` e `timeout`, além dos cinco da [REF-058](#ref-058--gravar-os-ajustes-do-headset-sozinho). No modo normal, a escolha de uma fixture não modifica o inventário nem concede acesso. O núcleo testa decodificação, ecos, faixas, geração, falhas de acesso, silêncio, validade de amostra, escala linear e restauração simulada. O shell testa associação e revisão das instâncias, independência do mute, comportamento de falha e balanço simulado.
 
 ```sh
 cargo test --locked -p alloy-engine passive_astro_node_props -- --ignored --nocapture
@@ -609,7 +609,7 @@ Comprovado nesta unidade e firmware:
 2. Ativar um slot preserva as edições não gravadas do banco ativo, pelo comando do Alloy (releitura) e pelo botão físico (escuta).
 3. `SAVE_VALUES` grava o slot em uso, e a gravação persiste após o ciclo de energia.
 4. `SAVE_VALUES` é global também na prática: grava os ajustes nativos pendentes (sidetone e alertas) junto com o EQ.
-5. Ajustes nativos não gravados voltam ao valor gravado num ciclo de energia.
+5. Ajustes nativos não gravados voltam ao valor gravado num ciclo de energia que inclui desligar o fone e reconectar a base. Desligar só o fone não bastou no [ensaio de 23/12/2026](#ensaio-da-gravação-automática-no-a50).
 6. O EQ atua no canal Jogo.
 
 Não comprovado:
@@ -1990,3 +1990,63 @@ A50 Gen 4, na noite de 22/12/2026, no Dev `0f6c98d`. Os seis passos foram feitos
 - **Som:** o usuário confirmou que mudou ao entrar a prévia e voltou ao normal no fim. Ele não comentou o ganho editado na cópia do passo 3.
 - **Limite do passo 5:** o slot já estava em +3 dB antes de restaurar, provavelmente porque a base perdeu energia. Restaurar sobre PRO ainda ativo não foi repetido no `0f6c98d`. Na primeira bancada, o passo 10 (`kill -9`) devolveu os −7 dB, e o código Rust da prévia não mudou desde `4aab30b`.
 - **Leitura durante a devolução:** `5287e9c` acrescenta só testes, com headset simulado: ler a memória antes de a devolução terminar, e ir a Controles e voltar, abrem o slot em uso.
+
+## REF-058 · Gravar os ajustes do headset sozinho
+
+**Automatizado, sempre com headset simulado.**
+
+- **Regra da espera** (`settings_save.rs`): contagem, recomeço a cada mudança, volta ao valor gravado, slot ou prévia que surge durante a espera, pendência encontrada, headset desligado, falha, falta de confirmação e gravação desabilitada.
+- **Gravação** (`a50_memory.rs`, `save_preflight.rs`): um único `SAVE_VALUES`, com os três slots como estavam; slot pendente antes; slot alterado depois do registro e logo antes do envio; uma edição em cada um dos mais de cem pedidos que antecedem o envio; prévia ativa, interrompida ou achada em disco; e cada forma de falhar.
+- **Worker** (`a50_read.rs`): edições pedidas antes passam na frente, o pedido do usuário vale só para a mesma lista e conexão, nada além de `SAVE_VALUES` é autorizado, sair antes do envio cancela e sair depois conclui as leituras.
+- **Tela** (`tests/dom/settings-save.test.mjs`): textos e botões de cada estado, lista de pendências, as duas telas, gesto em volume do sistema durante a gravação, gesto que adia a espera e inglês.
+
+**O que mudou na simulação.** Os ajustes nativos simulados agora ficam pendentes até uma gravação, e a gravação simulada leva tudo o que estiver pendente, como a bancada mediu: antes, gravava só o slot pedido. Cenários novos em `ALLOY_ASTRO_DEMO`: `unsaved`, `save_failure`, `save_unconfirmed`, `save_disabled` e `save_firmware`. A gravação simulada leva 1,9 s.
+
+**Aplicativo Dev compilado, WebKitGTK 2.52.6, em 22/12/2026.** Demonstração, sem aparelho. Capturas fora do Git.
+
+| Cenário | Resultado |
+| --- | --- |
+| Segurar o Retorno de voz por 7 segundos | Nada é gravado enquanto o botão do mouse está apertado |
+| Soltar em 35% | "Não gravado"; depois de 5 segundos, "Gravando…" e "Gravado", que some |
+| Mudar o Retorno de voz e, antes dos 5 segundos, uma banda do slot 01 | Nada é gravado; Controles pede para gravar ou restaurar o slot 01 |
+| Volume dos alertas com falha simulada | "Tentar novamente"; a nova tentativa mostra "Gravando…" e a falha de novo |
+
+**Chromium, com IPC simulado.** Todos os estados nos dois temas, a lista de pendências e a janela de 360 px.
+
+**Não simulado.** USB e HID reais, tempo real da gravação, desligamento do headset e o worker completo com um A50.
+
+### Ensaio da gravação automática no A50
+
+O usuário autorizou estas **cinco gravações** uma única vez, em 22/12/2026. Um roteiro automático conduz o ensaio na tela dele, só depois do ok dele, e ele apenas desliga e liga o headset nos passos 2, 6 e 8. Feito com uma versão de teste, antes do merge, na base `40372.43` e no fone `39964.43`. Cada gravação leva tudo de uma vez. O canal Dev exige `ALLOY_ASTRO_HID_READ=read-only`, `ALLOY_ASTRO_HID_NATIVE=enabled`, `ALLOY_ASTRO_EQ_READ=validation`, `ALLOY_ASTRO_EQ_WRITE=enabled` e `ALLOY_ASTRO_EQ_SAVE=enabled`.
+
+**Antes:** fechar outros programas do headset e não mexer em Dolby, brilho e desligamento automático desde que ele foi ligado. Ler a memória, confirmar que não há pendência e anotar os três slots, o slot em uso e os três ajustes. O ensaio edita só o slot em uso e não troca de slot. Cada gravação deixa um par de registros `save_values` em `astro-eq-recovery/`, que serve para contá-las.
+
+| Passo | Resultado esperado | Gravação |
+| --- | --- | --- |
+| 1. Mudar só o Retorno de voz e esperar | Uma única gravação, o valor gravado e os três slots iguais | 1 |
+| 2. Desligar e ligar o headset | O valor ficou e os slots não mudaram | |
+| 3. Mudar Retorno de voz, Noise Gate e Volume dos alertas, com menos de 5 segundos entre eles | Uma única gravação com os três | 2 |
+| 4. Alterar uma banda do slot em uso, mudar o Retorno de voz e esperar 15 segundos; depois restaurar o slot | Nada é gravado durante os 15 segundos; com o slot restaurado, o ajuste é gravado sozinho e o slot fica como antes | 3 |
+| 5. Repetir a alteração do slot e do Retorno de voz e gravar pelo botão | Os dois gravados e os outros dois slots iguais | 4 |
+| 6. Mudar o Retorno de voz e desligar o headset antes de 5 segundos; ligar | Nada foi gravado. Anotar o valor ativo: o anterior, com o aviso de que voltou, ou o novo, com "Não gravado" e **Gravar no headset** | |
+| 7. Devolver primeiro o slot em uso e depois os três ajustes aos valores anotados e gravar pelo botão | Tudo como no início | 5 |
+| 8. Desligar e ligar o headset e ler a memória | Slots, slot em uso e ajustes iguais aos anotados | |
+
+**O roteiro confere sozinho:** o par de registros de cada gravação, com o valor gravado e os três slots; a ausência de registro novo nos passos 4 e 6; a duração de "Gravando…"; e, no fim, slots, slot em uso e ajustes iguais aos anotados.
+
+**Passo 6, para não gastar uma gravação a mais.** Se o headset ainda estiver ligado 3 segundos depois da mudança, o roteiro devolve o Retorno de voz ao valor gravado, o que cancela a espera, e só então repete o passo. Se mesmo assim houver gravação, parar: a quinta é a que devolve tudo no passo 7.
+
+Parar, sem repetir, se uma gravação não for confirmada ou se um slot mudar sem ter sido pedido. O ensaio não mede o desgaste da memória nem confere Dolby, brilho e desligamento automático.
+
+**Executado em 23/12/2026, no `8a02be2`.** A conferência simulada passou antes. O roteiro parou no passo 6; os passos 7 e 8 rodaram depois, com novo ok do usuário. Cinco gravações no total, todas confirmadas: a autorização está esgotada, e qualquer outra gravação pede uma nova.
+
+| Passo | Resultado |
+| --- | --- |
+| 1 a 5 | **Aprovados.** Quatro gravações |
+| 6 | **Não passou como estava escrito.** Retorno de voz de 4% para 5%, headset desligado pelo botão antes da gravação e religado cerca de 16 s depois. Nada foi gravado, como esperado. O valor ativo continuou em 5%, e não em 4%; o aplicativo mostrou "Não gravado" e **Gravar no headset** |
+| 7 e 8 | **Aprovados.** Quinta gravação. Slots, slot em uso e ajustes iguais ao backup, gravados e ativos, também depois de desligar e ligar o headset |
+
+- **Tempos:** a gravação automática começou de 4,9 a 5,1 s depois da última mudança. "Gravando…" durou de 3,3 a 3,5 s nas cinco gravações.
+- **Não verificado:** Dolby, brilho e desligamento automático, que o Alloy não lê, e o headset desligado bem no limite dos 5 segundos. No passo 6, o desligamento foi percebido 4,2 s depois da mudança.
+- **Expectativa corrigida:** o passo 6 previa a volta do valor anterior, a partir da [bancada da REF-013/017](#bancada-das-refs-013-e-017-18122026). Naquele ciclo, porém, o fone foi desligado e a base reconectada, e os ajustes não gravados se perderam. Não há registro anterior de desligar só o fone com um ajuste pendente.
+- **Hipótese, sem prova:** o valor não gravado ficaria na base e só se perderia quando ela perde energia. Os dois resultados são compatíveis com isso, mas falta reconectar só a base, com o fone ligado e um ajuste pendente.

@@ -1,6 +1,7 @@
 pub mod audio;
 pub mod notification;
 pub mod protocol;
+pub mod settings_save;
 pub mod telemetry;
 pub mod transport;
 
@@ -276,6 +277,8 @@ pub struct AstroSnapshot {
     /// The release grants the native writes, but the base and current headset
     /// firmware read on this instance are not the validated pair (Stable, D7).
     pub firmware_unvalidated: bool,
+    /// REF-058: headset settings not saved yet, or how their save ended.
+    pub settings_save: Option<settings_save::SettingsSave>,
     pub physical_safety: crate::safety::PhysicalSafety,
 }
 

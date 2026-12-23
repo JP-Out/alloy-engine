@@ -65,6 +65,46 @@
   gap: 6px;
 }
 
+/* REF-058: o estado da gravação fica na linha do título; o texto e o botão, só
+   quando existem, na linha seguinte. */
+.astro-save {
+  min-inline-size: 0;
+}
+
+.astro-save-title,
+.astro-save-detail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.astro-save-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.astro-save-state:is([data-state="saving"], [data-state="saved"]) {
+  color: var(--alloy-muted);
+}
+
+.astro-save-state:is([data-state="failed"], [data-state="unconfirmed"]) svg {
+  color: var(--alloy-error);
+}
+
+.astro-save-detail[data-empty="false"] {
+  row-gap: 8px;
+  margin-block-start: 8px;
+}
+
+.astro-save-detail p {
+  flex: 1 1 200px;
+}
+
 .astro-details {
   display: grid;
   gap: 10px;

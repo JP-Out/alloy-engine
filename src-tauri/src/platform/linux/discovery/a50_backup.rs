@@ -127,7 +127,8 @@ struct SaveRecord<'a> {
     usb_generation: u32,
     hid_generation: u32,
     revision: u32,
-    slot: u8,
+    /// Absent when only the headset settings were saved (REF-058).
+    slot: Option<u8>,
     firmware: [(u32, u8); 2],
     #[serde(flatten)]
     state: SaveState<'a>,
@@ -136,7 +137,7 @@ struct SaveRecord<'a> {
 pub(super) struct SaveIntent<'a> {
     pub context: &'a Context,
     pub revision: u32,
-    pub slot: u8,
+    pub slot: Option<u8>,
     pub firmware: [(u32, u8); 2],
 }
 

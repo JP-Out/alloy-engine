@@ -6,6 +6,7 @@ import {
   Moon,
   Radio,
   Trophy,
+  type LucideIcon,
 } from "lucide-react";
 import {
   createContext,
@@ -68,7 +69,15 @@ export function CapabilityState({
   );
 }
 
-export function Help({ label, text }: { label: Text; text: Text }) {
+export function Help({
+  label,
+  text,
+  Icon = CircleHelp,
+}: {
+  label: Text;
+  text: Text;
+  Icon?: LucideIcon;
+}) {
   const t = useText();
   const detail = useId();
   return (
@@ -80,7 +89,7 @@ export function Help({ label, text }: { label: Text; text: Text }) {
         data-tooltip={t(text)}
         data-tooltip-toggle
       >
-        <CircleHelp aria-hidden size={16} />
+        <Icon aria-hidden size={16} />
       </button>
       <span className="sr-only" id={detail}>
         {t(text)}
@@ -93,18 +102,23 @@ export function AstroCard({
   title,
   children,
   className = "",
+  header = (heading) => heading,
 }: {
   title: Text;
   children: ReactNode;
+  /** O que acompanha o título, na mesma linha. */
+  header?: (heading: ReactNode) => ReactNode;
   className?: string;
 }) {
   const id = useId();
   const t = useText();
   return (
     <section className={`astro-card ${className}`} aria-labelledby={id}>
-      <h2 className="text-section font-semibold" id={id}>
-        {t(title)}
-      </h2>
+      {header(
+        <h2 className="text-section font-semibold" id={id}>
+          {t(title)}
+        </h2>,
+      )}
       {children}
     </section>
   );
@@ -122,6 +136,10 @@ type SliderProps = {
   interactionRevision: number;
   onCommit: (value: number) => Promise<boolean>;
   onCancel: () => void;
+  /** O ajuste está travado e o motivo já está à vista em outro lugar. */
+  locked?: boolean;
+  /** Começo e fim de um gesto, mesmo sem mudança de valor. */
+  onAdjusting?: (adjusting: boolean) => void;
 };
 
 export function SliderControl({
@@ -136,6 +154,8 @@ export function SliderControl({
   interactionRevision,
   continuous = false,
   balance = false,
+  locked = false,
+  onAdjusting,
 }: SliderProps) {
   const t = useText();
   const id = useId();
@@ -189,6 +209,7 @@ export function SliderControl({
   function finish() {
     if (!gesture.current) return;
     gesture.current = false;
+    onAdjusting?.(false);
     if (!continuous && draftValue.current !== null) {
       void queue(draftValue.current);
     } else if (pending.current === null) {
@@ -199,12 +220,14 @@ export function SliderControl({
   function blur() {
     const unfinished = gesture.current;
     gesture.current = false;
+    onAdjusting?.(false);
     heldKey.current = null;
     if (pending.current === null || (!continuous && unfinished)) clearDraft();
   }
 
   function cancel() {
     gesture.current = false;
+    onAdjusting?.(false);
     heldKey.current = null;
     pending.current = null;
     clearDraft();
@@ -246,7 +269,10 @@ export function SliderControl({
           aria-valuetext={percent}
           disabled={!allowed}
           onPointerDown={(event) => {
-            if (!range.down(event)) gesture.current = true;
+            if (!range.down(event)) {
+              gesture.current = true;
+              onAdjusting?.(true);
+            }
           }}
           onPointerUp={() => {
             if (!range.ignoring) finish();
@@ -279,7 +305,10 @@ export function SliderControl({
                 return;
               }
               heldKey.current = event.key;
-              if (!continuous) gesture.current = true;
+              if (!continuous) {
+                gesture.current = true;
+                onAdjusting?.(true);
+              }
             }
           }}
           onKeyUp={(event) => {
@@ -305,7 +334,7 @@ export function SliderControl({
       {value !== null && !balance && value > 100 && (
         <p className="astro-capability">{t("Ganho externo acima de 100%.")}</p>
       )}
-      {!allowed && (
+      {!allowed && !locked && (
         <CapabilityState
           availability={availability}
           firmwareUnvalidated={firmwareUnvalidated}
@@ -442,6 +471,8 @@ export function NoiseGateControl({
   firmwareUnvalidated,
   visible,
   interactionRevision,
+  locked,
+  onAdjusting,
 }: {
   value: NoiseGate | null;
   disabled: boolean;
@@ -450,6 +481,8 @@ export function NoiseGateControl({
   firmwareUnvalidated?: boolean;
   visible: boolean;
   interactionRevision: number;
+  locked?: boolean;
+  onAdjusting?: (adjusting: boolean) => void;
 }) {
   const t = useText();
   const [openFor, setOpenFor] = useState<number | null>(null);
@@ -476,12 +509,15 @@ export function NoiseGateControl({
           align="end"
           disabled={disabled}
           open={visible && openFor === interactionRevision}
-          onOpenChange={(open) => setOpenFor(open ? interactionRevision : null)}
+          onOpenChange={(open) => {
+            setOpenFor(open ? interactionRevision : null);
+            onAdjusting?.(open);
+          }}
           restoreFocus={visible}
           onChange={onChange}
         />
       </div>
-      {disabled && (
+      {disabled && !locked && (
         <CapabilityState
           availability={availability}
           firmwareUnvalidated={firmwareUnvalidated}
