@@ -2717,6 +2717,34 @@ mod view_tests {
     }
 
     #[test]
+    fn a_headset_that_returns_with_the_change_pending_is_saved_after_a_new_wait() {
+        let start = Instant::now();
+        let after = |seconds| start + Duration::from_secs(seconds);
+        let mut session = changed(start);
+        let telemetry = &mut session.telemetry;
+        let sidetone = telemetry.sidetone.take();
+        let (gate, alerts) = (telemetry.noise_gate.take(), telemetry.alerts.take());
+        assert_eq!(save_state(&mut session, after(4)), None);
+        let mut sessions = vec![(target(), session)];
+        let mut input = Input {
+            targets: vec![target()],
+            ..Input::default()
+        };
+        assert_eq!(saves(take_work(&mut input, &sessions, after(16))), None);
+        let session = &mut sessions[0].1;
+        session.telemetry.sidetone = sidetone;
+        session.telemetry.noise_gate = gate;
+        session.telemetry.alerts = alerts;
+        let waiting = Some(SettingsSaveState::Waiting);
+        assert_eq!(save_state(session, after(20)), waiting);
+        assert_eq!(saves(take_work(&mut input, &sessions, after(24))), None);
+        assert_eq!(
+            saves(take_work(&mut input, &sessions, after(25))),
+            Some(vec![pending(30)])
+        );
+    }
+
+    #[test]
     fn the_result_of_an_earlier_save_is_not_the_one_of_this_attempt() {
         let now = Instant::now();
         let mut session = changed(now);
