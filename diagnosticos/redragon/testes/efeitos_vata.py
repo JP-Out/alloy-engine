@@ -15,7 +15,13 @@ fechado e com o grupo que acessa a interface de controle:
     sudo -g alloy-hid python3 efeitos_vata.py --executar corrida
     sudo -g alloy-hid python3 efeitos_vata.py --executar catalogo
 
-`catalogo` continua de onde parou. Nada aqui toca paleta, teclas ou macros.
+`catalogo` continua de onde parou. Se o ensaio foi cortado (energia, cabo ou
+processo morto), a cópia guardada fica como não devolvida, um novo ensaio é
+recusado e este comando devolve o estado original por ela:
+
+    sudo -g alloy-hid python3 efeitos_vata.py --restaurar
+
+Nada aqui toca paleta, teclas ou macros.
 """
 import argparse
 from collections import deque
@@ -268,14 +274,73 @@ def judge(person, mode):
 
 def save(path, data):
     temporary = path.with_suffix(".tmp")
-    temporary.write_text(json.dumps(data, indent=2, ensure_ascii=False))
+    with open(temporary, "w") as file:
+        file.write(json.dumps(data, indent=2, ensure_ascii=False))
+        file.flush()
+        os.fsync(file.fileno())
     os.replace(temporary, path)
+    # A cópia precisa estar no disco antes da primeira escrita no teclado.
+    folder = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(folder)
+    finally:
+        os.close(folder)
+
+
+def pending_copies(folder):
+    """Cópias que nenhuma devolução confirmada marcou, da mais antiga à mais nova."""
+    return [path for path in sorted(folder.glob("antes-*.json"))
+            if json.loads(path.read_text()).get("devolvido") is not True]
+
+
+def load_copy(path):
+    """Lê e confere uma cópia antes de usá-la para escrever."""
+    backup = json.loads(path.read_text())
+    if backup.get("devolvido") is True:
+        raise RuntimeError(f"A cópia {path} já foi devolvida. Nada foi escrito.")
+    original = tuple(bytes.fromhex(data) for data in backup["registros"])
+    if ([len(data) for data in original] != [42] * len(RECORDS)
+            or original[0][EFFECT] not in {4, 6, *EFFECTS}
+            or max(original[0][BRIGHTNESS], original[0][SPEED]) > 25):
+        raise RuntimeError(f"Cópia inválida: {path}. Nada foi escrito.")
+    return backup, original
+
+
+def give_back(keyboard, original, copy, backup):
+    """Devolve, relê e só então marca a cópia como devolvida."""
+    with uninterrupted():
+        try:
+            keyboard.restore(original)
+        except Exception as failure:
+            raise RuntimeError(
+                f"O estado original NÃO foi confirmado: {failure} Desconecte e reconecte "
+                f"o cabo do teclado antes de abrir o Alloy e rode este roteiro com "
+                f"--restaurar. Cópia em {copy}.") from failure
+        with contextlib.suppress(OSError):
+            save(copy, {**backup, "devolvido": True})
+
+
+def recover(keyboard, person, folder):
+    """Devolve o estado guardado por um ensaio que foi cortado."""
+    copies = pending_copies(folder)
+    if not copies:
+        person.say(f"Nenhuma cópia por devolver em {folder}. Nada foi escrito.")
+        return
+    if len(copies) > 1:
+        raise RuntimeError("Há mais de uma cópia por devolver. Deixe na pasta só a do estado "
+                           "desejado: " + ", ".join(map(str, copies)))
+    backup, original = load_copy(copies[0])
+    give_back(keyboard, original, copies[0], backup)
+    person.say(f"Teclado devolvido e conferido por {copies[0]}. {keyboard.writes} escritas.")
 
 
 def session(keyboard, person, modes, folder, wait=time.sleep):
     """Guarda o original, percorre os efeitos e devolve o original no fim."""
-    original = keyboard.read()
     folder.mkdir(parents=True, exist_ok=True)
+    if copies := pending_copies(folder):
+        raise RuntimeError(f"Um ensaio anterior não devolveu o teclado: {copies[0]}. "
+                           "Rode primeiro com --restaurar. Nada foi escrito.")
+    original = keyboard.read()
     stamp = time.strftime("%Y%m%d-%H%M%S")
     copy = folder / f"antes-{stamp}.json"
     backup = {"registros": [data.hex() for data in original], "devolvido": False}
@@ -300,15 +365,7 @@ def session(keyboard, person, modes, folder, wait=time.sleep):
     finally:
         # Vale para qualquer saída. Daqui até o fim nenhum sinal interrompe, e
         # nada é escrito na tela antes de a devolução ser conferida.
-        with uninterrupted():
-            try:
-                keyboard.restore(original)
-            except Exception as failure:
-                raise RuntimeError(
-                    f"O estado original NÃO foi confirmado: {failure} Desconecte e reconecte "
-                    f"o cabo do teclado antes de abrir o Alloy. Cópia em {copy}.") from failure
-            with contextlib.suppress(OSError):
-                save(copy, {**backup, "devolvido": True})
+        give_back(keyboard, original, copy, backup)
     person.say(f"\nTeclado devolvido e conferido. {keyboard.writes} escritas. "
                f"Respostas em {results_path}.")
     return results
@@ -348,7 +405,8 @@ def refuse_blocked(state, unit):
                            "Desconecte e reconecte o cabo do teclado antes do ensaio.")
 
 
-def run(modes, folder):
+def run(operation):
+    """Trava o teclado, confere a conexão e roda `operation(teclado, pessoa)`."""
     for name in SIGNALS:
         signal.signal(name, interrupt)
     # A mesma trava do auxiliar: com ela, o Alloy vê o teclado ocupado.
@@ -372,7 +430,7 @@ def run(modes, folder):
                 finally:
                     signal.pthread_sigmask(signal.SIG_SETMASK, previous)
 
-            session(Keyboard(transfer), person, modes, folder)
+            operation(Keyboard(transfer), person)
         finally:
             person.discard()
             os.close(fd)
@@ -380,6 +438,7 @@ def run(modes, folder):
 
 def self_test():
     """Vetores de RESULTADOS.md/PROTOCOL.md e o roteiro num teclado falso."""
+    import mmap
     import pty
     import tempfile
 
@@ -497,11 +556,40 @@ def self_test():
         out = fields - 4  # Efeito, brilho, velocidade e direção na devolução.
         for step in range(1, out + 1):
             failure, fake, before = play((12,), Script(), folder, fail_at=step)
+            assert not pending_copies(Path(folder))
             assert isinstance(failure, TimeoutError) and bytes(fake.data) == before, step
         # Falha já na devolução: não insiste, avisa e aponta a cópia.
         failure, fake, before = play((12,), Script(), folder, fail_at=out + 1)
         assert "NÃO foi confirmado" in str(failure) and "antes-" in str(failure)
         assert "reconecte" in str(failure)
+        # A cópia segue por devolver: outro ensaio é recusado e o comando recupera.
+        copy, = pending_copies(Path(folder))
+        fake.fail_at, changed = None, bytes(fake.data)
+        assert changed != before
+        try:
+            session(fake.keyboard, Script(), (12,), Path(folder), wait=advance)
+        except RuntimeError as refusal:
+            assert "--restaurar" in str(refusal) and bytes(fake.data) == changed
+        else:
+            raise AssertionError("Ensaio aceito com cópia por devolver.")
+        recover(fake.keyboard, Script(), Path(folder))
+        assert bytes(fake.data) == before and not pending_copies(Path(folder))
+        writes = fake.keyboard.writes
+        recover(fake.keyboard, Script(), Path(folder))
+        assert fake.keyboard.writes == writes
+        # Cópia já devolvida, alterada ou mudança alheia: nada é escrito.
+        for damage in ({"devolvido": True}, {"registros": [before[:41].hex()] * 3},
+                       {"registros": [bytes(42).hex()] * 3},
+                       {"registros": ["04" * 42] * 3}):
+            good = {"registros": [before[at:at + 42].hex() for at in RECORDS], "devolvido": False}
+            save(copy, {**good, **damage})
+            try:
+                give_back(fake.keyboard, load_copy(copy)[1], copy, good)
+            except RuntimeError:
+                assert fake.keyboard.writes == writes and bytes(fake.data) == before
+                continue
+            raise AssertionError(damage)
+        copy.unlink()
         # A tela falhar não impede a devolução, qualquer que seja a exceção.
         for broken in (OSError(5, "EIO"), termios.error(5, "EIO"),
                        UnicodeEncodeError("ascii", "é", 0, 1, "x"), ValueError("fechado")):
@@ -513,6 +601,26 @@ def self_test():
         assert "NÃO foi confirmado" in str(failure) and fake.count == 4
         copies = list(Path(folder).glob("antes-*.json"))
         assert json.loads(copies[0].read_text())["registros"][0] == before[:42].hex()
+
+    # Processo morto à força no meio: a cópia já está no disco e basta.
+    with tempfile.TemporaryDirectory() as folder:
+        shared, before = mmap.mmap(-1, 126), bytes(Fake().data)
+        shared[:] = before
+        child = os.fork()
+        if not child:
+            try:
+                fake, person = Fake(), Script()
+                fake.data = shared
+                person.choose = lambda *_: os.kill(os.getpid(), signal.SIGKILL)
+                session(Keyboard(fake, sleep=lambda _: None), person, (12,), Path(folder),
+                        wait=lambda _: None)
+            finally:
+                os._exit(1)
+        assert os.waitpid(child, 0)[1] == signal.SIGKILL and bytes(shared) != before
+        fake = Fake()
+        fake.data = shared
+        recover(Keyboard(fake, sleep=lambda _: None), Script(), Path(folder))
+        assert bytes(shared) == before and not pending_copies(Path(folder))
 
     def closed_terminal(action, hangup):
         """Um pty de verdade: `action` age no terminal com a pergunta aberta."""
@@ -587,7 +695,7 @@ def self_test():
             assert reason in str(refusal), state
             continue
         raise AssertionError(state)
-    print(f"Conferido sem teclado: vetores, recusas, falhas, terminal fechado e {len(EFFECTS)} "
+    print(f"Conferido sem teclado: vetores, recusas, falhas, terminal fechado, processo morto e {len(EFFECTS)} "
           f"efeitos. Escritas, com a devolução: {race} na corrida e {total} no catálogo, "
           f"que leva {minutes:.0f} min sem contar as respostas.")
 
@@ -595,21 +703,26 @@ def self_test():
 def main():
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--executar", choices=("corrida", "catalogo"))
+    action = parser.add_mutually_exclusive_group()
+    action.add_argument("--executar", choices=("corrida", "catalogo"))
+    action.add_argument("--restaurar", action="store_true",
+                        help="devolve o estado guardado por um ensaio cortado")
     parser.add_argument("--efeito", type=int, choices=sorted(EFFECTS), action="append",
                         help="só estes efeitos, no lugar da lista de --executar")
     parser.add_argument("--pasta", type=Path,
                         default=Path.home() / ".local/share/alloy-engine/ensaio-iluminacao")
     args = parser.parse_args()
+    if args.restaurar:
+        return run(lambda keyboard, person: recover(keyboard, person, args.pasta))
     if not args.executar:
         return self_test()
     modes = args.efeito or ((12,) if args.executar == "corrida" else CATALOG)
-    run(tuple(modes), args.pasta)
+    run(lambda keyboard, person: session(keyboard, person, tuple(modes), args.pasta))
 
 
 if __name__ == "__main__":
     try:
         main()
-    except (OSError, RuntimeError, ValueError, EOFError, termios.error,
+    except (OSError, RuntimeError, ValueError, KeyError, EOFError, termios.error,
             KeyboardInterrupt) as exc:
         sys.exit(str(exc) or "Ensaio interrompido.")

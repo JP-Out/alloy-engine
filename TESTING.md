@@ -1618,7 +1618,15 @@ sudo -g alloy-hid python3 diagnosticos/redragon/testes/efeitos_vata.py --executa
 sudo -g alloy-hid python3 diagnosticos/redragon/testes/efeitos_vata.py --executar catalogo
 ```
 
-O grupo é o do auxiliar, sem root. O roteiro guarda os três registros em `~/.local/share/alloy-engine/ensaio-iluminacao/`, usa a trava do auxiliar para o Alloy não escrever ao mesmo tempo e recusa uma conexão que o auxiliar tenha bloqueado. Para na primeira resposta ou releitura diferente do pedido e devolve o estado original em qualquer saída: fim, `q`, Ctrl+C, erro ou terminal fechado. Se a devolução não for confirmada, por exemplo porque o cabo saiu, reconecte o cabo do teclado antes de abrir o Alloy; o arquivo guardado, com `"devolvido": false`, é a referência.
+O grupo é o do auxiliar, sem root. O roteiro guarda os três registros em `~/.local/share/alloy-engine/ensaio-iluminacao/`, usa a trava do auxiliar para o Alloy não escrever ao mesmo tempo e recusa uma conexão que o auxiliar tenha bloqueado. Para na primeira resposta ou releitura diferente do pedido e devolve o estado original em qualquer saída: fim, `q`, Ctrl+C, erro ou terminal fechado. Se a devolução não for confirmada, por exemplo porque o cabo saiu, reconecte o cabo do teclado antes de abrir o Alloy.
+
+Se faltar energia, o cabo sair ou o processo for morto, a cópia, gravada em disco antes da primeira escrita, continua com `"devolvido": false`. Um novo ensaio é recusado até a devolução por ela:
+
+```sh
+sudo -g alloy-hid python3 diagnosticos/redragon/testes/efeitos_vata.py --restaurar
+```
+
+O comando confere a cópia, para se algo fora dos campos do ensaio tiver mudado, escreve só o que difere, numa transação, relê e só então marca a cópia como devolvida.
 
 Usa só amostras: brilho 0, 1 e 5, velocidade 0 e 5, os dois sentidos e duas cores. São até 9 transações na corrida e até 117 no catálogo, contando a devolução; repetir um efeito com `r` soma até 8. Segue os limites do auxiliar, com 500 ms entre escritas e no máximo 20 por minuto, e para em 180 por execução. O catálogo leva cerca de 6 minutos, sem contar as respostas.
 
@@ -1630,7 +1638,7 @@ Usa só amostras: brilho 0, 1 e 5, velocidade 0 e 5, os dois sentidos e duas cor
 | Cor | Vermelho e azul vistos |
 | Efeito no seletor | Todos os controles dele aprovados |
 
-Conferido sem teclado em 23/12/2026: vetores documentados, recusa de relatórios fora do escopo, falha em cada escrita, byte alheio alterado, terminal fechado com a pergunta aberta (pty real, com e sem SIGHUP), falha ao escrever na tela, conexão bloqueada, limites de frequência, interrupção e retomada.
+Conferido sem teclado em 23/12/2026: vetores documentados, recusa de relatórios fora do escopo, falha em cada escrita, byte alheio alterado, terminal fechado com a pergunta aberta (pty real, com e sem SIGHUP), falha ao escrever na tela, processo morto com SIGKILL e recuperação por `--restaurar`, cópia inválida ou já devolvida, conexão bloqueada, limites de frequência, interrupção e retomada.
 
 ## REF-055
 
