@@ -165,22 +165,27 @@ async function mount({
   const container = document.createElement("div");
   document.body.append(container);
   const root = createRoot(container);
-  await act(async () =>
-    root.render(
-      createElement(
-        LocaleContext.Provider,
-        { value: locale },
-        createElement(EqualizerPage, {
-          library,
-          heading: { current: null },
-          demo: false,
-          device,
-          active: true,
-        }),
+  /** Mostra o Equalizador ou, sem ele, outra tela do Alloy. */
+  const show = async (open) => {
+    await act(async () =>
+      root.render(
+        createElement(
+          LocaleContext.Provider,
+          { value: locale },
+          open &&
+            createElement(EqualizerPage, {
+              library,
+              heading: { current: null },
+              demo: false,
+              device,
+              active: true,
+            }),
+        ),
       ),
-    ),
-  );
-  await settle();
+    );
+    await settle();
+  };
+  await show(true);
   const memory = container.querySelector(".eq-memory");
   await click(button(memory, locale === "en" ? "Read memory" : "Ler memória"));
   return {
@@ -189,6 +194,12 @@ async function mount({
     headset,
     sent,
     library,
+    show,
+    /** O worker devolve o slot quando a tela sai. */
+    giveBack: () => {
+      headset.slots[preview.slot - 1].active.bands = preview.original;
+      preview = null;
+    },
     cards: () => [...memory.querySelectorAll(".eq-slot")],
     unmount: async () => {
       await act(async () => root.unmount());
@@ -658,6 +669,33 @@ test("preset adicionado sem permissão para tocar só é selecionado", async () 
     await submit(container);
     assert.equal(library.snapshot().selected, "copia");
     assert.equal(sent.length, 0);
+  } finally {
+    await unmount();
+  }
+});
+
+test("ir a Controles durante uma prévia, voltar e ler abre o slot em uso", async () => {
+  const { container, headset, library, show, giveBack, unmount } =
+    await mount();
+  try {
+    // Como depois de abrir o Alloy: edição pendente no slot 02, preset aberto.
+    headset.slots[1].active.bands = bands(-7);
+    await click(button(container, "Ler memória"));
+    assert.equal(library.snapshot().selected, "custom");
+    await click(container.querySelector(".eq-preset-name"));
+    await until(() => headset.slots[1].active.bands[0].gainDb === 5);
+    await show(false);
+    giveBack();
+    await show(true);
+    assert.equal(library.snapshot().selected, "custom");
+    await click(button(container, "Ler memória"));
+    await until(() =>
+      container.querySelector('.eq-slot[data-selected="true"]'),
+    );
+    const card = container.querySelector('.eq-slot[data-selected="true"]');
+    assert.match(card.textContent, /02MUSICEm usoNão gravado/);
+    const { selected } = library.snapshot();
+    assert.equal(library.get(selected).draft[0].gainDb, -7);
   } finally {
     await unmount();
   }
