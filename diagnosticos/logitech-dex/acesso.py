@@ -36,14 +36,14 @@ def alterar(args):
     exigir(resultado.returncode == 0, "Ajuste de ACL cancelado ou recusado")
 
 
-def preparar(alvo, evento):
+def preparar(alvo, evento=None):
     raw = alvo[0]
     dev = os.makedev(*map(int, hid.attr(raw, "dev").split(":")))
+    nos = [(Path("/dev") / raw.name, dev, os.R_OK | os.W_OK, "rw-")]
+    if evento:
+        nos.append((Path("/dev/input") / evento[0].name, evento[2], os.R_OK, "r--"))
     mudancas = []
-    for no, esperado, acesso, perm in (
-        (Path("/dev") / raw.name, dev, os.R_OK | os.W_OK, "rw-"),
-        (Path("/dev/input") / evento[0].name, evento[2], os.R_OK, "r--"),
-    ):
+    for no, esperado, acesso, perm in nos:
         chave = identidade(no)
         exigir(chave[2] == esperado, "Dispositivo mudou")
         if os.access(no, acesso):
@@ -81,6 +81,21 @@ def limpar(mudancas, log):
             exigir(identidade(no) == chave and acl(no) == anterior, "Verifique ACL residual")
         log("acl_restaurada", quantidade=len(remover))
     exigir(not divergente, "Nó ou ACL mudou externamente. Confira as permissões.")
+
+
+@contextmanager
+def acesso_hid(alvo, log):
+    """ACL temporária só para a interface HID++ já localizada, no cabo ou no receptor."""
+    exigir(os.geteuid() != 0, "Execute como usuário comum")
+    mudancas = preparar(alvo)
+    try:
+        for no, chave, _, entrada, aplicada in mudancas:
+            alterar(["-m", entrada, str(no)])
+            log("acl_temporaria", quantidade=1)
+            exigir(identidade(no) == chave and acl(no) == aplicada, "ACL divergente")
+        yield
+    finally:
+        limpar(mudancas, log)
 
 
 @contextmanager

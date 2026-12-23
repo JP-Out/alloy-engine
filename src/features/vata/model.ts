@@ -35,7 +35,7 @@ import type { Text } from "../../lib/i18n.ts";
 import { deviceCatalog } from "../../lib/device-catalog.ts";
 import { nearestLevel } from "../../lib/level-scale.ts";
 import { choices } from "../settings/options.ts";
-import { hslToRgb, type Rgb } from "./color.ts";
+import { hslToRgb, sameColor, type Rgb } from "./color.ts";
 
 const effects = new Map<number, EffectModel>(
   VATA_EFFECTS.map((effect) => [effect.id, effect]),
@@ -137,8 +137,7 @@ export function isLit(draft: LightingDraft) {
 }
 
 /**
- * Altera o brilho. O último brilho positivo é preservado para restauração. Sem
- * curva de intensidade: a prévia só distingue aceso de apagado.
+ * Altera o brilho. O último brilho positivo é preservado para restauração.
  */
 export function withBrightness(draft: LightingDraft, value: number) {
   const brightness = clampLevel(value);
@@ -189,7 +188,7 @@ export function selectEffect(draft: LightingDraft, mode: number) {
 export const catalog = VATA_EFFECTS;
 
 /**
- * Emissão da prévia estática. É um cálculo visual local: sem ritmo, ordem nem
+ * Emissão da prévia. É um cálculo visual local: sem ritmo, ordem nem
  * distribuição confirmados do firmware.
  */
 export type Emission =
@@ -197,22 +196,67 @@ export type Emission =
   /** Leitura ausente ou incompleta para o modelo visual. */
   | { kind: "unknown" }
   | { kind: "unavailable" }
-  | { kind: "uniform"; color: Rgb }
-  | { kind: "spectrum" };
+  | { kind: "uniform"; color: Rgb; gain: number }
+  | { kind: "spectrum"; gain: number };
+
+/**
+ * Tabela de brilho do firmware 0105 para o Spectrum e o Sólido, por nível
+ *.
+ */
+const FIRMWARE_BRIGHTNESS = [0, 32, 64, 128, 190, 255];
+
+/**
+ * Intensidade relativa da prévia, de 0 a 1. A tabela é o ciclo do LED; a raiz
+ * aproxima a claridade percebida e é uma escolha visual, não uma medição. Sem
+ * tabela conhecida para o efeito ou o nível, a prévia não varia.
+ */
+export function emissionGain(mode: number, brightness: number) {
+  const duty = zeroTurnsOff(mode) ? FIRMWARE_BRIGHTNESS[brightness] : undefined;
+  return duty === undefined ? 1 : (duty / 255) ** (1 / 2.2);
+}
+
+/** Há luz desenhada. */
+export function isEmitting(
+  emission: Emission,
+): emission is Extract<Emission, { gain: number }> {
+  return emission.kind === "uniform" || emission.kind === "spectrum";
+}
+
+/** Duração das transições da prévia, em ms (protótipo da REF-042). */
+export const POWER_MS = 300;
+export const CHANGE_MS = 200;
+
+/** Ligar e apagar esmaece mais devagar do que trocar cor ou brilho. */
+export function transitionMs(from: Emission, to: Emission) {
+  return isEmitting(from) === isEmitting(to) ? CHANGE_MS : POWER_MS;
+}
+
+export function sameEmission(a: Emission, b: Emission) {
+  if (a.kind !== b.kind) return false;
+  if (!isEmitting(a) || !isEmitting(b)) return true;
+  return (
+    a.gain === b.gain &&
+    (a.kind !== "uniform" ||
+      b.kind !== "uniform" ||
+      sameColor(a.color, b.color))
+  );
+}
 
 export function emissionFor(draft: LightingDraft): Emission {
   if (!isLit(draft)) return { kind: "off" };
   const fields = fieldsFor(draft.mode);
   if (fields.kind !== "known") return { kind: "unavailable" };
+  const gain = emissionGain(draft.mode, draft.brightness);
   switch (fields.effect.preview) {
     case "spectrum":
-      return { kind: "spectrum" };
+      return { kind: "spectrum", gain };
     case "solid":
-      return { kind: "uniform", color: draft.color };
+      return { kind: "uniform", color: draft.color, gain };
     case "palette":
       return {
         kind: "uniform",
         color: (paletteChoices[draft.palette] ?? paletteChoices[0]).color,
+        gain,
       };
     case "unavailable":
       return { kind: "unavailable" };
@@ -386,9 +430,10 @@ export function readingView(snapshot: VataLightingSnapshot) {
     brightness !== null &&
     (brightness > 0 || reading.lit !== "unknown")
   ) {
-    if (preview === "spectrum") emission = { kind: "spectrum" };
+    const gain = emissionGain(mode, brightness);
+    if (preview === "spectrum") emission = { kind: "spectrum", gain };
     if (preview === "solid" && color)
-      emission = { kind: "uniform", color: draft.color };
+      emission = { kind: "uniform", color: draft.color, gain };
   }
   return {
     draft,
