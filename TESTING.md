@@ -2017,7 +2017,7 @@ A50 Gen 4, na noite de 22/12/2026, no Dev `0f6c98d`. Os seis passos foram feitos
 
 ### Ensaio da gravação automática no A50
 
-O usuário autorizou estas **cinco gravações** uma única vez, em 22/12/2026, e executa o ensaio. Feito com uma versão de teste, antes do merge, na base `40372.43` e no fone `39964.43`. Cada gravação leva tudo de uma vez. O canal Dev exige `ALLOY_ASTRO_HID_READ=read-only`, `ALLOY_ASTRO_HID_NATIVE=enabled`, `ALLOY_ASTRO_EQ_READ=validation`, `ALLOY_ASTRO_EQ_WRITE=enabled` e `ALLOY_ASTRO_EQ_SAVE=enabled`.
+O usuário autorizou estas **cinco gravações** uma única vez, em 22/12/2026. Um roteiro automático conduz o ensaio na tela dele, só depois do ok dele, e ele apenas desliga e liga o headset nos passos 2, 6 e 8. Feito com uma versão de teste, antes do merge, na base `40372.43` e no fone `39964.43`. Cada gravação leva tudo de uma vez. O canal Dev exige `ALLOY_ASTRO_HID_READ=read-only`, `ALLOY_ASTRO_HID_NATIVE=enabled`, `ALLOY_ASTRO_EQ_READ=validation`, `ALLOY_ASTRO_EQ_WRITE=enabled` e `ALLOY_ASTRO_EQ_SAVE=enabled`.
 
 **Antes:** fechar outros programas do headset e não mexer em Dolby, brilho e desligamento automático desde que ele foi ligado. Ler a memória, confirmar que não há pendência e anotar os três slots, o slot em uso e os três ajustes. O ensaio edita só o slot em uso e não troca de slot. Cada gravação deixa um par de registros `save_values` em `astro-eq-recovery/`, que serve para contá-las.
 
@@ -2031,5 +2031,9 @@ O usuário autorizou estas **cinco gravações** uma única vez, em 22/12/2026, 
 | 6. Mudar o Retorno de voz e desligar o headset antes de 5 segundos; ligar | Nada foi gravado e o valor anterior voltou | |
 | 7. Devolver primeiro o slot em uso e depois os três ajustes aos valores anotados e gravar pelo botão | Tudo como no início | 5 |
 | 8. Desligar e ligar o headset e ler a memória | Slots, slot em uso e ajustes iguais aos anotados | |
+
+**O roteiro confere sozinho:** o par de registros de cada gravação, com o valor gravado e os três slots; a ausência de registro novo nos passos 4 e 6; a duração de "Gravando…"; e, no fim, slots, slot em uso e ajustes iguais aos anotados.
+
+**Passo 6, para não gastar uma gravação a mais.** Se o headset ainda estiver ligado 3 segundos depois da mudança, o roteiro devolve o Retorno de voz ao valor gravado, o que cancela a espera, e só então repete o passo. Se mesmo assim houver gravação, parar: a quinta é a que devolve tudo no passo 7.
 
 Parar, sem repetir, se uma gravação não for confirmada ou se um slot mudar sem ter sido pedido. O ensaio não mede o desgaste da memória nem confere Dolby, brilho e desligamento automático.
