@@ -1578,7 +1578,8 @@ As cores são do desenho, não da interface: registrar as amostras no Foundation
 - **Janela:** 896 × 690 px, raio 12, espaçamento interno 28 e intervalo 24. Controles à esquerda (380 px), prévia à direita (436 px, área de 396 × 332 e desenho de 263 × 263), ações no rodapé.
 - **Botão de acesso:** 36 × 36 px, nome acessível e tooltip **Editar dispositivo**, após 250 ms. Some para um aparelho não reconhecido, como o lápis hoje (`personalizable`).
 - **Rascunho:** abre com o estado salvo. Toda escolha muda a prévia na hora e nada fora da janela. **Confirmar** grava; **Cancelar**, o X e Esc descartam. O foco volta ao botão.
-- **Nome:** mantém a regra atual (1 a 64 caracteres, uma linha, espaços externos aparados). O título da prévia acompanha cada tecla e termina em reticências quando não cabe; o campo e o valor salvo ficam completos.
+- **Durante a gravação:** **Confirmar**, **Cancelar**, o X e Esc não fazem nada até o resultado, como já ocorre com `busy` em `SettingsDialog`.
+- **Nome:** mantém a regra atual (1 a 64 caracteres, uma linha, espaços externos aparados). A validação acontece no **Confirmar**, como hoje: o botão continua ativo e, com valor inválido, mostra o erro, leva o foco ao campo e não grava. O título da prévia acompanha cada tecla e termina em reticências quando não cabe; o campo e o valor salvo ficam completos.
 - **Só aparência:** Conexão, Microfone e Formato mudam o desenho. Não alteram a conexão real, a bateria, o microfone, a iluminação, a prévia RGB nem as preferências Representação, Layout e Formato do teclado. Nada é enviado ao aparelho.
 - **Restaurar padrão:** pede confirmação sobre o editor: "Restaurar padrão?" / "O nome e a aparência voltarão ao padrão inicial.", com **Confirmar** em vermelho. Cancelar ou Esc fecha só o aviso. Confirmar muda só o rascunho; a gravação acontece no **Confirmar** do editor. Substitui **Restaurar nome original**.
 - **Tamanho no protótipo:** na grade, mouse 252 px, teclado 530 e headset 258; na lista, 74, 106 e 80; nas Configurações, 156, 326 e 142 (quadros quadrados, com margem em volta do desenho).
@@ -1604,8 +1605,9 @@ As cores são do desenho, não da interface: registrar as amostras no Foundation
 
 A [prancha complementar](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=927-80598) cobre as REFs 065 a 067 nos dois temas, sem mudar os quadros da página 03:
 
-- **Janela estreita:** com o app a 360 px, uma coluna de 328 px, prévia primeiro, conteúdo com rolagem e **Cancelar** e **Confirmar** sempre visíveis. **Restaurar padrão** vai para o fim do conteúdo. Há um quadro com a altura mínima.
-- **Nome inválido** e **falha ao salvar** usam os textos que o app já tem. Durante a gravação, as ações ficam desabilitadas e **Confirmar** mostra "Salvando…".
+- **Janela estreita:** com o app a 360 px, uma coluna de 328 px, prévia primeiro, conteúdo com rolagem e **Cancelar** e **Confirmar** sempre visíveis. **Restaurar padrão** vai para o fim do conteúdo. No seletor de aparência, **Imagem personalizada** ocupa a largura do próprio texto, com pelo menos 8 px de cada lado, e **Alloy Core** fica com o resto. Há um quadro com a altura mínima.
+- **Nome inválido** e **falha ao salvar** usam os textos que o app já tem. A 360 px, a falha ao salvar fica na área fixa, logo acima de **Cancelar** e **Confirmar**, alinhada à esquerda e com quebra de linha.
+- **Salvando…** aparece no **Confirmar** durante a gravação.
 - **Foco pelo teclado** nas cores e **textos em inglês**, com tabela no fim da prancha.
 - No tema claro, o texto de erro usa a cor do app (`--alloy-error`, `#b3263e`), não o token do Figma (`#ff4564`), menos legível.
 
@@ -1619,6 +1621,7 @@ Nos quadros claros do teclado, na página 03, o cartão Preferências aparece es
 - [ ] Cancelar, X e Esc não gravam nada. Esc no aviso de restauração mantém o editor e o rascunho.
 - [ ] Nome e aparência persistem ao reiniciar, reconectar e trocar de porta USB.
 - [ ] Uma falha ao salvar mantém o rascunho e o estado anterior, sem gravação parcial.
+- [ ] Um nome inválido mostra o erro ao confirmar, recebe o foco e não grava. Durante a gravação, a janela não fecha.
 - [ ] Restaurar padrão só vale depois do **Confirmar** do editor e não afeta outro modelo.
 - [ ] Nenhuma opção gera comunicação com o aparelho nem muda preferências de hardware.
 - [ ] Tudo funciona só pelo teclado, com cor selecionada indicada também por marca e nome acessível.
@@ -1627,7 +1630,7 @@ Nos quadros claros do teclado, na página 03, o cartão Preferências aparece es
 **Testes**
 
 - **Núcleo e banco (Rust):** aparência válida por modelo e recusa de combinação de outra categoria; migração da 008 com dados existentes; escopo por unidade e por modelo; conflito de revisão; nome e aparência na mesma transação; restauração do modo real sem tocar na demonstração.
-- **Interface (`tests/dom/`):** opções por aparelho; rascunho, Cancelar, X e Esc; aviso de restauração; nome inválido; falha ao salvar; reflexo na grade, na lista e nas Configurações; aparelho não reconhecido sem o botão.
+- **Interface (`tests/dom/`):** opções por aparelho; rascunho, Cancelar, X e Esc; aviso de restauração; nome inválido com foco no campo; ações sem efeito durante a gravação; falha ao salvar; reflexo na grade, na lista e nas Configurações; aparelho não reconhecido sem o botão.
 - **Desenhos:** teste que exige as 70 combinações, sem arquivo faltando ou sobrando, e passa cada uma pelo critério de quadro em branco.
 - **WebKitGTK real:** três aparelhos simulados, dois temas, dois idiomas, larguras de 360, 1024 e 1440 px; várias aberturas seguidas, como na REF-045. Capturas para o usuário antes do merge.
 - **No computador do usuário:** trocar a aparência do A50 e do VATA reais, reconectar e reiniciar. Não exige gravação no aparelho.
@@ -1649,7 +1652,7 @@ Nos quadros claros do teclado, na página 03, o cartão Preferências aparece es
 | Mouse    | `658:22511` / `658:28841` | `658:23168` / `658:29496`             |
 | Teclado  | `658:24498` / `658:30516` | `658:25635` / `658:31651`             |
 
-Resultado salvo: [Home](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=608-11678) e [Configurações](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=608-11405).
+Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Home em grade `658:34047`, `658:34159` e `658:34481`; Configurações `658:32787`, `658:32922` e `658:33265`.
 
 **Regras do protótipo**
 
@@ -1658,13 +1661,14 @@ Resultado salvo: [Home](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Allo
 - **Aviso:** "O uso das imagens importadas é de responsabilidade do usuário.", centralizado abaixo do nome; em janela estreita, quebra sem cortar.
 - **Alternar a aparência** preserva as escolhas do Alloy Core, a imagem e o enquadramento. **Confirmar** grava as duas configurações e qual delas está ativa.
 - **Restaurar padrão** acrescenta "A imagem importada será removida." se houver imagem salva ou no rascunho, mesmo com Alloy Core selecionado. A remoção só acontece no **Confirmar** do editor.
+- **Restaurar padrões (Dados)** também apaga as cópias guardadas das imagens, depois que a restauração for gravada. Os arquivos originais do usuário não mudam.
 - **Exibição:** recorte quadrado com raio de 3% do lado. Na grade, 214 px; na lista, 70; nas Configurações, 120 no headset e 154 no mouse e no teclado. O cartão largo do teclado também mostra um quadrado.
 
 **Diretrizes de implementação (propostas, o protótipo não define)**
 
 - **Seletor:** o GTK existente (`platform/linux.rs`), com um tipo novo para imagens. O caminho não chega à interface.
 - **Arrastar e soltar:** investigar primeiro. A Home já usa arrastar e soltar do HTML para reordenar cartões, e o Tauri tem tratamento próprio para arquivos. Provar no WebKitGTK real, em Wayland, que os dois convivem. Se não for possível, avisar o usuário e entregar só o seletor.
-- **Validação no Rust:** identificar pelo conteúdo, não pela extensão. Recusar SVG, GIF e arquivo corrompido. Limites propostos: 10 MB e 40 megapixels, conferidos antes de decodificar. Animação usa só o primeiro quadro.
+- **Validação no Rust:** identificar pelo conteúdo, não pela extensão. Recusar SVG, GIF e arquivo corrompido. Limites propostos: 20 MB e 64 megapixels, conferidos antes de decodificar. Medir o uso de memória na implementação e reduzir se for alto. Animação usa só o primeiro quadro.
 - **Cópia própria:** aplicar a orientação EXIF, remover metadados (inclusive localização), preservar a transparência e regravar com no máximo 2048 px no maior lado. Exige uma biblioteca de decodificação nova no projeto; avaliar a `image`, só com os três formatos.
 - **Armazenamento:** cópia nos dados locais do Alloy, por canal e por escopo (real ou demonstração), com nome aleatório, e referência no banco. Gravar o arquivo antes da transação e apagar o antigo só depois dela. Remover órfãos ao iniciar.
 - **Entrega à tela:** a CSP só aceita `img-src 'self'`. Usar um protocolo interno que sirva apenas a imagem registrada, por identificador opaco, e liberar só esse esquema. Não abrir acesso geral a arquivos.
@@ -1675,8 +1679,9 @@ Resultado salvo: [Home](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Allo
 **Estados complementares no Figma (a aprovar)**, na mesma [prancha](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=927-80598), seção 2:
 
 - Arquivo sobre a área ("Solte a imagem aqui") e "Importando…".
-- Erros abaixo da área: "Use uma imagem PNG, JPEG ou WebP.", "Use uma imagem de até 10 MB e 40 megapixels.", "Não foi possível abrir a imagem." e "Use uma imagem por vez.".
-- Se já havia uma imagem, ela continua no rascunho depois do erro.
+- Erros abaixo da área: "Use uma imagem PNG, JPEG ou WebP.", "Use uma imagem de até 20 MB e 64 megapixels.", "Não foi possível abrir a imagem." e "Use uma imagem por vez.".
+- Com uma imagem já importada, o erro fica logo abaixo da linha de **Substituir imagem** (quadros "Erro ao substituir": 896 px `930:58418` e `930:58608`; 360 px `930:58323` e `930:58513`). A imagem anterior e o enquadramento continuam no rascunho. Soltar um arquivo sobre a prévia também substitui a imagem.
+- Durante "Importando…", **Confirmar** fica desabilitado. **Cancelar**, o X e Esc interrompem a importação, fecham a janela e descartam o arquivo temporário.
 
 **Critérios de aceite**
 
@@ -1686,14 +1691,17 @@ Resultado salvo: [Home](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Allo
 - [ ] A cópia guardada não tem EXIF, e uma foto de celular aparece na orientação certa.
 - [ ] Alternar entre as aparências não perde nenhuma das duas configurações.
 - [ ] Cancelar não deixa arquivo novo no disco. Substituir e restaurar removem a cópia anterior depois de gravar.
+- [ ] Um erro ao substituir mantém a imagem e o enquadramento anteriores.
+- [ ] Fechar durante a importação não deixa arquivo temporário nem muda o que estava salvo.
+- [ ] **Restaurar padrões** (Dados) apaga todas as cópias guardadas e não toca nos arquivos originais; se a restauração falhar, as cópias continuam.
 - [ ] Sem a cópia no disco, aparece o desenho Alloy Core, nunca uma área vazia.
 - [ ] Reordenar os cartões da Home por arraste continua funcionando.
 - [ ] A interface não recebe caminhos nem consegue ler outro arquivo.
 
 **Testes**
 
-- **Rust:** os três formatos, transparência, as oito orientações EXIF, metadados removidos, extensão falsa, arquivo truncado, dimensões enormes em arquivo pequeno e limites exatos; falha em cada passo da gravação, sem perder a imagem anterior; órfãos; isolamento entre canais e entre real e demonstração; protocolo interno recusando identificador desconhecido ou com caminho.
-- **Interface (`tests/dom/`):** estados da área, **Confirmar** desabilitado sem imagem, cancelamento do seletor, erros, alternância, os dois avisos de restauração e imagem ausente.
+- **Rust:** os três formatos, transparência, as oito orientações EXIF, metadados removidos, extensão falsa, arquivo truncado, dimensões enormes em arquivo pequeno e limites exatos; falha em cada passo da gravação, sem perder a imagem anterior; importação cancelada; **Restaurar padrões** com e sem falha; órfãos; isolamento entre canais e entre real e demonstração; protocolo interno recusando identificador desconhecido ou com caminho.
+- **Interface (`tests/dom/`):** estados da área, **Confirmar** desabilitado sem imagem, cancelamento do seletor, fechamento durante a importação, erros com e sem imagem anterior, substituição por arraste sobre a prévia, alternância, os dois avisos de restauração e imagem ausente.
 - **WebKitGTK real:** seletor nativo, arraste a partir do gerenciador de arquivos no Hyprland, reordenação da Home, CSP sem violação no console, dois temas. Capturas antes do merge.
 - **No computador do usuário:** importar uma foto de cada aparelho, reiniciar e conferir. Não exige gravação no aparelho.
 
@@ -1734,7 +1742,7 @@ Resultado salvo: [Home](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Allo
 - Guardar os números, não uma imagem recortada: escala, ângulo e deslocamento relativo ao lado do quadrado. Assim o ajuste pode ser refeito e serve a qualquer tamanho. O núcleo valida as faixas.
 - Uma única função transforma esses números em exibição, usada pela prévia, pela Home e pelas Configurações.
 - Reaproveitar o controle deslizante e o campo numérico já usados nos ajustes percentuais (REF-040).
-- **Confirmar** com um campo inválido fica desabilitado.
+- **Confirmar** segue a regra do nome (REF-065): continua ativo e, com escala ou rotação inválida, mostra o erro, leva o foco ao primeiro campo inválido e não grava.
 
 **Estados complementares no Figma (a aprovar)**, na mesma [prancha](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=927-80598), seções 1, 3 e 4: "Use de 50 a 200%.", "Use de −180° a 180°.", foco na área de enquadramento, janela estreita e inglês.
 
@@ -1751,7 +1759,7 @@ Resultado salvo: [Home](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Allo
 **Testes**
 
 - **Unitários:** a função de enquadramento nos limites (50%, 200%, ±180°, cantos), proporções extremas, quatro giros de 90° voltando ao início e ida e volta pelo banco.
-- **Interface (`tests/dom/`):** digitação parcial ("-", vazio, "115%"), valores fora da faixa, sincronismo, arraste, setas, restauração e bloqueio do **Confirmar**.
+- **Interface (`tests/dom/`):** digitação parcial ("-", vazio, "115%"), valores fora da faixa, sincronismo, arraste, setas, restauração e **Confirmar** com campo inválido, que mostra o erro, foca o campo e não grava.
 - **WebKitGTK real:** comparar por captura o recorte da prévia com o da Home e o das Configurações, com uma imagem de teste numerada nos cantos; arraste contínuo com imagem de 2048 px; dois temas e 360 px de largura.
 - **No computador do usuário:** enquadrar uma foto larga do teclado e uma alta do mouse e aprovar o aspecto na Home.
 
