@@ -14,7 +14,8 @@ const nameOrder = {
 const category = {
   astro_a50_gen4_pc_xbox: 0,
   redragon_vata_pro_abnt2: 1,
-  unknown: 2,
+  logitech_superlight2_dex: 2,
+  unknown: 3,
 } as const;
 const idOrder = (left: DeviceId, right: DeviceId) =>
   left === right ? 0 : left < right ? -1 : 1;

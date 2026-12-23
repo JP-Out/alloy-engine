@@ -56,7 +56,7 @@ test("a leitura confirmada vira valores somente leitura e prévia calculada", ()
   assert.equal(view.draft.brightness, 5);
   assert.equal(view.draft.speed, 3);
   assert.equal(view.toggle, "on");
-  assert.deepEqual(view.emission, { kind: "spectrum" });
+  assert.deepEqual(view.emission, { kind: "spectrum", gain: 1 });
   assert.equal(view.shows.brightness, true);
   assert.equal(view.shows.speed, true);
   assert.equal(view.shows.direction, false);
@@ -109,6 +109,7 @@ test("cor só desenha o Sólido quando lida e a direção bruta sem par fica sem
   assert.deepEqual(solid.emission, {
     kind: "uniform",
     color: { r: 0, g: 0, b: 255 },
+    gain: 1,
   });
   const noColor = readingView(
     snapshot({ effect: { kind: "known", id: 6 }, speed: null, lit: "unknown" }),

@@ -1594,6 +1594,22 @@ No Alloy Dev do PR #75 (`4136f6a`), o usuário confirmou no teclado, perfil 1, q
 
 A leitura final pelo auxiliar confirmou o perfil, o efeito Sólido, o brilho e a cor originais. O comportamento no mínimo foi observado visualmente. Esta rodada não aferiu cada degrau de brilho, atalhos físicos, foco das setas ou Corrida das Sombras.
 
+## REF-042 · Transições da prévia
+
+Primeira parte: ligar, apagar, cor e brilho no Spectrum e no Sólido. O movimento do Spectrum espera a medição da ordem das cores, da distribuição e do período.
+
+| Situação | Resultado esperado |
+| --- | --- |
+| Apagar e ligar | A luz esmaece e volta em 300 ms |
+| Trocar a cor do Sólido ou o brilho | Transição de 200 ms |
+| Brilho de 0% a 100% | Cinco intensidades crescentes; a de 0% continua visível |
+| Voltar o foco à janela | A prévia não pisca durante a releitura |
+| **Animações da prévia RGB** desligada ou movimento reduzido | As mudanças são imediatas |
+
+A intensidade usa a tabela de brilho do firmware 0105 com uma raiz de 2,2, que é escolha visual e não medição do teclado.
+
+Conferido em 23/12/2026 no WebKitGTK 2.52.6, com IPC simulado, nos temas escuro e claro: quadros parados no meio de cada transição, os cinco níveis de brilho e a releitura. Não conferido no computador do usuário nem medido o custo de CPU.
+
 ## REF-055
 
 ### Conferência da build
@@ -2172,6 +2188,31 @@ python3 diagnosticos/astro_eq_acustica/slots.py --restaurar <diretório da parte
 A parte 1 usa a mesma sessão de memória do aplicativo sobre o HID real, mas não a janela: a reabertura é feita pela bancada. Com Ctrl+C, com o terminal fechado ou com o roteiro encerrado à força, a bancada devolve o slot e termina; os três casos foram ensaiados com o headset simulado. Se a própria bancada for encerrada, ou se o headset sumir no meio, `--restaurar` devolve o slot e não escreve nada se os slots diferirem do backup.
 
 **Situação em 23/12/2026.** Roteiro pronto e ensaiado só em simulação. Falta executá-lo no A50.
+
+## REF-050 · Controles do mouse DEX
+
+**Só com mouse simulado. O app ainda não abre o mouse real.**
+
+- **Núcleo** (`crates/alloy-core/src/dex/`): imagem do setor, CRC, faixas e passos do DPI, o que pode ser gravado por transporte e a sessão (ajuste, escolha de nível, gravação parcial, falha, falta de confirmação e volta ao onboard).
+- **Shell** (`src-tauri/src/inventory/dex.rs`): cenários, revisão, instância trocada e bloqueio.
+- **Tela** (`tests/dex.test.mjs`, `tests/dom/dex.test.mjs`): níveis, eixos, LOD, taxa, estados do botão, teclado e inglês.
+- **Roteiro da bancada** (`diagnosticos/logitech-dex/test_niveis.py`): sequência inteira, retomada, falha e restauração com um mouse em memória.
+
+A demonstração usa `ALLOY_SIMULATION_SCENARIO=present` e, opcionalmente, `ALLOY_DEX_DEMO`: `receiver` (padrão), `cable`, `disconnected`, `no_response`, `change_failure`, `save_failure`, `save_unconfirmed`, `idle` e `released`.
+
+**Aplicativo Dev compilado, WebKitGTK, em 23/12/2026.** Demonstração. A tela a 1440 × 900 foi conferida nos dois temas; os demais estados, em um deles. A volta ao onboard (`idle`) só tem teste automático. Capturas fora do Git.
+
+| Cenário | Resultado |
+| --- | --- |
+| 1440 × 900 com o Ajuste avançado aberto | Tudo cabe sem rolar; o cartão Sensor não se move |
+| 1024 × 720 e 400 × 900 | Sem corte; os cartões e os níveis quebram em linhas |
+| Mudar o DPI do nível 1 | Vale na hora; "Não gravado" no nível e ao lado do botão |
+| Mudar o DPI do nível 3 | "Não gravado", botão desabilitado e dica "Operação em validação." |
+| Gravar, falhar e não confirmar | "Gravando…" e o resultado; sem confirmação, os controles ficam bloqueados |
+| Cabo e sem resposta | Cabeçalho e controles conforme o estado |
+| Desconectado | O mouse não aparece na Home |
+
+**Falta no aparelho:** o [ensaio dos níveis](diagnosticos/logitech-dex/PERFIL.md#ensaio-dos-níveis-de-dpi--ref-050), com autorização própria, e depois o acesso do app ao mouse real.
 
 ## REF-064 · Aviso de espera da base
 

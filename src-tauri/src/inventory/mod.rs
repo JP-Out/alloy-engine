@@ -8,6 +8,7 @@ use alloy_core::settings::PreferenceOwner;
 use audio_control::{AudioControl, AudioGates};
 #[cfg(target_os = "linux")]
 pub mod catalog;
+pub mod dex;
 pub mod vata;
 
 use crate::{platform, simulation};
@@ -24,6 +25,7 @@ use alloy_core::{
         memory::{EqMemoryIntent, EqMemorySnapshot},
         save_preflight::PendingNative,
     },
+    dex::{DexIntent, DexSnapshot},
     operations::OperationError,
 };
 use astro::{DemoAstro, DemoScenario, HidReading, physical_snapshot};
@@ -99,6 +101,9 @@ pub struct Published {
         bool,
         Channel<Option<alloy_core::vata::reading::VataState>>,
     )>,
+    /// Only the simulated mouse, for now (REF-050).
+    dex: Option<dex::DemoDex>,
+    dex_listener: Option<(DeviceId, u32, Channel<Option<DexSnapshot>>)>,
     /// Wakes the desktop notifications (REF-026). One slot: the listener reads
     /// the current state, so repeated wakes coalesce.
     #[cfg(target_os = "linux")]
@@ -123,7 +128,7 @@ pub struct HeadsetView {
     pub link: alloy_core::notification::LinkState,
 }
 
-/// Runs the waits of the simulated headset, which has no worker of its own.
+/// Runs the waits of the simulated devices, which have no worker of their own.
 fn start_demo_clock(state: &Arc<Mutex<Published>>) {
     let state = Arc::downgrade(state);
     let clock = std::thread::Builder::new()
@@ -139,6 +144,9 @@ fn start_demo_clock(state: &Arc<Mutex<Published>>) {
                     && demo.tick(now)
                 {
                     state.demo_changed();
+                }
+                if state.dex.as_mut().is_some_and(|dex| dex.tick(now)) {
+                    state.dex_notify();
                 }
             }
         });
@@ -208,6 +216,17 @@ impl Inventory {
             demo.reflect_inventory(device);
             Some(demo)
         });
+        let dex = mode.and_then(|_| {
+            let device = snapshot
+                .devices
+                .iter_mut()
+                .find(|device| device.model == DeviceModel::LogitechSuperlight2Dex)?;
+            let scenario = std::env::var("ALLOY_DEX_DEMO")
+                .ok()
+                .and_then(|value| dex::DexScenario::from_environment(&value))
+                .unwrap_or_default();
+            Some(dex::DemoDex::new(device, scenario))
+        });
         let state = Arc::new(Mutex::new(Published {
             snapshot,
             listener: None,
@@ -240,6 +259,8 @@ impl Inventory {
                 vata::VataBoard::new(vata::ReadMode::Disabled)
             },
             vata_listener: None,
+            dex,
+            dex_listener: None,
             #[cfg(target_os = "linux")]
             notices: None,
         }));
@@ -302,7 +323,11 @@ impl Inventory {
             #[cfg(target_os = "linux")]
             astro_activity: Mutex::new(AstroActivity::Hidden),
         };
-        if this.state.lock().unwrap().demo.is_some() {
+        let simulated = {
+            let state = this.state.lock().unwrap();
+            state.demo.is_some() || state.dex.is_some()
+        };
+        if simulated {
             start_demo_clock(&this.state);
         }
         if mode.is_none() {
@@ -747,6 +772,69 @@ impl Inventory {
         state.vata.state(&id, generation)
     }
 
+    /// Opens the view of the mouse and reads it again.
+    pub fn watch_dex(
+        &self,
+        id: DeviceId,
+        generation: u32,
+        listener: Channel<Option<DexSnapshot>>,
+    ) -> Option<DexSnapshot> {
+        let mut state = self.state.lock().unwrap();
+        state.dex_at(&id, generation)?.refresh();
+        let snapshot = state.dex_snapshot(&id, generation);
+        state.dex_listener = Some((id, generation, listener));
+        snapshot
+    }
+
+    pub fn unwatch_dex(&self, channel: u32) {
+        let mut state = self.state.lock().unwrap();
+        if state
+            .dex_listener
+            .as_ref()
+            .is_some_and(|entry| entry.2.id() == channel)
+        {
+            state.dex_listener = None;
+        }
+    }
+
+    /// Reads the mouse again, when the window gets the focus back.
+    pub fn refresh_dex(&self, id: DeviceId, generation: u32) -> Option<DexSnapshot> {
+        self.with_dex(id, generation, dex::DemoDex::refresh)
+    }
+
+    /// One finished gesture in Controls: live at once, never saved here.
+    pub fn apply_dex(
+        &self,
+        id: DeviceId,
+        generation: u32,
+        revision: u32,
+        intent: DexIntent,
+    ) -> Option<DexSnapshot> {
+        self.with_dex(id, generation, |mouse| {
+            mouse.apply(revision, intent, std::time::Instant::now());
+        })
+    }
+
+    /// Saves what is pending, only from "Gravar no mouse". The outcome arrives
+    /// with the published snapshot.
+    pub fn save_dex(&self, id: DeviceId, generation: u32, revision: u32) -> Option<DexSnapshot> {
+        self.with_dex(id, generation, |mouse| {
+            mouse.save(revision, std::time::Instant::now());
+        })
+    }
+
+    fn with_dex(
+        &self,
+        id: DeviceId,
+        generation: u32,
+        run: impl FnOnce(&mut dex::DemoDex),
+    ) -> Option<DexSnapshot> {
+        let mut state = self.state.lock().unwrap();
+        run(state.dex_at(&id, generation)?);
+        state.dex_notify();
+        state.dex_snapshot(&id, generation)
+    }
+
     fn submit_vata(&self, key: vata::ReadKey) {
         #[cfg(target_os = "linux")]
         if let Some(worker) = self.worker.lock().unwrap().as_ref()
@@ -1162,6 +1250,26 @@ impl Published {
         }
     }
 
+    fn dex_at(&mut self, id: &DeviceId, generation: u32) -> Option<&mut dex::DemoDex> {
+        self.dex.as_mut().filter(|mouse| {
+            let snapshot = mouse.snapshot();
+            snapshot.id == *id && snapshot.generation == generation
+        })
+    }
+
+    fn dex_snapshot(&mut self, id: &DeviceId, generation: u32) -> Option<DexSnapshot> {
+        self.dex_at(id, generation)
+            .map(|mouse| mouse.snapshot().clone())
+    }
+
+    fn dex_notify(&mut self) {
+        if let Some((id, generation, listener)) = self.dex_listener.take()
+            && listener.send(self.dex_snapshot(&id, generation)).is_ok()
+        {
+            self.dex_listener = Some((id, generation, listener));
+        }
+    }
+
     fn matches_hid(context: &Context, device: &DeviceSnapshot) -> bool {
         device.model == DeviceModel::AstroA50Gen4PcXbox
             && device.recognition == alloy_core::Recognition::Recognized
@@ -1531,6 +1639,8 @@ impl Published {
             astro_usb: Vec::new(),
             vata: Default::default(),
             vata_listener: None,
+            dex: None,
+            dex_listener: None,
             #[cfg(target_os = "linux")]
             notices: None,
         }
@@ -1616,6 +1726,8 @@ mod tests {
             astro_usb: Vec::new(),
             vata: Default::default(),
             vata_listener: None,
+            dex: None,
+            dex_listener: None,
             #[cfg(target_os = "linux")]
             notices: None,
         };
@@ -1687,6 +1799,8 @@ mod tests {
             astro_usb: Vec::new(),
             vata: Default::default(),
             vata_listener: None,
+            dex: None,
+            dex_listener: None,
             #[cfg(target_os = "linux")]
             notices: None,
         };
@@ -1897,6 +2011,8 @@ mod tests {
             astro_usb: Vec::new(),
             vata: Default::default(),
             vata_listener: None,
+            dex: None,
+            dex_listener: None,
             #[cfg(target_os = "linux")]
             notices: None,
         };
@@ -2125,6 +2241,8 @@ mod tests {
             astro_usb: Vec::new(),
             vata: Default::default(),
             vata_listener: None,
+            dex: None,
+            dex_listener: None,
             #[cfg(target_os = "linux")]
             notices: None,
         };

@@ -1,4 +1,4 @@
-import { useId, useMemo, type CSSProperties } from "react";
+import { useId, useMemo, useState, type CSSProperties } from "react";
 import type {
   KeyGeometry,
   KeyRect,
@@ -6,7 +6,13 @@ import type {
 } from "../../lib/contracts";
 import { useText, type Text } from "../../lib/i18n";
 import { emissionTones, type Rgb } from "./color";
-import { spectrumColor, type Emission } from "./model";
+import {
+  isEmitting,
+  sameEmission,
+  spectrumColor,
+  transitionMs,
+  type Emission,
+} from "./model";
 import { usePressedKeys } from "./pressed-keys";
 
 const RADIUS = 6;
@@ -159,19 +165,42 @@ const statusLabel = {
   spectrum: "Ligada",
 } as const satisfies Record<Emission["kind"], Text>;
 
+/**
+ * Emissão desenhada e a duração da transição até ela. Durante uma leitura, a
+ * última emissão continua: a releitura a cada foco da janela não é uma mudança
+ * da iluminação e não pode fazer a prévia piscar.
+ */
+function useShownEmission(emission: Emission, reading: boolean) {
+  const [shown, setShown] = useState({ emission, duration: 0 });
+  if (reading || sameEmission(shown.emission, emission)) return shown;
+  const next = {
+    emission,
+    duration: transitionMs(shown.emission, emission),
+  };
+  setShown(next);
+  return next;
+}
+
 export function KeyboardPreview({
   geometry,
-  emission,
+  emission: requested,
   layoutName,
+  reading = false,
+  animate = true,
   highlight = false,
 }: {
   geometry: KeyboardGeometry;
   emission: Emission;
   layoutName: string;
+  /** Leitura do teclado em curso: a prévia mantém a última emissão. */
+  reading?: boolean;
+  /** Preferência "Animações da prévia RGB". */
+  animate?: boolean;
   /** Destacar as teclas pressionadas com a janela em foco (REF-043). */
   highlight?: boolean;
 }) {
   const t = useText();
+  const { emission, duration } = useShownEmission(requested, reading);
   const width = geometry.width + 2 * geometry.paddingX;
   const height = geometry.height + 2 * geometry.paddingY;
   const colors = useMemo(
@@ -187,7 +216,16 @@ export function KeyboardPreview({
   );
   const descriptionId = useId();
   return (
-    <figure className="vata-preview" data-emission={emission.kind}>
+    <figure
+      className="vata-preview"
+      data-emission={emission.kind}
+      style={
+        {
+          "--vata-transition": `${animate ? duration : 0}ms`,
+          "--vata-gain": isEmitting(emission) ? emission.gain : 1,
+        } as CSSProperties
+      }
+    >
       <svg
         role="img"
         aria-label={t("Prévia calculada do teclado")}

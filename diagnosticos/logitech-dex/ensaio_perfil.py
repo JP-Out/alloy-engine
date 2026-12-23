@@ -133,9 +133,9 @@ IMAGENS_RADIO = {
 }
 
 
-def pacotes(indice, imagem, *, ativo=False, radio=False):
+def pacotes(indice, imagem, *, ativo=False, radio=False, autorizadas=IMAGENS_RADIO):
     if radio:
-        exigir(ativo and sha(imagem) in IMAGENS_RADIO,
+        exigir(ativo and sha(imagem) in autorizadas,
                "Imagem fora dos ensaios de rádio do perfil 1")
     exigir(indice == 13, "Índice 8100 inesperado")
     validar(imagem)
@@ -154,8 +154,10 @@ def troca(fd, pacote):
     return os.read(fd, 64)
 
 
-def transmitir(fd, indice, imagem, conferir, log, *, ativo=False, radio=False):
-    for i, pacote in enumerate(pacotes(indice, imagem, ativo=ativo, radio=radio), 1):
+def transmitir(fd, indice, imagem, conferir, log, *, ativo=False, radio=False,
+               autorizadas=IMAGENS_RADIO):
+    for i, pacote in enumerate(pacotes(indice, imagem, ativo=ativo, radio=radio,
+                                       autorizadas=autorizadas), 1):
         log("pendente", numero=i, funcao=pacote[3] >> 4, hash=sha(pacote))
         conferir()
         inicio = time.monotonic()

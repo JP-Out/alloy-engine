@@ -7,13 +7,15 @@ use alloy_core::{
 
 const ASTRO_ID: &str = "sim-astro-a50-01";
 const VATA_ID: &str = "sim-vata-pro-01";
+const DEX_ID: &str = "sim-superlight2-dex-01";
 
-pub const IDENTITIES: &[&str] = &[ASTRO_ID, VATA_ID];
+pub const IDENTITIES: &[&str] = &[ASTRO_ID, VATA_ID, DEX_ID];
 
 pub fn model(id: &DeviceId) -> Option<DeviceModel> {
     match id.as_str() {
         ASTRO_ID => Some(DeviceModel::AstroA50Gen4PcXbox),
         VATA_ID => Some(DeviceModel::RedragonVataProAbnt2),
+        DEX_ID => Some(DeviceModel::LogitechSuperlight2Dex),
         _ => None,
     }
 }
@@ -22,10 +24,22 @@ pub fn snapshot(scenario: SimulationScenario) -> InventorySnapshot {
     use SimulationScenario::*;
 
     let devices = match scenario {
-        Present => vec![astro(Availability::Available), redragon(true)],
+        Present => vec![
+            astro(Availability::Available),
+            redragon(true),
+            dex(Availability::Available),
+        ],
         Absent => vec![],
-        Unavailable => vec![astro(Availability::TemporarilyUnavailable), redragon(false)],
-        CommunicationFailure => vec![astro(Availability::CommunicationFailure), redragon(true)],
+        Unavailable => vec![
+            astro(Availability::TemporarilyUnavailable),
+            redragon(false),
+            dex(Availability::TemporarilyUnavailable),
+        ],
+        CommunicationFailure => vec![
+            astro(Availability::CommunicationFailure),
+            redragon(true),
+            dex(Availability::CommunicationFailure),
+        ],
         Failure => vec![],
     };
 
@@ -44,7 +58,6 @@ pub fn snapshot(scenario: SimulationScenario) -> InventorySnapshot {
 }
 
 fn astro(availability: Availability) -> DeviceSnapshot {
-    let telemetry_available = availability == Availability::Available;
     DeviceSnapshot {
         id: DeviceId::from_verified_key(ASTRO_ID).expect("chave conhecida da fixture"),
         model: DeviceModel::AstroA50Gen4PcXbox,
@@ -60,20 +73,7 @@ fn astro(availability: Availability) -> DeviceSnapshot {
         generation: 1,
         hid_generation: Some(1),
         revision: 1,
-        capabilities: vec![Capability {
-            id: CapabilityId::Battery,
-            origin: CapabilityOrigin::Hardware,
-            evidence: CapabilityEvidence::Simulation,
-            availability,
-            freshness: if telemetry_available {
-                ValueFreshness::Current
-            } else {
-                ValueFreshness::Missing
-            },
-            can_read: telemetry_available,
-            can_write: false,
-            value: telemetry_available.then_some(CapabilityValue::BatteryPercent(76)),
-        }],
+        capabilities: vec![battery(availability, 76)],
     }
 }
 
@@ -115,6 +115,49 @@ fn redragon(connected: bool) -> DeviceSnapshot {
             can_write: false,
             value: connected.then(|| CapabilityValue::LightingEffect("Spectrum".into())),
         }],
+    }
+}
+
+fn dex(availability: Availability) -> DeviceSnapshot {
+    let answers = availability == Availability::Available;
+    DeviceSnapshot {
+        id: DeviceId::from_verified_key(DEX_ID).expect("chave conhecida da fixture"),
+        model: DeviceModel::LogitechSuperlight2Dex,
+        display_name: "Logitech G PRO X SUPERLIGHT 2 DEX".into(),
+        connection: ConnectionState::Connected,
+        connecting: false,
+        headset: Some(if answers {
+            ConnectionState::Connected
+        } else {
+            ConnectionState::Unknown
+        }),
+        battery_power: None,
+        recognition: Recognition::Recognized,
+        access: TransportAccess::Simulated,
+        persistent_identity: true,
+        transport: DeviceTransport::Wireless,
+        generation: 1,
+        hid_generation: Some(1),
+        revision: 1,
+        capabilities: vec![battery(availability, 82)],
+    }
+}
+
+fn battery(availability: Availability, percent: u8) -> Capability {
+    let available = availability == Availability::Available;
+    Capability {
+        id: CapabilityId::Battery,
+        origin: CapabilityOrigin::Hardware,
+        evidence: CapabilityEvidence::Simulation,
+        availability,
+        freshness: if available {
+            ValueFreshness::Current
+        } else {
+            ValueFreshness::Missing
+        },
+        can_read: available,
+        can_write: false,
+        value: available.then_some(CapabilityValue::BatteryPercent(percent)),
     }
 }
 

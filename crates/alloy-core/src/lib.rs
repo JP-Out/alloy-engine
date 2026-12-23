@@ -1,4 +1,5 @@
 pub mod astro;
+pub mod dex;
 pub mod inventory;
 pub mod keyboard;
 pub mod notification;
@@ -33,6 +34,7 @@ impl DeviceId {
 pub enum DeviceModel {
     AstroA50Gen4PcXbox,
     RedragonVataProAbnt2,
+    LogitechSuperlight2Dex,
     Unknown,
 }
 
