@@ -24,6 +24,7 @@ export const homeRoute: Route = { kind: "home" };
 export const primaryDeviceView = {
   astro_a50_gen4_pc_xbox: "controls",
   redragon_vata_pro_abnt2: "lighting",
+  logitech_superlight2_dex: "controls",
 } as const satisfies Record<KnownModel, DeviceView>;
 
 export const deviceViewLabels = {

@@ -23,6 +23,9 @@ import {
   detectedKeyboard,
   effectiveKeyboard,
   emissionFor,
+  emissionGain,
+  sameEmission,
+  transitionMs,
   fieldsFor,
   geometryFor,
   identificationRows,
@@ -168,12 +171,36 @@ test("o zero só apaga onde isso foi observado (Spectrum e Sólido)", () => {
     assert.equal(isLit(draft), true, String(mode));
     assert.notEqual(emissionFor(draft).kind, "off", String(mode));
   }
-  // Sem curva de intensidade: níveis positivos não mudam a prévia.
-  const solid = { ...initialDraft, mode: 6 };
-  assert.deepEqual(
-    emissionFor(withBrightness(solid, 1)),
-    emissionFor(withBrightness(solid, 25)),
-  );
+});
+
+test("REF-042 · brilho e duração das transições da prévia", () => {
+  for (const mode of [4, 6]) {
+    const gains = [1, 2, 3, 4, 5].map(
+      (level) =>
+        emissionFor(withBrightness({ ...initialDraft, mode }, level)).gain,
+    );
+    assert.ok(gains[0] > 0.3, "o mínimo continua visível");
+    assert.equal(gains.at(-1), 1);
+    assert.ok(gains.every((gain, i) => i === 0 || gain > gains[i - 1]));
+  }
+  // Sem tabela conhecida, a intensidade não é inventada.
+  assert.equal(emissionGain(17, 2), 1);
+  assert.equal(emissionGain(6, 25), 1);
+  const red = {
+    kind: "uniform",
+    color: { r: 255, g: 0, b: 0 },
+    gain: 1,
+  };
+  const blue = { ...red, color: { r: 0, g: 0, b: 255 } };
+  const off = { kind: "off" };
+  assert.equal(transitionMs(red, blue), 200);
+  assert.equal(transitionMs(red, { ...red, gain: 0.5 }), 200);
+  assert.equal(transitionMs({ kind: "spectrum", gain: 1 }, off), 300);
+  assert.equal(transitionMs(off, red), 300);
+  assert.ok(sameEmission(red, structuredClone(red)));
+  assert.ok(!sameEmission(red, blue));
+  assert.ok(!sameEmission(red, { ...red, gain: 0.5 }));
+  assert.ok(!sameEmission(off, { kind: "unknown" }));
 });
 
 test("inventário real sem leitura: estado desconhecido e nenhum controle físico", () => {

@@ -12,6 +12,7 @@ impl DeviceModel {
         match self {
             Self::AstroA50Gen4PcXbox => "ASTRO A50 Wireless Gen 4 PC/Xbox",
             Self::RedragonVataProAbnt2 => "Redragon VATA PRO K580RGB-PRO ABNT2",
+            Self::LogitechSuperlight2Dex => "Logitech G PRO X SUPERLIGHT 2 DEX",
             Self::Unknown => "Dispositivo USB",
         }
     }
@@ -22,6 +23,7 @@ impl DeviceModel {
             (self, page),
             (Self::AstroA50Gen4PcXbox, Controls | Equalizer | Settings)
                 | (Self::RedragonVataProAbnt2, Lighting | Settings)
+                | (Self::LogitechSuperlight2Dex, Controls | Settings)
         )
     }
 
@@ -324,6 +326,7 @@ fn capabilities(
             CapabilityId::Microphone,
         ],
         DeviceModel::RedragonVataProAbnt2 => &[CapabilityId::LightingEffect],
+        DeviceModel::LogitechSuperlight2Dex => &[CapabilityId::Battery],
         DeviceModel::Unknown => &[],
     };
     ids.iter()

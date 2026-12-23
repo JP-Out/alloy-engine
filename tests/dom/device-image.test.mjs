@@ -19,6 +19,7 @@ import {
 } from "./support.mjs";
 
 const VATA = "redragon_vata_pro_abnt2";
+const DEX = "logitech_superlight2_dex";
 const A50 = "astro_a50_gen4_pc_xbox";
 
 let server;
@@ -264,7 +265,11 @@ test("todo modelo com foto recupera a carga e tem substituto, nas duas telas", a
   const photographed = Object.entries(deviceVisuals).filter(
     ([, { source }]) => source !== null,
   );
-  assert.deepEqual(photographed.map(([model]) => model).sort(), [A50, VATA]);
+  assert.deepEqual(photographed.map(([model]) => model).sort(), [
+    A50,
+    DEX,
+    VATA,
+  ]);
   for (const [model, { source: photo }] of photographed)
     for (const [screen, element] of Object.entries(screens)) {
       const label = `${model} · ${screen}`;
@@ -282,7 +287,7 @@ test("todo modelo com foto recupera a carga e tem substituto, nas duas telas", a
       assert.ok(container.querySelector(".device-image-missing svg"), label);
       await act(async () => root.render(null));
     }
-  for (const model of [A50, VATA])
+  for (const model of [A50, DEX, VATA])
     for (const outcome of ["frame_incomplete", "recovered", "unavailable"])
       assert.equal(
         reports.filter(([m, o]) => m === model && o === outcome).length,

@@ -94,6 +94,10 @@ Cada coluna identifica o transporte usado para gravar o setor 1 ativo. “Aplica
 
 O setor 2 desabilitado reteve X, Y, LOD e taxa cabeada em ensaios separados pelo cabo. A alteração de X em host é temporária e deixou de valer em D63. Uma leitura bem-sucedida via LIGHTSPEED não demonstra escrita por esse transporte. D83–D84 demonstraram escrita de X pelo rádio. D87–D90 demonstraram Y, LOD e taxa cabeada, com retenção em um ciclo conjunto. D91–D93 confirmaram a taxa sem fio em ciclo separado. D94 confirmou o retorno dos 1530 bytes originais pelo cabo, com 8000 Hz armazenados. D95 confirmou, por GET pelo receptor após novo ciclo do interruptor, os 1530 bytes originais e 8000 Hz ativos. Cada resultado vale para o perfil e o passo testados.
 
+### O que a tela libera · 23/12/2026
+
+A tela Controles (REF-050) existe só com mouse simulado. A regra de gravação vem da tabela acima: nível 0 (X, Y e LOD) pelos dois transportes, X do nível 1 pelo cabo e a taxa do transporte em uso. O resto vale ao vivo e fica bloqueado para gravar até o [ensaio dos níveis](diagnosticos/logitech-dex/PERFIL.md#ensaio-dos-níveis-de-dpi--ref-050), ainda não executado. Na tela, os níveis são contados de 1 a 5.
+
 ## Recorte para o Figma
 
 A evidência sustenta prototipar “Gravar no mouse” no perfil 1 ativo, pelo cabo e pelo LIGHTSPEED. A implementação no app (rota, adapter e comandos de produto) continua dependendo de aprovação de escopo.
