@@ -1510,4 +1510,4 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
   - Entre os presets de fábrica, o som muda no máximo duas vezes por troca.
   - Toda escrita continua confirmada por releitura, sem reenvio, e uma mudança externa interrompe o lote.
   - A [comparação de ouvido no A50](../TESTING.md#ref-063--estalos-ao-mudar-a-equalização) mostra menos estalos por troca de preset do que a ordem anterior.
-- **Status:** Implementada com headset simulado em 23/12/2026. Falta a comparação no A50, de ouvido e às cegas: o usuário descartou medir pelo microfone do headset.
+- **Status:** Implementada em 23/12/2026. Na [comparação de ouvido no A50](../TESTING.md#resultado-no-a50--23122026), às cegas, a ordem nova estalou menos nas cinco rodadas; o usuário descartou medir pelo microfone do headset. O botão do headset, com o Alloy fechado, estala com som e não em silêncio: esse estalo continua, fora do alcance do Alloy. Reduzir o volume durante a troca de slot pelo Alloy é uma possibilidade, não implementada. Falta o ok do merge.
