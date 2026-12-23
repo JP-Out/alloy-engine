@@ -630,10 +630,16 @@ mod tests {
         assert_eq!(state(&saver), Some(Waiting));
         assert!(!saver.due(start + 24 * SECOND) && saver.due(start + 25 * SECOND));
 
+        // Turned off again, nothing is due; the next return waits in full again.
+        saver.observe(None, start + 23 * SECOND);
+        assert!(!saver.due(start + 60 * SECOND));
+        saver.observe(read([35, 0]), start + 60 * SECOND);
+        assert!(!saver.due(start + 64 * SECOND) && saver.due(start + 65 * SECOND));
+
         // A slot found pending by the readings of the attempt holds it.
         saver.start();
-        saver.observe_slots(Some(vec![1]), None, start + 26 * SECOND);
-        saver.finish(SettingsAttempt::Refused, start + 26 * SECOND);
+        saver.observe_slots(Some(vec![1]), None, start + 66 * SECOND);
+        saver.finish(SettingsAttempt::Refused, start + 66 * SECOND);
         assert_eq!((state(&saver), saver.next()), (Some(SlotsPending), None));
     }
 
@@ -651,6 +657,13 @@ mod tests {
             saver.observe(returned, start + 9 * SECOND);
             assert_eq!((state(&saver), saver.next()), (Some(Found), None));
         }
+        // A preview that still owes the slot is known while the headset is off.
+        let mut saver = saver(start);
+        saver.changed(sidetone(35), start);
+        saver.observe_slots(Some(Vec::new()), Some(2), start);
+        saver.observe(None, start + SECOND);
+        saver.observe(read([35, 0]), start + 9 * SECOND);
+        assert_eq!((state(&saver), saver.next()), (Some(PreviewPending), None));
         // Found before, so never ours: turning the headset off does not change that.
         let mut found = SettingsSaver::default();
         found.set_access(SaveAccess::Allowed, start);

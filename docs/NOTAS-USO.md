@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Evitar textos explicativos sobre o funcionamento interno da interface (tooltips e notas do tipo "como isso funciona"): manter apenas mensagens curtas que informem um fato ou um estado úteis ao usuário. Manter tudo padronizado: usar somente as cores, os tamanhos e os espaçamentos já definidos no Design System (quadro Foundations do Figma: https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65), sem inventar valores novos; se faltar um valor, defini-lo primeiro no Figma a partir dos tokens existentes. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 12 referências pendentes — nenhuma de interface, 6 de lógica e 6 de prototipação.
+**Resumo:** 11 referências pendentes — nenhuma de interface, 6 de lógica e 5 de prototipação.
 
 ## Ordem de execução
 
@@ -1473,7 +1473,7 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
 - **Escolhas da implementação, para o usuário avaliar:** Segurar um controle ou deixar a lista do Noise Gate aberta adia a gravação. Durante a gravação, "Gravando…" aparece nas duas telas, porque os ajustes ficam travados nas duas. Na janela de 360 px, o estado fica abaixo do título, porque os dois não cabem na mesma linha com o tamanho de texto atual.
 - **Decisão (23/12/2026):** Se o headset é desligado antes da gravação e volta com o mesmo ajuste ainda não gravado, o Alloy o grava 5 segundos depois. O usuário aprovou depois do passo 6 do ensaio. Nunca com slot alterado, e só na mesma conexão da base. Entra em um PR separado, com [teste próprio no A50](../TESTING.md#retomada-da-gravação-quando-o-headset-volta) ainda por autorizar.
 - **Evidência:** Dúvida durante o passo 7 do PR #77 em 22/12/2026, condição de habilitação em `memory.tsx` e bancada da REF-013.
-- **Status:** Em revisão (22/12/2026, PR #88). Validada com headset simulado. No [ensaio no A50](../TESTING.md#ensaio-da-gravação-automática-no-a50), em 23/12/2026, sete dos oito passos passaram, com cinco gravações confirmadas e o headset igual ao backup no fim. O passo 6 não passou como estava escrito: o ajuste não gravado sobreviveu a desligar só o headset, e o texto do app foi corrigido. O merge espera a aprovação do usuário. [Validação](../TESTING.md#ref-058--gravar-os-ajustes-do-headset-sozinho).
+- **Status:** Concluída (23/12/2026, PR #88). Merge aprovado pelo usuário. Validada com headset simulado. No [ensaio no A50](../TESTING.md#ensaio-da-gravação-automática-no-a50), em 23/12/2026, sete dos oito passos passaram, com cinco gravações confirmadas e o headset igual ao backup no fim. O passo 6 não passou como estava escrito: o ajuste não gravado sobreviveu a desligar só o headset, e o texto do app foi corrigido. A retomada quando o headset volta, decidida depois, está em PR próprio e só foi testada com headset simulado. [Validação](../TESTING.md#ref-058--gravar-os-ajustes-do-headset-sozinho).
 
 ### REF-060 — Ouvir o preset ao selecioná-lo na biblioteca do A50
 
