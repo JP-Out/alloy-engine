@@ -1635,69 +1635,68 @@ fn authorized_astro_ref_013_017() {
 }
 
 // Clicks when the EQ of the slot in use changes. Run by
-// diagnosticos/astro_eq_acustica/estalo.py, which plays, records and analyses.
+// diagnosticos/astro_eq_acustica/estalo.py, which plays a sound and asks what was heard.
 // Volatile only: SAVE_VALUES, names and native settings are refused here and by the
-// gates. `approved-medir` starts with clean slots and returns to them;
+// gates. `approved-comparar` starts with clean slots and returns to them;
 // `approved-restaurar` returns the active bank to the saved one after an interruption.
 #[test]
-#[ignore = "Estalos do EQ: escreve bandas e troca de slot no ASTRO, sem gravar; exige autorização específica"]
+#[ignore = "Estalos do EQ: escreve bandas no slot em uso do ASTRO, sem gravar; exige autorização específica"]
 fn authorized_astro_eq_clicks() {
     let mode = std::env::var("ALLOY_ASTRO_CLICK_BENCH").expect("modo específico obrigatório");
-    assert!(["approved-medir", "approved-restaurar"].contains(&mode.as_str()));
-    let slot_env = |name: &str| -> u8 {
-        let value = std::env::var(name)
-            .ok()
-            .and_then(|value| value.parse().ok());
-        value
-            .filter(|slot| (1..=3).contains(slot))
-            .unwrap_or_else(|| panic!("{name}: slot de 1 a 3"))
-    };
-    let slot = slot_env("ALLOY_ASTRO_EQ_ORIGINAL_SLOT");
-    let other = slot_env("ALLOY_ASTRO_EQ_SLOT");
+    assert!(["approved-comparar", "approved-restaurar"].contains(&mode.as_str()));
+    let slot: u8 = std::env::var("ALLOY_ASTRO_EQ_ORIGINAL_SLOT")
+        .ok()
+        .and_then(|value| value.parse().ok())
+        .filter(|slot| (1..=3).contains(slot))
+        .expect("slot em uso, de 1 a 3");
     let gates = Gates {
         eq_volatile_bench: true,
         eq_activate_bench: true,
         ..Gates::READ_ONLY
     };
     let (context, mut session) = open(gates, move |request| {
-        request.is_none_or(|request| click_bench_permits(slot, other, request))
+        request.is_none_or(|request| click_bench_permits(slot, request))
     });
     click_bench(
         mode == "approved-restaurar",
-        (slot, other),
+        slot,
         &ref_record_dir(),
         |request| session.transact(&context, gates, request, Instant::now(), Instant::now),
         thread::sleep,
+        || std::io::stdin().lines().next()?.ok(),
     );
 }
 
-fn click_bench_permits(slot: u8, other: u8, request: Request) -> bool {
+fn click_bench_permits(slot: u8, request: Request) -> bool {
     match request {
-        Request::Equalizer(EqReport::SetGains(n, _) | EqReport::SetBand(n, _)) => n == slot,
-        Request::Equalizer(EqReport::Activate(n)) => n == slot || n == other,
+        Request::Equalizer(
+            EqReport::SetGains(n, _) | EqReport::SetBand(n, _) | EqReport::Activate(n),
+        ) => n == slot,
         request => !request.modifies(),
     }
 }
 
+// `next` says how the preset is changed each time: "antes" or "novo". Anything
+// else, or the end of the input, returns the slot and finishes.
 fn click_bench(
     restore: bool,
-    (slot, other): (u8, u8),
+    slot: u8,
     records: &std::path::Path,
     query: impl FnMut(Request) -> Result<Reply, OperationError>,
     sleep: impl Fn(Duration),
+    mut next: impl FnMut() -> Option<String>,
 ) {
     use std::cell::{Cell, RefCell};
 
     use super::a50_memory::{read_firmware, validated};
     use alloy_core::astro::{
         equalizer::{
-            EqBand, EqBands, factory_presets,
+            EqBands, factory_presets,
             memory::{EqMemoryIntent, EqReply, await_active_slot, read_memory, verify_volatile},
         },
         transport::read_known_native,
     };
 
-    assert_ne!(slot, other, "o slot de passagem deve ser outro");
     let index = usize::from(slot - 1);
     let query = RefCell::new(query);
     let query = |request| (query.borrow_mut())(request);
@@ -1713,9 +1712,10 @@ fn click_bench(
         assert_eq!(observe(), first, "leituras divergentes");
         first
     };
+    // A closed terminal must not stop the bench before the slot is returned.
     let say = |line: &str| {
-        println!("{line}");
-        <std::io::Stdout as std::io::Write>::flush(&mut std::io::stdout()).ok();
+        let mut out = std::io::stdout();
+        writeln!(out, "{line}").and_then(|()| out.flush()).ok();
     };
     let now = || {
         std::time::SystemTime::now()
@@ -1796,12 +1796,6 @@ fn click_bench(
         pause();
         state
     };
-    let activate = |to: u8, name: &str| {
-        label.replace(name.into());
-        send(EqReport::Activate(to)).expect(STOP);
-        pause();
-    };
-
     let firmware = read_firmware(&query).expect("firmware da base e do fone");
     assert!(validated(firmware), "firmware fora da evidência");
     let (first, native) = stable();
@@ -1823,9 +1817,11 @@ fn click_bench(
         }
         let mut state = first;
         if state.active_slot != slot {
-            assert_eq!(state.active_slot, other, "slot em uso inesperado");
-            current.set(other);
-            activate(slot, "restaurar");
+            // The button of the headset may have left any slot in use.
+            current.set(state.active_slot);
+            label.replace("restaurar".into());
+            send(EqReport::Activate(slot)).expect(STOP);
+            pause();
             state = read().expect(STOP);
         }
         let state = apply(&state, saved, "restaurar");
@@ -1842,73 +1838,24 @@ fn click_bench(
     );
     ref_write(records, "backup.json", &ref_state(&first, &native));
 
-    // One band at the frequency of the tone, everything else flat.
-    let test = |gain_db: i8, frequency_hz: u16| {
-        let mut bands: [EqBand; 5] = *saved.as_array();
-        for band in &mut bands {
-            band.gain_db = 0;
-        }
-        bands[2].gain_db = gain_db;
-        bands[2].frequency_hz = frequency_hz;
-        bands[2].bandwidth_raw = 4096;
-        EqBands::try_from(bands).expect("bandas válidas")
-    };
     let presets = factory_presets();
     let (pro, kit) = (presets[1].bands, presets[4].bands);
-    let phase = |name: &str| {
-        say(&format!("FASE {name}"));
-        // The sound starts with two known clicks, which prove the detection.
-        sleep(Duration::from_secs(5));
-    };
-
-    phase("tom");
-    let mut state = apply(&first, test(0, 500), "preparo");
-    for _ in 0..4 {
-        label.replace("mesmos ganhos".into());
-        state = write(
-            &state,
-            EqReport::SetGains(slot, [0; 5]),
-            state.slots[index].active.bands,
-        );
-        pause();
-        state = apply(&state, test(-1, 500), "ganho 1 dB");
-        state = apply(&state, test(0, 500), "ganho 1 dB");
-        state = apply(&state, test(-7, 500), "ganho 7 dB");
-        state = apply(&state, test(0, 500), "ganho 7 dB");
-        state = apply(&state, test(0, 800), "frequência em 0 dB");
-        state = apply(&state, test(0, 500), "frequência em 0 dB");
-    }
-    state = apply(&state, test(-7, 500), "preparo");
-    for _ in 0..4 {
-        state = apply(&state, test(-7, 800), "frequência em -7 dB");
-        state = apply(&state, test(-7, 500), "frequência em -7 dB");
-    }
-    state = apply(&state, pro, "preparo");
-    for round in 1..=3 {
-        state = apply_before(&state, kit, &format!("preset antes {round} ida"));
-        state = apply_before(&state, pro, &format!("preset antes {round} volta"));
-        state = apply(&state, kit, &format!("preset novo {round} ida"));
-        state = apply(&state, pro, &format!("preset novo {round} volta"));
+    let mut state = apply(&first, pro, "preparo");
+    loop {
+        say("PRONTO");
+        match next().as_deref() {
+            Some("antes") => {
+                state = apply_before(&state, kit, "antes");
+                state = apply_before(&state, pro, "antes");
+            }
+            Some("novo") => {
+                state = apply(&state, kit, "novo");
+                state = apply(&state, pro, "novo");
+            }
+            _ => break,
+        }
     }
     state = apply(&state, saved, "preparo");
-    assert_eq!(state, first, "{STOP}");
-    for _ in 0..3 {
-        activate(other, "troca de slot");
-        activate(slot, "troca de slot");
-    }
-
-    phase("silencio");
-    state = apply(&state, test(0, 500), "preparo");
-    for _ in 0..4 {
-        state = apply(&state, test(-7, 500), "ganho 7 dB");
-        state = apply(&state, test(0, 500), "ganho 7 dB");
-    }
-    state = apply(&state, saved, "preparo");
-    for _ in 0..3 {
-        activate(other, "troca de slot");
-        activate(slot, "troca de slot");
-    }
-    say("FASE fim");
     assert_eq!(stable(), (state, native.clone()), "{STOP}");
     assert_eq!(stable(), (first, native), "estado final divergiu");
     say("CONCLUIDO: slots iguais ao backup.");
@@ -1925,12 +1872,13 @@ fn the_click_bench_restores_the_simulated_headset_and_recovers_after_an_interrup
     let other = slot % 3 + 1;
     let run = |restore, records: &std::path::Path, mut lost: Option<usize>| {
         let mut writes = 0;
+        let mut rounds = ["antes", "novo", "novo", "antes"].into_iter();
         click_bench(
             restore,
-            (slot, other),
+            slot,
             records,
             |request| {
-                assert!(click_bench_permits(slot, other, request), "{request:?}");
+                assert!(click_bench_permits(slot, request), "{request:?}");
                 writes += usize::from(request.modifies());
                 if request.modifies() && lost == Some(writes) {
                     lost = None;
@@ -1940,6 +1888,7 @@ fn the_click_bench_restores_the_simulated_headset_and_recovers_after_an_interrup
                 headset.answer(request)
             },
             |_| {},
+            || rounds.next().map(String::from),
         );
     };
     run(false, records.path(), None);
@@ -1955,7 +1904,7 @@ fn the_click_bench_restores_the_simulated_headset_and_recovers_after_an_interrup
         assert!(headset.state() == edited);
     };
 
-    for lost in [3, 40, 110] {
+    for lost in [3, 20, 40] {
         let records = tempfile::tempdir().unwrap();
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             run(false, records.path(), Some(lost));
@@ -1969,6 +1918,9 @@ fn the_click_bench_restores_the_simulated_headset_and_recovers_after_an_interrup
         *gain = (gain.as_i64().unwrap() - 1).into();
         ref_write(foreign.path(), "backup.json", &backup);
         refused(foreign.path());
+        // The button may also have changed the slot in use.
+        let button = Request::Equalizer(EqReport::Activate(other));
+        headset.answer(button).unwrap();
         run(true, records.path(), None);
         assert!(headset.state() == before);
     }

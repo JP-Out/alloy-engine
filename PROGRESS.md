@@ -211,4 +211,4 @@ PR #88. [Decisões](docs/NOTAS-USO.md#ref-058--gravar-os-ajustes-do-headset-sem-
 
 ## REF-063 · Reduzir os estalos ao mudar a equalização · 23/12/2026
 
-Menos mudanças audíveis e menos leituras por troca de preset, com headset simulado. [Decisões](docs/NOTAS-USO.md#ref-063--reduzir-os-estalos-ao-mudar-a-equalização-do-a50). [Validação e medição](TESTING.md#ref-063--estalos-ao-mudar-a-equalização). A medição no A50 está pronta e espera autorização. A causa dos estalos não está comprovada.
+Menos mudanças audíveis e menos leituras por troca de preset, com headset simulado. [Decisões](docs/NOTAS-USO.md#ref-063--reduzir-os-estalos-ao-mudar-a-equalização-do-a50). [Validação e comparação](TESTING.md#ref-063--estalos-ao-mudar-a-equalização). A comparação de ouvido no A50 está pronta e espera autorização. A causa dos estalos não está comprovada.

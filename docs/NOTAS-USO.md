@@ -1509,5 +1509,5 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
 - **Critérios de aceite:**
   - Entre os presets de fábrica, o som muda no máximo duas vezes por troca.
   - Toda escrita continua confirmada por releitura, sem reenvio, e uma mudança externa interrompe o lote.
-  - A [medição no A50](../TESTING.md#ref-063--estalos-ao-mudar-a-equalização) mostra menos estalos por troca de preset do que a ordem anterior.
-- **Status:** Implementada com headset simulado em 23/12/2026. Falta a medição no A50, que também decide se vale tentar uma transição gradual ou a redução do volume durante a troca.
+  - A [comparação de ouvido no A50](../TESTING.md#ref-063--estalos-ao-mudar-a-equalização) mostra menos estalos por troca de preset do que a ordem anterior.
+- **Status:** Implementada com headset simulado em 23/12/2026. Falta a comparação no A50, de ouvido e às cegas: o usuário descartou medir pelo microfone do headset.

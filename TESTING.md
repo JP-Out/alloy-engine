@@ -2053,7 +2053,7 @@ Parar, sem repetir, se uma gravação não for confirmada ou se um slot mudar se
 
 ## REF-063 · Estalos ao mudar a equalização
 
-**Automatizado, sempre com headset simulado.** `memory.rs` cobre a ordem das escritas entre os cinco presets de fábrica e o REFERENCE+, o ajuste ao vivo de uma banda, a banda em 0 dB, a quantidade de leituras e a mudança externa no meio do lote. `a50_bench.rs` percorre a medição abaixo inteira no headset simulado, sem `SAVE_VALUES`, a restauração depois de uma resposta perdida em três pontos e a recusa de restaurar sem o backup daquele headset.
+**Automatizado, sempre com headset simulado.** `memory.rs` cobre a ordem das escritas entre os cinco presets de fábrica e o REFERENCE+, o ajuste ao vivo de uma banda, a banda em 0 dB, a quantidade de leituras e a mudança externa no meio do lote. `a50_bench.rs` percorre a comparação abaixo inteira no headset simulado, sem `SAVE_VALUES`, a restauração depois de uma resposta perdida em três pontos e a recusa de restaurar sem o backup daquele headset.
 
 Contagem pelo planejador real, nas 30 trocas entre esses seis conjuntos de bandas. "Audível" é o comando que muda a resposta calculada:
 
@@ -2063,31 +2063,27 @@ Contagem pelo planejador real, nas 30 trocas entre esses seis conjuntos de banda
 | Comandos, média e máximo | 5,1 e 6 | 6,1 e 7 |
 | Consultas entre a primeira e a última mudança, máximo | 325 | 198 |
 
-### Medição no A50
+### Comparação de ouvido no A50
 
-Sem gravação na memória. Exige autorização, Alloy fechado, slots sem "Não gravado" e, durante a medição, a concha encostada no microfone do headset. O roteiro guarda um backup, compara tudo no fim e para na primeira dúvida.
-
-Durante a medição, não tocar outro som no headset nem apertar o botão de equalização: o som se confunde com os estalos, e o botão interrompe a medição.
-
-Ctrl+C cancela o som, mas a bancada continua até devolver o slot, o que pode levar alguns minutos. O `--restaurar` só serve para uma medição que não chegou ao fim: exige o diretório dela e não escreve nada se os slots gravados diferirem do backup.
+Sem gravação na memória e sem microfone: João Pedro previu que medir pelo microfone do headset não funcionaria bem. Exige autorização, Alloy fechado e slots sem "Não gravado". O roteiro guarda um backup, compara tudo no fim e para na primeira dúvida.
 
 ```sh
-python3 diagnosticos/astro_eq_acustica/estalo.py --preparar          # só compila
-python3 diagnosticos/astro_eq_acustica/estalo.py --tom               # 30 s de tom, para o botão do headset
-python3 diagnosticos/astro_eq_acustica/estalo.py <diretório privado novo> <slot em uso> <outro slot>
-python3 diagnosticos/astro_eq_acustica/estalo.py --restaurar <diretório da medição interrompida> <slot em uso> <outro slot>
+python3 diagnosticos/astro_eq_acustica/estalo.py --preparar          # só compila, sem headset
+python3 diagnosticos/astro_eq_acustica/estalo.py <diretório privado novo> <slot em uso>
+python3 diagnosticos/astro_eq_acustica/estalo.py --botao             # à parte: botão do headset, sem HID
+python3 diagnosticos/astro_eq_acustica/estalo.py --restaurar <diretório da comparação interrompida> <slot em uso>
 ```
 
-1. **Com o ouvido:** durante o `--tom`, apertar o botão de equalização até voltar ao slot inicial, e repetir em silêncio. Estalar com o Alloy fechado mostra que o headset também estala sozinho.
-2. **Pelo roteiro:** cada som começa com dois estalos conhecidos. Se o microfone não captar os dois, a ausência de estalos não vale como resultado.
+1. **Comparação, cerca de 3 minutos (estimativa).** São cinco rodadas com um tom contínuo. Em cada uma, o slot em uso vai do PRO a outro preset de fábrica e volta, em A e de novo em B: uma vez com a ordem antiga dos comandos e outra com a nova, em sorteio. A pergunta é uma só: em qual estalou menos. O sorteio só aparece no fim. Para usar uma música no lugar do tom, passar o arquivo depois do slot.
+2. **Botão, com o Alloy fechado.** Apertar o botão de equalização até voltar ao slot inicial, com o tom e depois em silêncio, e dizer se estala.
 
-| Evento medido | O que decide |
+| Resultado | O que decide |
 | --- | --- |
-| Mesmos ganhos reenviados | Se todo comando estala, mesmo sem mudar nada |
-| Ganho de 1 dB e de 7 dB | Se o estalo cresce com o salto; só então uma transição gradual ajuda |
-| Frequência em 0 dB e em −7 dB | Se mover a banda em 0 dB é mesmo silencioso |
-| Preset na ordem anterior e na nova | Se a mudança reduz os estalos |
-| Troca de slot | O estalo que esta mudança não alcança |
-| Ganho e slot em silêncio | Se o estalo vem do sinal ou do próprio headset |
+| Ordem nova escolhida nas cinco rodadas | A mudança reduz os estalos; por acaso, uma escolha unânime sairia 1 vez em 16 |
+| Escolhas divididas, "igual" ou ordem antiga | A redução não fica comprovada; manter ou não a mudança é escolha do usuário |
+| Botão estala com o tom | O headset também estala sozinho, e o Alloy não alcança esse estalo |
+| Botão estala em silêncio | O estalo não vem só do som tocado; baixar o volume durante a troca não basta |
 
-**Limites.** A análise foi conferida só com uma gravação sintética. O Noise Gate do microfone pode esconder estalos fracos, sobretudo na fase em silêncio. O roteiro não foi executado no A50.
+Durante a comparação, não tocar outro som nem apertar o botão do headset, que a interrompe. Ctrl+C cancela: a bancada termina a troca em curso, devolve o slot e sai. O `--restaurar` só serve para uma comparação que não devolveu o slot: exige o diretório dela e não escreve nada se os slots gravados diferirem do backup.
+
+**Limites.** A comparação não mede o tamanho do estalo, nem se ele cresce com o salto de ganho. O roteiro não foi executado no A50.
