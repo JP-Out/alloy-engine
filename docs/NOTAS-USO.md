@@ -1081,7 +1081,7 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
   - Uma tecla mantida continua acesa enquanto o sistema a repete. Modificadores não se repetem e apagam no tempo normal.
   - Com o teclado desconectado não há destaque: o evento viria de outro teclado.
   - F5 recarrega a interface (REF-011) e Esc volta à Home (REF-004). As duas ações são imediatas, então o destaque dessas teclas não chega a ser visto.
-  - Correção em 23/12/2026, no primeiro uso com o VATA real: o bloco numérico dele tem o "0" largo e só a tecla ".", e o desenho mostrava "." e ",". O VATA passou a ter desenho próprio (`VATA_KEYBOARD_GEOMETRY`), e a tecla "." acende com `NumpadDecimal`. Os 15 pares genéricos não mudaram.
+  - Correção em 23/12/2026, no primeiro uso com o VATA real: o bloco numérico dele tem o "0" largo e só a tecla ".", e o desenho mostrava "." e ",". O VATA passou a ter desenho próprio (`VATA_KEYBOARD_GEOMETRY`), e a tecla "." acende com `NumpadDecimal`. Os 15 pares genéricos não mudaram. O usuário aprovou as imagens e o merge do PR #90 em 23/12/2026; falta repetir o "0" e o "." no VATA real.
   - [Validação](../TESTING.md#ref-043--teclas-pressionadas-na-prévia).
 - **Área:** Teclado / Iluminação / Prévia do teclado; Teclado / Preferências
 - **Categoria:** Prototipação e Design System (nova função e novo controle ainda não prototipados; exige aprovação no Figma antes de implementar)
