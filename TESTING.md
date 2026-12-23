@@ -1966,23 +1966,27 @@ A50 Gen 4, canal Jogo, 22/12/2026. Passos 1 a 7 no Dev `3763218` e passos 8 a 11
   - **Slots iguais ao backup depois: confirmado.** A leitura feita logo após fechar o aplicativo é idêntica à inicial: slot em uso, três slots e ajustes nativos. Nenhum registro de prévia restante.
   - **Devolução dos −7 dB por Restaurar: não confirmada nesta repetição.** O registro da prévia foi apagado, o que sugere que a restauração terminou, mas o valor não foi anotado. Os −7 dB foram confirmados no passo 9 com o Alloy fechado e no passo 10.
 - **Estalos sem a prévia, 23/12/2026.** O usuário testou no A50 a main `27ed460`, que não tem a prévia, com trocas de slot e uma edição ao vivo, e o estalo continuou. A prévia não é a causa única. O usuário acha que vem do próprio fone; não comprovado. Falta apertar o botão do headset com o Alloy fechado.
-- **Pendente:** a [repetição no A50](#ref-060--repetição-no-a50).
+- **Repetição:** os pontos inconclusivos e as correções foram conferidos depois, na [repetição no A50](#ref-060--repetição-no-a50).
 
 ### REF-060 · Correções depois da bancada
 
-Só com headset simulado. `tests/preset-preview.test.mjs`: **Restaurar slot** abre o slot em uso e, se falhar, não troca o que está aberto; voltar à tela, ou encerrar a prévia com a janela oculta, abre o slot em uso; um preset que não tocava, ou escolhido depois, continua aberto; com a prévia interrompida, o editor espera a restauração. `tests/dom/slot-memory.test.mjs`: **Novo preset**, **Duplicar** e **Importar** tocam uma única vez, com ou sem outra prévia, e só selecionam quando o headset não aceita alterações. Sem cada correção, o teste correspondente falha.
+Com headset simulado; o resultado no aparelho está na [repetição no A50](#ref-060--repetição-no-a50). `tests/preset-preview.test.mjs`: **Restaurar slot** abre o slot em uso e, se falhar, não troca o que está aberto; voltar à tela, ou encerrar a prévia com a janela oculta, abre o slot em uso; um preset que não tocava, ou escolhido depois, continua aberto; com a prévia interrompida, o editor espera a restauração. `tests/dom/slot-memory.test.mjs`: **Novo preset**, **Duplicar** e **Importar** tocam uma única vez, com ou sem outra prévia, e só selecionam quando o headset não aceita alterações. Sem cada correção, o teste correspondente falha.
 
 No aplicativo Dev compilado, com WebKitGTK: voltar de Controles depois de uma prévia e ler a memória abre o slot 02; duplicar PRO deixa a cópia "Em prévia".
 
 ### REF-060 · Repetição no A50
 
-Nenhum passo grava na memória permanente. Antes de começar, ler e guardar os três slots. Usar som no canal Jogo.
+A50 Gen 4, na noite de 22/12/2026, no Dev `0f6c98d`. Os seis passos foram feitos por um roteiro automático na tela do usuário, que só retirou e recolocou o USB. Gravação permanente desabilitada e backup dos slots feito às 21h55. Slot 02 em uso, banda 4 gravada em +3 dB.
 
-| Passo | Resultado esperado |
+| Passo | Resultado |
 | --- | --- |
-| 1. No slot em uso, mudar a banda 4 para −7 dB e conferir o valor. Clicar em PRO, fechar o Alloy, abrir e ler | O slot mostra −7 dB e "Não gravado" |
-| 2. Clicar em PRO, ir a Controles, voltar e ler | O editor abre o slot em uso, com −7 dB, sem outro clique |
-| 3. Duplicar PRO e mudar um ganho da cópia | A cópia toca ao ser criada; o som acompanha a mudança |
-| 4. Clicar em PRO, desconectar o USB da base com o Alloy aberto, reconectar, esperar 20 segundos e ler | Aviso e **Restaurar slot NN** |
-| 5. **Restaurar slot NN** e, antes de desfazer a edição, ler os slots | O editor abre o slot, com −7 dB lidos do headset |
-| 6. Desfazer a edição, fechar o Alloy e ler os slots | Iguais aos guardados |
+| 1. Mudar a banda 4 para −7 dB, conferir o valor, clicar em PRO, fechar o Alloy, abrir e ler | **Aprovado.** Fechar durante a prévia levou 3,9 s. Os −7 dB foram lidos no headset com o Alloy fechado e apareceram na tela ao reabrir. Resolve o passo 6 da bancada |
+| 2. Clicar em PRO, ir a Controles, voltar e ler | **Aprovado.** O editor abriu o slot 02 em −7 dB, sem outro clique. O registro da prévia levou cerca de 4 s para ser apagado |
+| 3. Duplicar PRO e mudar um ganho da cópia | **Aprovado na tela.** A cópia tocou ao ser criada e aceitou a edição. Os registros não provam que o ganho editado chegou ao headset |
+| 4. Clicar em PRO, desconectar o USB da base com o Alloy aberto, reconectar, esperar 20 segundos e ler | **Aprovado.** USB fora por 16 s, sem bloqueio da conexão. O aviso e **Restaurar slot 02** apareceram. O aplicativo voltou à Home ao reconectar |
+| 5. **Restaurar slot 02** e, antes de desfazer a edição, ler os slots | **Aprovado.** O editor abriu o slot em −7 dB, confirmados por nova leitura. Resolve o valor não confirmado no passo 9 da bancada |
+| 6. Desfazer a edição, fechar o Alloy e ler os slots | **Aprovado.** Três slots, ativos e gravados, e ajustes nativos iguais ao backup |
+
+- **Som:** o usuário confirmou que mudou ao entrar a prévia e voltou ao normal no fim. Ele não comentou o ganho editado na cópia do passo 3.
+- **Limite do passo 5:** o slot já estava em +3 dB antes de restaurar, provavelmente porque a base perdeu energia. Restaurar sobre PRO ainda ativo não foi repetido no `0f6c98d`. Na primeira bancada, o passo 10 (`kill -9`) devolveu os −7 dB, e o código Rust da prévia não mudou desde `4aab30b`.
+- **Leitura durante a devolução:** `5287e9c` acrescenta só testes, com headset simulado: ler a memória antes de a devolução terminar, e ir a Controles e voltar, abrem o slot em uso.
