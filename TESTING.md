@@ -1798,6 +1798,8 @@ Se a imagem sumir, abrir **Configurações → Registros do aplicativo** e procu
 
 O Esc ficou fora da varredura: na Iluminação ele volta à Home na hora, e o destaque dele não chega a ser visto. A revisão confirmou esse retorno. O ensaio achou que o WebKitGTK envia `OSLeft` e `OSRight` para o Super, já corrigido.
 
+**Bloco numérico do VATA, 23/12/2026.** O usuário achou a diferença no VATA real: "0" largo e só a tecla ".", enquanto o desenho tinha "." e ",". Testes no Rust (`vata_has_a_double_zero_…`) e no DOM cobrem o desenho próprio, a tecla acesa e os 15 pares genéricos. No Alloy Dev em WebKitGTK/X11, teclado simulado, nos dois temas, o código físico da `NumpadDecimal` acendeu o ".", o do "0" acendeu a tecla larga e o da `NumpadComma` não acendeu nada. Falta repetir no VATA real.
+
 ### Conferência da REF-043 no Hyprland do usuário em 22/12/2026
 
 Commit `b5699d9`, Wayland, dispositivos simulados, perfil novo e teclado virtual ABNT2.

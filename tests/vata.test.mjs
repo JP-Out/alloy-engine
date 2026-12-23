@@ -4,6 +4,7 @@ import { test } from "node:test";
 import {
   KEYBOARD_GEOMETRIES,
   VATA_EFFECTS,
+  VATA_KEYBOARD_GEOMETRY,
   VATA_LEVEL_MAX,
 } from "../src/lib/contracts.ts";
 import { choices } from "../src/features/settings/options.ts";
@@ -230,7 +231,7 @@ test("a representação desenha a geometria que ela nomeia", () => {
   ]) {
     const view = keyboardView(preference, null, detectedKeyboard);
     assert.equal(view.limited, false);
-    assert.equal(view.geometry, ABNT2_FULL_SIZE);
+    assert.equal(view.geometry, VATA_KEYBOARD_GEOMETRY);
     assert.equal(
       view.name,
       keyboardName(view.geometry.layout, view.geometry.format),
@@ -240,12 +241,30 @@ test("a representação desenha a geometria que ela nomeia", () => {
   assert.equal(geometryFor("abnt2", "full_size"), ABNT2_FULL_SIZE);
 });
 
+test("o desenho do VATA tem o zero largo e só o ponto; o ABNT2 genérico mantém ponto e vírgula", () => {
+  const numpadRow = (geometry) =>
+    geometry.keys
+      .filter(({ id }) =>
+        ["key.num_0", "key.num_period", "key.num_comma"].includes(id),
+      )
+      .map(({ legend, rects }) => [legend, rects[0].w]);
+  assert.deepEqual(numpadRow(VATA_KEYBOARD_GEOMETRY), [
+    ["0", 68],
+    [".", 32],
+  ]);
+  assert.deepEqual(numpadRow(ABNT2_FULL_SIZE), [
+    ["0", 32],
+    [".", 32],
+    [",", 32],
+  ]);
+});
+
 test("um par ainda não suportado é preservado e a prévia declara a limitação", () => {
   const stored = { mode: "custom", layout: "jis", format: "tkl" };
   const view = keyboardView(stored, null, detectedKeyboard);
   assert.equal(view.limited, true);
   assert.deepEqual(view.requested, { layout: "jis", format: "tkl" });
-  assert.equal(view.geometry, ABNT2_FULL_SIZE);
+  assert.equal(view.geometry, VATA_KEYBOARD_GEOMETRY);
   assert.equal(view.name, "ABNT2 Full Size");
   assert.equal(geometryFor("jis", "tkl"), null);
 });

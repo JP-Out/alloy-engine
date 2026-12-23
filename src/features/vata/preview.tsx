@@ -134,7 +134,7 @@ function Key({
 
 /** Teclas pressionadas, por cima do efeito. Só existe com o destaque ligado. */
 function PressedKeys({ geometry }: { geometry: KeyboardGeometry }) {
-  const pressed = usePressedKeys(geometry.layout);
+  const pressed = usePressedKeys(geometry);
   return geometry.keys.map((key) => {
     const phase = pressed.get(key.id);
     return (

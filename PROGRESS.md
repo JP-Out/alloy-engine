@@ -191,7 +191,7 @@ PR #83. [Causa e correção](docs/NOTAS-USO.md#ref-045--investigar-a-imagem-do-t
 
 ## REF-043 · Teclas pressionadas na prévia · 22/12/2026
 
-PR #84. [Decisões](docs/NOTAS-USO.md#ref-043--feedback-de-tecla-pressionada-na-prévia-do-teclado-acende-e-esmaece-com-opção-para-ligar-ou-desligar). [Validação](TESTING.md#ref-043--teclas-pressionadas-na-prévia) no Alloy Dev com teclado simulado, no contêiner e no Hyprland do usuário. Sem ensaio com o VATA real.
+PR #84. [Decisões](docs/NOTAS-USO.md#ref-043--feedback-de-tecla-pressionada-na-prévia-do-teclado-acende-e-esmaece-com-opção-para-ligar-ou-desligar). [Validação](TESTING.md#ref-043--teclas-pressionadas-na-prévia) no Alloy Dev com teclado simulado, no contêiner e no Hyprland do usuário. No primeiro uso com o VATA real, o bloco numérico não correspondia; corrigido no PR #90, com merge aprovado pelo usuário. Falta repetir o "0" e o "." no teclado real.
 
 ## REF-057 · Lista única em Gravar no headset · 22/12/2026
 

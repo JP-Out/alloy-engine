@@ -177,6 +177,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "KeyboardGeometry",
         &keyboard_geometries(),
     )?;
+    writeln!(
+        output,
+        "export const VATA_KEYBOARD_GEOMETRY: KeyboardGeometry = {};",
+        serde_json::to_string(&vata_keyboard_geometry())?
+    )?;
 
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/lib/contracts.ts");
     match std::env::args().nth(1).as_deref() {

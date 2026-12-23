@@ -1,5 +1,9 @@
 import { useEffect, useState } from "react";
-import type { KeyboardLayout } from "../../lib/contracts";
+import {
+  VATA_KEYBOARD_GEOMETRY,
+  type KeyboardGeometry,
+  type KeyboardLayout,
+} from "../../lib/contracts.ts";
 import { editsText, type KeyTarget } from "../../lib/escape-key.ts";
 
 /** Tempo acesa e tempo de esmaecimento (protótipo da REF-043). */
@@ -66,21 +70,26 @@ const COMMON: Readonly<Record<string, string>> = {
   NumpadEnter: "key.num_enter",
 };
 
+/** Teclas do ABNT2 fora do bloco numérico. */
+const ABNT2: Readonly<Record<string, string>> = {
+  Backquote: "key.quote",
+  BracketLeft: "key.acute",
+  BracketRight: "key.bracket_open",
+  Semicolon: "key.c_cedilla",
+  Quote: "key.tilde",
+  Backslash: "key.bracket_close",
+  IntlBackslash: "key.backslash",
+  Slash: "key.semicolon",
+  IntlRo: "key.slash_abnt2",
+  AltRight: "key.alt_gr",
+};
+
 /** `code` nomeia a posição no teclado americano, não a legenda impressa. */
 const BY_LAYOUT: Readonly<
   Record<KeyboardLayout, Readonly<Record<string, string>>>
 > = {
   abnt2: {
-    Backquote: "key.quote",
-    BracketLeft: "key.acute",
-    BracketRight: "key.bracket_open",
-    Semicolon: "key.c_cedilla",
-    Quote: "key.tilde",
-    Backslash: "key.bracket_close",
-    IntlBackslash: "key.backslash",
-    Slash: "key.semicolon",
-    IntlRo: "key.slash_abnt2",
-    AltRight: "key.alt_gr",
+    ...ABNT2,
     // No ABNT2 a tecla "." do bloco numérico é a `NumpadComma`, e a ",", a
     // `NumpadDecimal` (UI Events e xkb `br(abnt2)`).
     NumpadComma: "key.num_period",
@@ -111,9 +120,18 @@ const BY_LAYOUT: Readonly<
   },
 };
 
+/** No VATA a tecla ao lado do "0" é a `NumpadDecimal`, impressa com ".". */
+const VATA: Readonly<Record<string, string>> = {
+  ...ABNT2,
+  NumpadDecimal: "key.num_period",
+};
+
+/** Desenho em uso: o do modelo ou um dos pares genéricos. */
+type Drawing = Pick<KeyboardGeometry, "id" | "layout">;
+
 /** Tecla do desenho para um `KeyboardEvent.code`, ou `null` se não há par. */
-export function pressedKeyId(code: string, layout: KeyboardLayout) {
-  const own = BY_LAYOUT[layout];
+export function pressedKeyId(code: string, { id, layout }: Drawing) {
+  const own = id === VATA_KEYBOARD_GEOMETRY.id ? VATA : BY_LAYOUT[layout];
   if (Object.hasOwn(own, code)) return own[code] ?? null;
   return Object.hasOwn(COMMON, code) ? (COMMON[code] ?? null) : null;
 }
@@ -126,7 +144,7 @@ export type PressPhase = "lit" | "fading";
  * nada é registrado, guardado nem enviado.
  */
 export function usePressedKeys(
-  layout: KeyboardLayout,
+  drawing: Drawing,
 ): ReadonlyMap<string, PressPhase> {
   const [pressed, setPressed] = useState<ReadonlyMap<string, PressPhase>>(
     () => new Map(),
@@ -149,7 +167,7 @@ export function usePressedKeys(
     };
     function press(event: KeyboardEvent) {
       if (event.target && editsText(event.target as KeyTarget)) return;
-      const id = pressedKeyId(event.code, layout);
+      const id = pressedKeyId(event.code, drawing);
       if (!id) return;
       clearTimeout(timers.get(id));
       show(id, "lit");
@@ -170,6 +188,6 @@ export function usePressedKeys(
       window.removeEventListener("keydown", press, true);
       timers.forEach((timer) => clearTimeout(timer));
     };
-  }, [layout]);
+  }, [drawing]);
   return pressed;
 }
