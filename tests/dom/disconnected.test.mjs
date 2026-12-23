@@ -148,11 +148,13 @@ test("foto esmaecida só no desconectado, na grade e na lista, até reconectar",
     assert.equal(card(astro.id), before, "o cartão não é recriado");
     assert.deepEqual(faded(), [], "a foto volta ao normal ao reconectar");
     assert.equal(described(astro.id)[1], "ConectadoSem fioBateria 80%");
-    for (const [headset, power, label, count] of [
-      ["connected", "charging", "Carregando", "2 conectados"],
-      ["connected", "docked", "Conectado", "2 conectados"],
-      ["disconnected", null, "Desligado", "1 conectado"],
-      ["unknown", null, "Sem resposta", "1 conectado"],
+    // REF-064: "Sem fio" só acompanha um headset que responde.
+    for (const [headset, power, label, count, text, connecting] of [
+      ["connected", "charging", "Carregando", "2 conectados", "Sem fio"],
+      ["connected", "docked", "Conectado", "2 conectados", "Sem fio"],
+      ["disconnected", null, "Desligado", "1 conectado", ""],
+      ["unknown", null, "Sem resposta", "1 conectado", ""],
+      ["unknown", null, "Conectando…", "1 conectado", "", true],
     ]) {
       current = {
         ...online,
@@ -161,6 +163,7 @@ test("foto esmaecida só no desconectado, na grade e na lista, até reconectar",
           {
             ...online.devices[0],
             headset,
+            connecting: connecting ?? false,
             batteryPower: power,
             capabilities: power ? online.devices[0].capabilities : [],
           },
@@ -174,6 +177,15 @@ test("foto esmaecida só no desconectado, na grade e na lista, até reconectar",
         card(astro.id).querySelector(".device-status span span").textContent,
         label,
       );
+      const [connection, battery] = card(astro.id).querySelector(
+        ".device-status",
+      ).children;
+      assert.equal(connection.textContent, label + text);
+      assert.equal(
+        connection.querySelector(".eq-saving") !== null,
+        connecting === true,
+      );
+      if (connecting) assert.equal(battery, undefined, "sem bateria");
       assert.equal(document.querySelector(".home-summary").textContent, count);
     }
   } finally {

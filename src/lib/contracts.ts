@@ -10,7 +10,11 @@ export type CapabilityId = "battery" | "lighting_effect" | "game_playback" | "ch
 export type Availability = "available" | "temporarily_unavailable" | "disconnected" | "unknown" | "communication_failure" | "not_supported" | "not_implemented" | "permission_denied" | "inconclusive_identity" | "stale";
 export type CapabilityValue = { "kind": "battery_percent", "value": number } | { "kind": "lighting_effect", "value": string };
 export type Capability = { id: CapabilityId, origin: CapabilityOrigin, evidence: CapabilityEvidence, freshness: ValueFreshness, availability: Availability, canRead: boolean, canWrite: boolean, value: CapabilityValue | null, };
-export type DeviceSnapshot = { id: DeviceId, model: DeviceModel, displayName: string, connection: ConnectionState, headset: ConnectionState | null, batteryPower: BatteryPower | null, recognition: Recognition, access: TransportAccess, persistentIdentity: boolean, transport: DeviceTransport, generation: number, hidGeneration: number | null, revision: number, capabilities: Array<Capability>, };
+export type DeviceSnapshot = { id: DeviceId, model: DeviceModel, displayName: string, connection: ConnectionState, headset: ConnectionState | null, 
+/**
+ * REF-064: the A50 base was just connected and the first reading waits for it.
+ */
+connecting: boolean, batteryPower: BatteryPower | null, recognition: Recognition, access: TransportAccess, persistentIdentity: boolean, transport: DeviceTransport, generation: number, hidGeneration: number | null, revision: number, capabilities: Array<Capability>, };
 export type SimulationScenario = "present" | "absent" | "unavailable" | "communication_failure" | "failure";
 export type InventorySource = "simulation" | "system";
 export type InventorySnapshot = { contractVersion: number, source: InventorySource, scenario: SimulationScenario | null, discovery: DiscoveryState, revision: number, devices: Array<DeviceSnapshot>, };
@@ -40,7 +44,11 @@ export type SettingsSave = { state: SettingsSaveState,
  * The settings concerned. In `Reverted`, `active` is the value that was lost.
  */
 settings: Array<PendingNative>, slots: Array<number>, };
-export type AstroSnapshot = { contractVersion: number, source: InventorySource, id: DeviceId, generation: number, hidGeneration: number | null, revision: number, confirmedOperationId: number | null, headset: HeadsetState, usbPort: string | null, 
+export type AstroSnapshot = { contractVersion: number, source: InventorySource, id: DeviceId, generation: number, hidGeneration: number | null, revision: number, confirmedOperationId: number | null, headset: HeadsetState, 
+/**
+ * REF-064: the base was just connected and the first reading waits for it.
+ */
+connecting: boolean, usbPort: string | null, 
 /**
  * ID USB (`vvvv:pppp`) com que o catálogo reconheceu a unidade conectada;
  * `None` sem sessão física, como a porta (REF-044).

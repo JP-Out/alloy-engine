@@ -224,7 +224,7 @@ A primeira série do release em modo real usou três perfis XDG temporários, te
 
 ### Ensaios sem efeitos físicos
 
-O contrato ASTRO só recebe operações semânticas. A demonstração usa `ALLOY_SIMULATION_SCENARIO=present` e, opcionalmente, `ALLOY_ASTRO_DEMO`. Os casos são `on`, `off`, `disconnected`, `low_battery`, `charging`, `stale`, `permission_denied`, `no_game`, `no_chat`, `no_microphone`, `write_failure`, `external`, `conflict` e `timeout`, além dos cinco da [REF-058](#ref-058--gravar-os-ajustes-do-headset-sozinho). No modo normal, a escolha de uma fixture não modifica o inventário nem concede acesso. O núcleo testa decodificação, ecos, faixas, geração, falhas de acesso, silêncio, validade de amostra, escala linear e restauração simulada. O shell testa associação e revisão das instâncias, independência do mute, comportamento de falha e balanço simulado.
+O contrato ASTRO só recebe operações semânticas. A demonstração usa `ALLOY_SIMULATION_SCENARIO=present` e, opcionalmente, `ALLOY_ASTRO_DEMO`. Os casos são `on`, `off`, `disconnected`, `low_battery`, `charging`, `stale`, `permission_denied`, `no_game`, `no_chat`, `no_microphone`, `write_failure`, `external`, `conflict` e `timeout`, além de `connecting`, da [REF-064](#ref-064--aviso-de-espera-da-base), e dos cinco da [REF-058](#ref-058--gravar-os-ajustes-do-headset-sozinho). No modo normal, a escolha de uma fixture não modifica o inventário nem concede acesso. O núcleo testa decodificação, ecos, faixas, geração, falhas de acesso, silêncio, validade de amostra, escala linear e restauração simulada. O shell testa associação e revisão das instâncias, independência do mute, comportamento de falha e balanço simulado.
 
 ```sh
 cargo test --locked -p alloy-engine passive_astro_node_props -- --ignored --nocapture
@@ -2172,3 +2172,22 @@ python3 diagnosticos/astro_eq_acustica/slots.py --restaurar <diretório da parte
 A parte 1 usa a mesma sessão de memória do aplicativo sobre o HID real, mas não a janela: a reabertura é feita pela bancada. Com Ctrl+C, com o terminal fechado ou com o roteiro encerrado à força, a bancada devolve o slot e termina; os três casos foram ensaiados com o headset simulado. Se a própria bancada for encerrada, ou se o headset sumir no meio, `--restaurar` devolve o slot e não escreve nada se os slots diferirem do backup.
 
 **Situação em 23/12/2026.** Roteiro pronto e ensaiado só em simulação. Falta executá-lo no A50.
+
+## REF-064 · Aviso de espera da base
+
+Nos 20 segundos depois de conectar a base do A50, a tela mostra "Conectando…". Regra em [NOTAS-USO.md](docs/NOTAS-USO.md#ref-064--avisar-que-o-a50-está-conectando).
+
+**Automático.** Os testes Rust cobrem a publicação da espera, o fim na primeira tentativa de leitura, a conexão bloqueada e a base conectada havia muito tempo. Os testes de DOM cobrem a Home, Controles, Configurações e o Equalizador, inclusive a leitura dos slots que começa sozinha.
+
+**Simulação.** `ALLOY_SIMULATION_SCENARIO=present ALLOY_ASTRO_DEMO=connecting` abre o Alloy com a base recém-conectada; depois de 20 segundos, o headset simulado responde. Em 23/12/2026, o aplicativo real foi conferido nos dois temas: Home, Controles, Equalizador e Configurações durante a espera, e Home e Equalizador depois dela.
+
+### Ensaio da REF-064 no A50
+
+Sem gravação e sem escrita no headset. Falta executar, com autorização do usuário.
+
+| Passo | Resultado esperado |
+| --- | --- |
+| 1. Com o Alloy aberto na Home e o headset ligado, desconectar e reconectar a base | "Conectando…" em poucos segundos, sem "Sem fio" nem bateria; por volta de 20 segundos depois, "Conectado", "Sem fio" e a bateria |
+| 2. Repetir com o Equalizador aberto | "Conectando…" no cabeçalho e no painel; os três slots aparecem sem clique |
+| 3. Repetir com o headset desligado | "Conectando…" e depois "Desligado" |
+| 4. Fechar e abrir o Alloy com a base conectada há mais de 20 segundos | "Conectando…" não aparece |

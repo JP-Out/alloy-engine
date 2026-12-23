@@ -380,6 +380,11 @@ h1[tabindex="-1"]:focus {
   color: var(--alloy-battery);
 }
 
+/* REF-064: a espera da base não é um estado do headset. */
+.device-header-status .eq-saving {
+  color: inherit;
+}
+
 /* REF-034: nome de exibição do periférico sobre a prévia do teclado. Fica
    numa linha e termina em reticências na largura do bloco, sem contribuir
    para ela e sem limite fixo de caracteres. */
