@@ -126,8 +126,12 @@ pub struct SettingsSaver {
     owned: Vec<(NativeSetting, u8)>,
     slots: Vec<u8>,
     preview: Option<u8>,
-    /// The headset stopped answering: what it kept is no longer known to be ours.
-    interrupted: bool,
+    /// The headset stopped answering after a failure: what it still has pending
+    /// when it returns waits for the user, as the failure did.
+    abandoned: bool,
+    /// The last attempt did not reach the headset. A second one in a row, without
+    /// a change in between, is not followed by a third.
+    unreached: bool,
     deadline: Option<Instant>,
     phase: Phase,
 }
@@ -196,13 +200,16 @@ impl SettingsSaver {
             self.phase = Phase::Idle;
         }
         self.deadline = None;
+        self.unreached = false;
         self.settle(now);
     }
 
     /// The settings as the headset reports them, or `None` while it does not answer.
+    /// A headset that returns with the value set here still pending starts a full
+    /// wait. Its slots are unknown by then: the readings before the save decide.
     pub fn observe(&mut self, reading: Option<SettingsReading>, now: Instant) {
         let Some(reading) = reading else {
-            self.interrupted |= self.reading.is_some();
+            self.abandoned |= matches!(self.phase, Phase::Failed);
             self.reading = None;
             self.others.clear();
             self.slots.clear();
@@ -238,15 +245,18 @@ impl SettingsSaver {
                 });
             }
         }
-        let interrupted = std::mem::take(&mut self.interrupted);
+        let abandoned = std::mem::take(&mut self.abandoned);
         self.owned.retain(|owned| {
-            !interrupted
+            !abandoned
                 && reading
                     .iter()
                     .any(|item| is_pending(item) && *owned == (item.setting, item.active))
         });
         self.reading = Some(reading);
-        if !matches!(self.phase, Phase::Saving(_) | Phase::Unconfirmed(_)) {
+        // A failure stays while anything is pending, even if part of it was solved
+        // elsewhere: a notice in its place would let the rest be tried again.
+        let failed = matches!(self.phase, Phase::Failed) && !self.pending().is_empty();
+        if !failed && !matches!(self.phase, Phase::Saving(_) | Phase::Unconfirmed(_)) {
             if !reverted.is_empty() {
                 self.phase = Phase::Reverted(reverted);
             } else if !saved.is_empty() {
@@ -315,11 +325,15 @@ impl SettingsSaver {
         match attempt {
             SettingsAttempt::Saved => {
                 self.owned.clear();
+                self.unreached = false;
                 self.phase = Phase::Saved(now + SAVED_NOTICE, items);
             }
             SettingsAttempt::Refused => {}
             SettingsAttempt::Failed => self.phase = Phase::Failed,
-            SettingsAttempt::Unreachable => self.observe(None, now),
+            SettingsAttempt::Unreachable => {
+                self.observe(None, now);
+                self.abandoned |= std::mem::replace(&mut self.unreached, true);
+            }
             SettingsAttempt::FirmwareUnvalidated => self.access = SaveAccess::FirmwareUnvalidated,
             SettingsAttempt::Unconfirmed => self.phase = Phase::Unconfirmed(items),
         }
@@ -605,12 +619,133 @@ mod tests {
         assert_eq!(state(&saver), Some(Reverted));
         saver.dismiss();
         assert_eq!(saver.view(), None);
+    }
 
-        // The headset kept the value: found, never saved alone.
-        saver.changed(sidetone(35), start + 30 * SECOND);
-        saver.observe(None, start + 31 * SECOND);
-        saver.observe(read([35, 0]), start + 32 * SECOND);
+    #[test]
+    fn a_headset_that_returns_with_the_value_pending_starts_a_full_wait() {
+        let start = Instant::now();
+        let mut saver = saver(start);
+        saver.changed(sidetone(35), start);
+        saver.observe(None, start + 4 * SECOND);
+        saver.observe(None, start + 9 * SECOND);
+        assert_eq!((saver.view(), saver.next()), (None, None));
+        saver.observe(read([35, 0]), start + 20 * SECOND);
+        assert_eq!(state(&saver), Some(Waiting));
+        assert!(!saver.due(start + 24 * SECOND) && saver.due(start + 25 * SECOND));
+
+        // Turned off again, nothing is due; the next return waits in full again.
+        saver.observe(None, start + 23 * SECOND);
+        assert!(!saver.due(start + 60 * SECOND));
+        saver.observe(read([35, 0]), start + 60 * SECOND);
+        assert!(!saver.due(start + 64 * SECOND) && saver.due(start + 65 * SECOND));
+
+        // A slot found pending by the readings of the attempt holds it.
+        saver.start();
+        saver.observe_slots(Some(vec![1]), None, start + 66 * SECOND);
+        saver.finish(SettingsAttempt::Refused, start + 66 * SECOND);
+        assert_eq!((state(&saver), saver.next()), (Some(SlotsPending), None));
+    }
+
+    #[test]
+    fn a_headset_that_returns_with_anything_else_pending_waits_for_the_user() {
+        let start = Instant::now();
+        for returned in [
+            // Another value of the same setting, and another setting besides it.
+            read([50, 0]),
+            Some(reading([35, 0], [2, 2], [60, 40])),
+        ] {
+            let mut saver = saver(start);
+            saver.changed(sidetone(35), start);
+            saver.observe(None, start + SECOND);
+            saver.observe(returned, start + 9 * SECOND);
+            assert_eq!((state(&saver), saver.next()), (Some(Found), None));
+        }
+        // A preview that still owes the slot is known while the headset is off.
+        let mut saver = saver(start);
+        saver.changed(sidetone(35), start);
+        saver.observe_slots(Some(Vec::new()), Some(2), start);
+        saver.observe(None, start + SECOND);
+        saver.observe(read([35, 0]), start + 9 * SECOND);
+        assert_eq!((state(&saver), saver.next()), (Some(PreviewPending), None));
+        // Found before, so never ours: turning the headset off does not change that.
+        let mut found = SettingsSaver::default();
+        found.set_access(SaveAccess::Allowed, start);
+        found.observe(read([35, 0]), start);
+        found.observe(None, start + SECOND);
+        found.observe(read([35, 0]), start + 9 * SECOND);
+        assert_eq!((state(&found), found.next()), (Some(Found), None));
+    }
+
+    #[test]
+    fn a_failure_stays_while_part_of_it_is_solved_outside_the_alloy() {
+        let start = Instant::now();
+        // One of the two goes back to the saved value, or is saved, elsewhere.
+        for (alerts, notice) in [([40, 40], Reverted), ([60, 60], Saved)] {
+            let mut saver = saver(start);
+            saver.changed(sidetone(35), start);
+            saver.changed(item(NativeSetting::Alerts, 60, 40), start);
+            saver.start();
+            saver.finish(SettingsAttempt::Failed, start + 5 * SECOND);
+            for seconds in [10, 20] {
+                let rest = reading([35, 0], [2, 2], alerts);
+                saver.observe(Some(rest), start + seconds * SECOND);
+                assert_eq!((state(&saver), saver.next()), (Some(Failed), None));
+            }
+            assert!(saver.accepts(&[sidetone(35)]));
+            // With nothing left pending, the notice is shown as before.
+            let mut solved = saver;
+            let sidetone = if notice == Saved { [35, 35] } else { [0, 0] };
+            let rest = reading(sidetone, [2, 2], alerts);
+            solved.observe(Some(rest), start + 30 * SECOND);
+            assert_eq!(state(&solved), Some(notice));
+            assert_eq!(solved.pending(), []);
+        }
+    }
+
+    #[test]
+    fn a_new_change_after_a_partly_solved_failure_starts_the_wait() {
+        let start = Instant::now();
+        let mut saver = saver(start);
+        saver.changed(sidetone(35), start);
+        saver.changed(item(NativeSetting::Alerts, 60, 40), start);
+        saver.start();
+        saver.finish(SettingsAttempt::Failed, start + 5 * SECOND);
+        saver.observe(read([35, 0]), start + 10 * SECOND);
+        saver.changed(sidetone(36), start + 11 * SECOND);
+        assert_eq!(state(&saver), Some(Waiting));
+        assert!(!saver.due(start + 15 * SECOND) && saver.due(start + 16 * SECOND));
+    }
+
+    #[test]
+    fn a_failed_save_is_not_tried_again_because_the_headset_returned() {
+        let start = Instant::now();
+        let mut saver = saver(start);
+        saver.changed(sidetone(35), start);
+        saver.start();
+        saver.finish(SettingsAttempt::Failed, start + 5 * SECOND);
+        saver.observe(None, start + 6 * SECOND);
+        saver.observe(None, start + 7 * SECOND);
+        saver.observe(read([35, 0]), start + 9 * SECOND);
         assert_eq!((state(&saver), saver.next()), (Some(Found), None));
+    }
+
+    #[test]
+    fn attempts_that_never_reach_the_headset_stop_at_the_second() {
+        let start = Instant::now();
+        let mut saver = saver(start);
+        saver.changed(sidetone(35), start);
+        for (seconds, expected) in [(5, Waiting), (15, Found)] {
+            saver.start();
+            saver.finish(SettingsAttempt::Unreachable, start + seconds * SECOND);
+            saver.observe(read([35, 0]), start + (seconds + 1) * SECOND);
+            assert_eq!(state(&saver), Some(expected));
+        }
+        assert_eq!(saver.next(), None);
+        saver.changed(sidetone(36), start + 20 * SECOND);
+        saver.start();
+        saver.finish(SettingsAttempt::Unreachable, start + 25 * SECOND);
+        saver.observe(read([36, 0]), start + 26 * SECOND);
+        assert_eq!(state(&saver), Some(Waiting));
     }
 
     #[test]
