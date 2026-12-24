@@ -3,6 +3,7 @@ import { createContext, useContext } from "react";
 const english = {
   "Sem leitura": "No reading",
   "Lendo…": "Reading…",
+  "Conectando…": "Connecting…",
   "Aplicando…": "Applying…",
   "Não aplicado": "Not applied",
   "Sem prévia": "No preview",

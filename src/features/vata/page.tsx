@@ -136,7 +136,7 @@ export function VataLighting({
           ) : (
             <Unplug size={16} aria-hidden />
           )}
-          {t(deviceStatus(device.connection, null, false))}
+          {t(deviceStatus(device.connection, null, false, false))}
         </DeviceHeaderItem>
       </DeviceHeader>
       <section className="vata-identity" aria-label={device.displayName}>
