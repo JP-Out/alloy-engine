@@ -38,6 +38,8 @@ import {
   lightingView,
   selectEffect,
   spectrumColor,
+  spectrumCycleColor,
+  spectrumStepMs,
   supportedKeyboards,
   toggleLighting,
   withBrightness,
@@ -95,7 +97,7 @@ test("o brilho começa em 1 onde zero apaga; a velocidade inclui o zero", () => 
   assert.deepEqual(levelsFor(4, "speed"), [0, 1, 2, 3, 4, 5]);
   assert.deepEqual(levelsFor(16, "brightness"), [4, 5]);
   // Sem nível liberado (ou efeito desconhecido): só o domínio documentado.
-  for (const mode of [12, 99]) {
+  for (const mode of [11, 99]) {
     const levels = levelsFor(mode, "brightness");
     assert.equal(levels[0], 0);
     assert.equal(levels.at(-1), VATA_LEVEL_MAX);
@@ -103,7 +105,7 @@ test("o brilho começa em 1 onde zero apaga; a velocidade inclui o zero", () => 
 });
 
 test("trocar de efeito na demonstração leva os níveis aos do novo efeito", () => {
-  const dim = withBrightness({ ...initialDraft, mode: 12, speed: 20 }, 0);
+  const dim = withBrightness({ ...initialDraft, mode: 11, speed: 20 }, 0);
   const spectrum = selectEffect(dim, 4);
   assert.equal(spectrum.brightness, 1);
   assert.equal(spectrum.speed, 5);
@@ -158,14 +160,14 @@ test("o interruptor desliga e religa sem tocar o brilho", () => {
   assert.deepEqual(toggleLighting(off), initialDraft);
 });
 
-test("o zero só apaga onde isso foi observado (Spectrum e Sólido)", () => {
-  for (const mode of [4, 6]) {
+test("o zero só apaga onde isso foi observado (Spectrum, Sólido e Corrida das Sombras)", () => {
+  for (const mode of [4, 6, 12]) {
     assert.equal(zeroTurnsOff(mode), true, String(mode));
     const draft = withBrightness({ ...initialDraft, mode }, 0);
     assert.equal(isLit(draft), false, String(mode));
     assert.equal(emissionFor(draft).kind, "off", String(mode));
   }
-  for (const mode of [1, 2, 3, 11, 12, 16, 17, 20]) {
+  for (const mode of [1, 2, 3, 11, 16, 17, 20]) {
     assert.equal(zeroTurnsOff(mode), false, String(mode));
     const draft = withBrightness({ ...initialDraft, mode }, 0);
     assert.equal(isLit(draft), true, String(mode));
@@ -193,9 +195,16 @@ test("REF-042 · brilho e duração das transições da prévia", () => {
   };
   const blue = { ...red, color: { r: 0, g: 0, b: 255 } };
   const off = { kind: "off" };
+  const spectrum = { kind: "spectrum", gain: 1, stepMs: 96, reverse: false };
   assert.equal(transitionMs(red, blue), 200);
   assert.equal(transitionMs(red, { ...red, gain: 0.5 }), 200);
-  assert.equal(transitionMs({ kind: "spectrum", gain: 1 }, off), 300);
+  assert.equal(transitionMs(spectrum, off), 300);
+  // Mudar só a velocidade não tem transição, mas é outra emissão.
+  const faster = { ...spectrum, stepMs: 24 };
+  assert.equal(transitionMs(spectrum, faster), 0);
+  assert.equal(transitionMs(spectrum, { ...spectrum, gain: 0.5 }), 200);
+  assert.ok(!sameEmission(spectrum, faster));
+  assert.ok(!sameEmission(spectrum, { ...spectrum, reverse: true }));
   assert.equal(transitionMs(off, red), 300);
   assert.ok(sameEmission(red, structuredClone(red)));
   assert.ok(!sameEmission(red, blue));
@@ -361,6 +370,22 @@ test("o Spectrum varia do magenta ao laranja ao longo da posição", () => {
   assert.notDeepEqual(spectrumColor(0), spectrumColor(1));
   assert.deepEqual(spectrumColor(-5), spectrumColor(0));
   assert.deepEqual(spectrumColor(5), spectrumColor(1));
+});
+
+test("REF-042 · ciclo do Spectrum como no firmware 0105", () => {
+  // Nível 5 grava o byte 0 (40 tiques por passo); nível 0, o byte 5 (240).
+  assert.deepEqual([5, 2, 0].map(spectrumStepMs), [35.5, 142, 213]);
+  assert.deepEqual([null, -1, 6].map(spectrumStepMs), [null, null, null]);
+  const hex = (step) => rgbToHex(spectrumCycleColor(step));
+  assert.deepEqual([0, 32, 64, 96, 128, 160, 192].map(hex), [
+    "#FF0000",
+    "#FFFF00",
+    "#00FF00",
+    "#00FFFF",
+    "#0000FF",
+    "#FF00FF",
+    "#FF0000",
+  ]);
 });
 
 test("cor: HEX aceita só seis dígitos e faz ida e volta", () => {

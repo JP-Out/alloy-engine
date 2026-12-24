@@ -169,6 +169,102 @@ test("REF-025 · só as legendas que não cabem em 1u usam o tamanho menor", asy
   }
 });
 
+/** Corrida das Sombras lida com o acesso que o núcleo publica hoje. */
+function shadowRace(change = {}) {
+  const state = structuredClone(vataState);
+  const { reading } = state.read.snapshot;
+  reading.effect.id = 12;
+  reading.direction = {
+    value: { raw: 0xff, choice: "first", physicalConfirmed: true },
+    read: "confirmed",
+  };
+  Object.assign(state.write.access, {
+    effects: [4, 6, 12, 20],
+    brightness: [1, 2, 3, 4, 5],
+    speed: [0, 1, 2, 3, 4, 5],
+    direction: true,
+    toggle: { lit: true, restore: null },
+    ...change,
+  });
+  return state;
+}
+
+for (const locale of ["pt-BR", "en"]) {
+  test(`REF-037 · controles da Corrida das Sombras em ${locale}`, async () => {
+    const sent = [];
+    const unverified = locale === "en" ? "Unverified" : "Em validação";
+    const show = async (state, check) => {
+      mockIPC((cmd, args) => {
+        if (cmd === "apply_vata") sent.push(args.intent);
+        return cmd === "watch_vata" ? state : null;
+      });
+      const host = document.createElement("div");
+      document.body.append(host);
+      const root = createRoot(host);
+      try {
+        await act(async () =>
+          root.render(
+            createElement(
+              LocaleContext.Provider,
+              { value: locale },
+              createElement(VataLighting, {
+                device: vata,
+                heading: { current: null },
+                demo: false,
+              }),
+            ),
+          ),
+        );
+        await settle();
+        await check(host, [
+          ...host.querySelectorAll('[role="radiogroup"] [role="radio"]'),
+        ]);
+      } finally {
+        await act(async () => root.unmount());
+        host.remove();
+        clearMocks();
+      }
+    };
+    await show(shadowRace(), async (host, [up, down]) => {
+      assert.equal(up.getAttribute("aria-checked"), "true");
+      assert.ok(!up.disabled && !down.disabled);
+      // Tudo foi ensaiado neste efeito: nada fica bloqueado nem em validação.
+      const ranges = [...host.querySelectorAll('input[type="range"]')];
+      assert.equal(ranges.length, 2);
+      assert.ok(ranges.every((input) => !input.disabled));
+      assert.ok(!host.textContent.includes(unverified));
+      const toggle = host.querySelector('[role="switch"]');
+      assert.ok(!toggle.disabled);
+      await act(async () => toggle.click());
+      assert.deepEqual(sent.splice(0), [{ kind: "lighting", on: false }]);
+      await act(async () => up.click());
+      assert.deepEqual(sent, [], "a opção atual não gera escrita");
+      await act(async () => down.click());
+      assert.deepEqual(sent, [{ kind: "direction", choice: "second" }]);
+    });
+    // Sem evidência de zero: houve leitura, e o interruptor não diz que faltou.
+    const untested = shadowRace({ toggle: null });
+    untested.read.snapshot.reading.lit = "unknown";
+    await show(untested, (host) =>
+      assert.equal(
+        host.querySelector(".vata-toggle-unavailable").textContent,
+        unverified,
+      ),
+    );
+    // Pendente: mostra o que foi pedido e não aceita outro pedido.
+    const pending = shadowRace();
+    pending.write.access = null;
+    pending.write.pending = { kind: "direction", choice: "second" };
+    await show(pending, (host, [up, down]) => {
+      assert.equal(down.getAttribute("aria-checked"), "true");
+      assert.ok(up.disabled && down.disabled);
+    });
+    await show(shadowRace({ direction: false }), (host, [up, down]) =>
+      assert.ok(up.disabled && down.disabled),
+    );
+  });
+}
+
 test("REF-042 · transição por tipo de mudança, sem piscar durante a leitura", async () => {
   const host = document.createElement("div");
   const root = createRoot(host);
@@ -210,4 +306,95 @@ test("REF-042 · transição por tipo de mudança, sem piscar durante a leitura"
   // Preferência "Animações da prévia RGB" desligada.
   assert.deepEqual(await show(red, { animate: false }), lit("0ms"));
   await act(async () => root.unmount());
+});
+
+test("REF-042 · o Spectrum percorre as cores, para fora de vista e retoma do ponto", async () => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  const spectrum = {
+    kind: "spectrum",
+    gain: 1,
+    stepMs: 24,
+    reverse: false,
+  };
+  const show = (emission, props = {}) =>
+    act(async () =>
+      root.render(
+        createElement(KeyboardPreview, {
+          geometry: KEYBOARD_GEOMETRIES[0],
+          emission,
+          layoutName: "ABNT2",
+          rate: "high",
+          ...props,
+        }),
+      ),
+    );
+  const group = () => host.querySelector(".vata-key").parentElement;
+  const color = () => group().style.getPropertyValue("--glow-light");
+  const own = () =>
+    new Set(
+      [...host.querySelectorAll(".vata-key")].map((key) =>
+        key.style.getPropertyValue("--glow-light"),
+      ),
+    );
+  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  await show(spectrum);
+  assert.equal(color(), "#FF0000");
+  assert.deepEqual([...own()], [""], "uma cor só, do grupo");
+  await wait(300);
+  assert.notEqual(color(), "#FF0000");
+  assert.equal(group().dataset.moving, "true");
+
+  // Direção `00` no teclado: do vermelho para o magenta, não para o amarelo.
+  const mirrored = document.createElement("div");
+  const other = createRoot(mirrored);
+  await act(async () =>
+    other.render(
+      createElement(KeyboardPreview, {
+        geometry: KEYBOARD_GEOMETRIES[0],
+        emission: { ...spectrum, reverse: true },
+        layoutName: "ABNT2",
+        rate: "high",
+      }),
+    ),
+  );
+  await wait(300);
+  const back = mirrored
+    .querySelector(".vata-key")
+    .parentElement.style.getPropertyValue("--glow-light");
+  assert.match(back, /^#FF00(?!00)/, "vermelho para magenta");
+  await act(async () => other.unmount());
+
+  // Configurações abertas por cima: para.
+  await show(spectrum, { active: false });
+  const paused = color();
+  assert.equal(group().dataset.moving, undefined);
+  await wait(200);
+  assert.equal(color(), paused);
+
+  // Apagar esmaece a partir da cor atual e ligar retoma dela.
+  await show(spectrum);
+  await show({ kind: "off" });
+  const dark = color();
+  await wait(200);
+  assert.equal(color(), dark);
+  await show(spectrum);
+  assert.equal(color(), dark);
+  assert.equal(group().dataset.moving, undefined, "espera os 300 ms");
+  await wait(600);
+  assert.notEqual(color(), dark);
+
+  // Sem animação, ou com velocidade desconhecida: faixas paradas.
+  for (const [emission, props] of [
+    [spectrum, { animate: false }],
+    [{ ...spectrum, stepMs: null }, {}],
+  ]) {
+    await show(emission, props);
+    assert.ok(own().size > 10);
+    assert.equal(group().dataset.moving, undefined);
+  }
+  await act(async () => root.unmount());
+  host.remove();
 });

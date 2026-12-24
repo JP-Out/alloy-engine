@@ -1586,7 +1586,7 @@ Exige a unidade no perfil 1 e a escrita habilitada. Anote efeito, brilho e veloc
 | Sólido: repetir brilho e interruptor | Mesmo comportamento, com a cor preservada |
 | Apagar pelos atalhos do próprio teclado e voltar à janela | Interruptor desligado e possibilidade de religar pela tela |
 | Ajustar com as setas, uma após a outra | Cada seta anda um nível e o foco continua no controle |
-| Corrida das Sombras | Brilho e velocidade visíveis e desabilitados (REF-037) |
+| Corrida das Sombras | Mesmo comportamento de brilho, velocidade e interruptor do Spectrum; direção editável (REF-037) |
 
 ### Resultado no VATA PRO em 22/12/2026
 
@@ -1594,9 +1594,71 @@ No Alloy Dev do PR #75 (`4136f6a`), o usuário confirmou no teclado, perfil 1, q
 
 A leitura final pelo auxiliar confirmou o perfil, o efeito Sólido, o brilho e a cor originais. O comportamento no mínimo foi observado visualmente. Esta rodada não aferiu cada degrau de brilho, atalhos físicos, foco das setas ou Corrida das Sombras.
 
+## REF-037 e REF-041 · Efeitos do VATA PRO
+
+### Causa do bloqueio na Corrida das Sombras (23/12/2026)
+
+Leitura do código e dos registros, sem teclado. A leitura do efeito 12 funciona. O que a tela bloqueava vinha de quatro pontos do Alloy:
+
+| Na tela | Causa |
+| --- | --- |
+| "Sem leitura" no lugar do interruptor | `zero_turns_off` só inclui Spectrum e Sólido; nos demais efeitos o estado aceso ou apagado fica desconhecido. O texto estava errado: havia leitura |
+| Brilho desabilitado | `level_domain(12, Brightness)` vazio. O brilho nunca foi escrito com esse efeito ativo |
+| Velocidade desabilitada | `level_domain(12, Speed)` vazio, pelo mesmo motivo. O sentido da escala também não é conhecido |
+| Direção desabilitada | Não existia operação de direção no núcleo nem no auxiliar, embora `ff → 00 → ff` já estivesse escrito, relido e restaurado em bancada |
+
+O Customizável tem o mesmo bloqueio de brilho e interruptor, pela mesma causa. Correção sem teclado: direção liberada e "Em validação" quando houve leitura. Brilho, velocidade e interruptor foram liberados depois do ensaio abaixo.
+
+### Resultado da Corrida das Sombras no VATA PRO em 24/12/2026 (UTC)
+
+Roteiro automático, versão `f9d5322`, perfil 1, com autorização do usuário.
+
+| Campo | Resultado |
+| --- | --- |
+| Brilho 0, 1 e 5 | Apagado, fraco e forte |
+| Velocidade 0 e 5 | 0 é a mais rápida, como no Spectrum |
+| Direção `ff` e `00` | Para cima e para baixo, como a tela do roteiro disse |
+
+Todos os valores foram relidos. O original (Sólido, `#5B380A`, brilho 100%) voltou idêntico, conferido também por uma leitura à parte. A primeira passada foi rápida demais para o usuário julgar, e a resposta registrada parece ser a da repetição. O número exato de escritas não ficou no arquivo.
+
+Liberado: brilho 1 a 5, interruptor e velocidade 0 a 5. Os níveis intermediários não foram ensaiados neste efeito.
+
+**Pela tela do Alloy, no mesmo dia, versão `13f9bd4`:** o usuário confirmou no teclado o efeito, o brilho em 0%, a velocidade em 0%, a direção para cima, desligar, ligar e a volta ao Sólido. As leituras bateram com cada passo. Em "desligar", a primeira leitura do roteiro trouxe a iluminação ligada: pelos registros do Alloy, ela cabe no intervalo em que o usuário já tinha religado, antes de desligar de novo. O registro do perfil 1 era `06 05 00 00 00 5b 38 0a` antes e depois, e os três registros continuavam iguais à cópia após reiniciar o computador. Foram uma gravação do roteiro e 14 pela tela, todas confirmadas pela releitura em 60 a 63 ms. A lista de efeitos em colunas, que veio depois da main, não foi vista nesse teste.
+
+### Roteiro automático
+
+`diagnosticos/redragon/testes/efeitos_vata.py`. Exige autorização: escreve no teclado e a seleção de efeito fica na memória do aparelho. Com o Alloy fechado e o perfil 1 ativo:
+
+```sh
+sudo -g alloy-hid python3 diagnosticos/redragon/testes/efeitos_vata.py --executar corrida
+sudo -g alloy-hid python3 diagnosticos/redragon/testes/efeitos_vata.py --executar catalogo
+```
+
+O grupo é o do auxiliar, sem root. O roteiro guarda os três registros em `~/.local/share/alloy-engine/ensaio-iluminacao/`, usa a trava do auxiliar para o Alloy não escrever ao mesmo tempo e recusa uma conexão que o auxiliar tenha bloqueado. Para na primeira resposta ou releitura diferente do pedido e devolve o estado original em qualquer saída: fim, `q`, Ctrl+C, erro ou terminal fechado. Se a devolução não for confirmada, por exemplo porque o cabo saiu, reconecte o cabo do teclado antes de abrir o Alloy.
+
+Se faltar energia, o cabo sair ou o processo for morto, a cópia, gravada em disco antes da primeira escrita, continua com `"devolvido": false`. Um novo ensaio é recusado até a devolução por ela:
+
+```sh
+sudo -g alloy-hid python3 diagnosticos/redragon/testes/efeitos_vata.py --restaurar
+```
+
+O comando confere a cópia, para se algo fora dos campos do ensaio tiver mudado, escreve só o que difere, numa transação, relê e só então marca a cópia como devolvida.
+
+Usa só amostras: brilho 0, 1 e 5, velocidade 0 e 5, os dois sentidos e duas cores. São até 9 transações na corrida e até 117 no catálogo, contando a devolução; repetir um efeito com `r` soma até 8. Segue os limites do auxiliar, com 500 ms entre escritas e no máximo 20 por minuto, e para em 180 por execução. O catálogo leva cerca de 6 minutos, sem contar as respostas.
+
+| O que libera | Critério |
+| --- | --- |
+| Brilho 1 a 5 e interruptor | 0, 1 e 5 relidos, com apagado, fraco e forte vistos a olho. Os níveis 2 a 4 seguem a tabela única do firmware, já usada em Spectrum e Sólido |
+| Velocidade | Os dois extremos relidos e o mais rápido identificado. "Iguais" mantém o controle fechado |
+| Direção | Os dois sentidos vistos como a tela do roteiro disse |
+| Cor | Vermelho e azul vistos |
+| Efeito no seletor | Todos os controles dele aprovados |
+
+Conferido sem teclado em 23/12/2026: vetores documentados, recusa de relatórios fora do escopo, falha em cada escrita, byte alheio alterado, terminal fechado com a pergunta aberta (pty real, com e sem SIGHUP), falha ao escrever na tela, processo morto com SIGKILL e recuperação por `--restaurar`, cópia inválida ou já devolvida, conexão bloqueada, limites de frequência, interrupção e retomada.
+
 ## REF-042 · Transições da prévia
 
-Primeira parte: ligar, apagar, cor e brilho no Spectrum e no Sólido. O movimento do Spectrum espera a medição da ordem das cores, da distribuição e do período.
+Primeira parte: ligar, apagar, cor e brilho no Spectrum e no Sólido.
 
 | Situação | Resultado esperado |
 | --- | --- |
@@ -1609,6 +1671,32 @@ Primeira parte: ligar, apagar, cor e brilho no Spectrum e no Sólido. O moviment
 A intensidade usa a tabela de brilho do firmware 0105 com uma raiz de 2,2, que é escolha visual e não medição do teclado.
 
 Conferido em 23/12/2026 no WebKitGTK 2.52.6, com IPC simulado, nos temas escuro e claro: quadros parados no meio de cada transição, os cinco níveis de brilho e a releitura. Não conferido no computador do usuário nem medido o custo de CPU.
+
+### Movimento do Spectrum
+
+A prévia segue o ciclo lido no firmware 0105: o teclado inteiro numa cor só, no sentido do byte de direção lido: `00` vai de vermelho a magenta, azul, ciano, verde, amarelo e de volta; `ff` faz o contrário. As faixas do protótipo ficam só como quadro parado, sem animação.
+
+| Velocidade | Uma volta completa | Origem |
+| --- | --- | --- |
+| 0% (nível 0) | 40,9 s | Proporção do firmware, não medida |
+| 40% (nível 2) | 27,3 s | Proporção do firmware, não medida |
+| 100% (nível 5) | 6,8 s | Cronometrada no teclado |
+
+**Conferido no teclado real em 24/12/2026 (UTC), versão `e492ad1`, sem escrita do ensaio:** o teclado inteiro fica numa cor por vez. A ordem saiu ao contrário da prévia e a volta levou 6,8 s, não 4,6 s; as duas coisas foram corrigidas depois. **Comparado de novo no mesmo dia com a versão corrigida, `bf8cc61`:** mesma ordem no teclado e na prévia; em três voltas marcadas à mão, média de 6,96 s no teclado e 6,77 s na prévia. A fase não coincide: o teclado não informa em que cor está.
+
+| Situação | Resultado esperado |
+| --- | --- |
+| Mudar a velocidade | O ritmo muda na hora, sem salto de cor |
+| Apagar e ligar | Esmaece a partir da cor atual e retoma dela |
+| Abrir as Configurações, rolar a prévia para fora ou ocultar a janela | O movimento para e depois continua do mesmo ponto |
+| **Animações da prévia RGB** desligada ou movimento reduzido | Faixas paradas |
+| **Fluidez da prévia** | Teto de 24, 30 ou 60 atualizações por segundo |
+
+Conferido no WebKitGTK 2.52, com IPC simulado, nos dois temas: ordem e volta de 6,78 a 6,83 s no nível 5, apagar, religar e parar.
+
+CPU no computador do usuário (12 núcleos), em porcentagem de um núcleo, na versão `e492ad1`: 36,6% na velocidade 100%, 12,5% a 40% e cerca de 1% parada. A versão corrigida troca de cor menos vezes por segundo; o custo dela não foi medido.
+
+Limite: o sentido com o byte `ff` vem do firmware e não foi conferido a olho.
 
 ## REF-055
 
