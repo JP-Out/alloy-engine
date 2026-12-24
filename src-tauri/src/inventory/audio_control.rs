@@ -27,8 +27,10 @@ use alloy_core::{
 use super::{BALANCED, Published};
 
 const WRITER_DEADLINE: Duration = Duration::from_millis(500);
-/// Between looks at the outputs left low by an Alloy that did not close.
+/// Between attempts to give back what a crash left low, while the headset is not released
+/// to this process. Doubles up to the limit.
 const RECOVERY_INTERVAL: Duration = Duration::from_secs(1);
+const RECOVERY_LIMIT: Duration = Duration::from_secs(30);
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(super) struct AudioGates {
@@ -151,6 +153,8 @@ struct Queue {
     activity: AstroActivity,
     view_epoch: u64,
     stop: bool,
+    /// Outputs left low by a crash were seen.
+    recover: bool,
     jobs: Vec<Job>,
 }
 
@@ -193,6 +197,15 @@ impl AudioControl {
             return None;
         }
         let queue = Arc::new((Mutex::new(Queue::default()), Condvar::new()));
+        {
+            let mut state = published.lock().unwrap();
+            queue.0.lock().unwrap().recover = state.awaits_recovery();
+            let queue = queue.clone();
+            state.recovery = Some(Box::new(move || {
+                queue.0.lock().unwrap().recover = true;
+                queue.1.notify_one();
+            }));
+        }
         let input = queue.clone();
         let worker = thread::Builder::new()
             .name("alloy-astro-audio".into())
@@ -275,12 +288,13 @@ fn run(input: &Arc<(Mutex<Queue>, Condvar)>, published: &Mutex<Published>, write
         let deadline = Instant::now() + WRITER_DEADLINE;
         writer.set(target, Effect::Gains(gains), deadline, || true)
     };
-    let mut recovering = published.lock().unwrap().awaits_recovery();
+    let recover = || {
+        return_volumes(published, Return::Recovered, write);
+        published.lock().unwrap().awaits_recovery()
+    };
+    // Next attempt and the wait after it, while the headset is refused.
+    let mut retry: Option<(Instant, Duration)> = None;
     loop {
-        if recovering {
-            return_volumes(published, Return::Recovered, write);
-            recovering = published.lock().unwrap().awaits_recovery();
-        }
         let job = {
             let mut state = queue.lock().unwrap();
             loop {
@@ -289,6 +303,15 @@ fn run(input: &Arc<(Mutex<Queue>, Condvar)>, published: &Mutex<Published>, write
                     return_volumes(published, Return::Closing, write);
                     published.lock().unwrap().volume_returns.close();
                     return;
+                }
+                let due = retry.filter(|(at, _)| *at <= Instant::now());
+                if std::mem::take(&mut state.recover) || due.is_some() {
+                    drop(state);
+                    let wait = due.map_or(RECOVERY_INTERVAL, |(_, wait)| wait);
+                    retry =
+                        recover().then(|| (Instant::now() + wait, (wait * 2).min(RECOVERY_LIMIT)));
+                    state = queue.lock().unwrap();
+                    continue;
                 }
                 if let Some(job) = state.jobs.first() {
                     if job.control.continuous()
@@ -303,20 +326,20 @@ fn run(input: &Arc<(Mutex<Queue>, Condvar)>, published: &Mutex<Published>, write
                     }
                     break state.jobs.remove(0);
                 }
-                if recovering {
-                    let (waited, timeout) = wake.wait_timeout(state, RECOVERY_INTERVAL).unwrap();
-                    state = waited;
-                    if timeout.timed_out() {
-                        drop(state);
-                        return_volumes(published, Return::Recovered, write);
-                        recovering = published.lock().unwrap().awaits_recovery();
-                        state = queue.lock().unwrap();
+                state = match retry {
+                    Some((at, _)) => {
+                        let wait = at.saturating_duration_since(Instant::now());
+                        wake.wait_timeout(state, wait).unwrap().0
                     }
-                    continue;
-                }
-                state = wake.wait(state).unwrap();
+                    None => wake.wait(state).unwrap(),
+                };
             }
         };
+        // A gesture would adopt the low volume as its reference. After a return, the
+        // epoch below refuses it, and the page shows the volume that came back.
+        if retry.is_some() && !recover() {
+            retry = None;
+        }
         let (plan, original_audio, guard) = {
             let mut state = published.lock().unwrap();
             let admission = queue.lock().unwrap();
@@ -381,14 +404,13 @@ enum Return {
 }
 
 impl Published {
-    fn awaits_recovery(&self) -> bool {
-        self.volume_returns.left()
-            || self.balances.iter().any(|(_, _, balance)| {
-                balance.recovered
-                    && BALANCED
-                        .iter()
-                        .any(|(route, _)| balance.owed(*route).is_some())
-            })
+    pub(super) fn awaits_recovery(&self) -> bool {
+        self.balances.iter().any(|(_, _, balance)| {
+            balance.recovered
+                && BALANCED
+                    .iter()
+                    .any(|(route, _)| balance.owed(*route).is_some())
+        })
     }
 }
 
@@ -415,7 +437,11 @@ fn return_volumes(
         .collect();
     for (id, generation) in devices {
         // Without the device lock, as when another Alloy holds it, nothing is written.
-        let Ok(guard) = state.acquire_physical(&id, generation) else {
+        let guard = match why {
+            Return::Closing => state.acquire_physical(&id, generation).ok(),
+            Return::Recovered => state.hold_physical(&id, generation).ok(),
+        };
+        let Some(guard) = guard else {
             if why == Return::Closing {
                 eprintln!(
                     "Volumes do balanço não devolvidos: o headset não está liberado para esta instância."
@@ -1075,6 +1101,103 @@ mod tests {
         let raised = |volumes: &mut [f64; 2]| volumes[0] = 0.5;
         assert_eq!(reopen(&end, &raised, [1, 2]), [0.5, 0.6]);
         assert_eq!(reopen(&end, &same, [7, 2]), [0.0, 0.6]);
+    }
+
+    /// Outputs left at 0% and 60% by a crash with the balance at the Chat end.
+    fn crashed(file: &Path) -> Bench {
+        let mut bench = Bench::open([0.8, 0.6], [1, 2], Some(file));
+        bench.balance(100);
+        let (volumes, record) = bench.crash(file);
+        assert_eq!(volumes, [0.0, 0.6]);
+        std::fs::write(file, record.unwrap()).unwrap();
+        Bench::open(volumes, [1, 2], None)
+    }
+
+    #[test]
+    fn a_gesture_right_after_the_outputs_appear_does_not_lose_the_return() {
+        let directory = tempfile::tempdir().unwrap();
+        let file = directory.path().join("balance.json");
+        for _ in 0..20 {
+            let mut bench = crashed(&file);
+            let outputs = {
+                let mut state = bench.published.lock().unwrap();
+                let outputs = state.audio.clone();
+                state.audio_update(AudioState::default());
+                state.volume_returns = VolumeReturns::open(file.clone());
+                outputs
+            };
+            // Published and asked at once, before the worker can look.
+            let answer = {
+                let mut state = bench.published.lock().unwrap();
+                state.audio_update(outputs);
+                assert!(state.awaits_recovery());
+                let request = AstroOperation {
+                    contract_version: CONTRACT_VERSION,
+                    id: bench.device.id.clone(),
+                    generation: bench.device.generation,
+                    hid_generation: None,
+                    revision: state.astro_revision,
+                    operation_id: 1,
+                    intent: AstroIntent::Balance {
+                        game_instance: 1,
+                        chat_instance: 2,
+                        position: -50,
+                    },
+                };
+                bench.control.as_ref().unwrap().submit(&request, &state)
+            };
+            assert_eq!(answer.unwrap().recv().unwrap(), AstroOutcome::Conflict);
+            assert_eq!(bench.volumes(), [0.8, 0.6]);
+            bench.balance(-50);
+            assert_eq!(bench.close().0, [0.8, 0.6]);
+        }
+    }
+
+    #[test]
+    fn a_refused_headset_is_retried_without_touching_the_page() {
+        use crate::platform::linux::safety::{STABLE_IDENTIFIER, test_safety};
+        use alloy_core::safety::ReleaseChannel;
+
+        let directory = tempfile::tempdir().unwrap();
+        let file = directory.path().join("balance.json");
+        let stable = test_safety(directory.path(), ReleaseChannel::Stable, STABLE_IDENTIFIER);
+        stable.prepare();
+        let dev = test_safety(
+            directory.path(),
+            ReleaseChannel::Development,
+            "dev.identifier",
+        );
+        dev.prepare();
+        let held = stable.acquire("1:2:3:4").ok().unwrap();
+        let bench = crashed(&file);
+        {
+            let mut state = bench.published.lock().unwrap();
+            let outputs = state.audio.clone();
+            state.audio_update(AudioState::default());
+            state.safety = Some(Arc::new(dev));
+            state.astro_usb = vec![(
+                bench.device.id.clone(),
+                bench.device.generation,
+                "1:2:3:4".into(),
+            )];
+            state.volume_returns = VolumeReturns::open(file.clone());
+            state.audio_update(outputs);
+        }
+        let revision = bench.published.lock().unwrap().astro_revision;
+        // The attempt of the appearance and the one a second later.
+        thread::sleep(Duration::from_millis(1300));
+        {
+            let state = bench.published.lock().unwrap();
+            assert!(state.awaits_recovery());
+            assert_eq!(state.astro_revision, revision);
+        }
+        assert_eq!(bench.volumes(), [0.0, 0.6]);
+        drop(held);
+        let until = Instant::now() + Duration::from_secs(5);
+        while bench.volumes() != [0.8, 0.6] {
+            assert!(Instant::now() < until, "não tentou de novo");
+            thread::sleep(Duration::from_millis(20));
+        }
     }
 
     #[test]

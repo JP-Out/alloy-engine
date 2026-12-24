@@ -93,6 +93,9 @@ pub struct Published {
     balances: Vec<(DeviceId, u32, BalanceSession)>,
     #[cfg(target_os = "linux")]
     volume_returns: VolumeReturns,
+    /// Wakes the audio worker when outputs left low by a crash appear.
+    #[cfg(target_os = "linux")]
+    recovery: Option<Box<dyn Fn() + Send>>,
     meter_allowed: bool,
     astro_revision: u32,
     astro_operation: Option<u32>,
@@ -265,6 +268,8 @@ impl Inventory {
             balances: Vec::new(),
             #[cfg(target_os = "linux")]
             volume_returns,
+            #[cfg(target_os = "linux")]
+            recovery: None,
             meter_allowed: false,
             astro_revision: 1,
             astro_operation: None,
@@ -1082,29 +1087,41 @@ impl Published {
         id: &DeviceId,
         generation: u32,
     ) -> Result<Option<DeviceGuard>, ()> {
-        let Some(safety) = self.safety.clone() else {
-            return Ok(None);
-        };
-        let token = self
-            .astro_usb
-            .iter()
-            .find(|(key, usb, _)| key == id && *usb == generation)
-            .map(|(_, _, token)| token.clone())
-            .ok_or(())?;
-        match safety.acquire(&token) {
+        match self.hold_physical(id, generation) {
+            Ok(None) => Ok(None),
             Ok(guard) => {
                 self.set_physical_busy(id, generation, None);
-                Ok(Some(guard))
+                Ok(guard)
             }
-            Err(Refusal::InUse(owner)) => {
+            Err(Some(Refusal::InUse(owner))) => {
                 self.set_physical_busy(id, generation, Some(owner));
                 Err(())
             }
-            Err(_) => {
+            Err(Some(_)) => {
                 self.astro_changed(None);
                 Err(())
             }
+            Err(None) => Err(()),
         }
+    }
+
+    /// The device lock without publishing the answer, for attempts nobody asked for.
+    /// `Err(None)`: the headset is no longer connected.
+    #[cfg(target_os = "linux")]
+    fn hold_physical(
+        &self,
+        id: &DeviceId,
+        generation: u32,
+    ) -> Result<Option<DeviceGuard>, Option<Refusal>> {
+        let Some(safety) = &self.safety else {
+            return Ok(None);
+        };
+        let (_, _, token) = self
+            .astro_usb
+            .iter()
+            .find(|(key, usb, _)| key == id && *usb == generation)
+            .ok_or(None)?;
+        safety.acquire(token).map(Some).map_err(Some)
     }
 
     fn physical_safety(
@@ -1629,7 +1646,12 @@ impl Published {
             })
             .collect();
         if !self.balances.is_empty() {
-            self.volume_returns.settle();
+            if self.volume_returns.settle()
+                && self.awaits_recovery()
+                && let Some(wake) = &self.recovery
+            {
+                wake();
+            }
         }
         self.save_volume_returns();
     }
@@ -1699,6 +1721,8 @@ impl Published {
             balances: Vec::new(),
             #[cfg(target_os = "linux")]
             volume_returns: Default::default(),
+            #[cfg(target_os = "linux")]
+            recovery: None,
             meter_allowed: false,
             astro_revision: 1,
             astro_operation: None,
@@ -1788,6 +1812,8 @@ mod tests {
             balances: Vec::new(),
             #[cfg(target_os = "linux")]
             volume_returns: Default::default(),
+            #[cfg(target_os = "linux")]
+            recovery: None,
             meter_allowed: false,
             astro_revision: 1,
             astro_operation: None,
@@ -1863,6 +1889,8 @@ mod tests {
             balances: Vec::new(),
             #[cfg(target_os = "linux")]
             volume_returns: Default::default(),
+            #[cfg(target_os = "linux")]
+            recovery: None,
             meter_allowed: false,
             astro_revision: 1,
             astro_operation: None,
@@ -2078,6 +2106,8 @@ mod tests {
             balances: Vec::new(),
             #[cfg(target_os = "linux")]
             volume_returns: Default::default(),
+            #[cfg(target_os = "linux")]
+            recovery: None,
             meter_allowed: false,
             astro_revision: 1,
             astro_operation: None,
@@ -2309,6 +2339,8 @@ mod tests {
             balances: Vec::new(),
             #[cfg(target_os = "linux")]
             volume_returns: Default::default(),
+            #[cfg(target_os = "linux")]
+            recovery: None,
             meter_allowed: false,
             astro_revision: 1,
             astro_operation: None,

@@ -50,10 +50,6 @@ impl VolumeReturns {
         }
     }
 
-    pub fn left(&self) -> bool {
-        !self.left.is_empty()
-    }
-
     /// The volume to give back to an output that is still as the other process left it.
     pub fn claim(&self, node: NodeIdentity, role: AudioRole, gains: &[f64]) -> Option<Vec<f64>> {
         self.left
@@ -66,9 +62,9 @@ impl VolumeReturns {
             .map(|debt| debt.reference.clone())
     }
 
-    /// The outputs were seen: what was not claimed no longer exists.
-    pub fn settle(&mut self) {
-        self.left.clear();
+    /// The outputs were seen: what was not claimed no longer exists. Whether there was any.
+    pub fn settle(&mut self) -> bool {
+        !std::mem::take(&mut self.left).is_empty()
     }
 
     pub fn save(&mut self, mut debts: Vec<Debt>) {
