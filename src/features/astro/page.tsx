@@ -446,7 +446,13 @@ function AstroMeter({
   );
 }
 
-function Field({ title, children }: { title: Text; children: ReactNode }) {
+export function Field({
+  title,
+  children,
+}: {
+  title: Text;
+  children: ReactNode;
+}) {
   const t = useText();
   return (
     <div className="astro-row">
@@ -595,7 +601,7 @@ function AstroSettings({
   );
 }
 
-function BatteryPolicy({
+export function BatteryPolicy({
   preference,
   allowed,
   busy,

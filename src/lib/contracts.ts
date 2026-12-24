@@ -139,11 +139,28 @@ rate: number, ratePending: boolean, rates: Array<number>,
  */
 savable: boolean, };
 export type DexSave = "idle" | "saving" | "failed" | "unconfirmed";
+export type DexIdentity = { 
+/**
+ * Of what is plugged into the computer: the receiver or the mouse.
+ */
+link: DexLink, usbId: string, usbRevision: string, 
+/**
+ * `None` while the mouse does not answer.
+ */
+application: string | null, bootloader: string | null, 
+/**
+ * `None` by cable: the receiver is not the one in use.
+ */
+receiver: string | null, };
 export type DexSnapshot = { source: InventorySource, id: DeviceId, generation: number, revision: number, 
 /**
  * `None` while the mouse does not answer.
  */
-link: DexLink | null, battery: AstroBattery | null, dpi: Array<DpiRange>, lods: Array<number>, 
+link: DexLink | null, battery: AstroBattery | null, 
+/**
+ * `None` with nothing plugged in.
+ */
+identity: DexIdentity | null, dpi: Array<DpiRange>, lods: Array<number>, 
 /**
  * Only from the current reading, never the last known values.
  */

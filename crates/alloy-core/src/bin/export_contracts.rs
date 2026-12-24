@@ -93,6 +93,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         dex::DexLevel::decl(&config),
         dex::DexSettings::decl(&config),
         dex::DexSave::decl(&config),
+        dex::DexIdentity::decl(&config),
         dex::DexSnapshot::decl(&config),
         dex::DexIntent::decl(&config),
         SessionServices::decl(&config),

@@ -764,13 +764,31 @@ function AppContent({
                     global={prefs}
                   />
                 )
-              ) : device?.model === "logitech_superlight2_dex" &&
-                route.view === "controls" ? (
+              ) : device?.model === "logitech_superlight2_dex" ? (
                 <DexPage
                   key={`${device.id}:${device.generation}`}
+                  settings={route.view === "settings"}
                   device={device}
                   visible={!settingsOpen}
                   heading={heading}
+                  originalName={
+                    original.find(({ id }) => id === device.id)?.displayName ??
+                    device.displayName
+                  }
+                  preferences={preferences?.find(({ id }) => id === device.id)}
+                  global={prefs}
+                  preferencesBusy={store.pending || !store.snapshot}
+                  preferencesError={store.error}
+                  onRename={(name) =>
+                    store.write((revision) =>
+                      renameDevice(device.id, name, revision),
+                    )
+                  }
+                  onBattery={(battery) =>
+                    store.write((revision) =>
+                      saveDeviceBattery(device.id, battery, revision),
+                    )
+                  }
                 />
               ) : (
                 <div

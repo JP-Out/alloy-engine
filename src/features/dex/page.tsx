@@ -29,6 +29,7 @@ import { AstroCard, BatteryIndicator, Help } from "../astro/controls";
 import { DeviceHeader, DeviceHeaderItem } from "../navigation/device-header";
 import { useDex } from "./client";
 import { DpiSlider } from "./controls";
+import { DexSettingsView, type DexPreferences } from "./settings";
 import {
   dpiText,
   dpiValues,
@@ -44,12 +45,15 @@ const stateText = {
   unanswered: "Sem resposta",
 } as const satisfies Record<MouseState, Text>;
 
-/** Controles do mouse Logitech DEX (REF-050). */
+/** Controles (REF-050) e Configurações (REF-048) do mouse Logitech DEX. */
 export function DexPage({
+  settings: settingsView,
   device,
   visible,
   heading,
-}: {
+  ...preferences
+}: DexPreferences & {
+  settings: boolean;
   device: DeviceSnapshot;
   visible: boolean;
   heading: RefObject<HTMLHeadingElement | null>;
@@ -63,6 +67,16 @@ export function DexPage({
   );
   const current = connected ? snapshot : null;
   const state = mouseState(device, current);
+  if (settingsView)
+    return (
+      <DexSettingsView
+        {...preferences}
+        device={device}
+        heading={heading}
+        snapshot={current}
+        state={state}
+      />
+    );
   const wired = current?.link
     ? current.link === "cable"
     : device.transport === "usb";
