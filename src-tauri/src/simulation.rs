@@ -64,6 +64,7 @@ fn astro(availability: Availability) -> DeviceSnapshot {
         display_name: "ASTRO A50 Wireless Gen 4 PC/Xbox".into(),
         connection: ConnectionState::Connected,
         headset: Some(ConnectionState::Connected),
+        connecting: false,
         battery_power: None,
         recognition: Recognition::Recognized,
         access: TransportAccess::Simulated,
@@ -82,6 +83,7 @@ fn redragon(connected: bool) -> DeviceSnapshot {
         model: DeviceModel::RedragonVataProAbnt2,
         display_name: "Redragon VATA PRO K580RGB-PRO ABNT2".into(),
         headset: None,
+        connecting: false,
         battery_power: None,
         connection: if connected {
             ConnectionState::Connected
@@ -123,6 +125,7 @@ fn dex(availability: Availability) -> DeviceSnapshot {
         model: DeviceModel::LogitechSuperlight2Dex,
         display_name: "Logitech G PRO X SUPERLIGHT 2 DEX".into(),
         connection: ConnectionState::Connected,
+        connecting: false,
         headset: Some(if answers {
             ConnectionState::Connected
         } else {

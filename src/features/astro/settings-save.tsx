@@ -85,6 +85,7 @@ export function SettingsSaveHeader({
   title,
   label,
   save: current,
+  connecting,
   own,
   onSave,
   onOpenEqualizer,
@@ -92,6 +93,8 @@ export function SettingsSaveHeader({
   title: ReactNode;
   label: Text;
   save: SettingsSave | null | undefined;
+  /** A base foi conectada há pouco e os ajustes esperam a primeira leitura. */
+  connecting: boolean | undefined;
   /** Os ajustes deste grupo. */
   own: readonly NativeSetting[];
   onSave: (settings: PendingNative[]) => void;
@@ -125,8 +128,14 @@ export function SettingsSaveHeader({
         <span
           className="astro-save-state"
           role="status"
-          data-state={save?.state}
+          data-state={connecting ? "connecting" : save?.state}
         >
+          {connecting && (
+            <>
+              <LoaderCircle size={14} aria-hidden className="eq-saving" />
+              {t("Conectando…")}
+            </>
+          )}
           {save && status && (
             <>
               <StateIcon state={save.state} />

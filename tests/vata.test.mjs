@@ -8,7 +8,7 @@ import {
   VATA_LEVEL_MAX,
 } from "../src/lib/contracts.ts";
 import { choices } from "../src/features/settings/options.ts";
-import { catalogKey } from "../src/features/vata/catalog-keys.ts";
+import { catalogGrid, catalogKey } from "../src/features/vata/catalog-keys.ts";
 import {
   emissionTones,
   hslToRgb,
@@ -320,6 +320,37 @@ test("teclas da lista de efeitos: navegação, escolha, Escape e Tab", () => {
   // Shift+Tab chega com a mesma `key` e segue o mesmo caminho.
   assert.deepEqual(catalogKey("Tab", 3, 18), { type: "leave" });
   assert.equal(catalogKey("a", 3, 18), null);
+});
+
+test("REF-041 · colunas de 7, limitadas ao que cabe no cartão", () => {
+  for (const [count, fit, columns, rows] of [
+    [4, 3, 1, 4],
+    [7, 3, 1, 7],
+    [8, 3, 2, 7],
+    [14, 3, 2, 7],
+    [15, 3, 3, 7],
+    [19, 5, 3, 7],
+    // Menos colunas que o necessário: as linhas crescem e a lista rola.
+    [19, 2, 2, 10],
+    [19, 1, 1, 19],
+    [19, 0, 1, 19],
+  ])
+    assert.deepEqual(
+      catalogGrid(count, fit),
+      { columns, rows },
+      `${count} efeitos, ${fit} colunas`,
+    );
+});
+
+test("REF-041 · ← e → trocam de coluna", () => {
+  const press = (key, active) => catalogKey(key, active, 18, 7)?.index;
+  assert.equal(press("ArrowRight", 3), 10);
+  assert.equal(press("ArrowLeft", 10), 3);
+  assert.equal(press("ArrowRight", 13), 18, "coluna mais curta: o último");
+  assert.equal(press("ArrowRight", 18), 18, "já na última coluna");
+  assert.equal(press("ArrowLeft", 2), 2, "já na primeira coluna");
+  assert.equal(press("ArrowDown", 6), 7, "a ordem segue pela coluna seguinte");
+  assert.equal(catalogKey("ArrowRight", 1, 3), null, "uma coluna só");
 });
 
 test("a acessibilidade dos controles segue o contrato do componente", () => {

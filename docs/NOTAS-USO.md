@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Evitar textos explicativos sobre o funcionamento interno da interface (tooltips e notas do tipo "como isso funciona"): manter apenas mensagens curtas que informem um fato ou um estado úteis ao usuário. Manter tudo padronizado: usar somente as cores, os tamanhos e os espaçamentos já definidos no Design System (quadro Foundations do Figma: https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65), sem inventar valores novos; se faltar um valor, defini-lo primeiro no Figma a partir dos tokens existentes. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 11 referências pendentes — nenhuma de interface, 6 de lógica e 5 de prototipação.
+**Resumo:** 12 referências pendentes — nenhuma de interface, 5 de lógica e 7 de prototipação.
 
 ## Ordem de execução
 
@@ -89,7 +89,7 @@ Prototipar com os componentes e tokens do Foundations, nos dois temas, e entrega
 
 **3b. Com dispositivo físico (leituras e escritas ao vivo reversíveis seguem a exceção do AGENTS.md; parar para autorização antes de gravação em memória, ação física ou outro caso que ele não libere):**
 
-**Situação em 22/12/2026:** concluída a REF-039 (PR #75). Da REF-047, falta só a medição acústica do canal Bate-papo; as demais estão pendentes.
+**Situação em 23/12/2026:** concluídas a REF-039 (PR #75) e as REFs 012 e 016 (PR #96). Da REF-047, falta só a medição acústica do canal Bate-papo; as demais estão pendentes.
 
 | Ordem | REF     | O que investigar                                                   | Destrava                                 |
 | ----- | ------- | ------------------------------------------------------------------ | ---------------------------------------- |
@@ -126,9 +126,21 @@ Prototipar com os componentes e tokens do Foundations, nos dois temas, e entrega
 | 3     | REF-043 | Tecla pressionada acende e esmaece na prévia (PR #84, concluída) | Onda 2                                    |
 | 4     | REF-025 | Novos layouts e formatos de teclado                             | Onda 3a                                   |
 | 5     | REF-048 | Tela do mouse Logitech DEX: prototipar só o que ele controla    | Aprovada; tela em revisão                 |
-| 6     | REF-049 | Não exibir o P/N do periférico na interface                     | Aplicar a todas as telas de Identificação |
+| 6     | REF-049 | Não exibir o P/N do periférico na interface (concluída)         | Aplicar a todas as telas de Identificação |
 | 7     | REF-050 | Controles do mouse em dois cards, com níveis de DPI na memória  | Tela na main; ensaio dos níveis           |
-| 8     | REF-051 | Perfis do mouse: faixa de perfis (ideia futura)                 | Ensaio de troca de perfil                 |
+| 8     | REF-051 | Perfis do mouse: faixa de perfis (ideia futura)                 | Guardada; depende de remapear botões      |
+
+### Onda 6 — Personalizar a imagem dos periféricos
+
+Uma referência por PR, nesta ordem. Antes do código, o usuário aprova o protótipo e a [prancha de estados complementares](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=927-80598), desenhada em 23/12/2026.
+
+| Ordem | REF     | O que é                                                          | Depende de                                      |
+| ----- | ------- | ---------------------------------------------------------------- | ----------------------------------------------- |
+| 1     | REF-065 | Janela Editar dispositivo, com nome e 70 desenhos Alloy Core     | Aprovação do protótipo e da prancha complementar |
+| 2     | REF-066 | Imagem personalizada: importar, guardar e remover                | REF-065; teste de arrastar arquivo no WebKitGTK |
+| 3     | REF-067 | Enquadramento da imagem: escala, rotação e posição               | REF-066                                         |
+
+As REFs 066 e 067 chegam juntas ao usuário: sem o enquadramento, a tela de importação fica diferente do protótipo.
 
 ## Interface e consistência visual
 
@@ -542,7 +554,8 @@ Ajustes de regras, estados, navegação e interação. Inclui, futuramente, regr
 ### REF-012 — Carregar automaticamente as memórias do headset ao abrir o equalizador
 
 - **Data:** 12/12/2026
-- **Status:** Pendente
+- **Status:** Concluída (23/12/2026, PR #96). Imagens e merge aprovados pelo usuário. Passou no [ensaio no A50](../TESTING.md#resultado-no-a50--23122026-1), sem gravação, na segunda tentativa: na primeira, a base estava com um bloqueio de segurança de causa desconhecida (REF-068).
+- **Solução:** O Equalizador lê os três slots ao abrir e ao voltar a ficar visível, sem escrever nada. **Ler memória** deixa de ser permanente e só aparece depois de uma falha. Recarregar (REF-011) também relê. O comportamento abaixo é o anterior à mudança. [Validação](../TESTING.md#ref-012-e-ref-016--leitura-automática-e-ativação-de-slots).
 - **Área:** ASTRO A50 / Equalizador
 - **Categoria:** Lógica e comportamento funcional
 - **Comportamento atual:** Ao acessar o equalizador, as memórias físicas do headset não são apresentadas até que o usuário pressione o botão `Ler memória`.
@@ -560,7 +573,9 @@ Ajustes de regras, estados, navegação e interação. Inclui, futuramente, regr
 ### REF-016 — Investigar conflito de memória ao ativar slots do headset
 
 - **Data:** 12/12/2026
-- **Status:** Pendente — investigação de falha
+- **Status:** Concluída (23/12/2026, PR #96). Merge aprovado pelo usuário. No [ensaio no A50](../TESTING.md#resultado-no-a50--23122026-1), seis trocas logo após reabrir a interface HID foram confirmadas, e uma mudança real foi recusada sem nada enviado.
+- **Causa comprovada em teste:** Ao voltar de oculta, a janela reabre a interface HID e a leitura anterior perde a validade. Uma ativação pedida antes da próxima consulta, em até dois segundos, era recusada como conflito, sem nada ter mudado e sem nada ser enviado ao headset. Não há como provar que esse foi o gatilho do relato de 12/12/2026; ele é compatível com o aviso descrito.
+- **Solução:** A ativação relê a memória inteira antes de enviar. Se nada mudou, segue; se algo mudou, nada é enviado. Gravar e restaurar mantêm a recusa. [Validação](../TESTING.md#ref-012-e-ref-016--leitura-automática-e-ativação-de-slots).
 - **Área:** ASTRO A50 / Equalizador / Memória do headset
 - **Categoria:** Lógica e comportamento funcional
 - **Comportamento atual:** Durante o uso das memórias físicas do headset, especialmente ao acionar `Ativar slot`, o aplicativo apresenta o aviso: “A memória mudou durante a leitura. Atualize para comparar.” Ainda não foi confirmado se a ativação física é concluída, bloqueada ou se o aviso é indevido.
@@ -665,7 +680,7 @@ Ajustes de regras, estados, navegação e interação. Inclui, futuramente, regr
 ### REF-029 — Ocultar o botão Desfazer depois de Restaurar os parâmetros do preset
 
 - **Data:** 13/12/2026
-- **Status:** Concluída (16/12/2026, merge do PR #42). O usuário testou no WebKitGTK pelo `npm run preview` (nos dois temas), aprovou no Figma os botões Desfazer das quatro telas do equalizador e autorizou o merge em 16/12/2026. Ampliação: `710584b`, correções `e62e2b3` e `1339538`. Revisão DuoForge 4/5 aprovou `f52bdb7` em 16/12/2026 (Chromium com IPC simulado de 360 a 1024 px, nos dois temas; 180 testes); um não impeditivo não aplicado: com uma edição já aplicada e o foco num campo de texto do editor, manter Home (ou End) pressionado bloqueia o Ctrl+Z até soltar a tecla, porque o editor conta as teclas de ajuste capturadas na seção inteira. Revisão DuoForge 3/5 (`63e5091`) pediu, para esta REF, que o Ctrl+Z não agisse durante um ajuste em andamento: um arraste que volta ao valor inicial com o mouse pressionado passava pela comparação entre rascunho e valor confirmado, e o atalho desfazia a edição anterior; corrigido em `1339538`: o editor registra o ponteiro pressionado (até a soltura na janela) e as teclas de ajuste mantidas, e o atalho não age nesse intervalo, com teste de regressão. Revisão DuoForge 2/5 (`46f8a50`, obrigatórias 1/2) pediu um item, corrigido em `e62e2b3`: com as bandas já iguais à referência (0 → 3 → 0), `restore` saía antes de esvaziar o histórico e o Desfazer trazia o 3 de volta; agora só encerra o histórico, sem gravar de novo (na interface o Restaurar fica desabilitado nesse estado). Teste da sequência em `tests/equalizer.test.mjs`. Ampliação: Ctrl+Z (ou Meta+Z), sem Shift, Alt nem composição, aciona o Desfazer pela regra de `src/features/astro/equalizer/undo-key.ts`, ligada à página do equalizador só quando ela está ativa (Configurações fechadas), sem diálogo próprio aberto e sem ajuste em andamento; como o Esc da REF-004, cede a menus e diálogos abertos e a outros campos de texto. O botão anuncia o atalho com `aria-keyshortcuts` (o tooltip não mudou). Nos campos numéricos do editor (`data-eq-undo`: ganho do Básico e campos do Avançado), um texto pendente é descartado primeiro e, sem ele, o atalho desfaz a última edição; o desfazer nativo do navegador fica bloqueado nesses campos porque usa uma pilha da página inteira: no Chromium, ele revertia o texto de outro campo de ganho sem aplicar o valor. Testes: `tests/equalizer.test.mjs` (regra do atalho) e `tests/dom/undo.test.mjs` (fora e dentro dos campos, fader, texto pendente, sem histórico, depois de Restaurar; falha sem o ouvinte). No Chromium com teclado real: com o foco num campo de ganho, Ctrl+Z desfez as edições em ordem e os campos mostraram sempre os valores aplicados. Implementação inicial (`891540f`) aprovada na revisão DuoForge 1/5: Causa confirmada: `restore` passava por `finishBands`, que empilha o estado anterior no histórico como numa edição comum; o Desfazer (visível com histórico) ficava na tela e trazia de volta o que foi restaurado. Agora Restaurar volta às bandas de referência e esvazia o histórico; o Desfazer some e só reaparece com uma nova edição, que é tudo o que ele desfaz. Ponto de decisão: prevalece o comportamento pedido pelo usuário (Restaurar é definitivo para o histórico da sessão), registrado em ASTRO_A50.md. As demais ações que redefinem a base já recomeçavam o histórico (abrir o equalizador, descartar ou salvar como cópia o rascunho de um preset de fábrica, criar, duplicar ou importar um preset, que entra com histórico vazio, e recarregar um preset sem pendências); renomear só troca os metadados e mantém o histórico das bandas. A visibilidade do Desfazer vem de uma regra única (`canUndo` em `model.ts`). Sem mudança na confirmação dos presets personalizados, na gravação do Restaurar nem em escritas físicas (o equalizador local não grava no headset). Testes: `tests/equalizer.test.mjs` (Restaurar esvazia o histórico, Desfazer sem histórico não grava, nova edição desfaz só ela; o teste antigo que esperava desfazer o Restaurar foi atualizado) e `tests/dom/undo.test.mjs` (o botão some após Restaurar e volta com nova edição, nos modos Básico e Avançado), mais a validação completa do AGENTS.md. Pendente: validação no WebKitGTK (`npm run preview`). Revisão DuoForge 1/5 aprovou `c1fe5e3` (obrigatórias 0/2), em 16/12/2026; um não impeditivo, aplicado depois em `fafb880` a pedido do usuário: `tests/dom/undo.test.mjs` comparava nós DOM diretamente entre si ou com `null` (a convenção do TESTING.md prefere comparar booleanos, como `undo() === null`, para o node:test não inspecionar a árvore numa falha).
+- **Status:** Concluída (16/12/2026, merge do PR #42). O usuário testou no WebKitGTK pelo `npm run preview` (nos dois temas), aprovou no Figma os botões Desfazer das quatro telas do equalizador e autorizou o merge em 16/12/2026. Ampliação: `710584b`, correções `e62e2b3` e `1339538`. Revisão DuoForge 4/5 aprovou `f52bdb7` em 16/12/2026 (Chromium com IPC simulado de 360 a 1024 px, nos dois temas; 180 testes); um não impeditivo não aplicado: com uma edição já aplicada e o foco num campo de texto do editor, manter Home (ou End) pressionado bloqueia o Ctrl+Z até soltar a tecla, porque o editor conta as teclas de ajuste capturadas na seção inteira. Corrigido depois, em 23/12/2026: num campo de texto, essas teclas não contam mais como ajuste em andamento. Revisão DuoForge 3/5 (`63e5091`) pediu, para esta REF, que o Ctrl+Z não agisse durante um ajuste em andamento: um arraste que volta ao valor inicial com o mouse pressionado passava pela comparação entre rascunho e valor confirmado, e o atalho desfazia a edição anterior; corrigido em `1339538`: o editor registra o ponteiro pressionado (até a soltura na janela) e as teclas de ajuste mantidas, e o atalho não age nesse intervalo, com teste de regressão. Revisão DuoForge 2/5 (`46f8a50`, obrigatórias 1/2) pediu um item, corrigido em `e62e2b3`: com as bandas já iguais à referência (0 → 3 → 0), `restore` saía antes de esvaziar o histórico e o Desfazer trazia o 3 de volta; agora só encerra o histórico, sem gravar de novo (na interface o Restaurar fica desabilitado nesse estado). Teste da sequência em `tests/equalizer.test.mjs`. Ampliação: Ctrl+Z (ou Meta+Z), sem Shift, Alt nem composição, aciona o Desfazer pela regra de `src/features/astro/equalizer/undo-key.ts`, ligada à página do equalizador só quando ela está ativa (Configurações fechadas), sem diálogo próprio aberto e sem ajuste em andamento; como o Esc da REF-004, cede a menus e diálogos abertos e a outros campos de texto. O botão anuncia o atalho com `aria-keyshortcuts` (o tooltip não mudou). Nos campos numéricos do editor (`data-eq-undo`: ganho do Básico e campos do Avançado), um texto pendente é descartado primeiro e, sem ele, o atalho desfaz a última edição; o desfazer nativo do navegador fica bloqueado nesses campos porque usa uma pilha da página inteira: no Chromium, ele revertia o texto de outro campo de ganho sem aplicar o valor. Testes: `tests/equalizer.test.mjs` (regra do atalho) e `tests/dom/undo.test.mjs` (fora e dentro dos campos, fader, texto pendente, sem histórico, depois de Restaurar; falha sem o ouvinte). No Chromium com teclado real: com o foco num campo de ganho, Ctrl+Z desfez as edições em ordem e os campos mostraram sempre os valores aplicados. Implementação inicial (`891540f`) aprovada na revisão DuoForge 1/5: Causa confirmada: `restore` passava por `finishBands`, que empilha o estado anterior no histórico como numa edição comum; o Desfazer (visível com histórico) ficava na tela e trazia de volta o que foi restaurado. Agora Restaurar volta às bandas de referência e esvazia o histórico; o Desfazer some e só reaparece com uma nova edição, que é tudo o que ele desfaz. Ponto de decisão: prevalece o comportamento pedido pelo usuário (Restaurar é definitivo para o histórico da sessão), registrado em ASTRO_A50.md. As demais ações que redefinem a base já recomeçavam o histórico (abrir o equalizador, descartar ou salvar como cópia o rascunho de um preset de fábrica, criar, duplicar ou importar um preset, que entra com histórico vazio, e recarregar um preset sem pendências); renomear só troca os metadados e mantém o histórico das bandas. A visibilidade do Desfazer vem de uma regra única (`canUndo` em `model.ts`). Sem mudança na confirmação dos presets personalizados, na gravação do Restaurar nem em escritas físicas (o equalizador local não grava no headset). Testes: `tests/equalizer.test.mjs` (Restaurar esvazia o histórico, Desfazer sem histórico não grava, nova edição desfaz só ela; o teste antigo que esperava desfazer o Restaurar foi atualizado) e `tests/dom/undo.test.mjs` (o botão some após Restaurar e volta com nova edição, nos modos Básico e Avançado), mais a validação completa do AGENTS.md. Pendente: validação no WebKitGTK (`npm run preview`). Revisão DuoForge 1/5 aprovou `c1fe5e3` (obrigatórias 0/2), em 16/12/2026; um não impeditivo, aplicado depois em `fafb880` a pedido do usuário: `tests/dom/undo.test.mjs` comparava nós DOM diretamente entre si ou com `null` (a convenção do TESTING.md prefere comparar booleanos, como `undo() === null`, para o node:test não inspecionar a árvore numa falha).
 - **Área:** ASTRO A50 / Equalizador / Histórico de edição (Desfazer e Restaurar)
 - **Categoria:** Lógica e comportamento funcional
 - **Comportamento atual:** Depois de editar o equalizador, o botão Desfazer aparece. Ao acionar Restaurar, que devolve os parâmetros do preset ao estado original e, portanto, reverte todas as modificações, o botão Desfazer continua visível. Para o usuário, isso é incoerente: após restaurar, não haveria mais nada a desfazer. Leitura inicial do código: Restaurar é executado como uma nova edição e registra o estado anterior ao restauro no histórico (o mesmo mecanismo das edições comuns), e o Desfazer é exibido sempre que o histórico não está vazio; por isso o botão permanece e, ao ser acionado, desfaz o restauro e traz as alterações de volta.
@@ -763,6 +778,7 @@ Ajustes de regras, estados, navegação e interação. Inclui, futuramente, regr
 
 - **Data:** 13/12/2026
 - **Status:** Pendente — investigação e validação em bancada
+- **Seletor (24/12/2026):** alternativa A da [prancha](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/?node-id=920-56307) aprovada pelo usuário e implementada. A lista abre em colunas de 7 a partir do oitavo efeito, com as colunas que couberem no cartão, e ← → trocam de coluna. Aparecem só os efeitos liberados e o que estiver ativo no teclado. Falta validar os demais efeitos em bancada; até lá, a lista continua com quatro.
 - **Área:** Teclado / Iluminação / Catálogo de efeitos (seletor de efeito e controles de cada efeito)
 - **Categoria:** Lógica e comportamento funcional
 - **Comportamento atual:** O seletor de efeitos do teclado oferece apenas quatro efeitos (Spectrum, Sólido, Corrida das Sombras e Customizável), e, segundo o usuário, dois deles ainda não estão totalmente corretos (ver REF-037 para o Corrida das Sombras e o editor do Customizável, com edição individual de teclas ainda restrita). A documentação do teclado (diagnosticos/redragon/MATRIZ_EFEITOS.md e REDRAGON_VATA_PRO.md) registra que o configurador oficial expõe 19 efeitos (identificadores 1 a 18 e 20; o 19 não existe e não deve ser oferecido), com controles diferentes por efeito: brilho (B), velocidade (V), direção (D), cor global (C) e paleta (P). Grande parte desses efeitos aparece na matriz como estática (nome e fluxo extraídos do pacote oficial) e com escrita no Linux e persistência ainda pendentes de validação.
@@ -1141,7 +1157,7 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
 ### REF-049 — Não exibir o P/N (código de peça) do periférico na interface
 
 - **Data:** 20/12/2026
-- **Status:** Pendente (prototipação). Diretriz para todas as telas de Identificação e Propriedades; nenhum quadro ou código a altera hoje.
+- **Status:** Concluída (23/12/2026), sem mudança de tela. Uma busca nos textos das seis páginas do Figma e no código do aplicativo não encontrou nenhum P/N; o protótipo do DEX (REF-048) também não o inclui. A diretriz continua valendo para telas novas.
 - **Área:** Todos os periféricos / Configurações / Identificação
 - **Categoria:** Prototipação e Design System (decisão de conteúdo das telas de propriedades)
 - **Comportamento desejado (decisão do usuário em 20/12/2026):** O P/N (código de peça da etiqueta) não aparece como texto fixo na tela de propriedades nem em outro ponto da interface. Ele pode constar na documentação de bancada para registrar a unidade testada, como o P/N 810-010257 do DEX em LOGITECH_DEX.md.
@@ -1203,20 +1219,37 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
 ### REF-051 — Perfis do mouse: faixa de perfis (ideia futura)
 
 - **Data:** 20/12/2026
-- **Status:** Ideia registrada, não aprovada. Nenhum quadro, ensaio ou código a altera hoje. Os níveis de DPI saíram desta ideia em 22/12/2026 e estão no protótipo aprovado da REF-050.
+- **Status:** Guardada como ideia por decisão do usuário em 23/12/2026. Sem quadro, ensaio ou código previsto. Os níveis de DPI saíram desta ideia em 22/12/2026 e estão no protótipo aprovado da REF-050.
 - **Área:** Mouse (Logitech G PRO X SUPERLIGHT 2 DEX) / Controles
 - **Categoria:** Prototipação e Design System (nova função; exige ensaio de bancada antes do protótipo)
 - **Comportamento desejado (ideia do usuário em 20/12/2026):**
   - Faixa fixa de perfis (1 a 5) no topo dos Controles, com o ativo marcado. Selecionar um perfil faz os cartões abaixo mostrarem os valores dele, e o Gravar no mouse grava no perfil selecionado. O perfil abrange DPI, LOD, taxa e, no futuro, botões.
   - Cinco níveis de DPI por perfil, editáveis e alternáveis por clique na própria interface, sem botão físico (movido para a REF-050, no perfil ativo).
-- **Pontos de decisão:**
-  - A troca do perfil ativo não foi testada e a seleção de slot consta como excluída no projeto. Seria preciso um ensaio só de leitura para confirmar o comando e a reversibilidade.
-  - Só o perfil 1 está habilitado hoje. Os outros quatro usam valores de fábrica.
-  - Para a REF-050: alternar o nível por clique seria um ajuste ao vivo em modo host e volta ao nível inicial após cerca de 5 a 7 minutos parado, a menos que seja salvo.
-- **Critérios de aceite:** definir depois do ensaio.
-- **Dependências e referências:** REF-048, REF-050, `LOGITECH_DEX.md` (matriz de persistência), AGENTS.md (autorização de gravação em memória do dispositivo).
+- **Por que fica guardada (decisão do usuário em 23/12/2026):** o mouse não tem um botão dedicado à troca de perfil. Para trocar pelo próprio mouse, seria preciso antes remapear botões, com algo como o G-Shift. Os cinco níveis de DPI da REF-050 atendem ao uso atual.
+- **Formas de trocar de perfil, se a ideia voltar:**
+  - **Botão lateral dedicado:** o botão passa a trocar de perfil e perde a função atual. Depende do remapeamento.
+  - **G-Shift:** segurar um botão dá uma segunda função aos outros, e uma dessas combinações troca o perfil. Só o botão segurado perde a função atual. Também depende do remapeamento.
+  - **Pelo Alloy:** escolher o perfil na tela ou trocar conforme o programa aberto. Dispensa o remapeamento, mas exige o Alloy em execução e o comando de seleção comprovado.
+- **Lido na unidade (D04 e D10):**
+  - Cinco perfis na memória, só o 1 habilitado. Os perfis 2 a 5 têm os mesmos cinco níveis de DPI do perfil 1.
+  - Cada perfil guarda dois mapas para os cinco botões, o primário e o alternativo. O alternativo está vazio (`ffffffff`) em todos.
+  - O mouse não anuncia `1b04`, o recurso HID++ de remapeamento ao vivo. O caminho conhecido para remapear é gravar o mapa no perfil.
+- **Informado por fontes públicas, sem teste nesta unidade:**
+  - Em outro mouse da Logitech, o PRO X2 SUPERSTRIKE, o G HUB oferece a função "Onboard Profile Cycle", que ocupa um botão ou uma combinação com G-Shift e funciona sem o programa aberto ([PC Gamer](https://www.pcgamer.com/hardware/gaming-mice/you-dont-need-g-hub-running-to-keep-or-flick-between-the-logitech-g-pro-x2-superstrikes-settings)).
+  - No G600, a segunda função vale enquanto o botão de G-Shift está pressionado ([suporte da Logitech](https://support.logi.com/hc/articles/360023248894)).
+- **Hipóteses a comprovar em ensaio, cada uma com autorização própria:**
+  - O mapa alternativo é a camada usada pelo G-Shift.
+  - O DEX aceita as funções de G-Shift e de troca de perfil gravadas nos botões. Nenhum mapa de botões foi gravado até hoje.
+  - Os perfis 2 a 5 podem ser habilitados e desabilitados com segurança. Isso altera o diretório, que nunca foi gravado.
+  - O comando de seleção de perfil (`8100.3`) funciona e pode ser desfeito. Ele nunca foi enviado, e a seleção de perfil segue excluída do projeto.
+- **Relação com a REF-050:** alternar o nível por clique seria um ajuste ao vivo em modo host e volta ao nível inicial após cerca de 5 a 7 minutos parado, a menos que seja salvo.
+- **Critérios de aceite:** definir se a ideia for retomada, depois dos ensaios.
+- **Dependências e referências:**
+  - Trocar pelo mouse depende do remapeamento de botões, hoje excluído do projeto (`LOGITECH_DEX.md`) e sem REF própria.
+  - Com os perfis da memória do mouse, todas as formas dependem de habilitar mais de um; as do Alloy dependem também do comando de seleção.
+  - REF-048, REF-050, `LOGITECH_DEX.md` (matriz de persistência), `DEVICE_CAPABILITIES.md` (botões e perfis), `diagnosticos/logitech-dex/PROTOCOL.md` e AGENTS.md (autorização de gravação em memória do dispositivo).
 - **Justificativa:** O perfil é o contexto de toda a configuração do mouse. A ideia só vale se a troca for comprovada, então fica registrada e fora do protótipo atual.
-- **Evidência:** Decisão do usuário por voz em 20/12/2026.
+- **Evidência:** Decisão do usuário por voz em 20/12/2026; decisão por mensagem em 23/12/2026; leituras D04 e D10 em `diagnosticos/logitech-dex/RESULTADOS.md`.
 
 ### REF-054 — Configurações do teclado no Figma com os cartões lado a lado
 
@@ -1468,7 +1501,7 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
   - Validar a leitura da lista e o acesso a “Cancelar” e “Gravar tudo” com vários itens, nos dois temas e idiomas.
 - **Evidência:** Captura e sugestão do usuário durante o passo 7 do PR #77, em 22/12/2026. Ver REF-013 e REF-017.
 - **Decisão visual:** [Protótipo](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/?node-id=867-53342) aprovado pelo usuário em 22/12/2026. Ajustes primeiro ("Será gravado"), depois os slots ("Pode ser gravado junto com o slot NN"). O "pode" vem do ensaio único da bancada. Com quatro itens ou mais, só a lista rola, e **Cancelar** e **Gravar tudo** ficam à vista. Os espaçamentos do diálogo não mudaram.
-- **Status:** Concluída (22/12/2026, PR #85). Merge aprovado pelo usuário. Validada no WebKitGTK e no Hyprland do usuário, com headset simulado, sem ensaio no aparelho. Pendência à parte: a simulação grava só o slot pedido, e o headset gravou também o slot 01 na bancada. Ver a [validação](../TESTING.md#ref-057--lista-única-em-gravar-no-headset).
+- **Status:** Concluída (22/12/2026, PR #85). Merge aprovado pelo usuário. Validada no WebKitGTK e no Hyprland do usuário, com headset simulado, sem ensaio no aparelho. Pendência à parte já resolvida: a simulação gravava só o slot pedido, e o headset gravou também o slot 01 na bancada; hoje a simulação também grava todos os slots. Ver a [validação](../TESTING.md#ref-057--lista-única-em-gravar-no-headset).
 
 ### REF-058 — Gravar os ajustes do headset sem editar o Equalizador
 
@@ -1488,7 +1521,7 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
   - Criar ou duplicar selecionava a nova entrada, mas exigia outro clique para ouvir. Corrigido, também em **Importar**: o novo preset toca como num clique.
   - Após “Restaurar slot 02”, e ao voltar de Controles, PRO continuava selecionado apesar do fim da prévia. Corrigido: o editor abre o slot em uso, com o ganho pendente. Vale também quando a janela oculta encerra a prévia. Um preset que não tocava continua aberto.
   - Reconectar a base com o Alloy aberto bloqueava a conexão 1 a 2 segundos após a enumeração e impedia a recuperação da prévia. Corrigido com uma espera de 20 segundos após a enumeração antes da primeira consulta, sem mudar o bloqueio. Confirmado no A50 em 22/12/2026; 5 segundos não bastaram.
-  - **Melhoria proposta, a decidir pelo usuário:** indicar na tela a espera de 20 segundos após reconectar a base. É uma mudança visual.
+  - **Melhoria proposta:** indicar na tela a espera de 20 segundos após reconectar a base. Aprovada em 23/12/2026 e registrada como REF-064.
   - Estalos nas trocas, em deslocamentos grandes no Avançado e ao encerrar: não são causados só pela prévia. Em 23/12/2026, ocorreram também na main `27ed460`, sem ela, em trocas de slot e numa edição ao vivo. O usuário acha que vêm do próprio fone, o que não está comprovado; falta apertar o botão do headset com o Alloy fechado. Não seguram o PR #87.
   - Leve atraso nas trocas: não medido.
 - **Área:** A50 → Equalizador → Presets.
@@ -1503,7 +1536,7 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
   - Se a pré-escuta estiver indisponível, o editor deixa isso claro. Validar também troca pelo botão do headset, suspensão e interrupção da comunicação.
 - **Decisão (22/12/2026):** O usuário aprovou o [protótipo](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/?node-id=867-54523). O headset só toca o que está em um slot, então a prévia ocupa o slot em uso, sem gravar, e devolve as bandas ao terminar, inclusive ao sair da tela e ao fechar o Alloy. Essa escrita ao fechar é uma exceção registrada no [ASTRO_A50.md](../ASTRO_A50.md#prévia-do-preset). Em 22/12/2026, depois da bancada, o usuário decidiu manter a devolução ao fechar ou sair do Equalizador e registrar a exceção no [AGENTS.md](../AGENTS.md).
 - **Escolhas da implementação, para o usuário avaliar:** Minimizar a janela ou abrir as Configurações também encerra a prévia. Abrir a tela ou editar um preset sem clicar nele não inicia a prévia. Depois de uma queda, a gravação e uma nova prévia esperam **Restaurar slot** ou uma edição naquele slot.
-- **Status:** Concluída (23/12/2026, PR #87). Merge aprovado pelo usuário depois da [bancada](../TESTING.md#ref-060--bancada-física-da-prévia) e da [repetição no A50](../TESTING.md#ref-060--repetição-no-a50), que passou nos seis passos sem gravação permanente. À parte: os estalos, também presentes sem a prévia, e a melhoria proposta para a espera de 20 segundos. [Validação](../TESTING.md#ref-060--ouvir-o-preset-com-um-clique).
+- **Status:** Concluída (23/12/2026, PR #87). Merge aprovado pelo usuário depois da [bancada](../TESTING.md#ref-060--bancada-física-da-prévia) e da [repetição no A50](../TESTING.md#ref-060--repetição-no-a50), que passou nos seis passos sem gravação permanente. À parte: os estalos, também presentes sem a prévia, e o aviso da espera de 20 segundos (REF-064). [Validação](../TESTING.md#ref-060--ouvir-o-preset-com-um-clique).
 
 ### REF-063 — Reduzir os estalos ao mudar a equalização do A50
 
@@ -1518,3 +1551,267 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
   - Toda escrita continua confirmada por releitura, sem reenvio, e uma mudança externa interrompe o lote.
   - A [comparação de ouvido no A50](../TESTING.md#ref-063--estalos-ao-mudar-a-equalização) mostra menos estalos por troca de preset do que a ordem anterior.
 - **Status:** Concluída (23/12/2026, PR #92). Merge aprovado pelo usuário. Na [comparação de ouvido no A50](../TESTING.md#resultado-no-a50--23122026), às cegas, a ordem nova estalou menos nas cinco rodadas; o usuário descartou medir pelo microfone do headset. O botão do headset, com o Alloy fechado, estala com som e não em silêncio: esse estalo continua, fora do alcance do Alloy. Reduzir o volume durante a troca de slot pelo Alloy é uma possibilidade, não implementada.
+
+### REF-064 — Avisar que o A50 está conectando
+
+- **Área:** A50 → Home, Controles, Equalizador e Configurações.
+- **Observação:** Depois de conectar a base, o Alloy espera 20 segundos para fazer a primeira leitura (REF-060). Nesse intervalo, a tela mostrava "Sem resposta" e "Indisponível", como se houvesse uma falha.
+- **Decisão (23/12/2026):** O usuário aprovou o [protótipo](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/?node-id=913-55678), depois de pedir que "Sem fio" saísse do cartão da Home quando não há conexão com o headset.
+- **Regra:**
+  - "Conectando…" aparece até a primeira leitura, sem contagem nem notificação. Com o headset desligado, passa a "Desligado". "Sem resposta" fica só para uma falha.
+  - Só os ajustes do headset esperam. Volumes, balanço, microfone, presets e editor continuam livres.
+  - Os slots mostram "—" e são lidos sozinhos quando a base responde. **Ler memória** não aparece durante a espera.
+  - Na Home, o tipo de conexão só acompanha "Conectado" e "Carregando".
+  - O aviso não aparece se a base já estava conectada havia mais de 20 segundos, nem numa conexão bloqueada por segurança.
+- **Limites:** A espera continua a mesma. Nada novo é enviado ao headset.
+- **Critérios de aceite:**
+  - Ao reconectar a base com o Alloy aberto, todas as telas do A50 mostram "Conectando…" e nenhuma mostra "Sem resposta" ou "Indisponível nesta sessão" para os ajustes do headset.
+  - Depois da espera, o estado, os ajustes e os slots aparecem sem clique.
+- **Status:** Concluída (23/12/2026, PR #100). Protótipo e merge aprovados pelo usuário. O aviso passou no [ensaio no A50](../TESTING.md#resultado-do-aviso-no-a50--23122026), sem gravação; os pontos sem registro no aparelho estão listados ali.
+
+### REF-065 — Editar dispositivo: nome e desenho Alloy Core de cada periférico
+
+- **Data:** 23/12/2026
+- **Status:** Documentada a partir do protótipo; não implementada. Falta o usuário aprovar o protótipo para código: não há registro dessa aprovação neste documento.
+- **Área:** Configurações do headset, do mouse e do teclado; Home em grade e em lista
+- **Categoria:** Prototipação e Design System, com implementação
+- **Conjunto:** esta entrada é a base. A [REF-066](#ref-066--imagem-personalizada-do-periférico-importar-guardar-e-remover) acrescenta a imagem do usuário, e a [REF-067](#ref-067--enquadrar-a-imagem-personalizada-escala-rotação-e-posição), o enquadramento.
+- **Comportamento atual:** O lápis ao lado do nome, nas Configurações, abre **Editar nome**. A imagem é fixa por modelo (`src/lib/device-visuals.ts`): três ilustrações provisórias em WebP, iguais para todos.
+- **Comportamento desejado:** Um botão de paleta no lugar do lápis abre a janela **Editar dispositivo**, onde o usuário troca o nome e escolhe a aparência, com prévia. O resultado vale nas Configurações e na Home, nos dois temas.
+
+**Protótipo (Figma, página 03)**
+
+- Fluxo principal: [Dispositivos · Edição de nome e aparência](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=652-49202), 30 quadros de edição (três aparelhos, dois temas, cinco estados) e um [quadro de comportamento](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=659-20791). É a referência.
+- [Exploração — Edição de dispositivo](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=606-6909): versão anterior, útil pelas regras escritas e pelas telas com a imagem salva. Usa o lápis; no fluxo principal ele virou paleta, que é o que vale.
+- [Alloy Core · Matrizes do editor](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=652-49320), página 05: os 70 desenhos.
+
+| Aparelho | Escuro, Alloy Core | Claro, Alloy Core | Restaurar (escuro / claro) |
+| -------- | ------------------ | ----------------- | -------------------------- |
+| Headset  | `658:20091`        | `658:26648`       | `658:21568` / `658:28006`  |
+| Mouse    | `658:22078`        | `658:28516`       | `658:23159` / `658:29487`  |
+| Teclado  | `658:23620`        | `658:29948`       | `658:25626` / `658:31642`  |
+
+**Opções por aparelho**
+
+| Aparelho | Acabamento | Conexão           | Outra opção                         | Combinações | Padrão inicial                      |
+| -------- | ---------- | ----------------- | ----------------------------------- | ----------- | ----------------------------------- |
+| Headset  | 7 cores    | Com fio / Sem fio | Microfone: Com / Sem microfone      | 28          | Petróleo, sem fio, com microfone    |
+| Mouse    | 7 cores    | Com fio / Sem fio | nenhuma                             | 14          | Petróleo, sem fio                   |
+| Teclado  | 7 cores    | Com fio / Sem fio | Formato: Compacto / Numérico        | 28          | Petróleo, com fio, bloco numérico   |
+
+| Acabamento | Nome exibido               | Amostra no Figma |
+| ---------- | -------------------------- | ---------------- |
+| Petróleo   | Petróleo · Original        | `#0e444b`        |
+| Verde      | Verde · Oliva mineral      | `#647451`        |
+| Preto      | Preto · Titânio escovado   | `#383d46`        |
+| Branco     | Branco · Cerâmica fosca    | `#e1e4e3`        |
+| Azul       | Azul · Aço temperado       | `#3e6484`        |
+| Vermelho   | Vermelho · Óxido acetinado | `#9e4d48`        |
+| Amarelo    | Amarelo · Ocre anodizado   | `#c69a4e`        |
+
+As cores são do desenho, não da interface: registrar as amostras no Foundations antes de usá-las no CSS.
+
+**Regras**
+
+- **Janela:** 896 × 690 px, raio 12, espaçamento interno 28 e intervalo 24. Controles à esquerda (380 px), prévia à direita (436 px, área de 396 × 332 e desenho de 263 × 263), ações no rodapé.
+- **Botão de acesso:** 36 × 36 px, nome acessível e tooltip **Editar dispositivo**, após 250 ms. Some para um aparelho não reconhecido, como o lápis hoje (`personalizable`).
+- **Rascunho:** abre com o estado salvo. Toda escolha muda a prévia na hora e nada fora da janela. **Confirmar** grava; **Cancelar**, o X e Esc descartam. O foco volta ao botão.
+- **Durante a gravação:** **Confirmar**, **Cancelar**, o X e Esc não fazem nada até o resultado, como já ocorre com `busy` em `SettingsDialog`.
+- **Nome:** mantém a regra atual (1 a 64 caracteres, uma linha, espaços externos aparados). A validação acontece no **Confirmar**, como hoje: o botão continua ativo e, com valor inválido, mostra o erro, leva o foco ao campo e não grava. O título da prévia acompanha cada tecla e termina em reticências quando não cabe; o campo e o valor salvo ficam completos.
+- **Só aparência:** Conexão, Microfone e Formato mudam o desenho. Não alteram a conexão real, a bateria, o microfone, a iluminação, a prévia RGB nem as preferências Representação, Layout e Formato do teclado. Nada é enviado ao aparelho.
+- **Restaurar padrão:** pede confirmação sobre o editor: "Restaurar padrão?" / "O nome e a aparência voltarão ao padrão inicial.", com **Confirmar** em vermelho. Cancelar ou Esc fecha só o aviso. Confirmar muda só o rascunho; a gravação acontece no **Confirmar** do editor. Substitui **Restaurar nome original**.
+- **Tamanho no protótipo:** na grade, mouse 252 px, teclado 530 e headset 258; na lista, 74, 106 e 80; nas Configurações, 156, 326 e 142 (quadros quadrados, com margem em volta do desenho).
+- **Desconectado:** continua com 38% de opacidade (REF-024), e uma falha de carga continua com **Imagem indisponível** (REF-045).
+
+**Diretrizes de implementação**
+
+- **Desenhos:** exportar as 70 matrizes em SVG, por script versionado que confira nomes e quantidade. São cerca de 1,2 MB sem compressão. Não gerar as cores por troca de paleta: comparando os SVGs exportados sem as cores, a geometria varia entre acabamentos no teclado e no headset com fio. Carregar só o desenho em uso.
+- **Componente único:** `DeviceImage` passa a receber a aparência efetiva, usada na Home, nas Configurações e na prévia. `deviceVisuals` guarda o padrão de cada modelo.
+- **Detecção de quadro em branco:** `blank()` acusa imagens com menos de 10% de pixels visíveis. Medir os 70 desenhos, principalmente o headset sem microfone, e ajustar o critério se algum ficar perto do limite.
+- **Persistência:** migração aditiva (009, se nenhuma outra entrar antes) em `device_preferences` e `model_preferences`, com a aparência em campo tipado e validado no núcleo. Sem escolha salva, vale o padrão inicial. Nome e aparência entram numa única transação, com a revisão existente.
+- **Escopo:** `PreferenceOwner::of`, sem regra nova. O A50 e o VATA verificados não informam serial, então a escolha vale para o modelo e é compartilhada por unidades idênticas.
+- **Restaurar padrões (Dados):** também remove a aparência; atualizar o texto da confirmação.
+- **Exportação:** a aparência fica fora do JSON portátil v1, como as demais preferências por modelo. Incluí-la pede decisão própria.
+- **Documentos a atualizar no mesmo PR:** DEVICE_UI_SPEC.md (Nome de exibição, topo das Configurações), DESIGN_SYSTEM.md (lápis, edição no título), DATA_MODEL.md, HOME_SPEC.md e CHANGELOG.md.
+
+**Pontos de decisão**
+
+1. **Imagem inicial.** No protótipo, o desenho Alloy Core petróleo substitui a ilustração atual de todos os aparelhos, e não há opção para mantê-la. Recomendação: seguir o protótipo, porque as ilustrações atuais são provisórias (HOME_SPEC.md).
+2. **Tamanho nas Configurações.** O protótipo difere da REF-046 (125 px; 418 × 166 px no teclado). Recomendação: manter as áreas da REF-046 e encaixar o desenho nelas, para os cartões não mudarem de lugar.
+
+**Estados complementares no Figma (página 06, a aprovar)**
+
+A [prancha complementar](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=927-80598) cobre as REFs 065 a 067 nos dois temas, sem mudar os quadros da página 03:
+
+- **Janela estreita:** com o app a 360 px, uma coluna de 328 px, prévia primeiro, conteúdo com rolagem e **Cancelar** e **Confirmar** sempre visíveis. **Restaurar padrão** vai para o fim do conteúdo. No seletor de aparência, **Imagem personalizada** ocupa a largura do próprio texto, com pelo menos 8 px de cada lado, e **Alloy Core** fica com o resto. Há um quadro com a altura mínima.
+- **Nome inválido** e **falha ao salvar** usam os textos que o app já tem. A 360 px, a falha ao salvar fica na área fixa, logo acima de **Cancelar** e **Confirmar**, alinhada à esquerda e com quebra de linha.
+- **Salvando…** aparece no **Confirmar** durante a gravação.
+- **Foco pelo teclado** nas cores e **textos em inglês**, com tabela no fim da prancha.
+- No tema claro, o texto de erro usa a cor do app (`--alloy-error`, `#b3263e`), não o token do Figma (`#ff4564`), menos legível.
+
+Nos quadros claros do teclado, na página 03, o cartão Preferências aparece escuro atrás da janela e o título da visão quase some. Parece defeito do quadro; não reproduzir.
+
+**Critérios de aceite**
+
+- [ ] A paleta abre **Editar dispositivo** nos três aparelhos, com só as opções da categoria.
+- [ ] Cada uma das 70 combinações mostra o desenho correspondente do Figma, nos dois temas.
+- [ ] A prévia acompanha nome e aparência; a Home e as Configurações só mudam depois de **Confirmar**, sem recarregar.
+- [ ] Cancelar, X e Esc não gravam nada. Esc no aviso de restauração mantém o editor e o rascunho.
+- [ ] Nome e aparência persistem ao reiniciar, reconectar e trocar de porta USB.
+- [ ] Uma falha ao salvar mantém o rascunho e o estado anterior, sem gravação parcial.
+- [ ] Um nome inválido mostra o erro ao confirmar, recebe o foco e não grava. Durante a gravação, a janela não fecha.
+- [ ] Restaurar padrão só vale depois do **Confirmar** do editor e não afeta outro modelo.
+- [ ] Nenhuma opção gera comunicação com o aparelho nem muda preferências de hardware.
+- [ ] Tudo funciona só pelo teclado, com cor selecionada indicada também por marca e nome acessível.
+- [ ] Sem corte nem sobreposição a 360 px, em português e inglês.
+
+**Testes**
+
+- **Núcleo e banco (Rust):** aparência válida por modelo e recusa de combinação de outra categoria; migração da 008 com dados existentes; escopo por unidade e por modelo; conflito de revisão; nome e aparência na mesma transação; restauração do modo real sem tocar na demonstração.
+- **Interface (`tests/dom/`):** opções por aparelho; rascunho, Cancelar, X e Esc; aviso de restauração; nome inválido com foco no campo; ações sem efeito durante a gravação; falha ao salvar; reflexo na grade, na lista e nas Configurações; aparelho não reconhecido sem o botão.
+- **Desenhos:** teste que exige as 70 combinações, sem arquivo faltando ou sobrando, e passa cada uma pelo critério de quadro em branco.
+- **WebKitGTK real:** três aparelhos simulados, dois temas, dois idiomas, larguras de 360, 1024 e 1440 px; várias aberturas seguidas, como na REF-045. Capturas para o usuário antes do merge.
+- **No computador do usuário:** trocar a aparência do A50 e do VATA reais, reconectar e reiniciar. Não exige gravação no aparelho.
+
+**Dependências:** REF-020, REF-024, REF-034, REF-045, REF-046 e REF-048. **Evidência:** pedido do usuário em 23/12/2026 e leitura do Figma, só leitura, na mesma data.
+
+### REF-066 — Imagem personalizada do periférico: importar, guardar e remover
+
+- **Data:** 23/12/2026
+- **Status:** Documentada a partir do protótipo; não implementada. Depende da REF-065 e da mesma aprovação.
+- **Área:** Janela **Editar dispositivo**, aparência **Imagem personalizada**; Home e Configurações
+- **Categoria:** Prototipação e Design System, com implementação
+- **Comportamento atual:** Não há como usar uma imagem própria. A REF-024 já previa esse envio como função futura.
+- **Comportamento desejado:** O usuário escolhe ou arrasta uma imagem PNG, JPEG ou WebP para representar o periférico no Alloy. O arquivo original nunca é alterado nem apagado.
+
+| Aparelho | Importar (escuro / claro) | Restaurar com imagem (escuro / claro) |
+| -------- | ------------------------- | ------------------------------------- |
+| Headset  | `658:20664` / `658:27104` | `658:21577` / `658:28015`             |
+| Mouse    | `658:22511` / `658:28841` | `658:23168` / `658:29496`             |
+| Teclado  | `658:24498` / `658:30516` | `658:25635` / `658:31651`             |
+
+Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Home em grade `658:34047`, `658:34159` e `658:34481`; Configurações `658:32787`, `658:32922` e `658:33265`.
+
+**Regras do protótipo**
+
+- **Sem imagem:** área tracejada de 380 × 190 px com "Arraste e solte sua imagem", "PNG, JPEG ou WebP" e **Selecionar arquivo**. A prévia segue com o desenho Alloy Core e **Confirmar** fica desabilitado.
+- **Com imagem:** aparecem o nome do arquivo, **Substituir imagem** e os controles da REF-067.
+- **Aviso:** "O uso das imagens importadas é de responsabilidade do usuário.", centralizado abaixo do nome; em janela estreita, quebra sem cortar.
+- **Alternar a aparência** preserva as escolhas do Alloy Core, a imagem e o enquadramento. **Confirmar** grava as duas configurações e qual delas está ativa.
+- **Restaurar padrão** acrescenta "A imagem importada será removida." se houver imagem salva ou no rascunho, mesmo com Alloy Core selecionado. A remoção só acontece no **Confirmar** do editor.
+- **Restaurar padrões (Dados)** também apaga as cópias guardadas das imagens, depois que a restauração for gravada. Os arquivos originais do usuário não mudam.
+- **Exibição:** recorte quadrado com raio de 3% do lado. Na grade, 214 px; na lista, 70; nas Configurações, 120 no headset e 154 no mouse e no teclado. O cartão largo do teclado também mostra um quadrado.
+
+**Diretrizes de implementação (propostas, o protótipo não define)**
+
+- **Seletor:** o GTK existente (`platform/linux.rs`), com um tipo novo para imagens. O caminho não chega à interface.
+- **Arrastar e soltar:** investigar primeiro. A Home já usa arrastar e soltar do HTML para reordenar cartões, e o Tauri tem tratamento próprio para arquivos. Provar no WebKitGTK real, em Wayland, que os dois convivem. Se não for possível, avisar o usuário e entregar só o seletor.
+- **Validação no Rust:** identificar pelo conteúdo, não pela extensão. Recusar SVG, GIF e arquivo corrompido. Limites propostos: 20 MB e 64 megapixels, conferidos antes de decodificar. Medir o uso de memória na implementação e reduzir se for alto. Animação usa só o primeiro quadro.
+- **Cópia própria:** aplicar a orientação EXIF, remover metadados (inclusive localização), preservar a transparência e regravar com no máximo 2048 px no maior lado. Exige uma biblioteca de decodificação nova no projeto; avaliar a `image`, só com os três formatos.
+- **Armazenamento:** cópia nos dados locais do Alloy, por canal e por escopo (real ou demonstração), com nome aleatório, e referência no banco. Gravar o arquivo antes da transação e apagar o antigo só depois dela. Remover órfãos ao iniciar.
+- **Entrega à tela:** a CSP só aceita `img-src 'self'`. Usar um protocolo interno que sirva apenas a imagem registrada, por identificador opaco, e liberar só esse esquema. Não abrir acesso geral a arquivos.
+- **`DeviceImage`:** uma imagem do usuário pode ser quase toda transparente. O critério de 10% de `blank()` não pode acusar falha nela.
+- **Arquivo perdido:** se a cópia sumir ou não abrir, mostrar o desenho Alloy Core salvo e registrar o código da falha, sem nome nem caminho do arquivo.
+- **Exportação:** a imagem fica fora do JSON portátil (limite de 128 KiB) e dos registros.
+
+**Estados complementares no Figma (a aprovar)**, na mesma [prancha](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=927-80598), seção 2:
+
+- Arquivo sobre a área ("Solte a imagem aqui") e "Importando…".
+- Erros abaixo da área: "Use uma imagem PNG, JPEG ou WebP.", "Use uma imagem de até 20 MB e 64 megapixels.", "Não foi possível abrir a imagem." e "Use uma imagem por vez.".
+- Com uma imagem já importada, o erro fica logo abaixo da linha de **Substituir imagem** (quadros "Erro ao substituir": 896 px `930:58418` e `930:58608`; 360 px `930:58323` e `930:58513`). A imagem anterior e o enquadramento continuam no rascunho. Soltar um arquivo sobre a prévia também substitui a imagem.
+- Durante "Importando…", **Confirmar** fica desabilitado. **Cancelar**, o X e Esc interrompem a importação, fecham a janela e descartam o arquivo temporário.
+
+**Critérios de aceite**
+
+- [ ] PNG, JPEG e WebP entram pelo seletor e por arraste. Outro formato é recusado com motivo, mesmo com extensão trocada, e o rascunho não muda.
+- [ ] A imagem salva aparece igual na prévia, na grade, na lista e nas Configurações, e continua após reiniciar.
+- [ ] Mover ou apagar o arquivo original não afeta o Alloy; importar, substituir e remover não altera o original.
+- [ ] A cópia guardada não tem EXIF, e uma foto de celular aparece na orientação certa.
+- [ ] Alternar entre as aparências não perde nenhuma das duas configurações.
+- [ ] Cancelar não deixa arquivo novo no disco. Substituir e restaurar removem a cópia anterior depois de gravar.
+- [ ] Um erro ao substituir mantém a imagem e o enquadramento anteriores.
+- [ ] Fechar durante a importação não deixa arquivo temporário nem muda o que estava salvo.
+- [ ] **Restaurar padrões** (Dados) apaga todas as cópias guardadas e não toca nos arquivos originais; se a restauração falhar, as cópias continuam.
+- [ ] Sem a cópia no disco, aparece o desenho Alloy Core, nunca uma área vazia.
+- [ ] Reordenar os cartões da Home por arraste continua funcionando.
+- [ ] A interface não recebe caminhos nem consegue ler outro arquivo.
+
+**Testes**
+
+- **Rust:** os três formatos, transparência, as oito orientações EXIF, metadados removidos, extensão falsa, arquivo truncado, dimensões enormes em arquivo pequeno e limites exatos; falha em cada passo da gravação, sem perder a imagem anterior; importação cancelada; **Restaurar padrões** com e sem falha; órfãos; isolamento entre canais e entre real e demonstração; protocolo interno recusando identificador desconhecido ou com caminho.
+- **Interface (`tests/dom/`):** estados da área, **Confirmar** desabilitado sem imagem, cancelamento do seletor, fechamento durante a importação, erros com e sem imagem anterior, substituição por arraste sobre a prévia, alternância, os dois avisos de restauração e imagem ausente.
+- **WebKitGTK real:** seletor nativo, arraste a partir do gerenciador de arquivos no Hyprland, reordenação da Home, CSP sem violação no console, dois temas. Capturas antes do merge.
+- **No computador do usuário:** importar uma foto de cada aparelho, reiniciar e conferir. Não exige gravação no aparelho.
+
+**Dependências:** REF-065, REF-024 e REF-045. **Evidência:** a mesma da REF-065.
+
+### REF-067 — Enquadrar a imagem personalizada: escala, rotação e posição
+
+- **Data:** 23/12/2026
+- **Status:** Documentada a partir do protótipo; não implementada. Depende da REF-066 e da mesma aprovação.
+- **Área:** Janela **Editar dispositivo**, com uma imagem importada
+- **Categoria:** Prototipação e Design System, com implementação
+- **Comportamento atual:** Não existe.
+- **Comportamento desejado:** O usuário ajusta a imagem dentro do recorte quadrado e vê, na prévia, o mesmo resultado que aparecerá no app.
+
+| Aparelho | Ajustar (escuro / claro)  |
+| -------- | ------------------------- |
+| Headset  | `658:21103` / `658:27542` |
+| Mouse    | `658:22822` / `658:29151` |
+| Teclado  | `658:25049` / `658:31066` |
+
+**Regras**
+
+| Controle                    | Protótipo                                          | A completar (proposta)                                          |
+| --------------------------- | -------------------------------------------------- | --------------------------------------------------------------- |
+| **Escala**                  | 50% a 200%, por controle deslizante e campo        | 100% = imagem inteira dentro do quadrado; passo de 1%           |
+| **Rotação**                 | Campo em graus, aceita negativos                   | −180° a 180°, passo de 1°, em torno do centro da imagem         |
+| **Girar 90°**               | Botão ao lado do campo                             | Sentido horário, somado ao ângulo atual e trazido para a faixa  |
+| **Posição**                 | Arrastar na prévia ("Arraste para posicionar")     | Setas movem 1%, com Shift 10%; a imagem não sai toda do recorte |
+| **Restaurar enquadramento** | Centraliza, volta à escala inicial e zera o ângulo | Escala inicial de 100%; mantém a imagem e o nome                |
+
+- O painel passa a se chamar **Enquadramento** e mostra o limite tracejado e a grade de terços, só no editor.
+- Escala e rotação aceitam digitação, com % e ° automáticos. Campo, controle e prévia mudam juntos a cada valor válido. Um valor inválido mostra erro e mantém a última prévia válida.
+- Os valores 115% e −8° dos quadros são exemplos, não padrões.
+- **Substituir imagem** começa com o enquadramento inicial.
+
+**Diretrizes de implementação**
+
+- Guardar os números, não uma imagem recortada: escala, ângulo e deslocamento relativo ao lado do quadrado. Assim o ajuste pode ser refeito e serve a qualquer tamanho. O núcleo valida as faixas.
+- Uma única função transforma esses números em exibição, usada pela prévia, pela Home e pelas Configurações.
+- Reaproveitar o controle deslizante e o campo numérico já usados nos ajustes percentuais (REF-040).
+- **Confirmar** segue a regra do nome (REF-065): continua ativo e, com escala ou rotação inválida, mostra o erro, leva o foco ao primeiro campo inválido e não grava.
+
+**Estados complementares no Figma (a aprovar)**, na mesma [prancha](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=927-80598), seções 1, 3 e 4: "Use de 50 a 200%.", "Use de −180° a 180°.", foco na área de enquadramento, janela estreita e inglês.
+
+**Critérios de aceite**
+
+- [ ] O recorte da prévia é o mesmo na grade, na lista e nas Configurações, em proporção.
+- [ ] Escala e rotação dão o mesmo resultado pelo campo, pelo controle e pelo botão.
+- [ ] Imagens quadradas, largas, altas e transparentes começam inteiras e centralizadas.
+- [ ] Reabrir o editor mostra o enquadramento salvo, e ele pode ser ajustado de novo sem perda de qualidade.
+- [ ] Restaurar enquadramento não muda nome, imagem nem aparência ativa.
+- [ ] Tudo pode ser feito só pelo teclado, com nome e valor acessíveis.
+- [ ] Arrastar não seleciona texto, não move a janela e termina certo se o ponteiro sair da área.
+
+**Testes**
+
+- **Unitários:** a função de enquadramento nos limites (50%, 200%, ±180°, cantos), proporções extremas, quatro giros de 90° voltando ao início e ida e volta pelo banco.
+- **Interface (`tests/dom/`):** digitação parcial ("-", vazio, "115%"), valores fora da faixa, sincronismo, arraste, setas, restauração e **Confirmar** com campo inválido, que mostra o erro, foca o campo e não grava.
+- **WebKitGTK real:** comparar por captura o recorte da prévia com o da Home e o das Configurações, com uma imagem de teste numerada nos cantos; arraste contínuo com imagem de 2048 px; dois temas e 360 px de largura.
+- **No computador do usuário:** enquadrar uma foto larga do teclado e uma alta do mouse e aprovar o aspecto na Home.
+
+**Dependências:** REF-066 e REF-040. **Evidência:** a mesma da REF-065.
+
+### REF-068 — Guardar e mostrar o motivo do bloqueio de segurança do A50
+
+- **Data:** 23/12/2026
+- **Status:** Pendente — causa desconhecida
+- **Área:** ASTRO A50 / Conexão / Segurança
+- **Categoria:** Investigação de falha
+- **Comportamento observado:** No ensaio das REFs 012 e 016, os slots não apareceram ao abrir o Equalizador nem ao religar o headset, e o painel mostrou "Leitura da memória indisponível". A base tinha um bloqueio de segurança criado às 12h02 daquele dia, horas antes do ensaio. Ele só saiu ao reconectar o USB da base; depois, a leitura funcionou.
+- **O que não se sabe:** Que falha criou o bloqueio e em que operação. O registro do sistema sugere que o Alloy foi aberto dois segundos antes, sem prova. O Alloy escreve o motivo só no terminal, e o registro em disco não o guarda.
+- **Comportamento desejado:** Descobrir a causa. Para isso, guardar nos registros do aplicativo o motivo, a hora e a operação que criaram o bloqueio, sem dados privados. Avaliar se a tela deve dizer que a base está bloqueada e que reconectar o USB a libera.
+- **Limites:** Não remover nem encurtar o bloqueio por causa desta ocorrência. Uma mudança visual pede protótipo aprovado.
+- **Critérios de aceite:** Um novo bloqueio deixa motivo, hora e operação consultáveis depois de fechar o Alloy; a causa desta ocorrência é identificada ou registrada como não reproduzida.
+- **Evidência:** [Ensaio no A50](../TESTING.md#resultado-no-a50--23122026-1).

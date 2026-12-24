@@ -260,7 +260,7 @@ function AppContent({
   useEffect(() => {
     if (!systemInventory) return;
     function sync() {
-      void setAstroActivity(
+      setAstroActivity(
         document.hidden || settingsOpen
           ? { kind: "hidden" }
           : onHome

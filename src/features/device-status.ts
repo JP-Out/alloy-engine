@@ -7,9 +7,12 @@ export function deviceStatus(
   connection: ConnectionState,
   headset: DeviceSnapshot["headset"],
   charging: boolean,
+  connecting: boolean,
 ): Text {
   if (connection === "disconnected") return "Desconectado";
   if (connection === "unknown") return "Desconhecida";
+  // REF-064: a base recém-conectada ainda não respondeu à primeira leitura.
+  if (connecting) return "Conectando…";
   if (headset === "disconnected") return "Desligado";
   if (headset === "unknown") return "Sem resposta";
   if (headset === "connected" && charging) return "Carregando";
@@ -25,5 +28,6 @@ export function inventoryStatus(
     device.connection,
     device.headset,
     typeof battery === "number" && device.batteryPower === "charging",
+    device.connecting,
   );
 }
