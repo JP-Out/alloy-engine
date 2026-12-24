@@ -98,31 +98,31 @@ keyboard/
 
 ## Plano de representação dos 19 efeitos
 
-Os IDs e os campos continuam na [matriz de efeitos](diagnosticos/redragon/MATRIZ_EFEITOS.md#matriz-por-efeito). A tabela abaixo define hipóteses de desenho e o teste que liberaria cada uma. Onde só há nome, rótulo ou leitura HID, a apresentação inicial mostra o layout neutro e o nome do efeito. As primitivas abaixo são candidatas de implementação, sem caráter descritivo sobre o firmware.
+Os IDs e os campos continuam na [matriz de efeitos](diagnosticos/redragon/MATRIZ_EFEITOS.md#matriz-por-efeito). A tabela resume o desenho de cada um e o que o sustenta. "Animado" quer dizer que a prévia se move conforme a leitura do firmware, aprovada pelo usuário em 24/12/2026 na [prancha](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/?node-id=947-58873); nada disso foi comparado com o teclado. Surmount e Customizável continuam sem prévia.
 
 | ID · efeito | Representação proposta | Evidência e condição para usar a animação |
 | --- | --- | --- |
-| 1 · Corredor | Pulso ao longo de um caminho ordenado, com cor fixa ou variável conforme observação. | ID lido e flag documentada. Medir caminho, gatilho e retorno. |
-| 2 · A Nuvem | Campo suave com deslocamento espacial se o vídeo mostrar propagação. | Direção da UI oficial disponível. Confirmar eixo, ordem de deslocamento e flag de cor. |
-| 3 · Lâmina Veloz | Frente móvel e estreita se a forma for confirmada. | Cor e sentido vistos no teclado em 24/12/2026. Falta medir a forma e o movimento. |
+| 1 · Corredor | Onda larga ao longo das colunas, com piso acima de zero. | Animado. Forma lida no firmware e ritmo estimado. |
+| 2 · A Nuvem | Faixa que atravessa as colunas. | Animado. Forma lida no firmware e ritmo estimado. |
+| 3 · Lâmina Veloz | Ondas estreitas, deslocadas por fileira. | Animado. Forma lida no firmware e ritmo estimado. O sentido calculado diverge do rótulo e espera a conferência no teclado. |
 | 4 · Spectrum | Ciclo de matiz. Aplicar fase uniforme ou deslocamento espacial conforme a unidade. | Apagamento em brilho 0 observado. Velocidades 3 e 4 lidas após escrita. Fase uniforme e volta de 6,8 s a 100% conferidas no teclado; o sentido segue o byte de direção e as outras velocidades não foram medidas (análise). |
-| 5 · Respiração | Envelope periódico de intensidade sobre a cor configurada, conforme medição. | ID lido. Medir subida, descida, pausa e se há piso acima de zero. |
+| 5 · Respiração | Claridade única no teclado inteiro, sem pausa no escuro. | Animado. Forma lida no firmware e ritmo estimado. |
 | 6 · Sólido | Cor fixa nas máscaras das teclas, com ganho de brilho calibrável. | Seleção e RGB vermelho/azul visíveis. Incluir laterais só quando houver regra própria observada. Pode estrear estático. |
-| 7 · Reativo | Pulso local após uma tecla de demonstração. | Gatilho e decaimento ainda precisam de vídeo. Medir se reage à pressão, à soltura ou às duas. |
-| 8 · Ondular | Ondas de distância a uma origem, se observadas. | ID lido. Medir geometria da onda, origem automática ou por tecla e sobreposição de pulsos. |
-| 9 · Reativo (horizontal) | Frente horizontal a partir do evento local, se confirmada. | Eixo sugerido pelo rótulo. Medir se afeta uma linha, várias linhas ou toda a matriz e se as frentes são simétricas. |
-| 10 · Florescer Gélido | Efeito por pontos ou campo, a escolher após observar a forma. | Catálogo estático. A forma, a ordem e o período ainda estão em aberto. |
-| 11 · Rainbow | Gradiente de matizes amostrado no espaço, com movimento se observado. | ID lido. Sem seletor de cor global no ramo analisado. Medir orientação, ordem das cores e diferença real em relação a Spectrum. |
-| 12 · Corrida das Sombras | Campo ou faixa vertical com sentido por modo. | `0xff` e `0x00` têm escrita e leitura confirmadas e foram vistos como cima e baixo; velocidade 0 é a mais rápida. Gravar antes de atribuir origem, sinal do eixo e velocidade física. |
-| 13 · Tornado | Campo angular se houver giro visível. | ID lido. Medir centros, sentido e padrão. O nome sozinho também admite uma trajetória que não seja rotacional. |
-| 14 · Recarregar | Sequência por etapas se o efeito tiver fases discretas. | Catálogo estático. Medir gatilho, ordem de preenchimento e reinício. |
-| 15 · A Matrix | Campo de eventos esparsos com semente local se o padrão observado for estocástico. | Catálogo estático. Medir ocupação, direção e distribuição de cores. Uma semente local reproduziria a demonstração, sem referência à sequência do firmware. |
-| 16 · Passagem dupla | Duas frentes ou uma ida e volta conforme observação. | Brilho escrito e lido. Medir número de frentes, simetria, repetição e uso da cor. |
+| 7 · Reativo | Só a tecla apertada, que apaga aos poucos. | Animado. Forma lida no firmware e ritmo estimado. |
+| 8 · Ondular | Anel em losango a partir da tecla apertada. | Animado. Forma lida no firmware e ritmo estimado. |
+| 9 · Reativo (horizontal) | Frente para os dois lados, na fileira da tecla apertada. | Animado. Forma lida no firmware e ritmo estimado. |
+| 10 · Florescer Gélido | Teclas sorteadas, cada uma no seu tempo, com sorteio local. | Animado. Forma lida no firmware e ritmo estimado. |
+| 11 · Rainbow | Um matiz sorteado por tecla, todos no mesmo passo. | Animado. Forma lida no firmware e ritmo estimado. |
+| 12 · Corrida das Sombras | Um matiz por fileira, de uma fileira à outra. | Animado. Forma lida no firmware e ritmo estimado. Sentidos e velocidade mais rápida vistos no teclado em 24/12/2026. |
+| 13 · Tornado | Losangos que se abrem de um ponto que sobe e desce no meio. | Animado. Forma lida no firmware e ritmo estimado. |
+| 14 · Recarregar | Sequência de rastros, giro, uma tecla e anel. | Animado. Forma lida no firmware e ritmo estimado. |
+| 15 · A Matrix | Pingos por coluna, em três ritmos, com sorteio local. | Animado. Forma lida no firmware e ritmo estimado. |
+| 16 · Passagem dupla | Faixa com rastro que vai e volta, no ritmo sem digitação. | Animado. Forma lida no firmware e ritmo estimado. |
 | 17 · Surmount | Selecionar amostra indexada e acoplar ao padrão visual capturado. | A UI oferece quatro posições. Validar semântica do campo candidato e aparência da paleta. Até lá, limitar a demonstração às amostras oficiais identificadas. |
-| 18 · Vulto do Espectro | Campo de propagação para dentro ou para fora, se confirmado. | Ícones oficiais indicam convergência/dispersão. Medir origem e se a direção é radial, axial ou por grupos. |
+| 18 · Vulto do Espectro | Anéis de matiz junto do O, no ritmo sem digitação. | Animado. Forma lida no firmware e ritmo estimado. O sentido calculado diverge do rótulo e espera a conferência no teclado. |
 | 20 · Customizável | Cor RGB estática por índice aprovado, com a máscara do emissor correspondente. | Paleta lida. Esc confirmado em magenta e ciano. Pode estrear estático para Esc. Estender após confirmar o restante do mapa e as regras de intensidade. |
 
-O ID 19 segue fora do catálogo. Efeito desconhecido, parâmetro ilegível ou mapa parcial conservam o último valor conhecido com sua procedência quando fizer sentido, ou exibem indisponibilidade. Para demonstrar um efeito reativo, usar cliques ou teclas direcionados à prévia enquanto ela tem foco. Ao sair, descartar pulsos pendentes. Esse fluxo funciona com eventos locais da interface. O destaque das teclas pressionadas (REF-043) é outra camada: indica o uso do teclado e não simula um efeito.
+O ID 19 segue fora do catálogo. Efeito desconhecido, parâmetro ilegível ou mapa parcial conservam o último valor conhecido com sua procedência quando fizer sentido, ou exibem indisponibilidade. Nos efeitos reativos, a prévia responde às teclas apertadas com a janela em foco e, sem digitação, acende a tecla H a cada 2 s como exemplo. Esse fluxo usa só eventos locais da interface, ignora campos de texto, guarda cada tecla apenas enquanto ela aparece e descarta tudo ao sair ou trocar de efeito. Ele não depende de **Destacar teclas pressionadas**. O destaque das teclas pressionadas (REF-043) é outra camada: indica o uso do teclado e não simula um efeito.
 
 ### Calibração dos parâmetros
 
