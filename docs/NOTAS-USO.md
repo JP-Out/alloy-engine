@@ -1682,10 +1682,10 @@ Nos quadros claros do teclado, na página 03, o cartão Preferências aparece es
 ### REF-066 — Imagem personalizada do periférico: importar, guardar e remover
 
 - **Data:** 23/12/2026
-- **Status:** Pendente. Protótipo aprovado pelo usuário em 24/12/2026. Entra depois da REF-065.
+- **Status:** Implementada — aguardando revisão DuoForge. Protótipo aprovado pelo usuário em 24/12/2026.
 - **Área:** Janela **Editar dispositivo**, aparência **Imagem personalizada**; Home e Configurações
 - **Categoria:** Prototipação e Design System, com implementação
-- **Comportamento atual:** Não há como usar uma imagem própria. A REF-024 já previa esse envio como função futura.
+- **Comportamento anterior:** Não havia como usar uma imagem própria. A REF-024 já previa esse envio como função futura.
 - **Comportamento desejado:** O usuário escolhe ou arrasta uma imagem PNG, JPEG ou WebP para representar o periférico no Alloy. O arquivo original nunca é alterado nem apagado.
 
 | Aparelho | Importar (escuro / claro) | Restaurar com imagem (escuro / claro) |
@@ -1725,20 +1725,29 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 - Com uma imagem já importada, o erro fica logo abaixo da linha de **Substituir imagem** (quadros "Erro ao substituir": 896 px `930:58418` e `930:58608`; 360 px `930:58323` e `930:58513`). A imagem anterior e o enquadramento continuam no rascunho. Soltar um arquivo sobre a prévia também substitui a imagem.
 - Durante "Importando…", **Confirmar** fica desabilitado. **Cancelar**, o X e Esc interrompem a importação, fecham a janela e descartam o arquivo temporário.
 
+**Decisões da implementação**
+
+1. **Onde soltar.** Com **Imagem personalizada** selecionada, a janela inteira do Alloy aceita o arquivo, não só a área tracejada. O GTK entrega o arquivo à janela, e a interface não recebe o caminho. Fora dessa opção, um arquivo solto é ignorado.
+2. **Rascunho em memória.** A imagem só vai para o disco no **Confirmar**; não existe arquivo temporário.
+3. **Perfil de cor.** Mantido na cópia, para a foto não mudar de cor. Os outros metadados saem.
+4. **Memória.** A decodificação para em 256 MB. Uma imagem de 16 bits com transparência pode ser recusada antes dos 64 megapixels, a partir de cerca de 32.
+5. **Tamanho nas Configurações.** Mantidas as áreas da REF-046: o mouse usa 120 px, não os 154 do protótipo.
+6. **Enquadramento.** Até a REF-067, a imagem aparece inteira dentro do quadrado.
+
 **Critérios de aceite**
 
-- [ ] PNG, JPEG e WebP entram pelo seletor e por arraste. Outro formato é recusado com motivo, mesmo com extensão trocada, e o rascunho não muda.
-- [ ] A imagem salva aparece igual na prévia, na grade, na lista e nas Configurações, e continua após reiniciar.
-- [ ] Mover ou apagar o arquivo original não afeta o Alloy; importar, substituir e remover não altera o original.
-- [ ] A cópia guardada não tem EXIF, e uma foto de celular aparece na orientação certa.
-- [ ] Alternar entre as aparências não perde nenhuma das duas configurações.
-- [ ] Cancelar não deixa arquivo novo no disco. Substituir e restaurar removem a cópia anterior depois de gravar.
-- [ ] Um erro ao substituir mantém a imagem e o enquadramento anteriores.
-- [ ] Fechar durante a importação não deixa arquivo temporário nem muda o que estava salvo.
-- [ ] **Restaurar padrões** (Dados) apaga todas as cópias guardadas e não toca nos arquivos originais; se a restauração falhar, as cópias continuam.
-- [ ] Sem a cópia no disco, aparece o desenho Alloy Core, nunca uma área vazia.
-- [ ] Reordenar os cartões da Home por arraste continua funcionando.
-- [ ] A interface não recebe caminhos nem consegue ler outro arquivo.
+- [ ] PNG, JPEG e WebP entram pelo seletor e por arraste. Outro formato é recusado com motivo, mesmo com extensão trocada, e o rascunho não muda. (Conferido no X11; o arraste no Wayland depende do computador do usuário.)
+- [x] A imagem salva aparece igual na prévia, na grade, na lista e nas Configurações, e continua após reiniciar.
+- [x] Mover ou apagar o arquivo original não afeta o Alloy; importar, substituir e remover não altera o original.
+- [x] A cópia guardada não tem EXIF, e uma foto de celular aparece na orientação certa.
+- [x] Alternar entre as aparências não perde nenhuma das duas configurações.
+- [x] Cancelar não deixa arquivo novo no disco. Substituir e restaurar removem a cópia anterior depois de gravar.
+- [x] Um erro ao substituir mantém a imagem e o enquadramento anteriores.
+- [x] Fechar durante a importação não deixa arquivo temporário nem muda o que estava salvo.
+- [x] **Restaurar padrões** (Dados) apaga todas as cópias guardadas e não toca nos arquivos originais; se a restauração falhar, as cópias continuam.
+- [x] Sem a cópia no disco, aparece o desenho Alloy Core, nunca uma área vazia.
+- [x] Reordenar os cartões da Home por arraste continua funcionando.
+- [x] A interface não recebe caminhos nem consegue ler outro arquivo.
 
 **Testes**
 
@@ -1746,6 +1755,8 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 - **Interface (`tests/dom/`):** estados da área, **Confirmar** desabilitado sem imagem, cancelamento do seletor, fechamento durante a importação, erros com e sem imagem anterior, substituição por arraste sobre a prévia, alternância, os dois avisos de restauração e imagem ausente.
 - **WebKitGTK real:** seletor nativo, arraste a partir do gerenciador de arquivos no Hyprland, reordenação da Home, CSP sem violação no console, dois temas. Capturas antes do merge.
 - **No computador do usuário:** importar uma foto de cada aparelho, reiniciar e conferir. Não exige gravação no aparelho.
+
+**Resultado:** [validação da REF-066](../TESTING.md#ref-066--imagem-personalizada).
 
 **Dependências:** REF-065, REF-024 e REF-045. **Evidência:** a mesma da REF-065.
 

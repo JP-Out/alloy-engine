@@ -272,6 +272,7 @@ export function Home({
               appearance={
                 preferences.find(({ id }) => id === device.id)?.appearance
               }
+              picture={preferences.find(({ id }) => id === device.id)?.picture}
               onOpen={onOpen}
               reorder={
                 custom && device.persistentIdentity

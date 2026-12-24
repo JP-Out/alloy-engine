@@ -290,9 +290,10 @@ impl DeviceAppearance {
 }
 
 /// Imagem do usuário para o periférico (REF-066). `id` identifica a cópia do
-/// Alloy; o arquivo original e o caminho dele não são guardados.
+/// Alloy; o arquivo original e o caminho dele não são guardados. Um campo novo
+/// é ignorado, sem invalidar as preferências.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[serde(rename_all = "camelCase")]
 pub struct DevicePicture {
     pub id: String,
     /// Nome do arquivo escolhido, sem o caminho.

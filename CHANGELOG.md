@@ -24,6 +24,7 @@ A seção _Não publicado_ acumula o que já está na `main`. O PR _Prepara a re
 - VATA PRO: a lista de efeitos se divide em colunas quando passa de sete, com **←** e **→** para trocar de coluna. Os efeitos disponíveis continuam os mesmos.
 - **Editar dispositivo**, nas Configurações do headset, do mouse e do teclado: o botão de paleta substitui o lápis e reúne o nome e a aparência, com prévia. São 70 desenhos Alloy Core, em sete acabamentos, com ou sem fio; o headset pode ter ou não microfone, e o teclado, bloco numérico. A escolha aparece na Home e nas Configurações e não muda nada no aparelho.
 - ASTRO A50: quando uma falha de comunicação bloqueia a base, o motivo fica em **Registros do aplicativo**, nas Configurações.
+- **Imagem personalizada**, em **Editar dispositivo**: usa uma imagem PNG, JPEG ou WebP, selecionada ou arrastada, no lugar do desenho. O Alloy guarda uma cópia própria, sem os dados de localização da foto, e não altera o arquivo original.
 
 ### Corrigido
 
@@ -43,7 +44,7 @@ A seção _Não publicado_ acumula o que já está na `main`. O PR _Prepara a re
 
 ### Retorno para versões anteriores
 
-- O banco de preferências passa ao schema 9. Uma versão anterior o recusa e o preserva; a cópia anterior à migração fica em `backups/`.
+- O banco de preferências passa ao schema 10. Uma versão anterior o recusa e o preserva; a cópia anterior à migração fica em `backups/`.
 - Um JSON exportado com um layout ou formato de teclado novo não é importado por versões anteriores.
 
 ## [0.2.0] - 2026-12-12

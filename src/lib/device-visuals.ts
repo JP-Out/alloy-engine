@@ -79,6 +79,9 @@ export function effectiveAppearance(
   return chosen?.kind === original?.kind ? (chosen ?? original) : original;
 }
 
+/** Cópia da imagem do usuário, entregue pelo protocolo interno do Alloy. */
+export const devicePicture = (id: string) => `alloy-image://localhost/${id}`;
+
 /** Endereço da imagem do periférico; `null` se ele não tem nenhuma. */
 export function deviceImage(
   model: DeviceModel,

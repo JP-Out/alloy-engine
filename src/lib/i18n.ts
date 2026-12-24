@@ -424,12 +424,12 @@ const english = {
   "Preferências restauradas.": "Preferences restored.",
   "O arquivo contém as preferências globais.":
     "The file contains global preferences.",
-  "Isso restaura as preferências globais e remove nomes, aparências e preferências salvos por modelo. Histórico, registros e preferências individuais de demonstração são preservados.":
-    "This restores global preferences and removes names, appearances, and preferences saved per model. History, logs, and individual demo preferences are preserved.",
+  "Isso restaura as preferências globais e remove nomes, aparências, imagens importadas e preferências salvos por modelo. Histórico, registros e preferências individuais de demonstração são preservados.":
+    "This restores global preferences and removes names, appearances, imported images, and preferences saved per model. History, logs, and individual demo preferences are preserved.",
   "O arquivo de configurações inclui os nomes personalizados fornecidos por você.":
     "The settings file includes custom names you entered.",
-  "Isso restaura as preferências globais e remove nomes personalizados, aparências, exceções locais e a ordem personalizada. Histórico e registros são preservados.":
-    "This restores global preferences and clears custom names, appearances, local overrides, and custom ordering. History and logs are preserved.",
+  "Isso restaura as preferências globais e remove nomes personalizados, aparências, imagens importadas, exceções locais e a ordem personalizada. Histórico e registros são preservados.":
+    "This restores global preferences and clears custom names, appearances, imported images, local overrides, and custom ordering. History and logs are preserved.",
   Confirmar: "Confirm",
   Cancelar: "Cancel",
   Fechar: "Close",
@@ -526,6 +526,20 @@ const english = {
   "Nome do dispositivo": "Device name",
   Prévia: "Preview",
   "Alloy Core": "Alloy Core",
+  "Imagem personalizada": "Custom image",
+  "Arraste e solte sua imagem": "Drag and drop your image",
+  "PNG, JPEG ou WebP": "PNG, JPEG or WebP",
+  "Substituir imagem": "Replace image",
+  "Solte a imagem aqui": "Drop the image here",
+  "Importando…": "Importing…",
+  "O uso das imagens importadas é de responsabilidade do usuário.":
+    "You are responsible for the images you import.",
+  "A imagem importada será removida.": "The imported image will be removed.",
+  "Use uma imagem PNG, JPEG ou WebP.": "Use a PNG, JPEG or WebP image.",
+  "Use uma imagem de até 20 MB e 64 megapixels.":
+    "Use an image up to 20 MB and 64 megapixels.",
+  "Não foi possível abrir a imagem.": "The image could not be opened.",
+  "Use uma imagem por vez.": "Use one image at a time.",
   Acabamento: "Finish",
   "Petróleo · Original": "Teal · Original",
   "Verde · Oliva mineral": "Green · Mineral olive",

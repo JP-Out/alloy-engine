@@ -309,8 +309,8 @@ export function DataSettings({
             <p>
               {t(
                 inventorySource === "simulation"
-                  ? "Isso restaura as preferências globais e remove nomes personalizados, aparências, exceções locais e a ordem personalizada. Histórico e registros são preservados."
-                  : "Isso restaura as preferências globais e remove nomes, aparências e preferências salvos por modelo. Histórico, registros e preferências individuais de demonstração são preservados.",
+                  ? "Isso restaura as preferências globais e remove nomes personalizados, aparências, imagens importadas, exceções locais e a ordem personalizada. Histórico e registros são preservados."
+                  : "Isso restaura as preferências globais e remove nomes, aparências, imagens importadas e preferências salvos por modelo. Histórico, registros e preferências individuais de demonstração são preservados.",
               )}
             </p>
           )}

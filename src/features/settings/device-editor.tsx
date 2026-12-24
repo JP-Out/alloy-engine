@@ -1,4 +1,4 @@
-import { Check, RotateCcw, X } from "lucide-react";
+import { Check, LoaderCircle, RotateCcw, Upload, X } from "lucide-react";
 import {
   useEffect,
   useId,
@@ -12,6 +12,8 @@ import { Button } from "../../components/ui/button";
 import type {
   DeviceAppearance,
   DeviceModel,
+  DevicePictureEvent,
+  DevicePictureRefusal,
   Finish,
   LocalDevicePreference,
 } from "../../lib/contracts";
@@ -21,7 +23,12 @@ import {
   effectiveAppearance,
 } from "../../lib/device-visuals";
 import { useText, type Text } from "../../lib/i18n";
-import type { Personalization } from "../../lib/ipc";
+import {
+  chooseDevicePicture,
+  discardDevicePicture,
+  watchDevicePicture,
+  type Personalization,
+} from "../../lib/ipc";
 import { SettingsDialog } from "./controls";
 import { nameForSave, type DeviceNameDraft } from "./name";
 
@@ -35,9 +42,16 @@ const finishes = {
   yellow: "Amarelo · Ocre anodizado",
 } as const satisfies Record<Finish, Text>;
 
+const refusals = {
+  format: "Use uma imagem PNG, JPEG ou WebP.",
+  too_large: "Use uma imagem de até 20 MB e 64 megapixels.",
+  unreadable: "Não foi possível abrir a imagem.",
+  multiple: "Use uma imagem por vez.",
+} as const satisfies Record<DevicePictureRefusal, Text>;
+
 /**
- * Janela Editar dispositivo (REF-065): nome e desenho Alloy Core, com prévia.
- * Tudo é rascunho até Confirmar, que grava os dois juntos. As opções descrevem
+ * Janela Editar dispositivo (REFs 065 e 066): nome, desenho Alloy Core e imagem
+ * do usuário, com prévia. Tudo é rascunho até Confirmar, que grava junto. As opções descrevem
  * só o desenho; nada é enviado ao aparelho nem muda as preferências dele.
  */
 export function DeviceEditor({
@@ -62,14 +76,23 @@ export function DeviceEditor({
   const input = useRef<HTMLInputElement>(null);
   const confirm = useRef<HTMLButtonElement>(null);
   const selectOnFocus = useRef(true);
-  const custom = preferences?.customName;
+  const savedName = preferences?.customName;
   // Sem nome personalizado, o original só vira um nome salvo se for digitado.
   const [name, setName] = useState<DeviceNameDraft>(() =>
-    custom ? { value: custom } : { value: original, restoreOriginal: true },
+    savedName
+      ? { value: savedName }
+      : { value: original, restoreOriginal: true },
   );
   const [appearance, setAppearance] = useState(() =>
     effectiveAppearance(model, preferences?.appearance),
   );
+  const [custom, setCustom] = useState(preferences?.picture?.active ?? false);
+  const [picture, setPicture] = useState<{ id: string; name: string } | null>(
+    preferences?.picture ?? null,
+  );
+  const [over, setOver] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [refusal, setRefusal] = useState<Text | null>(null);
   const [invalid, setInvalid] = useState(false);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -81,9 +104,46 @@ export function DeviceEditor({
     if (failed && !locked) confirm.current?.focus({ preventScroll: true });
   }, [failed, locked]);
 
+  function follow(event: DevicePictureEvent) {
+    setOver(event.kind === "over");
+    if (event.kind === "importing") {
+      setImporting(true);
+      setRefusal(null);
+    } else if (event.kind === "imported") {
+      setImporting(false);
+      setPicture({ id: event.id, name: event.name });
+    } else if (event.kind === "refused") {
+      setImporting(false);
+      setRefusal(refusals[event.reason]);
+    }
+  }
+
+  // Um arquivo solto só vale com Imagem personalizada escolhida.
+  const accepting = custom && !locked && !restoring;
+  useEffect(() => {
+    if (!accepting) return;
+    const { close } = watchDevicePicture(follow);
+    return () => {
+      close();
+      setOver(false);
+    };
+  }, [accepting]);
+
+  // Fechar por qualquer caminho descarta o que não foi confirmado.
+  useEffect(() => () => interruptImport(), []);
+
+  function choose() {
+    setRefusal(null);
+    chooseDevicePicture(follow).catch(() =>
+      setRefusal("Não foi possível abrir a imagem."),
+    );
+  }
+
+  const incomplete = importing || (custom && !picture);
+
   async function save(event: FormEvent) {
     event.preventDefault();
-    if (locked) return;
+    if (locked || incomplete) return;
     const next = nameForSave(name);
     if (next === undefined) {
       setInvalid(true);
@@ -92,7 +152,11 @@ export function DeviceEditor({
     }
     setFailed(false);
     setSaving(true);
-    const saved = await onSave({ name: next, appearance: stored(appearance) });
+    const saved = await onSave({
+      name: next,
+      appearance: stored(appearance),
+      picture: picture && { id: picture.id, active: custom },
+    });
     setSaving(false);
     if (saved) onClose();
     else setFailed(true);
@@ -109,6 +173,13 @@ export function DeviceEditor({
   function restore() {
     setName({ value: original, restoreOriginal: true });
     setAppearance(deviceVisuals[model].original);
+    setCustom(false);
+    setPicture(null);
+    setRefusal(null);
+    if (importing) {
+      setImporting(false);
+      interruptImport();
+    }
     setInvalid(false);
     setRestoring(false);
   }
@@ -181,7 +252,25 @@ export function DeviceEditor({
                   </p>
                 )}
               </div>
-              {appearance && (
+              <Pair
+                label="Aparência"
+                options={["Alloy Core", "Imagem personalizada"]}
+                second={custom}
+                disabled={locked}
+                uneven
+                onChange={setCustom}
+              />
+              {custom && (
+                <PictureSource
+                  name={picture?.name}
+                  over={over}
+                  importing={importing}
+                  refusal={refusal}
+                  disabled={locked}
+                  onChoose={choose}
+                />
+              )}
+              {!custom && appearance && (
                 <DrawingOptions
                   value={appearance}
                   disabled={locked}
@@ -198,12 +287,23 @@ export function DeviceEditor({
               <div
                 className="device-editor-stage"
                 data-size={deviceVisuals[model].width}
+                data-over={(over && picture !== null) || undefined}
               >
-                <DeviceImage model={model} appearance={appearance} />
+                <DeviceImage
+                  model={model}
+                  appearance={appearance}
+                  picture={picture && { ...picture, active: custom }}
+                />
               </div>
               <div className="device-editor-caption">
                 <p>{name.value.trim() || original}</p>
-                <p>{t("Alloy Core")}</p>
+                <p>
+                  {t(
+                    custom
+                      ? "O uso das imagens importadas é de responsabilidade do usuário."
+                      : "Alloy Core",
+                  )}
+                </p>
               </div>
             </section>
           </div>
@@ -222,7 +322,7 @@ export function DeviceEditor({
                 ref={confirm}
                 type="submit"
                 variant="primary"
-                disabled={locked}
+                disabled={locked || incomplete}
               >
                 {t(saving ? "Salvando…" : "Confirmar")}
               </Button>
@@ -239,6 +339,7 @@ export function DeviceEditor({
           onClose={() => setRestoring(false)}
         >
           <p>{t("O nome e a aparência voltarão ao padrão inicial.")}</p>
+          {picture && <p>{t("A imagem importada será removida.")}</p>}
           <div className="settings-dialog-actions">
             <Button onClick={() => setRestoring(false)}>{t("Cancelar")}</Button>
             <Button variant="destructive" onClick={restore}>
@@ -248,6 +349,92 @@ export function DeviceEditor({
         </SettingsDialog>
       )}
     </>
+  );
+}
+
+const interruptImport = () =>
+  void discardDevicePicture().catch(() => undefined);
+
+/** Área para soltar ou selecionar o arquivo e, com uma imagem, a troca dela. */
+function PictureSource({
+  name,
+  over,
+  importing,
+  refusal,
+  disabled,
+  onChoose,
+}: {
+  name: string | undefined;
+  over: boolean;
+  importing: boolean;
+  refusal: Text | null;
+  disabled: boolean;
+  onChoose: () => void;
+}) {
+  const t = useText();
+  const id = useId();
+  const button = useRef<HTMLButtonElement>(null);
+  const chosen = useRef(false);
+  // O botão sai ou fica desabilitado enquanto importa; depois, o foco volta.
+  useEffect(() => {
+    if (importing || !chosen.current) return;
+    chosen.current = false;
+    button.current?.focus({ preventScroll: true });
+  }, [importing, refusal]);
+  const choose = () => {
+    onChoose();
+    chosen.current = true;
+  };
+  const describedBy = refusal ? `${id}-refusal` : undefined;
+  return (
+    <div className="device-editor-picture">
+      {name === undefined ? (
+        <div className="device-editor-drop" data-over={over || undefined}>
+          {importing ? (
+            <>
+              <LoaderCircle size={24} className="animate-spin" aria-hidden />
+              <strong role="status">{t("Importando…")}</strong>
+            </>
+          ) : over ? (
+            <>
+              <Upload size={24} aria-hidden />
+              <strong>{t("Solte a imagem aqui")}</strong>
+            </>
+          ) : (
+            <>
+              <Upload size={24} aria-hidden />
+              <strong>{t("Arraste e solte sua imagem")}</strong>
+              <span>{t("PNG, JPEG ou WebP")}</span>
+              <Button
+                ref={button}
+                disabled={disabled}
+                aria-describedby={describedBy}
+                onClick={choose}
+              >
+                {t("Selecionar arquivo")}
+              </Button>
+            </>
+          )}
+        </div>
+      ) : (
+        <div className="device-editor-file">
+          <span data-tooltip={name}>{name}</span>
+          <Button
+            ref={button}
+            disabled={disabled || importing}
+            aria-describedby={describedBy}
+            onClick={choose}
+          >
+            {t(importing ? "Importando…" : "Substituir imagem")}
+          </Button>
+        </div>
+      )}
+      {refusal && (
+        <p id={`${id}-refusal`} className="text-error" role="alert">
+          {t(refusal)}
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -341,19 +528,22 @@ function Pair({
   options,
   second,
   disabled,
+  uneven,
   onChange,
 }: {
   label: Text;
   options: readonly [Text, Text];
   second: boolean;
   disabled: boolean;
+  /** Em janela estreita, a segunda opção ocupa o próprio texto. */
+  uneven?: boolean;
   onChange: (second: boolean) => void;
 }) {
   const t = useText();
   return (
     <Options label={label}>
       {(name) => (
-        <div className="device-editor-pair">
+        <div className="device-editor-pair" data-uneven={uneven}>
           {options.map((option, index) => (
             <label key={option}>
               <input

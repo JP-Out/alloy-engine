@@ -18,7 +18,9 @@ Nas Configurações, abaixo da imagem, apresentar o nome de exibição com a aç
 
 A aparência é um desenho Alloy Core, escolhido só entre as opções da categoria: acabamento (sete cores) e conexão em todos, microfone no headset e formato no teclado. O desenho inicial é o petróleo de cada modelo. A escolha muda apenas a representação na Home e nas Configurações: não altera a conexão real, o microfone, a iluminação nem as preferências de teclado, e nada é enviado ao aparelho. Cada acabamento tem nome acessível, e a seleção leva uma marca além da cor.
 
-**Restaurar padrão** pede confirmação sobre o editor e volta o rascunho ao nome original e ao desenho inicial. A gravação só acontece no **Confirmar** do editor. Cancelar ou Escape no aviso mantém o editor e o rascunho.
+A linha **Aparência** escolhe entre **Alloy Core** e **Imagem personalizada** (REF-066). Alternar não perde o desenho nem a imagem, e **Confirmar** grava os dois e qual está em uso. A imagem é PNG, JPEG ou WebP, de até 20 MB e 64 megapixels, escolhida em **Selecionar arquivo** ou arrastada para qualquer ponto da janela enquanto a opção está selecionada. Sem imagem, a prévia segue com o desenho e **Confirmar** fica desabilitado, assim como durante **Importando…**. Um erro aparece junto à área ou à linha de **Substituir imagem** e mantém a imagem anterior. Fechar a janela interrompe a importação. A imagem aparece inteira dentro de um quadrado, com raio de 3% do lado, e o aviso de responsabilidade fica abaixo do nome. Se a cópia guardada sumir ou não abrir, aparece o desenho salvo.
+
+**Restaurar padrão** pede confirmação sobre o editor e volta o rascunho ao nome original e ao desenho inicial. Havendo imagem, salva ou no rascunho, o aviso acrescenta que ela será removida. A gravação só acontece no **Confirmar** do editor. Cancelar ou Escape no aviso mantém o editor e o rascunho.
 
 Em até 720 px de largura, a janela usa uma coluna: prévia, campos e, no fim do conteúdo, **Restaurar padrão**. O conteúdo rola, e **Cancelar** e **Confirmar** continuam visíveis.
 

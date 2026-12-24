@@ -405,6 +405,19 @@
   block-size: 166px;
 }
 
+/* Imagem do usuário: quadrada, dentro da mesma área do desenho. */
+.device-identity > img[data-custom] {
+  inline-size: 120px;
+  block-size: 120px;
+  margin-block: 2.5px;
+}
+
+.device-identity[data-size="wide"] > img[data-custom] {
+  inline-size: 154px;
+  block-size: 154px;
+  margin-block: 6px;
+}
+
 .device-identity[data-size="compact"] .device-image-missing {
   block-size: 125px;
 }
@@ -526,6 +539,65 @@
   color: var(--alloy-muted);
   font-size: 13px;
   line-height: 18px;
+}
+
+/* REF-066: área tracejada para soltar ou selecionar a imagem. */
+.device-editor-picture {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+.device-editor-drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-block-size: 190px;
+  padding: 16px;
+  border: 1px dashed var(--alloy-outline-high);
+  border-radius: 8px;
+  background: var(--alloy-background);
+  text-align: center;
+}
+
+.device-editor-drop > svg {
+  color: var(--alloy-muted);
+}
+
+.device-editor-drop > strong {
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 22px;
+}
+
+.device-editor-drop > span {
+  color: var(--alloy-muted);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.device-editor-picture button {
+  flex: none;
+  min-block-size: 40px;
+  background: var(--alloy-background);
+  font-size: 13px;
+}
+
+.device-editor-file {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.device-editor-file > span {
+  overflow: hidden;
+  font-size: 14px;
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* O rádio nativo cobre o rótulo: clique, setas e leitor de tela são dele. */
@@ -688,8 +760,14 @@
   object-fit: contain;
 }
 
-.device-editor-stage[data-size="wide"] img {
+.device-editor-stage[data-size="wide"] img:not([data-custom]) {
   inline-size: 310px;
+}
+
+.device-editor-drop[data-over],
+.device-editor-stage[data-over] {
+  border: 1px dashed var(--alloy-accent);
+  background: var(--alloy-selected);
 }
 
 .device-editor-caption {
@@ -709,7 +787,7 @@
 
 .device-editor-caption > :last-child {
   color: var(--alloy-muted);
-  font-size: 13px;
+  font-size: 12px;
   line-height: 18px;
 }
 
@@ -796,8 +874,11 @@
     inline-size: 160px;
     block-size: 160px;
   }
-  .device-editor-stage[data-size="wide"] img {
+  .device-editor-stage[data-size="wide"] img:not([data-custom]) {
     inline-size: 240px;
+  }
+  .device-editor-pair[data-uneven] {
+    grid-template-columns: minmax(0, 1fr) auto;
   }
   .device-editor-finishes {
     justify-content: space-between;

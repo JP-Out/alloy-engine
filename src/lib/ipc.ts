@@ -7,6 +7,7 @@ import {
   type DeviceId,
   type DeviceImageOutcome,
   type DeviceModel,
+  type DevicePictureEvent,
   type DiagnosticEntry,
   type ImportAssociation,
   type KeyboardPreference,
@@ -95,17 +96,41 @@ export const updateSettings = (request: SettingsUpdate) =>
 export type Personalization = {
   name: string | null;
   appearance: DeviceAppearance | null;
+  picture: { id: string; active: boolean } | null;
 };
 
-/** Nome e aparência gravados juntos (REF-065); `null` volta ao inicial. */
+/** Nome, desenho e imagem gravados juntos (REFs 065 e 066); `null` volta ao inicial. */
 export const personalizeDevice = (
   id: DeviceId,
-  { name, appearance }: Personalization,
+  { name, appearance, picture }: Personalization,
   expectedRevision: number,
 ) =>
   invoke<SettingsSnapshot>("personalize_device", {
-    request: { id, name, appearance, expectedRevision },
+    request: { id, name, appearance, picture, expectedRevision },
   });
+
+type PictureHandler = (event: DevicePictureEvent) => void;
+
+/** Aceita arquivos soltos na janela até `close`. O caminho não chega aqui. */
+export function watchDevicePicture(onEvent: PictureHandler) {
+  const events = new Channel<DevicePictureEvent>(onEvent);
+  void invoke("watch_device_picture", { events }).catch(() => undefined);
+  return {
+    close() {
+      events.onmessage = () => {};
+      void invoke("unwatch_device_picture").catch(() => undefined);
+    },
+  };
+}
+
+/** Abre o seletor de arquivos; o andamento chega por `onEvent`. */
+export const chooseDevicePicture = (onEvent: PictureHandler) =>
+  invoke("choose_device_picture", {
+    events: new Channel<DevicePictureEvent>(onEvent),
+  });
+
+/** Descarta a imagem não confirmada e interrompe a importação. */
+export const discardDevicePicture = () => invoke("discard_device_picture");
 export const saveDeviceOrder = (order: DeviceId[], expectedRevision: number) =>
   invoke<SettingsSnapshot>("save_device_order", {
     request: { order, expectedRevision },
