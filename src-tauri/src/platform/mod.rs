@@ -180,6 +180,14 @@ pub async fn autostart_status(
     })
 }
 
+/// Whether the session starts this application now, whatever the preference says.
+pub fn autostart_registered() -> bool {
+    #[cfg(target_os = "linux")]
+    return linux::autostart::enabled(crate::channel::current());
+    #[cfg(not(target_os = "linux"))]
+    false
+}
+
 /// Registers or removes this application from the session autostart. Without an
 /// installed Stable there is nothing to change and the intent is only stored.
 pub fn set_autostart(enabled: bool) -> Result<(), CommandError> {

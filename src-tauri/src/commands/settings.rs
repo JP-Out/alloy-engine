@@ -139,7 +139,12 @@ pub async fn update_settings(
 ) -> Result<SettingsSnapshot, CommandError> {
     let update: SettingsUpdate = decode_request(request)?;
     with_settings_update(window, |store| {
-        update_with_autostart(store, update, platform::set_autostart)
+        update_with_autostart(
+            store,
+            update,
+            platform::autostart_registered,
+            platform::set_autostart,
+        )
     })
     .await
 }
@@ -149,12 +154,13 @@ pub async fn update_settings(
 fn update_with_autostart(
     store: &mut PreferenceStore,
     update: SettingsUpdate,
+    registered: impl Fn() -> bool,
     set_autostart: impl Fn(bool) -> Result<(), CommandError>,
 ) -> Result<SettingsSnapshot, CommandError> {
     let Some(requested) = update.patch.get("autostart").and_then(Value::as_bool) else {
         return store.update_settings(update);
     };
-    let before = store.settings()?.settings.autostart;
+    let before = registered();
     set_autostart(requested)?;
     store.update_settings(update).inspect_err(|_| {
         let _ = set_autostart(before);
@@ -669,9 +675,12 @@ mod tests {
         };
         let on = || json!({ "autostart": true });
 
-        let refused = update_with_autostart(&mut store, update(revision, on()), |_| {
-            Err(ErrorCode::AutostartFailure.into())
-        });
+        let refused = update_with_autostart(
+            &mut store,
+            update(revision, on()),
+            || false,
+            |_| Err(ErrorCode::AutostartFailure.into()),
+        );
         assert_eq!(refused.unwrap_err().code, ErrorCode::AutostartFailure);
         assert!(!store.settings().unwrap().settings.autostart);
 
@@ -681,15 +690,23 @@ mod tests {
             Ok(())
         };
         // A stale revision undoes the registration that was already made.
-        assert!(update_with_autostart(&mut store, update(revision + 9, on()), set).is_err());
+        let stale = update(revision + 9, on());
+        assert!(update_with_autostart(&mut store, stale, || false, set).is_err());
         assert_eq!(calls.take(), [true, false]);
 
-        let stored = update_with_autostart(&mut store, update(revision, on()), set).unwrap();
+        let stored =
+            update_with_autostart(&mut store, update(revision, on()), || false, set).unwrap();
         assert!(stored.settings.autostart);
         let other = update(stored.revision, json!({ "startMinimized": true }));
-        update_with_autostart(&mut store, other, set).unwrap();
+        update_with_autostart(&mut store, other, || true, set).unwrap();
         // Another preference does not touch the registration.
         assert_eq!(calls.take(), [true]);
+
+        // The desktop turned the entry off with the preference still on: the
+        // failure returns to the entry, not to the preference.
+        let stale = update(revision, on());
+        assert!(update_with_autostart(&mut store, stale, || false, set).is_err());
+        assert_eq!(calls.take(), [true, false]);
     }
 
     #[test]
