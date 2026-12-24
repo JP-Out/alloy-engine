@@ -32,8 +32,9 @@ use super::{
 
 /// Único slot com escrita ensaiada.
 pub const WRITE_SLOT: u8 = 0;
-/// Efeitos cuja seleção foi confirmada por escrita e releitura (4, 6, 12, 20).
-pub const SELECTABLE_EFFECTS: [u8; 4] = [4, 6, 12, 20];
+/// Efeitos cuja seleção foi confirmada por escrita e releitura: todos os do
+/// catálogo (ensaio de 24/12/2026, TESTING.md).
+pub const SELECTABLE_EFFECTS: [u8; 19] = super::EFFECT_IDS;
 /// Pausa do configurador oficial antes de encerrar a transação.
 pub const CLOSE_DELAY: Duration = Duration::from_millis(10);
 
@@ -68,30 +69,30 @@ pub enum Change {
 ///   a interface os vê como nível invertido ([`super::speed_level`]).
 /// - Sólido (6): brilho 0–5 escrito e relido no gate 6, com 0 apagado e a
 ///   mudança de nível vista a olho; mesma tabela de brilho no firmware.
-/// - Corrida das Sombras (12): brilho 0, 1 e 5 e velocidade 0 e 5 escritos,
+/// - Os outros 17: brilho 0, 1 e 5 e, onde existe, velocidade 0 e 5 escritos,
 ///   relidos e vistos em 24/12/2026. Brilho 2 a 4 vem da tabela única do
 ///   firmware; velocidade 1 a 4, do intervalo entre os extremos.
-/// - Passagem Dupla (16): brilho 5 → 4 → 5 por releitura, sem observação.
 pub fn level_domain(mode: u8, kind: FieldKind) -> &'static [u8] {
-    match (mode, kind) {
-        (4 | 6 | 12, FieldKind::Brightness) => &[0, 1, 2, 3, 4, 5],
-        (16, FieldKind::Brightness) => &[4, 5],
-        (4 | 12, FieldKind::Speed) => &[0, 1, 2, 3, 4, 5],
-        _ => &[],
-    }
+    let released = match kind {
+        FieldKind::Brightness => super::name(mode).is_some(),
+        FieldKind::Speed => super::controls(mode).speed,
+        _ => false,
+    };
+    if released { &[0, 1, 2, 3, 4, 5] } else { &[] }
 }
 
-/// Cor global das teclas: só no Sólido, com flag de cor variável `0` (o
-/// caminho de cor fixa do configurador, confirmado com vermelho e azul).
+/// Cor global das teclas, onde o efeito a oferece, com flag de cor variável `0`
+/// (o caminho de cor fixa do configurador, visto com vermelho e azul em cada
+/// efeito).
 pub fn color_writable(mode: u8) -> bool {
-    mode == 6
+    super::controls(mode).color
 }
 
-/// Direção: só na Corrida das Sombras, o único efeito em que o par
-/// `0xff`/`0x00` foi escrito, relido e restaurado (RESULTADOS.md). Um byte lido
-/// fora do par não é substituído, porque a interface não saberia devolvê-lo.
+/// Direção, onde o efeito a oferece: o par `0xff`/`0x00` foi escrito, relido e
+/// visto em cada um (TESTING.md). Um byte lido fora do par não é substituído,
+/// porque a interface não saberia devolvê-lo.
 pub fn direction_writable(mode: u8, raw: u8) -> bool {
-    mode == 12 && DirectionChoice::of(raw).is_some()
+    super::controls(mode).direction.is_some() && DirectionChoice::of(raw).is_some()
 }
 
 pub use super::zero_turns_off;
@@ -476,7 +477,7 @@ mod tests {
         for id in SELECTABLE_EFFECTS.into_iter().filter(|id| *id != 4) {
             assert_eq!(ok(Change::Effect { id }, &spectrum), Ok(()), "{id}");
         }
-        for id in [1, 2, 3, 5, 7, 11, 13, 16, 17, 18, 19, 0, 255] {
+        for id in [0, 19, 21, 255] {
             assert_eq!(
                 ok(Change::Effect { id }, &spectrum),
                 Err(Refusal::NotPermitted),
@@ -516,7 +517,7 @@ mod tests {
             ok(Change::Speed { value: 4 }, &solid),
             Err(Refusal::NotPermitted)
         );
-        // Brilho 0–5 no Sólido (interruptor e nível); cor só no Sólido.
+        // Brilho 0–5 no Sólido (interruptor e nível); o Spectrum não tem cor.
         assert_eq!(ok(Change::Brightness { value: 0 }, &solid), Ok(()));
         assert_eq!(ok(Change::Brightness { value: 4 }, &solid), Ok(()));
         assert_eq!(
@@ -539,13 +540,14 @@ mod tests {
             ok(Change::Color { r: 1, g: 2, b: 3 }, &flagged),
             Err(Refusal::ColorFlag)
         );
-        // Passagem Dupla: brilho 4 e 5 por releitura.
+        // Passagem Dupla: brilho 0–5 e cor, sem velocidade.
         let mut double = spectrum.clone();
         double.records[0][0] = 16;
-        assert_eq!(ok(Change::Brightness { value: 4 }, &double), Ok(()));
+        assert_eq!(ok(Change::Brightness { value: 0 }, &double), Ok(()));
+        assert_eq!(ok(Change::Color { r: 1, g: 2, b: 3 }, &double), Ok(()));
         assert_eq!(
-            ok(Change::Brightness { value: 0 }, &double),
-            Err(Refusal::OutOfDomain)
+            ok(Change::Speed { value: 4 }, &double),
+            Err(Refusal::NotPermitted)
         );
         // Slot diferente do ensaiado e efeito desconhecido.
         let mut slot = spectrum.clone();

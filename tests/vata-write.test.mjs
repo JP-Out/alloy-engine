@@ -155,8 +155,8 @@ test("o bloqueio vem só do núcleo: a interface não deriva regra própria", ()
 test("zero apaga onde o núcleo diz, pelo catálogo do núcleo", () => {
   assert.equal(zeroTurnsOff(4), true);
   assert.equal(zeroTurnsOff(6), true);
-  assert.equal(zeroTurnsOff(12), true);
-  for (const mode of [1, 16, 20, 19]) assert.equal(zeroTurnsOff(mode), false);
+  assert.equal(zeroTurnsOff(20), true);
+  assert.equal(zeroTurnsOff(19), false);
 });
 
 test("apagada sem referência para religar, o brilho pode escolher um nível", () => {

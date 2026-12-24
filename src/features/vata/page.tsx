@@ -105,11 +105,7 @@ export function VataLighting({
         toggle: reading.toggle,
         locked: true,
         emission: reading.emission,
-        shows: {
-          ...reading.shows,
-          colorPending: lightingView(draft, { demo: true, connected: true })
-            .shows.colorPending,
-        },
+        shows: reading.shows,
       }
     : demoView;
   const { available, locked, shows } = view;
@@ -327,9 +323,6 @@ export function VataLighting({
                   {reading.raw.direction.toString(16).padStart(2, "0")}
                 </Note>
               )}
-              {direction.write !== "validated" && (
-                <Note>{t("Em validação")}</Note>
-              )}
             </div>
           )}
           {shows.color && (
@@ -368,9 +361,6 @@ export function VataLighting({
               <FieldLabel id={ids.custom} text="Iluminação por tecla" />
               <Note>{t("Indisponível")}</Note>
             </div>
-          )}
-          {shows.colorPending && (
-            <p className="vata-note vata-wide">{t("Em validação")}</p>
           )}
         </div>
       </section>

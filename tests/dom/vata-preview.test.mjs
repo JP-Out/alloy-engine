@@ -175,7 +175,7 @@ function shadowRace(change = {}) {
   const { reading } = state.read.snapshot;
   reading.effect.id = 12;
   reading.direction = {
-    value: { raw: 0xff, choice: "first", physicalConfirmed: true },
+    value: { raw: 0xff, choice: "first" },
     read: "confirmed",
   };
   Object.assign(state.write.access, {

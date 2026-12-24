@@ -129,7 +129,7 @@ test("cor só desenha o Sólido quando lida e a direção bruta sem par fica sem
     snapshot({
       effect: { kind: "known", id: 12 },
       direction: {
-        value: { raw: 0x7f, choice: null, physicalConfirmed: false },
+        value: { raw: 0x7f, choice: null },
         read: "confirmed",
       },
       lit: "unknown",

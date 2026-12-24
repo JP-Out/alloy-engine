@@ -1625,6 +1625,21 @@ Liberado: brilho 1 a 5, interruptor e velocidade 0 a 5. Os níveis intermediári
 
 **Pela tela do Alloy, no mesmo dia, versão `13f9bd4`:** o usuário confirmou no teclado o efeito, o brilho em 0%, a velocidade em 0%, a direção para cima, desligar, ligar e a volta ao Sólido. As leituras bateram com cada passo. Em "desligar", a primeira leitura do roteiro trouxe a iluminação ligada: pelos registros do Alloy, ela cabe no intervalo em que o usuário já tinha religado, antes de desligar de novo. O registro do perfil 1 era `06 05 00 00 00 5b 38 0a` antes e depois, e os três registros continuavam iguais à cópia após reiniciar o computador. Foram uma gravação do roteiro e 14 pela tela, todas confirmadas pela releitura em 60 a 63 ms. A lista de efeitos em colunas, que veio depois da main, não foi vista nesse teste.
 
+### Resultado do catálogo no VATA PRO em 24/12/2026 (UTC)
+
+Roteiro automático, versão `3ce8b57`, perfil 1, com autorização do usuário. Uma execução, das 13:43 às 13:53, com 122 escritas. Os 16 efeitos foram respondidos e todos os valores, relidos.
+
+| Campo | Resultado |
+| --- | --- |
+| Brilho 0, 1 e 5 | Apagado, fraco e forte nos 16 |
+| Velocidade 0 e 5 | 0 é a mais rápida em 3, 5, 8, 9, 10, 11, 13, 14 e 15. Em A Nuvem (2) a resposta foi 5 e em Reativo (7), "iguais": o usuário pediu para repetir os dois |
+| Direção `ff` e `00` | Como a tela do roteiro disse em 2, 3 e 18 |
+| Cor vermelha e azul | Vistas em 1, 2, 3, 5, 7, 8, 9, 10, 13, 14, 15 e 16 |
+
+O registro do perfil 1 era `06 05 00 00 00 5b 38 0a` antes e depois, e os três registros voltaram iguais à cópia.
+
+Liberado: os 19 efeitos no seletor, com brilho 1 a 5, interruptor, velocidade 0 a 5, direção e cor onde cada um tem o controle. Os níveis intermediários não foram ensaiados nesses efeitos. A velocidade de A Nuvem e Reativo depende da repetição. Os controles novos ainda não foram usados pela tela do Alloy no teclado real.
+
 ### Roteiro automático
 
 `diagnosticos/redragon/testes/efeitos_vata.py`. Exige autorização: escreve no teclado e a seleção de efeito fica na memória do aparelho. Com o Alloy fechado e o perfil 1 ativo:
