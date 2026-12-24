@@ -1685,7 +1685,7 @@ Nos quadros claros do teclado, na página 03, o cartão Preferências aparece es
 ### REF-066 — Imagem personalizada do periférico: importar, guardar e remover
 
 - **Data:** 23/12/2026
-- **Status:** Implementada — aguardando revisão DuoForge. Protótipo aprovado pelo usuário em 24/12/2026.
+- **Status:** Concluída (24/12/2026, merge do PR #111, autorizado pelo usuário). Protótipo aprovado pelo usuário em 24/12/2026.
 - **Área:** Janela **Editar dispositivo**, aparência **Imagem personalizada**; Home e Configurações
 - **Categoria:** Prototipação e Design System, com implementação
 - **Comportamento anterior:** Não havia como usar uma imagem própria. A REF-024 já previa esse envio como função futura.
