@@ -756,6 +756,7 @@ function AppContent({
                     key={device.id}
                     device={device}
                     active={!settingsOpen}
+                    reducedMotion={reducedMotion}
                     heading={heading}
                     demo={isDemoInventory(inventory.snapshot)}
                     preferences={preferences?.find(

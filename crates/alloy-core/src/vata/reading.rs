@@ -230,6 +230,10 @@ pub struct LightingReading {
     pub brightness: Field<LevelReading>,
     pub speed: Option<Field<LevelReading>>,
     pub direction: Option<Field<DirectionReading>>,
+    /// O ciclo do Spectrum anda ao contrário (vermelho, magenta, azul...). O
+    /// efeito não oferece direção, mas o firmware usa o byte `+3`, que pode vir
+    /// de outro efeito: só `00` inverte.
+    pub spectrum_reversed: bool,
     /// Presente só quando o efeito oferece cor e a leitura foi confirmada.
     pub color: Option<Field<ColorReading>>,
     pub lit: LitState,
@@ -307,6 +311,7 @@ pub fn interpret(raw: &RawLighting) -> LightingReading {
         brightness,
         speed,
         direction,
+        spectrum_reversed: mode == 4 && record[3] == DIRECTION_SECOND,
         color,
         lit,
         raw_info: hex(&raw.info),
@@ -549,6 +554,26 @@ mod tests {
         let cloud = read([0x02, 0x05, 0x03, 0xff, 0x00, 0x10, 0x20, 0x30]);
         assert_eq!(cloud.color, None);
         assert_eq!(cloud.speed.unwrap().read, ReadConfirmation::Unconfirmed);
+    }
+
+    /// REF-042: conferido no teclado com `00` em 24/12/2026.
+    #[test]
+    fn the_spectrum_cycle_follows_the_direction_byte_of_the_active_slot() {
+        for (mode, byte, reversed) in [
+            (4, 0x00, true),
+            (4, 0xff, false),
+            (4, 0x7f, false),
+            (12, 0x00, false),
+        ] {
+            let reading = read([mode, 0x05, 0x03, byte, 0x00, 0xff, 0x00, 0x00]);
+            assert_eq!(reading.spectrum_reversed, reversed, "{mode} {byte:02x}");
+            assert_eq!(reading.direction.is_some(), mode == 12);
+        }
+        let mut raw = read_raw(&mut bench(SPECTRUM)).unwrap();
+        raw.active_slot = Slot::new(1).unwrap();
+        raw.records[1][..4].copy_from_slice(&[4, 5, 3, 0x00]);
+        assert_eq!(raw.records[0][3], 0xff);
+        assert!(interpret(&raw).spectrum_reversed);
     }
 
     #[test]

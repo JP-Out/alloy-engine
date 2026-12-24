@@ -50,6 +50,7 @@ export interface VataProps {
   demo: boolean;
   /** A tela está visível, sem as Configurações por cima. */
   active: boolean;
+  reducedMotion?: boolean;
   preferences?: LocalDevicePreference;
   global?: GlobalSettings;
 }
@@ -67,6 +68,7 @@ export function VataLighting({
   heading,
   demo,
   active,
+  reducedMotion = false,
   preferences,
   global,
 }: VataProps) {
@@ -144,7 +146,9 @@ export function VataLighting({
           geometry={keyboard.geometry}
           emission={view.emission}
           reading={connected && read?.kind === "reading"}
-          animate={global?.animateRgb ?? true}
+          animate={!reducedMotion && (global?.animateRgb ?? true)}
+          active={active}
+          rate={global?.previewRate}
           layoutName={keyboard.name}
           highlight={
             active && connected && (preferences?.highlightKeys ?? false)
