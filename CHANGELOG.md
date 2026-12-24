@@ -17,6 +17,7 @@ A seção _Não publicado_ acumula o que já está na `main`. O PR _Prepara a re
 - Teclados: a prévia pode ser desenhada em ABNT2, ANSI ou ISO, nos formatos Full Size, TKL, 75%, 65% e 60%. A escolha muda só o desenho.
 - Teclados: **Destacar teclas pressionadas**, nas Preferências do teclado. Com a opção ligada, a tecla pressionada acende na prévia por 2 s e esmaece. Vem desligada, só funciona com a janela do Alloy em foco e não guarda o que é digitado.
 - ASTRO A50: **Meus presets** mostra "Nenhum preset personalizado" quando a lista está vazia.
+- VATA PRO: a lista de efeitos se divide em colunas quando passa de sete, com **←** e **→** para trocar de coluna. Os efeitos disponíveis continuam os mesmos.
 
 ### Corrigido
 

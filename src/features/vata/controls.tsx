@@ -9,6 +9,7 @@ import {
   Minimize2,
 } from "lucide-react";
 import {
+  useCallback,
   useEffect,
   useId,
   useLayoutEffect,
@@ -31,7 +32,7 @@ import {
   type Hsv,
   type Rgb,
 } from "./color";
-import { catalogKey } from "./catalog-keys";
+import { catalogGrid, catalogKey } from "./catalog-keys";
 import {
   levelForKey,
   levelPercent,
@@ -244,6 +245,12 @@ export function FieldLabel({ id, text }: { id: string; text: Text }) {
   );
 }
 
+/* Medidas da lista em colunas, em px (REF-041): coluna de 192 com vão de 4,
+   mais o recuo e a borda da lista. Iguais às de `.vata-catalog`. */
+const catalogGap = 4;
+const catalogStep = 192 + catalogGap;
+const catalogEdge = 10;
+
 /** Seletor do catálogo de efeitos. A superfície inteira abre a lista. */
 export function EffectPicker({
   effects,
@@ -268,6 +275,8 @@ export function EffectPicker({
   const list = useRef<HTMLUListElement>(null);
   const [open, setOpen] = useState(false);
   const [placement, setPlacement] = useState<"below" | "above">("below");
+  const [fit, setFit] = useState(1);
+  const { columns, rows } = catalogGrid(effects.length, fit);
   const selected = Math.max(
     0,
     effects.findIndex((effect) => effect.id === mode),
@@ -276,8 +285,18 @@ export function EffectPicker({
   const current =
     mode === null ? placeholder : effectName(mode, t("Efeito desconhecido"));
 
+  /** Quantas colunas cabem do seletor até a borda da área do cartão. */
+  const measure = useCallback(() => {
+    const button = trigger.current;
+    const area = button?.closest(".vata-grid")?.getBoundingClientRect();
+    if (!button || !area) return;
+    const width = area.right - button.getBoundingClientRect().left;
+    setFit(Math.floor((width - catalogEdge + catalogGap) / catalogStep));
+  }, []);
+
   function show() {
     if (disabled) return;
+    measure();
     const box = trigger.current?.getBoundingClientRect();
     if (box) {
       const below = window.innerHeight - box.bottom;
@@ -314,11 +333,15 @@ export function EffectPicker({
         setOpen(false);
     }
     document.addEventListener("pointerdown", outside);
-    return () => document.removeEventListener("pointerdown", outside);
-  }, [open]);
+    window.addEventListener("resize", measure);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      window.removeEventListener("resize", measure);
+    };
+  }, [open, measure]);
 
   function navigate(event: KeyboardEvent<HTMLUListElement>) {
-    const action = catalogKey(event.key, active, effects.length - 1);
+    const action = catalogKey(event.key, active, effects.length - 1, rows);
     if (!action) return;
     // Tab e Shift+Tab seguem o padrão do navegador, a partir do botão.
     if (action.type !== "leave") event.preventDefault();
@@ -365,6 +388,16 @@ export function EffectPicker({
           aria-activedescendant={`${listId}-${effects[active]?.id}`}
           className="vata-catalog alloy-popover"
           data-placement={placement}
+          data-columns={columns > 1 ? columns : undefined}
+          style={
+            columns > 1
+              ? {
+                  gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
+                  gridTemplateRows: `repeat(${rows}, auto)`,
+                  inlineSize: columns * catalogStep - catalogGap + catalogEdge,
+                }
+              : undefined
+          }
           onKeyDown={navigate}
         >
           {effects.map((effect, index) => (
