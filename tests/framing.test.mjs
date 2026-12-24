@@ -43,6 +43,9 @@ test("quatro giros de 90° voltam ao começo, sempre na faixa", () => {
     for (let turn = 0; turn < 4; turn += 1) {
       angle = quarterTurn(angle);
       assert.ok(angle >= -180 && angle <= 180);
+      const back = quarterTurn(angle, -1);
+      assert.ok(back >= -180 && back <= 180);
+      assert.equal((((back + 90 - angle) % 360) + 360) % 360, 0);
     }
     assert.equal(angle, start);
   }

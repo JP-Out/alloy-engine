@@ -1,4 +1,12 @@
-import { Check, LoaderCircle, RotateCcw, Upload, X } from "lucide-react";
+import {
+  Check,
+  LoaderCircle,
+  RotateCcw,
+  RotateCcwSquare,
+  RotateCwSquare,
+  Upload,
+  X,
+} from "lucide-react";
 import {
   useEffect,
   useId,
@@ -251,6 +259,20 @@ export function DeviceEditor({
     </Button>
   );
 
+  const framingOptions = framed && (
+    <FramingOptions
+      id={id}
+      value={framing}
+      typed={typed}
+      disabled={locked}
+      onType={setTyped}
+      onChange={frame}
+    />
+  );
+  const untouched =
+    Object.values(typed).every((entry) => entry === undefined) &&
+    framingKeys.every((key) => framing[key] === initialFraming[key]);
+
   return (
     <>
       <SettingsDialog
@@ -329,17 +351,7 @@ export function DeviceEditor({
                   onChoose={choose}
                 />
               )}
-              {framed && (
-                <FramingOptions
-                  id={id}
-                  value={framing}
-                  typed={typed}
-                  disabled={locked}
-                  onType={setTyped}
-                  onChange={frame}
-                  onReset={resetFraming}
-                />
-              )}
+              {framingOptions}
               {!custom && appearance && (
                 <DrawingOptions
                   value={appearance}
@@ -358,26 +370,44 @@ export function DeviceEditor({
                   {t(framed ? "Enquadramento" : "Prévia")}
                 </h3>
                 {framed && (
-                  <span id={`${id}-drag`}>{t("Arraste para posicionar")}</span>
+                  <Button
+                    variant="ghost"
+                    className="device-editor-reset"
+                    disabled={locked || untouched}
+                    onClick={() => {
+                      resetFraming();
+                      // O botão se desabilita: o foco segue para a imagem.
+                      stage.current?.focus({ preventScroll: true });
+                    }}
+                  >
+                    {t("Redefinir")}
+                  </Button>
                 )}
               </div>
-              <Stage
-                ref={stage}
-                size={deviceVisuals[model].width}
-                over={over && picture !== null}
-                framing={framed ? framing : null}
-                disabled={locked}
-                labelledBy={`${id}-preview`}
-                describedBy={`${id}-drag`}
-                onChange={frame}
-              >
-                <DeviceImage
-                  model={model}
-                  appearance={appearance}
-                  picture={picture && { ...picture, active: custom, framing }}
-                  draggable={false}
-                />
-              </Stage>
+              <div className="device-editor-area">
+                <Stage
+                  ref={stage}
+                  size={deviceVisuals[model].width}
+                  over={over && picture !== null}
+                  framing={framed ? framing : null}
+                  disabled={locked}
+                  labelledBy={`${id}-preview`}
+                  describedBy={`${id}-drag`}
+                  onChange={frame}
+                >
+                  <DeviceImage
+                    model={model}
+                    appearance={appearance}
+                    picture={picture && { ...picture, active: custom, framing }}
+                    draggable={false}
+                  />
+                </Stage>
+                {framed && (
+                  <p id={`${id}-drag`} className="device-editor-hint">
+                    {t("Arraste para posicionar")}
+                  </p>
+                )}
+              </div>
               <div className="device-editor-caption">
                 <p>{name.value.trim() || original}</p>
                 <p>
@@ -531,11 +561,17 @@ function PictureSource({
   );
 }
 
+const framingKeys = ["scale", "rotation", "x", "y"] as const;
 const framingFields = ["scale", "rotation"] as const;
 type FramingField = (typeof framingFields)[number];
 type TypedFraming = Partial<
   Record<FramingField, { text: string; flagged: boolean }>
 >;
+
+const framingLabels = {
+  scale: "Escala",
+  rotation: "Rotação",
+} as const satisfies Record<FramingField, Text>;
 
 const framingErrors = {
   scale: "Use de 50 a 200%.",
@@ -566,7 +602,6 @@ function FramingOptions({
   disabled,
   onType,
   onChange,
-  onReset,
 }: {
   id: string;
   value: PictureFraming;
@@ -574,7 +609,6 @@ function FramingOptions({
   disabled: boolean;
   onType: (change: (typed: TypedFraming) => TypedFraming) => void;
   onChange: (value: PictureFraming) => void;
-  onReset: () => void;
 }) {
   const t = useText();
   const gesture = useRangeGesture();
@@ -634,84 +668,102 @@ function FramingOptions({
       </p>
     );
 
-  const { min, max } = framingLimits.scale;
+  const slider = (field: FramingField) => {
+    const { min, max } = framingLimits[field];
+    const place = (at: number) => ((at - min) / (max - min)) * 100;
+    // A rotação parte do meio: o trecho pintado mostra o lado do giro.
+    const from = field === "rotation" ? place(0) : 0;
+    const at = place(value[field]);
+    return (
+      <div
+        className="astro-slider-track"
+        style={
+          {
+            "--fill-start": `${Math.min(from, at)}%`,
+            "--fill-width": `${Math.abs(at - from)}%`,
+          } as CSSProperties
+        }
+      >
+        <span aria-hidden className="astro-rail">
+          <span />
+        </span>
+        <input
+          type="range"
+          min={min}
+          max={max}
+          step={1}
+          value={value[field]}
+          aria-label={t(framingLabels[field])}
+          aria-valuetext={showFraming(field, value[field])}
+          disabled={disabled}
+          onPointerDown={(event) => {
+            if (!gesture.down(event)) start.current = value[field];
+          }}
+          onPointerUp={() => (start.current = null)}
+          onPointerCancel={() => (start.current = null)}
+          onBlur={() => {
+            gesture.blur();
+            start.current = null;
+          }}
+          onKeyDown={(event) => {
+            gesture.escape(event, () => {
+              if (start.current === null) return false;
+              set(field, start.current);
+              start.current = null;
+              return true;
+            });
+          }}
+          onChange={(event) => {
+            if (!gesture.ignoring)
+              set(field, event.currentTarget.valueAsNumber);
+          }}
+        />
+      </div>
+    );
+  };
+  const turn = (direction: 1 | -1) => {
+    const label = t(
+      direction === 1
+        ? "Girar 90° para a direita"
+        : "Girar 90° para a esquerda",
+    );
+    const Icon = direction === 1 ? RotateCwSquare : RotateCcwSquare;
+    return (
+      <Button
+        size="icon"
+        className="device-editor-turn"
+        aria-label={label}
+        data-tooltip={label}
+        disabled={disabled}
+        onClick={() => set("rotation", quarterTurn(value.rotation, direction))}
+      >
+        <Icon size={18} aria-hidden />
+      </Button>
+    );
+  };
+
   return (
     <div className="device-editor-framing">
-      <div className="astro-slider vata-slider">
-        <div className="astro-row">
-          <label htmlFor={`${id}-scale`}>{t("Escala")}</label>
-          {input("scale")}
+      {framingFields.map((field) => (
+        <div key={field} className="astro-slider vata-slider">
+          <div className="astro-row">
+            <label htmlFor={`${id}-${field}`}>{t(framingLabels[field])}</label>
+            {field === "rotation" && (
+              <>
+                {turn(-1)}
+                {turn(1)}
+              </>
+            )}
+            {input(field)}
+          </div>
+          {slider(field)}
+          <div className="astro-scale" aria-hidden>
+            <span>{showFraming(field, framingLimits[field].min)}</span>
+            <span>{showFraming(field, framingLimits[field].max)}</span>
+          </div>
+          {error(field)}
         </div>
-        <div
-          className="astro-slider-track"
-          style={
-            {
-              "--fill-start": "0%",
-              "--fill-width": `${((value.scale - min) / (max - min)) * 100}%`,
-            } as CSSProperties
-          }
-        >
-          <span aria-hidden className="astro-rail">
-            <span />
-          </span>
-          <input
-            type="range"
-            min={min}
-            max={max}
-            step={1}
-            value={value.scale}
-            aria-label={t("Escala")}
-            aria-valuetext={showFraming("scale", value.scale)}
-            disabled={disabled}
-            onPointerDown={(event) => {
-              if (!gesture.down(event)) start.current = value.scale;
-            }}
-            onPointerUp={() => (start.current = null)}
-            onPointerCancel={() => (start.current = null)}
-            onBlur={() => {
-              gesture.blur();
-              start.current = null;
-            }}
-            onKeyDown={(event) => {
-              gesture.escape(event, () => {
-                if (start.current === null) return false;
-                set("scale", start.current);
-                start.current = null;
-                return true;
-              });
-            }}
-            onChange={(event) => {
-              if (!gesture.ignoring)
-                set("scale", event.currentTarget.valueAsNumber);
-            }}
-          />
-        </div>
-        <div className="astro-scale" aria-hidden>
-          <span>{showFraming("scale", min)}</span>
-          <span>{showFraming("scale", max)}</span>
-        </div>
-        {error("scale")}
-      </div>
-      <div className="device-editor-rotation">
-        <label htmlFor={`${id}-rotation`}>{t("Rotação")}</label>
-        {input("rotation")}
-        <Button
-          disabled={disabled}
-          onClick={() => set("rotation", quarterTurn(value.rotation))}
-        >
-          {t("Girar 90°")}
-        </Button>
-      </div>
-      {error("rotation")}
-      <Button
-        variant="ghost"
-        className="device-editor-restore"
-        disabled={disabled}
-        onClick={onReset}
-      >
-        <RotateCcw size={16} aria-hidden />
-        {t("Restaurar enquadramento")}
-      </Button>
+      ))}
     </div>
   );
 }

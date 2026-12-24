@@ -36,9 +36,12 @@ export const showFraming = (
   value: number,
 ) => (field === "scale" ? `${value}%` : `${String(value).replace("-", "−")}°`);
 
-/** Um quarto de volta no sentido horário, trazido para a faixa. */
-export const quarterTurn = (rotation: number) =>
-  rotation + 90 > framingLimits.rotation.max ? rotation - 270 : rotation + 90;
+/** Um quarto de volta, à direita ou à esquerda, trazido para a faixa. */
+export function quarterTurn(rotation: number, direction: 1 | -1 = 1) {
+  const next = rotation + 90 * direction;
+  const { min, max } = framingLimits.rotation;
+  return next > max ? next - 360 : next < min ? next + 360 : next;
+}
 
 /**
  * Menor alcance do deslocamento em cada eixo da imagem. Com o maior lado em

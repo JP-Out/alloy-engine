@@ -514,7 +514,8 @@ const framed = (framing = INICIAL) =>
   open({ preferences: { picture: { ...FOTO, framing, active: true } } });
 const scale = () => editor().querySelector("[id$=-scale]");
 const rotation = () => editor().querySelector("[id$=-rotation]");
-const slider = () => editor().querySelector("[type=range]");
+const slider = (label = "Escala") =>
+  editor().querySelector(`[type=range][aria-label="${label}"]`);
 const stage = () => editor().querySelector(".device-editor-stage");
 const transform = (scope = editor()) =>
   scope.querySelector("img").style.transform;
@@ -567,7 +568,7 @@ test("campo, controle e prévia mudam juntos; texto incompleto mantém o último
   await type("−100", rotation());
   await leave(rotation());
   assert.equal(rotation().value, "−100°");
-  await click(button("Girar 90°"));
+  await click(button("Girar 90° para a direita"));
   assert.equal(rotation().value, "−10°");
   await submit();
   assert.deepEqual(saved[0].picture.framing, {
@@ -575,6 +576,31 @@ test("campo, controle e prévia mudam juntos; texto incompleto mantém o último
     scale: 60,
     rotation: -10,
   });
+});
+
+test("a rotação muda pelo controle deslizante e gira 90° para os dois lados", async () => {
+  await framed();
+  await type("30", slider("Rotação"));
+  assert.equal(rotation().value, "30°");
+  assert.equal(slider("Rotação").getAttribute("aria-valuetext"), "30°");
+  await click(button("Girar 90° para a esquerda"));
+  await click(button("Girar 90° para a esquerda"));
+  assert.equal(rotation().value, "−150°");
+  await click(button("Girar 90° para a esquerda"));
+  assert.equal(rotation().value, "120°");
+  assert.match(transform(), /rotate\(120deg\)/);
+});
+
+test("Redefinir só fica ativo quando há o que desfazer e leva o foco à foto", async () => {
+  await framed();
+  assert.equal(button("Redefinir").disabled, true);
+  await press("ArrowLeft");
+  assert.equal(button("Redefinir").disabled, false);
+  await click(button("Redefinir"));
+  assert.equal(button("Redefinir").disabled, true);
+  assert.equal(document.activeElement, stage());
+  await type("300", scale());
+  assert.equal(button("Redefinir").disabled, false);
 });
 
 test("valor fora da faixa: erro ao sair do campo; Confirmar foca o primeiro e não grava", async () => {
@@ -655,16 +681,16 @@ test("arrastar move a imagem; Esc volta ao começo do gesto sem fechar a janela"
   assert.equal((await press("Escape")).defaultPrevented, false);
 });
 
-test("Restaurar enquadramento só mexe no enquadramento; imagem nova começa no inicial", async () => {
+test("Redefinir só mexe no enquadramento; imagem nova começa no inicial", async () => {
   await framed(AJUSTE);
   await type("Meu mouse");
   await type("300", scale());
-  await click(button("Restaurar enquadramento"));
+  await click(button("Redefinir"));
   assert.equal(transform(), "translate(0%, 0%) rotate(0deg) scale(1)");
   assert.equal(scale().value, "100%");
   assert.equal(caption(), "Meu mouse");
   assert.ok(source(editor()).startsWith(address(FOTO.id)));
-  await click(button("Girar 90°"));
+  await click(button("Girar 90° para a direita"));
   await send({ kind: "refused", reason: "format" });
   assert.equal(rotation().value, "90°");
   await send({ kind: "imported", id: "outra", name: "outra.webp" });

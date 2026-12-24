@@ -1783,10 +1783,10 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 | Controle                    | Protótipo                                          | A completar (proposta)                                          |
 | --------------------------- | -------------------------------------------------- | --------------------------------------------------------------- |
 | **Escala**                  | 50% a 200%, por controle deslizante e campo        | 100% = imagem inteira dentro do quadrado; passo de 1%           |
-| **Rotação**                 | Campo em graus, aceita negativos                   | −180° a 180°, passo de 1°, em torno do centro da imagem         |
-| **Girar 90°**               | Botão ao lado do campo                             | Sentido horário, somado ao ângulo atual e trazido para a faixa  |
+| **Rotação**                 | Campo em graus, aceita negativos                   | −180° a 180°, passo de 1°, por campo e controle deslizante      |
+| **Girar 90°**               | Dois botões de ícone, à esquerda e à direita       | Somado ao ângulo atual e trazido para a faixa                   |
 | **Posição**                 | Arrastar na prévia ("Arraste para posicionar")     | Setas movem 1%, com Shift 10%; a imagem não sai toda do recorte |
-| **Restaurar enquadramento** | Centraliza, volta à escala inicial e zera o ângulo | Escala inicial de 100%; mantém a imagem e o nome                |
+| **Redefinir**               | Centraliza, volta à escala inicial e zera o ângulo | Junto da foto; escala de 100%; mantém a imagem e o nome         |
 
 - O painel passa a se chamar **Enquadramento** e mostra o limite tracejado e a grade de terços, só no editor.
 - Escala e rotação aceitam digitação, com % e ° automáticos. Campo, controle e prévia mudam juntos a cada valor válido. Um valor inválido mostra erro e mantém a última prévia válida.
@@ -1808,6 +1808,7 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 2. **Quando o erro aparece.** Ao sair do campo ou no **Confirmar**, porque "1" é o começo de "115". Trocar para **Alloy Core** descarta o texto inválido e mantém o último valor.
 3. **Precisão.** Escala e rotação em números inteiros; posição em milésimos do recorte, para o arraste ser contínuo.
 4. **Fora do recorte.** A parte cortada não aparece, como no protótipo.
+5. **Painel revisto em 24/12/2026.** O usuário não gostou do botão **Girar 90°** nem de dois botões de restaurar com o mesmo ícone, e escolheu a alternativa A da [prancha](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=941-83005): rotação com controle deslizante igual ao da escala, giro para os dois lados e **Redefinir** junto da foto, no lugar de **Restaurar enquadramento**. A alternativa B, com as ferramentas sob a foto, foi recusada por deixar a coluna esquerda vazia. A escolha vale sobre os quadros da tabela.
 
 **Critérios de aceite**
 
@@ -1815,7 +1816,7 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 - [x] Escala e rotação dão o mesmo resultado pelo campo, pelo controle e pelo botão.
 - [x] Imagens quadradas, largas, altas e transparentes começam inteiras e centralizadas.
 - [x] Reabrir o editor mostra o enquadramento salvo, e ele pode ser ajustado de novo sem perda de qualidade.
-- [x] Restaurar enquadramento não muda nome, imagem nem aparência ativa.
+- [x] **Redefinir** não muda nome, imagem nem aparência ativa.
 - [x] Tudo pode ser feito só pelo teclado, com nome e valor acessíveis.
 - [x] Arrastar não seleciona texto, não move a janela e termina certo se o ponteiro sair da área.
 

@@ -625,8 +625,7 @@
   gap: 4px;
 }
 
-.device-editor-framing .vata-slider .astro-row,
-.device-editor-rotation {
+.device-editor-framing .vata-slider .astro-row {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -652,14 +651,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.device-editor-rotation .device-editor-value {
-  inline-size: 64px;
-  block-size: 40px;
-  color: inherit;
-  font-size: 16px;
-  font-weight: 500;
-}
-
 .device-editor-value:focus {
   outline: 2px solid var(--alloy-accent);
   outline-offset: 2px;
@@ -669,32 +660,57 @@
   border-color: var(--alloy-error);
 }
 
-.device-editor-framing button {
-  min-block-size: 40px;
-  font-size: 13px;
-}
-
-/* O ícone fica no eixo dos rótulos, como no protótipo. */
-.device-editor-framing > .device-editor-restore {
-  margin-inline-start: -10px;
-}
-
-.device-editor-rotation button {
+.device-editor-turn {
+  inline-size: 34px;
+  block-size: 34px;
+  min-inline-size: 34px;
+  min-block-size: 34px;
+  padding: 0;
   background: var(--alloy-background);
+}
+
+.device-editor-turn svg {
+  inline-size: 18px;
+  block-size: 18px;
+  flex: none;
 }
 
 .device-editor-preview-title {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
-  gap: 0 12px;
+  gap: 12px;
 }
 
-.device-editor-preview-title > span {
+/* O texto alinha com a borda da área; o alvo do clique passa dela. */
+.device-editor-reset {
+  min-block-size: 32px;
+  margin-block: -5px;
+  margin-inline-end: -10px;
+  padding-inline: 10px;
+  color: var(--alloy-battery);
+  font-size: 13px;
+}
+
+/* A dica ocupa a faixa livre abaixo do recorte, dentro da área da foto. */
+.device-editor-area {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.device-editor-area > * {
+  grid-area: 1 / 1;
+}
+
+.device-editor-hint {
+  z-index: 1;
+  align-self: end;
+  padding-block-end: 8px;
   color: var(--alloy-muted);
   font-size: 13px;
   line-height: 18px;
+  pointer-events: none;
+  text-align: center;
 }
 
 .device-editor-stage[tabindex] {
@@ -1033,6 +1049,11 @@
   .device-editor-stage {
     --crop: 160px;
     block-size: 184px;
+  }
+  /* Aqui o recorte enche a área: a dica fica abaixo dela. */
+  .device-editor-area > .device-editor-hint {
+    grid-area: 2 / 1;
+    padding-block: 8px 0;
   }
   .device-editor-stage[data-size="wide"] > img {
     inline-size: 240px;

@@ -2494,6 +2494,8 @@ Para refazer os desenhos a partir do Figma: `node scripts/alloy-core-drawings.mj
 
 **Aplicativo Dev compilado, WebKitGTK no X11 (Xvfb), em 24/12/2026, com aparelhos simulados.** Uma imagem com os cantos numerados, a 160% e −8° e fora do centro, tem o mesmo recorte na prévia, na Home e nas Configurações: na comparação das capturas, a diferença média entre a Home e as Configurações foi de 0,4 em 255, e entre a prévia e a Home, com a grade por cima, de 1,9. Conferidos também os campos, os erros, as setas, o arraste, Escape no meio do arraste, os dois temas, português e inglês, 1440 e 360 px. O ensaio achou um defeito, corrigido: um clique no campo não selecionava o valor. Na janela de 360 × 800, o erro da escala aparece à vista ao confirmar o campo.
 
+**Painel revisto (alternativa A), no mesmo aplicativo e no mesmo dia.** Controle deslizante da rotação, Escape no meio do arraste dele, giros de 90° para os dois lados, valor fora da faixa, **Redefinir** ativo e inativo com o foco na foto, dicas dos botões, dois temas, português e inglês, 1440 e 360 px. O recorte na Home e nas Configurações não mudou: o cálculo é o mesmo.
+
 **Falta no computador do usuário.** Enquadrar uma foto larga do teclado e uma alta do mouse e aprovar o aspecto na Home. Nada é gravado nos aparelhos.
 
 ## REF-069 · Iniciar com o sistema
