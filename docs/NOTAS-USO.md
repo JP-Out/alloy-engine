@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Evitar textos explicativos sobre o funcionamento interno da interface (tooltips e notas do tipo "como isso funciona"): manter apenas mensagens curtas que informem um fato ou um estado úteis ao usuário. Manter tudo padronizado: usar somente as cores, os tamanhos e os espaçamentos já definidos no Design System (quadro Foundations do Figma: https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65), sem inventar valores novos; se faltar um valor, defini-lo primeiro no Figma a partir dos tokens existentes. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 11 referências pendentes — nenhuma de interface, 6 de lógica e 5 de prototipação.
+**Resumo:** 14 referências pendentes — nenhuma de interface, 6 de lógica e 8 de prototipação.
 
 ## Ordem de execução
 
@@ -129,6 +129,18 @@ Prototipar com os componentes e tokens do Foundations, nos dois temas, e entrega
 | 6     | REF-049 | Não exibir o P/N do periférico na interface                     | Aplicar a todas as telas de Identificação |
 | 7     | REF-050 | Controles do mouse em dois cards, com níveis de DPI na memória  | Tela na main; ensaio dos níveis           |
 | 8     | REF-051 | Perfis do mouse: faixa de perfis (ideia futura)                 | Ensaio de troca de perfil                 |
+
+### Onda 6 — Personalizar a imagem dos periféricos
+
+Uma referência por PR, nesta ordem. Antes do código, o usuário aprova o protótipo e a [prancha de estados complementares](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=927-80598), desenhada em 23/12/2026.
+
+| Ordem | REF     | O que é                                                          | Depende de                                      |
+| ----- | ------- | ---------------------------------------------------------------- | ----------------------------------------------- |
+| 1     | REF-065 | Janela Editar dispositivo, com nome e 70 desenhos Alloy Core     | Aprovação do protótipo e da prancha complementar |
+| 2     | REF-066 | Imagem personalizada: importar, guardar e remover                | REF-065; teste de arrastar arquivo no WebKitGTK |
+| 3     | REF-067 | Enquadramento da imagem: escala, rotação e posição               | REF-066                                         |
+
+As REFs 066 e 067 chegam juntas ao usuário: sem o enquadramento, a tela de importação fica diferente do protótipo.
 
 ## Interface e consistência visual
 
@@ -1518,3 +1530,237 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
   - Toda escrita continua confirmada por releitura, sem reenvio, e uma mudança externa interrompe o lote.
   - A [comparação de ouvido no A50](../TESTING.md#ref-063--estalos-ao-mudar-a-equalização) mostra menos estalos por troca de preset do que a ordem anterior.
 - **Status:** Concluída (23/12/2026, PR #92). Merge aprovado pelo usuário. Na [comparação de ouvido no A50](../TESTING.md#resultado-no-a50--23122026), às cegas, a ordem nova estalou menos nas cinco rodadas; o usuário descartou medir pelo microfone do headset. O botão do headset, com o Alloy fechado, estala com som e não em silêncio: esse estalo continua, fora do alcance do Alloy. Reduzir o volume durante a troca de slot pelo Alloy é uma possibilidade, não implementada.
+
+### REF-065 — Editar dispositivo: nome e desenho Alloy Core de cada periférico
+
+- **Data:** 23/12/2026
+- **Status:** Documentada a partir do protótipo; não implementada. Falta o usuário aprovar o protótipo para código: não há registro dessa aprovação neste documento.
+- **Área:** Configurações do headset, do mouse e do teclado; Home em grade e em lista
+- **Categoria:** Prototipação e Design System, com implementação
+- **Conjunto:** esta entrada é a base. A [REF-066](#ref-066--imagem-personalizada-do-periférico-importar-guardar-e-remover) acrescenta a imagem do usuário, e a [REF-067](#ref-067--enquadrar-a-imagem-personalizada-escala-rotação-e-posição), o enquadramento.
+- **Comportamento atual:** O lápis ao lado do nome, nas Configurações, abre **Editar nome**. A imagem é fixa por modelo (`src/lib/device-visuals.ts`): três ilustrações provisórias em WebP, iguais para todos.
+- **Comportamento desejado:** Um botão de paleta no lugar do lápis abre a janela **Editar dispositivo**, onde o usuário troca o nome e escolhe a aparência, com prévia. O resultado vale nas Configurações e na Home, nos dois temas.
+
+**Protótipo (Figma, página 03)**
+
+- Fluxo principal: [Dispositivos · Edição de nome e aparência](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=652-49202), 30 quadros de edição (três aparelhos, dois temas, cinco estados) e um [quadro de comportamento](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=659-20791). É a referência.
+- [Exploração — Edição de dispositivo](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=606-6909): versão anterior, útil pelas regras escritas e pelas telas com a imagem salva. Usa o lápis; no fluxo principal ele virou paleta, que é o que vale.
+- [Alloy Core · Matrizes do editor](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=652-49320), página 05: os 70 desenhos.
+
+| Aparelho | Escuro, Alloy Core | Claro, Alloy Core | Restaurar (escuro / claro) |
+| -------- | ------------------ | ----------------- | -------------------------- |
+| Headset  | `658:20091`        | `658:26648`       | `658:21568` / `658:28006`  |
+| Mouse    | `658:22078`        | `658:28516`       | `658:23159` / `658:29487`  |
+| Teclado  | `658:23620`        | `658:29948`       | `658:25626` / `658:31642`  |
+
+**Opções por aparelho**
+
+| Aparelho | Acabamento | Conexão           | Outra opção                         | Combinações | Padrão inicial                      |
+| -------- | ---------- | ----------------- | ----------------------------------- | ----------- | ----------------------------------- |
+| Headset  | 7 cores    | Com fio / Sem fio | Microfone: Com / Sem microfone      | 28          | Petróleo, sem fio, com microfone    |
+| Mouse    | 7 cores    | Com fio / Sem fio | nenhuma                             | 14          | Petróleo, sem fio                   |
+| Teclado  | 7 cores    | Com fio / Sem fio | Formato: Compacto / Numérico        | 28          | Petróleo, com fio, bloco numérico   |
+
+| Acabamento | Nome exibido               | Amostra no Figma |
+| ---------- | -------------------------- | ---------------- |
+| Petróleo   | Petróleo · Original        | `#0e444b`        |
+| Verde      | Verde · Oliva mineral      | `#647451`        |
+| Preto      | Preto · Titânio escovado   | `#383d46`        |
+| Branco     | Branco · Cerâmica fosca    | `#e1e4e3`        |
+| Azul       | Azul · Aço temperado       | `#3e6484`        |
+| Vermelho   | Vermelho · Óxido acetinado | `#9e4d48`        |
+| Amarelo    | Amarelo · Ocre anodizado   | `#c69a4e`        |
+
+As cores são do desenho, não da interface: registrar as amostras no Foundations antes de usá-las no CSS.
+
+**Regras**
+
+- **Janela:** 896 × 690 px, raio 12, espaçamento interno 28 e intervalo 24. Controles à esquerda (380 px), prévia à direita (436 px, área de 396 × 332 e desenho de 263 × 263), ações no rodapé.
+- **Botão de acesso:** 36 × 36 px, nome acessível e tooltip **Editar dispositivo**, após 250 ms. Some para um aparelho não reconhecido, como o lápis hoje (`personalizable`).
+- **Rascunho:** abre com o estado salvo. Toda escolha muda a prévia na hora e nada fora da janela. **Confirmar** grava; **Cancelar**, o X e Esc descartam. O foco volta ao botão.
+- **Durante a gravação:** **Confirmar**, **Cancelar**, o X e Esc não fazem nada até o resultado, como já ocorre com `busy` em `SettingsDialog`.
+- **Nome:** mantém a regra atual (1 a 64 caracteres, uma linha, espaços externos aparados). A validação acontece no **Confirmar**, como hoje: o botão continua ativo e, com valor inválido, mostra o erro, leva o foco ao campo e não grava. O título da prévia acompanha cada tecla e termina em reticências quando não cabe; o campo e o valor salvo ficam completos.
+- **Só aparência:** Conexão, Microfone e Formato mudam o desenho. Não alteram a conexão real, a bateria, o microfone, a iluminação, a prévia RGB nem as preferências Representação, Layout e Formato do teclado. Nada é enviado ao aparelho.
+- **Restaurar padrão:** pede confirmação sobre o editor: "Restaurar padrão?" / "O nome e a aparência voltarão ao padrão inicial.", com **Confirmar** em vermelho. Cancelar ou Esc fecha só o aviso. Confirmar muda só o rascunho; a gravação acontece no **Confirmar** do editor. Substitui **Restaurar nome original**.
+- **Tamanho no protótipo:** na grade, mouse 252 px, teclado 530 e headset 258; na lista, 74, 106 e 80; nas Configurações, 156, 326 e 142 (quadros quadrados, com margem em volta do desenho).
+- **Desconectado:** continua com 38% de opacidade (REF-024), e uma falha de carga continua com **Imagem indisponível** (REF-045).
+
+**Diretrizes de implementação**
+
+- **Desenhos:** exportar as 70 matrizes em SVG, por script versionado que confira nomes e quantidade. São cerca de 1,2 MB sem compressão. Não gerar as cores por troca de paleta: comparando os SVGs exportados sem as cores, a geometria varia entre acabamentos no teclado e no headset com fio. Carregar só o desenho em uso.
+- **Componente único:** `DeviceImage` passa a receber a aparência efetiva, usada na Home, nas Configurações e na prévia. `deviceVisuals` guarda o padrão de cada modelo.
+- **Detecção de quadro em branco:** `blank()` acusa imagens com menos de 10% de pixels visíveis. Medir os 70 desenhos, principalmente o headset sem microfone, e ajustar o critério se algum ficar perto do limite.
+- **Persistência:** migração aditiva (009, se nenhuma outra entrar antes) em `device_preferences` e `model_preferences`, com a aparência em campo tipado e validado no núcleo. Sem escolha salva, vale o padrão inicial. Nome e aparência entram numa única transação, com a revisão existente.
+- **Escopo:** `PreferenceOwner::of`, sem regra nova. O A50 e o VATA verificados não informam serial, então a escolha vale para o modelo e é compartilhada por unidades idênticas.
+- **Restaurar padrões (Dados):** também remove a aparência; atualizar o texto da confirmação.
+- **Exportação:** a aparência fica fora do JSON portátil v1, como as demais preferências por modelo. Incluí-la pede decisão própria.
+- **Documentos a atualizar no mesmo PR:** DEVICE_UI_SPEC.md (Nome de exibição, topo das Configurações), DESIGN_SYSTEM.md (lápis, edição no título), DATA_MODEL.md, HOME_SPEC.md e CHANGELOG.md.
+
+**Pontos de decisão**
+
+1. **Imagem inicial.** No protótipo, o desenho Alloy Core petróleo substitui a ilustração atual de todos os aparelhos, e não há opção para mantê-la. Recomendação: seguir o protótipo, porque as ilustrações atuais são provisórias (HOME_SPEC.md).
+2. **Tamanho nas Configurações.** O protótipo difere da REF-046 (125 px; 418 × 166 px no teclado). Recomendação: manter as áreas da REF-046 e encaixar o desenho nelas, para os cartões não mudarem de lugar.
+
+**Estados complementares no Figma (página 06, a aprovar)**
+
+A [prancha complementar](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=927-80598) cobre as REFs 065 a 067 nos dois temas, sem mudar os quadros da página 03:
+
+- **Janela estreita:** com o app a 360 px, uma coluna de 328 px, prévia primeiro, conteúdo com rolagem e **Cancelar** e **Confirmar** sempre visíveis. **Restaurar padrão** vai para o fim do conteúdo. No seletor de aparência, **Imagem personalizada** ocupa a largura do próprio texto, com pelo menos 8 px de cada lado, e **Alloy Core** fica com o resto. Há um quadro com a altura mínima.
+- **Nome inválido** e **falha ao salvar** usam os textos que o app já tem. A 360 px, a falha ao salvar fica na área fixa, logo acima de **Cancelar** e **Confirmar**, alinhada à esquerda e com quebra de linha.
+- **Salvando…** aparece no **Confirmar** durante a gravação.
+- **Foco pelo teclado** nas cores e **textos em inglês**, com tabela no fim da prancha.
+- No tema claro, o texto de erro usa a cor do app (`--alloy-error`, `#b3263e`), não o token do Figma (`#ff4564`), menos legível.
+
+Nos quadros claros do teclado, na página 03, o cartão Preferências aparece escuro atrás da janela e o título da visão quase some. Parece defeito do quadro; não reproduzir.
+
+**Critérios de aceite**
+
+- [ ] A paleta abre **Editar dispositivo** nos três aparelhos, com só as opções da categoria.
+- [ ] Cada uma das 70 combinações mostra o desenho correspondente do Figma, nos dois temas.
+- [ ] A prévia acompanha nome e aparência; a Home e as Configurações só mudam depois de **Confirmar**, sem recarregar.
+- [ ] Cancelar, X e Esc não gravam nada. Esc no aviso de restauração mantém o editor e o rascunho.
+- [ ] Nome e aparência persistem ao reiniciar, reconectar e trocar de porta USB.
+- [ ] Uma falha ao salvar mantém o rascunho e o estado anterior, sem gravação parcial.
+- [ ] Um nome inválido mostra o erro ao confirmar, recebe o foco e não grava. Durante a gravação, a janela não fecha.
+- [ ] Restaurar padrão só vale depois do **Confirmar** do editor e não afeta outro modelo.
+- [ ] Nenhuma opção gera comunicação com o aparelho nem muda preferências de hardware.
+- [ ] Tudo funciona só pelo teclado, com cor selecionada indicada também por marca e nome acessível.
+- [ ] Sem corte nem sobreposição a 360 px, em português e inglês.
+
+**Testes**
+
+- **Núcleo e banco (Rust):** aparência válida por modelo e recusa de combinação de outra categoria; migração da 008 com dados existentes; escopo por unidade e por modelo; conflito de revisão; nome e aparência na mesma transação; restauração do modo real sem tocar na demonstração.
+- **Interface (`tests/dom/`):** opções por aparelho; rascunho, Cancelar, X e Esc; aviso de restauração; nome inválido com foco no campo; ações sem efeito durante a gravação; falha ao salvar; reflexo na grade, na lista e nas Configurações; aparelho não reconhecido sem o botão.
+- **Desenhos:** teste que exige as 70 combinações, sem arquivo faltando ou sobrando, e passa cada uma pelo critério de quadro em branco.
+- **WebKitGTK real:** três aparelhos simulados, dois temas, dois idiomas, larguras de 360, 1024 e 1440 px; várias aberturas seguidas, como na REF-045. Capturas para o usuário antes do merge.
+- **No computador do usuário:** trocar a aparência do A50 e do VATA reais, reconectar e reiniciar. Não exige gravação no aparelho.
+
+**Dependências:** REF-020, REF-024, REF-034, REF-045, REF-046 e REF-048. **Evidência:** pedido do usuário em 23/12/2026 e leitura do Figma, só leitura, na mesma data.
+
+### REF-066 — Imagem personalizada do periférico: importar, guardar e remover
+
+- **Data:** 23/12/2026
+- **Status:** Documentada a partir do protótipo; não implementada. Depende da REF-065 e da mesma aprovação.
+- **Área:** Janela **Editar dispositivo**, aparência **Imagem personalizada**; Home e Configurações
+- **Categoria:** Prototipação e Design System, com implementação
+- **Comportamento atual:** Não há como usar uma imagem própria. A REF-024 já previa esse envio como função futura.
+- **Comportamento desejado:** O usuário escolhe ou arrasta uma imagem PNG, JPEG ou WebP para representar o periférico no Alloy. O arquivo original nunca é alterado nem apagado.
+
+| Aparelho | Importar (escuro / claro) | Restaurar com imagem (escuro / claro) |
+| -------- | ------------------------- | ------------------------------------- |
+| Headset  | `658:20664` / `658:27104` | `658:21577` / `658:28015`             |
+| Mouse    | `658:22511` / `658:28841` | `658:23168` / `658:29496`             |
+| Teclado  | `658:24498` / `658:30516` | `658:25635` / `658:31651`             |
+
+Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Home em grade `658:34047`, `658:34159` e `658:34481`; Configurações `658:32787`, `658:32922` e `658:33265`.
+
+**Regras do protótipo**
+
+- **Sem imagem:** área tracejada de 380 × 190 px com "Arraste e solte sua imagem", "PNG, JPEG ou WebP" e **Selecionar arquivo**. A prévia segue com o desenho Alloy Core e **Confirmar** fica desabilitado.
+- **Com imagem:** aparecem o nome do arquivo, **Substituir imagem** e os controles da REF-067.
+- **Aviso:** "O uso das imagens importadas é de responsabilidade do usuário.", centralizado abaixo do nome; em janela estreita, quebra sem cortar.
+- **Alternar a aparência** preserva as escolhas do Alloy Core, a imagem e o enquadramento. **Confirmar** grava as duas configurações e qual delas está ativa.
+- **Restaurar padrão** acrescenta "A imagem importada será removida." se houver imagem salva ou no rascunho, mesmo com Alloy Core selecionado. A remoção só acontece no **Confirmar** do editor.
+- **Restaurar padrões (Dados)** também apaga as cópias guardadas das imagens, depois que a restauração for gravada. Os arquivos originais do usuário não mudam.
+- **Exibição:** recorte quadrado com raio de 3% do lado. Na grade, 214 px; na lista, 70; nas Configurações, 120 no headset e 154 no mouse e no teclado. O cartão largo do teclado também mostra um quadrado.
+
+**Diretrizes de implementação (propostas, o protótipo não define)**
+
+- **Seletor:** o GTK existente (`platform/linux.rs`), com um tipo novo para imagens. O caminho não chega à interface.
+- **Arrastar e soltar:** investigar primeiro. A Home já usa arrastar e soltar do HTML para reordenar cartões, e o Tauri tem tratamento próprio para arquivos. Provar no WebKitGTK real, em Wayland, que os dois convivem. Se não for possível, avisar o usuário e entregar só o seletor.
+- **Validação no Rust:** identificar pelo conteúdo, não pela extensão. Recusar SVG, GIF e arquivo corrompido. Limites propostos: 20 MB e 64 megapixels, conferidos antes de decodificar. Medir o uso de memória na implementação e reduzir se for alto. Animação usa só o primeiro quadro.
+- **Cópia própria:** aplicar a orientação EXIF, remover metadados (inclusive localização), preservar a transparência e regravar com no máximo 2048 px no maior lado. Exige uma biblioteca de decodificação nova no projeto; avaliar a `image`, só com os três formatos.
+- **Armazenamento:** cópia nos dados locais do Alloy, por canal e por escopo (real ou demonstração), com nome aleatório, e referência no banco. Gravar o arquivo antes da transação e apagar o antigo só depois dela. Remover órfãos ao iniciar.
+- **Entrega à tela:** a CSP só aceita `img-src 'self'`. Usar um protocolo interno que sirva apenas a imagem registrada, por identificador opaco, e liberar só esse esquema. Não abrir acesso geral a arquivos.
+- **`DeviceImage`:** uma imagem do usuário pode ser quase toda transparente. O critério de 10% de `blank()` não pode acusar falha nela.
+- **Arquivo perdido:** se a cópia sumir ou não abrir, mostrar o desenho Alloy Core salvo e registrar o código da falha, sem nome nem caminho do arquivo.
+- **Exportação:** a imagem fica fora do JSON portátil (limite de 128 KiB) e dos registros.
+
+**Estados complementares no Figma (a aprovar)**, na mesma [prancha](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=927-80598), seção 2:
+
+- Arquivo sobre a área ("Solte a imagem aqui") e "Importando…".
+- Erros abaixo da área: "Use uma imagem PNG, JPEG ou WebP.", "Use uma imagem de até 20 MB e 64 megapixels.", "Não foi possível abrir a imagem." e "Use uma imagem por vez.".
+- Com uma imagem já importada, o erro fica logo abaixo da linha de **Substituir imagem** (quadros "Erro ao substituir": 896 px `930:58418` e `930:58608`; 360 px `930:58323` e `930:58513`). A imagem anterior e o enquadramento continuam no rascunho. Soltar um arquivo sobre a prévia também substitui a imagem.
+- Durante "Importando…", **Confirmar** fica desabilitado. **Cancelar**, o X e Esc interrompem a importação, fecham a janela e descartam o arquivo temporário.
+
+**Critérios de aceite**
+
+- [ ] PNG, JPEG e WebP entram pelo seletor e por arraste. Outro formato é recusado com motivo, mesmo com extensão trocada, e o rascunho não muda.
+- [ ] A imagem salva aparece igual na prévia, na grade, na lista e nas Configurações, e continua após reiniciar.
+- [ ] Mover ou apagar o arquivo original não afeta o Alloy; importar, substituir e remover não altera o original.
+- [ ] A cópia guardada não tem EXIF, e uma foto de celular aparece na orientação certa.
+- [ ] Alternar entre as aparências não perde nenhuma das duas configurações.
+- [ ] Cancelar não deixa arquivo novo no disco. Substituir e restaurar removem a cópia anterior depois de gravar.
+- [ ] Um erro ao substituir mantém a imagem e o enquadramento anteriores.
+- [ ] Fechar durante a importação não deixa arquivo temporário nem muda o que estava salvo.
+- [ ] **Restaurar padrões** (Dados) apaga todas as cópias guardadas e não toca nos arquivos originais; se a restauração falhar, as cópias continuam.
+- [ ] Sem a cópia no disco, aparece o desenho Alloy Core, nunca uma área vazia.
+- [ ] Reordenar os cartões da Home por arraste continua funcionando.
+- [ ] A interface não recebe caminhos nem consegue ler outro arquivo.
+
+**Testes**
+
+- **Rust:** os três formatos, transparência, as oito orientações EXIF, metadados removidos, extensão falsa, arquivo truncado, dimensões enormes em arquivo pequeno e limites exatos; falha em cada passo da gravação, sem perder a imagem anterior; importação cancelada; **Restaurar padrões** com e sem falha; órfãos; isolamento entre canais e entre real e demonstração; protocolo interno recusando identificador desconhecido ou com caminho.
+- **Interface (`tests/dom/`):** estados da área, **Confirmar** desabilitado sem imagem, cancelamento do seletor, fechamento durante a importação, erros com e sem imagem anterior, substituição por arraste sobre a prévia, alternância, os dois avisos de restauração e imagem ausente.
+- **WebKitGTK real:** seletor nativo, arraste a partir do gerenciador de arquivos no Hyprland, reordenação da Home, CSP sem violação no console, dois temas. Capturas antes do merge.
+- **No computador do usuário:** importar uma foto de cada aparelho, reiniciar e conferir. Não exige gravação no aparelho.
+
+**Dependências:** REF-065, REF-024 e REF-045. **Evidência:** a mesma da REF-065.
+
+### REF-067 — Enquadrar a imagem personalizada: escala, rotação e posição
+
+- **Data:** 23/12/2026
+- **Status:** Documentada a partir do protótipo; não implementada. Depende da REF-066 e da mesma aprovação.
+- **Área:** Janela **Editar dispositivo**, com uma imagem importada
+- **Categoria:** Prototipação e Design System, com implementação
+- **Comportamento atual:** Não existe.
+- **Comportamento desejado:** O usuário ajusta a imagem dentro do recorte quadrado e vê, na prévia, o mesmo resultado que aparecerá no app.
+
+| Aparelho | Ajustar (escuro / claro)  |
+| -------- | ------------------------- |
+| Headset  | `658:21103` / `658:27542` |
+| Mouse    | `658:22822` / `658:29151` |
+| Teclado  | `658:25049` / `658:31066` |
+
+**Regras**
+
+| Controle                    | Protótipo                                          | A completar (proposta)                                          |
+| --------------------------- | -------------------------------------------------- | --------------------------------------------------------------- |
+| **Escala**                  | 50% a 200%, por controle deslizante e campo        | 100% = imagem inteira dentro do quadrado; passo de 1%           |
+| **Rotação**                 | Campo em graus, aceita negativos                   | −180° a 180°, passo de 1°, em torno do centro da imagem         |
+| **Girar 90°**               | Botão ao lado do campo                             | Sentido horário, somado ao ângulo atual e trazido para a faixa  |
+| **Posição**                 | Arrastar na prévia ("Arraste para posicionar")     | Setas movem 1%, com Shift 10%; a imagem não sai toda do recorte |
+| **Restaurar enquadramento** | Centraliza, volta à escala inicial e zera o ângulo | Escala inicial de 100%; mantém a imagem e o nome                |
+
+- O painel passa a se chamar **Enquadramento** e mostra o limite tracejado e a grade de terços, só no editor.
+- Escala e rotação aceitam digitação, com % e ° automáticos. Campo, controle e prévia mudam juntos a cada valor válido. Um valor inválido mostra erro e mantém a última prévia válida.
+- Os valores 115% e −8° dos quadros são exemplos, não padrões.
+- **Substituir imagem** começa com o enquadramento inicial.
+
+**Diretrizes de implementação**
+
+- Guardar os números, não uma imagem recortada: escala, ângulo e deslocamento relativo ao lado do quadrado. Assim o ajuste pode ser refeito e serve a qualquer tamanho. O núcleo valida as faixas.
+- Uma única função transforma esses números em exibição, usada pela prévia, pela Home e pelas Configurações.
+- Reaproveitar o controle deslizante e o campo numérico já usados nos ajustes percentuais (REF-040).
+- **Confirmar** segue a regra do nome (REF-065): continua ativo e, com escala ou rotação inválida, mostra o erro, leva o foco ao primeiro campo inválido e não grava.
+
+**Estados complementares no Figma (a aprovar)**, na mesma [prancha](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=927-80598), seções 1, 3 e 4: "Use de 50 a 200%.", "Use de −180° a 180°.", foco na área de enquadramento, janela estreita e inglês.
+
+**Critérios de aceite**
+
+- [ ] O recorte da prévia é o mesmo na grade, na lista e nas Configurações, em proporção.
+- [ ] Escala e rotação dão o mesmo resultado pelo campo, pelo controle e pelo botão.
+- [ ] Imagens quadradas, largas, altas e transparentes começam inteiras e centralizadas.
+- [ ] Reabrir o editor mostra o enquadramento salvo, e ele pode ser ajustado de novo sem perda de qualidade.
+- [ ] Restaurar enquadramento não muda nome, imagem nem aparência ativa.
+- [ ] Tudo pode ser feito só pelo teclado, com nome e valor acessíveis.
+- [ ] Arrastar não seleciona texto, não move a janela e termina certo se o ponteiro sair da área.
+
+**Testes**
+
+- **Unitários:** a função de enquadramento nos limites (50%, 200%, ±180°, cantos), proporções extremas, quatro giros de 90° voltando ao início e ida e volta pelo banco.
+- **Interface (`tests/dom/`):** digitação parcial ("-", vazio, "115%"), valores fora da faixa, sincronismo, arraste, setas, restauração e **Confirmar** com campo inválido, que mostra o erro, foca o campo e não grava.
+- **WebKitGTK real:** comparar por captura o recorte da prévia com o da Home e o das Configurações, com uma imagem de teste numerada nos cantos; arraste contínuo com imagem de 2048 px; dois temas e 360 px de largura.
+- **No computador do usuário:** enquadrar uma foto larga do teclado e uma alta do mouse e aprovar o aspecto na Home.
+
+**Dependências:** REF-066 e REF-040. **Evidência:** a mesma da REF-065.
