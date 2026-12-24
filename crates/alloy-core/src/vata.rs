@@ -2,12 +2,11 @@
 //!
 //! Fonte dos nomes, IDs e campos: `diagnosticos/redragon/MATRIZ_EFEITOS.md`
 //! (configurador oficial brasileiro e ensaios de bancada). Este módulo não
-//! tem transporte HID. Separa quatro perguntas que não podem se confundir:
+//! tem transporte HID. Separa três perguntas que não podem se confundir:
 //!
-//! 1. o configurador oficial apresenta o campo para o efeito? (`compatibility`)
-//! 2. qual é o domínio bruto documentado? (`domain`)
-//! 3. a leitura do campo foi confirmada nesta unidade? (`read`)
-//! 4. a escrita foi validada em bancada, e até onde? (`write`)
+//! 1. qual é o domínio bruto documentado? (`domain`)
+//! 2. a leitura do campo foi confirmada nesta unidade? (`read`)
+//! 3. a escrita foi validada em bancada, e até onde? (`write`)
 //!
 //! Identificar um campo no configurador **não** o torna uma capacidade física
 //! validada. Um modo sem ensaio nunca passa de `NotValidated`.
