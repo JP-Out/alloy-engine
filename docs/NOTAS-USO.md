@@ -775,6 +775,7 @@ Ajustes de regras, estados, navegação e interação. Inclui, futuramente, regr
 
 - **Data:** 13/12/2026
 - **Status:** Pendente — investigação e validação em bancada
+- **Seletor (24/12/2026):** alternativa A da [prancha](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/?node-id=920-56307) aprovada pelo usuário e implementada. A lista abre em colunas de 7 a partir do oitavo efeito, com as colunas que couberem no cartão, e ← → trocam de coluna. Aparecem só os efeitos liberados e o que estiver ativo no teclado. Falta validar os demais efeitos em bancada; até lá, a lista continua com quatro.
 - **Área:** Teclado / Iluminação / Catálogo de efeitos (seletor de efeito e controles de cada efeito)
 - **Categoria:** Lógica e comportamento funcional
 - **Comportamento atual:** O seletor de efeitos do teclado oferece apenas quatro efeitos (Spectrum, Sólido, Corrida das Sombras e Customizável), e, segundo o usuário, dois deles ainda não estão totalmente corretos (ver REF-037 para o Corrida das Sombras e o editor do Customizável, com edição individual de teclas ainda restrita). A documentação do teclado (diagnosticos/redragon/MATRIZ_EFEITOS.md e REDRAGON_VATA_PRO.md) registra que o configurador oficial expõe 19 efeitos (identificadores 1 a 18 e 20; o 19 não existe e não deve ser oferecido), com controles diferentes por efeito: brilho (B), velocidade (V), direção (D), cor global (C) e paleta (P). Grande parte desses efeitos aparece na matriz como estática (nome e fluxo extraídos do pacote oficial) e com escrita no Linux e persistência ainda pendentes de validação.
