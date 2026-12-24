@@ -1644,7 +1644,7 @@ sudo -g alloy-hid python3 diagnosticos/redragon/testes/efeitos_vata.py --restaur
 
 O comando confere a cópia, para se algo fora dos campos do ensaio tiver mudado, escreve só o que difere, numa transação, relê e só então marca a cópia como devolvida.
 
-Usa só amostras: brilho 0, 1 e 5, velocidade 0 e 5, os dois sentidos e duas cores. São até 9 transações na corrida e até 117 no catálogo, contando a devolução; repetir um efeito com `r` soma até 8. Segue os limites do auxiliar, com 500 ms entre escritas e no máximo 20 por minuto, e para em 180 por execução. O catálogo leva cerca de 6 minutos, sem contar as respostas.
+Cada efeito só começa depois de um Enter, porque na Corrida das Sombras a primeira passada foi rápida demais para julgar; `q` nesse ponto para o ensaio e devolve o original. Usa só amostras: brilho 0, 1 e 5, velocidade 0 e 5, os dois sentidos e duas cores. São até 9 transações na corrida e até 117 no catálogo, contando a devolução; repetir um efeito com `r` soma até 8. Segue os limites do auxiliar, com 500 ms entre escritas e no máximo 20 por minuto, e para em 180 por execução. O catálogo leva cerca de 6 minutos, sem contar as respostas.
 
 | O que libera | Critério |
 | --- | --- |

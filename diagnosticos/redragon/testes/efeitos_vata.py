@@ -2,10 +2,10 @@
 
 Percorre um efeito por vez e, em cada um, seleciona, varia brilho, velocidade,
 direção e cor (só o que o configurador oficial oferece para ele), relê o teclado
-depois de cada escrita e faz uma ou duas perguntas no fim. Usa só amostras de
-cada controle e respeita os limites de frequência do auxiliar. O estado original
-é guardado em disco antes da primeira escrita e devolvido ao sair, inclusive com
-Ctrl+C, erro ou terminal fechado.
+depois de cada escrita e faz uma ou duas perguntas no fim. Cada efeito só começa
+depois de um Enter. Usa só amostras de cada controle e respeita os limites de
+frequência do auxiliar. O estado original é guardado em disco antes da primeira
+escrita e devolvido ao sair, inclusive com Ctrl+C, erro ou terminal fechado.
 
 Sem argumentos, só confere os relatórios e a lógica com um teclado falso.
 `--executar` escreve no teclado e exige autorização: a seleção de efeito, e
@@ -73,6 +73,7 @@ RED, BLUE = b"\xff\x00\x00", b"\x00\x00\xff"
 # Limites do auxiliar (store.rs): 500 ms entre escritas, 20 por minuto e 200
 # por hora. O teto por execução fica abaixo do último.
 GAP, PER_MINUTE, MAX_WRITES = 0.5, 20, 180
+START = "Enter = começar, já olhando para o teclado   q = parar"
 STATE = "/run/alloy-hid/vata.state"
 SIGNALS = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP, signal.SIGQUIT, signal.SIGTSTP)
 
@@ -211,7 +212,10 @@ def tour(keyboard, person, mode, wait):
     """Uma volta completa num efeito. Devolve o que foi escrito e relido."""
     name, controls, directions = EFFECTS[mode]
     done = {"brilho": [], "velocidade": [], "direcao": [], "cor": []}
-    person.say(f"\n=== {name} ===\nOlhe o teclado. Pode apertar letras para ver se ele reage.")
+    person.say(f"\n=== {name} ===")
+    if person.choose(START, "\nq") == "q":
+        raise Stop
+    person.say("Olhe o teclado. Pode apertar letras para ver se ele reage.")
     first = keyboard.read()[0]
     base = [(EFFECT, bytes((mode,)))] if first[EFFECT] != mode else []
     # Ponto de partida igual para todos: brilho 5 e velocidade 3.
@@ -495,14 +499,20 @@ def self_test():
             return bytes(reply)
 
     class Script(Person):
-        def __init__(self, *keys):
-            self.keys = list(keys)
+        def __init__(self, *keys, starts=None):
+            # `starts`: quantos efeitos começam antes de um `q` no início.
+            self.keys, self.starts = list(keys), starts
 
         def say(self, text):
             if self.keys and isinstance(self.keys[0], Exception):
                 raise self.keys[0]
 
         def choose(self, text, options):
+            if text == START:
+                if self.starts is None:
+                    return "\n"
+                self.starts -= 1
+                return "\n" if self.starts >= 0 else "q"
             key = self.keys.pop(0) if self.keys else ("1" if "1" in options else "\n")
             if key == "^C":
                 raise KeyboardInterrupt
@@ -555,6 +565,12 @@ def self_test():
         for index in range(PER_MINUTE + 1):
             keyboard.write((BRIGHTNESS, bytes((index % 6,))))
         assert now - began >= 60 - 1e-6
+    # Parar antes de começar um efeito: nada dele é escrito, e o original volta.
+    with tempfile.TemporaryDirectory() as folder:
+        results, fake, before = play(CATALOG, Script(starts=0), folder)
+        assert not results and not fake.count and not pending_copies(Path(folder))
+        results, fake, before = play(CATALOG, Script(starts=1), folder)
+        assert len(results) == 1 and fake.count and bytes(fake.data) == before
     with tempfile.TemporaryDirectory() as folder:
         _, fake, before = play((12,), Script("1", "r", "^C"), folder)
         assert bytes(fake.data) == before
@@ -633,7 +649,8 @@ def self_test():
             try:
                 fake, person = Fake(), Script()
                 fake.data = shared
-                person.choose = lambda *_: os.kill(os.getpid(), signal.SIGKILL)
+                person.choose = lambda text, _: "\n" if text == START else os.kill(
+                    os.getpid(), signal.SIGKILL)
                 session(Keyboard(fake, sleep=lambda _: None), person, (12,), Path(folder),
                         wait=lambda _: None)
             finally:
@@ -674,11 +691,14 @@ def self_test():
                 os.write(writer, verdict)
                 os._exit(0)
         os.close(writer)
-        seen = b""
-        while "Qual velocidade".encode() not in seen or not seen.endswith(b"\n"):
-            assert select.select([master], [], [], 10)[0], seen
-            seen += os.read(master, 4096)
-        time.sleep(0.2)
+        for question in (START, "Qual velocidade"):
+            seen = b""
+            while question.encode() not in seen or not seen.endswith(b"\n"):
+                assert select.select([master], [], [], 10)[0], seen
+                seen += os.read(master, 4096)
+            time.sleep(0.2)
+            if question == START:
+                os.write(master, b"\n")
         master = action(master)
         assert select.select([reader], [], [], 10)[0], "A devolução não terminou."
         verdict = os.read(reader, 16)
