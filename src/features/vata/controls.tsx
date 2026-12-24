@@ -323,7 +323,7 @@ export function EffectPicker({
     list.current
       ?.querySelector<HTMLElement>('[role="option"][data-active="true"]')
       ?.scrollIntoView({ block: "nearest" });
-  }, [open, active]);
+  }, [open, active, rows]);
 
   useEffect(() => {
     if (!open) return;
