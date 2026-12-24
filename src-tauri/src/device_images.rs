@@ -1,9 +1,18 @@
-//! Imagem do usuário para um periférico (REF-066): validação e conversão.
+//! Imagem do usuário para um periférico (REF-066): validação, conversão e
+//! cópias guardadas.
 //!
 //! O arquivo escolhido nunca é alterado nem servido à interface. Só a cópia
 //! produzida aqui é guardada: reduzida, já na orientação certa e sem metadados.
 
-use std::io::Cursor;
+use std::{
+    collections::HashSet,
+    fs,
+    io::{Cursor, Write},
+    path::{Path, PathBuf},
+    sync::{Mutex, MutexGuard, PoisonError},
+};
+
+use alloy_core::{CommandError, ErrorCode, settings::DevicePictureRefusal as Refusal};
 
 use image::{
     DynamicImage, ImageDecoder, ImageEncoder, ImageFormat, ImageReader, Limits,
@@ -22,16 +31,6 @@ const SIDE: u32 = 2048;
 /// canal, a área aceita cai pela metade.
 const DECODED_LIMIT: u64 = PIXEL_LIMIT * 4;
 const JPEG_QUALITY: u8 = 90;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Refusal {
-    /// O conteúdo não é PNG, JPEG nem WebP, seja qual for a extensão.
-    Format,
-    /// Passa do limite de bytes ou de pixels.
-    TooLarge,
-    /// O arquivo está incompleto ou corrompido.
-    Unreadable,
-}
 
 /// Cópia pronta para guardar.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -150,6 +149,143 @@ fn encode(image: &DynamicImage, profile: Option<Vec<u8>>) -> Result<Picture, Ref
         "image/jpeg"
     };
     Ok(Picture { bytes, mime })
+}
+
+/// Tipos das cópias e a extensão de cada um no disco.
+const KINDS: [(&str, &str); 2] = [("jpg", "image/jpeg"), ("png", "image/png")];
+
+/// Imagem já convertida que ainda não foi confirmada.
+struct Draft {
+    id: String,
+    name: String,
+    picture: Picture,
+}
+
+#[derive(Default)]
+struct Import {
+    /// Muda a cada importação ou descarte: o resultado de uma antiga não vale.
+    turn: u64,
+    draft: Option<Draft>,
+}
+
+/// Cópias confirmadas no disco e o rascunho, que fica só na memória: cancelar
+/// não deixa arquivo.
+pub struct DeviceImages {
+    directory: Option<PathBuf>,
+    import: Mutex<Import>,
+}
+
+impl DeviceImages {
+    pub fn new(data: Option<&Path>) -> Self {
+        Self {
+            directory: data.map(|data| data.join("device-images")),
+            import: Mutex::default(),
+        }
+    }
+
+    fn import(&self) -> MutexGuard<'_, Import> {
+        self.import.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Começa uma importação. O rascunho anterior vale até a nova dar certo.
+    pub fn begin(&self) -> u64 {
+        let mut import = self.import();
+        import.turn += 1;
+        import.turn
+    }
+
+    pub fn is_current(&self, turn: u64) -> bool {
+        self.import().turn == turn
+    }
+
+    /// Publica o rascunho, se a importação não foi interrompida.
+    pub fn finish(&self, turn: u64, name: String, picture: Picture) -> Option<String> {
+        let mut import = self.import();
+        if import.turn != turn {
+            return None;
+        }
+        let id = uuid::Uuid::new_v4().to_string();
+        import.draft = Some(Draft {
+            id: id.clone(),
+            name,
+            picture,
+        });
+        Some(id)
+    }
+
+    /// Descarta o rascunho e interrompe a importação em andamento.
+    pub fn discard(&self) {
+        let mut import = self.import();
+        import.turn += 1;
+        import.draft = None;
+    }
+
+    /// Grava o rascunho no disco e devolve o nome do arquivo escolhido.
+    pub fn keep(&self, id: &str) -> Result<String, CommandError> {
+        let import = self.import();
+        let draft = import
+            .draft
+            .as_ref()
+            .filter(|draft| draft.id == id)
+            .ok_or(ErrorCode::InvalidValue)?;
+        self.write(draft).map_err(|_| ErrorCode::StorageFailure)?;
+        Ok(draft.name.clone())
+    }
+
+    fn write(&self, draft: &Draft) -> std::io::Result<()> {
+        let directory = self
+            .directory
+            .as_deref()
+            .ok_or(std::io::ErrorKind::NotFound)?;
+        fs::create_dir_all(directory)?;
+        let extension = KINDS
+            .iter()
+            .find(|(_, mime)| *mime == draft.picture.mime)
+            .map(|(extension, _)| extension)
+            .ok_or(std::io::ErrorKind::InvalidData)?;
+        let mut file = tempfile::NamedTempFile::new_in(directory)?;
+        file.write_all(&draft.picture.bytes)?;
+        file.as_file().sync_all()?;
+        file.persist(directory.join(format!("{}.{extension}", draft.id)))?;
+        fs::File::open(directory)?.sync_all()
+    }
+
+    /// Imagem de um endereço interno. Só aceita um identificador canônico: um
+    /// caminho nunca chega ao sistema de arquivos.
+    pub fn serve(&self, id: &str) -> Option<Picture> {
+        if uuid::Uuid::try_parse(id).ok()?.to_string() != id {
+            return None;
+        }
+        if let Some(draft) = self.import().draft.as_ref().filter(|draft| draft.id == id) {
+            return Some(draft.picture.clone());
+        }
+        let directory = self.directory.as_deref()?;
+        KINDS.iter().find_map(|(extension, mime)| {
+            let bytes = fs::read(directory.join(format!("{id}.{extension}"))).ok()?;
+            Some(Picture { bytes, mime })
+        })
+    }
+
+    /// Apaga do diretório o que nenhuma preferência usa. Uma falha deixa o
+    /// arquivo para a próxima vez.
+    pub fn sweep(&self, used: &HashSet<String>) {
+        let Some(entries) = self
+            .directory
+            .as_deref()
+            .and_then(|path| fs::read_dir(path).ok())
+        else {
+            return;
+        };
+        for path in entries.flatten().map(|entry| entry.path()) {
+            let kept = path
+                .file_stem()
+                .and_then(|stem| stem.to_str())
+                .is_some_and(|stem| used.contains(stem));
+            if !kept {
+                let _ = fs::remove_file(path);
+            }
+        }
+    }
 }
 
 #[cfg(test)]
@@ -343,6 +479,91 @@ mod tests {
         body.extend(frame([0, 0, 250]));
         let copy = open(&convert(&chunk(b"RIFF", &body)).unwrap()).into_rgb8();
         assert!(copy.get_pixel(8, 8).0[0] > 200);
+    }
+
+    fn files(directory: &Path) -> usize {
+        fs::read_dir(directory.join("device-images")).map_or(0, Iterator::count)
+    }
+
+    #[test]
+    fn a_draft_reaches_the_disk_only_when_kept_and_an_unused_copy_is_swept() {
+        let data = tempfile::tempdir().unwrap();
+        let images = DeviceImages::new(Some(data.path()));
+        let picture = |byte| Picture {
+            bytes: vec![byte],
+            mime: "image/png",
+        };
+        let import = |byte| {
+            let turn = images.begin();
+            images.finish(turn, format!("{byte}.png"), picture(byte))
+        };
+        let first = import(1).unwrap();
+        assert_eq!(images.serve(&first), Some(picture(1)));
+        assert_eq!(files(data.path()), 0);
+        assert_eq!(images.keep(&first).unwrap(), "1.png");
+        images.discard();
+        assert_eq!(images.serve(&first), Some(picture(1)));
+
+        let second = import(2).unwrap();
+        images.keep(&second).unwrap();
+        assert_eq!(files(data.path()), 2);
+        images.sweep(&HashSet::from([second.clone()]));
+        assert_eq!(files(data.path()), 1);
+        assert_eq!(images.serve(&first), None);
+
+        // Reaberto, o Alloy encontra só a cópia guardada.
+        let reopened = DeviceImages::new(Some(data.path()));
+        assert_eq!(reopened.serve(&second), Some(picture(2)));
+        assert!(reopened.keep(&second).is_err());
+    }
+
+    #[test]
+    fn an_interrupted_import_leaves_nothing_and_a_failed_one_keeps_the_draft() {
+        let images = DeviceImages::new(None);
+        let picture = convert(&file(&photo(8, 8).into(), ImageFormat::Png)).unwrap();
+        let turn = images.begin();
+        let id = images.finish(turn, "a".into(), picture.clone()).unwrap();
+        // Outra importação começa e falha: o rascunho anterior continua.
+        images.begin();
+        assert!(images.serve(&id).is_some());
+        assert_eq!(images.finish(turn, "b".into(), picture.clone()), None);
+        let turn = images.begin();
+        images.discard();
+        assert_eq!(images.finish(turn, "c".into(), picture), None);
+        assert_eq!(images.serve(&id), None);
+    }
+
+    #[test]
+    fn only_a_canonical_identifier_is_served() {
+        let data = tempfile::tempdir().unwrap();
+        let images = DeviceImages::new(Some(data.path()));
+        let turn = images.begin();
+        let id = images
+            .finish(
+                turn,
+                "a".into(),
+                Picture {
+                    bytes: vec![1],
+                    mime: "image/png",
+                },
+            )
+            .unwrap();
+        images.keep(&id).unwrap();
+        fs::write(data.path().join("preferences.png"), "segredo").unwrap();
+        for refused in [
+            "",
+            "../preferences",
+            "..%2Fpreferences",
+            "/etc/passwd",
+            &id.to_uppercase(),
+            &id.replace('-', ""),
+            &format!("{{{id}}}"),
+            &format!("{id}.png"),
+            "00000000-0000-4000-8000-000000000000",
+        ] {
+            assert_eq!(images.serve(refused), None, "{refused}");
+        }
+        assert!(images.serve(&id).is_some());
     }
 
     /// Medição manual do pico de memória: `cargo test -- --ignored --exact`.

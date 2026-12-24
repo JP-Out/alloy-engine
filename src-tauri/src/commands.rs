@@ -1,3 +1,4 @@
+pub mod device_images;
 pub mod equalizer;
 pub mod inventory;
 pub mod settings;

@@ -675,6 +675,7 @@ mod tests {
             keyboard: Default::default(),
             highlight_keys: false,
             appearance: None,
+            picture: None,
         };
         let mut outbox = Outbox::default();
         let mut engine = Engine::default();

@@ -3,10 +3,10 @@ use std::collections::HashSet;
 use alloy_core::{
     CommandError, DeviceId, DeviceModel, ErrorCode,
     settings::{
-        BatteryEpisode, DeviceAppearance, DiagnosticEntry, GlobalSettings, ImportAssociation,
-        LocalDevicePreference, ModelPreference, PortableException, PreferenceOwner,
-        PreferenceScope, SessionRoute, SettingsSnapshot, SettingsUpdate, preview_import,
-        validated_name,
+        BatteryEpisode, DeviceAppearance, DevicePicture, DiagnosticEntry, GlobalSettings,
+        ImportAssociation, LocalDevicePreference, ModelPreference, PortableException,
+        PreferenceOwner, PreferenceScope, SessionRoute, SettingsSnapshot, SettingsUpdate,
+        preview_import, validated_name,
     },
 };
 use rusqlite::{
@@ -96,6 +96,7 @@ enum Column {
     Keyboard,
     HighlightKeys,
     Appearance,
+    Picture,
 }
 
 impl Column {
@@ -106,6 +107,7 @@ impl Column {
             Self::Keyboard => "keyboard_json",
             Self::HighlightKeys => "highlight_keys",
             Self::Appearance => "appearance_json",
+            Self::Picture => "picture_json",
         }
     }
 }
@@ -166,7 +168,11 @@ fn write_preference(
     Ok(())
 }
 
-fn appearance(row: &Row<'_>, index: usize) -> Result<Option<DeviceAppearance>, CommandError> {
+/// Coluna JSON anulável.
+fn optional<T: serde::de::DeserializeOwned>(
+    row: &Row<'_>,
+    index: usize,
+) -> Result<Option<T>, CommandError> {
     row.get::<_, Option<String>>(index)
         .map_err(storage_error)?
         .as_deref()
@@ -180,7 +186,7 @@ fn get_models(connection: &Connection) -> Result<Vec<ModelPreference>, CommandEr
     let mut statement = connection
         .prepare(
             "SELECT model, custom_display_name, battery_json, keyboard_json, highlight_keys,
-            appearance_json
+            appearance_json, picture_json
         FROM model_preferences ORDER BY model",
         )
         .map_err(storage_error)?;
@@ -202,7 +208,8 @@ fn get_models(connection: &Connection) -> Result<Vec<ModelPreference>, CommandEr
             battery: from_json(&battery)?,
             keyboard: from_json(&keyboard)?,
             highlight_keys: row.get(4).map_err(storage_error)?,
-            appearance: appearance(row, 5)?,
+            appearance: optional(row, 5)?,
+            picture: optional(row, 6)?,
         });
     }
     Ok(models)
@@ -212,7 +219,7 @@ fn get_devices(connection: &Connection) -> Result<Vec<LocalDevicePreference>, Co
     let mut statement = connection
         .prepare(
             "SELECT i.id, p.custom_display_name, p.battery_json, p.keyboard_json, a.last_access,
-            p.highlight_keys, p.appearance_json
+            p.highlight_keys, p.appearance_json, p.picture_json
         FROM device_identity i LEFT JOIN device_preferences p ON p.id = i.id
         LEFT JOIN device_access a ON a.id = i.id ORDER BY i.id",
         )
@@ -245,7 +252,8 @@ fn get_devices(connection: &Connection) -> Result<Vec<LocalDevicePreference>, Co
                 .get::<_, Option<bool>>(5)
                 .map_err(storage_error)?
                 .unwrap_or_default(),
-            appearance: appearance(row, 6)?,
+            appearance: optional(row, 6)?,
+            picture: optional(row, 7)?,
         });
     }
     Ok(devices)
@@ -378,12 +386,54 @@ impl PreferenceStore {
         Ok(())
     }
 
-    /// Nome e aparência numa transação só: os dois valem ou nenhum (REF-065).
+    /// Imagem guardada para o dono, em uso ou não.
+    pub fn picture(&self, owner: &PreferenceOwner) -> Result<Option<DevicePicture>, CommandError> {
+        let (table, column, key) = match owner {
+            PreferenceOwner::Unit(id) => ("device_preferences", "id", id.as_str().to_owned()),
+            PreferenceOwner::Model(model) => ("model_preferences", "model", model_key(*model)?),
+        };
+        self.0
+            .query_row(
+                &format!("SELECT picture_json FROM {table} WHERE {column} = ?1"),
+                [key],
+                |row| row.get::<_, Option<String>>(0),
+            )
+            .optional()
+            .map_err(storage_error)?
+            .flatten()
+            .as_deref()
+            .map(from_json)
+            .transpose()
+    }
+
+    /// Cópias em uso por qualquer dono, também os do outro modo.
+    pub fn picture_ids(&self) -> Result<HashSet<String>, CommandError> {
+        let mut statement = self
+            .0
+            .prepare(
+                "SELECT picture_json FROM device_preferences WHERE picture_json IS NOT NULL
+                UNION ALL
+                SELECT picture_json FROM model_preferences WHERE picture_json IS NOT NULL",
+            )
+            .map_err(storage_error)?;
+        let mut rows = statement.query([]).map_err(storage_error)?;
+        let mut ids = HashSet::new();
+        while let Some(row) = rows.next().map_err(storage_error)? {
+            if let Some(picture) = optional::<DevicePicture>(row, 0)? {
+                ids.insert(picture.id);
+            }
+        }
+        Ok(ids)
+    }
+
+    /// Nome, desenho e imagem numa transação só: valem todos ou nenhum
+    /// (REFs 065 e 066).
     pub fn personalize_device(
         &mut self,
         owner: impl Into<PreferenceOwner>,
         name: Option<&str>,
         appearance: Option<DeviceAppearance>,
+        picture: Option<&DevicePicture>,
         revision: u32,
     ) -> Result<SettingsSnapshot, CommandError> {
         let name = name.map(validated_name).transpose()?;
@@ -400,6 +450,12 @@ impl PreferenceStore {
             Column::Appearance,
             appearance.map(|value| json!(value).to_string()),
         )?;
+        write_preference(
+            &transaction,
+            &owner,
+            Column::Picture,
+            picture.map(|value| json!(value).to_string()),
+        )?;
         write_global(&transaction, &global, revision)?;
         let result = snapshot(&transaction)?;
         transaction.commit().map_err(storage_error)?;
@@ -413,7 +469,7 @@ impl PreferenceStore {
         name: Option<&str>,
         revision: u32,
     ) -> Result<SettingsSnapshot, CommandError> {
-        self.personalize_device(owner, name, None, revision)
+        self.personalize_device(owner, name, None, None, revision)
     }
 
     pub fn set_device_battery(
@@ -970,12 +1026,12 @@ mod tests {
         {
             let mut store = PreferenceStore::open(temp.path()).unwrap();
             let saved = store
-                .personalize_device(&astro, Some("Fone"), Some(GREEN_HEADSET), 0)
+                .personalize_device(&astro, Some("Fone"), Some(GREEN_HEADSET), None, 0)
                 .unwrap();
             assert_eq!(saved.revision, 1);
             store.rename_device(&vata, Some("Teclado"), 1).unwrap();
             store
-                .personalize_device(model.clone(), None, Some(GREEN_HEADSET), 2)
+                .personalize_device(model.clone(), None, Some(GREEN_HEADSET), None, 2)
                 .unwrap();
             // Revisão antiga e nome inválido não gravam nenhum dos dois.
             for (name, revision, code) in [
@@ -984,7 +1040,7 @@ mod tests {
             ] {
                 assert_eq!(
                     store
-                        .personalize_device(&astro, name, None, revision)
+                        .personalize_device(&astro, name, None, None, revision)
                         .unwrap_err()
                         .code,
                     code
@@ -1020,7 +1076,7 @@ mod tests {
         let mut store = PreferenceStore::open(temp.path()).unwrap();
         let (astro, _) = fixtures();
         store
-            .personalize_device(&astro, Some("Antes"), Some(GREEN_HEADSET), 0)
+            .personalize_device(&astro, Some("Antes"), Some(GREEN_HEADSET), None, 0)
             .unwrap();
         store
             .0
@@ -1031,7 +1087,7 @@ mod tests {
             .unwrap();
         assert_eq!(
             store
-                .personalize_device(&astro, Some("Depois"), None, 1)
+                .personalize_device(&astro, Some("Depois"), None, None, 1)
                 .unwrap_err()
                 .code,
             ErrorCode::StorageFailure
@@ -1040,6 +1096,33 @@ mod tests {
         assert_eq!(settings.revision, 1);
         assert_eq!(settings.devices[0].custom_name.as_deref(), Some("Antes"));
         assert_eq!(settings.devices[0].appearance, Some(GREEN_HEADSET));
+    }
+
+    #[test]
+    fn migration_to_pictures_preserves_the_drawing_of_schema_9() {
+        let temp = tempfile::tempdir().unwrap();
+        let (_, vata) = fixtures();
+        {
+            let mut store = PreferenceStore::open(temp.path()).unwrap();
+            store
+                .personalize_device(&vata, Some("Unidade"), Some(GREEN_HEADSET), None, 0)
+                .unwrap();
+            store
+                .0
+                .execute_batch(
+                    "ALTER TABLE device_preferences DROP COLUMN picture_json;
+                     ALTER TABLE model_preferences DROP COLUMN picture_json;
+                     PRAGMA user_version = 9;",
+                )
+                .unwrap();
+        }
+        let settings = PreferenceStore::open(temp.path())
+            .unwrap()
+            .settings()
+            .unwrap();
+        assert_eq!(settings.devices[0].custom_name.as_deref(), Some("Unidade"));
+        assert_eq!(settings.devices[0].appearance, Some(GREEN_HEADSET));
+        assert_eq!(settings.devices[0].picture, None);
     }
 
     #[test]
@@ -1054,7 +1137,9 @@ mod tests {
                 .0
                 .execute_batch(
                     "ALTER TABLE device_preferences DROP COLUMN appearance_json;
+                     ALTER TABLE device_preferences DROP COLUMN picture_json;
                      ALTER TABLE model_preferences DROP COLUMN appearance_json;
+                     ALTER TABLE model_preferences DROP COLUMN picture_json;
                      PRAGMA user_version = 8;",
                 )
                 .unwrap();
@@ -1085,8 +1170,10 @@ mod tests {
                 .execute_batch(
                     "ALTER TABLE device_preferences DROP COLUMN highlight_keys;
                      ALTER TABLE device_preferences DROP COLUMN appearance_json;
+                     ALTER TABLE device_preferences DROP COLUMN picture_json;
                      ALTER TABLE model_preferences DROP COLUMN highlight_keys;
                      ALTER TABLE model_preferences DROP COLUMN appearance_json;
+                     ALTER TABLE model_preferences DROP COLUMN picture_json;
                      PRAGMA user_version = 7;",
                 )
                 .unwrap();
@@ -1285,6 +1372,7 @@ mod tests {
                     keyboard: KeyboardPreference::Global,
                     highlight_keys: false,
                     appearance: None,
+                    picture: None,
                 },
                 ModelPreference {
                     model: DeviceModel::RedragonVataProAbnt2,
@@ -1293,6 +1381,7 @@ mod tests {
                     keyboard: custom,
                     highlight_keys: true,
                     appearance: None,
+                    picture: None,
                 },
             ]
         );
@@ -1363,6 +1452,7 @@ mod tests {
                      DROP TABLE model_preferences;
                      ALTER TABLE device_preferences DROP COLUMN highlight_keys;
                      ALTER TABLE device_preferences DROP COLUMN appearance_json;
+                     ALTER TABLE device_preferences DROP COLUMN picture_json;
                      PRAGMA user_version = 4;",
                 )
                 .unwrap();
@@ -1436,8 +1526,10 @@ mod tests {
                     "DROP TABLE eq_slot_names;
                      ALTER TABLE device_preferences DROP COLUMN highlight_keys;
                      ALTER TABLE device_preferences DROP COLUMN appearance_json;
+                     ALTER TABLE device_preferences DROP COLUMN picture_json;
                      ALTER TABLE model_preferences DROP COLUMN highlight_keys;
                      ALTER TABLE model_preferences DROP COLUMN appearance_json;
+                     ALTER TABLE model_preferences DROP COLUMN picture_json;
                      PRAGMA user_version = 6;",
                 )
                 .unwrap();

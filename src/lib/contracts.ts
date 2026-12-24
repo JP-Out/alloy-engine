@@ -194,6 +194,17 @@ export type SessionRoute = { "kind": "home" } | { "kind": "device", id: DeviceId
 export type PreferenceScope = "unit" | "model";
 export type Finish = "teal" | "green" | "black" | "white" | "blue" | "red" | "yellow";
 export type DeviceAppearance = { "kind": "headset", finish: Finish, wireless: boolean, microphone: boolean, } | { "kind": "mouse", finish: Finish, wireless: boolean, } | { "kind": "keyboard", finish: Finish, wireless: boolean, numpad: boolean, };
+export type DevicePicture = { id: string, 
+/**
+ * Nome do arquivo escolhido, sem o caminho.
+ */
+name: string, 
+/**
+ * Em uso no lugar do desenho; senão, só continua guardada.
+ */
+active: boolean, };
+export type DevicePictureRefusal = "format" | "too_large" | "unreadable" | "multiple";
+export type DevicePictureEvent = { "kind": "over" } | { "kind": "leave" } | { "kind": "importing" } | { "kind": "imported", id: string, name: string, } | { "kind": "refused", reason: DevicePictureRefusal, };
 export type LocalDevicePreference = { id: DeviceId, 
 /**
  * Onde a preferência está guardada: na unidade ou no modelo.
@@ -206,7 +217,11 @@ highlightKeys: boolean,
 /**
  * Desenho escolhido; `None` é o padrão inicial do modelo.
  */
-appearance: DeviceAppearance | null, };
+appearance: DeviceAppearance | null, 
+/**
+ * Imagem do usuário, em uso ou só guardada.
+ */
+picture: DevicePicture | null, };
 export type SettingsSnapshot = { settings: GlobalSettings, revision: number, devices: Array<LocalDevicePreference>, customOrder: Array<DeviceId>, sessionRoute: SessionRoute | null, };
 export type SettingsUpdate = { expectedRevision: number, patch: Partial<GlobalSettings>, };
 export type PortableException = { reference: string, customName?: string | null, battery?: BatteryPreference, keyboard?: KeyboardPreference, highlightKeys?: boolean, };
