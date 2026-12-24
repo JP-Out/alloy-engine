@@ -3,12 +3,15 @@ use std::collections::HashSet;
 use alloy_core::{
     CommandError, DeviceId, DeviceModel, ErrorCode,
     settings::{
-        BatteryEpisode, DiagnosticEntry, GlobalSettings, ImportAssociation, LocalDevicePreference,
-        ModelPreference, PortableException, PreferenceOwner, PreferenceScope, SessionRoute,
-        SettingsSnapshot, SettingsUpdate, preview_import, validated_name,
+        BatteryEpisode, DeviceAppearance, DiagnosticEntry, GlobalSettings, ImportAssociation,
+        LocalDevicePreference, ModelPreference, PortableException, PreferenceOwner,
+        PreferenceScope, SessionRoute, SettingsSnapshot, SettingsUpdate, preview_import,
+        validated_name,
     },
 };
-use rusqlite::{Connection, OptionalExtension, ToSql, Transaction, TransactionBehavior, params};
+use rusqlite::{
+    Connection, OptionalExtension, Row, ToSql, Transaction, TransactionBehavior, params,
+};
 use serde_json::{Value, json};
 
 use super::{PreferenceStore, read_theme, storage_error, theme_key};
@@ -92,6 +95,7 @@ enum Column {
     Battery,
     Keyboard,
     HighlightKeys,
+    Appearance,
 }
 
 impl Column {
@@ -101,6 +105,7 @@ impl Column {
             Self::Battery => "battery_json",
             Self::Keyboard => "keyboard_json",
             Self::HighlightKeys => "highlight_keys",
+            Self::Appearance => "appearance_json",
         }
     }
 }
@@ -161,12 +166,21 @@ fn write_preference(
     Ok(())
 }
 
+fn appearance(row: &Row<'_>, index: usize) -> Result<Option<DeviceAppearance>, CommandError> {
+    row.get::<_, Option<String>>(index)
+        .map_err(storage_error)?
+        .as_deref()
+        .map(from_json)
+        .transpose()
+}
+
 /// Preferências por modelo. Uma chave fora do catálogo atual é ignorada, sem
 /// invalidar as demais preferências.
 fn get_models(connection: &Connection) -> Result<Vec<ModelPreference>, CommandError> {
     let mut statement = connection
         .prepare(
-            "SELECT model, custom_display_name, battery_json, keyboard_json, highlight_keys
+            "SELECT model, custom_display_name, battery_json, keyboard_json, highlight_keys,
+            appearance_json
         FROM model_preferences ORDER BY model",
         )
         .map_err(storage_error)?;
@@ -188,6 +202,7 @@ fn get_models(connection: &Connection) -> Result<Vec<ModelPreference>, CommandEr
             battery: from_json(&battery)?,
             keyboard: from_json(&keyboard)?,
             highlight_keys: row.get(4).map_err(storage_error)?,
+            appearance: appearance(row, 5)?,
         });
     }
     Ok(models)
@@ -197,7 +212,7 @@ fn get_devices(connection: &Connection) -> Result<Vec<LocalDevicePreference>, Co
     let mut statement = connection
         .prepare(
             "SELECT i.id, p.custom_display_name, p.battery_json, p.keyboard_json, a.last_access,
-            p.highlight_keys
+            p.highlight_keys, p.appearance_json
         FROM device_identity i LEFT JOIN device_preferences p ON p.id = i.id
         LEFT JOIN device_access a ON a.id = i.id ORDER BY i.id",
         )
@@ -230,6 +245,7 @@ fn get_devices(connection: &Connection) -> Result<Vec<LocalDevicePreference>, Co
                 .get::<_, Option<bool>>(5)
                 .map_err(storage_error)?
                 .unwrap_or_default(),
+            appearance: appearance(row, 6)?,
         });
     }
     Ok(devices)
@@ -362,10 +378,12 @@ impl PreferenceStore {
         Ok(())
     }
 
-    pub fn rename_device(
+    /// Nome e aparência numa transação só: os dois valem ou nenhum (REF-065).
+    pub fn personalize_device(
         &mut self,
         owner: impl Into<PreferenceOwner>,
         name: Option<&str>,
+        appearance: Option<DeviceAppearance>,
         revision: u32,
     ) -> Result<SettingsSnapshot, CommandError> {
         let name = name.map(validated_name).transpose()?;
@@ -374,11 +392,28 @@ impl PreferenceStore {
             .transaction_with_behavior(TransactionBehavior::Immediate)
             .map_err(storage_error)?;
         let global = check_revision(&transaction, revision)?;
-        write_preference(&transaction, &owner.into(), Column::Name, name)?;
+        let owner = owner.into();
+        write_preference(&transaction, &owner, Column::Name, name)?;
+        write_preference(
+            &transaction,
+            &owner,
+            Column::Appearance,
+            appearance.map(|value| json!(value).to_string()),
+        )?;
         write_global(&transaction, &global, revision)?;
         let result = snapshot(&transaction)?;
         transaction.commit().map_err(storage_error)?;
         Ok(result)
+    }
+
+    #[cfg(test)]
+    pub fn rename_device(
+        &mut self,
+        owner: impl Into<PreferenceOwner>,
+        name: Option<&str>,
+        revision: u32,
+    ) -> Result<SettingsSnapshot, CommandError> {
+        self.personalize_device(owner, name, None, revision)
     }
 
     pub fn set_device_battery(
@@ -692,7 +727,7 @@ mod tests {
     use crate::persistence::{DATABASE_NAME, HOME_VIEW_SCHEMA, INITIAL_SCHEMA, SCHEMA_VERSION};
     use alloy_core::{
         Theme,
-        settings::{BatteryPreference, DevicePage, KeyboardPreference, Language},
+        settings::{BatteryPreference, DevicePage, Finish, KeyboardPreference, Language},
     };
 
     fn fixtures() -> (DeviceId, DeviceId) {
@@ -921,6 +956,119 @@ mod tests {
         assert!(!off.devices[0].highlight_keys);
     }
 
+    const GREEN_HEADSET: DeviceAppearance = DeviceAppearance::Headset {
+        finish: Finish::Green,
+        wireless: false,
+        microphone: false,
+    };
+
+    #[test]
+    fn name_and_appearance_are_saved_together_per_owner() {
+        let temp = tempfile::tempdir().unwrap();
+        let (astro, vata) = fixtures();
+        let model = model_owner(DeviceModel::AstroA50Gen4PcXbox);
+        {
+            let mut store = PreferenceStore::open(temp.path()).unwrap();
+            let saved = store
+                .personalize_device(&astro, Some("Fone"), Some(GREEN_HEADSET), 0)
+                .unwrap();
+            assert_eq!(saved.revision, 1);
+            store.rename_device(&vata, Some("Teclado"), 1).unwrap();
+            store
+                .personalize_device(model.clone(), None, Some(GREEN_HEADSET), 2)
+                .unwrap();
+            // Revisão antiga e nome inválido não gravam nenhum dos dois.
+            for (name, revision, code) in [
+                (Some("Outro"), 2, ErrorCode::StaleRevision),
+                (Some(" "), 3, ErrorCode::InvalidValue),
+            ] {
+                assert_eq!(
+                    store
+                        .personalize_device(&astro, name, None, revision)
+                        .unwrap_err()
+                        .code,
+                    code
+                );
+            }
+        }
+        let mut store = PreferenceStore::open(temp.path()).unwrap();
+        let settings = store.settings().unwrap();
+        assert_eq!(settings.revision, 3);
+        assert_eq!(settings.devices[0].custom_name.as_deref(), Some("Fone"));
+        assert_eq!(settings.devices[0].appearance, Some(GREEN_HEADSET));
+        assert_eq!(settings.devices[1].appearance, None);
+        assert_eq!(settings.models[0].custom_name, None);
+        assert_eq!(settings.models[0].appearance, Some(GREEN_HEADSET));
+        // Fora do JSON portátil, e a importação não a altera.
+        let exported = store.export_settings(|_| true).unwrap();
+        assert!(!exported.to_string().contains("appearance"));
+        let imported = store
+            .import_settings(exported.to_string().as_bytes(), &[], 3)
+            .unwrap();
+        assert_eq!(imported.devices[0].appearance, Some(GREEN_HEADSET));
+        // A restauração do modo real não toca nas unidades de demonstração.
+        let reset = store.reset_settings(4, &[], true).unwrap();
+        assert!(reset.models.is_empty());
+        assert_eq!(reset.devices[0].appearance, Some(GREEN_HEADSET));
+        let reset = store.reset_settings(5, &[astro.as_str()], false).unwrap();
+        assert_eq!(reset.devices[0].appearance, None);
+    }
+
+    #[test]
+    fn a_failure_between_name_and_appearance_keeps_both() {
+        let temp = tempfile::tempdir().unwrap();
+        let mut store = PreferenceStore::open(temp.path()).unwrap();
+        let (astro, _) = fixtures();
+        store
+            .personalize_device(&astro, Some("Antes"), Some(GREEN_HEADSET), 0)
+            .unwrap();
+        store
+            .0
+            .execute_batch(
+                "CREATE TRIGGER falha BEFORE UPDATE OF appearance_json ON device_preferences
+                 BEGIN SELECT RAISE(ABORT, 'falha'); END;",
+            )
+            .unwrap();
+        assert_eq!(
+            store
+                .personalize_device(&astro, Some("Depois"), None, 1)
+                .unwrap_err()
+                .code,
+            ErrorCode::StorageFailure
+        );
+        let settings = store.settings().unwrap();
+        assert_eq!(settings.revision, 1);
+        assert_eq!(settings.devices[0].custom_name.as_deref(), Some("Antes"));
+        assert_eq!(settings.devices[0].appearance, Some(GREEN_HEADSET));
+    }
+
+    #[test]
+    fn migration_to_appearance_preserves_the_preferences_of_schema_8() {
+        let temp = tempfile::tempdir().unwrap();
+        let (_, vata) = fixtures();
+        {
+            let mut store = PreferenceStore::open(temp.path()).unwrap();
+            store.rename_device(&vata, Some("Unidade"), 0).unwrap();
+            store.set_device_highlight_keys(&vata, true, 1).unwrap();
+            store
+                .0
+                .execute_batch(
+                    "ALTER TABLE device_preferences DROP COLUMN appearance_json;
+                     ALTER TABLE model_preferences DROP COLUMN appearance_json;
+                     PRAGMA user_version = 8;",
+                )
+                .unwrap();
+        }
+        let settings = PreferenceStore::open(temp.path())
+            .unwrap()
+            .settings()
+            .unwrap();
+        assert_eq!(settings.revision, 2);
+        assert_eq!(settings.devices[0].custom_name.as_deref(), Some("Unidade"));
+        assert!(settings.devices[0].highlight_keys);
+        assert_eq!(settings.devices[0].appearance, None);
+    }
+
     #[test]
     fn migration_to_highlight_keys_preserves_the_preferences_of_schema_7() {
         let temp = tempfile::tempdir().unwrap();
@@ -936,7 +1084,9 @@ mod tests {
                 .0
                 .execute_batch(
                     "ALTER TABLE device_preferences DROP COLUMN highlight_keys;
+                     ALTER TABLE device_preferences DROP COLUMN appearance_json;
                      ALTER TABLE model_preferences DROP COLUMN highlight_keys;
+                     ALTER TABLE model_preferences DROP COLUMN appearance_json;
                      PRAGMA user_version = 7;",
                 )
                 .unwrap();
@@ -1134,6 +1284,7 @@ mod tests {
                     battery: BatteryPreference::Custom(25),
                     keyboard: KeyboardPreference::Global,
                     highlight_keys: false,
+                    appearance: None,
                 },
                 ModelPreference {
                     model: DeviceModel::RedragonVataProAbnt2,
@@ -1141,6 +1292,7 @@ mod tests {
                     battery: BatteryPreference::Global,
                     keyboard: custom,
                     highlight_keys: true,
+                    appearance: None,
                 },
             ]
         );
@@ -1210,6 +1362,7 @@ mod tests {
                     "DROP TABLE eq_slot_names; DROP TABLE battery_episodes;
                      DROP TABLE model_preferences;
                      ALTER TABLE device_preferences DROP COLUMN highlight_keys;
+                     ALTER TABLE device_preferences DROP COLUMN appearance_json;
                      PRAGMA user_version = 4;",
                 )
                 .unwrap();
@@ -1282,7 +1435,9 @@ mod tests {
                 .execute_batch(
                     "DROP TABLE eq_slot_names;
                      ALTER TABLE device_preferences DROP COLUMN highlight_keys;
+                     ALTER TABLE device_preferences DROP COLUMN appearance_json;
                      ALTER TABLE model_preferences DROP COLUMN highlight_keys;
+                     ALTER TABLE model_preferences DROP COLUMN appearance_json;
                      PRAGMA user_version = 6;",
                 )
                 .unwrap();

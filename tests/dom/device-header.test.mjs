@@ -128,7 +128,7 @@ test("Controles usa o cabeçalho global, com estado e sem o nome", () =>
       heading: { current: null },
       preferencesBusy: false,
       preferencesError: null,
-      onRename: async () => true,
+      onPersonalize: async () => true,
       onBattery: async () => true,
     }),
     (container) => {

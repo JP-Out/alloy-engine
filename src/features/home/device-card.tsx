@@ -12,7 +12,7 @@ import { UsbIcon } from "../../components/icons/usb";
 import { useId, type DragEvent, type KeyboardEvent } from "react";
 import { deviceVisuals } from "../../lib/device-visuals";
 import { useText } from "../../lib/i18n";
-import type { DeviceSnapshot } from "../../lib/contracts";
+import type { DeviceAppearance, DeviceSnapshot } from "../../lib/contracts";
 import { inventoryStatus } from "../device-status";
 import { batteryFor } from "./model";
 
@@ -84,6 +84,7 @@ function DeviceStatus({ device }: { device: DeviceSnapshot }) {
 
 interface DeviceCardProps {
   device: DeviceSnapshot;
+  appearance?: DeviceAppearance | null;
   onOpen?: (device: DeviceSnapshot) => void;
   reorder?: {
     start: (event: DragEvent) => void;
@@ -92,7 +93,12 @@ interface DeviceCardProps {
   };
 }
 
-export function DeviceCard({ device, onOpen, reorder }: DeviceCardProps) {
+export function DeviceCard({
+  device,
+  appearance,
+  onOpen,
+  reorder,
+}: DeviceCardProps) {
   const titleId = useId();
   const detailsId = useId();
   const known = device.model !== "unknown";
@@ -113,7 +119,12 @@ export function DeviceCard({ device, onOpen, reorder }: DeviceCardProps) {
           device.connection === "disconnected" ? "" : undefined
         }
       >
-        <DeviceImage model={device.model} draggable={false} decoding="async" />
+        <DeviceImage
+          model={device.model}
+          appearance={appearance}
+          draggable={false}
+          decoding="async"
+        />
       </span>
     </>
   );

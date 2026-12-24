@@ -134,7 +134,7 @@ async function open(first, run, { settings = false, locale = "pt-BR" } = {}) {
           heading: { current: null },
           preferencesBusy: false,
           preferencesError: null,
-          onRename: async () => true,
+          onPersonalize: async () => true,
           onBattery: async () => true,
           onOpenEqualizer: () => opened.push("equalizer"),
         }),

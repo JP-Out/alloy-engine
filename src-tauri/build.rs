@@ -85,7 +85,7 @@ fn main() {
         "set_home_view_preference",
         "get_settings",
         "update_settings",
-        "rename_device",
+        "personalize_device",
         "set_device_battery",
         "set_device_keyboard",
         "set_device_highlight_keys",
