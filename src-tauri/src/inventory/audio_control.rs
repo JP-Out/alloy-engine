@@ -807,6 +807,10 @@ mod tests {
         }
 
         fn ask(&mut self, intent: AstroIntent) {
+            assert_eq!(self.answer(intent), AstroOutcome::Confirmed);
+        }
+
+        fn answer(&mut self, intent: AstroIntent) -> AstroOutcome {
             self.operation += 1;
             let state = self.published.lock().unwrap();
             let request = AstroOperation {
@@ -820,7 +824,7 @@ mod tests {
             };
             let answer = self.control.as_ref().unwrap().submit(&request, &state);
             drop(state);
-            assert_eq!(answer.unwrap().recv().unwrap(), AstroOutcome::Confirmed);
+            answer.unwrap().recv().unwrap()
         }
 
         fn balance(&mut self, position: i16) {
@@ -926,6 +930,29 @@ mod tests {
         bench.balance(100);
         *bench.intruder.lock().unwrap() = Some((GAME, 0.25));
         assert_eq!(bench.close(), ([0.25, 0.6], vec![]));
+    }
+
+    #[test]
+    fn a_balance_that_failed_never_claims_a_later_volume() {
+        let failed = || {
+            let mut bench = Bench::new();
+            *bench.intruder.lock().unwrap() = Some((GAME, 0.5));
+            let outcome = bench.answer(AstroIntent::Balance {
+                game_instance: 1,
+                chat_instance: 2,
+                position: 100,
+            });
+            assert_eq!(outcome, AstroOutcome::Partial);
+            bench
+        };
+        // The user picks 0% in Alloy, the gain the balance had asked for.
+        let mut bench = failed();
+        bench.volume(GAME, 0);
+        assert_eq!(bench.close(), ([0.0, 0.6], vec![]));
+        // Another program does.
+        let bench = failed();
+        bench.outside(GAME, 0.0);
+        assert_eq!(bench.close(), ([0.0, 0.6], vec![]));
     }
 
     #[test]

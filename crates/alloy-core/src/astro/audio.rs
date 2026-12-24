@@ -93,7 +93,7 @@ pub struct BalanceSession {
     pub confirmed: [RouteReading; 2],
     /// Gain each route goes back to on exit, while it still has the one the balance wrote.
     returns: [Option<Vec<f64>>; 2],
-    /// References and gains of the last request, whose answer may never arrive.
+    /// References and gains of the request in progress, until the first reading after it.
     sent: Option<[(Vec<f64>, Vec<f64>); 2]>,
 }
 
@@ -140,6 +140,8 @@ impl BalanceSession {
 
     pub fn observe(&mut self, confirmed: [RouteReading; 2]) {
         let returns = [0, 1].map(|index| self.still_owed(index, &confirmed[index]));
+        // From here on, the same gain is someone else's choice.
+        self.sent = None;
         if !self
             .confirmed
             .iter()
@@ -295,6 +297,14 @@ fn only_a_route_still_as_the_balance_left_it_is_owed_its_volume() {
     assert_eq!(owed(&lost), [Some(0.8), None]);
     lost.observe([reading(1, 3, 0.5), start[1].clone()]);
     assert_eq!(owed(&lost), [None, None]);
+    // The same gain, after a reading in which the request had no effect, is not.
+    for game in [reading(1, 1, 0.8), reading(1, 2, 0.5)] {
+        let mut failed = BalanceSession::new(start.clone());
+        failed.send(&references, &targets);
+        failed.observe([game, start[1].clone()]);
+        failed.observe([reading(1, 3, 0.4), start[1].clone()]);
+        assert_eq!(owed(&failed), [None, None]);
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
