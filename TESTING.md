@@ -2484,6 +2484,18 @@ Para refazer os desenhos a partir do Figma: `node scripts/alloy-core-drawings.mj
 
 **Falta no computador do usuário.** Arrastar um arquivo do gerenciador de arquivos no Hyprland (Wayland), que o contêiner não cobre; importar uma foto do A50 e do VATA reais e reabrir o Alloy. Nada é gravado nos aparelhos. O banco passa ao schema 10: usar perfil separado.
 
+## REF-067 · Enquadramento da imagem
+
+**Automatizado.**
+
+- **Cálculo** (`tests/framing.test.mjs`): valores digitados, limites, quatro giros de 90° e a garantia de que a imagem não sai do recorte, com várias escalas, ângulos e proporções.
+- **Núcleo e banco:** faixas exatas, valor fora delas recusado sem gravar, ida e volta pelo banco e imagem guardada antes da REF-067.
+- **Interface** (`tests/dom/device-editor.test.mjs`): campo, controle e prévia sincronizados, texto incompleto, erros, setas, arraste, Escape durante o arraste, restauração e imagem nova.
+
+**Aplicativo Dev compilado, WebKitGTK no X11 (Xvfb), em 24/12/2026, com aparelhos simulados.** Uma imagem com os cantos numerados, a 160% e −8° e fora do centro, tem o mesmo recorte na prévia, na Home e nas Configurações: na comparação das capturas, a diferença média entre a Home e as Configurações foi de 0,4 em 255, e entre a prévia e a Home, com a grade por cima, de 1,9. Conferidos também os campos, os erros, as setas, o arraste, Escape no meio do arraste, os dois temas, português e inglês, 1440 e 360 px. O ensaio achou um defeito, corrigido: um clique no campo não selecionava o valor.
+
+**Falta no computador do usuário.** Enquadrar uma foto larga do teclado e uma alta do mouse e aprovar o aspecto na Home. Nada é gravado nos aparelhos.
+
 ## REF-069 · Iniciar com o sistema
 
 **Automatizado.** `platform::linux::autostart` cobre a decisão por sessão (Hyprland, Hyprland com uwsm, GNOME, KDE, XFCE, Cinnamon, sway e sessão sem nome), a entrada gravada, removida, desligada pelo ambiente ou recusada, e os dois formatos da linha. `instance.rs` confere que uma abertura automática não traz a janela para a frente. `tests/dom/autostart.test.mjs` confere o que a tela mostra em cada caso.

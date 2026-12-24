@@ -1735,7 +1735,7 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 3. **Perfil de cor.** Mantido na cópia, para a foto não mudar de cor. Os outros metadados saem.
 4. **Memória.** A decodificação para em 256 MB. Uma imagem de 16 bits com transparência pode ser recusada antes dos 64 megapixels, a partir de cerca de 32.
 5. **Tamanho nas Configurações.** Mantidas as áreas da REF-046: o mouse usa 120 px, não os 154 do protótipo.
-6. **Enquadramento.** Até a REF-067, a imagem aparece inteira dentro do quadrado.
+6. **Enquadramento.** A imagem começa inteira dentro do quadrado; a REF-067 permite ajustar.
 
 **Critérios de aceite**
 
@@ -1766,10 +1766,10 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 ### REF-067 — Enquadrar a imagem personalizada: escala, rotação e posição
 
 - **Data:** 23/12/2026
-- **Status:** Pendente. Protótipo aprovado pelo usuário em 24/12/2026. Entra depois da REF-066.
+- **Status:** Implementada — aguardando revisão DuoForge. Protótipo aprovado pelo usuário em 24/12/2026.
 - **Área:** Janela **Editar dispositivo**, com uma imagem importada
 - **Categoria:** Prototipação e Design System, com implementação
-- **Comportamento atual:** Não existe.
+- **Comportamento anterior:** A imagem aparecia sempre inteira e centralizada.
 - **Comportamento desejado:** O usuário ajusta a imagem dentro do recorte quadrado e vê, na prévia, o mesmo resultado que aparecerá no app.
 
 | Aparelho | Ajustar (escuro / claro)  |
@@ -1802,15 +1802,22 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 
 **Estados complementares no Figma (aprovados em 24/12/2026)**, na mesma [prancha](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=927-80598), seções 1, 3 e 4: "Use de 50 a 200%.", "Use de −180° a 180°.", foco na área de enquadramento, janela estreita e inglês.
 
+**Decisões da implementação**
+
+1. **Limite da posição.** Contado nos eixos da própria imagem: qualquer ponto dela pode ir ao centro do recorte, o que permite aproximar um detalhe do canto. Uma imagem pequena ou estreita chega até perto da borda, sem sumir.
+2. **Quando o erro aparece.** Ao sair do campo ou no **Confirmar**, porque "1" é o começo de "115". Trocar para **Alloy Core** descarta o texto inválido e mantém o último valor.
+3. **Precisão.** Escala e rotação em números inteiros; posição em milésimos do recorte, para o arraste ser contínuo.
+4. **Fora do recorte.** A parte cortada não aparece, como no protótipo.
+
 **Critérios de aceite**
 
-- [ ] O recorte da prévia é o mesmo na grade, na lista e nas Configurações, em proporção.
-- [ ] Escala e rotação dão o mesmo resultado pelo campo, pelo controle e pelo botão.
-- [ ] Imagens quadradas, largas, altas e transparentes começam inteiras e centralizadas.
-- [ ] Reabrir o editor mostra o enquadramento salvo, e ele pode ser ajustado de novo sem perda de qualidade.
-- [ ] Restaurar enquadramento não muda nome, imagem nem aparência ativa.
-- [ ] Tudo pode ser feito só pelo teclado, com nome e valor acessíveis.
-- [ ] Arrastar não seleciona texto, não move a janela e termina certo se o ponteiro sair da área.
+- [x] O recorte da prévia é o mesmo na grade, na lista e nas Configurações, em proporção.
+- [x] Escala e rotação dão o mesmo resultado pelo campo, pelo controle e pelo botão.
+- [x] Imagens quadradas, largas, altas e transparentes começam inteiras e centralizadas.
+- [x] Reabrir o editor mostra o enquadramento salvo, e ele pode ser ajustado de novo sem perda de qualidade.
+- [x] Restaurar enquadramento não muda nome, imagem nem aparência ativa.
+- [x] Tudo pode ser feito só pelo teclado, com nome e valor acessíveis.
+- [x] Arrastar não seleciona texto, não move a janela e termina certo se o ponteiro sair da área.
 
 **Testes**
 
@@ -1818,6 +1825,8 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 - **Interface (`tests/dom/`):** digitação parcial ("-", vazio, "115%"), valores fora da faixa, sincronismo, arraste, setas, restauração e **Confirmar** com campo inválido, que mostra o erro, foca o campo e não grava.
 - **WebKitGTK real:** comparar por captura o recorte da prévia com o da Home e o das Configurações, com uma imagem de teste numerada nos cantos; arraste contínuo com imagem de 2048 px; dois temas e 360 px de largura.
 - **No computador do usuário:** enquadrar uma foto larga do teclado e uma alta do mouse e aprovar o aspecto na Home.
+
+**Resultado:** [validação da REF-067](../TESTING.md#ref-067--enquadramento-da-imagem).
 
 **Dependências:** REF-066 e REF-040. **Evidência:** a mesma da REF-065.
 

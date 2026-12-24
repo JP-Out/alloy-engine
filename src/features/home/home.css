@@ -181,13 +181,13 @@
 }
 
 /* Imagem do usuário (REF-066): quadrada em qualquer cartão. */
-.home-inventory[data-view="grid"] .device-card-media img[data-custom] {
+.home-inventory[data-view="grid"] .device-picture {
   inline-size: auto;
   block-size: clamp(172px, 14.86vw, 214px);
   aspect-ratio: 1;
 }
 
-.home-inventory[data-view="list"] .device-card-media img[data-custom] {
+.home-inventory[data-view="list"] .device-picture {
   inline-size: 70px;
   block-size: 70px;
 }

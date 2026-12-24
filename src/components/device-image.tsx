@@ -10,12 +10,14 @@ import type {
   DeviceImageOutcome,
   DeviceModel,
   DevicePicture,
+  PictureFraming,
 } from "../lib/contracts";
 import {
   deviceImage,
   devicePicture,
   deviceVisuals,
 } from "../lib/device-visuals";
+import { framingTransform } from "../lib/framing";
 import { useText } from "../lib/i18n";
 import { reportDeviceImage } from "../lib/ipc";
 
@@ -115,7 +117,7 @@ export function DeviceImage({
       model={model}
       source={devicePicture(picture.id)}
       fallback={drawing}
-      custom
+      framing={picture.framing}
       {...props}
     />
   );
@@ -144,13 +146,14 @@ function Photo({
   model,
   source,
   fallback,
-  custom = false,
+  framing,
   ...props
 }: {
   model: DeviceModel;
   source: string;
   fallback: ReactNode;
-  custom?: boolean;
+  /** Só na imagem do usuário: a posição dela no recorte quadrado. */
+  framing?: PictureFraming;
 } & ImageProps) {
   const [version, setVersion] = useState(() => versions.get(source) ?? 0);
   const [loaded, setLoaded] = useState<number | null>(null);
@@ -180,7 +183,7 @@ function Photo({
     element.decode().then(
       () => {
         if (!current()) return;
-        if (!custom && blank(element)) fail("frame_incomplete");
+        if (!framing && blank(element)) fail("frame_incomplete");
         else if (failures.current > 0) report(model, "recovered");
       },
       () => {
@@ -201,18 +204,27 @@ function Photo({
   }, [version, missing]);
 
   if (missing) return fallback;
-  return (
+  const photo = (
     <img
       {...props}
-      data-custom={custom || undefined}
       // Elemento novo a cada tentativa: eventos da anterior não contam.
       key={version}
       ref={image}
       src={address(source, version)}
       alt=""
-      style={loaded === version ? undefined : { visibility: "hidden" }}
+      style={{
+        ...(framing && {
+          inlineSize: "100%",
+          blockSize: "100%",
+          maxInlineSize: "none",
+          objectFit: "contain",
+          transform: framingTransform(framing),
+        }),
+        ...(loaded !== version && { visibility: "hidden" }),
+      }}
       onLoad={(event) => verify(event.currentTarget)}
       onError={() => fail("load_failed")}
     />
   );
+  return framing ? <span className="device-picture">{photo}</span> : photo;
 }

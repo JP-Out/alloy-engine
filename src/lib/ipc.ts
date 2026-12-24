@@ -7,6 +7,7 @@ import {
   type DeviceId,
   type DeviceImageOutcome,
   type DeviceModel,
+  type DevicePicture,
   type DevicePictureEvent,
   type DiagnosticEntry,
   type ImportAssociation,
@@ -96,7 +97,7 @@ export const updateSettings = (request: SettingsUpdate) =>
 export type Personalization = {
   name: string | null;
   appearance: DeviceAppearance | null;
-  picture: { id: string; active: boolean } | null;
+  picture: Omit<DevicePicture, "name"> | null;
 };
 
 /** Nome, desenho e imagem gravados juntos (REFs 065 e 066); `null` volta ao inicial. */
