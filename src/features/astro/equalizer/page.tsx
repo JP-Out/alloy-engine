@@ -23,6 +23,7 @@ import type {
   EqImportPreview,
   EqPreset,
 } from "../../../lib/contracts";
+import { editsText } from "../../../lib/escape-key";
 import { errorText, useText, type Text } from "../../../lib/i18n";
 import { SettingsDialog } from "../../settings/controls";
 import {
@@ -481,7 +482,9 @@ export function EqualizerPage({
             adjusting.current.pointers.add(event.pointerId)
           }
           onKeyDownCapture={(event) => {
-            if (rangeKeys.has(event.key)) adjusting.current.keys.add(event.key);
+            // Num campo de texto, essas teclas só movem o cursor.
+            if (rangeKeys.has(event.key) && !editsText(event.target as Element))
+              adjusting.current.keys.add(event.key);
           }}
           onKeyUpCapture={(event) => adjusting.current.keys.delete(event.key)}
           onBlurCapture={() => adjusting.current.keys.clear()}

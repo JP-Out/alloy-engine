@@ -23,6 +23,7 @@ A seção _Não publicado_ acumula o que já está na `main`. O PR _Prepara a re
 - ASTRO A50: tocar, encerrar ou aplicar um preset muda o som do headset no máximo duas vezes, em vez de até seis, e em menos tempo. Numa comparação às cegas no headset, essas trocas estalaram menos do que antes nas cinco rodadas. O estalo não some: o próprio headset estala ao trocar de slot pelo botão.
 - VATA PRO: o bloco numérico da prévia segue o teclado real, com o **0** largo e só a tecla de ponto, que acende ao ser pressionada.
 - Configurações: no Hyprland, **Sempre exibir** passa a mostrar uma barra de título, com o botão Fechar, sem reiniciar o Alloy. Quando a opção não pode ser aplicada, a tela informa o motivo.
+- ASTRO A50: no Equalizador, Ctrl+Z funciona também com Home, End ou uma seta pressionada em um campo de texto.
 - ASTRO A50: o Equalizador não sobrepõe mais bandas, valores e controles na janela estreita.
 - ASTRO A50: em duas colunas, o editor e os presets têm a mesma altura, e a visão ficou mais estreita em telas grandes. A quantidade de presets não desloca mais a memória do headset.
 - A foto de um periférico não fica mais em branco em algumas aberturas do aplicativo. Se ela não carregar, ou se o periférico não tiver foto, aparece **Imagem indisponível**. A falha fica nos registros do aplicativo.

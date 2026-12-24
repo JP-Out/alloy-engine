@@ -29,7 +29,11 @@ impl DeviceModel {
 
     pub fn supports_preferences(self, battery: bool, keyboard: bool) -> bool {
         self != Self::Unknown
-            && (!battery || self == Self::AstroA50Gen4PcXbox)
+            && (!battery
+                || matches!(
+                    self,
+                    Self::AstroA50Gen4PcXbox | Self::LogitechSuperlight2Dex
+                ))
             && (!keyboard || self == Self::RedragonVataProAbnt2)
     }
 }
@@ -384,6 +388,27 @@ mod tests {
     fn scan(observed: Vec<Observation>) -> Scan {
         let present = observed.iter().map(|item| item.key.clone()).collect();
         Scan { observed, present }
+    }
+
+    #[test]
+    fn each_model_accepts_the_preferences_its_settings_offer() {
+        for (model, battery, keyboard) in [
+            (DeviceModel::AstroA50Gen4PcXbox, true, false),
+            (DeviceModel::RedragonVataProAbnt2, false, true),
+            (DeviceModel::LogitechSuperlight2Dex, true, false),
+            (DeviceModel::Unknown, false, false),
+        ] {
+            assert_eq!(
+                model.supports_preferences(true, false),
+                battery,
+                "{model:?}"
+            );
+            assert_eq!(
+                model.supports_preferences(false, true),
+                keyboard,
+                "{model:?}"
+            );
+        }
     }
 
     #[test]
