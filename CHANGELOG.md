@@ -20,6 +20,8 @@ A seção _Não publicado_ acumula o que já está na `main`. O PR _Prepara a re
 - ASTRO A50: **Meus presets** mostra "Nenhum preset personalizado" quando a lista está vazia.
 - VATA PRO: a lista de efeitos se divide em colunas quando passa de sete, com **←** e **→** para trocar de coluna. Os efeitos disponíveis continuam os mesmos.
 
+- ASTRO A50: quando uma falha de comunicação bloqueia a base, o motivo fica em **Registros do aplicativo**, nas Configurações.
+
 ### Corrigido
 
 - ASTRO A50: trocar de slot logo depois de voltar à janela do Alloy não falha mais por uma leitura vencida. Se o slot tiver mudado pelo botão do headset, a tela diz isso.

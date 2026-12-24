@@ -113,6 +113,8 @@ fn main() {
 
             #[cfg(target_os = "linux")]
             platform::linux::notifications::start(app.handle());
+            #[cfg(target_os = "linux")]
+            platform::linux::record_blocks(app.handle());
 
             let window = app
                 .get_webview_window("main")

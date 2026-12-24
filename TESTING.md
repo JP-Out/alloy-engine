@@ -2204,6 +2204,30 @@ Executado à noite, com autorização de João Pedro, no `de0ca3c`, que junta o 
 - **Causa do bloqueio: desconhecida.** O motivo só é escrito no terminal e não ficou guardado. O registro do sistema sugere que o Alloy foi aberto dois segundos antes, sem prova. Pendência na [REF-068](docs/NOTAS-USO.md#ref-068--guardar-e-mostrar-o-motivo-do-bloqueio-de-segurança-do-a50).
 - **Não registrado aqui:** o tempo da leitura ao abrir e o tempo individual de cada troca, só a faixa acima.
 
+## REF-068 · Motivo do bloqueio de segurança do A50
+
+Validação de 24/12/2026, só automatizada. Nenhum aparelho foi usado. A regra do bloqueio, os arquivos dele e a tela não mudaram.
+
+O primeiro motivo de cada conexão bloqueada entra uma vez em **Configurações → Registros do aplicativo**, com o componente `a50_usb_block`. Os registros duram 30 dias, até 256 entradas, e entram na exportação de diagnóstico. Stable e Dev têm registros separados.
+
+| Código | Significado |
+| --- | --- |
+| `<operação>_<falha>` | Falha de comunicação que criou o bloqueio |
+| `<operação>_interrupted` | Escrita interrompida, ou gravação sem desfecho registrado |
+| `not_removed` | A operação terminou bem, mas o bloqueio preventivo não pôde ser removido |
+| `already_blocked` | Base conectada já bloqueada, sem causa vista por este processo: escrita cortada pelo fim do Alloy, falha anterior ou outro canal |
+
+Operações: `poll` (consulta periódica), `setting` (ajuste ao vivo), `memory_read`, `memory_change` (slot, bandas ou prévia) e `memory_save`. Falhas mais prováveis: `timeout`, `partial`, `malformed` e `disconnected`. Esta última também aparece ao puxar o cabo da base durante uma consulta e entra como informação, não como aviso.
+
+**Automatizado** (`a50_read.rs` e `safety/block_log.rs`):
+
+- Uma falha na consulta grava `poll_timeout` uma única vez, mesmo com novas verificações, e o arquivo do bloqueio continua vazio.
+- Outro canal que encontra o mesmo bloqueio grava só `already_blocked`, também uma vez.
+- O bloqueio de uma conexão antiga e uma raiz de segurança ainda não preparada não geram registro.
+- Uma recusa antes do envio não bloqueia e não gera registro.
+
+**Não verificado.** Um bloqueio real no A50 e a entrada correspondente na tela. Provocar a falha no aparelho não faz parte desta entrega. Se o Alloy for encerrado no instante da falha, o motivo pode se perder, e a próxima abertura mostra `already_blocked`.
+
 ## REF-050 · Controles do mouse DEX
 
 **Só com mouse simulado. O app ainda não abre o mouse real.**
