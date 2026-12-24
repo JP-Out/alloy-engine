@@ -2468,6 +2468,22 @@ Executado no `ebc57d7`, com autorização de João Pedro: voz no Chat, bipes no 
 
 Para refazer os desenhos a partir do Figma: `node scripts/alloy-core-drawings.mjs <exportação.json>`.
 
+## REF-066 · Imagem personalizada
+
+**Automatizado.**
+
+- **Conversão** (`src-tauri/src/device_images.rs`): os três formatos, transparência, orientações EXIF, metadados removidos, extensão falsa, arquivo truncado e limites.
+- **Gravação e entrega:** migração do schema 9 com os dados preservados, falha na transação sem perder a imagem anterior, importação cancelada, limpeza de cópias sem uso, **Restaurar padrões** e recusa de endereços desconhecidos.
+- **Interface** (`tests/dom/device-editor.test.mjs`): estados da área, **Confirmar** desabilitado, erros com a imagem anterior mantida, substituição sobre a prévia, alternância, fechamento durante a importação, os dois avisos de restauração e o desenho no lugar de uma cópia perdida.
+
+**Memória**, medida na conversão: pico de 217 MB com um JPEG de 64 megapixels e de 391 MB com um PNG de 16 bits de 32 megapixels. A decodificação é limitada a 256 MB; acima disso, a imagem é recusada.
+
+**Aplicativo Dev compilado, WebKitGTK no X11 (Xvfb), em 24/12/2026, com aparelhos simulados.** Importar arrastando e pelo seletor; os três formatos; arquivo inválido e dois arquivos de uma vez; imagem de 63 megapixels, com **Importando…** na tela; Esc durante a importação, sem deixar arquivo; imagem mantida depois de reabrir o Alloy; volta ao desenho sem perder a imagem; restauração, com a cópia apagada só depois do **Confirmar**; cópia retirada do disco; Home em grade e em lista; os dois temas; 1440 e 360 px. Reordenar os cartões por arraste continua funcionando.
+
+**Corrigido na revisão.** A prévia do teclado usava uma área de 166 px de altura, e uma foto alta aparecia menor que na Home; agora o quadrado é o mesmo. A 360 px, o erro de um arquivo recusado nascia fora da vista; agora a janela rola até ele. Soltar dois arquivos durante uma importação mostra o erro e interrompe a importação, que antes trocava a imagem depois.
+
+**Falta no computador do usuário.** Arrastar um arquivo do gerenciador de arquivos no Hyprland (Wayland), que o contêiner não cobre; importar uma foto do A50 e do VATA reais e reabrir o Alloy. Nada é gravado nos aparelhos. O banco passa ao schema 10: usar perfil separado.
+
 ## REF-069 · Iniciar com o sistema
 
 **Automatizado.** `platform::linux::autostart` cobre a decisão por sessão (Hyprland, Hyprland com uwsm, GNOME, KDE, XFCE, Cinnamon, sway e sessão sem nome), a entrada gravada, removida, desligada pelo ambiente ou recusada, e os dois formatos da linha. `instance.rs` confere que uma abertura automática não traz a janela para a frente. `tests/dom/autostart.test.mjs` confere o que a tela mostra em cada caso.

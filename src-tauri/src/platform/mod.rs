@@ -273,6 +273,7 @@ pub async fn choose_json(
 pub enum FileKind {
     Json,
     AstroEq,
+    Image,
 }
 
 pub async fn choose_file(

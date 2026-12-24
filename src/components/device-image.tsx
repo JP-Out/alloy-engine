@@ -1,10 +1,21 @@
-import { useEffect, useRef, useState, type ImgHTMLAttributes } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ImgHTMLAttributes,
+  type ReactNode,
+} from "react";
 import type {
   DeviceAppearance,
   DeviceImageOutcome,
   DeviceModel,
+  DevicePicture,
 } from "../lib/contracts";
-import { deviceImage, deviceVisuals } from "../lib/device-visuals";
+import {
+  deviceImage,
+  devicePicture,
+  deviceVisuals,
+} from "../lib/device-visuals";
 import { useText } from "../lib/i18n";
 import { reportDeviceImage } from "../lib/ipc";
 
@@ -66,22 +77,48 @@ type ImageProps = Omit<
 >;
 
 /**
- * Imagem de qualquer periférico (REF-045): o desenho escolhido, o inicial do
- * modelo ou, se não existe ou não carrega, o ícone dele com "Imagem
- * indisponível".
+ * Imagem de qualquer periférico (REF-045): a imagem do usuário em uso, o
+ * desenho escolhido, o inicial do modelo ou, se não existe ou não carrega, o
+ * ícone dele com "Imagem indisponível". Sem a cópia da imagem do usuário, vale
+ * o desenho, nunca uma área vazia.
  */
 export function DeviceImage({
   model,
   appearance,
+  picture,
   ...props
 }: {
   model: DeviceModel;
   /** Desenho escolhido (REF-065); sem ele, o inicial do modelo. */
   appearance?: DeviceAppearance | null;
+  /** Imagem do usuário (REF-066); só aparece quando está em uso. */
+  picture?: DevicePicture | null;
 } & ImageProps) {
   const source = deviceImage(model, appearance);
-  if (source === null) return <Placeholder model={model} />;
-  return <Photo key={source} model={model} source={source} {...props} />;
+  const missing = <Placeholder model={model} />;
+  const drawing =
+    source === null ? (
+      missing
+    ) : (
+      <Photo
+        key={source}
+        model={model}
+        source={source}
+        fallback={missing}
+        {...props}
+      />
+    );
+  if (!picture?.active) return drawing;
+  return (
+    <Photo
+      key={picture.id}
+      model={model}
+      source={devicePicture(picture.id)}
+      fallback={drawing}
+      custom
+      {...props}
+    />
+  );
 }
 
 function Placeholder({ model }: { model: DeviceModel }) {
@@ -100,13 +137,21 @@ function Placeholder({ model }: { model: DeviceModel }) {
  * quadro incompleto como definitivo: a foto fica em branco até o aplicativo
  * fechar. Por isso ela só é pintada depois do `load`. Falha de carga, de
  * decodificação, quadro em branco ou falta de resposta é registrada e tentada
- * de novo; se persistir, fica o substituto.
+ * de novo; se persistir, fica o substituto. Uma imagem do usuário pode ser
+ * quase toda transparente: nela, o quadro em branco não é defeito.
  */
 function Photo({
   model,
   source,
+  fallback,
+  custom = false,
   ...props
-}: { model: DeviceModel; source: string } & ImageProps) {
+}: {
+  model: DeviceModel;
+  source: string;
+  fallback: ReactNode;
+  custom?: boolean;
+} & ImageProps) {
   const [version, setVersion] = useState(() => versions.get(source) ?? 0);
   const [loaded, setLoaded] = useState<number | null>(null);
   const [missing, setMissing] = useState(false);
@@ -135,7 +180,7 @@ function Photo({
     element.decode().then(
       () => {
         if (!current()) return;
-        if (blank(element)) fail("frame_incomplete");
+        if (!custom && blank(element)) fail("frame_incomplete");
         else if (failures.current > 0) report(model, "recovered");
       },
       () => {
@@ -155,10 +200,11 @@ function Photo({
     return () => window.clearTimeout(timer);
   }, [version, missing]);
 
-  if (missing) return <Placeholder model={model} />;
+  if (missing) return fallback;
   return (
     <img
       {...props}
+      data-custom={custom || undefined}
       // Elemento novo a cada tentativa: eventos da anterior não contam.
       key={version}
       ref={image}

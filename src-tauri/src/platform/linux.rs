@@ -520,6 +520,8 @@ pub(super) async fn choose_file(
     let title = match (kind, filename, english) {
         (super::FileKind::AstroEq, None, false) => "Importar preset .astroeq",
         (super::FileKind::AstroEq, None, true) => "Import .astroeq preset",
+        (super::FileKind::Image, _, false) => "Selecionar imagem",
+        (super::FileKind::Image, _, true) => "Select image",
         _ => title,
     };
     let dialog = gtk::FileChooserNative::new(
@@ -531,11 +533,18 @@ pub(super) async fn choose_file(
     );
     let filter = gtk::FileFilter::new();
     let (name, pattern) = match kind {
+        super::FileKind::Image => ("PNG, JPEG, WebP", ""),
         super::FileKind::Json => ("JSON", "*.json"),
         super::FileKind::AstroEq => ("ASTRO EQ", "*.[aA][sS][tT][rR][oO][eE][qQ]"),
     };
     filter.set_name(Some(name));
-    filter.add_pattern(pattern);
+    if matches!(kind, super::FileKind::Image) {
+        for mime in ["image/png", "image/jpeg", "image/webp"] {
+            filter.add_mime_type(mime);
+        }
+    } else {
+        filter.add_pattern(pattern);
+    }
     dialog.add_filter(filter);
     dialog.set_local_only(true);
     dialog.set_modal(true);

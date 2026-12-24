@@ -3,6 +3,7 @@
 mod capabilities;
 mod channel;
 mod commands;
+mod device_images;
 mod inventory;
 mod persistence;
 mod platform;
@@ -87,6 +88,9 @@ fn main() {
                 .js_init_script(identity.init_script())
                 .build(),
         )
+        .register_uri_scheme_protocol("alloy-image", |context, request| {
+            commands::device_images::serve(context.app_handle(), request.uri().path())
+        })
         .setup(move |app| {
             #[cfg(target_os = "linux")]
             let _ = APP.set(app.handle().clone());
@@ -95,6 +99,7 @@ fn main() {
                 .app_local_data_dir()
                 .map_err(|_| alloy_core::ErrorCode::StorageFailure.into());
             let recovery_directory = directory.as_ref().ok().cloned();
+            let images = device_images::DeviceImages::new(recovery_directory.as_deref());
             #[cfg(target_os = "linux")]
             let data_directory = recovery_directory.clone();
             #[cfg(target_os = "linux")]
@@ -102,6 +107,13 @@ fn main() {
             let preferences = commands::Preferences::new(directory);
             let initial = preferences.initial_settings();
             preferences.record_ignored_variables(&capabilities::process().ignored);
+            #[cfg(target_os = "linux")]
+            let _ = preferences.access(|store| {
+                commands::settings::sweep_images(store, &images);
+                Ok(())
+            });
+            app.manage(images);
+            app.manage(commands::device_images::PictureTarget::default());
             app.manage(preferences);
             app.manage(platform::ClosePolicy::new(&initial));
             app.manage(commands::settings::ImportDraft::default());
@@ -169,6 +181,9 @@ fn main() {
             if let tauri::WindowEvent::Focused(focused) = event {
                 platform::linux::notifications::set_window_in_use(*focused);
             }
+            if let tauri::WindowEvent::DragDrop(event) = event {
+                commands::device_images::dragged(window.app_handle(), event);
+            }
             if matches!(event, tauri::WindowEvent::Focused(false))
                 && let Some(inventory) = window.try_state::<inventory::Inventory>()
             {
@@ -226,6 +241,10 @@ fn main() {
             commands::settings::list_diagnostics,
             commands::settings::export_diagnostics,
             commands::settings::report_device_image,
+            commands::device_images::watch_device_picture,
+            commands::device_images::unwatch_device_picture,
+            commands::device_images::choose_device_picture,
+            commands::device_images::discard_device_picture,
             commands::equalizer::list_eq_presets,
             commands::equalizer::create_eq_preset,
             commands::equalizer::edit_eq_preset,

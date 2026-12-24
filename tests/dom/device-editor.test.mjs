@@ -31,6 +31,9 @@ let container;
 let root;
 let saved;
 let outcome;
+let calls;
+let events;
+let shown;
 
 before(async () => {
   document.documentElement.lang = "pt-BR";
@@ -50,7 +53,18 @@ after(async () => {
 });
 
 beforeEach(() => {
-  mockIPC(() => null);
+  calls = [];
+  events = {};
+  shown = [];
+  // O jsdom não tem rolagem.
+  window.Element.prototype.scrollIntoView = function () {
+    shown.push(this.textContent);
+  };
+  mockIPC((command, args) => {
+    calls.push(command);
+    if (args?.events) events[command] = args.events;
+    return null;
+  });
   saved = [];
   outcome = async () => true;
   container = document.createElement("div");
@@ -177,9 +191,17 @@ test("cada aparelho tem só as opções da sua categoria", async () => {
           .textContent,
     );
   for (const [model, expected, initial] of [
-    [A50, ["Acabamento", "Conexão", "Microfone"], "headset-teal-wireless-mic"],
-    [DEX, ["Acabamento", "Conexão"], "mouse-teal-wireless"],
-    [VATA, ["Acabamento", "Conexão", "Formato"], "keyboard-teal-wired-numpad"],
+    [
+      A50,
+      ["Aparência", "Acabamento", "Conexão", "Microfone"],
+      "headset-teal-wireless-mic",
+    ],
+    [DEX, ["Aparência", "Acabamento", "Conexão"], "mouse-teal-wireless"],
+    [
+      VATA,
+      ["Aparência", "Acabamento", "Conexão", "Formato"],
+      "keyboard-teal-wired-numpad",
+    ],
   ]) {
     await open({ model });
     assert.deepEqual(groups(), expected);
@@ -211,6 +233,7 @@ test("a prévia acompanha o rascunho e Confirmar grava nome e aparência juntos"
         wireless: false,
         microphone: false,
       },
+      picture: null,
     },
   ]);
   assert.equal(editor(), null);
@@ -309,7 +332,7 @@ test("Restaurar padrão muda só o rascunho; Esc fecha só o aviso", async () =>
   assert.equal(drawn(editor()), "headset-teal-wireless-mic");
   assert.deepEqual(saved, [], "falta o Confirmar da janela");
   await submit();
-  assert.deepEqual(saved, [{ name: null, appearance: null }]);
+  assert.deepEqual(saved, [{ name: null, appearance: null, picture: null }]);
 });
 
 test("a Home e as Configurações mostram o desenho salvo", async () => {
@@ -334,4 +357,137 @@ test("aparelho não reconhecido: sem o botão e com o nome original", async () =
     container.querySelector(".device-local-name").textContent,
     "ASTRO A50",
   );
+});
+
+// REF-066: imagem do usuário.
+const FOTO = { id: "0b8f4c52-7a0f-4a52-9d2b-3c1f7c1e2a10", name: "foto.png" };
+const send = (event, command = "watch_device_picture") =>
+  act(async () => events[command].onmessage(event));
+const area = () => editor().querySelector(".device-editor-drop");
+const alert = () => editor().querySelector("[role=alert]")?.textContent;
+const source = (scope) => scope.querySelector("img").getAttribute("src");
+const address = (id) => `alloy-image://localhost/${id}`;
+
+test("Imagem personalizada: sem imagem não confirma; importar mostra a prévia e grava", async () => {
+  await open();
+  await click(option("Imagem personalizada"));
+  assert.equal(option("Petróleo · Original"), undefined);
+  assert.match(area().textContent, /Arraste e solte sua imagem/);
+  assert.equal(button("Confirmar").disabled, true);
+  await submit();
+  assert.deepEqual(saved, []);
+  assert.equal(drawn(editor()), "headset-teal-wireless-mic");
+
+  await send({ kind: "over" });
+  assert.equal(area().textContent, "Solte a imagem aqui");
+  await send({ kind: "leave" });
+  await click(button("Selecionar arquivo"));
+  await send({ kind: "importing" }, "choose_device_picture");
+  assert.equal(area().textContent, "Importando…");
+  assert.equal(button("Confirmar").disabled, true);
+  await send({ kind: "imported", ...FOTO }, "choose_device_picture");
+  assert.equal(area(), null);
+  assert.equal(document.activeElement, button("Substituir imagem"));
+  assert.equal(source(editor()), address(FOTO.id));
+  assert.match(
+    editor().querySelector(".device-editor-caption").textContent,
+    /responsabilidade do usuário/,
+  );
+  await submit();
+  assert.deepEqual(saved, [
+    { name: null, appearance: null, picture: { id: FOTO.id, active: true } },
+  ]);
+});
+
+test("um erro mostra o motivo e mantém a imagem anterior", async () => {
+  await open({ preferences: { picture: { ...FOTO, active: true } } });
+  for (const [reason, text] of [
+    ["format", "Use uma imagem PNG, JPEG ou WebP."],
+    ["too_large", "Use uma imagem de até 20 MB e 64 megapixels."],
+    ["unreadable", "Não foi possível abrir a imagem."],
+    ["multiple", "Use uma imagem por vez."],
+  ]) {
+    await send({ kind: "importing" });
+    assert.equal(alert(), undefined);
+    assert.equal(button("Importando…").disabled, true);
+    await send({ kind: "refused", reason });
+    assert.equal(alert(), text);
+    assert.equal(source(editor()), address(FOTO.id));
+    assert.equal(button("Confirmar").disabled, false);
+  }
+  // Cada recusa traz o erro para a vista, também a repetida.
+  shown.length = 0;
+  await send({ kind: "refused", reason: "multiple" });
+  await send({ kind: "refused", reason: "multiple" });
+  assert.deepEqual(shown, [
+    "Use uma imagem por vez.",
+    "Use uma imagem por vez.",
+  ]);
+  // Soltar outro arquivo sobre a prévia substitui a imagem.
+  await send({ kind: "over" });
+  assert.ok(editor().querySelector(".device-editor-stage[data-over]"));
+  await send({ kind: "imported", id: "outra", name: "outra.webp" });
+  assert.equal(source(editor()), address("outra"));
+  assert.equal(alert(), undefined);
+  assert.match(editor().textContent, /outra\.webp/);
+});
+
+test("alternar a aparência guarda o desenho e a imagem", async () => {
+  await open({ preferences: { picture: { ...FOTO, active: true } } });
+  await click(option("Alloy Core"));
+  await click(option("Azul · Aço temperado"));
+  assert.equal(drawn(editor()), "headset-blue-wireless-mic");
+  await click(option("Imagem personalizada"));
+  assert.equal(source(editor()), address(FOTO.id));
+  await click(option("Alloy Core"));
+  assert.equal(drawn(editor()), "headset-blue-wireless-mic");
+  await submit();
+  assert.deepEqual(saved[0].picture, { id: FOTO.id, active: false });
+  assert.equal(saved[0].appearance.finish, "blue");
+});
+
+test("arquivos soltos só valem com a opção escolhida; fechar interrompe e descarta", async () => {
+  await open();
+  assert.equal(events.watch_device_picture, undefined);
+  await click(option("Imagem personalizada"));
+  assert.ok(events.watch_device_picture);
+  await click(option("Alloy Core"));
+  assert.equal(calls.at(-1), "unwatch_device_picture");
+  await click(option("Imagem personalizada"));
+  await send({ kind: "importing" });
+  calls = [];
+  await click(button("Cancelar"));
+  assert.equal(editor(), null);
+  assert.deepEqual(calls.sort(), [
+    "discard_device_picture",
+    "unwatch_device_picture",
+  ]);
+  assert.deepEqual(saved, []);
+});
+
+test("Restaurar padrão avisa da remoção quando há imagem, mesmo sem uso", async () => {
+  await open({ preferences: { picture: { ...FOTO, active: false } } });
+  await click(button("Restaurar padrão"));
+  assert.match(warning().textContent, /A imagem importada será removida\./);
+  await click(button("Confirmar", warning()));
+  await submit();
+  assert.deepEqual(saved, [{ name: null, appearance: null, picture: null }]);
+  await open();
+  await click(button("Restaurar padrão"));
+  assert.doesNotMatch(warning().textContent, /imagem importada/);
+});
+
+test("a imagem em uso aparece na Home e nas Configurações; sem a cópia, o desenho", async () => {
+  const preferences = { picture: { ...FOTO, active: true } };
+  await settings({ preferences });
+  assert.equal(source(container), address(FOTO.id));
+  await act(async () =>
+    root.render(createElement(DeviceCard, { device: vata, ...preferences })),
+  );
+  assert.equal(source(container), address(FOTO.id));
+  for (let attempt = 0; attempt < 3; attempt += 1)
+    await act(async () =>
+      container.querySelector("img").dispatchEvent(new window.Event("error")),
+    );
+  assert.equal(drawn(container), "keyboard-teal-wired-numpad");
 });

@@ -289,6 +289,50 @@ impl DeviceAppearance {
     }
 }
 
+/// Imagem do usuário para o periférico (REF-066). `id` identifica a cópia do
+/// Alloy; o arquivo original e o caminho dele não são guardados. Um campo novo
+/// é ignorado, sem invalidar as preferências.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct DevicePicture {
+    pub id: String,
+    /// Nome do arquivo escolhido, sem o caminho.
+    pub name: String,
+    /// Em uso no lugar do desenho; senão, só continua guardada.
+    pub active: bool,
+}
+
+/// Motivo para não aceitar o arquivo escolhido.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum DevicePictureRefusal {
+    /// O conteúdo não é PNG, JPEG nem WebP, seja qual for a extensão.
+    Format,
+    /// Passa do limite de bytes ou de pixels.
+    TooLarge,
+    /// O arquivo não abre, está incompleto ou corrompido.
+    Unreadable,
+    /// Mais de um arquivo solto de uma vez.
+    Multiple,
+}
+
+/// Andamento da escolha de uma imagem. A interface nunca recebe o caminho.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum DevicePictureEvent {
+    /// Um arquivo passa sobre a janela.
+    Over,
+    Leave,
+    Importing,
+    Imported {
+        id: String,
+        name: String,
+    },
+    Refused {
+        reason: DevicePictureRefusal,
+    },
+}
+
 #[derive(Debug, Clone, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct LocalDevicePreference {
@@ -304,6 +348,8 @@ pub struct LocalDevicePreference {
     pub highlight_keys: bool,
     /// Desenho escolhido; `None` é o padrão inicial do modelo.
     pub appearance: Option<DeviceAppearance>,
+    /// Imagem do usuário, em uso ou só guardada.
+    pub picture: Option<DevicePicture>,
 }
 
 /// Escopo das preferências de apresentação (nome, bateria, teclado). Unidade
@@ -360,6 +406,8 @@ pub struct ModelPreference {
     pub highlight_keys: bool,
     /// Desenho escolhido; `None` é o padrão inicial do modelo.
     pub appearance: Option<DeviceAppearance>,
+    /// Imagem do usuário, em uso ou só guardada.
+    pub picture: Option<DevicePicture>,
 }
 
 /// Publica as preferências de modelo com o ID de sessão de cada unidade sem
@@ -381,6 +429,7 @@ pub fn project_model_preferences(snapshot: &mut SettingsSnapshot, devices: &[Dev
             keyboard: stored.map(|item| item.keyboard).unwrap_or_default(),
             highlight_keys: stored.is_some_and(|item| item.highlight_keys),
             appearance: stored.and_then(|item| item.appearance),
+            picture: stored.and_then(|item| item.picture.clone()),
         });
     }
 }

@@ -86,6 +86,7 @@ export function DeviceSettingsTop({
         <DeviceImage
           model={model}
           appearance={preferences?.appearance}
+          picture={preferences?.picture}
           {...identityImage[visual.width]}
         />
         <DeviceName editable={editable} {...editing} />

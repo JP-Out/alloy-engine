@@ -496,6 +496,11 @@ h1[tabindex="-1"]:focus {
   border-inline-end: 1px solid var(--alloy-outline);
 }
 
+/* REF-066: recorte quadrado da imagem do usuário. */
+img[data-custom] {
+  border-radius: 3%;
+}
+
 /* REF-045: no lugar da foto que não carregou, com o mesmo espaço dela. */
 .device-image-missing {
   display: flex;

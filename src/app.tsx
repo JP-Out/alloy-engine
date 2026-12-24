@@ -659,6 +659,7 @@ function AppContent({
                   keyboard: { mode: "global" as const },
                   highlightKeys: false,
                   appearance: null,
+                  picture: null,
                   lastAccess: recentConnections.length - index,
                 })),
               ]}
