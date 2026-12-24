@@ -105,7 +105,7 @@ Os IDs e os campos continuam na [matriz de efeitos](diagnosticos/redragon/MATRIZ
 | 1 · Corredor | Pulso ao longo de um caminho ordenado, com cor fixa ou variável conforme observação. | ID lido e flag documentada. Medir caminho, gatilho e retorno. |
 | 2 · A Nuvem | Campo suave com deslocamento espacial se o vídeo mostrar propagação. | Direção da UI oficial disponível. Confirmar eixo, ordem de deslocamento e flag de cor. |
 | 3 · Lâmina Veloz | Frente móvel e estreita se a forma for confirmada. | O seletor oficial tem cor condicional. Medir o sentido e separar as condições de cor do efeito. |
-| 4 · Spectrum | Ciclo de matiz. Aplicar fase uniforme ou deslocamento espacial conforme a unidade. | Apagamento em brilho 0 observado. Velocidades 3 e 4 lidas após escrita. Medir se há defasagem entre regiões, sequência de cores e período. |
+| 4 · Spectrum | Ciclo de matiz. Aplicar fase uniforme ou deslocamento espacial conforme a unidade. | Apagamento em brilho 0 observado. Velocidades 3 e 4 lidas após escrita. Fase uniforme e volta de 6,8 s a 100% conferidas no teclado; o sentido segue o byte de direção e as outras velocidades não foram medidas (análise). |
 | 5 · Respiração | Envelope periódico de intensidade sobre a cor configurada, conforme medição. | ID lido. Medir subida, descida, pausa e se há piso acima de zero. |
 | 6 · Sólido | Cor fixa nas máscaras das teclas, com ganho de brilho calibrável. | Seleção e RGB vermelho/azul visíveis. Incluir laterais só quando houver regra própria observada. Pode estrear estático. |
 | 7 · Reativo | Pulso local após uma tecla de demonstração. | Gatilho e decaimento ainda precisam de vídeo. Medir se reage à pressão, à soltura ou às duas. |
@@ -113,7 +113,7 @@ Os IDs e os campos continuam na [matriz de efeitos](diagnosticos/redragon/MATRIZ
 | 9 · Reativo (horizontal) | Frente horizontal a partir do evento local, se confirmada. | Eixo sugerido pelo rótulo. Medir se afeta uma linha, várias linhas ou toda a matriz e se as frentes são simétricas. |
 | 10 · Florescer Gélido | Efeito por pontos ou campo, a escolher após observar a forma. | Catálogo estático. A forma, a ordem e o período ainda estão em aberto. |
 | 11 · Rainbow | Gradiente de matizes amostrado no espaço, com movimento se observado. | ID lido. Sem seletor de cor global no ramo analisado. Medir orientação, ordem das cores e diferença real em relação a Spectrum. |
-| 12 · Corrida das Sombras | Campo ou faixa vertical com sentido por modo. | `0xff` e `0x00` têm escrita e leitura confirmadas. Ícones oficiais indicam cima/baixo. Gravar antes de atribuir origem, sinal do eixo e velocidade física. |
+| 12 · Corrida das Sombras | Campo ou faixa vertical com sentido por modo. | `0xff` e `0x00` têm escrita e leitura confirmadas e foram vistos como cima e baixo; velocidade 0 é a mais rápida. Gravar antes de atribuir origem, sinal do eixo e velocidade física. |
 | 13 · Tornado | Campo angular se houver giro visível. | ID lido. Medir centros, sentido e padrão. O nome sozinho também admite uma trajetória que não seja rotacional. |
 | 14 · Recarregar | Sequência por etapas se o efeito tiver fases discretas. | Catálogo estático. Medir gatilho, ordem de preenchimento e reinício. |
 | 15 · A Matrix | Campo de eventos esparsos com semente local se o padrão observado for estocástico. | Catálogo estático. Medir ocupação, direção e distribuição de cores. Uma semente local reproduziria a demonstração, sem referência à sequência do firmware. |

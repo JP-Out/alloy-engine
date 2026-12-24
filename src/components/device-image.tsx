@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState, type ImgHTMLAttributes } from "react";
-import type { DeviceImageOutcome, DeviceModel } from "../lib/contracts";
-import { deviceVisuals } from "../lib/device-visuals";
+import type {
+  DeviceAppearance,
+  DeviceImageOutcome,
+  DeviceModel,
+} from "../lib/contracts";
+import { deviceImage, deviceVisuals } from "../lib/device-visuals";
 import { useText } from "../lib/i18n";
 import { reportDeviceImage } from "../lib/ipc";
 
@@ -31,7 +35,7 @@ function report(model: DeviceModel, outcome: DeviceImageOutcome) {
 
 /** Opacidade (0–255) a partir da qual um pixel da foto conta como visível. */
 const VISIBLE_ALPHA = 16;
-/** As fotos cobrem mais da metade da área; um quadro incompleto, nada. */
+/** Os desenhos cobrem mais de um quarto da área; um quadro incompleto, nada. */
 const MIN_VISIBLE = 0.1;
 
 /**
@@ -62,15 +66,20 @@ type ImageProps = Omit<
 >;
 
 /**
- * Imagem de qualquer periférico, com foto ou não (REF-045): a foto do modelo
- * ou, se ela não existe ou não carrega, o ícone dele com "Imagem
+ * Imagem de qualquer periférico (REF-045): o desenho escolhido, o inicial do
+ * modelo ou, se não existe ou não carrega, o ícone dele com "Imagem
  * indisponível".
  */
 export function DeviceImage({
   model,
+  appearance,
   ...props
-}: { model: DeviceModel } & ImageProps) {
-  const { source } = deviceVisuals[model];
+}: {
+  model: DeviceModel;
+  /** Desenho escolhido (REF-065); sem ele, o inicial do modelo. */
+  appearance?: DeviceAppearance | null;
+} & ImageProps) {
+  const source = deviceImage(model, appearance);
   if (source === null) return <Placeholder model={model} />;
   return <Photo key={source} model={model} source={source} {...props} />;
 }

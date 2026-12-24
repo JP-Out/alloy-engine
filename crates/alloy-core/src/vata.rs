@@ -272,9 +272,9 @@ fn preview(id: u8) -> StaticPreview {
 fn read_of(id: u8, kind: FieldKind) -> ReadConfirmation {
     let read_mode = READ_MODES.contains(&id);
     // O campo só foi lido quando o modo foi lido, exceto a velocidade, cuja
-    // leitura (3 e 4) foi confirmada somente no Spectrum.
+    // leitura foi confirmada só no Spectrum e na Corrida das Sombras.
     let confirmed = match kind {
-        FieldKind::Speed => id == 4,
+        FieldKind::Speed => matches!(id, 4 | 12),
         FieldKind::Palette => false,
         _ => read_mode,
     };
@@ -294,24 +294,27 @@ fn read_of(id: u8, kind: FieldKind) -> ReadConfirmation {
 ///   visto no gate 6, inclusive pelo interruptor. O firmware 0105 aplica a
 ///   mesma tabela de brilho `[0, 32, 64, 128, 190, 255]` a esse efeito
 ///  .
+/// - Corrida das Sombras (12): 0, 1 e 5 escritos, relidos e vistos como
+///   apagado, fraco e forte (ensaio de 24/12/2026, TESTING.md).
 pub fn zero_turns_off(id: u8) -> bool {
-    matches!(id, 4 | 6)
+    matches!(id, 4 | 6 | 12)
 }
 
-/// Byte `+2` mais lento do Spectrum no firmware 0105. O ciclo só avança quando
+/// Byte `+2` mais lento oferecido. No Spectrum do firmware 0105, o ciclo só avança quando
 /// um contador de quadros de 8 bits atinge `40 × (bruto + 1)`: o período cresce
 /// com o byte e, de 6 em diante, o limite passa de 255 e o ciclo congela
 ///.
-pub const SPECTRUM_SPEED_SLOWEST: u8 = 5;
+pub const SPEED_SLOWEST: u8 = 5;
 
 /// Nível de velocidade exibido para o byte `+2`: o nível cresce com a rapidez.
-/// No Spectrum é `5 − bruto` (0 mais lento, 5 mais rápido) e um byte acima de
-/// 5 não tem nível. Nos demais efeitos o sentido não foi verificado e o nível é
+/// No Spectrum e na Corrida das Sombras é `5 − bruto` (0 mais lento, 5 mais
+/// rápido) e um byte acima de 5 não tem nível: no Spectrum ele congela o ciclo,
+/// na Corrida das Sombras não foi ensaiado. Nos demais efeitos o sentido não foi verificado e o nível é
 /// o próprio byte, em `0–25`. É a única fonte da regra para a leitura, o
 /// contrato de escrita e a intenção; o byte gravado continua bruto.
 pub fn speed_level(id: u8, raw: u8) -> Option<u8> {
     match id {
-        4 => SPECTRUM_SPEED_SLOWEST.checked_sub(raw),
+        4 | 12 => SPEED_SLOWEST.checked_sub(raw),
         _ => (raw <= LEVEL_MAX).then_some(raw),
     }
 }
@@ -319,7 +322,7 @@ pub fn speed_level(id: u8, raw: u8) -> Option<u8> {
 /// Byte `+2` de um nível exibido, inverso de [`speed_level`].
 pub fn speed_raw(id: u8, level: u8) -> Option<u8> {
     match id {
-        4 => SPECTRUM_SPEED_SLOWEST.checked_sub(level),
+        4 | 12 => SPEED_SLOWEST.checked_sub(level),
         _ => (level <= LEVEL_MAX).then_some(level),
     }
 }
@@ -335,11 +338,14 @@ fn write_of(id: u8, kind: FieldKind) -> WriteValidation {
         }
         // Brilho 5 → 4 → 5 por releitura, sem observação visual (modo 16).
         (16, FieldKind::Brightness) => WriteValidation::Partial,
+        // Corrida das Sombras, ensaio de 24/12/2026: brilho 0, 1 e 5, velocidade
+        // 0 (mais rápida) e 5, e os dois sentidos, escritos, relidos e vistos.
+        (12, FieldKind::Brightness | FieldKind::Speed | FieldKind::Direction) => {
+            WriteValidation::Validated
+        }
         // Cor fixa: bytes confirmados por releitura e cores vistas; a perda
         // das misturas vinha da alimentação da porta USB original.
         (6, FieldKind::Color) => WriteValidation::Validated,
-        // `0xff`/`0x00` confirmados por leitura; sentido físico inconclusivo.
-        (12, FieldKind::Direction) => WriteValidation::Partial,
         _ => WriteValidation::NotValidated,
     }
 }
@@ -564,8 +570,8 @@ mod tests {
         assert_eq!(spectrum.fields[1].read, ReadConfirmation::Confirmed);
         // Passagem Dupla: brilho confirmado só por releitura.
         assert_eq!(known(16).fields[0].write, WriteValidation::Partial);
-        // Corrida das Sombras: bytes confirmados, sentido físico inconclusivo.
-        assert_eq!(known(12).fields[2].write, WriteValidation::Partial);
+        // Corrida das Sombras: bytes relidos e os dois sentidos vistos.
+        assert_eq!(known(12).fields[2].write, WriteValidation::Validated);
         assert_eq!(known(12).fields[2].read, ReadConfirmation::Confirmed);
         // Compatível no configurador não é validado: Surmount e Tornado.
         let palette = &known(17).fields[1];
@@ -605,12 +611,16 @@ mod tests {
         assert_eq!(speed_level(4, 5), Some(0));
         assert_eq!(speed_level(4, 6), None);
         assert_eq!(speed_raw(4, 6), None);
-        for level in 0..=SPECTRUM_SPEED_SLOWEST {
+        for level in 0..=SPEED_SLOWEST {
             assert_eq!(speed_level(4, speed_raw(4, level).unwrap()), Some(level));
         }
         // Demais efeitos: sentido não verificado, nível é o byte em 0–25.
-        assert_eq!(speed_level(12, 3), Some(3));
-        assert_eq!(speed_level(12, 26), None);
-        assert_eq!(speed_raw(12, 25), Some(25));
+        assert_eq!(speed_level(11, 3), Some(3));
+        assert_eq!(speed_level(11, 26), None);
+        assert_eq!(speed_raw(11, 25), Some(25));
+        // Corrida das Sombras: byte 0 visto como o mais rápido.
+        assert_eq!(speed_level(12, 0), Some(5));
+        assert_eq!(speed_raw(12, 0), Some(5));
+        assert_eq!(speed_level(12, 6), None);
     }
 }

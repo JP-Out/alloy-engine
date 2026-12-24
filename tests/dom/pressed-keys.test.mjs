@@ -373,7 +373,7 @@ for (const [locale, label] of [
         originalName: vata.displayName,
         preferencesBusy: false,
         preferencesError: null,
-        onRename: async () => true,
+        onPersonalize: async () => true,
         onKeyboard: async () => true,
         onHighlightKeys: async (enabled) => sent.push(enabled),
         ...props,

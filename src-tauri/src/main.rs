@@ -113,6 +113,8 @@ fn main() {
 
             #[cfg(target_os = "linux")]
             platform::linux::notifications::start(app.handle());
+            #[cfg(target_os = "linux")]
+            platform::linux::record_blocks(app.handle());
 
             let window = app
                 .get_webview_window("main")
@@ -181,7 +183,7 @@ fn main() {
             commands::set_home_view_preference,
             commands::settings::get_settings,
             commands::settings::update_settings,
-            commands::settings::rename_device,
+            commands::settings::personalize_device,
             commands::settings::set_device_battery,
             commands::settings::set_device_keyboard,
             commands::settings::set_device_highlight_keys,

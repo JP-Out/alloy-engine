@@ -192,6 +192,8 @@ export type BatteryPreference = { "mode": "global" } | { "mode": "custom", "thre
 export type KeyboardPreference = { "mode": "global" } | { "mode": "custom", layout: KeyboardLayout, format: KeyboardFormat, };
 export type SessionRoute = { "kind": "home" } | { "kind": "device", id: DeviceId, view: DevicePage, };
 export type PreferenceScope = "unit" | "model";
+export type Finish = "teal" | "green" | "black" | "white" | "blue" | "red" | "yellow";
+export type DeviceAppearance = { "kind": "headset", finish: Finish, wireless: boolean, microphone: boolean, } | { "kind": "mouse", finish: Finish, wireless: boolean, } | { "kind": "keyboard", finish: Finish, wireless: boolean, numpad: boolean, };
 export type LocalDevicePreference = { id: DeviceId, 
 /**
  * Onde a preferência está guardada: na unidade ou no modelo.
@@ -200,7 +202,11 @@ scope: PreferenceScope, customName: string | null, lastAccess: number | null, ba
 /**
  * Destacar na prévia a tecla pressionada (REF-043). Só a escolha é guardada.
  */
-highlightKeys: boolean, };
+highlightKeys: boolean, 
+/**
+ * Desenho escolhido; `None` é o padrão inicial do modelo.
+ */
+appearance: DeviceAppearance | null, };
 export type SettingsSnapshot = { settings: GlobalSettings, revision: number, devices: Array<LocalDevicePreference>, customOrder: Array<DeviceId>, sessionRoute: SessionRoute | null, };
 export type SettingsUpdate = { expectedRevision: number, patch: Partial<GlobalSettings>, };
 export type PortableException = { reference: string, customName?: string | null, battery?: BatteryPreference, keyboard?: KeyboardPreference, highlightKeys?: boolean, };
@@ -287,6 +293,12 @@ export type VataLitState = "on" | "off" | "unknown";
 export type VataField<T> = { value: T, read: ReadConfirmation, };
 export type VataLightingReading = { activeSlot: number, effect: VataEffectReading, brightness: VataField<VataLevelReading>, speed: VataField<VataLevelReading> | null, direction: VataField<VataDirectionReading> | null, 
 /**
+ * O ciclo do Spectrum anda ao contrário (vermelho, magenta, azul...). O
+ * efeito não oferece direção, mas o firmware usa o byte `+3`, que pode vir
+ * de outro efeito: só `00` inverte.
+ */
+spectrumReversed: boolean, 
+/**
  * Presente só quando o efeito oferece cor e a leitura foi confirmada.
  */
 color: VataField<VataColorReading> | null, lit: VataLitState, 
@@ -297,10 +309,10 @@ rawInfo: string, rawRecords: Array<string>, };
 export type VataReadingOrigin = "device" | "bench_fixture";
 export type VataLightingSnapshot = { hidGeneration: number, revision: number, origin: VataReadingOrigin, reading: VataLightingReading, };
 export type VataReadState = { "kind": "disabled" } | { "kind": "blocked" } | { "kind": "safety_unavailable" } | { "kind": "idle" } | { "kind": "in_use", channel: ReleaseChannel | null, } | { "kind": "reading" } | { "kind": "confirmed", snapshot: VataLightingSnapshot, } | { "kind": "failed", reason: VataReadFailure, } | { "kind": "refused", reason: VataWriteRefusal, } | { "kind": "quarantined" };
-export type VataChange = { "kind": "effect", id: number, } | { "kind": "brightness", value: number, } | { "kind": "speed", value: number, } | { "kind": "color", r: number, g: number, b: number, };
+export type VataChange = { "kind": "effect", id: number, } | { "kind": "brightness", value: number, } | { "kind": "speed", value: number, } | { "kind": "direction", choice: VataDirectionChoice, } | { "kind": "color", r: number, g: number, b: number, };
 export type VataWriteRefusal = "unreadable" | "stale" | "slot" | "unknown_effect" | "not_permitted" | "out_of_domain" | "no_change" | "color_flag" | "identity" | "unavailable" | "ambiguous" | "busy" | "rate_limited" | "no_session" | "environment" | "usage" | "no_restore" | "lighting_off" | "safety_unavailable" | "in_use" | "quarantined" | "record" | "helper_unavailable" | "pending";
 export type VataWriteFault = "transport" | "response" | "device_status" | "readback" | "mismatch" | "interrupted";
-export type VataIntent = { "kind": "effect", id: number, } | { "kind": "brightness", value: number, } | { "kind": "speed", value: number, } | { "kind": "color", r: number, g: number, b: number, } | { "kind": "lighting", on: boolean, };
+export type VataIntent = { "kind": "effect", id: number, } | { "kind": "brightness", value: number, } | { "kind": "speed", value: number, } | { "kind": "direction", choice: VataDirectionChoice, } | { "kind": "color", r: number, g: number, b: number, } | { "kind": "lighting", on: boolean, };
 export type VataToggleAccess = { 
 /**
  * Brilho lido acima de zero.
@@ -324,6 +336,10 @@ brightness: Array<number>,
  * indisponível.
  */
 speed: Array<number>, 
+/**
+ * Direção na Corrida das Sombras.
+ */
+direction: boolean, 
 /**
  * Cor global das teclas no Sólido.
  */
@@ -384,7 +400,7 @@ export const VATA_EFFECTS: ReadonlyArray<EffectModel> = [
   {"id":9,"name":"Reativo (horizontal)","preview":"unavailable","selection":"not_validated","fields":[{"kind":"brightness","compatibility":"compatible","domain":{"kind":"stepped","min":0,"max":25,"step":1},"levels":[],"read":"unconfirmed","write":"not_validated"},{"kind":"speed","compatibility":"compatible","domain":{"kind":"stepped","min":0,"max":25,"step":1},"levels":[],"read":"unconfirmed","write":"not_validated"},{"kind":"color","compatibility":"compatible","domain":{"kind":"rgb"},"levels":[],"read":"unconfirmed","write":"not_validated"}],"perKeyEditor":false,"zeroTurnsOff":false},
   {"id":10,"name":"Florescer Gélido","preview":"unavailable","selection":"not_validated","fields":[{"kind":"brightness","compatibility":"compatible","domain":{"kind":"stepped","min":0,"max":25,"step":1},"levels":[],"read":"unconfirmed","write":"not_validated"},{"kind":"speed","compatibility":"compatible","domain":{"kind":"stepped","min":0,"max":25,"step":1},"levels":[],"read":"unconfirmed","write":"not_validated"},{"kind":"color","compatibility":"compatible","domain":{"kind":"rgb"},"levels":[],"read":"unconfirmed","write":"not_validated"}],"perKeyEditor":false,"zeroTurnsOff":false},
   {"id":11,"name":"Rainbow","preview":"unavailable","selection":"not_validated","fields":[{"kind":"brightness","compatibility":"compatible","domain":{"kind":"stepped","min":0,"max":25,"step":1},"levels":[],"read":"confirmed","write":"not_validated"},{"kind":"speed","compatibility":"compatible","domain":{"kind":"stepped","min":0,"max":25,"step":1},"levels":[],"read":"unconfirmed","write":"not_validated"}],"perKeyEditor":false,"zeroTurnsOff":false},
-  {"id":12,"name":"Corrida das Sombras","preview":"unavailable","selection":"validated","fields":[{"kind":"brightness","compatibility":"compatible","domain":{"kind":"stepped","min":0,"max":25,"step":1},"levels":[],"read":"confirmed","write":"not_validated"},{"kind":"speed","compatibility":"compatible","domain":{"kind":"stepped","min":0,"max":25,"step":1},"levels":[],"read":"unconfirmed","write":"not_validated"},{"kind":"direction","compatibility":"compatible","domain":{"kind":"direction","set":"up_down","first":255,"second":0},"levels":[],"read":"confirmed","write":"partial"}],"perKeyEditor":false,"zeroTurnsOff":false},
+  {"id":12,"name":"Corrida das Sombras","preview":"unavailable","selection":"validated","fields":[{"kind":"brightness","compatibility":"compatible","domain":{"kind":"stepped","min":0,"max":25,"step":1},"levels":[1,2,3,4,5],"read":"confirmed","write":"validated"},{"kind":"speed","compatibility":"compatible","domain":{"kind":"stepped","min":0,"max":25,"step":1},"levels":[0,1,2,3,4,5],"read":"confirmed","write":"validated"},{"kind":"direction","compatibility":"compatible","domain":{"kind":"direction","set":"up_down","first":255,"second":0},"levels":[],"read":"confirmed","write":"validated"}],"perKeyEditor":false,"zeroTurnsOff":true},
   {"id":13,"name":"Tornado","preview":"unavailable","selection":"not_validated","fields":[{"kind":"brightness","compatibility":"compatible","domain":{"kind":"stepped","min":0,"max":25,"step":1},"levels":[],"read":"confirmed","write":"not_validated"},{"kind":"speed","compatibility":"compatible","domain":{"kind":"stepped","min":0,"max":25,"step":1},"levels":[],"read":"unconfirmed","write":"not_validated"},{"kind":"color","compatibility":"compatible","domain":{"kind":"rgb"},"levels":[],"read":"confirmed","write":"not_validated"}],"perKeyEditor":false,"zeroTurnsOff":false},
   {"id":14,"name":"Recarregar","preview":"unavailable","selection":"not_validated","fields":[{"kind":"brightness","compatibility":"compatible","domain":{"kind":"stepped","min":0,"max":25,"step":1},"levels":[],"read":"unconfirmed","write":"not_validated"},{"kind":"speed","compatibility":"compatible","domain":{"kind":"stepped","min":0,"max":25,"step":1},"levels":[],"read":"unconfirmed","write":"not_validated"},{"kind":"color","compatibility":"compatible","domain":{"kind":"rgb"},"levels":[],"read":"unconfirmed","write":"not_validated"}],"perKeyEditor":false,"zeroTurnsOff":false},
   {"id":15,"name":"A Matrix","preview":"unavailable","selection":"not_validated","fields":[{"kind":"brightness","compatibility":"compatible","domain":{"kind":"stepped","min":0,"max":25,"step":1},"levels":[],"read":"unconfirmed","write":"not_validated"},{"kind":"speed","compatibility":"compatible","domain":{"kind":"stepped","min":0,"max":25,"step":1},"levels":[],"read":"unconfirmed","write":"not_validated"},{"kind":"color","compatibility":"compatible","domain":{"kind":"rgb"},"levels":[],"read":"unconfirmed","write":"not_validated"}],"perKeyEditor":false,"zeroTurnsOff":false},

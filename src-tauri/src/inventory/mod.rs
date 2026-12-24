@@ -559,6 +559,15 @@ impl Inventory {
         Some(receiver)
     }
 
+    /// Why the A50 connection was blocked, for the application records (REF-068).
+    /// Absent in simulation, which never blocks.
+    #[cfg(target_os = "linux")]
+    pub(crate) fn block_entries(
+        &self,
+    ) -> Option<std::sync::mpsc::Receiver<platform::linux::safety::block_log::BlockEntry>> {
+        self.state.lock().unwrap().safety.as_ref()?.blocks.listen()
+    }
+
     #[cfg(target_os = "linux")]
     pub fn notice_view(&self) -> NoticeView {
         self.state.lock().unwrap().notice_view()

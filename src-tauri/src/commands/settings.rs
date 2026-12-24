@@ -11,9 +11,9 @@ use std::{
 use alloy_core::{
     CommandError, DeviceId, DeviceModel, ErrorCode, InventorySource, decode_request,
     settings::{
-        DesktopInfo, DeviceImageOutcome, DiagnosticEntry, IMPORT_LIMIT, ImportAssociation,
-        LocalDevicePreference, PendingImport, PreferenceOwner, SessionRoute, SettingsSnapshot,
-        SettingsUpdate, preview_import, project_model_preferences,
+        DesktopInfo, DeviceAppearance, DeviceImageOutcome, DiagnosticEntry, IMPORT_LIMIT,
+        ImportAssociation, LocalDevicePreference, PendingImport, PreferenceOwner, SessionRoute,
+        SettingsSnapshot, SettingsUpdate, preview_import, project_model_preferences,
     },
 };
 use serde::Deserialize;
@@ -31,9 +31,10 @@ pub struct ImportDraft {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct RenameRequest {
+struct PersonalizeRequest {
     id: DeviceId,
     name: Option<String>,
+    appearance: Option<DeviceAppearance>,
     expected_revision: u32,
 }
 
@@ -154,15 +155,36 @@ pub(super) fn preference_owner(
         .ok_or(ErrorCode::InvalidValue.into())
 }
 
+/// Dono do nome e da aparência; recusa o desenho de outra categoria.
+fn personalized_owner(
+    inventory: &Inventory,
+    id: &DeviceId,
+    appearance: Option<DeviceAppearance>,
+) -> Result<PreferenceOwner, CommandError> {
+    inventory
+        .preference_owner(id)
+        .filter(|(model, _)| {
+            model.supports_preferences(false, false)
+                && appearance.is_none_or(|drawing| drawing.fits(*model))
+        })
+        .map(|(_, owner)| owner)
+        .ok_or(ErrorCode::InvalidValue.into())
+}
+
 #[tauri::command]
-pub async fn rename_device(
+pub async fn personalize_device(
     app: tauri::AppHandle,
     request: Value,
 ) -> Result<SettingsSnapshot, CommandError> {
-    let request: RenameRequest = decode_request(request)?;
-    let owner = preference_owner(&app.state::<Inventory>(), &request.id, false, false)?;
+    let request: PersonalizeRequest = decode_request(request)?;
+    let owner = personalized_owner(&app.state::<Inventory>(), &request.id, request.appearance)?;
     with_settings_snapshot(app, move |store| {
-        store.rename_device(owner, request.name.as_deref(), request.expected_revision)
+        store.personalize_device(
+            owner,
+            request.name.as_deref(),
+            request.appearance,
+            request.expected_revision,
+        )
     })
     .await
 }

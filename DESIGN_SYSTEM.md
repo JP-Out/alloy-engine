@@ -56,8 +56,10 @@ Só a linha de estado da Home aplica `text-transform: capitalize` nos dois idiom
 
 ## Nome editável do dispositivo
 
-- Alinhar o centro do nome ao eixo da imagem nas Configurações de qualquer dispositivo. Posicionar o botão Lucide `pencil` imediatamente à direita do texto, fora do cálculo de centralização. O eixo do nome permanece fixo com o botão visível ou oculto e com nomes personalizados de qualquer comprimento. Usar o tooltip **Renomear dispositivo** por hover e foco e reaproveitar os estados interativos da biblioteca.
-- Em edição, trocar o título por campo de texto focável de uma linha com a mesma hierarquia visual. Centralizar o campo e o texto no mesmo eixo da imagem, independentemente das ações abaixo. Usar contorno semântico de foco, **Cancelar** e **Confirmar**. Mostrar **Restaurar nome original** quando houver personalização. Permitir quebra na fileira de ações em larguras menores. Exibir erros perto do campo, sem reduzir a fonte.
+- Alinhar o centro do nome ao eixo da imagem nas Configurações de qualquer dispositivo. Posicionar o botão Lucide `palette` imediatamente à direita do texto, fora do cálculo de centralização. O eixo do nome permanece fixo com o botão visível ou oculto e com nomes personalizados de qualquer comprimento. Usar o tooltip **Editar dispositivo** por hover e foco e reaproveitar os estados interativos da biblioteca.
+- A edição acontece na janela **Editar dispositivo**, de 896 px, raio 12 e espaçamento interno 28: campos à esquerda (380 px) e prévia à direita (436 px, área de 332 px de altura). Títulos e rótulos se alinham à esquerda; nome e legenda da prévia, ao centro. Exibir erros perto do campo, sem reduzir a fonte.
+- As amostras de acabamento são cores do desenho, não da interface, e só aparecem nesse seletor. Tokens iguais nos dois temas: `--alloy-finish-teal` `#0e444b`, `green` `#647451`, `black` `#383d46`, `white` `#e1e4e3`, `blue` `#3e6484`, `red` `#9e4d48` e `yellow` `#c69a4e`.
+- O contorno de foco dos rádios fica no próprio `input`. Usa `:focus`, porque no WebKitGTK o rádio alcançado pelas setas não responde a `:focus-visible`. Por isso, o contorno aparece também no clique.
 - Conter nomes longos dentro da largura disponível, com reticências no título quando necessário. Disponibilizar o texto completo por foco e ponteiro e manter o nome completo acessível. O campo de edição mostra o texto completo por rolagem interna. Usar a mesma geometria nos dois temas. [Contrato da edição](DEVICE_UI_SPEC.md#nome-de-exibição-do-dispositivo)
 
 ## Seleção e estados

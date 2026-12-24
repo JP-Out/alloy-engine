@@ -243,6 +243,52 @@ pub enum SessionRoute {
     Device { id: DeviceId, view: DevicePage },
 }
 
+/// Acabamento dos desenhos Alloy Core.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum Finish {
+    Teal,
+    Green,
+    Black,
+    White,
+    Blue,
+    Red,
+    Yellow,
+}
+
+/// Desenho escolhido para representar o periférico (REF-065). Só apresentação:
+/// `wireless`, `microphone` e `numpad` descrevem o desenho, nunca o aparelho.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum DeviceAppearance {
+    Headset {
+        finish: Finish,
+        wireless: bool,
+        microphone: bool,
+    },
+    Mouse {
+        finish: Finish,
+        wireless: bool,
+    },
+    Keyboard {
+        finish: Finish,
+        wireless: bool,
+        numpad: bool,
+    },
+}
+
+impl DeviceAppearance {
+    /// O desenho é da categoria do modelo.
+    pub fn fits(self, model: DeviceModel) -> bool {
+        matches!(
+            (self, model),
+            (Self::Headset { .. }, DeviceModel::AstroA50Gen4PcXbox)
+                | (Self::Mouse { .. }, DeviceModel::LogitechSuperlight2Dex)
+                | (Self::Keyboard { .. }, DeviceModel::RedragonVataProAbnt2)
+        )
+    }
+}
+
 #[derive(Debug, Clone, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct LocalDevicePreference {
@@ -256,6 +302,8 @@ pub struct LocalDevicePreference {
     pub keyboard: KeyboardPreference,
     /// Destacar na prévia a tecla pressionada (REF-043). Só a escolha é guardada.
     pub highlight_keys: bool,
+    /// Desenho escolhido; `None` é o padrão inicial do modelo.
+    pub appearance: Option<DeviceAppearance>,
 }
 
 /// Escopo das preferências de apresentação (nome, bateria, teclado). Unidade
@@ -310,6 +358,8 @@ pub struct ModelPreference {
     pub keyboard: KeyboardPreference,
     /// Destacar na prévia a tecla pressionada (REF-043). Só a escolha é guardada.
     pub highlight_keys: bool,
+    /// Desenho escolhido; `None` é o padrão inicial do modelo.
+    pub appearance: Option<DeviceAppearance>,
 }
 
 /// Publica as preferências de modelo com o ID de sessão de cada unidade sem
@@ -330,6 +380,7 @@ pub fn project_model_preferences(snapshot: &mut SettingsSnapshot, devices: &[Dev
             battery: stored.map(|item| item.battery).unwrap_or_default(),
             keyboard: stored.map(|item| item.keyboard).unwrap_or_default(),
             highlight_keys: stored.is_some_and(|item| item.highlight_keys),
+            appearance: stored.and_then(|item| item.appearance),
         });
     }
 }
@@ -521,6 +572,43 @@ pub fn preview_import(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_drawing_only_fits_the_model_of_its_category() {
+        let drawings = [
+            (
+                json!({"kind":"headset","finish":"teal","wireless":true,"microphone":true}),
+                DeviceModel::AstroA50Gen4PcXbox,
+            ),
+            (
+                json!({"kind":"mouse","finish":"white","wireless":false}),
+                DeviceModel::LogitechSuperlight2Dex,
+            ),
+            (
+                json!({"kind":"keyboard","finish":"red","wireless":false,"numpad":true}),
+                DeviceModel::RedragonVataProAbnt2,
+            ),
+        ];
+        for (value, own) in &drawings {
+            let drawing: DeviceAppearance = serde_json::from_value(value.clone()).unwrap();
+            assert_eq!(&json!(drawing), value);
+            for model in [
+                DeviceModel::AstroA50Gen4PcXbox,
+                DeviceModel::LogitechSuperlight2Dex,
+                DeviceModel::RedragonVataProAbnt2,
+                DeviceModel::Unknown,
+            ] {
+                assert_eq!(drawing.fits(model), model == *own, "{value} {model:?}");
+            }
+        }
+        for invalid in [
+            json!({"kind":"mouse","finish":"white","wireless":false,"microphone":true}),
+            json!({"kind":"mouse","finish":"pink","wireless":false}),
+            json!({"kind":"headset","finish":"teal","wireless":true}),
+        ] {
+            assert!(serde_json::from_value::<DeviceAppearance>(invalid).is_err());
+        }
+    }
 
     #[test]
     fn names_use_graphemes_and_preserve_unicode() {

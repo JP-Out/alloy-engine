@@ -7,6 +7,7 @@ import type {
   KeyboardPreference,
   LocalDevicePreference,
 } from "../../lib/contracts";
+import type { Personalization } from "../../lib/ipc";
 import { useText, type Text } from "../../lib/i18n";
 import { AstroCard } from "../astro/controls";
 import { DeviceInformation } from "../astro/page";
@@ -36,7 +37,7 @@ export interface VataSettingsProps {
   global?: GlobalSettings;
   preferencesBusy: boolean;
   preferencesError: Text | null;
-  onRename: (name: string | null) => Promise<boolean>;
+  onPersonalize: (next: Personalization) => Promise<boolean>;
   onKeyboard: (keyboard: KeyboardPreference) => Promise<boolean>;
   onHighlightKeys: (enabled: boolean) => Promise<boolean>;
 }
@@ -64,7 +65,7 @@ export function VataSettings({
   global,
   preferencesBusy,
   preferencesError,
-  onRename,
+  onPersonalize,
   onKeyboard,
   onHighlightKeys,
 }: VataSettingsProps) {
@@ -118,10 +119,10 @@ export function VataSettings({
         model="redragon_vata_pro_abnt2"
         editable={allowed}
         original={originalName}
-        custom={preferences?.customName}
+        preferences={preferences}
         busy={preferencesBusy}
         error={preferencesError}
-        onSave={onRename}
+        onSave={onPersonalize}
       />
       <div className="astro-grid vata-settings-grid">
         <AstroCard title="Identificação">

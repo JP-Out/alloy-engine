@@ -403,8 +403,6 @@ const english = {
   Alta: "High",
   "A detecção automática é aplicada ao inventário real.":
     "Automatic discovery applies to the system inventory.",
-  "A prévia visual será aplicada quando o renderer estiver disponível.":
-    "These preferences apply when the visual renderer is available.",
   "Notificar bateria baixa": "Notify on low battery",
   "Limiar padrão": "Default threshold",
   "Conexão e desconexão": "Connect and disconnect",
@@ -426,12 +424,12 @@ const english = {
   "Preferências restauradas.": "Preferences restored.",
   "O arquivo contém as preferências globais.":
     "The file contains global preferences.",
-  "Isso restaura as preferências globais e remove nomes e preferências salvos por modelo. Histórico, registros e preferências individuais de demonstração são preservados.":
-    "This restores global preferences and removes names and preferences saved per model. History, logs, and individual demo preferences are preserved.",
+  "Isso restaura as preferências globais e remove nomes, aparências e preferências salvos por modelo. Histórico, registros e preferências individuais de demonstração são preservados.":
+    "This restores global preferences and removes names, appearances, and preferences saved per model. History, logs, and individual demo preferences are preserved.",
   "O arquivo de configurações inclui os nomes personalizados fornecidos por você.":
     "The settings file includes custom names you entered.",
-  "Isso restaura as preferências globais e remove nomes personalizados, exceções locais e a ordem personalizada. Histórico e registros são preservados.":
-    "This restores global preferences and clears custom names, local overrides, and custom ordering. History and logs are preserved.",
+  "Isso restaura as preferências globais e remove nomes personalizados, aparências, exceções locais e a ordem personalizada. Histórico e registros são preservados.":
+    "This restores global preferences and clears custom names, appearances, local overrides, and custom ordering. History and logs are preserved.",
   Confirmar: "Confirm",
   Cancelar: "Cancel",
   Fechar: "Close",
@@ -524,8 +522,28 @@ const english = {
   "Dispositivo indisponível.": "Device unavailable.",
   "Esta visão ainda não foi implementada.":
     "This view hasn’t been implemented yet.",
-  "Editar nome": "Edit name",
-  "Restaurar nome original": "Restore original name",
+  "Editar dispositivo": "Edit device",
+  "Nome do dispositivo": "Device name",
+  Prévia: "Preview",
+  "Alloy Core": "Alloy Core",
+  Acabamento: "Finish",
+  "Petróleo · Original": "Teal · Original",
+  "Verde · Oliva mineral": "Green · Mineral olive",
+  "Preto · Titânio escovado": "Black · Brushed titanium",
+  "Branco · Cerâmica fosca": "White · Matte ceramic",
+  "Azul · Aço temperado": "Blue · Tempered steel",
+  "Vermelho · Óxido acetinado": "Red · Satin oxide",
+  "Amarelo · Ocre anodizado": "Yellow · Anodized ochre",
+  "Com fio": "Wired",
+  "Com microfone": "With microphone",
+  "Sem microfone": "No microphone",
+  Compacto: "Compact",
+  Numérico: "Numpad",
+  "Restaurar padrão": "Restore default",
+  "Restaurar padrão?": "Restore default?",
+  "O nome e a aparência voltarão ao padrão inicial.":
+    "The name and appearance will return to the initial default.",
+  "Salvando…": "Saving…",
   "Use de 1 a 64 caracteres em uma linha.":
     "Use 1 to 64 characters on one line.",
   "Arraste os dispositivos ou use Alt + setas para reordenar.":

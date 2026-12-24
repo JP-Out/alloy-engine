@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Evitar textos explicativos sobre o funcionamento interno da interface (tooltips e notas do tipo "como isso funciona"): manter apenas mensagens curtas que informem um fato ou um estado úteis ao usuário. Manter tudo padronizado: usar somente as cores, os tamanhos e os espaçamentos já definidos no Design System (quadro Foundations do Figma: https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65), sem inventar valores novos; se faltar um valor, defini-lo primeiro no Figma a partir dos tokens existentes. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 12 referências pendentes — nenhuma de interface, 5 de lógica e 7 de prototipação.
+**Resumo:** 10 referências pendentes — nenhuma de interface, 3 de lógica e 7 de prototipação.
 
 ## Ordem de execução
 
@@ -89,7 +89,7 @@ Prototipar com os componentes e tokens do Foundations, nos dois temas, e entrega
 
 **3b. Com dispositivo físico (leituras e escritas ao vivo reversíveis seguem a exceção do AGENTS.md; parar para autorização antes de gravação em memória, ação física ou outro caso que ele não libere):**
 
-**Situação em 24/12/2026:** concluídas a REF-039 (PR #75) e as REFs 012 e 016 (PR #96). As REFs 018 e 047 passaram no A50 em 23/12/2026 e esperam o merge do PR #94; as demais estão pendentes.
+**Situação em 24/12/2026:** concluídas a REF-039 (PR #75), as REFs 012 e 016 (PR #96) e as REFs 018 e 047 (PR #94); as demais estão pendentes.
 
 | Ordem | REF     | O que investigar                                                   | Destrava                                 |
 | ----- | ------- | ------------------------------------------------------------------ | ---------------------------------------- |
@@ -587,7 +587,7 @@ Ajustes de regras, estados, navegação e interação. Inclui, futuramente, regr
 ### REF-018 — Investigar e validar o controle de balanço Game/Chat do headset
 
 - **Data:** 12/12/2026
-- **Status:** Implementada no PR #94 — aguardando revisão e o merge aprovado pelo usuário. O [ensaio no A50](../TESTING.md#ref-018-e-ref-047--balanço-e-equalizador-por-canal) passou em 23/12/2026, em toda a faixa. O balanço entrou na Stable e perdeu o selo **Experimental**.
+- **Status:** Concluída (24/12/2026, PR #94). Merge aprovado pelo usuário, condicionado ao teste da devolução ao fechar, que [passou no A50](../TESTING.md#devolução-ao-fechar-no-a50--24122026). O [ensaio de toda a faixa](../TESTING.md#ref-018-e-ref-047--balanço-e-equalizador-por-canal) passou em 23/12/2026. O balanço entrou na Stable e perdeu o selo **Experimental**.
 - **Causa do bloqueio (23/12/2026):** intencional, sem regressão nem limitação do Linux. O controle está implementado como balanço por software: atenua no PipeWire a saída Game ou a Chat e nunca escreve no headset. O Gate E só o ensaiou em −1, 0 e +1, com as saídas ociosas, e por isso a Stable o deixou de fora. O balanço físico do headset é outro ajuste: o protocolo conhecido só o lê (126 na bancada), e o valor inicial gravado não serve como controle ao vivo.
 - **Ao fechar (24/12/2026):** o Alloy devolve o volume da saída que o balanço baixou, se ninguém o mudou depois ([regra](../ASTRO_A50.md#ao-fechar-o-alloy-e-depois-de-uma-queda)). Se o app cair ou for encerrado à força, o volume volta quando o Alloy abrir de novo. "Restaurar balanço anterior", descrito no ASTRO_A50.md, não existe no app.
 - **Área:** ASTRO A50 / Áudio / Balanço Game/Chat
@@ -739,7 +739,7 @@ Ajustes de regras, estados, navegação e interação. Inclui, futuramente, regr
 ### REF-037 — Investigar o estado de iluminação desconhecido e os controles bloqueados no efeito Corrida das Sombras
 
 - **Data:** 13/12/2026
-- **Status:** Pendente — investigação de comportamento
+- **Status:** Em andamento (23/12/2026). Causa identificada: falta de validação, não falha do teclado ([detalhes](../TESTING.md#causa-do-bloqueio-na-corrida-das-sombras-23122026)). A direção, o brilho, a velocidade e o interruptor foram liberados. O roteiro automático passou no teclado em 24/12/2026 (UTC) ([resultado](../TESTING.md#resultado-da-corrida-das-sombras-no-vata-pro-em-24122026-utc)). No mesmo dia, todos os controles funcionaram pela tela do Alloy com o teclado real. Falta o merge do PR #93.
 - **Área:** Teclado / Iluminação / Interruptor de iluminação
 - **Categoria:** Lógica e comportamento funcional
 - **Comportamento atual:** Em vários momentos, na tela de Iluminação do teclado, o interruptor de ligar e desligar a iluminação é substituído pela mensagem "Estado da iluminação desconhecido", que o usuário percebe como um erro. Segundo o usuário, enquanto a mensagem aparece, a interface não permite desligar a iluminação, mudar a velocidade do efeito nem o brilho, e também não permite alterar a direção do efeito (para cima ou para baixo). O problema ocorre especificamente com um único efeito, atualmente o Corrida das Sombras; os demais efeitos não apresentam o comportamento. Isso reduz o escopo da investigação a esse efeito. Leitura inicial do código e da documentação de testes: a mensagem é exibida quando a interface não consegue afirmar se a iluminação está ligada ou desligada, por pelo menos duas razões previstas: (1) a leitura do teclado não está disponível (por exemplo, teclado desconectado ou fora do modo em que há leitura); (2) o teclado informa brilho zero no efeito Sólido, caso em que, pelas regras atuais, aceso ou apagado permanece desconhecido até a validação da escrita de brilho nesse efeito (etapa 07.5 da bancada). Nesse segundo caso, a regra deliberadamente evita afirmar ligado ou desligado sem evidência. Leitura inicial da documentação do teclado (REDRAGON_VATA_PRO.md e DEVICE_CAPABILITIES.md): para o Corrida das Sombras estão liberadas a seleção do efeito e a escrita da direção (valores ff e 00), mas a documentação registra que o sentido físico da direção é inconclusivo e que a direção é condicional (o ensaio visual do sentido está pendente), o que pode explicar o bloqueio dela; já o brilho validado cobre Spectrum e Sólido (e valores específicos na Passagem Dupla) e a velocidade validada cobre o Spectrum; portanto, para o Corrida das Sombras o brilho, a velocidade e o desligamento podem estar bloqueados por falta de validação, e não por falha. Esta é uma hipótese a confirmar, não uma causa comprovada.
@@ -779,7 +779,7 @@ Ajustes de regras, estados, navegação e interação. Inclui, futuramente, regr
 ### REF-041 — Ampliar o catálogo de efeitos de iluminação do teclado e validar seus controles
 
 - **Data:** 13/12/2026
-- **Status:** Pendente — investigação e validação em bancada
+- **Status:** Pendente — roteiro automático pronto em 23/12/2026 ([TESTING.md](../TESTING.md#ref-037-e-ref-041--efeitos-do-vata-pro)); a Corrida das Sombras passou em 24/12/2026 (REF-037) e falta executar o catálogo no teclado, com autorização. A paleta do Surmount e o editor do Customizável ficam fora dele.
 - **Seletor (24/12/2026):** alternativa A da [prancha](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/?node-id=920-56307) aprovada pelo usuário e implementada. A lista abre em colunas de 7 a partir do oitavo efeito, com as colunas que couberem no cartão, e ← → trocam de coluna. Aparecem só os efeitos liberados e o que estiver ativo no teclado. Falta validar os demais efeitos em bancada; até lá, a lista continua com quatro.
 - **Área:** Teclado / Iluminação / Catálogo de efeitos (seletor de efeito e controles de cada efeito)
 - **Categoria:** Lógica e comportamento funcional
@@ -839,12 +839,12 @@ Ajustes de regras, estados, navegação e interação. Inclui, futuramente, regr
 ### REF-047 — Canais de áudio e equalização do headset
 
 - **Data:** 18/12/2026
-- **Status:** Pendente — proposta B aprovada pelo usuário em 21/12/2026, implementada (branch `feat/ref-047-aviso-canal`, PR #65) e validada pelo usuário no app real em 21/12/2026: build Dev com o A50 conectado, trocando a saída padrão do sistema entre HDMI e os canais Chat e Game do headset; o aviso apareceu só com o canal Chat e sumiu nas outras saídas. Revisão DuoForge 1/5 em `2f8eebb` sem obrigatórias (revisão estática, contexto complementar parcial); a sugestão opcional, um teste DOM da troca Game → Chat → Game com o Equalizador aberto, não foi aplicada. A medição acústica do canal Bate-papo continua pendente. **Implementação:** o observador do PipeWire (`src-tauri/src/platform/linux/audio.rs`) passou a fazer o bind, só de leitura, do objeto de metadados `default` e segue a chave `default.audio.sink`; o grafo (`audio/graph.rs`) guarda o `node.name` de cada nó e marca a leitura do headset cujo nó é a saída padrão (nunca o microfone, e só pelo nó já associado à base); o `AstroSnapshot` publica `defaultPlayback`. No Equalizador do A50, a legenda passou a "Resposta calculada · Canal Game", e o aviso aparece abaixo do cabeçalho só com `defaultPlayback = chat_playback`, a partir da mesma leitura publicada do cabeçalho (só `watch_astro`). Testes: `the_system_default_output_marks_only_the_headset_playback_node_with_that_name` (metadado, troca, chave configurada ignorada, JSON inválido, remoção da chave, de todas as chaves e do objeto, renomeação do nó), `the_default_output_is_published_only_for_this_unit_and_generation` e `tests/dom/channel-notice.test.mjs`; cada um falha com a mutação correspondente. ASTRO_A50.md e DEVICE_UI_SPEC.md atualizados. **Protótipo:** [Quadro REF-047](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=805-31514), página "06 — Onda 2 · Protótipos", nos dois temas. Proposta A (recomendada inicialmente, não escolhida): só a legenda do gráfico do editor passa de "Resposta calculada" a "Resposta calculada · Canal Game"; é o fato medido, vale sempre e não exige leitura nova. Proposta B (escolhida pelo usuário): a legenda de A e uma linha com o ícone Lucide `info`, logo abaixo do cabeçalho, que só aparece quando a saída padrão do sistema for o canal Chat do headset ("A saída padrão do sistema é o canal Chat do headset. O equalizador atua no canal Game.") e some quando deixar de ser; exige que o app passe a ler a saída padrão do PipeWire, o que hoje não faz. Nenhuma das duas afirma o que acontece no canal Chat nem oferece botão que mude a saída. Os nomes dos canais seguem os de Controles (Volume Game, Volume Chat).
+- **Status:** Concluída (24/12/2026, PR #94): o equalizador atua só no canal Game, e o aviso da interface está certo. Histórico: proposta B aprovada pelo usuário em 21/12/2026, implementada (branch `feat/ref-047-aviso-canal`, PR #65) e validada pelo usuário no app real em 21/12/2026: build Dev com o A50 conectado, trocando a saída padrão do sistema entre HDMI e os canais Chat e Game do headset; o aviso apareceu só com o canal Chat e sumiu nas outras saídas. Revisão DuoForge 1/5 em `2f8eebb` sem obrigatórias (revisão estática, contexto complementar parcial); a sugestão opcional, um teste DOM da troca Game → Chat → Game com o Equalizador aberto, não foi aplicada. A medição acústica do canal Bate-papo continuava pendente e foi substituída pelo ensaio de ouvido de 23/12/2026. **Implementação:** o observador do PipeWire (`src-tauri/src/platform/linux/audio.rs`) passou a fazer o bind, só de leitura, do objeto de metadados `default` e segue a chave `default.audio.sink`; o grafo (`audio/graph.rs`) guarda o `node.name` de cada nó e marca a leitura do headset cujo nó é a saída padrão (nunca o microfone, e só pelo nó já associado à base); o `AstroSnapshot` publica `defaultPlayback`. No Equalizador do A50, a legenda passou a "Resposta calculada · Canal Game", e o aviso aparece abaixo do cabeçalho só com `defaultPlayback = chat_playback`, a partir da mesma leitura publicada do cabeçalho (só `watch_astro`). Testes: `the_system_default_output_marks_only_the_headset_playback_node_with_that_name` (metadado, troca, chave configurada ignorada, JSON inválido, remoção da chave, de todas as chaves e do objeto, renomeação do nó), `the_default_output_is_published_only_for_this_unit_and_generation` e `tests/dom/channel-notice.test.mjs`; cada um falha com a mutação correspondente. ASTRO_A50.md e DEVICE_UI_SPEC.md atualizados. **Protótipo:** [Quadro REF-047](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=805-31514), página "06 — Onda 2 · Protótipos", nos dois temas. Proposta A (recomendada inicialmente, não escolhida): só a legenda do gráfico do editor passa de "Resposta calculada" a "Resposta calculada · Canal Game"; é o fato medido, vale sempre e não exige leitura nova. Proposta B (escolhida pelo usuário): a legenda de A e uma linha com o ícone Lucide `info`, logo abaixo do cabeçalho, que só aparece quando a saída padrão do sistema for o canal Chat do headset ("A saída padrão do sistema é o canal Chat do headset. O equalizador atua no canal Game.") e some quando deixar de ser; exige que o app passe a ler a saída padrão do PipeWire, o que hoje não faz. Nenhuma das duas afirma o que acontece no canal Chat nem oferece botão que mude a saída. Os nomes dos canais seguem os de Controles (Volume Game, Volume Chat).
 - **Área:** ASTRO A50 / Equalizador / Saídas de áudio Jogo e Bate-papo
 - **Categoria:** Lógica e comportamento funcional (investigação)
 - **Comportamento atual:** O A50 aparece no sistema como duas saídas: Jogo (`alsa_output.usb-Astro_Gaming_Astro_A50-00.stereo-game`) e Bate-papo (`…stereo-chat`), e nesta máquina a saída padrão do PipeWire é a Bate-papo. Na bancada da REF-013/017 (18/12/2026), o usuário não ouviu as mudanças do EQ enquanto o Spotify tocava pela saída Bate-papo; depois de mover só esse fluxo para a saída Jogo (`pactl move-sink-input`, sem mudar a saída padrão), passou a ouvir as mudanças na hora, inclusive a troca de slot pelo botão do headset. O Alloy não informa em qual canal o EQ atua.
 - **Evidência:** Comprovado: o EQ atua no canal Jogo (medição acústica pelo microfone do headset, com ruído rosa tocado na saída Jogo: −10,9 dB com todas as bandas em −7 dB e volta a −0,4 dB com os valores originais; registros em TESTING.md, branch `bench/astro-ref-013-017`). Não comprovado: que o canal Bate-papo não recebe o EQ; a evidência é só a percepção do usuário, sem medição. Não foi encontrada documentação oficial que confirme o comportamento.
-- **Medição sem microfone (23/12/2026):** João Pedro não quer medir pelo microfone do headset. O [ensaio de ouvido](../TESTING.md#ref-018-e-ref-047--balanço-e-equalizador-por-canal), junto com o da REF-018, substituiu o `medir.sh … chat` abaixo e passou em 23/12/2026: baixar as cinco bandas mudou o som no Game e não mudou no Chat. O equalizador atua só no canal Game, e o aviso já implementado está certo. Falta só o merge do PR #94.
+- **Medição sem microfone (23/12/2026):** João Pedro não quer medir pelo microfone do headset. O [ensaio de ouvido](../TESTING.md#ref-018-e-ref-047--balanço-e-equalizador-por-canal), junto com o da REF-018, substituiu o `medir.sh … chat` abaixo e passou em 23/12/2026: baixar as cinco bandas mudou o som no Game e não mudou no Chat. O equalizador atua só no canal Game, e o aviso já implementado está certo.
 - **Diretrizes de investigação:** Medir o canal Bate-papo com o mesmo método, só com autorização de bancada: `diagnosticos/astro_eq_acustica/medir.sh DIR 3 2 chat` (branch `bench/astro-ref-013-017`), que toca o ruído rosa na saída Bate-papo e escreve e restaura o EQ do slot em uso. Relacionar o resultado com a REF-018 (balanço Game/Chat). Depois da medição, avaliar com o usuário se e como a interface comunica a limitação (por exemplo, junto do equalizador), sem textos sobre o funcionamento interno e sem prometer comportamento não medido.
 - **Restrições:** O Alloy não altera automaticamente a saída de áudio do sistema nem move fluxos entre as saídas; qualquer orientação ao usuário fica a cargo da decisão de comunicação.
 - **Critérios de aceite:** O efeito do EQ no canal Bate-papo foi medido e registrado em TESTING.md e no ASTRO_A50.md; a forma de comunicar a limitação foi decidida com o usuário e, se envolver interface, prototipada e aprovada antes da implementação; nenhuma mudança automática na saída de áudio do sistema.
@@ -1075,7 +1075,7 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
 ### REF-042 — Prévia do teclado dinâmica, acompanhando efeitos e mudanças de estado (funcionalidade futura)
 
 - **Data:** 13/12/2026
-- **Status:** Protótipo aprovado com ajustes em 18/12/2026. [Quadro REF-042](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=691-20104). Storyboard conceitual (a distribuição e o deslocamento reais do Spectrum dependem da calibração do RGB_EFFECT_PREVIEW.md): Spectrum em movimento, apagar com esmaecimento e retomada do mesmo ponto e troca de cor; brilho, velocidade e direção seguem a mesma regra. Decisões: o efeito escolhido anima sozinho, no próprio loop, sem alternar para outros efeitos; sem controles de reprodução (Pausar/Retomar, Play, pausa manual ou pausa guardada), o que não impede suspender a animação fora de vista, ao sair da tela ou com movimento reduzido; 300 ms para ligar e apagar e 200 ms para troca de cor; prévia simulada, que nunca grava no teclado. Prioridade de implementação: Sólido (estático quando apropriado), Spectrum e Corrida das Sombras, cada um só com comportamento medido (REF-041); a ordem dos demais efeitos fica para depois. RGB_EFFECT_PREVIEW.md deixou de prever a pausa da prévia. Implementação na Onda 5. Em 23/12/2026, primeira parte implementada: transições de ligar, apagar, cor e brilho no Spectrum e no Sólido ([validação](../TESTING.md#ref-042--transições-da-prévia)). Faltam o movimento do Spectrum e a Corrida das Sombras, que dependem de medição.
+- **Status:** Protótipo aprovado com ajustes em 18/12/2026. [Quadro REF-042](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=691-20104). Storyboard conceitual (a distribuição e o deslocamento reais do Spectrum dependem da calibração do RGB_EFFECT_PREVIEW.md): Spectrum em movimento, apagar com esmaecimento e retomada do mesmo ponto e troca de cor; brilho, velocidade e direção seguem a mesma regra. Decisões: o efeito escolhido anima sozinho, no próprio loop, sem alternar para outros efeitos; sem controles de reprodução (Pausar/Retomar, Play, pausa manual ou pausa guardada), o que não impede suspender a animação fora de vista, ao sair da tela ou com movimento reduzido; 300 ms para ligar e apagar e 200 ms para troca de cor; prévia simulada, que nunca grava no teclado. Prioridade de implementação: Sólido (estático quando apropriado), Spectrum e Corrida das Sombras, cada um só com comportamento medido (REF-041); a ordem dos demais efeitos fica para depois. RGB_EFFECT_PREVIEW.md deixou de prever a pausa da prévia. Implementação na Onda 5. Em 23/12/2026, primeira parte implementada: transições de ligar, apagar, cor e brilho no Spectrum e no Sólido ([validação](../TESTING.md#ref-042--transições-da-prévia)). Segunda parte, na mesma data: movimento do Spectrum pelo ciclo lido no firmware, com o teclado inteiro numa cor só em vez das faixas do storyboard ([validação](../TESTING.md#movimento-do-spectrum)); conferido no teclado em 24/12/2026 (UTC): cor única confirmada, sentido e ritmo corrigidos e comparados de novo, com a mesma ordem e voltas de 6,96 s no teclado e 6,77 s na prévia. A Corrida das Sombras depende de medição.
 - **Área:** Teclado / Iluminação / Prévia do teclado
 - **Categoria:** Prototipação e Design System (com implementação posterior)
 - **Comportamento atual:** A prévia do teclado é estática: ela não acompanha os efeitos de iluminação do teclado e não tem animação nem transição quando a cor muda ou quando a iluminação é apagada ou ligada; o resultado simplesmente troca de estado. O interruptor de iluminação já funciona na prévia (ao desligar, ela passa a mostrar o teclado apagado, e ao ligar volta a mostrar o estado aceso), mas a troca é instantânea; o que falta é o comportamento durante um efeito: apagar ou ligar os LEDs com um efeito em andamento deveria interromper e retomar o efeito de forma visível na prévia, com transição suave. Leitura inicial do código e da documentação: a prévia só tem modelo visual para Spectrum, Sólido e Paleta, e os demais efeitos aparecem sem modelo visual; a arquitetura da prévia dinâmica já está especificada em RGB_EFFECT_PREVIEW.md, mas a parte animada ainda não foi implementada.
@@ -1575,11 +1575,11 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
 ### REF-065 — Editar dispositivo: nome e desenho Alloy Core de cada periférico
 
 - **Data:** 23/12/2026
-- **Status:** Documentada a partir do protótipo; não implementada. Falta o usuário aprovar o protótipo para código: não há registro dessa aprovação neste documento.
+- **Status:** Implementada — aguardando revisão DuoForge. Protótipo, prancha complementar e desenho petróleo como imagem inicial aprovados pelo usuário em 24/12/2026.
 - **Área:** Configurações do headset, do mouse e do teclado; Home em grade e em lista
 - **Categoria:** Prototipação e Design System, com implementação
 - **Conjunto:** esta entrada é a base. A [REF-066](#ref-066--imagem-personalizada-do-periférico-importar-guardar-e-remover) acrescenta a imagem do usuário, e a [REF-067](#ref-067--enquadrar-a-imagem-personalizada-escala-rotação-e-posição), o enquadramento.
-- **Comportamento atual:** O lápis ao lado do nome, nas Configurações, abre **Editar nome**. A imagem é fixa por modelo (`src/lib/device-visuals.ts`): três ilustrações provisórias em WebP, iguais para todos.
+- **Comportamento anterior:** O lápis ao lado do nome, nas Configurações, abre **Editar nome**. A imagem é fixa por modelo (`src/lib/device-visuals.ts`): três ilustrações provisórias em WebP, iguais para todos.
 - **Comportamento desejado:** Um botão de paleta no lugar do lápis abre a janela **Editar dispositivo**, onde o usuário troca o nome e escolhe a aparência, com prévia. O resultado vale nas Configurações e na Home, nos dois temas.
 
 **Protótipo (Figma, página 03)**
@@ -1637,12 +1637,14 @@ As cores são do desenho, não da interface: registrar as amostras no Foundation
 - **Exportação:** a aparência fica fora do JSON portátil v1, como as demais preferências por modelo. Incluí-la pede decisão própria.
 - **Documentos a atualizar no mesmo PR:** DEVICE_UI_SPEC.md (Nome de exibição, topo das Configurações), DESIGN_SYSTEM.md (lápis, edição no título), DATA_MODEL.md, HOME_SPEC.md e CHANGELOG.md.
 
-**Pontos de decisão**
+**Decisões**
 
-1. **Imagem inicial.** No protótipo, o desenho Alloy Core petróleo substitui a ilustração atual de todos os aparelhos, e não há opção para mantê-la. Recomendação: seguir o protótipo, porque as ilustrações atuais são provisórias (HOME_SPEC.md).
-2. **Tamanho nas Configurações.** O protótipo difere da REF-046 (125 px; 418 × 166 px no teclado). Recomendação: manter as áreas da REF-046 e encaixar o desenho nelas, para os cartões não mudarem de lugar.
+1. **Imagem inicial.** No protótipo, o desenho Alloy Core petróleo substitui a ilustração atual de todos os aparelhos, e não há opção para mantê-la. Aprovado pelo usuário em 24/12/2026: o desenho petróleo substitui as três ilustrações provisórias.
+2. **Tamanho nas Configurações.** O protótipo difere da REF-046 (125 px; 418 × 166 px no teclado). Mantidas as áreas da REF-046, com o desenho encaixado nelas, para os cartões não mudarem de lugar.
+3. **Seletor Aparência.** A linha **Alloy Core / Imagem personalizada** só entra com a REF-066: até lá, teria uma única opção.
+4. **Desenho inicial escolhido de propósito.** Guardado como ausência de escolha, igual a **Restaurar padrão**.
 
-**Estados complementares no Figma (página 06, a aprovar)**
+**Estados complementares no Figma (página 06, aprovados em 24/12/2026)**
 
 A [prancha complementar](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=927-80598) cobre as REFs 065 a 067 nos dois temas, sem mudar os quadros da página 03:
 
@@ -1656,17 +1658,17 @@ Nos quadros claros do teclado, na página 03, o cartão Preferências aparece es
 
 **Critérios de aceite**
 
-- [ ] A paleta abre **Editar dispositivo** nos três aparelhos, com só as opções da categoria.
-- [ ] Cada uma das 70 combinações mostra o desenho correspondente do Figma, nos dois temas.
-- [ ] A prévia acompanha nome e aparência; a Home e as Configurações só mudam depois de **Confirmar**, sem recarregar.
-- [ ] Cancelar, X e Esc não gravam nada. Esc no aviso de restauração mantém o editor e o rascunho.
-- [ ] Nome e aparência persistem ao reiniciar, reconectar e trocar de porta USB.
-- [ ] Uma falha ao salvar mantém o rascunho e o estado anterior, sem gravação parcial.
-- [ ] Um nome inválido mostra o erro ao confirmar, recebe o foco e não grava. Durante a gravação, a janela não fecha.
-- [ ] Restaurar padrão só vale depois do **Confirmar** do editor e não afeta outro modelo.
-- [ ] Nenhuma opção gera comunicação com o aparelho nem muda preferências de hardware.
-- [ ] Tudo funciona só pelo teclado, com cor selecionada indicada também por marca e nome acessível.
-- [ ] Sem corte nem sobreposição a 360 px, em português e inglês.
+- [x] A paleta abre **Editar dispositivo** nos três aparelhos, com só as opções da categoria.
+- [x] Cada uma das 70 combinações mostra o desenho correspondente do Figma, nos dois temas.
+- [x] A prévia acompanha nome e aparência; a Home e as Configurações só mudam depois de **Confirmar**, sem recarregar.
+- [x] Cancelar, X e Esc não gravam nada. Esc no aviso de restauração mantém o editor e o rascunho.
+- [ ] Nome e aparência persistem ao reiniciar, reconectar e trocar de porta USB. (Reinício conferido em demonstração; reconexão e troca de porta dependem dos aparelhos reais.)
+- [x] Uma falha ao salvar mantém o rascunho e o estado anterior, sem gravação parcial.
+- [x] Um nome inválido mostra o erro ao confirmar, recebe o foco e não grava. Durante a gravação, a janela não fecha.
+- [x] Restaurar padrão só vale depois do **Confirmar** do editor e não afeta outro modelo.
+- [x] Nenhuma opção gera comunicação com o aparelho nem muda preferências de hardware.
+- [x] Tudo funciona só pelo teclado, com cor selecionada indicada também por marca e nome acessível.
+- [x] Sem corte nem sobreposição a 360 px, em português e inglês.
 
 **Testes**
 
@@ -1676,12 +1678,14 @@ Nos quadros claros do teclado, na página 03, o cartão Preferências aparece es
 - **WebKitGTK real:** três aparelhos simulados, dois temas, dois idiomas, larguras de 360, 1024 e 1440 px; várias aberturas seguidas, como na REF-045. Capturas para o usuário antes do merge.
 - **No computador do usuário:** trocar a aparência do A50 e do VATA reais, reconectar e reiniciar. Não exige gravação no aparelho.
 
+**Resultado:** [validação da REF-065](../TESTING.md#ref-065--editar-dispositivo).
+
 **Dependências:** REF-020, REF-024, REF-034, REF-045, REF-046 e REF-048. **Evidência:** pedido do usuário em 23/12/2026 e leitura do Figma, só leitura, na mesma data.
 
 ### REF-066 — Imagem personalizada do periférico: importar, guardar e remover
 
 - **Data:** 23/12/2026
-- **Status:** Documentada a partir do protótipo; não implementada. Depende da REF-065 e da mesma aprovação.
+- **Status:** Pendente. Protótipo aprovado pelo usuário em 24/12/2026. Entra depois da REF-065.
 - **Área:** Janela **Editar dispositivo**, aparência **Imagem personalizada**; Home e Configurações
 - **Categoria:** Prototipação e Design System, com implementação
 - **Comportamento atual:** Não há como usar uma imagem própria. A REF-024 já previa esse envio como função futura.
@@ -1717,7 +1721,7 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 - **Arquivo perdido:** se a cópia sumir ou não abrir, mostrar o desenho Alloy Core salvo e registrar o código da falha, sem nome nem caminho do arquivo.
 - **Exportação:** a imagem fica fora do JSON portátil (limite de 128 KiB) e dos registros.
 
-**Estados complementares no Figma (a aprovar)**, na mesma [prancha](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=927-80598), seção 2:
+**Estados complementares no Figma (aprovados em 24/12/2026)**, na mesma [prancha](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=927-80598), seção 2:
 
 - Arquivo sobre a área ("Solte a imagem aqui") e "Importando…".
 - Erros abaixo da área: "Use uma imagem PNG, JPEG ou WebP.", "Use uma imagem de até 20 MB e 64 megapixels.", "Não foi possível abrir a imagem." e "Use uma imagem por vez.".
@@ -1751,7 +1755,7 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 ### REF-067 — Enquadrar a imagem personalizada: escala, rotação e posição
 
 - **Data:** 23/12/2026
-- **Status:** Documentada a partir do protótipo; não implementada. Depende da REF-066 e da mesma aprovação.
+- **Status:** Pendente. Protótipo aprovado pelo usuário em 24/12/2026. Entra depois da REF-066.
 - **Área:** Janela **Editar dispositivo**, com uma imagem importada
 - **Categoria:** Prototipação e Design System, com implementação
 - **Comportamento atual:** Não existe.
@@ -1785,7 +1789,7 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 - Reaproveitar o controle deslizante e o campo numérico já usados nos ajustes percentuais (REF-040).
 - **Confirmar** segue a regra do nome (REF-065): continua ativo e, com escala ou rotação inválida, mostra o erro, leva o foco ao primeiro campo inválido e não grava.
 
-**Estados complementares no Figma (a aprovar)**, na mesma [prancha](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=927-80598), seções 1, 3 e 4: "Use de 50 a 200%.", "Use de −180° a 180°.", foco na área de enquadramento, janela estreita e inglês.
+**Estados complementares no Figma (aprovados em 24/12/2026)**, na mesma [prancha](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=927-80598), seções 1, 3 e 4: "Use de 50 a 200%.", "Use de −180° a 180°.", foco na área de enquadramento, janela estreita e inglês.
 
 **Critérios de aceite**
 
@@ -1809,12 +1813,15 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 ### REF-068 — Guardar e mostrar o motivo do bloqueio de segurança do A50
 
 - **Data:** 23/12/2026
-- **Status:** Pendente — causa desconhecida
+- **Status:** Pendente — causa desconhecida. O motivo do próximo bloqueio já fica guardado (24/12/2026), sem mudança na tela nem na regra do bloqueio; validado só em testes automatizados.
+- **Solução parcial:** O primeiro motivo de cada bloqueio entra uma vez em **Configurações → Registros do aplicativo**, como `a50_usb_block`, com a hora, a operação e o tipo de falha. Uma base já bloqueada ao abrir o Alloy aparece como `already_blocked`. [Códigos e validação](../TESTING.md#ref-068--motivo-do-bloqueio-de-segurança-do-a50).
+- **Falta:** Identificar a causa quando o bloqueio se repetir e decidir se a tela deve avisar.
 - **Área:** ASTRO A50 / Conexão / Segurança
 - **Categoria:** Investigação de falha
 - **Comportamento observado:** No ensaio das REFs 012 e 016, os slots não apareceram ao abrir o Equalizador nem ao religar o headset, e o painel mostrou "Leitura da memória indisponível". A base tinha um bloqueio de segurança criado às 12h02 daquele dia, horas antes do ensaio. Ele só saiu ao reconectar o USB da base; depois, a leitura funcionou.
 - **O que não se sabe:** Que falha criou o bloqueio e em que operação. O registro do sistema sugere que o Alloy foi aberto dois segundos antes, sem prova. O Alloy escreve o motivo só no terminal, e o registro em disco não o guarda.
 - **Comportamento desejado:** Descobrir a causa. Para isso, guardar nos registros do aplicativo o motivo, a hora e a operação que criaram o bloqueio, sem dados privados. Avaliar se a tela deve dizer que a base está bloqueada e que reconectar o USB a libera.
+- **A investigar (só leitura do código, 24/12/2026):** Qualquer uso de um aparelho, inclusive do VATA, relê todos os bloqueios. Se a outra versão do Alloy (Stable ou Dev) estiver no meio de uma escrita no A50, o bloqueio preventivo dela pode ser lido como definitivo até reabrir o Alloy. Não explica o arquivo das 12h02.
 - **Limites:** Não remover nem encurtar o bloqueio por causa desta ocorrência. Uma mudança visual pede protótipo aprovado.
 - **Critérios de aceite:** Um novo bloqueio deixa motivo, hora e operação consultáveis depois de fechar o Alloy; a causa desta ocorrência é identificada ou registrada como não reproduzida.
 - **Evidência:** [Ensaio no A50](../TESTING.md#resultado-no-a50--23122026-1).
