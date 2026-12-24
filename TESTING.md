@@ -1620,7 +1620,7 @@ A prévia segue o ciclo lido no firmware 0105: o teclado inteiro numa cor só, n
 | 40% (nível 2) | 27,3 s | Proporção do firmware, não medida |
 | 100% (nível 5) | 6,8 s | Cronometrada no teclado |
 
-**Conferido no teclado real em 24/12/2026 (UTC), versão `e492ad1`, sem escrita do ensaio:** o teclado inteiro fica numa cor por vez. A ordem saiu ao contrário da prévia e a volta levou 6,8 s, não 4,6 s; as duas coisas foram corrigidas depois. **Falta repetir a comparação com a versão corrigida.** A fase não coincide: o teclado não informa em que cor está.
+**Conferido no teclado real em 24/12/2026 (UTC), versão `e492ad1`, sem escrita do ensaio:** o teclado inteiro fica numa cor por vez. A ordem saiu ao contrário da prévia e a volta levou 6,8 s, não 4,6 s; as duas coisas foram corrigidas depois. **Comparado de novo no mesmo dia com a versão corrigida, `bf8cc61`:** mesma ordem no teclado e na prévia; em três voltas marcadas à mão, média de 6,96 s no teclado e 6,77 s na prévia. A fase não coincide: o teclado não informa em que cor está.
 
 | Situação | Resultado esperado |
 | --- | --- |
