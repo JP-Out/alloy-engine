@@ -6,10 +6,16 @@ import { useText } from "../../lib/i18n";
 export function SettingsRow({
   label,
   detail,
+  alert,
+  action,
   children,
 }: {
   label: Text;
   detail?: Text;
+  /** A descrição é uma falha da última mudança. */
+  alert?: boolean;
+  /** Ação auxiliar, ao lado do controle. */
+  action?: ReactNode;
   children: (props: {
     id: string;
     labelId: string;
@@ -26,9 +32,20 @@ export function SettingsRow({
         <label htmlFor={id} id={labelId}>
           {t(label)}
         </label>
-        {detail && <p id={describedBy}>{t(detail)}</p>}
+        {detail && (
+          <p id={describedBy} role={alert ? "alert" : undefined}>
+            {t(detail)}
+          </p>
+        )}
       </div>
-      {children({ id, labelId, describedBy })}
+      {action ? (
+        <div className="settings-row-actions">
+          {action}
+          {children({ id, labelId, describedBy })}
+        </div>
+      ) : (
+        children({ id, labelId, describedBy })
+      )}
     </div>
   );
 }

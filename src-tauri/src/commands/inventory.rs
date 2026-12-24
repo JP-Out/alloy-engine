@@ -60,7 +60,7 @@ pub async fn get_session_services(app: AppHandle) -> Result<SessionServices, Com
         notifications,
         tray,
         appearance: ServiceStatus::Available,
-        autostart: ServiceStatus::NotImplemented,
+        autostart: crate::platform::autostart_status(&app).await?,
         graphical_session: ServiceStatus::Available,
         audio_endpoints: audio.endpoints,
     })

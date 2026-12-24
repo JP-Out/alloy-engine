@@ -260,6 +260,8 @@ pub enum ErrorCode {
     SimulationFailure,
     PlatformUnavailable,
     FileFailure,
+    /// The autostart entry of the session could not be written or removed.
+    AutostartFailure,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -275,7 +277,10 @@ impl From<ErrorCode> for CommandError {
             code,
             retryable: matches!(
                 code,
-                ErrorCode::StaleRevision | ErrorCode::StorageFailure | ErrorCode::SimulationFailure
+                ErrorCode::StaleRevision
+                    | ErrorCode::StorageFailure
+                    | ErrorCode::SimulationFailure
+                    | ErrorCode::AutostartFailure
             ),
         }
     }

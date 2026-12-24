@@ -113,6 +113,7 @@ export const saveDeviceOrder = (order: DeviceId[], expectedRevision: number) =>
 export const saveRoute = (route: SessionRoute, accessed: boolean) =>
   invoke<LocalDevicePreference[]>("save_session_route", { route, accessed });
 export const loadDesktopInfo = () => invoke<DesktopInfo>("get_desktop_info");
+export const copyAutostartLine = () => invoke<void>("copy_autostart_line");
 export const resetSettings = (expectedRevision: number) =>
   invoke<SettingsSnapshot>("reset_settings", {
     expectedRevision,

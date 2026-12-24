@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Evitar textos explicativos sobre o funcionamento interno da interface (tooltips e notas do tipo "como isso funciona"): manter apenas mensagens curtas que informem um fato ou um estado úteis ao usuário. Manter tudo padronizado: usar somente as cores, os tamanhos e os espaçamentos já definidos no Design System (quadro Foundations do Figma: https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65), sem inventar valores novos; se faltar um valor, defini-lo primeiro no Figma a partir dos tokens existentes. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 10 referências pendentes — nenhuma de interface, 3 de lógica e 7 de prototipação.
+**Resumo:** 11 referências pendentes — nenhuma de interface, 3 de lógica e 8 de prototipação.
 
 ## Ordem de execução
 
@@ -1825,3 +1825,27 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 - **Limites:** Não remover nem encurtar o bloqueio por causa desta ocorrência. Uma mudança visual pede protótipo aprovado.
 - **Critérios de aceite:** Um novo bloqueio deixa motivo, hora e operação consultáveis depois de fechar o Alloy; a causa desta ocorrência é identificada ou registrada como não reproduzida.
 - **Evidência:** [Ensaio no A50](../TESTING.md#resultado-no-a50--23122026-1).
+
+### REF-069 — Iniciar o Alloy com o sistema
+
+- **Data:** 24/12/2026
+- **Status:** Implementada — aguardando revisão. Protótipo aprovado em 24/12/2026, com a condição de a linha não aparecer fora do Hyprland. Falta o login real no computador do usuário
+- **Área:** Configurações → Geral
+- **Categoria:** Prototipação e lógica
+- **Comportamento anterior:** **Iniciar com o sistema** e **Iniciar minimizado** apareciam bloqueadas. A regra está em [APP_SETTINGS.md](../APP_SETTINGS.md#geral), mas nada registrava o Alloy na sessão (pendência I4 da [política de release](../RELEASE_POLICY.md)).
+- **Protótipo:** [prancha REF-069](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/?node-id=937-91261), com os estados que faltavam, nos dois temas.
+- **Regra:**
+  - A linha e o texto de colar na configuração aparecem só no Hyprland que não lê a pasta de início automático. Em GNOME, KDE e no Hyprland com uwsm basta a chave; uma sessão desconhecida recebe um aviso, sem linha. [Tabela por sessão](../APP_SETTINGS.md#o-que-cada-sistema-mostra-ref-069).
+  - Ligar a opção grava `~/.config/autostart/com.alloyengine.desktop.desktop`; desligar remove só esse arquivo. Só a Stable instalada faz isso.
+  - Na sessão de referência, `xdg-desktop-autostart.target` estava inativo ([TESTING.md](../TESTING.md)), então o Hyprland não leria essa entrada. Nesse caso, **Copiar linha** copia o comando para a configuração do Hyprland, em Lua ou no formato antigo. O Alloy não edita esses arquivos.
+  - O comando usa `--autostart`. Com a opção desligada, o Alloy aberto assim sai sem mostrar nada. A linha é colada uma vez, e a chave do Alloy passa a mandar.
+  - O aviso some depois da primeira abertura com `--autostart`.
+  - **Iniciar minimizado** vale só para o início automático. O Alloy espera a bandeja por 20 segundos e, sem ela, mostra a janela.
+- **Limites:** Sem privilégios administrativos, serviço ou daemon. Importar um arquivo de configurações não liga o início automático sem confirmação. Nada é enviado aos periféricos.
+- **Critérios de aceite:**
+  - No Hyprland do usuário, com o pacote instalado, o Alloy abre no login com a opção ligada e não abre com ela desligada.
+  - Nunca há duas instâncias, mesmo com a entrada XDG e a linha do Hyprland juntas.
+  - Com **Iniciar minimizado**, só o ícone aparece; sem bandeja, a janela aparece.
+  - Uma falha ao gravar mantém a opção desligada, mostra o motivo e permite tentar de novo.
+  - **Restaurar preferências padrão** remove a entrada do Alloy.
+- **Evidência:** pedido do usuário em 24/12/2026. A sintaxe em Lua vem do [exemplo oficial do Hyprland](https://github.com/hyprwm/Hyprland/blob/main/example/hyprland.lua) e ainda não foi testada no computador do usuário.

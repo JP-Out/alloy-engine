@@ -92,6 +92,7 @@ fn main() {
         "save_device_order",
         "save_session_route",
         "get_desktop_info",
+        "copy_autostart_line",
         "reset_settings",
         "export_settings",
         "preview_settings_import",

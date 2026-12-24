@@ -57,7 +57,7 @@ O backend deriva o canal da configuração carregada (`identifier`), e não de u
 | Cache e armazenamento WebKit | Diretório do identifier Stable | Diretório do identifier Dev | Separados |
 | Registros de diagnóstico | Tabela de registros do SQLite Stable | SQLite Dev | Separados |
 | Evidências de testes e bancada | Nunca | Fora do Git, em diretórios privados ou descartáveis | Conforme [TESTING.md](TESTING.md) e [AGENTS.md](AGENTS.md) |
-| Inscrição de início automático | `~/.config/autostart/com.alloyengine.desktop.desktop` | Nenhuma por padrão | Proposta. Só o canal dono altera a própria inscrição |
+| Inscrição de início automático | `~/.config/autostart/com.alloyengine.desktop.desktop` | Nenhuma | Implementada na REF-069. Só a Stable instalada altera a própria inscrição |
 | Registros de segurança física | Raiz compartilhada (§3) | Raiz compartilhada (§3) | **Não** separados pelo canal |
 
 **Decisão.** O Development nunca abre, migra, copia ou sobrescreve automaticamente o perfil da Stable, e vice-versa. Testes que gravam preferências continuam usando um `XDG_DATA_HOME` descartável. Isso não altera a raiz de segurança física (D2).
@@ -336,7 +336,7 @@ Decisões tomadas na implementação, dentro das regras acima:
 - Rofi (`drun`) e menus leem o `.desktop` instalado.
 - Hyprland: regras de janela por classe dependem do `app_id` (§1). A medição do valor efetivo fica na Etapa 06.6.
 - Waybar e bandeja: o ícone aparece pelo StatusNotifier já usado. O Alloy não fornece um módulo próprio de Waybar. Um módulo futuro não poderá abrir um segundo cliente HID ([DEVICE_CAPABILITIES.md](DEVICE_CAPABILITIES.md)).
-- Início automático: a inscrição XDG pertence ao canal Stable e precisa ser validada com o pacote instalado na sessão Hyprland ([APP_SETTINGS.md](APP_SETTINGS.md)). Se a sessão não consumir XDG Autostart, registrar a alternativa sem instalá-la automaticamente.
+- Início automático: a inscrição XDG pertence ao canal Stable e precisa ser validada com o pacote instalado na sessão Hyprland ([APP_SETTINGS.md](APP_SETTINGS.md)). No Hyprland que não consome XDG Autostart, a tela oferece uma linha para a pessoa colar; o Alloy não edita os arquivos dele (REF-069).
 
 **Implementado na 06.6.6.** `packaging/arch/` contém o `PKGBUILD`, `make-source.sh` (gera o arquivo `git archive` de um commit ou tag, o commit completo e uma cópia do PKGBUILD com os `sha256sums`; exige árvore limpa), o `.desktop`, os ícones hicolor de 16 a 512 px mais o SVG (cópia byte a byte da matriz 03B de `src/assets/alloy-03b.svg`, gerados por `generate-icons.sh`), o aviso de uso (`NOTICE`, sem licença de redistribuição, I5) e a regra udev. Na 06.6.6 a regra era só um exemplo inativo em `/usr/share/doc/alloy-engine/examples/`. Após o gate da 06.6.7 ela é instalada como `70-alloy-engine.rules` em `/usr/lib/udev/rules.d/` (D5). O pacote não instala serviço, daemon nem autostart e não executa `udevadm`.
 
@@ -493,7 +493,7 @@ Cada release traz, quando aplicável:
 | I1 | `app_id` Wayland efetivo com e sem `enableGTKAppId` e regras do Hyprland | Resolvido na 06.6.1: classe igual ao identifier pelo nome do programa ([TESTING.md](TESTING.md#canais-e-isolamento--0661)) |
 | I2 | Mecanismo de instância única por canal | Resolvido na 06.6.1: trava por canal e ativação por D-Bus ([detalhes](#detalhes-da-implementação-0661)) |
 | I3 | Lista exata de dependências de execução e biblioteca AppIndicator | Resolvido na 06.6.6: `namcap` e `ldd` ([TESTING.md](TESTING.md#pacote-arch--0666)). `libayatana-appindicator` é carregada por `dlopen` e declarada à mão |
-| I4 | XDG Autostart com o pacote instalado na sessão Hyprland | Limitação registrada na 06.6.8: o autostart não está implementado (`ServiceStatus::NotImplemented`), o pacote não instala entrada XDG e `xdg-desktop-autostart.target` está inativo na sessão. Nenhum mecanismo novo. Iniciar com o sistema e minimizado seguem indisponíveis |
+| I4 | XDG Autostart com o pacote instalado na sessão Hyprland | Implementado na REF-069; falta validar no login real. Antes disso: Limitação registrada na 06.6.8: o autostart não está implementado (`ServiceStatus::NotImplemented`), o pacote não instala entrada XDG e `xdg-desktop-autostart.target` está inativo na sessão. Nenhum mecanismo novo. Iniciar com o sistema e minimizado seguem indisponíveis |
 | I5 | Ícones derivados da 03B e autorização dos recursos gráficos | Aprovado pelo responsável: uso da marca 03B original e dos recursos gráficos existentes autorizado na release pessoal; redistribuição pública não autorizada; identidade visual preservada integralmente |
 | I6 | Exclusão entre duas instâncias com hardware real | Ensaio autorizado opcional, depois de passar com transporte falso |
 | I7 | Reprodutibilidade de duas compilações da mesma tag | Medido na 06.6.6 com a origem candidata: binário e arquivos instalados idênticos; só `.PKGINFO` (`builddate`), `.BUILDINFO` e `.MTREE` diferem. Reconfirmar a partir da tag na release |

@@ -30,6 +30,24 @@ Manter o menu lateral visível e rolar apenas o painel de conteúdo. Cada item a
 
 A primeira implementação Linux deve validar XDG Autostart com o pacote instalado e com a sessão Hyprland alvo. A inscrição pertence ao canal Stable, e o canal Dev não cria uma por padrão ([política de release](RELEASE_POLICY.md#5-empacotamento-inicial-para-arch-linux)). Uma sessão que não consuma entradas XDG pode precisar de integração de usuário específica. Verificar host/watcher de bandeja e caminho de recuperação da janela antes de ocultá-la. Reavaliar a disponibilidade em troca de sessão. Encerrar cancela observadores e conclui a persistência local em andamento de forma consistente. Reiniciar ou fechar não dispara gravações nos periféricos. [XDG Autostart](https://specifications.freedesktop.org/autostart/latest/) · [StatusNotifierItem](https://specifications.freedesktop.org/status-notifier-item/latest/markup.html) · [Barras no Hyprland](https://wiki.hypr.land/useful-utilities/status-bars/)
 
+### O que cada sistema mostra (REF-069)
+
+A linha para copiar é exclusiva do Hyprland que não lê a pasta de início automático. Nenhum outro sistema a mostra (decisão do usuário em 24/12/2026).
+
+| Sessão | Com a chave ligada |
+| --- | --- |
+| GNOME, KDE, XFCE, Cinnamon, MATE, LXQt, LXDE, Budgie, Unity e Pantheon | Só a chave. O ambiente lê a pasta |
+| Qualquer sessão com `xdg-desktop-autostart.target` ativo, como o Hyprland iniciado pelo uwsm | Só a chave. O systemd lê a pasta |
+| Hyprland sem esse alvo ativo | “Cole a linha na configuração do Hyprland para concluir.” e **Copiar linha**, até a primeira abertura pela linha |
+| Sessão desconhecida | “Esta sessão pode não abrir o Alloy sozinha.”, sem linha para copiar |
+| Canal Dev, ou Stable fora de `/usr/bin` | Chave bloqueada: “Disponível só na versão instalada.” |
+
+- A chave mostra o registro real, `~/.config/autostart/com.alloyengine.desktop.desktop`. Se o ambiente gráfico o desligar, ela aparece desligada.
+- O registro e a linha do Hyprland chamam `alloy-engine --autostart`. Sem registro ativo, essa chamada sai sem abrir nada; com o Alloy já aberto, sai sem trazer a janela para a frente.
+- O Alloy não edita os arquivos do Hyprland. A linha sai em Lua ou, se só existir `hyprland.conf`, no formato antigo.
+- **Iniciar minimizado** vale só para essa chamada. O Alloy espera a bandeja por 20 segundos; sem ela, ou se ela sumir, mostra a janela. O ícone fica na bandeja até a janela ser aberta, mesmo com **Ao fechar a janela** em Encerrar.
+- Importar configurações muda o registro só depois da confirmação da prévia. Restaurar padrões o remove.
+
 ## Aparência
 
 | Preferência | Inicial | Comportamento e dependências |
@@ -125,14 +143,14 @@ Configurações globais no Figma (referência interna) · Estados de personaliza
 ## Disponibilidade na Etapa 03
 
 - Português e English são os catálogos disponíveis. Os controles de janela persistem os três modos e informam o resultado do resolvedor existente. Em Hyprland, Automático e Ocultar delegam ao compositor. Sempre exibir mostra ali a barra de título do próprio Alloy, com o botão Fechar, sem reiniciar. Em sessão não reconhecida, pede a decoração nativa e avisa que ela pode não aparecer. Fora do Hyprland, Ocultar mantém a barra e explica o motivo.
-- No Linux, o fechamento na bandeja depende de host StatusNotifier confirmado e de registro do ícone do Alloy. O menu oferece Abrir e Sair. A janela volta a aparecer se o host desaparecer enquanto estiver oculta. Na sessão de referência, a meta de autostart XDG estava inativa e a build é executada sem pacote instalado. Iniciar com o sistema e Iniciar minimizado ficam indisponíveis. O JSON pode armazenar essas intenções para reavaliação futura.
+- No Linux, o fechamento na bandeja depende de host StatusNotifier confirmado e de registro do ícone do Alloy. O menu oferece Abrir e Sair. A janela volta a aparecer se o host desaparecer enquanto estiver oculta. Iniciar com o sistema e Iniciar minimizado seguem [a tabela por sessão](#o-que-cada-sistema-mostra-ref-069).
 - O inventário continua simulado. Exibir desconectados, ordenação e registro de acesso intencional têm efeito agora. Detecção automática desligada oferece busca simulada sob demanda. Inclusão física e candidatos ainda sem suporte dependem dos adaptadores futuros. A ordem personalizada usa arraste ou Alt + setas na Home.
 - O catálogo da representação oferece ABNT2, ANSI e ISO em Full Size, TKL, 75%, 65% e 60%, com desenho para todos os pares (REF-025). O JSON e o núcleo validam a precedência de exceções de teclado e bateria. A detecção usa a variante do catálogo de modelos. Os cenários simulados não notificam a sessão.
 - A seção Sobre mostra versão e ambiente da build. Projeto privado e licença ainda indefinida aparecem como informações, sem ação de atualização automática.
 
 ## Disponibilidade na Etapa 04
 
-A preferência de detecção automática regula a inclusão de novas conexões no inventário do sistema. Enumeração inicial, busca manual e acompanhamento de remoções continuam disponíveis. Após uma interrupção do monitor, revalidar unidades conhecidas preserva a escolha de detecção automática. Evidência insuficiente mantém a conexão inconclusiva e oferece busca manual; dispositivos novos continuam sujeitos à preferência de inclusão. Os filtros de desconectados e de candidatos sem suporte atuam sobre o mesmo inventário da grade e da lista. O último acesso a uma conexão sem identidade persistente dura até sair. A ordem personalizada gravada e as exceções individuais exigem identidade persistente. Restauração e exportação aplicam o escopo do modo ativo para exceções; preferências globais continuam comuns. Notificações reais de bateria, autostart e início minimizado seguem condicionados à sua própria integração.
+A preferência de detecção automática regula a inclusão de novas conexões no inventário do sistema. Enumeração inicial, busca manual e acompanhamento de remoções continuam disponíveis. Após uma interrupção do monitor, revalidar unidades conhecidas preserva a escolha de detecção automática. Evidência insuficiente mantém a conexão inconclusiva e oferece busca manual; dispositivos novos continuam sujeitos à preferência de inclusão. Os filtros de desconectados e de candidatos sem suporte atuam sobre o mesmo inventário da grade e da lista. O último acesso a uma conexão sem identidade persistente dura até sair. A ordem personalizada gravada e as exceções individuais exigem identidade persistente. Restauração e exportação aplicam o escopo do modo ativo para exceções; preferências globais continuam comuns. Notificações reais de bateria seguem condicionadas à sua própria integração.
 
 ## Contratos complementares
 

@@ -157,6 +157,13 @@
   padding-block: 4px;
 }
 
+.settings-row-actions {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 16px;
+}
+
 /* Gatilho do seletor compartilhado (REF-005) numa linha das Configurações. */
 .alloy-select.settings-select {
   flex-shrink: 0;

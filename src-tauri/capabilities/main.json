@@ -39,6 +39,7 @@
     "allow-save-device-order",
     "allow-save-session-route",
     "allow-get-desktop-info",
+    "allow-copy-autostart-line",
     "allow-reset-settings",
     "allow-export-settings",
     "allow-preview-settings-import",

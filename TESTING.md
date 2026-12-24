@@ -2467,3 +2467,24 @@ Executado no `ebc57d7`, com autorização de João Pedro: voz no Chat, bipes no 
 **Falta no computador do usuário.** Trocar a aparência do A50 e do VATA reais, reconectar, trocar de porta USB e reiniciar o Alloy. Nada é gravado nos aparelhos. O banco passa ao schema 9: usar perfil separado, porque versões anteriores o recusam.
 
 Para refazer os desenhos a partir do Figma: `node scripts/alloy-core-drawings.mjs <exportação.json>`.
+
+## REF-069 · Iniciar com o sistema
+
+**Automatizado.** `platform::linux::autostart` cobre a decisão por sessão (Hyprland, Hyprland com uwsm, GNOME, KDE, XFCE, Cinnamon, sway e sessão sem nome), a entrada gravada, removida, desligada pelo ambiente ou recusada, e os dois formatos da linha. `instance.rs` confere que uma abertura automática não traz a janela para a frente. `tests/dom/autostart.test.mjs` confere o que a tela mostra em cada caso.
+
+**App compilado, 24/12/2026.** Build Stable de depuração em `/usr/bin`, no contêiner, com Xvfb, openbox, bandeja e systemd simulados no D-Bus e `XDG_CURRENT_DESKTOP` trocado por sessão:
+
+| Caso | Resultado |
+| --- | --- |
+| `--autostart` sem registro, ou depois de desligar a chave | Sai com código 0, sem janela |
+| Ligar no Hyprland e copiar | Entrada criada; a área de transferência recebe a linha em Lua |
+| GNOME, KDE e Hyprland com uwsm | Só a chave, sem texto nem botão |
+| Sessão desconhecida (sway) | Aviso, sem linha |
+| Primeira abertura por `--autostart` no Hyprland | O texto e o botão somem |
+| `--autostart` com o Alloy aberto | Sai em 2 s, sem segunda instância |
+| Iniciar minimizado | Só o ícone na bandeja; abrir pelo lançador mostra a janela |
+| Bandeja que some, ou ausente por 20 s | A janela aparece |
+| Pasta de início automático impossível de gravar | A chave continua desligada, com o motivo na linha |
+| Restaurar padrões (conferido na revisão) | A entrada é removida |
+
+**Falta no computador do usuário**, com o pacote instalado: colar a linha em `modules/autostart.lua`, sair e entrar na sessão com a chave ligada, com Iniciar minimizado e com a chave desligada. As sessões acima foram simuladas; nenhum GNOME ou KDE real foi usado.
