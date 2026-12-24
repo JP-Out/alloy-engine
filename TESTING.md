@@ -1642,6 +1642,26 @@ O registro do perfil 1 era `06 05 00 00 00 5b 38 0a` antes e depois, e os três 
 
 Liberado: os 19 efeitos no seletor, com brilho 1 a 5, interruptor, velocidade 0 a 5, direção e cor onde cada um tem o controle. Os níveis intermediários não foram ensaiados nesses efeitos. Os controles novos ainda não foram usados pela tela do Alloy no teclado real.
 
+### Conferência curta: paleta, sentido e ritmo (REF-042)
+
+**Não executada.** `diagnosticos/redragon/testes/conferencia_vata.py` escreve no teclado e exige autorização. Com o Alloy fechado e o perfil 1 ativo:
+
+```sh
+sudo -g alloy-hid python3 diagnosticos/redragon/testes/conferencia_vata.py --executar
+```
+
+São três partes, da mais importante para a menos. Cada uma começa com um Enter, `p` pula e `q` para tudo. Para fazer só algumas, passe os nomes depois de `--executar`. As perguntas não dizem o resultado esperado: no catálogo, a tela anunciava o sentido antes de o usuário responder.
+
+| Parte | Gravações | Duração | O que decide |
+| --- | --- | --- | --- |
+| `paleta` | até 5 | uns 2 min | Se `+0x11` escolhe as quatro cores do Surmount. Com isso, a paleta e a prévia dele podem ser liberadas |
+| `sentido` | 4 | 1 min | Para onde vão Lâmina Veloz e Vulto do Espectro com `ff` e `00`. O cálculo do firmware dá o contrário dos rótulos do configurador |
+| `ritmo` | 2 | uns 2 min | A volta de Respiração e de Corredor na velocidade mais lenta, contra 7,38 s e 3,24 s estimados. Corrige os tempos da prévia |
+
+Soma-se 1 gravação no fim, a da devolução: até 12 ao todo, que é também o teto do roteiro. As cópias, a trava, a devolução em qualquer saída e `--restaurar` são as do [roteiro automático](#roteiro-automático).
+
+**Risco de escrever em `+0x11`.** É baixo. Nenhum ensaio escreveu ali, mas três caminhos do pacote oficial concordam: o configurador grava um byte em `42 × slot + 0x11`, pela mesma transação dos outros campos; o firmware lê esse byte só no Surmount; e o próprio teclado o muda, de 0 a 3, no caminho interno que alterna a cor. Valores de 4 em diante viram 0. O roteiro mostra o registro lido antes de escrever, recusa a parte se o byte não estiver entre 0 e 3, só escreve de 0 a 3 e para se qualquer outro byte mudar.
+
 ### Roteiro automático
 
 `diagnosticos/redragon/testes/efeitos_vata.py`. Exige autorização: escreve no teclado e a seleção de efeito fica na memória do aparelho. Com o Alloy fechado e o perfil 1 ativo:

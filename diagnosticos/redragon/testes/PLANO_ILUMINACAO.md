@@ -6,6 +6,8 @@ Ordem de validação para a unidade USB `0c45:5004` revisão `1.05`, interface 0
 
 [`efeitos_vata.py`](efeitos_vata.py) executa os itens 1 a 5 em um efeito por vez, relê os três registros depois de cada escrita, faz uma ou duas perguntas por efeito e devolve o estado original ao sair. Começa pela Corrida das Sombras (`--executar corrida`) e segue pelo restante da matriz (`--executar catalogo`), em partes se for preciso. Sem argumentos, confere tudo com um teclado falso. Instruções e critérios em [TESTING.md](../../../TESTING.md#ref-037-e-ref-041--efeitos-do-vata-pro).
 
+[`conferencia_vata.py`](conferencia_vata.py) cobre o que ficou em aberto: a paleta do Surmount, o sentido de Lâmina Veloz e Vulto do Espectro e o ritmo de dois efeitos. Não foi executado e pede autorização própria. Partes, contagem e risco no [TESTING.md](../../../TESTING.md#conferência-curta-paleta-sentido-e-ritmo-ref-042).
+
 ## Procedimento comum
 
 Antes de cada ensaio, redescobrir e conferir o fingerprint da interface. Fechar outros configuradores, ler o slot ativo e os três registros completos de 42 bytes e registrar a aparência. Identificar o comando, o offset e o valor de origem, bem como os bytes que devem permanecer iguais. Fazer uma alteração e uma restauração por ensaio. Conferir ACK e leitura durante e depois da mudança. Se houver divergência de slot, de equipamento ou de campos fora do previsto, interromper a sequência automática e verificar o estado por leitura para decidir a restauração. Evitar ajustes contínuos e tentativas automáticas de regravação.

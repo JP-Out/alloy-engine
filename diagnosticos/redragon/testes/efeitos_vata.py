@@ -92,6 +92,11 @@ def report(command, offset=0, data=b""):
     }.get(command, False)
     if not ok:
         raise ValueError("Relatório fora do escopo do ensaio.")
+    return frame(command, offset, data)
+
+
+def frame(command, offset=0, data=b""):
+    """Monta o relatório de 64 bytes. Quem chama confere antes se ele é permitido."""
     packet = bytearray(64)
     packet[0], packet[3] = 4, command
     packet[4] = data if isinstance(data, int) else len(data)
@@ -104,6 +109,10 @@ def report(command, offset=0, data=b""):
 
 class Keyboard:
     """Troca relatórios por `transfer(pedido) -> resposta` e confere cada passo."""
+
+    report = staticmethod(report)
+    # Campos que o ensaio pode mudar e, por isso, devolve.
+    fields = ((EFFECT, 1), (BRIGHTNESS, 1), (SPEED, 1), (DIRECTION, 1), (FLAG, 1), (COLOR, 3))
 
     def __init__(self, transfer, sleep=time.sleep, clock=time.monotonic):
         self.transfer, self.sleep, self.clock = transfer, sleep, clock
@@ -118,7 +127,7 @@ class Keyboard:
             self.sleep(max(0, ready - self.clock()))
 
     def ask(self, *arguments):
-        packet = report(*arguments)
+        packet = self.report(*arguments)
         reply = self.transfer(packet)
         if len(reply) != 64 or reply[:7] != packet[:7]:
             raise RuntimeError("Resposta diferente do pedido.")
@@ -160,13 +169,15 @@ class Keyboard:
         return after
 
     def restore(self, original):
-        """Devolve os oito campos conhecidos. Nunca escreve fora deles."""
+        """Devolve os campos do ensaio. Nunca escreve fora deles."""
         current = self.read()
-        if current[0][8:] != original[0][8:] or current[1:] != original[1:]:
+        mine = {at for offset, size in self.fields for at in range(offset, offset + size)}
+        if current[1:] != original[1:] or any(
+                now != before for at, (now, before) in enumerate(zip(current[0], original[0]))
+                if at not in mine):
             raise RuntimeError("Mudou algo fora dos campos do ensaio. Nada mais foi escrito.")
         fields = [(offset, original[0][offset:offset + size])
-                  for offset, size in ((EFFECT, 1), (BRIGHTNESS, 1), (SPEED, 1),
-                                       (DIRECTION, 1), (FLAG, 1), (COLOR, 3))
+                  for offset, size in self.fields
                   if current[0][offset:offset + size] != original[0][offset:offset + size]]
         if fields:
             # Uma transação só, que não espera nem depende do teto de escritas.
@@ -417,7 +428,7 @@ def refuse_blocked(state, unit):
                            "Desconecte e reconecte o cabo do teclado antes do ensaio.")
 
 
-def run(operation):
+def run(operation, keyboard=Keyboard):
     """Trava o teclado, confere a conexão e roda `operation(teclado, pessoa)`."""
     for name in SIGNALS:
         signal.signal(name, interrupt)
@@ -442,7 +453,7 @@ def run(operation):
                 finally:
                     signal.pthread_sigmask(signal.SIG_SETMASK, previous)
 
-            operation(Keyboard(transfer), person)
+            operation(keyboard(transfer), person)
         finally:
             person.discard()
             os.close(fd)
