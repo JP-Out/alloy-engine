@@ -8,9 +8,33 @@ mod sysfs;
 use alloy_core::{CommandError, ErrorCode, Theme, settings::CloseAction};
 use gtk::{gio, glib, prelude::*};
 use std::{cell::Cell, path::PathBuf, time::Duration};
-use tauri::{Manager, WebviewWindow};
+use tauri::{AppHandle, Manager, WebviewWindow};
 
 use super::{ClosePolicy, SessionProfile};
+
+/// REF-068: guarda nos registros do aplicativo por que a conexão do A50 foi
+/// bloqueada. Fica fora da thread do headset, que não espera pelo banco.
+pub(crate) fn record_blocks(app: &AppHandle) {
+    let Some(entries) = app.state::<crate::inventory::Inventory>().block_entries() else {
+        return;
+    };
+    let app = app.clone();
+    let spawned = std::thread::Builder::new()
+        .name("alloy-block-log".into())
+        .spawn(move || {
+            for entry in entries {
+                let stored = app.state::<crate::commands::Preferences>().access(|store| {
+                    store.record(entry.level, safety::block_log::COMPONENT, entry.code)
+                });
+                if stored.is_none() {
+                    eprintln!("Motivo do bloqueio do ASTRO não gravado: {}", entry.code);
+                }
+            }
+        });
+    if let Err(error) = spawned {
+        eprintln!("Registro de bloqueios do ASTRO não iniciado: {error}");
+    }
+}
 
 /// REF-009: o menu de contexto do Alloy substitui o do WebKitGTK, inclusive
 /// nos campos editáveis, e precisa executar Recortar, Copiar e Colar pela
