@@ -111,10 +111,16 @@ struct Watch {
     shown: bool,
     pending: Option<Request>,
     timer: Option<glib::SourceId>,
+    /// GDK makes a new surface each time the window is shown; a request to the
+    /// old one is never answered.
+    mapped: Option<glib::SignalHandlerId>,
 }
 
 impl Watch {
     fn probe(&mut self) {
+        if let Some(timer) = self.timer.take() {
+            timer.remove();
+        }
         self.pending = Request::new(&self.window);
         // Unmapped, in the tray: the page already knows and stops watching.
         self.timer = Some(if self.pending.is_some() {
@@ -158,6 +164,9 @@ impl Drop for Watch {
         if let Some(timer) = self.timer.take() {
             timer.remove();
         }
+        if let Some(handler) = self.mapped.take() {
+            self.window.disconnect(handler);
+        }
     }
 }
 
@@ -190,12 +199,14 @@ pub(crate) fn watch(window: &WebviewWindow, changes: Channel<bool>) {
         let Ok(window) = target.gtk_window() else {
             return;
         };
+        let mapped = window.connect_map(|_| with_watch(Watch::probe));
         let mut watch = Watch {
             window,
             changes,
             shown: true,
             pending: None,
             timer: None,
+            mapped: Some(mapped),
         };
         watch.probe();
         WATCH.replace(Some(watch));
