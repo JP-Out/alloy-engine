@@ -2224,7 +2224,7 @@ Nos 20 segundos depois de conectar a base do A50, a tela mostra "Conectando…".
 
 ### Ensaio da REF-064 no A50
 
-Sem gravação e sem escrita no headset. Falta executar, com autorização do usuário.
+Roteiro sem gravação. Executado em 24/12/2026; resultado abaixo.
 
 | Passo | Resultado esperado |
 | --- | --- |
@@ -2232,3 +2232,20 @@ Sem gravação e sem escrita no headset. Falta executar, com autorização do us
 | 2. Repetir com o Equalizador aberto | "Conectando…" no cabeçalho e no painel; os três slots aparecem sem clique |
 | 3. Repetir com o headset desligado | "Conectando…" e depois "Desligado" |
 | 4. Fechar e abrir o Alloy com a base conectada há mais de 20 segundos | "Conectando…" não aparece |
+
+#### Resultado no A50 — 24/12/2026
+
+Versão `de0ca3c`, com o Alloy de teste só em leitura e quatro reconexões da base: três no ensaio longo e uma no curto. O aviso passou. O headset foi lido antes e depois: slot 2 em uso, com slots, bandas e ajustes iguais. Nada foi gravado. O roteiro do ensaio longo, que também cobria o PR #96, trocou o slot em uso e o devolveu no fim.
+
+| Passo | Observado |
+| --- | --- |
+| 1. Home | "Conectando…" e depois "Conectado", "Sem Fio" e 66% de bateria, em capturas de 3 a 30 s |
+| 2. Equalizador | "Conectando…" no cabeçalho e na Memória do headset aos 3, 8 e 15 s, com os slots em "—"; aos 21 s, "Conectado", 65% e "Lendo…" |
+| 3. Headset desligado | "Conectando…" e depois "Desligado" |
+| 4. Alloy reaberto com a base conectada | Sem o aviso |
+
+Os slots carregados foram vistos pelo usuário em outra reconexão: ele acompanhou o aviso na Home e só depois entrou no Equalizador.
+
+**Base bloqueada por segurança.** No início, a base estava bloqueada desde antes do ensaio. O Equalizador mostrou "Leitura da memória indisponível" e não leu os slots; reconectar a base liberou a leitura. A causa do bloqueio não foi determinada neste ensaio.
+
+**Sem registro:** se "Sem Fio" e a bateria ficaram ocultos durante o aviso na Home; o tempo exato até a primeira leitura; os slots preenchidos com o Equalizador aberto durante toda a espera; há quantos segundos a base estava conectada no passo 4; e se "Conectando…" ficou de fora com a base bloqueada. Os testes automáticos cobrem esses comportamentos, menos o tempo no aparelho.

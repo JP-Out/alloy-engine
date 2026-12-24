@@ -1537,4 +1537,4 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
 - **Critérios de aceite:**
   - Ao reconectar a base com o Alloy aberto, todas as telas do A50 mostram "Conectando…" e nenhuma mostra "Sem resposta" ou "Indisponível nesta sessão" para os ajustes do headset.
   - Depois da espera, o estado, os ajustes e os slots aparecem sem clique.
-- **Status:** Implementada em código. Falta o [ensaio no A50](../TESTING.md#ref-064--aviso-de-espera-da-base). Validada só com headset simulado.
+- **Status:** Implementada em código (PR #100). O aviso passou no [ensaio no A50](../TESTING.md#resultado-no-a50--24122026) em 24/12/2026, sem gravação; os pontos sem registro no aparelho estão listados ali.
