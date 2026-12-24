@@ -184,6 +184,8 @@ export type BatteryPreference = { "mode": "global" } | { "mode": "custom", "thre
 export type KeyboardPreference = { "mode": "global" } | { "mode": "custom", layout: KeyboardLayout, format: KeyboardFormat, };
 export type SessionRoute = { "kind": "home" } | { "kind": "device", id: DeviceId, view: DevicePage, };
 export type PreferenceScope = "unit" | "model";
+export type Finish = "teal" | "green" | "black" | "white" | "blue" | "red" | "yellow";
+export type DeviceAppearance = { "kind": "headset", finish: Finish, wireless: boolean, microphone: boolean, } | { "kind": "mouse", finish: Finish, wireless: boolean, } | { "kind": "keyboard", finish: Finish, wireless: boolean, numpad: boolean, };
 export type LocalDevicePreference = { id: DeviceId, 
 /**
  * Onde a preferência está guardada: na unidade ou no modelo.
@@ -192,7 +194,11 @@ scope: PreferenceScope, customName: string | null, lastAccess: number | null, ba
 /**
  * Destacar na prévia a tecla pressionada (REF-043). Só a escolha é guardada.
  */
-highlightKeys: boolean, };
+highlightKeys: boolean, 
+/**
+ * Desenho escolhido; `None` é o padrão inicial do modelo.
+ */
+appearance: DeviceAppearance | null, };
 export type SettingsSnapshot = { settings: GlobalSettings, revision: number, devices: Array<LocalDevicePreference>, customOrder: Array<DeviceId>, sessionRoute: SessionRoute | null, };
 export type SettingsUpdate = { expectedRevision: number, patch: Partial<GlobalSettings>, };
 export type PortableException = { reference: string, customName?: string | null, battery?: BatteryPreference, keyboard?: KeyboardPreference, highlightKeys?: boolean, };

@@ -181,7 +181,7 @@ fn main() {
             commands::set_home_view_preference,
             commands::settings::get_settings,
             commands::settings::update_settings,
-            commands::settings::rename_device,
+            commands::settings::personalize_device,
             commands::settings::set_device_battery,
             commands::settings::set_device_keyboard,
             commands::settings::set_device_highlight_keys,
