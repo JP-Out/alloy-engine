@@ -37,6 +37,7 @@ import { deviceCatalog } from "../../lib/device-catalog.ts";
 import { nearestLevel } from "../../lib/level-scale.ts";
 import { choices } from "../settings/options.ts";
 import { hslToRgb, hsvToRgb, sameColor, type Rgb } from "./color.ts";
+import { MOTIONS, motionStepMs } from "./motion.ts";
 
 const effects = new Map<number, EffectModel>(
   VATA_EFFECTS.map((effect) => [effect.id, effect]),
@@ -188,6 +189,9 @@ export function selectEffect(draft: LightingDraft, mode: number) {
 
 export const catalog = VATA_EFFECTS;
 
+/** Na demonstração, o ritmo de um efeito sem controle de velocidade. */
+const VATA_SPEED_DEFAULT = 5;
+
 /**
  * Emissão da prévia. É um cálculo visual local, com os parâmetros lidos; não
  * acompanha a fase em que o teclado está.
@@ -202,7 +206,16 @@ export type Emission =
    * `stepMs`: tempo em cada cor do ciclo; `null` sem velocidade conhecida.
    * `reverse`: do vermelho para o magenta, em vez do amarelo.
    */
-  | { kind: "spectrum"; gain: number; stepMs: number | null; reverse: boolean };
+  | { kind: "spectrum"; gain: number; stepMs: number | null; reverse: boolean }
+  /** Movimento calculado tecla a tecla (`motion.ts`); `mode` é o efeito. */
+  | {
+      kind: "motion";
+      mode: number;
+      color: Rgb;
+      gain: number;
+      stepMs: number | null;
+      reverse: boolean;
+    };
 
 /**
  * Tabela de brilho do firmware 0105 para o Spectrum e o Sólido, por nível
@@ -224,42 +237,74 @@ export function emissionGain(mode: number, brightness: number) {
 export function isEmitting(
   emission: Emission,
 ): emission is Extract<Emission, { gain: number }> {
-  return emission.kind === "uniform" || emission.kind === "spectrum";
+  return (
+    emission.kind === "uniform" ||
+    emission.kind === "spectrum" ||
+    emission.kind === "motion"
+  );
 }
 
 /** Duração das transições da prévia, em ms (protótipo da REF-042). */
 export const POWER_MS = 300;
 export const CHANGE_MS = 200;
 
+const sameRhythm = (
+  a: { stepMs: number | null; reverse: boolean },
+  b: { stepMs: number | null; reverse: boolean },
+) => a.stepMs === b.stepMs && a.reverse === b.reverse;
+
+/** Mesma luz, a menos do ritmo e do sentido do movimento. */
+function sameLight(a: Emission, b: Emission) {
+  if (a.kind === "spectrum" && b.kind === "spectrum") return a.gain === b.gain;
+  return (
+    a.kind === "motion" &&
+    b.kind === "motion" &&
+    a.mode === b.mode &&
+    a.gain === b.gain &&
+    sameColor(a.color, b.color)
+  );
+}
+
 /**
  * Ligar e apagar esmaece mais devagar do que trocar cor ou brilho. Mudar só a
- * velocidade do Spectrum não altera a cor atual e não tem transição.
+ * velocidade ou o sentido de um movimento não altera a luz atual e não tem
+ * transição.
  */
 export function transitionMs(from: Emission, to: Emission) {
-  if (
-    from.kind === "spectrum" &&
-    to.kind === "spectrum" &&
-    from.gain === to.gain
-  )
-    return 0;
+  if (sameLight(from, to)) return 0;
   return isEmitting(from) === isEmitting(to) ? CHANGE_MS : POWER_MS;
 }
 
 export function sameEmission(a: Emission, b: Emission) {
+  if (a.kind === "spectrum" || a.kind === "motion")
+    return b.kind === a.kind && sameLight(a, b) && sameRhythm(a, b);
   if (a.kind !== b.kind) return false;
-  if (!isEmitting(a) || !isEmitting(b)) return true;
-  if (
-    a.kind === "spectrum" &&
-    b.kind === "spectrum" &&
-    (a.stepMs !== b.stepMs || a.reverse !== b.reverse)
-  )
-    return false;
   return (
-    a.gain === b.gain &&
-    (a.kind !== "uniform" ||
-      b.kind !== "uniform" ||
-      sameColor(a.color, b.color))
+    a.kind !== "uniform" ||
+    b.kind !== "uniform" ||
+    (a.gain === b.gain && sameColor(a.color, b.color))
   );
+}
+
+/** Emissão em movimento de um efeito, ou `null` se ele não tem modelo. */
+function motionFor(
+  mode: number,
+  color: Rgb,
+  gain: number,
+  speed: number | null,
+  reverse: boolean,
+): Emission | null {
+  const motion = MOTIONS[mode];
+  return motion
+    ? {
+        kind: "motion",
+        mode,
+        color,
+        gain,
+        stepMs: motionStepMs(motion, speed),
+        reverse,
+      }
+    : null;
 }
 
 export function emissionFor(draft: LightingDraft): Emission {
@@ -283,6 +328,16 @@ export function emissionFor(draft: LightingDraft): Emission {
         color: (paletteChoices[draft.palette] ?? paletteChoices[0]).color,
         gain,
       };
+    case "motion":
+      return (
+        motionFor(
+          draft.mode,
+          draft.color,
+          gain,
+          fieldOf(draft.mode, "speed") ? draft.speed : VATA_SPEED_DEFAULT,
+          !!fieldOf(draft.mode, "direction") && draft.direction === "second",
+        ) ?? { kind: "unavailable" }
+      );
     case "unavailable":
       return { kind: "unavailable" };
   }
@@ -494,8 +549,20 @@ export function readingView(snapshot: VataLightingSnapshot) {
         kind: "spectrum",
         gain,
         stepMs: spectrumStepMs(speed),
-        reverse: reading.spectrumReversed,
+        reverse: reading.motionReversed,
       };
+    // Com a flag de cor variável, o teclado ignora a cor lida e usa uma tabela
+    // própria, que a prévia não conhece.
+    const varied = !!fieldOf(mode, "color") && !!color?.flag;
+    if (preview === "motion" && varied) emission = { kind: "unavailable" };
+    else if (preview === "motion" && (color || !fieldOf(mode, "color")))
+      emission = motionFor(
+        mode,
+        draft.color,
+        gain,
+        level(reading.motionSpeed),
+        reading.motionReversed,
+      ) ?? { kind: "unavailable" };
     if (preview === "solid" && color)
       emission = { kind: "uniform", color: draft.color, gain };
   }

@@ -119,13 +119,20 @@ test("níveis e paleta são limitados aos domínios brutos", () => {
   assert.equal(clampPalette(40) <= 3, true);
 });
 
-test("a emissão reflete ligado, apagado e efeito com prévia estática", () => {
+test("a emissão reflete ligado, apagado e o modelo de cada efeito", () => {
   assert.equal(emissionFor({ ...initialDraft, on: false }).kind, "off");
   assert.equal(emissionFor({ ...initialDraft, mode: 4 }).kind, "spectrum");
   const solid = emissionFor({ ...initialDraft, mode: 6 });
   assert.equal(solid.kind, "uniform");
   assert.deepEqual(solid.color, initialDraft.color);
-  assert.equal(emissionFor({ ...initialDraft, mode: 1 }).kind, "unavailable");
+  const runner = emissionFor({ ...initialDraft, mode: 1, speed: 0 });
+  assert.equal(runner.kind, "motion");
+  // Sem controle de velocidade, a demonstração usa a mais rápida.
+  assert.equal(runner.stepMs, 13 * 0.8875);
+  // A direção de outro efeito não vira o sentido de quem não a oferece.
+  const second = { ...initialDraft, direction: "second" };
+  assert.equal(emissionFor({ ...second, mode: 5 }).reverse, false);
+  assert.equal(emissionFor({ ...second, mode: 12 }).reverse, true);
   assert.equal(emissionFor({ ...initialDraft, mode: 20 }).kind, "unavailable");
 });
 

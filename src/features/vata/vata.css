@@ -90,32 +90,38 @@
   transition-timing-function: linear;
 }
 
-/* Spectrum em movimento: cada passo já é um quadro, sem transição por cima. */
+/* Efeito em movimento: cada passo já é um quadro, sem transição por cima. */
 [data-moving] > .vata-key :is(.vata-key-cap, .vata-key-halo, .vata-legend) {
   transition-duration: 0ms;
 }
 
 /* Emissão: legenda e frestas na cor calculada; o halo só amplia o contorno. O
-   ganho do brilho enfraquece as frestas e aproxima a legenda da cor neutra. */
+   ganho do brilho enfraquece as frestas e aproxima a legenda da cor neutra. No
+   movimento, `--vata-level` é a claridade de cada tecla, de 0 (como apagada)
+   a 1. */
+.vata-key[data-lit="true"] {
+  --vata-light: calc(var(--vata-gain) * var(--vata-level, 1));
+}
+
 .vata-key[data-lit="true"] .vata-key-cap {
   stroke: color-mix(
     in srgb,
-    var(--glow-dark) calc(var(--vata-gain) * 100%),
+    var(--glow-dark) calc(var(--vata-light) * 100%),
     var(--vata-key-edge)
   );
-  stroke-opacity: 0.5;
+  stroke-opacity: calc(1 - 0.5 * var(--vata-level, 1));
 }
 
 .vata-key[data-lit="true"] .vata-key-halo {
   stroke: var(--glow-dark);
   stroke-width: 5;
-  stroke-opacity: calc(0.12 * var(--vata-gain));
+  stroke-opacity: calc(0.12 * var(--vata-light));
 }
 
 .vata-key[data-lit="true"] .vata-legend {
   fill: color-mix(
     in srgb,
-    var(--legend-dark) calc(var(--vata-gain) * 100%),
+    var(--legend-dark) calc(var(--vata-light) * 100%),
     var(--alloy-text)
   );
 }
@@ -123,21 +129,21 @@
 :root[data-theme="light"] .vata-key[data-lit="true"] .vata-key-cap {
   stroke: color-mix(
     in srgb,
-    var(--glow-light) calc(var(--vata-gain) * 100%),
+    var(--glow-light) calc(var(--vata-light) * 100%),
     var(--vata-key-edge)
   );
-  stroke-opacity: 0.55;
+  stroke-opacity: calc(1 - 0.45 * var(--vata-level, 1));
 }
 
 :root[data-theme="light"] .vata-key[data-lit="true"] .vata-key-halo {
   stroke: var(--glow-light);
-  stroke-opacity: calc(0.1 * var(--vata-gain));
+  stroke-opacity: calc(0.1 * var(--vata-light));
 }
 
 :root[data-theme="light"] .vata-key[data-lit="true"] .vata-legend {
   fill: color-mix(
     in srgb,
-    var(--legend-light) calc(var(--vata-gain) * 100%),
+    var(--legend-light) calc(var(--vata-light) * 100%),
     var(--alloy-text)
   );
 }

@@ -89,7 +89,7 @@ for (const locale of ["pt-BR", "en"]) {
       assert.equal(host.querySelector(".vata-note"), null);
     });
     state.write = { enabled: false, access: null, pending: null, last: null };
-    state.read.snapshot.reading.effect.id = 12;
+    state.read.snapshot.reading.effect.id = 20;
     await lighting(locale, state, (host, caption, description) => {
       assert.ok(
         caption.endsWith(locale === "en" ? "No preview" : "Sem prévia"),
@@ -395,6 +395,146 @@ test("REF-042 · o Spectrum percorre as cores, para fora de vista e retoma do po
     assert.ok(own().size > 10);
     assert.equal(group().dataset.moving, undefined);
   }
+  await act(async () => root.unmount());
+  host.remove();
+});
+
+test("REF-042 · os outros efeitos se movem tecla a tecla e devolvem as teclas ao sair", async () => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  const geometry = KEYBOARD_GEOMETRIES[0];
+  const motion = (mode, change) => ({
+    kind: "motion",
+    mode,
+    color: { r: 0, g: 0, b: 255 },
+    gain: 0.5,
+    stepMs: 4,
+    reverse: false,
+    ...change,
+  });
+  const show = (emission, props = {}) =>
+    act(async () =>
+      root.render(
+        createElement(KeyboardPreview, {
+          geometry,
+          emission,
+          layoutName: "ABNT2",
+          rate: "high",
+          ...props,
+        }),
+      ),
+    );
+  const read = (name) =>
+    [...host.querySelectorAll(".vata-key")].map((key) =>
+      key.style.getPropertyValue(name),
+    );
+  const levels = () => read("--vata-level");
+  const moving = () =>
+    host.querySelector(".vata-key").parentElement.dataset.moving;
+  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  // A Nuvem: a cor escolhida em todas, e a claridade de cada uma muda.
+  await show(motion(2));
+  assert.deepEqual([...new Set(read("--glow-light"))], ["#0000FF"]);
+  const first = levels();
+  assert.ok(new Set(first).size > 3);
+  await wait(300);
+  assert.notDeepEqual(levels(), first);
+  assert.equal(moving(), "true");
+
+  // Tela coberta: para onde está.
+  await show(motion(2), { active: false });
+  const paused = levels();
+  await wait(100);
+  assert.deepEqual(levels(), paused);
+  assert.equal(moving(), undefined);
+
+  // Rainbow: cada tecla com o próprio matiz, no brilho do efeito.
+  await show(motion(11));
+  assert.ok(new Set(read("--glow-light")).size > 20);
+  assert.deepEqual([...new Set(levels())], [""]);
+  // Sair dele devolve as cores ao React, inclusive para a mesma cor.
+  const [stale] = read("--glow-light");
+  const rgb = [1, 3, 5].map((at) => parseInt(stale.slice(at, at + 2), 16));
+  await show({
+    kind: "uniform",
+    color: { r: rgb[0], g: rgb[1], b: rgb[2] },
+    gain: 1,
+  });
+  assert.equal(new Set(read("--glow-light")).size, 1);
+  assert.deepEqual([...new Set(levels())], [""]);
+
+  // Sem animação ou sem velocidade conhecida: um quadro parado.
+  for (const [emission, props] of [
+    [motion(3), { animate: false }],
+    [motion(3, { stepMs: null }), {}],
+  ]) {
+    await show(emission, props);
+    const still = levels();
+    assert.ok(new Set(still).size > 3);
+    await wait(100);
+    assert.deepEqual(levels(), still);
+    assert.equal(moving(), undefined);
+  }
+  await act(async () => root.unmount());
+  host.remove();
+});
+
+test("REF-042 · nos efeitos reativos, a tecla de exemplo e as apertadas acendem", async () => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  const geometry = KEYBOARD_GEOMETRIES[0];
+  const reactive = {
+    kind: "motion",
+    mode: 7,
+    color: { r: 255, g: 0, b: 0 },
+    gain: 1,
+    stepMs: 20,
+    reverse: false,
+  };
+  const show = (props = {}) =>
+    act(async () =>
+      root.render(
+        createElement(KeyboardPreview, {
+          geometry,
+          emission: reactive,
+          layoutName: "ABNT2",
+          rate: "high",
+          ...props,
+        }),
+      ),
+    );
+  const lit = () =>
+    [...host.querySelectorAll(".vata-key")].flatMap((key, index) =>
+      Number(key.style.getPropertyValue("--vata-level")) > 0
+        ? [geometry.keys[index].id]
+        : [],
+    );
+  const press = (init, target = document.body) =>
+    target.dispatchEvent(
+      new window.KeyboardEvent("keydown", { bubbles: true, ...init }),
+    );
+  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  await show();
+  assert.deepEqual(lit(), ["key.letra_h"]);
+  press({ code: "KeyP" });
+  // Segurar a tecla não repete, e o que se digita num campo não aparece.
+  press({ code: "KeyQ", repeat: true });
+  const field = document.createElement("input");
+  document.body.append(field);
+  press({ code: "KeyW" }, field);
+  field.remove();
+  await wait(150);
+  assert.deepEqual(lit().sort(), ["key.letra_h", "key.letra_p"]);
+
+  // Tela coberta ou sem animação: não escuta. O quadro parado é o exemplo.
+  await show({ animate: false });
+  press({ code: "KeyM" });
+  await wait(60);
+  assert.deepEqual(lit(), ["key.letra_h"]);
   await act(async () => root.unmount());
   host.remove();
 });
