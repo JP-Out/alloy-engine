@@ -143,7 +143,7 @@ fn start_demo_clock(state: &Arc<Mutex<Published>>) {
                     && demo.next().is_some_and(|next| now >= next)
                     && demo.tick(now)
                 {
-                    state.astro_changed(None);
+                    state.demo_changed();
                 }
                 if state.dex.as_mut().is_some_and(|dex| dex.tick(now)) {
                     state.dex_notify();
@@ -213,42 +213,7 @@ impl Inventory {
                 device.hid_generation = None;
             }
             let demo = DemoAstro::new(device, scenario, fixture);
-            if let Some(capability) = device
-                .capabilities
-                .iter_mut()
-                .find(|c| c.id == alloy_core::CapabilityId::Battery)
-            {
-                capability.freshness = demo
-                    .snapshot
-                    .battery
-                    .map_or(alloy_core::ValueFreshness::Missing, |sample| {
-                        sample.freshness
-                    });
-                capability.value = demo
-                    .snapshot
-                    .battery
-                    .map(|sample| alloy_core::CapabilityValue::BatteryPercent(sample.percent));
-                capability.availability =
-                    if capability.freshness == alloy_core::ValueFreshness::Stale {
-                        alloy_core::Availability::Stale
-                    } else {
-                        demo.snapshot.hid_access.availability
-                    };
-                capability.can_read =
-                    demo.snapshot.battery.is_some() && demo.snapshot.hid_access.can_write;
-            }
-            device.battery_power = demo
-                .snapshot
-                .battery
-                .filter(|s| s.freshness == alloy_core::ValueFreshness::Current)
-                .map(|s| s.power);
-            device.headset = Some(match demo.snapshot.headset {
-                alloy_core::astro::HeadsetState::On | alloy_core::astro::HeadsetState::Docked => {
-                    alloy_core::ConnectionState::Connected
-                }
-                alloy_core::astro::HeadsetState::Off => alloy_core::ConnectionState::Disconnected,
-                alloy_core::astro::HeadsetState::Unknown => alloy_core::ConnectionState::Unknown,
-            });
+            demo.reflect_inventory(device);
             Some(demo)
         });
         let dex = mode.and_then(|_| {
@@ -1381,7 +1346,7 @@ impl Published {
         true
     }
 
-    fn astro_snapshot(&self, id: &DeviceId, generation: u32) -> Option<AstroSnapshot> {
+    pub(crate) fn astro_snapshot(&self, id: &DeviceId, generation: u32) -> Option<AstroSnapshot> {
         let device = self.snapshot.devices.iter().find(|device| {
             device.id == *id
                 && device.model == DeviceModel::AstroA50Gen4PcXbox
@@ -1496,6 +1461,23 @@ impl Published {
         next.revision = self.astro_revision;
         next.confirmed_operation_id = self.astro_operation;
         Some(next)
+    }
+
+    /// Publishes a change of the simulated headset, also to the Home.
+    fn demo_changed(&mut self) {
+        let mut devices = self.snapshot.devices.clone();
+        if let Some(demo) = &self.demo
+            && let Some(device) = devices
+                .iter_mut()
+                .find(|device| device.id == demo.snapshot.id)
+        {
+            demo.reflect_inventory(device);
+        }
+        let previous = self.astro_revision;
+        self.replace(self.snapshot.discovery, devices);
+        if self.astro_revision == previous {
+            self.astro_changed(None);
+        }
     }
 
     fn astro_changed(&mut self, confirmed_operation: Option<u32>) {
@@ -2133,6 +2115,46 @@ mod tests {
             assert!(!render(&state).sidetone_access.can_write);
             assert_eq!(render(&state).firmware_unvalidated, reason);
         }
+    }
+
+    #[test]
+    fn the_simulated_wait_ends_with_the_first_reading() {
+        let demo = Inventory::with_demo(
+            Some(SimulationScenario::Present),
+            true,
+            DemoScenario::Connecting,
+            #[cfg(target_os = "linux")]
+            None,
+            None,
+        );
+        let mut state = demo.state.lock().unwrap();
+        let view = |state: &Published| {
+            let device = state.snapshot.devices[0].clone();
+            let page = state.astro_snapshot(&device.id, device.generation).unwrap();
+            assert_eq!(page.connecting, device.connecting);
+            (device, page)
+        };
+        let (device, page) = view(&state);
+        assert!(device.connecting);
+        assert_eq!(device.battery_power, None);
+        assert!(page.battery.is_none() && page.base_firmware.is_none());
+        assert!(!page.sidetone_access.can_write);
+        // The system audio does not wait for the headset.
+        assert!(page.routes.iter().all(|route| route.access.can_write));
+        assert_eq!(page.balance, Some(0));
+
+        let inventory = state.snapshot.revision;
+        let end = std::time::Instant::now() + std::time::Duration::from_secs(21);
+        assert!(state.demo.as_mut().unwrap().tick(end));
+        state.demo_changed();
+        let (device, next) = view(&state);
+        assert!(!device.connecting);
+        assert_eq!(device.headset, Some(alloy_core::ConnectionState::Connected));
+        assert!(state.snapshot.revision > inventory);
+        assert!(next.revision > page.revision);
+        assert!(next.sidetone_access.can_write);
+        assert_eq!(next.routes, page.routes);
+        assert!(!state.demo.as_mut().unwrap().tick(end), "uma vez só");
     }
 
     #[test]

@@ -1941,3 +1941,315 @@ fn the_click_bench_restores_the_simulated_headset_and_recovers_after_an_interrup
         assert!(headset.state() == before);
     }
 }
+
+// REF-012 and REF-016 (TESTING.md). Run by diagnosticos/astro_eq_acustica/slots.py.
+// The session of the application reads the slots right after opening the device and
+// activates another one right after reopening it, as when the window comes back.
+// Only Activate is ever sent: bands, names, native settings and SAVE_VALUES are
+// refused here and by the gates. `simulado` runs the same steps without a headset.
+#[test]
+#[ignore = "REFs 012 e 016: troca o slot em uso do ASTRO, sem gravar; exige autorização específica"]
+fn authorized_astro_slot_reopen() {
+    let mode = std::env::var("ALLOY_ASTRO_SLOT_BENCH").expect("modo específico obrigatório");
+    let records = ref_record_dir();
+    let next = || std::io::stdin().lines().next()?.ok();
+    match mode.as_str() {
+        "approved-trocar" => slot_bench(
+            &records,
+            || {
+                let (context, mut session) = open(SLOT_BENCH_GATES, |request| {
+                    request.is_none_or(slot_bench_permits)
+                });
+                let device = context.clone();
+                let query = move |request| {
+                    session.transact(
+                        &device,
+                        SLOT_BENCH_GATES,
+                        request,
+                        Instant::now(),
+                        Instant::now,
+                    )
+                };
+                (context, query)
+            },
+            next,
+        ),
+        "simulado" => {
+            let headset = super::a50_memory::save_tests::simulated_headset();
+            slot_bench(&records, || simulated_link(&headset), next);
+        }
+        _ => panic!("modo desconhecido"),
+    }
+}
+
+const SLOT_BENCH_GATES: Gates = Gates {
+    eq_activate_bench: true,
+    eq_volatile_bench: true,
+    ..Gates::READ_ONLY
+};
+
+fn slot_bench_permits(request: Request) -> bool {
+    matches!(request, Request::Equalizer(EqReport::Activate(1..=3))) || !request.modifies()
+}
+
+fn simulated_link(
+    headset: &super::a50_memory::save_tests::SimulatedHeadset,
+) -> (
+    Context,
+    impl FnMut(Request) -> Result<Reply, OperationError> + '_,
+) {
+    let context = Context {
+        device: alloy_core::DeviceId::from_verified_key("bench").unwrap(),
+        usb_generation: 1,
+        hid_generation: 1,
+    };
+    let query = |request| {
+        assert!(slot_bench_permits(request), "{request:?}");
+        headset.answer(request)
+    };
+    (context, query)
+}
+
+// `next` asks for "trocar" (reopen and activate at once) or "conflito" (another program
+// changes the slot while the session is away; the activation must be refused). Anything
+// else, or the end of the input, returns the slot and finishes.
+fn slot_bench<Q: FnMut(Request) -> Result<Reply, OperationError>>(
+    records: &std::path::Path,
+    mut connect: impl FnMut() -> (Context, Q),
+    mut next: impl FnMut() -> Option<String>,
+) {
+    use std::cell::{Cell, RefCell};
+
+    use super::{
+        a50_backup::test_dir,
+        a50_memory::{MemoryRequest, MemorySession, read_firmware, validated},
+    };
+    use alloy_core::{
+        Availability,
+        astro::{
+            equalizer::memory::{
+                EqMemoryIntent, EqMemorySnapshot, EqPhysicalIntent, EqReply, await_active_slot,
+                read_memory, verify_volatile,
+            },
+            transport::read_known_native,
+        },
+    };
+
+    const STOP: &str = "resultado inconclusivo; não repetir, usar estalo.py --restaurar";
+    // A closed terminal must not stop the bench before the slot is returned.
+    let say = |line: &str| {
+        let mut out = std::io::stdout();
+        writeln!(out, "{line}").and_then(|()| out.flush()).ok();
+    };
+    // The test harness leaves its own line open.
+    say("");
+    let (context, link) = connect();
+    let link = RefCell::new(Some(link));
+    let sent = Cell::new(0);
+    let query = |request: Request| {
+        sent.set(sent.get() + usize::from(request.modifies()));
+        (link.borrow_mut().as_mut().expect("conexão aberta"))(request)
+    };
+    // The previous handle is closed first, as the worker does.
+    let mut reopen = || {
+        link.replace(None);
+        let (again, query) = connect();
+        assert_eq!(again, context, "{STOP}");
+        link.replace(Some(query));
+    };
+    let stable = || {
+        let observe = || {
+            (
+                read_memory(&mut |request| query(request)).expect(STOP),
+                read_known_native(&mut |request| query(request)).expect(STOP),
+            )
+        };
+        let first = observe();
+        assert_eq!(observe(), first, "leituras divergentes; {STOP}");
+        first
+    };
+    // Outside the session under test: another program, or the return at the end.
+    let activate = |state: &EqMemory, target: u8| {
+        let send = |report| {
+            if query(Request::Equalizer(report))? != Reply::Equalizer(EqReply::Echo) {
+                return Err(OperationError::Malformed);
+            }
+            await_active_slot(
+                state.active_slot,
+                target,
+                || match query(Request::Equalizer(EqReport::ActiveSlot))? {
+                    Reply::Equalizer(EqReply::Slot(n)) => Ok(n),
+                    _ => Err(OperationError::Malformed),
+                },
+                || thread::sleep(Duration::from_millis(100)),
+            )
+            .map_err(|_| OperationError::Partial)
+        };
+        let intent = EqMemoryIntent::Activate { slot: target };
+        let read = || read_memory(&mut |request| query(request));
+        verify_volatile(state, &intent, read, send).expect(STOP)
+    };
+
+    assert!(
+        validated(read_firmware(&query).expect("firmware da base e do fone")),
+        "firmware fora da evidência"
+    );
+    let (first, native) = stable();
+    let slot = first.active_slot;
+    assert!(
+        first.slots.iter().all(EqSlotBanks::active_matches_saved),
+        "EQ com alterações não gravadas; cancelar"
+    );
+    let backup = ref_state(&first, &native);
+    ref_write(records, "backup.json", &backup);
+    let own = records.join("sessao");
+    std::fs::create_dir(&own).expect("registros da sessão");
+    let own = test_dir(&own);
+
+    let mut session = MemorySession::default();
+    session.firmware_lock.0 = true;
+    let run = |session: &mut MemorySession,
+               request|
+     -> (Result<EqMemorySnapshot, OperationError>, u128) {
+        let started = Instant::now();
+        let result = session.run(request, SLOT_BENCH_GATES, Some(&own), &context, query);
+        let elapsed = started.elapsed().as_millis();
+        (
+            result.map(|()| session.snapshot(Availability::Available, SLOT_BENCH_GATES)),
+            elapsed,
+        )
+    };
+
+    reopen();
+    let (read, elapsed) = run(&mut session, MemoryRequest::Read);
+    let mut failure = match &read {
+        Ok(snapshot) if snapshot.memory.as_ref() == Some(&first) => {
+            say(&format!("LEITURA {elapsed} ms"));
+            None
+        }
+        _ => Some("a leitura ao abrir não trouxe os slots".to_owned()),
+    };
+    let mut revision = read.ok().and_then(|snapshot| snapshot.revision);
+    let mut current = slot;
+    while failure.is_none() {
+        say("PRONTO");
+        let command = next();
+        let conflict = match command.as_deref() {
+            Some("trocar") => false,
+            Some("conflito") => true,
+            _ => break,
+        };
+        // The window was hidden and came back: the reading loses its authority.
+        reopen();
+        session.invalidate();
+        let mut target = current % 3 + 1;
+        if conflict {
+            let state = read_memory(&mut |request| query(request)).expect(STOP);
+            activate(&state, target);
+            current = target;
+            target = current % 3 + 1;
+        }
+        let before = sent.get();
+        let change = MemoryRequest::Change {
+            revision: revision.expect("revisão da leitura"),
+            intent: EqPhysicalIntent::Activate { slot: target },
+        };
+        let (result, elapsed) = run(&mut session, change);
+        let writes = sent.get() - before;
+        match result {
+            Ok(snapshot)
+                if !conflict
+                    && writes == 1
+                    && snapshot.memory.as_ref().map(|memory| memory.active_slot)
+                        == Some(target) =>
+            {
+                say(&format!("TROCA {current} -> {target} em {elapsed} ms"));
+                current = target;
+                revision = snapshot.revision;
+            }
+            Err(OperationError::Stale) if conflict && writes == 0 => {
+                say("CONFLITO recusado, nada enviado");
+                match run(&mut session, MemoryRequest::Read).0 {
+                    Ok(snapshot) => revision = snapshot.revision,
+                    Err(error) => failure = Some(format!("leitura após o conflito: {error:?}")),
+                }
+            }
+            result => {
+                let error = result.err();
+                failure = Some(format!(
+                    "{} para o slot {target}: erro {error:?}, {writes} comando(s) enviado(s)",
+                    command.unwrap_or_default()
+                ));
+            }
+        }
+    }
+
+    // Anything but the slot in use was changed by something else: nothing is written.
+    let now = read_memory(&mut |request| query(request)).expect(STOP);
+    let mut expected = first.clone();
+    expected.active_slot = now.active_slot;
+    assert_eq!(
+        now, expected,
+        "slots diferentes do backup; nada foi escrito"
+    );
+    if now.active_slot != slot {
+        activate(&now, slot);
+    }
+    let last = stable();
+    ref_write(records, "final.json", &ref_state(&last.0, &last.1));
+    assert_eq!(last, (first, native), "estado final difere do backup");
+    say("CONCLUIDO: slots e ajustes iguais ao backup.");
+    if let Some(failure) = failure {
+        say(&format!("FALHOU: {failure}"));
+        panic!("{failure}");
+    }
+}
+
+#[test]
+fn the_slot_bench_returns_the_slot_at_the_end_and_after_an_interruption() {
+    use super::a50_memory::save_tests::simulated_headset;
+
+    let script = ["trocar", "trocar", "conflito", "trocar", "trocar"];
+    for commands in 0..=script.len() {
+        let headset = simulated_headset();
+        let before = headset.state();
+        let records = tempfile::tempdir().unwrap();
+        // The input ends early, as with Ctrl+C or a closed terminal.
+        let mut input = script[..commands].iter().map(ToString::to_string);
+        slot_bench(records.path(), || simulated_link(&headset), || input.next());
+        assert!(headset.state() == before);
+        assert_eq!(
+            ref_load(records.path(), "final.json"),
+            ref_load(records.path(), "backup.json")
+        );
+    }
+}
+
+#[test]
+fn a_slot_bench_cut_off_is_undone_by_the_restore_of_the_click_bench() {
+    use super::a50_memory::save_tests::simulated_headset;
+
+    let headset = simulated_headset();
+    let before = headset.state();
+    let slot = before.0.active_slot;
+    let records = tempfile::tempdir().unwrap();
+    let mut input = ["trocar"].into_iter();
+    let cut = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        slot_bench(
+            records.path(),
+            || simulated_link(&headset),
+            || Some(input.next().expect("processo encerrado").into()),
+        );
+    }));
+    assert!(cut.is_err());
+    assert_ne!(headset.state().0.active_slot, slot);
+    click_bench(
+        true,
+        slot,
+        records.path(),
+        |request| headset.answer(request),
+        |_| {},
+        || None,
+    );
+    assert!(headset.state() == before);
+}

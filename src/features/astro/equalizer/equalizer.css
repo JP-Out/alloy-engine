@@ -725,6 +725,15 @@
   border-color: var(--alloy-outline-high);
 }
 
+.eq-memory-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--alloy-muted);
+  font-size: 14px;
+  line-height: 20px;
+}
+
 .eq-saving {
   animation: eq-saving 1s linear infinite;
 }

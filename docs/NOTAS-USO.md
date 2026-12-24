@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Evitar textos explicativos sobre o funcionamento interno da interface (tooltips e notas do tipo "como isso funciona"): manter apenas mensagens curtas que informem um fato ou um estado úteis ao usuário. Manter tudo padronizado: usar somente as cores, os tamanhos e os espaçamentos já definidos no Design System (quadro Foundations do Figma: https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65), sem inventar valores novos; se faltar um valor, defini-lo primeiro no Figma a partir dos tokens existentes. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 14 referências pendentes — nenhuma de interface, 6 de lógica e 8 de prototipação.
+**Resumo:** 12 referências pendentes — nenhuma de interface, 5 de lógica e 7 de prototipação.
 
 ## Ordem de execução
 
@@ -89,7 +89,7 @@ Prototipar com os componentes e tokens do Foundations, nos dois temas, e entrega
 
 **3b. Com dispositivo físico (leituras e escritas ao vivo reversíveis seguem a exceção do AGENTS.md; parar para autorização antes de gravação em memória, ação física ou outro caso que ele não libere):**
 
-**Situação em 22/12/2026:** concluída a REF-039 (PR #75). As REFs 018 e 047 passaram no A50 em 23/12/2026 e esperam o merge do PR #94; as demais estão pendentes.
+**Situação em 24/12/2026:** concluídas a REF-039 (PR #75) e as REFs 012 e 016 (PR #96). As REFs 018 e 047 passaram no A50 em 23/12/2026 e esperam o merge do PR #94; as demais estão pendentes.
 
 | Ordem | REF     | O que investigar                                                   | Destrava                                 |
 | ----- | ------- | ------------------------------------------------------------------ | ---------------------------------------- |
@@ -126,7 +126,7 @@ Prototipar com os componentes e tokens do Foundations, nos dois temas, e entrega
 | 3     | REF-043 | Tecla pressionada acende e esmaece na prévia (PR #84, concluída) | Onda 2                                    |
 | 4     | REF-025 | Novos layouts e formatos de teclado                             | Onda 3a                                   |
 | 5     | REF-048 | Tela do mouse Logitech DEX: prototipar só o que ele controla    | Aprovada; tela em revisão                 |
-| 6     | REF-049 | Não exibir o P/N do periférico na interface                     | Aplicar a todas as telas de Identificação |
+| 6     | REF-049 | Não exibir o P/N do periférico na interface (concluída)         | Aplicar a todas as telas de Identificação |
 | 7     | REF-050 | Controles do mouse em dois cards, com níveis de DPI na memória  | Tela na main; ensaio dos níveis           |
 | 8     | REF-051 | Perfis do mouse: faixa de perfis (ideia futura)                 | Guardada; depende de remapear botões      |
 
@@ -554,7 +554,8 @@ Ajustes de regras, estados, navegação e interação. Inclui, futuramente, regr
 ### REF-012 — Carregar automaticamente as memórias do headset ao abrir o equalizador
 
 - **Data:** 12/12/2026
-- **Status:** Pendente
+- **Status:** Concluída (23/12/2026, PR #96). Imagens e merge aprovados pelo usuário. Passou no [ensaio no A50](../TESTING.md#resultado-no-a50--23122026-1), sem gravação, na segunda tentativa: na primeira, a base estava com um bloqueio de segurança de causa desconhecida (REF-068).
+- **Solução:** O Equalizador lê os três slots ao abrir e ao voltar a ficar visível, sem escrever nada. **Ler memória** deixa de ser permanente e só aparece depois de uma falha. Recarregar (REF-011) também relê. O comportamento abaixo é o anterior à mudança. [Validação](../TESTING.md#ref-012-e-ref-016--leitura-automática-e-ativação-de-slots).
 - **Área:** ASTRO A50 / Equalizador
 - **Categoria:** Lógica e comportamento funcional
 - **Comportamento atual:** Ao acessar o equalizador, as memórias físicas do headset não são apresentadas até que o usuário pressione o botão `Ler memória`.
@@ -572,7 +573,9 @@ Ajustes de regras, estados, navegação e interação. Inclui, futuramente, regr
 ### REF-016 — Investigar conflito de memória ao ativar slots do headset
 
 - **Data:** 12/12/2026
-- **Status:** Pendente — investigação de falha
+- **Status:** Concluída (23/12/2026, PR #96). Merge aprovado pelo usuário. No [ensaio no A50](../TESTING.md#resultado-no-a50--23122026-1), seis trocas logo após reabrir a interface HID foram confirmadas, e uma mudança real foi recusada sem nada enviado.
+- **Causa comprovada em teste:** Ao voltar de oculta, a janela reabre a interface HID e a leitura anterior perde a validade. Uma ativação pedida antes da próxima consulta, em até dois segundos, era recusada como conflito, sem nada ter mudado e sem nada ser enviado ao headset. Não há como provar que esse foi o gatilho do relato de 12/12/2026; ele é compatível com o aviso descrito.
+- **Solução:** A ativação relê a memória inteira antes de enviar. Se nada mudou, segue; se algo mudou, nada é enviado. Gravar e restaurar mantêm a recusa. [Validação](../TESTING.md#ref-012-e-ref-016--leitura-automática-e-ativação-de-slots).
 - **Área:** ASTRO A50 / Equalizador / Memória do headset
 - **Categoria:** Lógica e comportamento funcional
 - **Comportamento atual:** Durante o uso das memórias físicas do headset, especialmente ao acionar `Ativar slot`, o aplicativo apresenta o aviso: “A memória mudou durante a leitura. Atualize para comparar.” Ainda não foi confirmado se a ativação física é concluída, bloqueada ou se o aviso é indevido.
@@ -777,6 +780,7 @@ Ajustes de regras, estados, navegação e interação. Inclui, futuramente, regr
 
 - **Data:** 13/12/2026
 - **Status:** Pendente — investigação e validação em bancada
+- **Seletor (24/12/2026):** alternativa A da [prancha](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/?node-id=920-56307) aprovada pelo usuário e implementada. A lista abre em colunas de 7 a partir do oitavo efeito, com as colunas que couberem no cartão, e ← → trocam de coluna. Aparecem só os efeitos liberados e o que estiver ativo no teclado. Falta validar os demais efeitos em bancada; até lá, a lista continua com quatro.
 - **Área:** Teclado / Iluminação / Catálogo de efeitos (seletor de efeito e controles de cada efeito)
 - **Categoria:** Lógica e comportamento funcional
 - **Comportamento atual:** O seletor de efeitos do teclado oferece apenas quatro efeitos (Spectrum, Sólido, Corrida das Sombras e Customizável), e, segundo o usuário, dois deles ainda não estão totalmente corretos (ver REF-037 para o Corrida das Sombras e o editor do Customizável, com edição individual de teclas ainda restrita). A documentação do teclado (diagnosticos/redragon/MATRIZ_EFEITOS.md e REDRAGON_VATA_PRO.md) registra que o configurador oficial expõe 19 efeitos (identificadores 1 a 18 e 20; o 19 não existe e não deve ser oferecido), com controles diferentes por efeito: brilho (B), velocidade (V), direção (D), cor global (C) e paleta (P). Grande parte desses efeitos aparece na matriz como estática (nome e fluxo extraídos do pacote oficial) e com escrita no Linux e persistência ainda pendentes de validação.
@@ -1156,7 +1160,7 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
 ### REF-049 — Não exibir o P/N (código de peça) do periférico na interface
 
 - **Data:** 20/12/2026
-- **Status:** Pendente (prototipação). Diretriz para todas as telas de Identificação e Propriedades; nenhum quadro ou código a altera hoje.
+- **Status:** Concluída (23/12/2026), sem mudança de tela. Uma busca nos textos das seis páginas do Figma e no código do aplicativo não encontrou nenhum P/N; o protótipo do DEX (REF-048) também não o inclui. A diretriz continua valendo para telas novas.
 - **Área:** Todos os periféricos / Configurações / Identificação
 - **Categoria:** Prototipação e Design System (decisão de conteúdo das telas de propriedades)
 - **Comportamento desejado (decisão do usuário em 20/12/2026):** O P/N (código de peça da etiqueta) não aparece como texto fixo na tela de propriedades nem em outro ponto da interface. Ele pode constar na documentação de bancada para registrar a unidade testada, como o P/N 810-010257 do DEX em LOGITECH_DEX.md.
@@ -1520,7 +1524,7 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
   - Criar ou duplicar selecionava a nova entrada, mas exigia outro clique para ouvir. Corrigido, também em **Importar**: o novo preset toca como num clique.
   - Após “Restaurar slot 02”, e ao voltar de Controles, PRO continuava selecionado apesar do fim da prévia. Corrigido: o editor abre o slot em uso, com o ganho pendente. Vale também quando a janela oculta encerra a prévia. Um preset que não tocava continua aberto.
   - Reconectar a base com o Alloy aberto bloqueava a conexão 1 a 2 segundos após a enumeração e impedia a recuperação da prévia. Corrigido com uma espera de 20 segundos após a enumeração antes da primeira consulta, sem mudar o bloqueio. Confirmado no A50 em 22/12/2026; 5 segundos não bastaram.
-  - **Melhoria proposta, a decidir pelo usuário:** indicar na tela a espera de 20 segundos após reconectar a base. É uma mudança visual.
+  - **Melhoria proposta:** indicar na tela a espera de 20 segundos após reconectar a base. Aprovada em 23/12/2026 e registrada como REF-064.
   - Estalos nas trocas, em deslocamentos grandes no Avançado e ao encerrar: não são causados só pela prévia. Em 23/12/2026, ocorreram também na main `27ed460`, sem ela, em trocas de slot e numa edição ao vivo. O usuário acha que vêm do próprio fone, o que não está comprovado; falta apertar o botão do headset com o Alloy fechado. Não seguram o PR #87.
   - Leve atraso nas trocas: não medido.
 - **Área:** A50 → Equalizador → Presets.
@@ -1535,7 +1539,7 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
   - Se a pré-escuta estiver indisponível, o editor deixa isso claro. Validar também troca pelo botão do headset, suspensão e interrupção da comunicação.
 - **Decisão (22/12/2026):** O usuário aprovou o [protótipo](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/?node-id=867-54523). O headset só toca o que está em um slot, então a prévia ocupa o slot em uso, sem gravar, e devolve as bandas ao terminar, inclusive ao sair da tela e ao fechar o Alloy. Essa escrita ao fechar é uma exceção registrada no [ASTRO_A50.md](../ASTRO_A50.md#prévia-do-preset). Em 22/12/2026, depois da bancada, o usuário decidiu manter a devolução ao fechar ou sair do Equalizador e registrar a exceção no [AGENTS.md](../AGENTS.md).
 - **Escolhas da implementação, para o usuário avaliar:** Minimizar a janela ou abrir as Configurações também encerra a prévia. Abrir a tela ou editar um preset sem clicar nele não inicia a prévia. Depois de uma queda, a gravação e uma nova prévia esperam **Restaurar slot** ou uma edição naquele slot.
-- **Status:** Concluída (23/12/2026, PR #87). Merge aprovado pelo usuário depois da [bancada](../TESTING.md#ref-060--bancada-física-da-prévia) e da [repetição no A50](../TESTING.md#ref-060--repetição-no-a50), que passou nos seis passos sem gravação permanente. À parte: os estalos, também presentes sem a prévia, e a melhoria proposta para a espera de 20 segundos. [Validação](../TESTING.md#ref-060--ouvir-o-preset-com-um-clique).
+- **Status:** Concluída (23/12/2026, PR #87). Merge aprovado pelo usuário depois da [bancada](../TESTING.md#ref-060--bancada-física-da-prévia) e da [repetição no A50](../TESTING.md#ref-060--repetição-no-a50), que passou nos seis passos sem gravação permanente. À parte: os estalos, também presentes sem a prévia, e o aviso da espera de 20 segundos (REF-064). [Validação](../TESTING.md#ref-060--ouvir-o-preset-com-um-clique).
 
 ### REF-063 — Reduzir os estalos ao mudar a equalização do A50
 
@@ -1550,6 +1554,23 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
   - Toda escrita continua confirmada por releitura, sem reenvio, e uma mudança externa interrompe o lote.
   - A [comparação de ouvido no A50](../TESTING.md#ref-063--estalos-ao-mudar-a-equalização) mostra menos estalos por troca de preset do que a ordem anterior.
 - **Status:** Concluída (23/12/2026, PR #92). Merge aprovado pelo usuário. Na [comparação de ouvido no A50](../TESTING.md#resultado-no-a50--23122026), às cegas, a ordem nova estalou menos nas cinco rodadas; o usuário descartou medir pelo microfone do headset. O botão do headset, com o Alloy fechado, estala com som e não em silêncio: esse estalo continua, fora do alcance do Alloy. Reduzir o volume durante a troca de slot pelo Alloy é uma possibilidade, não implementada.
+
+### REF-064 — Avisar que o A50 está conectando
+
+- **Área:** A50 → Home, Controles, Equalizador e Configurações.
+- **Observação:** Depois de conectar a base, o Alloy espera 20 segundos para fazer a primeira leitura (REF-060). Nesse intervalo, a tela mostrava "Sem resposta" e "Indisponível", como se houvesse uma falha.
+- **Decisão (23/12/2026):** O usuário aprovou o [protótipo](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/?node-id=913-55678), depois de pedir que "Sem fio" saísse do cartão da Home quando não há conexão com o headset.
+- **Regra:**
+  - "Conectando…" aparece até a primeira leitura, sem contagem nem notificação. Com o headset desligado, passa a "Desligado". "Sem resposta" fica só para uma falha.
+  - Só os ajustes do headset esperam. Volumes, balanço, microfone, presets e editor continuam livres.
+  - Os slots mostram "—" e são lidos sozinhos quando a base responde. **Ler memória** não aparece durante a espera.
+  - Na Home, o tipo de conexão só acompanha "Conectado" e "Carregando".
+  - O aviso não aparece se a base já estava conectada havia mais de 20 segundos, nem numa conexão bloqueada por segurança.
+- **Limites:** A espera continua a mesma. Nada novo é enviado ao headset.
+- **Critérios de aceite:**
+  - Ao reconectar a base com o Alloy aberto, todas as telas do A50 mostram "Conectando…" e nenhuma mostra "Sem resposta" ou "Indisponível nesta sessão" para os ajustes do headset.
+  - Depois da espera, o estado, os ajustes e os slots aparecem sem clique.
+- **Status:** Concluída (23/12/2026, PR #100). Protótipo e merge aprovados pelo usuário. O aviso passou no [ensaio no A50](../TESTING.md#resultado-do-aviso-no-a50--23122026), sem gravação; os pontos sem registro no aparelho estão listados ali.
 
 ### REF-065 — Editar dispositivo: nome e desenho Alloy Core de cada periférico
 
@@ -1784,3 +1805,16 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 - **No computador do usuário:** enquadrar uma foto larga do teclado e uma alta do mouse e aprovar o aspecto na Home.
 
 **Dependências:** REF-066 e REF-040. **Evidência:** a mesma da REF-065.
+
+### REF-068 — Guardar e mostrar o motivo do bloqueio de segurança do A50
+
+- **Data:** 23/12/2026
+- **Status:** Pendente — causa desconhecida
+- **Área:** ASTRO A50 / Conexão / Segurança
+- **Categoria:** Investigação de falha
+- **Comportamento observado:** No ensaio das REFs 012 e 016, os slots não apareceram ao abrir o Equalizador nem ao religar o headset, e o painel mostrou "Leitura da memória indisponível". A base tinha um bloqueio de segurança criado às 12h02 daquele dia, horas antes do ensaio. Ele só saiu ao reconectar o USB da base; depois, a leitura funcionou.
+- **O que não se sabe:** Que falha criou o bloqueio e em que operação. O registro do sistema sugere que o Alloy foi aberto dois segundos antes, sem prova. O Alloy escreve o motivo só no terminal, e o registro em disco não o guarda.
+- **Comportamento desejado:** Descobrir a causa. Para isso, guardar nos registros do aplicativo o motivo, a hora e a operação que criaram o bloqueio, sem dados privados. Avaliar se a tela deve dizer que a base está bloqueada e que reconectar o USB a libera.
+- **Limites:** Não remover nem encurtar o bloqueio por causa desta ocorrência. Uma mudança visual pede protótipo aprovado.
+- **Critérios de aceite:** Um novo bloqueio deixa motivo, hora e operação consultáveis depois de fechar o Alloy; a causa desta ocorrência é identificada ou registrada como não reproduzida.
+- **Evidência:** [Ensaio no A50](../TESTING.md#resultado-no-a50--23122026-1).

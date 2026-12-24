@@ -224,7 +224,7 @@ A primeira série do release em modo real usou três perfis XDG temporários, te
 
 ### Ensaios sem efeitos físicos
 
-O contrato ASTRO só recebe operações semânticas. A demonstração usa `ALLOY_SIMULATION_SCENARIO=present` e, opcionalmente, `ALLOY_ASTRO_DEMO`. Os casos são `on`, `off`, `disconnected`, `low_battery`, `charging`, `stale`, `permission_denied`, `no_game`, `no_chat`, `no_microphone`, `write_failure`, `external`, `conflict` e `timeout`, além dos cinco da [REF-058](#ref-058--gravar-os-ajustes-do-headset-sozinho). No modo normal, a escolha de uma fixture não modifica o inventário nem concede acesso. O núcleo testa decodificação, ecos, faixas, geração, falhas de acesso, silêncio, validade de amostra, escala linear e restauração simulada. O shell testa associação e revisão das instâncias, independência do mute, comportamento de falha e balanço simulado.
+O contrato ASTRO só recebe operações semânticas. A demonstração usa `ALLOY_SIMULATION_SCENARIO=present` e, opcionalmente, `ALLOY_ASTRO_DEMO`. Os casos são `on`, `off`, `disconnected`, `low_battery`, `charging`, `stale`, `permission_denied`, `no_game`, `no_chat`, `no_microphone`, `write_failure`, `external`, `conflict` e `timeout`, além de `connecting`, da [REF-064](#ref-064--aviso-de-espera-da-base), e dos cinco da [REF-058](#ref-058--gravar-os-ajustes-do-headset-sozinho). No modo normal, a escolha de uma fixture não modifica o inventário nem concede acesso. O núcleo testa decodificação, ecos, faixas, geração, falhas de acesso, silêncio, validade de amostra, escala linear e restauração simulada. O shell testa associação e revisão das instâncias, independência do mute, comportamento de falha e balanço simulado.
 
 ```sh
 cargo test --locked -p alloy-engine passive_astro_node_props -- --ignored --nocapture
@@ -1902,7 +1902,7 @@ Nenhum passo grava na memória permanente. Substitui os passos 1 e 4 do [roteiro
 
 | Passo | Resultado esperado |
 | --- | --- |
-| 1. **Ler memória** e clicar em um slot fora de uso, com som no canal Jogo | "Ativando…", depois "Em uso" no cartão clicado; o som e o editor passam a ser os dele |
+| 1. Esperar os slots aparecerem e clicar em um slot fora de uso, com som no canal Jogo | "Ativando…", depois "Em uso" no cartão clicado; o som e o editor passam a ser os dele |
 | 2. Mudar um ganho e clicar em outro slot | O primeiro fica "Não gravado"; ao voltar a ele, a edição está no editor e no som |
 | 3. Trocar pelo botão do headset, com um slot aberto | Em cerca de dois segundos, "Em uso" e o editor vão para o novo slot |
 | 4. Repetir com um preset aberto | Só "Em uso" muda de cartão |
@@ -1920,7 +1920,7 @@ Nenhum passo grava na memória permanente. Substitui os passos 1 e 4 do [roteiro
 
 | Cenário | Resultado |
 | --- | --- |
-| Abrir o Equalizador e ler a memória | "Leia a memória para ouvir" some; nenhuma prévia começa |
+| Abrir o Equalizador e esperar os slots | "Lendo a memória…" some; nenhuma prévia começa |
 | Clicar em PRO e em MEDIA | "Em prévia" no editor e no slot 02; botões da prévia |
 | **Encerrar prévia** | O slot 02 abre com as bandas de antes |
 | **Aplicar ao slot 02** | "Não gravado" e **Desfazer** disponível |
@@ -2154,6 +2154,56 @@ Executado no `73faacd`, com autorização de João Pedro, que ouviu e respondeu.
 - **Relato a confirmar:** a transcrição automática de uma ligação, sem conferência, registra que, com o tom, o botão só estalou do slot 2 para o 3, e não do 1 para o 2. Se for assim, o estalo depende de quais slots são trocados, talvez da diferença entre as bandas. É hipótese.
 - **O que isso não prova:** que o estalo sumiu, nem a causa dele. A ordem nova foi a que estalou menos, não a que não estalou. Foram uma pessoa, um tom e um par de presets. A rodada 1 foi repetida uma vez, com o mesmo sorteio. Havia Spotify e mpv tocando antes do teste, e não se conferiu se foram pausados.
 
+## REF-012 e REF-016 · Leitura automática e ativação de slots
+
+**Automatizado, sempre com headset simulado.**
+
+- **Leitura ao abrir** (`tests/dom/slot-memory.test.mjs`): uma única leitura, sem clique e só depois de o backend saber que o Equalizador está aberto; "Lendo…" e "—" enquanto não há resposta; **Ler memória** só depois de falha; nova tentativa a cada 10 segundos com o headset fora de alcance; nova leitura ao voltar à janela; nenhuma leitura com acesso negado.
+- **Ativação** (`a50_memory.rs`): com a sessão reaberta e a memória igual, a troca segue com um único relatório; com um ganho ou o slot em uso alterados por fora, nada é enviado, nem na segunda tentativa; sem leitura anterior ou com o headset desligado, nada é enviado. Com a correção desligada, dois desses testes falham.
+- **Fila** (`a50_read.rs`): fechar e reabrir a tela depressa põe a nova leitura na fila, em vez de recusá-la.
+- **Conflito real** (`tests/slot-session.test.mjs`): a troca pelo botão do headset aparece como "O headset mudou de slot antes da troca", com o slot em uso.
+
+**No aplicativo aberto, em simulação** (Build Dev, WebKitGTK sob Xvfb, em inglês, 23/12/2026). Abrir o Equalizador mostrou os três slots sem clique. Minimizar, voltar e clicar logo em outro slot trocou o slot nas três tentativas, sem aviso. Sair e voltar à tela releu os slots. A simulação não passa pela interface HID: a correção da REF-016 está provada pelos testes de `a50_memory.rs`, não por este ensaio. As telas de leitura, falha, conflito e 360 px foram vistas no Chromium, nos dois temas, com respostas simuladas.
+
+**Não verificado.** No A50, a volta da janela com a tela aberta: a reabertura foi feita pela bancada, com a mesma sessão de memória.
+
+### Ensaio das REFs 012 e 016 no A50
+
+Exige autorização, Alloy fechado, headset ligado e nenhum slot com "Não gravado". Nada é gravado na memória permanente. O roteiro muda só o slot em uso, guarda um backup antes e compara os slots e os ajustes no fim.
+
+```sh
+python3 diagnosticos/astro_eq_acustica/slots.py --preparar                        # só compila, sem headset
+python3 diagnosticos/astro_eq_acustica/slots.py <diretório privado novo>          # as duas partes
+python3 diagnosticos/astro_eq_acustica/slots.py --simular <diretório novo>        # a parte 1, sem headset
+python3 diagnosticos/astro_eq_acustica/slots.py --restaurar <diretório da parte 1 interrompida>
+```
+
+| Parte | Quem faz | Resultado esperado |
+| --- | --- | --- |
+| 1. Leitura ao abrir e seis trocas de slot, cada uma logo depois de reabrir a interface HID, com a leitura vencida | Script, menos de um minuto | Leitura igual ao backup, com o tempo; as seis trocas confirmadas, com um comando cada |
+| 1. Uma troca feita por fora com a sessão ausente | Script | O pedido seguinte é recusado como conflito, sem nada enviado |
+| 2. O Alloy Dev aberto só para leitura, com perfil à parte; abrir o Equalizador | Usuário, uma resposta | Os três slots aparecem sem clique |
+| 2. Desligar o headset, esperar e ligar de novo | Usuário, uma resposta | Os slots voltam sozinhos |
+
+A parte 1 usa a mesma sessão de memória do aplicativo sobre o HID real, mas não a janela: a reabertura é feita pela bancada. Com Ctrl+C, com o terminal fechado ou com o roteiro encerrado à força, a bancada devolve o slot e termina; os três casos foram ensaiados com o headset simulado. Se a própria bancada for encerrada, ou se o headset sumir no meio, `--restaurar` devolve o slot e não escreve nada se os slots diferirem do backup.
+
+#### Resultado no A50 · 23/12/2026
+
+Executado à noite, com autorização de João Pedro, no `de0ca3c`, que junta o `0916f43` à REF-064 ("Conectando…"). A sessão de memória, a bancada e o `slots.py` são iguais nos dois. A tela já tinha o aviso da REF-064, então os resultados dela valem para a junção. Nada foi gravado na memória, e o headset terminou igual ao início.
+
+| Verificação | Resultado |
+| --- | --- |
+| Seis trocas de slot logo após reabrir a interface HID | Confirmadas, em 2,6 a 2,9 s cada |
+| Pedido depois de uma troca feita por fora | Recusado como conflito, sem nada enviado |
+| Slots ao abrir o Equalizador, com a base livre | Aparecem sozinhos |
+| Slots ao desligar e ligar o headset | Voltam sozinhos |
+| Slots depois de reconectar a base | Voltam sozinhos |
+
+- **Primeira tentativa da tela: falhou.** Os slots não apareceram ao abrir nem ao religar o headset, e o painel mostrou "Leitura da memória indisponível". A base estava com um bloqueio de segurança criado às 12h02 do mesmo dia, horas antes do ensaio, e nesse estado a leitura não é feita. Reconectar o USB liberou a base, sem criar outro bloqueio, e os slots voltaram.
+- **Segunda tentativa, com a base livre: passou.** Os três slots vieram sozinhos ao abrir, com REFERENCE+ em uso, e ao religar o headset.
+- **Causa do bloqueio: desconhecida.** O motivo só é escrito no terminal e não ficou guardado. O registro do sistema sugere que o Alloy foi aberto dois segundos antes, sem prova. Pendência na [REF-068](docs/NOTAS-USO.md#ref-068--guardar-e-mostrar-o-motivo-do-bloqueio-de-segurança-do-a50).
+- **Não registrado aqui:** o tempo da leitura ao abrir e o tempo individual de cada troca, só a faixa acima.
+
 ## REF-050 · Controles do mouse DEX
 
 **Só com mouse simulado. O app ainda não abre o mouse real.**
@@ -2179,6 +2229,42 @@ A demonstração usa `ALLOY_SIMULATION_SCENARIO=present` e, opcionalmente, `ALLO
 
 **Falta no aparelho:** o [ensaio dos níveis](diagnosticos/logitech-dex/PERFIL.md#ensaio-dos-níveis-de-dpi--ref-050), com autorização própria, e depois o acesso do app ao mouse real.
 
+## REF-064 · Aviso de espera da base
+
+Nos 20 segundos depois de conectar a base do A50, a tela mostra "Conectando…". Regra em [NOTAS-USO.md](docs/NOTAS-USO.md#ref-064--avisar-que-o-a50-está-conectando).
+
+**Automático.** Os testes Rust cobrem a publicação da espera, o fim na primeira tentativa de leitura, a conexão bloqueada e a base conectada havia muito tempo. Os testes de DOM cobrem a Home, Controles, Configurações e o Equalizador, inclusive a leitura dos slots que começa sozinha.
+
+**Simulação.** `ALLOY_SIMULATION_SCENARIO=present ALLOY_ASTRO_DEMO=connecting` abre o Alloy com a base recém-conectada; depois de 20 segundos, o headset simulado responde. Em 23/12/2026, o aplicativo real foi conferido nos dois temas: Home, Controles, Equalizador e Configurações durante a espera, e Home e Equalizador depois dela.
+
+### Ensaio da REF-064 no A50
+
+Roteiro sem gravação. Executado em 23/12/2026; resultado abaixo.
+
+| Passo | Resultado esperado |
+| --- | --- |
+| 1. Com o Alloy aberto na Home e o headset ligado, desconectar e reconectar a base | "Conectando…" em poucos segundos, sem "Sem fio" nem bateria; por volta de 20 segundos depois, "Conectado", "Sem fio" e a bateria |
+| 2. Repetir com o Equalizador aberto | "Conectando…" no cabeçalho e no painel; os três slots aparecem sem clique |
+| 3. Repetir com o headset desligado | "Conectando…" e depois "Desligado" |
+| 4. Fechar e abrir o Alloy com a base conectada há mais de 20 segundos | "Conectando…" não aparece |
+
+#### Resultado do aviso no A50 · 23/12/2026
+
+Versão `de0ca3c`, com o Alloy de teste só em leitura e quatro reconexões da base: três no ensaio longo e uma no curto. O aviso passou. O headset foi lido antes e depois: slot 2 em uso, com slots, bandas e ajustes iguais. Nada foi gravado. O roteiro do ensaio longo, que também cobria as [REFs 012 e 016](#resultado-no-a50--23122026-1), trocou o slot em uso e o devolveu no fim.
+
+| Passo | Observado |
+| --- | --- |
+| 1. Home | "Conectando…" e depois "Conectado", "Sem Fio" e 66% de bateria, em capturas de 3 a 30 s |
+| 2. Equalizador | "Conectando…" no cabeçalho e na Memória do headset aos 3, 8 e 15 s, com os slots em "—"; aos 21 s, "Conectado", 65% e "Lendo…" |
+| 3. Headset desligado | "Conectando…" e depois "Desligado" |
+| 4. Alloy reaberto com a base conectada | Sem o aviso |
+
+Os slots carregados foram vistos pelo usuário em outra reconexão: ele acompanhou o aviso na Home e só depois entrou no Equalizador.
+
+**Base bloqueada por segurança.** No início, a base estava bloqueada desde antes do ensaio. O Equalizador mostrou "Leitura da memória indisponível" e não leu os slots; reconectar a base liberou a leitura. A causa é desconhecida e está na [REF-068](docs/NOTAS-USO.md#ref-068--guardar-e-mostrar-o-motivo-do-bloqueio-de-segurança-do-a50).
+
+**Sem registro:** se "Sem Fio" e a bateria ficaram ocultos durante o aviso na Home; o tempo exato até a primeira leitura; os slots preenchidos com o Equalizador aberto durante toda a espera; há quantos segundos a base estava conectada no passo 4; e se "Conectando…" ficou de fora com a base bloqueada. Os testes automáticos cobrem esses comportamentos, menos o tempo no aparelho.
+
 ## REF-048 · Configurações do mouse DEX
 
 **Só com mouse simulado**, com os cenários de `ALLOY_DEX_DEMO` da [REF-050](#ref-050--controles-do-mouse-dex). As versões mostradas são as lidas na bancada; o app ainda não as lê do mouse.
@@ -2192,7 +2278,7 @@ A demonstração usa `ALLOY_SIMULATION_SCENARIO=present` e, opcionalmente, `ALLO
 
 ## REF-018 e REF-047 · Balanço e equalizador por canal
 
-**Automatizado, sem headset.** `audio_control.rs` cobre a posição publicada, o volume ajustado com o balanço numa ponta, a mudança externa de volume, a troca e a falta de uma saída e o bloqueio sem a concessão. `tests/dom/balance.test.mjs` cobre a tela: motivo do bloqueio, gesto, **Centralizar** e aviso de ajuste externo. Os testes `closing_*` cobrem a devolução ao fechar, com saídas simuladas e a mesma fila do app: as duas pontas, uma posição intermediária, o centro, a tela já oculta, um volume escolhido no Alloy, um volume mudado por outro programa antes e durante o fechamento, e a falta das saídas. As duas bancadas do ensaio abaixo rodam inteiras com saídas e headset simulados, inclusive com escrita sem confirmação e com outro programa mudando o volume no meio.
+**Automatizado, sem headset.** `audio_control.rs` cobre a posição publicada, o volume ajustado com o balanço numa ponta, a mudança externa de volume, a troca e a falta de uma saída e o bloqueio sem a concessão. `tests/dom/balance.test.mjs` cobre a tela: motivo do bloqueio, gesto, **Centralizar** e aviso de ajuste externo. Os testes `closing_*` cobrem a devolução ao fechar, com saídas simuladas e a mesma fila do app: as duas pontas, uma posição intermediária, o centro, a tela já oculta, um volume escolhido no Alloy, um volume mudado por outro programa antes e durante o fechamento, e a falta das saídas. `a_balance_that_failed_*` cobre um balanço sem conclusão, seguido de um volume escolhido no Alloy ou em outro programa. As duas bancadas do ensaio abaixo rodam inteiras com saídas e headset simulados, inclusive com escrita sem confirmação e com outro programa mudando o volume no meio.
 
 ### Ensaio no A50
 

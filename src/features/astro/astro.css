@@ -88,12 +88,22 @@
   line-height: 18px;
 }
 
-.astro-save-state:is([data-state="saving"], [data-state="saved"]) {
+.astro-save-state:is(
+  [data-state="connecting"],
+  [data-state="saving"],
+  [data-state="saved"]
+) {
   color: var(--alloy-muted);
 }
 
 .astro-save-state:is([data-state="failed"], [data-state="unconfirmed"]) svg {
   color: var(--alloy-error);
+}
+
+/* REF-064: à espera da primeira leitura. O seletor já esmaece sozinho. */
+.astro-slider[data-connecting],
+.astro-row[data-connecting] > .astro-label {
+  opacity: 0.5;
 }
 
 .astro-save-detail[data-empty="false"] {
