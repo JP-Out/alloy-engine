@@ -32,6 +32,9 @@ pub(crate) enum BlockCause {
     Failed(BlockedOperation, OperationError),
     /// A write stopped halfway, or a save ended without its recorded outcome.
     Interrupted(BlockedOperation),
+    /// The preventive block was only partly stored: the write was refused, but the
+    /// copy in the root stays.
+    NotArmed,
     /// The operation ended well, but its preventive block could not be removed.
     NotRemoved,
     /// Already blocked, without a cause seen by this process: a write that the
@@ -72,6 +75,7 @@ impl BlockCause {
                 OperationError::PermissionDenied => by_operation!(operation, "permission_denied"),
             },
             Self::Interrupted(operation) => by_operation!(operation, "interrupted"),
+            Self::NotArmed => "not_armed",
             Self::NotRemoved => "not_removed",
             Self::Found => "already_blocked",
         };

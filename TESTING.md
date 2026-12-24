@@ -2214,6 +2214,7 @@ O primeiro motivo de cada conexão bloqueada entra uma vez em **Configurações 
 | --- | --- |
 | `<operação>_<falha>` | Falha de comunicação que criou o bloqueio |
 | `<operação>_interrupted` | Escrita interrompida, ou gravação sem desfecho registrado |
+| `not_armed` | O bloqueio preventivo foi gravado só em parte: a escrita foi recusada, mas a base ficou bloqueada |
 | `not_removed` | A operação terminou bem, mas o bloqueio preventivo não pôde ser removido |
 | `already_blocked` | Base conectada já bloqueada, sem causa vista por este processo: escrita cortada pelo fim do Alloy, falha anterior ou outro canal |
 

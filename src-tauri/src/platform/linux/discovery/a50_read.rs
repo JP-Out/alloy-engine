@@ -1747,7 +1747,16 @@ impl<'a> UsbBlocks<'a> {
             _ => store(),
         };
         stored
-            .inspect_err(|error| eprintln!("Bloqueio USB do ASTRO não armado: {error}"))
+            .inspect_err(|error| {
+                eprintln!("Bloqueio USB do ASTRO não armado: {error}");
+                // The root copy stays when only a mirror failed, and blocks.
+                if let BlockSource::Shared(safety) = &self.source
+                    && a50_backup::blocked_usb(&dir)
+                        .is_ok_and(|blocked| blocked.contains(usb_token))
+                {
+                    safety.blocks.note(usb_token, BlockCause::NotArmed);
+                }
+            })
             .is_ok()
     }
 
@@ -2071,6 +2080,13 @@ mod shared_block_tests {
         let legacy = mirror.join(crate::platform::linux::safety::BLOCKED);
         std::fs::set_permissions(&legacy, std::fs::Permissions::from_mode(0o500)).unwrap();
         assert!(!blocks.arm("5:6:7:8"));
+        // The copy in the root stays, so the reason is noted (REF-068).
+        assert!(a50_backup::blocked_usb(&root).unwrap().contains("5:6:7:8"));
+        let notes = safety.blocks.listen().unwrap();
+        assert_eq!(
+            notes.try_iter().map(|note| note.code).collect::<Vec<_>>(),
+            ["not_armed"]
+        );
         std::fs::set_permissions(&legacy, std::fs::Permissions::from_mode(0o700)).unwrap();
     }
 
