@@ -36,7 +36,10 @@ use super::{
 };
 use crate::{
     inventory::{Published, astro::HidReading},
-    platform::linux::safety::{DeviceGuard, HardwareSafety, RecordDir, Refusal},
+    platform::linux::safety::{
+        DeviceGuard, HardwareSafety, RecordDir, Refusal,
+        block_log::{BlockCause, BlockedOperation},
+    },
 };
 use alloy_core::{
     astro::equalizer::save_preflight::SaveBlock,
@@ -871,6 +874,7 @@ fn run(
                         let changing = job.request.changes();
                         // Stored before any write, so an exit or a crash mid-operation
                         // leaves the connection blocked after a restart.
+                        let operation = job.request.operation();
                         if changing && !blocks.arm(&target.usb_token) {
                             arm_failed = true;
                             return session.memory.snapshot(
@@ -913,7 +917,13 @@ fn run(
                         );
                         if let Some(error) = transport_error {
                             session.handle = None;
-                            quarantine_after_exchange(&mut retired_usb, &target.usb_token, error);
+                            quarantine_after_exchange(
+                                safety,
+                                &mut retired_usb,
+                                &target.usb_token,
+                                operation,
+                                error,
+                            );
                         }
                         let status = match result {
                             Ok(()) => Availability::Available,
@@ -932,6 +942,11 @@ fn run(
                             || snapshot.record_failure == Some(EqRecordFailure::Outcome)
                         {
                             interrupted_usb.insert(target.usb_token.clone());
+                            note_block(
+                                safety,
+                                &target.usb_token,
+                                BlockCause::Interrupted(operation),
+                            );
                         }
                         if changing {
                             blocks.disarm(&target.usb_token, &retired_usb, &interrupted_usb);
@@ -1021,6 +1036,7 @@ fn run(
             .min();
         blocks.sync(&mut retired_usb, &interrupted_usb);
         release_idle(&mut sessions, &blocks, &retired_usb);
+        note_found(safety, &sessions, &retired_usb);
         let guard = state.lock().unwrap();
         let same = |current: &mut Input| current.version == version && !current.stop;
         if let Some(next) = next {
@@ -1224,7 +1240,13 @@ impl ReadSession {
                 self.handle = None;
                 // The exchange may already have transmitted a request. Only a new
                 // witnessed USB incarnation can recover an ambiguous session.
-                quarantine_after_exchange(retired_usb, &target.usb_token, error);
+                quarantine_after_exchange(
+                    link.safety,
+                    retired_usb,
+                    &target.usb_token,
+                    BlockedOperation::Poll,
+                    error,
+                );
                 self.publish(target, shared, availability(error), now);
                 None
             }
@@ -1525,7 +1547,13 @@ fn apply_edit(
                 }
                 OperationError::Stale => AstroOutcome::Conflict,
                 _ => {
-                    quarantine_after_exchange(retired_usb, &target.usb_token, error);
+                    quarantine_after_exchange(
+                        link.safety,
+                        retired_usb,
+                        &target.usb_token,
+                        BlockedOperation::Setting,
+                        error,
+                    );
                     AstroOutcome::Unknown
                 }
             };
@@ -1719,7 +1747,16 @@ impl<'a> UsbBlocks<'a> {
             _ => store(),
         };
         stored
-            .inspect_err(|error| eprintln!("Bloqueio USB do ASTRO não armado: {error}"))
+            .inspect_err(|error| {
+                eprintln!("Bloqueio USB do ASTRO não armado: {error}");
+                // The root copy stays when only a mirror failed, and blocks.
+                if let BlockSource::Shared(safety) = &self.source
+                    && a50_backup::blocked_usb(&dir)
+                        .is_ok_and(|blocked| blocked.contains(usb_token))
+                {
+                    safety.blocks.note(usb_token, BlockCause::NotArmed);
+                }
+            })
             .is_ok()
     }
 
@@ -1744,6 +1781,9 @@ impl<'a> UsbBlocks<'a> {
         if let Err(error) = lifted {
             // Stays blocked after a restart: conservative, never released.
             eprintln!("Bloqueio USB do ASTRO não removido: {error}");
+            if let BlockSource::Shared(safety) = &self.source {
+                safety.blocks.note(usb_token, BlockCause::NotRemoved);
+            }
         }
     }
 
@@ -1776,9 +1816,31 @@ impl<'a> UsbBlocks<'a> {
     }
 }
 
+fn note_block(safety: Option<&HardwareSafety>, usb_token: &str, cause: BlockCause) {
+    if let Some(safety) = safety {
+        safety.blocks.note(usb_token, cause);
+    }
+}
+
+/// Records the connected devices that were already blocked. Blocks of earlier
+/// connections and roots that cannot be read name no connected device.
+fn note_found(
+    safety: Option<&HardwareSafety>,
+    sessions: &[(Target, ReadSession)],
+    retired: &BTreeSet<String>,
+) {
+    for (target, _) in sessions {
+        if retired.contains(&target.usb_token) {
+            note_block(safety, &target.usb_token, BlockCause::Found);
+        }
+    }
+}
+
 fn quarantine_after_exchange(
+    safety: Option<&HardwareSafety>,
     retired: &mut BTreeSet<String>,
     usb_token: &str,
+    operation: BlockedOperation,
     error: OperationError,
 ) {
     if !matches!(
@@ -1787,6 +1849,7 @@ fn quarantine_after_exchange(
     ) && retired.insert(usb_token.to_owned())
     {
         eprintln!("Conexão USB do ASTRO bloqueada após falha de comunicação: {error:?}");
+        note_block(safety, usb_token, BlockCause::Failed(operation, error));
     }
 }
 
@@ -1814,12 +1877,24 @@ mod quarantine_tests {
             OperationError::Malformed,
         ] {
             assert!(!usb_quarantined(&retired, "original"));
-            quarantine_after_exchange(&mut retired, "original", error);
+            quarantine_after_exchange(
+                None,
+                &mut retired,
+                "original",
+                BlockedOperation::Poll,
+                error,
+            );
             assert!(usb_quarantined(&retired, "original"));
             assert!(!usb_quarantined(&retired, "replacement"));
             retired.clear();
         }
-        quarantine_after_exchange(&mut retired, "original", OperationError::Stale);
+        quarantine_after_exchange(
+            None,
+            &mut retired,
+            "original",
+            BlockedOperation::Poll,
+            OperationError::Stale,
+        );
         assert!(!usb_quarantined(&retired, "original"));
     }
 }
@@ -1859,7 +1934,13 @@ mod block_tests {
         set_mode(&stored, 0o700);
         assert!(blocks.arm("1:2:3:4"));
         set_mode(&stored, 0o500);
-        quarantine_after_exchange(&mut retired, "1:2:3:4", OperationError::Timeout);
+        quarantine_after_exchange(
+            None,
+            &mut retired,
+            "1:2:3:4",
+            BlockedOperation::Poll,
+            OperationError::Timeout,
+        );
         drop(blocks);
         let mut restarted = BTreeSet::new();
         let again = UsbBlocks::load(Some(dir.path()), &mut restarted);
@@ -1929,7 +2010,13 @@ mod block_tests {
         let stored = dir.path().join("astro-usb-blocked");
         std::fs::create_dir(&stored).unwrap();
         set_mode(&stored, 0o500);
-        quarantine_after_exchange(&mut retired, "1:2:3:4", OperationError::Timeout);
+        quarantine_after_exchange(
+            None,
+            &mut retired,
+            "1:2:3:4",
+            BlockedOperation::Poll,
+            OperationError::Timeout,
+        );
         let interrupted = BTreeSet::from(["5:6:7:8".to_owned()]);
         blocks.sync(&mut retired, &interrupted);
         assert!(blocks.failure(&retired));
@@ -1993,6 +2080,13 @@ mod shared_block_tests {
         let legacy = mirror.join(crate::platform::linux::safety::BLOCKED);
         std::fs::set_permissions(&legacy, std::fs::Permissions::from_mode(0o500)).unwrap();
         assert!(!blocks.arm("5:6:7:8"));
+        // The copy in the root stays, so the reason is noted (REF-068).
+        assert!(a50_backup::blocked_usb(&root).unwrap().contains("5:6:7:8"));
+        let notes = safety.blocks.listen().unwrap();
+        assert_eq!(
+            notes.try_iter().map(|note| note.code).collect::<Vec<_>>(),
+            ["not_armed"]
+        );
         std::fs::set_permissions(&legacy, std::fs::Permissions::from_mode(0o700)).unwrap();
     }
 
@@ -2149,7 +2243,13 @@ mod shared_block_tests {
         let mut blocks = UsbBlocks::shared(Some(&stable), &mut retired);
         let session = stable.acquire(TOKEN).unwrap();
         assert!(blocks.arm(TOKEN));
-        quarantine_after_exchange(&mut retired, TOKEN, OperationError::Timeout);
+        quarantine_after_exchange(
+            None,
+            &mut retired,
+            TOKEN,
+            BlockedOperation::Poll,
+            OperationError::Timeout,
+        );
         blocks.disarm(TOKEN, &retired, &BTreeSet::new());
         blocks.sync(&mut retired, &BTreeSet::new());
         assert_eq!(stable.acquire(TOKEN).err(), Some(Refusal::Quarantined));
@@ -2171,7 +2271,13 @@ mod shared_block_tests {
         };
         assert!(session.handle.is_none());
         let mut sessions = vec![(target(), std::mem::take(&mut session))];
-        quarantine_after_exchange(&mut retired, TOKEN, OperationError::Timeout);
+        quarantine_after_exchange(
+            None,
+            &mut retired,
+            TOKEN,
+            BlockedOperation::Poll,
+            OperationError::Timeout,
+        );
         let stored = stable
             .root_path()
             .join(crate::platform::linux::safety::BLOCKED);
@@ -2406,6 +2512,94 @@ mod shared_block_tests {
         session.poll(&selected, ReadScope::Background, link, gates, &mut retired);
         assert!(session.busy.is_none());
         assert!(retired.is_empty());
+    }
+
+    fn noted(safety: &HardwareSafety) -> Vec<&'static str> {
+        let entries = safety.blocks.listen().unwrap();
+        entries.try_iter().map(|entry| entry.code).collect()
+    }
+
+    /// REF-068: the process that blocks says why, once. The next one, which only
+    /// finds the block, says that. The block itself does not change.
+    #[test]
+    fn the_reason_of_a_block_is_noted_once_and_an_inherited_block_is_named() {
+        let dir = tempfile::tempdir().unwrap();
+        let (stable, dev) = pair(dir.path());
+        let none = BTreeSet::new();
+        let sessions = [(target(), ReadSession::default())];
+        let mut retired = BTreeSet::new();
+        let mut blocks = UsbBlocks::shared(Some(&stable), &mut retired);
+        note_found(Some(&stable), &sessions, &retired);
+        quarantine_after_exchange(
+            Some(&stable),
+            &mut retired,
+            TOKEN,
+            BlockedOperation::Poll,
+            OperationError::Timeout,
+        );
+        for _ in 0..3 {
+            blocks.sync(&mut retired, &none);
+            note_found(Some(&stable), &sessions, &retired);
+        }
+        assert_eq!(noted(&stable), ["poll_timeout"]);
+        let root = stable
+            .root_path()
+            .join(crate::platform::linux::safety::BLOCKED);
+        let files = std::fs::read_dir(root)
+            .unwrap()
+            .map(|file| file.unwrap().metadata().unwrap().len())
+            .collect::<Vec<_>>();
+        assert_eq!(files, [0]);
+
+        assert_eq!(dev.prepare(), PhysicalSafety::Ready);
+        let mut inherited = BTreeSet::new();
+        let mut blocks = UsbBlocks::shared(Some(&dev), &mut inherited);
+        for _ in 0..3 {
+            blocks.sync(&mut inherited, &none);
+            note_found(Some(&dev), &sessions, &inherited);
+        }
+        assert_eq!(noted(&dev), ["already_blocked"]);
+    }
+
+    /// Reconnecting the base gives a new token: the old block is not reported, and
+    /// neither is a root that is not ready yet.
+    #[test]
+    fn a_reconnected_base_and_an_unprepared_root_note_nothing() {
+        let dir = tempfile::tempdir().unwrap();
+        let safety = test_safety(dir.path(), ReleaseChannel::Stable, STABLE_IDENTIFIER);
+        let sessions = [(target(), ReadSession::default())];
+        let mut retired = BTreeSet::new();
+        let mut blocks = UsbBlocks::shared(Some(&safety), &mut retired);
+        assert!(usb_quarantined(&retired, TOKEN));
+        note_found(Some(&safety), &sessions, &retired);
+        safety.prepare();
+        a50_backup::block_usb(&safety.root().unwrap(), "1:2:3:3").unwrap();
+        blocks.sync(&mut retired, &BTreeSet::new());
+        assert!(usb_quarantined(&retired, "1:2:3:3"));
+        note_found(Some(&safety), &sessions, &retired);
+        assert!(noted(&safety).is_empty());
+    }
+
+    /// A refusal before anything is sent does not block, so it leaves no reason.
+    #[test]
+    fn a_refused_exchange_notes_nothing() {
+        let dir = tempfile::tempdir().unwrap();
+        let (stable, _) = pair(dir.path());
+        let mut retired = BTreeSet::new();
+        for error in [
+            OperationError::NotAuthorized,
+            OperationError::PermissionDenied,
+            OperationError::Stale,
+        ] {
+            quarantine_after_exchange(
+                Some(&stable),
+                &mut retired,
+                TOKEN,
+                BlockedOperation::Setting,
+                error,
+            );
+        }
+        assert!(retired.is_empty() && noted(&stable).is_empty());
     }
 
     #[test]

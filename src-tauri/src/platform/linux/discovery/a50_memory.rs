@@ -8,7 +8,7 @@ use super::{
     a50_backup::{self, SaveIntent, SaveOutcome},
     a50_preview::Preview,
 };
-use crate::platform::linux::safety::RecordDir;
+use crate::platform::linux::safety::{RecordDir, block_log::BlockedOperation};
 
 use alloy_core::{
     Availability,
@@ -52,6 +52,17 @@ impl MemoryRequest {
     /// Asks for a write, so it needs the armed block of the connection.
     pub(super) fn changes(&self) -> bool {
         matches!(self, Self::Change { .. } | Self::SaveSettings { .. })
+    }
+
+    /// How the records name this operation if it blocks the connection (REF-068).
+    pub(super) fn operation(&self) -> BlockedOperation {
+        if self.saves() {
+            BlockedOperation::MemorySave
+        } else if self.changes() {
+            BlockedOperation::MemoryChange
+        } else {
+            BlockedOperation::MemoryRead
+        }
     }
 
     /// Asks for SAVE_VALUES.
