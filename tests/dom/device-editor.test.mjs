@@ -591,6 +591,42 @@ test("a rotação muda pelo controle deslizante e gira 90° para os dois lados",
   assert.match(transform(), /rotate\(120deg\)/);
 });
 
+// Ao encolher, ou ao girar uma foto estreita, o limite aproxima a posição.
+for (const [label, from, away, back, width] of [
+  ["Escala", { scale: 192, rotation: 0, x: 700, y: 0 }, "63", "192", 1000],
+  ["Rotação", { scale: 200, rotation: 0, x: 0, y: 900 }, "90", "0", 300],
+])
+  test(`${label}: voltar no mesmo gesto, ou Esc, devolve também a posição`, async () => {
+    await framed(from);
+    const image = editor().querySelector("img");
+    Object.defineProperty(image, "naturalWidth", { value: width });
+    Object.defineProperty(image, "naturalHeight", { value: 1000 });
+    const initial = transform();
+    const control = slider(label);
+    const pointer = (kind) =>
+      fire(
+        control,
+        new window.PointerEvent(kind, { bubbles: true, pointerId: 1 }),
+      );
+    const place = (text) => /translate\([^)]*\)/.exec(text)[0];
+    await pointer("pointerdown");
+    await type(away, control);
+    assert.notEqual(place(transform()), place(initial));
+    await type(back, control);
+    assert.equal(transform(), initial);
+    await type(away, control);
+    assert.ok((await press("Escape", {}, control)).defaultPrevented);
+    assert.equal(transform(), initial);
+    await pointer("pointerup");
+    // Solto, o próximo ajuste parte do que está na tela.
+    await pointer("pointerdown");
+    await type(away, control);
+    await pointer("pointerup");
+    const kept = place(transform());
+    await type(back, control);
+    assert.equal(place(transform()), kept);
+  });
+
 test("Redefinir só fica ativo quando há o que desfazer e leva o foco à foto", async () => {
   await framed();
   assert.equal(button("Redefinir").disabled, true);

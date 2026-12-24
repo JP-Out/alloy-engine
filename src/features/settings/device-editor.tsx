@@ -612,13 +612,15 @@ function FramingOptions({
 }) {
   const t = useText();
   const gesture = useRangeGesture();
-  // Escala do começo do gesto: Esc volta a ela sem fechar a janela (REF-004).
-  const start = useRef<number | null>(null);
+  // Enquadramento do começo do gesto: Esc volta a ele sem fechar a janela (REF-004).
+  const start = useRef<PictureFraming | null>(null);
   const clear = (field: FramingField) =>
     onType((texts) => ({ ...texts, [field]: undefined }));
   const set = (field: FramingField, next: number) => {
     clear(field);
-    onChange({ ...value, [field]: next });
+    // O limite pode aproximar a posição no meio do gesto: cada passo parte do
+    // começo dele, e voltar ao valor devolve também a posição.
+    onChange({ ...(start.current ?? value), [field]: next });
   };
   const failing = (field: FramingField) =>
     typed[field]?.flagged === true && misread(field, typed[field]);
@@ -697,7 +699,7 @@ function FramingOptions({
           aria-valuetext={showFraming(field, value[field])}
           disabled={disabled}
           onPointerDown={(event) => {
-            if (!gesture.down(event)) start.current = value[field];
+            if (!gesture.down(event)) start.current = value;
           }}
           onPointerUp={() => (start.current = null)}
           onPointerCancel={() => (start.current = null)}
@@ -708,7 +710,8 @@ function FramingOptions({
           onKeyDown={(event) => {
             gesture.escape(event, () => {
               if (start.current === null) return false;
-              set(field, start.current);
+              clear(field);
+              onChange(start.current);
               start.current = null;
               return true;
             });
