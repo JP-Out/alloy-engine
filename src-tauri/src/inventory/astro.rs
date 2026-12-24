@@ -1007,6 +1007,7 @@ mod tests {
                 system_default,
                 idle: true,
                 last_nonzero: None,
+                node: None,
                 route: AstroAudioRoute {
                     role,
                     instance: 1,

@@ -280,14 +280,9 @@ function AstroControls({
           value={snapshot?.balance ?? null}
           allowed={balanceAllowed}
           availability={
-            (game?.referencePercent != null &&
-              chat?.referencePercent != null &&
-              !balanceAllowed) ||
-            // Writable routes without a balance: the release keeps it out.
-            (snapshot?.source === "system" &&
-              game?.access.canWrite &&
-              chat?.access.canWrite &&
-              snapshot.balance === null)
+            game?.referencePercent != null &&
+            chat?.referencePercent != null &&
+            !balanceAllowed
               ? "not_implemented"
               : audio
           }
@@ -305,7 +300,6 @@ function AstroControls({
           ) : (
             <span>{t("Balanço do sistema")}</span>
           )}
-          <span className="astro-badge">{t("Experimental")}</span>
         </div>
         {snapshot?.balanceResetExternal && (
           <p className="astro-capability" role="status">

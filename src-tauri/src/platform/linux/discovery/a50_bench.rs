@@ -1676,8 +1676,10 @@ fn click_bench_permits(slot: u8, request: Request) -> bool {
     }
 }
 
-// `next` says how the preset is changed each time: "antes" or "novo". Anything
-// else, or the end of the input, returns the slot and finishes.
+// `next` says how the preset is changed each time: "antes" or "novo". For canais.py
+// (REF-047), "baixo" lowers the five bands of the slot to -7 dB, "volta" undoes it and
+// "nada" takes as long without writing. Anything else, or the end of the input, returns
+// the slot and finishes.
 fn click_bench(
     restore: bool,
     slot: u8,
@@ -1691,7 +1693,7 @@ fn click_bench(
     use super::a50_memory::{read_firmware, validated};
     use alloy_core::astro::{
         equalizer::{
-            EqBands, factory_presets,
+            EqBand, EqBands, factory_presets,
             memory::{EqMemoryIntent, EqReply, await_active_slot, read_memory, verify_volatile},
         },
         transport::read_known_native,
@@ -1852,6 +1854,20 @@ fn click_bench(
                 state = apply(&state, kit, "novo");
                 state = apply(&state, pro, "novo");
             }
+            Some("baixo") => {
+                let low = pro.as_array().map(|band| EqBand {
+                    gain_db: -7,
+                    ..band
+                });
+                let low = EqBands::try_from(low).expect("bandas válidas");
+                state = apply(&state, low, "baixo");
+            }
+            Some("volta") => state = apply(&state, pro, "volta"),
+            Some("nada") => {
+                assert_eq!(read().expect(STOP), state, "{STOP}");
+                assert_eq!(read().expect(STOP), state, "{STOP}");
+                pause();
+            }
             _ => break,
         }
     }
@@ -1872,7 +1888,7 @@ fn the_click_bench_restores_the_simulated_headset_and_recovers_after_an_interrup
     let other = slot % 3 + 1;
     let run = |restore, records: &std::path::Path, mut lost: Option<usize>| {
         let mut writes = 0;
-        let mut rounds = ["antes", "novo", "novo", "antes"].into_iter();
+        let mut rounds = ["antes", "novo", "baixo", "volta", "nada", "novo", "antes"].into_iter();
         click_bench(
             restore,
             slot,
