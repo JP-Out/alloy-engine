@@ -1732,6 +1732,27 @@ Conferido em 24/12/2026 no WebKitGTK do contêiner, com IPC simulado, nos temas 
 
 Falta conferir no teclado: o sentido de Lâmina Veloz e de Vulto do Espectro e o ritmo de dois efeitos.
 
+### Prévia com a janela fora de vista
+
+Na `99593e4`, com a placa de vídeo do usuário e o Hyprland, a prévia continuava a desenhar em outra área de trabalho, com a mesma CPU: 27,0% à vista e 28,0% escondida no Spectrum. O GTK 3 só espera o compositor quando pinta por memória compartilhada; com GL, ele não pede o aviso de quadro (`wl_surface.frame`), e o WebKitGTK não percebe que ninguém vê a janela. O Alloy agora pede esse aviso uma vez por segundo, só com a prévia em movimento, e para quando ele não chega em 0,7 s.
+
+| Situação | Resultado esperado |
+| --- | --- |
+| Ir para outra área de trabalho | A prévia para em até 2 s e a CPU cai para perto de zero |
+| Voltar | A prévia continua do mesmo ponto |
+| Fechar para a bandeja e reabrir | Para e continua |
+| Janela visível, com o foco em outra | A prévia continua |
+
+Para repetir sem placa de vídeo: sway em Xvfb, como na REF-023, e o app com `GDK_GL=always`, que faz o GTK pintar por GL. Conferido assim em 24/12/2026, com o app compilado em demonstração, em porcentagem de um núcleo do processo web:
+
+| Situação | Antes | Depois |
+| --- | --- | --- |
+| À vista | 124% | 126% a 150% |
+| Outra área de trabalho | 126% | 0% |
+| Bandeja | não medida | 0,2% |
+
+Ao esconder a janela, o WebKitGTK ainda pode desenhar por uns 3 s o sumiço da barra de rolagem, também em telas sem prévia. Falta conferir no Hyprland com a placa de vídeo. Janela marcada com `render_unfocused` no Hyprland continua a receber quadros e, por isso, a prévia não para.
+
 ## REF-055
 
 ### Conferência da build

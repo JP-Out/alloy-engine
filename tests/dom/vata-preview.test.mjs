@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { after, before, test } from "node:test";
+import { after, before, beforeEach, test } from "node:test";
 import {
   act,
   clearMocks,
@@ -28,6 +28,7 @@ before(async () => {
   ));
   ({ LocaleContext } = await server.ssrLoadModule("/src/lib/i18n.ts"));
 });
+beforeEach(() => mockIPC(() => null));
 after(async () => {
   await server?.close();
   window.close();
@@ -537,4 +538,82 @@ test("REF-042 · nos efeitos reativos, a tecla de exemplo e as apertadas acendem
   assert.deepEqual(lit(), ["key.letra_h"]);
   await act(async () => root.unmount());
   host.remove();
+});
+
+test("REF-042 · a prévia para com a janela fora de vista e segue quando ela volta", async () => {
+  const calls = [];
+  mockIPC((cmd, args) => {
+    if (cmd.endsWith("watch_window_shown")) calls.push([cmd, args]);
+    return null;
+  });
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  const show = (props = {}) =>
+    act(async () =>
+      root.render(
+        createElement(KeyboardPreview, {
+          geometry: KEYBOARD_GEOMETRIES[0],
+          emission: { kind: "spectrum", gain: 1, stepMs: 5, reverse: false },
+          layoutName: "ABNT2",
+          rate: "high",
+          ...props,
+        }),
+      ),
+    );
+  const moves = async () => {
+    const tone = () =>
+      host
+        .querySelector(".vata-key")
+        .parentElement.style.getPropertyValue("--glow-light");
+    const before = tone();
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    return tone() !== before;
+  };
+  let index = 0;
+  const report = (message) =>
+    act(async () =>
+      window.__TAURI_INTERNALS__.runCallback(calls.at(-1)[1].changes.id, {
+        message,
+        index: index++,
+      }),
+    );
+  const hide = (hidden) =>
+    act(async () => {
+      Object.defineProperty(document, "hidden", {
+        configurable: true,
+        value: hidden,
+      });
+      document.dispatchEvent(new window.Event("visibilitychange"));
+    });
+
+  await show();
+  assert.deepEqual(
+    calls.map(([cmd]) => cmd),
+    ["watch_window_shown"],
+  );
+  assert.equal(await moves(), true);
+  // Outra área de trabalho: só o sistema percebe.
+  await report(false);
+  assert.equal(await moves(), false);
+  await report(true);
+  assert.equal(await moves(), true);
+
+  // Bandeja: a página percebe e deixa de observar.
+  const { id } = calls[0][1].changes;
+  await hide(true);
+  assert.deepEqual(calls.at(-1), ["unwatch_window_shown", { id }]);
+  assert.equal(await moves(), false);
+  index = 0;
+  await hide(false);
+  assert.equal(calls.at(-1)[0], "watch_window_shown");
+  assert.equal(await moves(), true);
+
+  // Prévia parada não observa a janela.
+  await show({ animate: false });
+  assert.equal(calls.at(-1)[0], "unwatch_window_shown");
+  await act(async () => root.unmount());
+  delete document.hidden;
+  host.remove();
+  clearMocks();
 });

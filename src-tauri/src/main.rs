@@ -195,6 +195,8 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::get_release_channel,
+            commands::watch_window_shown,
+            commands::unwatch_window_shown,
             commands::inventory::list_inventory,
             commands::inventory::refresh_inventory,
             commands::inventory::watch_inventory,

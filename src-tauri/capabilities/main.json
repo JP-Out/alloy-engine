@@ -5,6 +5,8 @@
   "windows": ["main"],
   "permissions": [
     "allow-get-release-channel",
+    "allow-watch-window-shown",
+    "allow-unwatch-window-shown",
     "allow-list-inventory",
     "allow-refresh-inventory",
     "allow-watch-inventory",
