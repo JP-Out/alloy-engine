@@ -87,12 +87,22 @@ pub fn dragged(app: &tauri::AppHandle, event: &DragDropEvent) {
                 Ok(())
             }
             [] => events.send(DevicePictureEvent::Leave),
-            _ => events.send(DevicePictureEvent::Refused {
-                reason: DevicePictureRefusal::Multiple,
-            }),
+            _ => refuse_multiple(&app.state::<DeviceImages>(), &events),
         },
         _ => Ok(()),
     };
+}
+
+/// A recusa interrompe a importação em andamento: a imagem dela não pode
+/// aparecer depois do erro. A que já estava no rascunho continua.
+fn refuse_multiple(
+    images: &DeviceImages,
+    events: &Channel<DevicePictureEvent>,
+) -> tauri::Result<()> {
+    images.begin();
+    events.send(DevicePictureEvent::Refused {
+        reason: DevicePictureRefusal::Multiple,
+    })
 }
 
 fn import(app: tauri::AppHandle, path: PathBuf, events: Channel<DevicePictureEvent>) {
@@ -165,6 +175,34 @@ pub fn serve(app: &tauri::AppHandle, path: &str) -> tauri::http::Response<Vec<u8
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::device_images::Picture;
+
+    #[test]
+    fn two_files_interrupt_the_import_and_keep_the_previous_image() {
+        let images = DeviceImages::new(None);
+        let picture = || Picture {
+            bytes: vec![1],
+            mime: "image/png",
+        };
+        let kept = images
+            .finish(images.begin(), "a.png".into(), picture())
+            .unwrap();
+        let running = images.begin();
+        let (sender, received) = std::sync::mpsc::channel();
+        let events = Channel::new(move |body| {
+            sender
+                .send(body.deserialize::<serde_json::Value>()?)
+                .unwrap();
+            Ok(())
+        });
+        refuse_multiple(&images, &events).unwrap();
+        assert_eq!(
+            received.try_recv().unwrap(),
+            serde_json::json!({ "kind": "refused", "reason": "multiple" })
+        );
+        assert_eq!(images.finish(running, "b.png".into(), picture()), None);
+        assert!(images.serve(&kept).is_some());
+    }
 
     #[test]
     fn a_file_is_read_up_to_the_limit_and_named_without_its_path() {

@@ -49,6 +49,9 @@ const refusals = {
   multiple: "Use uma imagem por vez.",
 } as const satisfies Record<DevicePictureRefusal, Text>;
 
+/** Um objeto por recusa: a mesma, repetida, volta a ser mostrada. */
+type Refusal = { text: Text };
+
 /**
  * Janela Editar dispositivo (REFs 065 e 066): nome, desenho Alloy Core e imagem
  * do usuário, com prévia. Tudo é rascunho até Confirmar, que grava junto. As opções descrevem
@@ -92,7 +95,7 @@ export function DeviceEditor({
   );
   const [over, setOver] = useState(false);
   const [importing, setImporting] = useState(false);
-  const [refusal, setRefusal] = useState<Text | null>(null);
+  const [refusal, setRefusal] = useState<Refusal | null>(null);
   const [invalid, setInvalid] = useState(false);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -111,10 +114,11 @@ export function DeviceEditor({
       setRefusal(null);
     } else if (event.kind === "imported") {
       setImporting(false);
+      setRefusal(null);
       setPicture({ id: event.id, name: event.name });
     } else if (event.kind === "refused") {
       setImporting(false);
-      setRefusal(refusals[event.reason]);
+      setRefusal({ text: refusals[event.reason] });
     }
   }
 
@@ -135,7 +139,7 @@ export function DeviceEditor({
   function choose() {
     setRefusal(null);
     chooseDevicePicture(follow).catch(() =>
-      setRefusal("Não foi possível abrir a imagem."),
+      setRefusal({ text: refusals.unreadable }),
     );
   }
 
@@ -367,7 +371,7 @@ function PictureSource({
   name: string | undefined;
   over: boolean;
   importing: boolean;
-  refusal: Text | null;
+  refusal: Refusal | null;
   disabled: boolean;
   onChoose: () => void;
 }) {
@@ -375,6 +379,11 @@ function PictureSource({
   const id = useId();
   const button = useRef<HTMLButtonElement>(null);
   const chosen = useRef(false);
+  const message = useRef<HTMLParagraphElement>(null);
+  // Na janela baixa, o erro nasceria fora da parte visível do conteúdo.
+  useEffect(() => {
+    message.current?.scrollIntoView({ block: "nearest" });
+  }, [refusal]);
   // O botão sai ou fica desabilitado enquanto importa; depois, o foco volta.
   useEffect(() => {
     if (importing || !chosen.current) return;
@@ -430,8 +439,13 @@ function PictureSource({
         </div>
       )}
       {refusal && (
-        <p id={`${id}-refusal`} className="text-error" role="alert">
-          {t(refusal)}
+        <p
+          ref={message}
+          id={`${id}-refusal`}
+          className="text-error"
+          role="alert"
+        >
+          {t(refusal.text)}
         </p>
       )}
     </div>

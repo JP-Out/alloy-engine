@@ -407,8 +407,9 @@
   object-fit: contain;
 }
 
-/* Imagem larga (teclado): altura fixa, como antes; a largura cede à janela. */
-.device-identity[data-size="wide"] :is(img, .device-image-missing) {
+/* Imagem larga (teclado): altura fixa, como antes; a largura cede à janela.
+   Só o filho direto: a janela Editar dispositivo também é montada aqui. */
+.device-identity[data-size="wide"] > :is(img, .device-image-missing) {
   block-size: 166px;
 }
 
@@ -425,7 +426,7 @@
   margin-block: 6px;
 }
 
-.device-identity[data-size="compact"] .device-image-missing {
+.device-identity[data-size="compact"] > .device-image-missing {
   block-size: 125px;
 }
 
@@ -583,6 +584,11 @@
   color: var(--alloy-muted);
   font-size: 13px;
   line-height: 18px;
+}
+
+/* Folga quando o erro é trazido para a vista. */
+.device-editor-picture > .text-error {
+  scroll-margin-block: 16px;
 }
 
 .device-editor-picture button {

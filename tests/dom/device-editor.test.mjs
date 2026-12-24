@@ -33,6 +33,7 @@ let saved;
 let outcome;
 let calls;
 let events;
+let shown;
 
 before(async () => {
   document.documentElement.lang = "pt-BR";
@@ -54,6 +55,11 @@ after(async () => {
 beforeEach(() => {
   calls = [];
   events = {};
+  shown = [];
+  // O jsdom não tem rolagem.
+  window.Element.prototype.scrollIntoView = function () {
+    shown.push(this.textContent);
+  };
   mockIPC((command, args) => {
     calls.push(command);
     if (args?.events) events[command] = args.events;
@@ -409,11 +415,20 @@ test("um erro mostra o motivo e mantém a imagem anterior", async () => {
     assert.equal(source(editor()), address(FOTO.id));
     assert.equal(button("Confirmar").disabled, false);
   }
+  // Cada recusa traz o erro para a vista, também a repetida.
+  shown.length = 0;
+  await send({ kind: "refused", reason: "multiple" });
+  await send({ kind: "refused", reason: "multiple" });
+  assert.deepEqual(shown, [
+    "Use uma imagem por vez.",
+    "Use uma imagem por vez.",
+  ]);
   // Soltar outro arquivo sobre a prévia substitui a imagem.
   await send({ kind: "over" });
   assert.ok(editor().querySelector(".device-editor-stage[data-over]"));
   await send({ kind: "imported", id: "outra", name: "outra.webp" });
   assert.equal(source(editor()), address("outra"));
+  assert.equal(alert(), undefined);
   assert.match(editor().textContent, /outra\.webp/);
 });
 
