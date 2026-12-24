@@ -8,21 +8,29 @@ A seção _Não publicado_ acumula o que já está na `main`. O PR _Prepara a re
 
 ### Adicionado
 
+- ASTRO A50: nos 20 segundos depois de conectar a base, o Alloy mostra **Conectando…** em vez de **Sem resposta**. Na Home, **Sem Fio** só aparece com o headset conectado.
+- ASTRO A50: abrir o Equalizador já lê os três slots do headset. **Ler memória** só aparece se a leitura falhar.
 - ASTRO A50: Retorno de voz, Noise Gate e Volume dos alertas são gravados sozinhos no headset, 5 segundos depois da última mudança. Com um slot alterado, nada é gravado sozinho e o ajuste vai junto com **Gravar slot**. Se o headset for desligado antes da gravação e voltar com o ajuste ainda ativo, a espera recomeça. O estado aparece ao lado do título, em Controles e em Configurações.
 - ASTRO A50: um clique em um preset o toca no headset, sem gravar. **Encerrar prévia**, sair da tela ou fechar o Alloy devolve o slot como estava; **Aplicar ao slot** fica com o preset. Se a conexão cair durante a prévia, **Restaurar slot** devolve as bandas.
 - ASTRO A50: um clique no cartão do slot o ativa no headset e abre suas bandas no editor, que também acompanha a troca pelo botão do headset. **Aplicar ao slot** usa o slot em uso.
 - ASTRO A50: menu em cada slot do headset, com **Ativar slot** e **Renomear slot** (o nome fica só no Alloy), e **Aplicar ao slot** no menu dos presets.
 - ASTRO A50: edição do slot em uso em tempo real, com os estados **Em uso**, **Não gravado**, **Gravando…** e **Gravado**. **Gravar slot** vale para o slot selecionado e só pede confirmação quando o headset também gravaria outros ajustes pendentes, listados no diálogo. Ajustes e outros slots aparecem numa lista única, que diz o que será gravado e o que pode ser gravado junto.
+- VATA PRO: na **Corrida das Sombras**, brilho, velocidade, direção e o interruptor da iluminação podem ser alterados.
+- VATA PRO: com o Spectrum, a prévia percorre as cores do efeito no ritmo da velocidade escolhida. Segue **Animações da prévia RGB** e **Fluidez da prévia** e para quando a tela não está à vista.
 - VATA PRO: a prévia do teclado esmaece ao ligar e apagar, passa de uma cor à outra sem salto e acompanha o brilho. Segue **Animações da prévia RGB** e o movimento reduzido.
 - Teclados: a prévia pode ser desenhada em ABNT2, ANSI ou ISO, nos formatos Full Size, TKL, 75%, 65% e 60%. A escolha muda só o desenho.
 - Teclados: **Destacar teclas pressionadas**, nas Preferências do teclado. Com a opção ligada, a tecla pressionada acende na prévia por 2 s e esmaece. Vem desligada, só funciona com a janela do Alloy em foco e não guarda o que é digitado.
 - ASTRO A50: **Meus presets** mostra "Nenhum preset personalizado" quando a lista está vazia.
+- VATA PRO: a lista de efeitos se divide em colunas quando passa de sete, com **←** e **→** para trocar de coluna. Os efeitos disponíveis continuam os mesmos.
+- ASTRO A50: quando uma falha de comunicação bloqueia a base, o motivo fica em **Registros do aplicativo**, nas Configurações.
 
 ### Corrigido
 
+- ASTRO A50: trocar de slot logo depois de voltar à janela do Alloy não falha mais por uma leitura vencida. Se o slot tiver mudado pelo botão do headset, a tela diz isso.
 - ASTRO A50: tocar, encerrar ou aplicar um preset muda o som do headset no máximo duas vezes, em vez de até seis, e em menos tempo. Numa comparação às cegas no headset, essas trocas estalaram menos do que antes nas cinco rodadas. O estalo não some: o próprio headset estala ao trocar de slot pelo botão.
 - VATA PRO: o bloco numérico da prévia segue o teclado real, com o **0** largo e só a tecla de ponto, que acende ao ser pressionada.
 - Configurações: no Hyprland, **Sempre exibir** passa a mostrar uma barra de título, com o botão Fechar, sem reiniciar o Alloy. Quando a opção não pode ser aplicada, a tela informa o motivo.
+- ASTRO A50: no Equalizador, Ctrl+Z funciona também com Home, End ou uma seta pressionada em um campo de texto.
 - ASTRO A50: o Equalizador não sobrepõe mais bandas, valores e controles na janela estreita.
 - ASTRO A50: em duas colunas, o editor e os presets têm a mesma altura, e a visão ficou mais estreita em telas grandes. A quantidade de presets não desloca mais a memória do headset.
 - A foto de um periférico não fica mais em branco em algumas aberturas do aplicativo. Se ela não carregar, ou se o periférico não tiver foto, aparece **Imagem indisponível**. A falha fica nos registros do aplicativo.

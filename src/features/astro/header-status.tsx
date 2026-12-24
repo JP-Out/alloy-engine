@@ -1,4 +1,4 @@
-import { Radio } from "lucide-react";
+import { LoaderCircle, Radio } from "lucide-react";
 import type { ReactNode } from "react";
 import type { AstroSnapshot, DeviceSnapshot } from "../../lib/contracts";
 import { useText, type Text } from "../../lib/i18n";
@@ -37,12 +37,17 @@ export function AstroHeaderStatus({
             : "connected",
         snapshot.battery?.freshness === "current" &&
           snapshot.battery.power === "charging",
+        snapshot.connecting,
       )
     : inventoryStatus(device);
   return (
     <>
       <DeviceHeaderItem>
-        <Radio size={16} aria-hidden />
+        {general === "Conectando…" ? (
+          <LoaderCircle size={16} className="eq-saving" aria-hidden />
+        ) : (
+          <Radio size={16} aria-hidden />
+        )}
         {t(general)}
       </DeviceHeaderItem>
       {device.connection === "connected" && snapshot?.battery && (

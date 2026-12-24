@@ -8,12 +8,15 @@ import type {
   SavePending,
 } from "../../../lib/contracts.ts";
 import type { Text } from "../../../lib/i18n";
+import { canRetrySafety } from "../safety-state.ts";
 import { canChangeMemory, saveOutcome } from "./memory-state.ts";
 import { isSlot, sameBands, type EqualizerLibrary } from "./model.ts";
 
 /** Intervalo mínimo entre duas escritas durante um ajuste contínuo. */
 const WRITE_INTERVAL = 180;
 const OBSERVE_INTERVAL = 2000;
+/** Intervalo entre as novas leituras de um headset que não respondeu. */
+const RECOVER_INTERVAL = 10_000;
 /** Tempo em que "Gravado" fica no cartão depois da releitura. */
 const SAVED_TIME = 4000;
 
@@ -48,6 +51,8 @@ export type SlotState = {
   /** Última leitura completa confirmada nesta conexão. */
   memory: EqMemory | null;
   names: SlotNames;
+  /** Nenhuma leitura terminou ainda nesta conexão. */
+  unread: boolean;
   /** Operação que bloqueia o editor e os menus dos slots. */
   busy: "read" | "activate" | "restore" | "save" | "preview" | null;
   /** Slot em uso confirmado; nulo quando nem a releitura pôde confirmá-lo. */
@@ -55,8 +60,9 @@ export type SlotState = {
   /** Slot que o headset está passando a usar, ainda sem confirmação. */
   activating: number | null;
   /** Troca que não aconteceu: `slot` foi pedido e `inUse` continua em uso.
-   * Nulo em `inUse`: o slot em uso é desconhecido. */
-  notActivated: { slot: number; inUse: number | null } | null;
+   * Nulo em `inUse`: o slot em uso é desconhecido. `moved`: o headset passou a
+   * outro slot antes do envio. */
+  notActivated: { slot: number; inUse: number | null; moved?: true } | null;
   error: Text | null;
   /** Slot cuja gravação a releitura acabou de confirmar. */
   saved: number | null;
@@ -104,6 +110,7 @@ export class SlotSession {
     snapshot: null,
     memory: null,
     names: [null, null, null],
+    unread: true,
     busy: null,
     inUse: null,
     activating: null,
@@ -126,6 +133,7 @@ export class SlotSession {
   /** Preset clicado durante outra operação, que toca quando ela terminar. */
   private asked: string | null = null;
   private lastWrite = -Infinity;
+  private lastRead = -Infinity;
   private live = false;
   private savedTimer: ReturnType<typeof setTimeout> | undefined;
   readonly prefix: string;
@@ -192,6 +200,33 @@ export class SlotSession {
     };
   }
 
+  /**
+   * REF-012: lê a memória ao abrir a tela. Se a janela estava oculta ou o
+   * headset não respondeu, lê de novo quando ela volta e, aberta, de tempos em
+   * tempos. Só leituras, que não escrevem nem tocam nada no headset.
+   */
+  load() {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    // Depois dos outros efeitos da tela: um deles informa ao backend que o
+    // Equalizador está aberto, sem o que a leitura é recusada.
+    const read = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        if (document.visibilityState !== "visible") return;
+        if (this.state.unread) void this.read();
+        else this.observe(true);
+      });
+    };
+    read();
+    document.addEventListener("visibilitychange", read);
+    window.addEventListener("focus", read);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", read);
+      window.removeEventListener("focus", read);
+    };
+  }
+
   /** Número do slot desta conexão que a entrada da biblioteca representa. */
   slotOf(id: string | null | undefined) {
     return id?.startsWith(this.prefix)
@@ -210,6 +245,22 @@ export class SlotSession {
   /** A memória mudou durante a última leitura: é preciso reler. */
   private get stale() {
     return this.state.snapshot?.availability === "stale";
+  }
+
+  /** A última leitura não chegou ao headset e pode ser repetida sem perguntar.
+   * Uma falha de comunicação, um acesso negado ou outro programa com o headset
+   * esperam o usuário. */
+  private get lapsed() {
+    const { snapshot } = this.state;
+    return (
+      snapshot !== null &&
+      [
+        "temporarily_unavailable",
+        "inconclusive_identity",
+        "disconnected",
+      ].includes(snapshot.availability) &&
+      !canRetrySafety(snapshot.physicalSafety)
+    );
   }
 
   private setNames(names: SlotNames) {
@@ -541,13 +592,19 @@ export class SlotSession {
     }
   }
 
-  private observe() {
+  /** Acompanha o slot em uso; depois de uma leitura instável ou sem resposta,
+   * lê tudo de novo. `returning`: a janela acabou de voltar. */
+  private observe(returning = false) {
     const { device, state } = this;
+    const due =
+      returning || performance.now() - this.lastRead >= RECOVER_INTERVAL;
     if (
       !device ||
       this.demo ||
-      !state.memory ||
-      !["available", "stale"].includes(state.snapshot?.availability ?? "") ||
+      !(
+        ["available", "stale"].includes(state.snapshot?.availability ?? "") ||
+        (this.lapsed && due)
+      ) ||
       state.busy ||
       state.confirming ||
       this.draining ||
@@ -555,6 +612,7 @@ export class SlotSession {
       this.observing
     )
       return;
+    this.lastRead = performance.now();
     this.observing = this.api
       .read(device.id, device.generation, true)
       .then(
@@ -572,6 +630,7 @@ export class SlotSession {
     const { device } = this;
     if (!device) return;
     await this.observing;
+    this.lastRead = performance.now();
     this.accept(await this.api.read(device.id, device.generation));
   }
 
@@ -747,6 +806,8 @@ export class SlotSession {
       } catch (reason) {
         this.publish({ snapshot: null });
         throw reason;
+      } finally {
+        this.publish({ unread: false });
       }
     });
     this.settle();
@@ -761,15 +822,16 @@ export class SlotSession {
   }
 
   private async change(slot: number) {
+    const before = this.state.inUse;
     // O slot em prévia recebe as bandas de volta antes da troca.
     if (this.state.preview) {
-      if (!(await this.giveBack())) return this.reportChange(slot);
+      if (!(await this.giveBack())) return this.reportChange(slot, before);
       if (this.state.inUse === slot) return;
     }
     // Depois de uma leitura instável, a troca só sai com uma releitura
     // confirmada, que pode mostrar o slot já em uso ou só permitir ver.
     if (this.stale) {
-      if (!(await this.reread())) return this.reportChange(slot);
+      if (!(await this.reread())) return this.reportChange(slot, before);
       if (this.state.inUse === slot || !this.writable) return;
     }
     try {
@@ -781,7 +843,7 @@ export class SlotSession {
     }
     // Só leitura, sem repetir a troca: mostra em que slot o headset ficou.
     await this.reread();
-    this.reportChange(slot);
+    this.reportChange(slot, before);
   }
 
   /** Relê a memória e diz se a leitura foi confirmada. */
@@ -795,12 +857,17 @@ export class SlotSession {
   }
 
   /** Avisa que a troca não aconteceu, conforme a última leitura. */
-  private reportChange(slot: number) {
+  private reportChange(slot: number, before: number | null) {
     const confirmed = this.state.snapshot?.availability === "available";
     const inUse = confirmed ? this.state.inUse : null;
     this.publish({
       inUse,
-      notActivated: inUse === slot ? null : { slot, inUse },
+      notActivated:
+        inUse === slot
+          ? null
+          : inUse && before && inUse !== before
+            ? { slot, inUse, moved: true }
+            : { slot, inUse },
     });
   }
 

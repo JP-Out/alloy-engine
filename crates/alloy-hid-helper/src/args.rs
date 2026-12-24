@@ -5,6 +5,7 @@
 //! alloy-hid-helper vata --protocol 2 apply --unit <token> --state <sha256> effect <id>
 //! alloy-hid-helper vata --protocol 2 apply --unit <token> --state <sha256> brightness <nível>
 //! alloy-hid-helper vata --protocol 2 apply --unit <token> --state <sha256> speed <nível>
+//! alloy-hid-helper vata --protocol 2 apply --unit <token> --state <sha256> direction <first|second>
 //! alloy-hid-helper vata --protocol 2 apply --unit <token> --state <sha256> color <RRGGBB>
 //! ```
 //!
@@ -16,7 +17,7 @@
 
 use std::ffi::OsString;
 
-use alloy_core::vata::{wire::valid_unit, writing::Change};
+use alloy_core::vata::{reading::DirectionChoice, wire::valid_unit, writing::Change};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Command {
@@ -86,6 +87,13 @@ pub fn parse(arguments: &[OsString]) -> Option<Command> {
                 },
                 "speed" => Change::Speed {
                     value: level(value)?,
+                },
+                "direction" => Change::Direction {
+                    choice: match *value {
+                        "first" => DirectionChoice::First,
+                        "second" => DirectionChoice::Second,
+                        _ => return None,
+                    },
                 },
                 "color" => rgb(value)?,
                 _ => return None,
@@ -162,6 +170,9 @@ mod tests {
             "color #00ff00",
             "color 00ff0",
             "color 00ff00ff",
+            "direction 255",
+            "direction up",
+            "direction First",
             "palette 1",
             "raw 04010001",
             "effect 6 extra",
@@ -220,6 +231,12 @@ mod tests {
             Change::Effect { id: 12 },
             Change::Brightness { value: 4 },
             Change::Speed { value: 3 },
+            Change::Direction {
+                choice: DirectionChoice::First,
+            },
+            Change::Direction {
+                choice: DirectionChoice::Second,
+            },
             Change::Color { r: 1, g: 2, b: 255 },
         ] {
             let rendered: Vec<OsString> = alloy_core::vata::wire::arguments("u1", STATE, change)

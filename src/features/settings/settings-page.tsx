@@ -384,11 +384,6 @@ export function SettingsPage({
                     "keyboardFormat",
                     "Usado com a detecção desligada ou quando o formato não é identificado.",
                   )}
-                  <p className="settings-section-note">
-                    {t(
-                      "A prévia visual será aplicada quando o renderer estiver disponível.",
-                    )}
-                  </p>
                   {toggle("animateRgb")}
                   {select(
                     "previewRate",

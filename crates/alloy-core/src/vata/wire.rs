@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{
     protocol::{INFO_LENGTH, RECORD_LENGTH, Slot},
-    reading::{RawLighting, ReadFailure},
+    reading::{DirectionChoice, RawLighting, ReadFailure},
     writing::{Fault, Outcome, Refusal},
 };
 
@@ -207,6 +207,14 @@ pub fn arguments(unit: &str, state: &str, change: super::writing::Change) -> Vec
         Change::Effect { id } => ("effect", id.to_string()),
         Change::Brightness { value } => ("brightness", value.to_string()),
         Change::Speed { value } => ("speed", value.to_string()),
+        Change::Direction { choice } => (
+            "direction",
+            match choice {
+                DirectionChoice::First => "first",
+                DirectionChoice::Second => "second",
+            }
+            .to_owned(),
+        ),
         Change::Color { r, g, b } => ("color", format!("{r:02x}{g:02x}{b:02x}")),
     };
     let mut arguments = command("apply");

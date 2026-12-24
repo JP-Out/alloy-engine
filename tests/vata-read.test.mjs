@@ -33,6 +33,7 @@ function snapshot(reading, origin = "device") {
       brightness: { value: { kind: "level", value: 5 }, read: "confirmed" },
       speed: { value: { kind: "level", value: 3 }, read: "confirmed" },
       direction: null,
+      spectrumReversed: false,
       color: null,
       lit: "on",
       rawInfo: "",
@@ -56,7 +57,14 @@ test("a leitura confirmada vira valores somente leitura e prévia calculada", ()
   assert.equal(view.draft.brightness, 5);
   assert.equal(view.draft.speed, 3);
   assert.equal(view.toggle, "on");
-  assert.deepEqual(view.emission, { kind: "spectrum", gain: 1 });
+  assert.deepEqual(view.emission, {
+    kind: "spectrum",
+    gain: 1,
+    stepMs: 106.5,
+    reverse: false,
+  });
+  const reversed = readingView(snapshot({ spectrumReversed: true }));
+  assert.equal(reversed.emission.reverse, true);
   assert.equal(view.shows.brightness, true);
   assert.equal(view.shows.speed, true);
   assert.equal(view.shows.direction, false);

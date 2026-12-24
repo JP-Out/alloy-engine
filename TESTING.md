@@ -224,7 +224,7 @@ A primeira série do release em modo real usou três perfis XDG temporários, te
 
 ### Ensaios sem efeitos físicos
 
-O contrato ASTRO só recebe operações semânticas. A demonstração usa `ALLOY_SIMULATION_SCENARIO=present` e, opcionalmente, `ALLOY_ASTRO_DEMO`. Os casos são `on`, `off`, `disconnected`, `low_battery`, `charging`, `stale`, `permission_denied`, `no_game`, `no_chat`, `no_microphone`, `write_failure`, `external`, `conflict` e `timeout`, além dos cinco da [REF-058](#ref-058--gravar-os-ajustes-do-headset-sozinho). No modo normal, a escolha de uma fixture não modifica o inventário nem concede acesso. O núcleo testa decodificação, ecos, faixas, geração, falhas de acesso, silêncio, validade de amostra, escala linear e restauração simulada. O shell testa associação e revisão das instâncias, independência do mute, comportamento de falha e balanço simulado.
+O contrato ASTRO só recebe operações semânticas. A demonstração usa `ALLOY_SIMULATION_SCENARIO=present` e, opcionalmente, `ALLOY_ASTRO_DEMO`. Os casos são `on`, `off`, `disconnected`, `low_battery`, `charging`, `stale`, `permission_denied`, `no_game`, `no_chat`, `no_microphone`, `write_failure`, `external`, `conflict` e `timeout`, além de `connecting`, da [REF-064](#ref-064--aviso-de-espera-da-base), e dos cinco da [REF-058](#ref-058--gravar-os-ajustes-do-headset-sozinho). No modo normal, a escolha de uma fixture não modifica o inventário nem concede acesso. O núcleo testa decodificação, ecos, faixas, geração, falhas de acesso, silêncio, validade de amostra, escala linear e restauração simulada. O shell testa associação e revisão das instâncias, independência do mute, comportamento de falha e balanço simulado.
 
 ```sh
 cargo test --locked -p alloy-engine passive_astro_node_props -- --ignored --nocapture
@@ -1586,7 +1586,7 @@ Exige a unidade no perfil 1 e a escrita habilitada. Anote efeito, brilho e veloc
 | Sólido: repetir brilho e interruptor | Mesmo comportamento, com a cor preservada |
 | Apagar pelos atalhos do próprio teclado e voltar à janela | Interruptor desligado e possibilidade de religar pela tela |
 | Ajustar com as setas, uma após a outra | Cada seta anda um nível e o foco continua no controle |
-| Corrida das Sombras | Brilho e velocidade visíveis e desabilitados (REF-037) |
+| Corrida das Sombras | Mesmo comportamento de brilho, velocidade e interruptor do Spectrum; direção editável (REF-037) |
 
 ### Resultado no VATA PRO em 22/12/2026
 
@@ -1594,9 +1594,71 @@ No Alloy Dev do PR #75 (`4136f6a`), o usuário confirmou no teclado, perfil 1, q
 
 A leitura final pelo auxiliar confirmou o perfil, o efeito Sólido, o brilho e a cor originais. O comportamento no mínimo foi observado visualmente. Esta rodada não aferiu cada degrau de brilho, atalhos físicos, foco das setas ou Corrida das Sombras.
 
+## REF-037 e REF-041 · Efeitos do VATA PRO
+
+### Causa do bloqueio na Corrida das Sombras (23/12/2026)
+
+Leitura do código e dos registros, sem teclado. A leitura do efeito 12 funciona. O que a tela bloqueava vinha de quatro pontos do Alloy:
+
+| Na tela | Causa |
+| --- | --- |
+| "Sem leitura" no lugar do interruptor | `zero_turns_off` só inclui Spectrum e Sólido; nos demais efeitos o estado aceso ou apagado fica desconhecido. O texto estava errado: havia leitura |
+| Brilho desabilitado | `level_domain(12, Brightness)` vazio. O brilho nunca foi escrito com esse efeito ativo |
+| Velocidade desabilitada | `level_domain(12, Speed)` vazio, pelo mesmo motivo. O sentido da escala também não é conhecido |
+| Direção desabilitada | Não existia operação de direção no núcleo nem no auxiliar, embora `ff → 00 → ff` já estivesse escrito, relido e restaurado em bancada |
+
+O Customizável tem o mesmo bloqueio de brilho e interruptor, pela mesma causa. Correção sem teclado: direção liberada e "Em validação" quando houve leitura. Brilho, velocidade e interruptor foram liberados depois do ensaio abaixo.
+
+### Resultado da Corrida das Sombras no VATA PRO em 24/12/2026 (UTC)
+
+Roteiro automático, versão `f9d5322`, perfil 1, com autorização do usuário.
+
+| Campo | Resultado |
+| --- | --- |
+| Brilho 0, 1 e 5 | Apagado, fraco e forte |
+| Velocidade 0 e 5 | 0 é a mais rápida, como no Spectrum |
+| Direção `ff` e `00` | Para cima e para baixo, como a tela do roteiro disse |
+
+Todos os valores foram relidos. O original (Sólido, `#5B380A`, brilho 100%) voltou idêntico, conferido também por uma leitura à parte. A primeira passada foi rápida demais para o usuário julgar, e a resposta registrada parece ser a da repetição. O número exato de escritas não ficou no arquivo.
+
+Liberado: brilho 1 a 5, interruptor e velocidade 0 a 5. Os níveis intermediários não foram ensaiados neste efeito.
+
+**Pela tela do Alloy, no mesmo dia, versão `13f9bd4`:** o usuário confirmou no teclado o efeito, o brilho em 0%, a velocidade em 0%, a direção para cima, desligar, ligar e a volta ao Sólido. As leituras bateram com cada passo. Em "desligar", a primeira leitura do roteiro trouxe a iluminação ligada: pelos registros do Alloy, ela cabe no intervalo em que o usuário já tinha religado, antes de desligar de novo. O registro do perfil 1 era `06 05 00 00 00 5b 38 0a` antes e depois, e os três registros continuavam iguais à cópia após reiniciar o computador. Foram uma gravação do roteiro e 14 pela tela, todas confirmadas pela releitura em 60 a 63 ms. A lista de efeitos em colunas, que veio depois da main, não foi vista nesse teste.
+
+### Roteiro automático
+
+`diagnosticos/redragon/testes/efeitos_vata.py`. Exige autorização: escreve no teclado e a seleção de efeito fica na memória do aparelho. Com o Alloy fechado e o perfil 1 ativo:
+
+```sh
+sudo -g alloy-hid python3 diagnosticos/redragon/testes/efeitos_vata.py --executar corrida
+sudo -g alloy-hid python3 diagnosticos/redragon/testes/efeitos_vata.py --executar catalogo
+```
+
+O grupo é o do auxiliar, sem root. O roteiro guarda os três registros em `~/.local/share/alloy-engine/ensaio-iluminacao/`, usa a trava do auxiliar para o Alloy não escrever ao mesmo tempo e recusa uma conexão que o auxiliar tenha bloqueado. Para na primeira resposta ou releitura diferente do pedido e devolve o estado original em qualquer saída: fim, `q`, Ctrl+C, erro ou terminal fechado. Se a devolução não for confirmada, por exemplo porque o cabo saiu, reconecte o cabo do teclado antes de abrir o Alloy.
+
+Se faltar energia, o cabo sair ou o processo for morto, a cópia, gravada em disco antes da primeira escrita, continua com `"devolvido": false`. Um novo ensaio é recusado até a devolução por ela:
+
+```sh
+sudo -g alloy-hid python3 diagnosticos/redragon/testes/efeitos_vata.py --restaurar
+```
+
+O comando confere a cópia, para se algo fora dos campos do ensaio tiver mudado, escreve só o que difere, numa transação, relê e só então marca a cópia como devolvida.
+
+Usa só amostras: brilho 0, 1 e 5, velocidade 0 e 5, os dois sentidos e duas cores. São até 9 transações na corrida e até 117 no catálogo, contando a devolução; repetir um efeito com `r` soma até 8. Segue os limites do auxiliar, com 500 ms entre escritas e no máximo 20 por minuto, e para em 180 por execução. O catálogo leva cerca de 6 minutos, sem contar as respostas.
+
+| O que libera | Critério |
+| --- | --- |
+| Brilho 1 a 5 e interruptor | 0, 1 e 5 relidos, com apagado, fraco e forte vistos a olho. Os níveis 2 a 4 seguem a tabela única do firmware, já usada em Spectrum e Sólido |
+| Velocidade | Os dois extremos relidos e o mais rápido identificado. "Iguais" mantém o controle fechado |
+| Direção | Os dois sentidos vistos como a tela do roteiro disse |
+| Cor | Vermelho e azul vistos |
+| Efeito no seletor | Todos os controles dele aprovados |
+
+Conferido sem teclado em 23/12/2026: vetores documentados, recusa de relatórios fora do escopo, falha em cada escrita, byte alheio alterado, terminal fechado com a pergunta aberta (pty real, com e sem SIGHUP), falha ao escrever na tela, processo morto com SIGKILL e recuperação por `--restaurar`, cópia inválida ou já devolvida, conexão bloqueada, limites de frequência, interrupção e retomada.
+
 ## REF-042 · Transições da prévia
 
-Primeira parte: ligar, apagar, cor e brilho no Spectrum e no Sólido. O movimento do Spectrum espera a medição da ordem das cores, da distribuição e do período.
+Primeira parte: ligar, apagar, cor e brilho no Spectrum e no Sólido.
 
 | Situação | Resultado esperado |
 | --- | --- |
@@ -1609,6 +1671,32 @@ Primeira parte: ligar, apagar, cor e brilho no Spectrum e no Sólido. O moviment
 A intensidade usa a tabela de brilho do firmware 0105 com uma raiz de 2,2, que é escolha visual e não medição do teclado.
 
 Conferido em 23/12/2026 no WebKitGTK 2.52.6, com IPC simulado, nos temas escuro e claro: quadros parados no meio de cada transição, os cinco níveis de brilho e a releitura. Não conferido no computador do usuário nem medido o custo de CPU.
+
+### Movimento do Spectrum
+
+A prévia segue o ciclo lido no firmware 0105: o teclado inteiro numa cor só, no sentido do byte de direção lido: `00` vai de vermelho a magenta, azul, ciano, verde, amarelo e de volta; `ff` faz o contrário. As faixas do protótipo ficam só como quadro parado, sem animação.
+
+| Velocidade | Uma volta completa | Origem |
+| --- | --- | --- |
+| 0% (nível 0) | 40,9 s | Proporção do firmware, não medida |
+| 40% (nível 2) | 27,3 s | Proporção do firmware, não medida |
+| 100% (nível 5) | 6,8 s | Cronometrada no teclado |
+
+**Conferido no teclado real em 24/12/2026 (UTC), versão `e492ad1`, sem escrita do ensaio:** o teclado inteiro fica numa cor por vez. A ordem saiu ao contrário da prévia e a volta levou 6,8 s, não 4,6 s; as duas coisas foram corrigidas depois. **Comparado de novo no mesmo dia com a versão corrigida, `bf8cc61`:** mesma ordem no teclado e na prévia; em três voltas marcadas à mão, média de 6,96 s no teclado e 6,77 s na prévia. A fase não coincide: o teclado não informa em que cor está.
+
+| Situação | Resultado esperado |
+| --- | --- |
+| Mudar a velocidade | O ritmo muda na hora, sem salto de cor |
+| Apagar e ligar | Esmaece a partir da cor atual e retoma dela |
+| Abrir as Configurações, rolar a prévia para fora ou ocultar a janela | O movimento para e depois continua do mesmo ponto |
+| **Animações da prévia RGB** desligada ou movimento reduzido | Faixas paradas |
+| **Fluidez da prévia** | Teto de 24, 30 ou 60 atualizações por segundo |
+
+Conferido no WebKitGTK 2.52, com IPC simulado, nos dois temas: ordem e volta de 6,78 a 6,83 s no nível 5, apagar, religar e parar.
+
+CPU no computador do usuário (12 núcleos), em porcentagem de um núcleo, na versão `e492ad1`: 36,6% na velocidade 100%, 12,5% a 40% e cerca de 1% parada. A versão corrigida troca de cor menos vezes por segundo; o custo dela não foi medido.
+
+Limite: o sentido com o byte `ff` vem do firmware e não foi conferido a olho.
 
 ## REF-055
 
@@ -1902,7 +1990,7 @@ Nenhum passo grava na memória permanente. Substitui os passos 1 e 4 do [roteiro
 
 | Passo | Resultado esperado |
 | --- | --- |
-| 1. **Ler memória** e clicar em um slot fora de uso, com som no canal Jogo | "Ativando…", depois "Em uso" no cartão clicado; o som e o editor passam a ser os dele |
+| 1. Esperar os slots aparecerem e clicar em um slot fora de uso, com som no canal Jogo | "Ativando…", depois "Em uso" no cartão clicado; o som e o editor passam a ser os dele |
 | 2. Mudar um ganho e clicar em outro slot | O primeiro fica "Não gravado"; ao voltar a ele, a edição está no editor e no som |
 | 3. Trocar pelo botão do headset, com um slot aberto | Em cerca de dois segundos, "Em uso" e o editor vão para o novo slot |
 | 4. Repetir com um preset aberto | Só "Em uso" muda de cartão |
@@ -1920,7 +2008,7 @@ Nenhum passo grava na memória permanente. Substitui os passos 1 e 4 do [roteiro
 
 | Cenário | Resultado |
 | --- | --- |
-| Abrir o Equalizador e ler a memória | "Leia a memória para ouvir" some; nenhuma prévia começa |
+| Abrir o Equalizador e esperar os slots | "Lendo a memória…" some; nenhuma prévia começa |
 | Clicar em PRO e em MEDIA | "Em prévia" no editor e no slot 02; botões da prévia |
 | **Encerrar prévia** | O slot 02 abre com as bandas de antes |
 | **Aplicar ao slot 02** | "Não gravado" e **Desfazer** disponível |
@@ -2154,6 +2242,81 @@ Executado no `73faacd`, com autorização de João Pedro, que ouviu e respondeu.
 - **Relato a confirmar:** a transcrição automática de uma ligação, sem conferência, registra que, com o tom, o botão só estalou do slot 2 para o 3, e não do 1 para o 2. Se for assim, o estalo depende de quais slots são trocados, talvez da diferença entre as bandas. É hipótese.
 - **O que isso não prova:** que o estalo sumiu, nem a causa dele. A ordem nova foi a que estalou menos, não a que não estalou. Foram uma pessoa, um tom e um par de presets. A rodada 1 foi repetida uma vez, com o mesmo sorteio. Havia Spotify e mpv tocando antes do teste, e não se conferiu se foram pausados.
 
+## REF-012 e REF-016 · Leitura automática e ativação de slots
+
+**Automatizado, sempre com headset simulado.**
+
+- **Leitura ao abrir** (`tests/dom/slot-memory.test.mjs`): uma única leitura, sem clique e só depois de o backend saber que o Equalizador está aberto; "Lendo…" e "—" enquanto não há resposta; **Ler memória** só depois de falha; nova tentativa a cada 10 segundos com o headset fora de alcance; nova leitura ao voltar à janela; nenhuma leitura com acesso negado.
+- **Ativação** (`a50_memory.rs`): com a sessão reaberta e a memória igual, a troca segue com um único relatório; com um ganho ou o slot em uso alterados por fora, nada é enviado, nem na segunda tentativa; sem leitura anterior ou com o headset desligado, nada é enviado. Com a correção desligada, dois desses testes falham.
+- **Fila** (`a50_read.rs`): fechar e reabrir a tela depressa põe a nova leitura na fila, em vez de recusá-la.
+- **Conflito real** (`tests/slot-session.test.mjs`): a troca pelo botão do headset aparece como "O headset mudou de slot antes da troca", com o slot em uso.
+
+**No aplicativo aberto, em simulação** (Build Dev, WebKitGTK sob Xvfb, em inglês, 23/12/2026). Abrir o Equalizador mostrou os três slots sem clique. Minimizar, voltar e clicar logo em outro slot trocou o slot nas três tentativas, sem aviso. Sair e voltar à tela releu os slots. A simulação não passa pela interface HID: a correção da REF-016 está provada pelos testes de `a50_memory.rs`, não por este ensaio. As telas de leitura, falha, conflito e 360 px foram vistas no Chromium, nos dois temas, com respostas simuladas.
+
+**Não verificado.** No A50, a volta da janela com a tela aberta: a reabertura foi feita pela bancada, com a mesma sessão de memória.
+
+### Ensaio das REFs 012 e 016 no A50
+
+Exige autorização, Alloy fechado, headset ligado e nenhum slot com "Não gravado". Nada é gravado na memória permanente. O roteiro muda só o slot em uso, guarda um backup antes e compara os slots e os ajustes no fim.
+
+```sh
+python3 diagnosticos/astro_eq_acustica/slots.py --preparar                        # só compila, sem headset
+python3 diagnosticos/astro_eq_acustica/slots.py <diretório privado novo>          # as duas partes
+python3 diagnosticos/astro_eq_acustica/slots.py --simular <diretório novo>        # a parte 1, sem headset
+python3 diagnosticos/astro_eq_acustica/slots.py --restaurar <diretório da parte 1 interrompida>
+```
+
+| Parte | Quem faz | Resultado esperado |
+| --- | --- | --- |
+| 1. Leitura ao abrir e seis trocas de slot, cada uma logo depois de reabrir a interface HID, com a leitura vencida | Script, menos de um minuto | Leitura igual ao backup, com o tempo; as seis trocas confirmadas, com um comando cada |
+| 1. Uma troca feita por fora com a sessão ausente | Script | O pedido seguinte é recusado como conflito, sem nada enviado |
+| 2. O Alloy Dev aberto só para leitura, com perfil à parte; abrir o Equalizador | Usuário, uma resposta | Os três slots aparecem sem clique |
+| 2. Desligar o headset, esperar e ligar de novo | Usuário, uma resposta | Os slots voltam sozinhos |
+
+A parte 1 usa a mesma sessão de memória do aplicativo sobre o HID real, mas não a janela: a reabertura é feita pela bancada. Com Ctrl+C, com o terminal fechado ou com o roteiro encerrado à força, a bancada devolve o slot e termina; os três casos foram ensaiados com o headset simulado. Se a própria bancada for encerrada, ou se o headset sumir no meio, `--restaurar` devolve o slot e não escreve nada se os slots diferirem do backup.
+
+#### Resultado no A50 · 23/12/2026
+
+Executado à noite, com autorização de João Pedro, no `de0ca3c`, que junta o `0916f43` à REF-064 ("Conectando…"). A sessão de memória, a bancada e o `slots.py` são iguais nos dois. A tela já tinha o aviso da REF-064, então os resultados dela valem para a junção. Nada foi gravado na memória, e o headset terminou igual ao início.
+
+| Verificação | Resultado |
+| --- | --- |
+| Seis trocas de slot logo após reabrir a interface HID | Confirmadas, em 2,6 a 2,9 s cada |
+| Pedido depois de uma troca feita por fora | Recusado como conflito, sem nada enviado |
+| Slots ao abrir o Equalizador, com a base livre | Aparecem sozinhos |
+| Slots ao desligar e ligar o headset | Voltam sozinhos |
+| Slots depois de reconectar a base | Voltam sozinhos |
+
+- **Primeira tentativa da tela: falhou.** Os slots não apareceram ao abrir nem ao religar o headset, e o painel mostrou "Leitura da memória indisponível". A base estava com um bloqueio de segurança criado às 12h02 do mesmo dia, horas antes do ensaio, e nesse estado a leitura não é feita. Reconectar o USB liberou a base, sem criar outro bloqueio, e os slots voltaram.
+- **Segunda tentativa, com a base livre: passou.** Os três slots vieram sozinhos ao abrir, com REFERENCE+ em uso, e ao religar o headset.
+- **Causa do bloqueio: desconhecida.** O motivo só é escrito no terminal e não ficou guardado. O registro do sistema sugere que o Alloy foi aberto dois segundos antes, sem prova. Pendência na [REF-068](docs/NOTAS-USO.md#ref-068--guardar-e-mostrar-o-motivo-do-bloqueio-de-segurança-do-a50).
+- **Não registrado aqui:** o tempo da leitura ao abrir e o tempo individual de cada troca, só a faixa acima.
+
+## REF-068 · Motivo do bloqueio de segurança do A50
+
+Validação de 24/12/2026, só automatizada. Nenhum aparelho foi usado. A regra do bloqueio, os arquivos dele e a tela não mudaram.
+
+O primeiro motivo de cada conexão bloqueada entra uma vez em **Configurações → Registros do aplicativo**, com o componente `a50_usb_block`. Os registros duram 30 dias, até 256 entradas, e entram na exportação de diagnóstico. Stable e Dev têm registros separados.
+
+| Código | Significado |
+| --- | --- |
+| `<operação>_<falha>` | Falha de comunicação que criou o bloqueio |
+| `<operação>_interrupted` | Escrita interrompida, ou gravação sem desfecho registrado |
+| `not_armed` | O bloqueio preventivo foi gravado só em parte: a escrita foi recusada, mas a base ficou bloqueada |
+| `not_removed` | A operação terminou bem, mas o bloqueio preventivo não pôde ser removido |
+| `already_blocked` | Base conectada já bloqueada, sem causa vista por este processo: escrita cortada pelo fim do Alloy, falha anterior ou outro canal |
+
+Operações: `poll` (consulta periódica), `setting` (ajuste ao vivo), `memory_read`, `memory_change` (slot, bandas ou prévia) e `memory_save`. Falhas mais prováveis: `timeout`, `partial`, `malformed` e `disconnected`. Esta última também aparece ao puxar o cabo da base durante uma consulta e entra como informação, não como aviso.
+
+**Automatizado** (`a50_read.rs` e `safety/block_log.rs`):
+
+- Uma falha na consulta grava `poll_timeout` uma única vez, mesmo com novas verificações, e o arquivo do bloqueio continua vazio.
+- Outro canal que encontra o mesmo bloqueio grava só `already_blocked`, também uma vez.
+- O bloqueio de uma conexão antiga e uma raiz de segurança ainda não preparada não geram registro.
+- Uma recusa antes do envio não bloqueia e não gera registro.
+
+**Não verificado.** Um bloqueio real no A50 e a entrada correspondente na tela. Provocar a falha no aparelho não faz parte desta entrega. Se o Alloy for encerrado no instante da falha, o motivo pode se perder, e a próxima abertura mostra `already_blocked`.
+
 ## REF-050 · Controles do mouse DEX
 
 **Ajuste e gravação só com mouse simulado.** O mouse real é só lido: [leitura do DEX](#leitura-do-mouse-dex-pelo-app).
@@ -2178,6 +2341,42 @@ A demonstração usa `ALLOY_SIMULATION_SCENARIO=present` e, opcionalmente, `ALLO
 | Desconectado | O mouse não aparece na Home |
 
 **Falta no aparelho:** o [ensaio dos níveis](diagnosticos/logitech-dex/PERFIL.md#ensaio-dos-níveis-de-dpi--ref-050), com autorização própria, e depois o ajuste pelo app no mouse real.
+
+## REF-064 · Aviso de espera da base
+
+Nos 20 segundos depois de conectar a base do A50, a tela mostra "Conectando…". Regra em [NOTAS-USO.md](docs/NOTAS-USO.md#ref-064--avisar-que-o-a50-está-conectando).
+
+**Automático.** Os testes Rust cobrem a publicação da espera, o fim na primeira tentativa de leitura, a conexão bloqueada e a base conectada havia muito tempo. Os testes de DOM cobrem a Home, Controles, Configurações e o Equalizador, inclusive a leitura dos slots que começa sozinha.
+
+**Simulação.** `ALLOY_SIMULATION_SCENARIO=present ALLOY_ASTRO_DEMO=connecting` abre o Alloy com a base recém-conectada; depois de 20 segundos, o headset simulado responde. Em 23/12/2026, o aplicativo real foi conferido nos dois temas: Home, Controles, Equalizador e Configurações durante a espera, e Home e Equalizador depois dela.
+
+### Ensaio da REF-064 no A50
+
+Roteiro sem gravação. Executado em 23/12/2026; resultado abaixo.
+
+| Passo | Resultado esperado |
+| --- | --- |
+| 1. Com o Alloy aberto na Home e o headset ligado, desconectar e reconectar a base | "Conectando…" em poucos segundos, sem "Sem fio" nem bateria; por volta de 20 segundos depois, "Conectado", "Sem fio" e a bateria |
+| 2. Repetir com o Equalizador aberto | "Conectando…" no cabeçalho e no painel; os três slots aparecem sem clique |
+| 3. Repetir com o headset desligado | "Conectando…" e depois "Desligado" |
+| 4. Fechar e abrir o Alloy com a base conectada há mais de 20 segundos | "Conectando…" não aparece |
+
+#### Resultado do aviso no A50 · 23/12/2026
+
+Versão `de0ca3c`, com o Alloy de teste só em leitura e quatro reconexões da base: três no ensaio longo e uma no curto. O aviso passou. O headset foi lido antes e depois: slot 2 em uso, com slots, bandas e ajustes iguais. Nada foi gravado. O roteiro do ensaio longo, que também cobria as [REFs 012 e 016](#resultado-no-a50--23122026-1), trocou o slot em uso e o devolveu no fim.
+
+| Passo | Observado |
+| --- | --- |
+| 1. Home | "Conectando…" e depois "Conectado", "Sem Fio" e 66% de bateria, em capturas de 3 a 30 s |
+| 2. Equalizador | "Conectando…" no cabeçalho e na Memória do headset aos 3, 8 e 15 s, com os slots em "—"; aos 21 s, "Conectado", 65% e "Lendo…" |
+| 3. Headset desligado | "Conectando…" e depois "Desligado" |
+| 4. Alloy reaberto com a base conectada | Sem o aviso |
+
+Os slots carregados foram vistos pelo usuário em outra reconexão: ele acompanhou o aviso na Home e só depois entrou no Equalizador.
+
+**Base bloqueada por segurança.** No início, a base estava bloqueada desde antes do ensaio. O Equalizador mostrou "Leitura da memória indisponível" e não leu os slots; reconectar a base liberou a leitura. A causa é desconhecida e está na [REF-068](docs/NOTAS-USO.md#ref-068--guardar-e-mostrar-o-motivo-do-bloqueio-de-segurança-do-a50).
+
+**Sem registro:** se "Sem Fio" e a bateria ficaram ocultos durante o aviso na Home; o tempo exato até a primeira leitura; os slots preenchidos com o Equalizador aberto durante toda a espera; há quantos segundos a base estava conectada no passo 4; e se "Conectando…" ficou de fora com a base bloqueada. Os testes automáticos cobrem esses comportamentos, menos o tempo no aparelho.
 
 ## REF-048 · Configurações do mouse DEX
 

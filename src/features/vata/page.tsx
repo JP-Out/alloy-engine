@@ -50,6 +50,7 @@ export interface VataProps {
   demo: boolean;
   /** A tela está visível, sem as Configurações por cima. */
   active: boolean;
+  reducedMotion?: boolean;
   preferences?: LocalDevicePreference;
   global?: GlobalSettings;
 }
@@ -67,6 +68,7 @@ export function VataLighting({
   heading,
   demo,
   active,
+  reducedMotion = false,
   preferences,
   global,
 }: VataProps) {
@@ -111,7 +113,6 @@ export function VataLighting({
       }
     : demoView;
   const { available, locked, shows } = view;
-  const ignore = () => {};
   // Escala do controle: os níveis liberados agora ou, sem acesso (só leitura,
   // alteração pendente), os do catálogo para o efeito.
   const scale = (kind: "brightness" | "speed") =>
@@ -136,7 +137,7 @@ export function VataLighting({
           ) : (
             <Unplug size={16} aria-hidden />
           )}
-          {t(deviceStatus(device.connection, null, false))}
+          {t(deviceStatus(device.connection, null, false, false))}
         </DeviceHeaderItem>
       </DeviceHeader>
       <section className="vata-identity" aria-label={device.displayName}>
@@ -145,7 +146,9 @@ export function VataLighting({
           geometry={keyboard.geometry}
           emission={view.emission}
           reading={connected && read?.kind === "reading"}
-          animate={global?.animateRgb ?? true}
+          animate={!reducedMotion && (global?.animateRgb ?? true)}
+          active={active}
+          rate={global?.previewRate}
           layoutName={keyboard.name}
           highlight={
             active && connected && (preferences?.highlightKeys ?? false)
@@ -196,7 +199,7 @@ export function VataLighting({
             />
           ) : (
             <span className="vata-toggle-unavailable" role="status">
-              {t("Sem leitura")}
+              {t(reading ? "Em validação" : "Sem leitura")}
             </span>
           )}
         </div>
@@ -302,12 +305,19 @@ export function VataLighting({
               <FieldLabel id={ids.direction} text="Direção" />
               <DirectionControl
                 set={direction.domain.set}
-                value={reading?.raw.direction != null ? null : draft.direction}
-                disabled={locked}
+                value={
+                  pending?.kind === "direction"
+                    ? pending.choice
+                    : reading?.raw.direction != null
+                      ? null
+                      : draft.direction
+                }
+                disabled={reading ? !write.direction || write.dark : locked}
                 labelId={ids.direction}
                 onChange={(value) =>
                   reading
-                    ? ignore()
+                    ? value !== draft.direction &&
+                      physical.apply({ kind: "direction", choice: value })
                     : update((previous) => ({ ...previous, direction: value }))
                 }
               />
@@ -317,7 +327,9 @@ export function VataLighting({
                   {reading.raw.direction.toString(16).padStart(2, "0")}
                 </Note>
               )}
-              <Note>{t("Em validação")}</Note>
+              {direction.write !== "validated" && (
+                <Note>{t("Em validação")}</Note>
+              )}
             </div>
           )}
           {shows.color && (

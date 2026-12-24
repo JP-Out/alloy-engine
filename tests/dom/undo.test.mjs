@@ -336,6 +336,35 @@ test("Ctrl+Z não age durante um ajuste em andamento, mesmo de volta ao valor in
   }
 });
 
+test("Home, End ou seta mantidas num campo de texto não bloqueiam o Ctrl+Z (REF-029)", async () => {
+  const { library, unmount } = await mountEqualizer();
+  try {
+    const gainOf = () => library.get(factory.id).draft[0].gainDb;
+    for (const [mode, selector] of [
+      ["basic", ".eq-fader-value input"],
+      ["advanced", ".eq-field-box input"],
+    ]) {
+      await act(async () => library.setMode(mode));
+      await settle();
+      for (const held of ["Home", "End", "ArrowLeft"]) {
+        await edit(library, 4);
+        const input = document.querySelector(selector);
+        // A tecla só move o cursor; o Ctrl+Z chega antes da soltura.
+        await key(input, { key: held });
+        assert.equal(await key(input, { key: "z", ctrlKey: true }), true);
+        assert.equal(gainOf(), 0, `${mode}: ${held}`);
+        await act(async () =>
+          input.dispatchEvent(
+            new window.KeyboardEvent("keyup", { key: held, bubbles: true }),
+          ),
+        );
+      }
+    }
+  } finally {
+    await unmount();
+  }
+});
+
 test("o ganho das cinco bandas do modo Básico pode ser digitado (REF-028)", async () => {
   const { library, unmount } = await mountEqualizer();
   try {

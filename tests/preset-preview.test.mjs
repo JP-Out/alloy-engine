@@ -478,12 +478,12 @@ test("o rótulo do preset distingue leitura pendente de indisponível", () => {
     },
     memory: {},
     inUse: 2,
-    error: null,
+    unread: false,
   };
   const cases = [
     [{}, {}, "ready"],
-    [{}, { snapshot: null, memory: null, inUse: null }, "unread"],
-    [{}, { snapshot: null, error: "falha" }, "unavailable"],
+    [{}, { snapshot: null, memory: null, unread: true }, "unread"],
+    [{}, { snapshot: null }, "unavailable"],
     [{}, { snapshot: { ...ready.snapshot, availability: "stale" } }, "unread"],
     [{}, { snapshot: { ...ready.snapshot, writable: false } }, "unavailable"],
     [

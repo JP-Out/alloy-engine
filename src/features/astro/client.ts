@@ -30,9 +30,14 @@ const feedback = {
   unknown: "Não foi possível confirmar a alteração.",
 } as const satisfies Record<string, Text>;
 
-export async function setAstroActivity(activity: AstroActivity) {
-  await invoke("set_astro_activity", { activity }).catch(() => {});
+let announced: Promise<unknown> = Promise.resolve();
+
+export function setAstroActivity(activity: AstroActivity) {
+  announced = invoke("set_astro_activity", { activity }).catch(() => {});
 }
+
+/** Espera o backend saber qual tela está aberta. */
+export const astroActivity = () => announced;
 
 type AstroControl =
   AudioRole | "balance" | "mic_mute" | "sidetone" | "noise_gate" | "alerts";

@@ -127,7 +127,7 @@ pub enum EffectReading {
 }
 
 /// Nível do configurador (`0–25`). A velocidade usa o nível exibido de
-/// [`super::speed_level`], que no Spectrum é invertido em relação ao byte.
+/// [`super::speed_level`], que pode ser invertido em relação ao byte.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 #[ts(rename = "VataLevelReading")]
@@ -152,7 +152,7 @@ impl LevelReading {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 #[ts(rename = "VataDirectionChoice")]
 pub enum DirectionChoice {
@@ -160,8 +160,26 @@ pub enum DirectionChoice {
     Second,
 }
 
+impl DirectionChoice {
+    /// Opção do byte `+3`; `None` fora do par documentado.
+    pub fn of(raw: u8) -> Option<Self> {
+        match raw {
+            DIRECTION_FIRST => Some(Self::First),
+            DIRECTION_SECOND => Some(Self::Second),
+            _ => None,
+        }
+    }
+
+    pub fn raw(self) -> u8 {
+        match self {
+            Self::First => DIRECTION_FIRST,
+            Self::Second => DIRECTION_SECOND,
+        }
+    }
+}
+
 /// Direção lida. O par `0xff`/`0x00` corresponde aos rótulos do configurador;
-/// o sentido físico de cada opção ainda não foi confirmado.
+/// o sentido físico só foi confirmado na Corrida das Sombras.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(rename = "VataDirectionReading")]
@@ -212,6 +230,10 @@ pub struct LightingReading {
     pub brightness: Field<LevelReading>,
     pub speed: Option<Field<LevelReading>>,
     pub direction: Option<Field<DirectionReading>>,
+    /// O ciclo do Spectrum anda ao contrário (vermelho, magenta, azul...). O
+    /// efeito não oferece direção, mas o firmware usa o byte `+3`, que pode vir
+    /// de outro efeito: só `00` inverte.
+    pub spectrum_reversed: bool,
     /// Presente só quando o efeito oferece cor e a leitura foi confirmada.
     pub color: Option<Field<ColorReading>>,
     pub lit: LitState,
@@ -255,12 +277,8 @@ pub fn interpret(raw: &RawLighting) -> LightingReading {
     let direction = field(FieldKind::Direction).map(|support| Field {
         value: DirectionReading {
             raw: record[3],
-            choice: match record[3] {
-                DIRECTION_FIRST => Some(DirectionChoice::First),
-                DIRECTION_SECOND => Some(DirectionChoice::Second),
-                _ => None,
-            },
-            physical_confirmed: false,
+            choice: DirectionChoice::of(record[3]),
+            physical_confirmed: mode == 12,
         },
         read: support.read,
     });
@@ -293,6 +311,7 @@ pub fn interpret(raw: &RawLighting) -> LightingReading {
         brightness,
         speed,
         direction,
+        spectrum_reversed: mode == 4 && record[3] == DIRECTION_SECOND,
         color,
         lit,
         raw_info: hex(&raw.info),
@@ -525,7 +544,8 @@ mod tests {
         let shadows = read([0x0c, 0x05, 0x03, 0x00, 0x00, 0xff, 0x00, 0x00]);
         let direction = shadows.direction.unwrap().value;
         assert_eq!(direction.choice, Some(DirectionChoice::Second));
-        assert!(!direction.physical_confirmed);
+        assert!(direction.physical_confirmed);
+        assert_eq!(shadows.lit, LitState::On);
         let odd = read([0x0c, 0x05, 0x03, 0x7f, 0x00, 0xff, 0x00, 0x00]);
         let direction = odd.direction.unwrap().value;
         assert_eq!((direction.raw, direction.choice), (0x7f, None));
@@ -534,6 +554,26 @@ mod tests {
         let cloud = read([0x02, 0x05, 0x03, 0xff, 0x00, 0x10, 0x20, 0x30]);
         assert_eq!(cloud.color, None);
         assert_eq!(cloud.speed.unwrap().read, ReadConfirmation::Unconfirmed);
+    }
+
+    /// REF-042: conferido no teclado com `00` em 24/12/2026.
+    #[test]
+    fn the_spectrum_cycle_follows_the_direction_byte_of_the_active_slot() {
+        for (mode, byte, reversed) in [
+            (4, 0x00, true),
+            (4, 0xff, false),
+            (4, 0x7f, false),
+            (12, 0x00, false),
+        ] {
+            let reading = read([mode, 0x05, 0x03, byte, 0x00, 0xff, 0x00, 0x00]);
+            assert_eq!(reading.spectrum_reversed, reversed, "{mode} {byte:02x}");
+            assert_eq!(reading.direction.is_some(), mode == 12);
+        }
+        let mut raw = read_raw(&mut bench(SPECTRUM)).unwrap();
+        raw.active_slot = Slot::new(1).unwrap();
+        raw.records[1][..4].copy_from_slice(&[4, 5, 3, 0x00]);
+        assert_eq!(raw.records[0][3], 0xff);
+        assert!(interpret(&raw).spectrum_reversed);
     }
 
     #[test]
@@ -574,10 +614,16 @@ mod tests {
                 LevelReading::OutOfDomain { raw: byte }
             );
         }
-        // Fora do Spectrum o sentido não foi verificado: o nível é o byte.
+        // A Corrida das Sombras tem o mesmo sentido, visto no teclado.
         let shadows = read([0x0c, 0x05, 0x03, 0xff, 0x00, 0xff, 0x00, 0x00]);
         assert_eq!(
             shadows.speed.unwrap().value,
+            LevelReading::Level { value: 2 }
+        );
+        // Nos demais o sentido não foi verificado: o nível é o byte.
+        let rainbow = read([0x0b, 0x05, 0x03, 0xff, 0x00, 0xff, 0x00, 0x00]);
+        assert_eq!(
+            rainbow.speed.unwrap().value,
             LevelReading::Level { value: 3 }
         );
     }
