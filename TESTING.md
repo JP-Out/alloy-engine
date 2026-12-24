@@ -1623,7 +1623,7 @@ Todos os valores foram relidos. O original (Sólido, `#5B380A`, brilho 100%) vol
 
 Liberado: brilho 1 a 5, interruptor e velocidade 0 a 5. Os níveis intermediários não foram ensaiados neste efeito.
 
-**Pela tela do Alloy, no mesmo dia, versão `13f9bd4`:** o usuário confirmou no teclado o efeito, o brilho em 0%, a velocidade em 0%, a direção para cima, desligar, ligar e a volta ao Sólido. As leituras bateram com cada passo; em "desligar", a primeira ainda trouxe o valor anterior e a seguinte veio certa. O registro do perfil 1 era `06 05 00 00 00 5b 38 0a` antes e depois, e os três registros continuavam iguais à cópia após reiniciar o computador. Foram uma gravação do roteiro e pelo menos dez pela tela. A lista de efeitos em colunas, que veio depois da main, não foi vista nesse teste.
+**Pela tela do Alloy, no mesmo dia, versão `13f9bd4`:** o usuário confirmou no teclado o efeito, o brilho em 0%, a velocidade em 0%, a direção para cima, desligar, ligar e a volta ao Sólido. As leituras bateram com cada passo. Em "desligar", a primeira leitura do roteiro trouxe a iluminação ligada: pelos registros do Alloy, ela cabe no intervalo em que o usuário já tinha religado, antes de desligar de novo. O registro do perfil 1 era `06 05 00 00 00 5b 38 0a` antes e depois, e os três registros continuavam iguais à cópia após reiniciar o computador. Foram uma gravação do roteiro e 14 pela tela, todas confirmadas pela releitura em 60 a 63 ms. A lista de efeitos em colunas, que veio depois da main, não foi vista nesse teste.
 
 ### Roteiro automático
 
