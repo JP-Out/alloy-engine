@@ -1,3 +1,4 @@
+pub mod device_images;
 pub mod equalizer;
 pub mod inventory;
 pub mod settings;
@@ -131,6 +132,7 @@ async fn with_store<T: Send + 'static>(
                 ErrorCode::SimulationFailure => "simulation_failure",
                 ErrorCode::PlatformUnavailable => "platform_unavailable",
                 ErrorCode::FileFailure => "file_failure",
+                ErrorCode::AutostartFailure => "autostart_failure",
             };
             let _ = store.record("warning", "settings", code);
         }

@@ -1034,7 +1034,7 @@ Regressões automatizadas, sem hardware. As 154 regressões do shell e as 59 do 
 | Perfil fechado nas dependências; toda escrita exige o firmware validado | `capabilities::the_profile_is_closed_under_its_dependencies` |
 | Só o par `40372.43`/`39964.43` é validado | `capabilities::only_the_evidence_firmware_is_validated` |
 | Nada concedido antes da resolução do canal | `capabilities::nothing_is_granted_before_install` |
-| Balanço Experimental fora da Stable, ganhos e mute dentro | `audio_control::the_stable_profile_keeps_the_experimental_balance_out` |
+| Ganhos, mute e, desde a REF-018, balanço dentro da Stable | `audio_control::the_stable_profile_grants_every_released_control` |
 | SET nativo recusado no worker com firmware diferente, ausente ou leitura do fone desatualizada | `a50_read::firmware_lock_tests::stable_native_writes_need_the_validated_and_current_firmware` |
 | Escrita volátil do EQ recusada sem o par validado, sem relatório modificador nem backup; Dev inalterado e sem consulta de firmware | `a50_memory::the_stable_lock_keeps_volatile_writes_to_the_validated_firmware` |
 | Gravação persistente: confirmação, aceite, firmware relido, `pending`, quarentena e nenhuma retransmissão | Regressões existentes de `a50_memory::save_tests` e do frontend, sem alteração |
@@ -1187,7 +1187,7 @@ Sem hardware: nenhum relatório HID, ACL, udev, captura de digitação ou escrit
 
 - O catálogo aberto não tem quadro no Figma; usa o padrão de listas contextuais do Design System.
 - A ajuda contextual da prévia ("Sobre a prévia do teclado") junto à legenda "ABNT2 Full Size" foi pedida e não existe no Figma.
-- Os ícones de Espalhar e Convergir (Lucide) não constam no protótipo; a foto de Configurações é a ilustração genérica existente; o nome vem do inventário (`Redragon VATA PRO K580RGB-PRO ABNT2` na simulação) e não o curto do protótipo.
+- Os ícones de Espalhar e Convergir (Lucide) não constam no protótipo; a imagem de Configurações é o desenho Alloy Core (REF-065); o nome vem do inventário (`Redragon VATA PRO K580RGB-PRO ABNT2` na simulação) e não o curto do protótipo.
 - A prévia de efeitos sem modelo visual fica neutra e só descreve isso no rótulo acessível.
 - O título recebe anel de foco após a navegação, o mesmo padrão já usado no ASTRO.
 - Não verificado: estado indisponível com inventário real (sem VATA real nesta máquina; coberto por teste de unidade), toque e Stable.
@@ -1625,6 +1625,23 @@ Liberado: brilho 1 a 5, interruptor e velocidade 0 a 5. Os níveis intermediári
 
 **Pela tela do Alloy, no mesmo dia, versão `13f9bd4`:** o usuário confirmou no teclado o efeito, o brilho em 0%, a velocidade em 0%, a direção para cima, desligar, ligar e a volta ao Sólido. As leituras bateram com cada passo. Em "desligar", a primeira leitura do roteiro trouxe a iluminação ligada: pelos registros do Alloy, ela cabe no intervalo em que o usuário já tinha religado, antes de desligar de novo. O registro do perfil 1 era `06 05 00 00 00 5b 38 0a` antes e depois, e os três registros continuavam iguais à cópia após reiniciar o computador. Foram uma gravação do roteiro e 14 pela tela, todas confirmadas pela releitura em 60 a 63 ms. A lista de efeitos em colunas, que veio depois da main, não foi vista nesse teste.
 
+### Resultado do catálogo no VATA PRO em 24/12/2026 (UTC)
+
+Roteiro automático, versão `3ce8b57`, perfil 1, com autorização do usuário. Uma execução, das 13:43 às 13:53, com 122 escritas. Os 16 efeitos foram respondidos e todos os valores, relidos.
+
+| Campo | Resultado |
+| --- | --- |
+| Brilho 0, 1 e 5 | Apagado, fraco e forte nos 16 |
+| Velocidade 0 e 5 | 0 é a mais rápida em 2, 3, 5, 7, 8, 9, 10, 11, 13, 14 e 15 (2 e 7 na repetição) |
+| Direção `ff` e `00` | Como a tela do roteiro disse em 2, 3 e 18 |
+| Cor vermelha e azul | Vistas em 1, 2, 3, 5, 7, 8, 9, 10, 13, 14, 15 e 16 |
+
+O registro do perfil 1 era `06 05 00 00 00 5b 38 0a` antes e depois, e os três registros voltaram iguais à cópia.
+
+**Repetição de A Nuvem (2) e Reativo (7), 14:00 a 14:02:** na primeira execução, o usuário respondeu 5 como a mais rápida em A Nuvem e "iguais" em Reativo, e pediu para refazer os dois. Na repetição, com 27 escritas, 0 foi a mais rápida nos dois, e brilho, cor e a direção de A Nuvem passaram de novo. O original voltou, conferido pela releitura.
+
+Liberado: os 19 efeitos no seletor, com brilho 1 a 5, interruptor, velocidade 0 a 5, direção e cor onde cada um tem o controle. Os níveis intermediários não foram ensaiados nesses efeitos. Os controles novos ainda não foram usados pela tela do Alloy no teclado real.
+
 ### Roteiro automático
 
 `diagnosticos/redragon/testes/efeitos_vata.py`. Exige autorização: escreve no teclado e a seleção de efeito fica na memória do aparelho. Com o Alloy fechado e o perfil 1 ativo:
@@ -1644,7 +1661,7 @@ sudo -g alloy-hid python3 diagnosticos/redragon/testes/efeitos_vata.py --restaur
 
 O comando confere a cópia, para se algo fora dos campos do ensaio tiver mudado, escreve só o que difere, numa transação, relê e só então marca a cópia como devolvida.
 
-Usa só amostras: brilho 0, 1 e 5, velocidade 0 e 5, os dois sentidos e duas cores. São até 9 transações na corrida e até 117 no catálogo, contando a devolução; repetir um efeito com `r` soma até 8. Segue os limites do auxiliar, com 500 ms entre escritas e no máximo 20 por minuto, e para em 180 por execução. O catálogo leva cerca de 6 minutos, sem contar as respostas.
+Cada efeito só começa depois de um Enter, porque na Corrida das Sombras a primeira passada foi rápida demais para julgar; `q` nesse ponto para o ensaio e devolve o original. Usa só amostras: brilho 0, 1 e 5, velocidade 0 e 5, os dois sentidos e duas cores. São até 9 transações na corrida e até 117 no catálogo, contando a devolução; repetir um efeito com `r` soma até 10 (A Nuvem e Lâmina Veloz, que têm todos os controles). Segue os limites do auxiliar, com 500 ms entre escritas e no máximo 20 por minuto, e para em 180 por execução. O catálogo leva cerca de 6 minutos, sem contar as respostas.
 
 | O que libera | Critério |
 | --- | --- |
@@ -2408,3 +2425,119 @@ Os slots carregados foram vistos pelo usuário em outra reconexão: ele acompanh
 5. Ligar o cabo com o receptor no lugar: um só mouse na Home, agora por USB e em carga. Tirar o cabo: volta para o receptor.
 6. Usar o mouse durante as leituras e notar se o ponteiro falha.
 7. Repetir a leitura da bancada e confirmar que modo, sensor, taxa e setor estão iguais. Retirar a regra se ela não for ficar.
+
+## REF-018 e REF-047 · Balanço e equalizador por canal
+
+**Automatizado, sem headset.** `audio_control.rs` cobre a posição publicada, o volume ajustado com o balanço numa ponta, a mudança externa de volume, a troca e a falta de uma saída e o bloqueio sem a concessão. `tests/dom/balance.test.mjs` cobre a tela: motivo do bloqueio, gesto, **Centralizar** e aviso de ajuste externo. Os testes `closing_*` cobrem a devolução ao fechar, com saídas simuladas e a mesma fila do app: as duas pontas, uma posição intermediária, o centro, a tela já oculta, um volume escolhido no Alloy, um volume mudado por outro programa antes e durante o fechamento, e a falta das saídas. `a_balance_that_failed_*` cobre um balanço sem conclusão, seguido de um volume escolhido no Alloy ou em outro programa. `opening_after_a_crash_*` e `a_crash_in_the_middle_*` cobrem a devolução ao abrir depois de uma queda, inclusive no meio de uma escrita, com outro volume e com outra saída. `a_gesture_right_after_*` cobre um balanço pedido assim que as saídas aparecem, e `a_refused_headset_*`, a trava com outra instância, sem mexer na tela. As duas bancadas do ensaio abaixo rodam inteiras com saídas e headset simulados, inclusive com escrita sem confirmação e com outro programa mudando o volume no meio.
+
+### Ensaio no A50
+
+Um roteiro só, de cerca de 3 minutos, com cinco perguntas de uma tecla, sem microfone. Exige autorização, Alloy fechado, slots sem "Não gravado", volumes Game e Chat entre 10% e 100% e nenhum outro som no headset, o que o roteiro confere.
+
+```sh
+python3 diagnosticos/astro_eq_acustica/canais.py --preparar          # só compila, sem headset
+python3 diagnosticos/astro_eq_acustica/canais.py <diretório privado novo> <slot em uso>
+python3 diagnosticos/astro_eq_acustica/canais.py --so-equalizador <diretório novo> <slot em uso>
+python3 diagnosticos/astro_eq_acustica/estalo.py --restaurar <diretório do ensaio interrompido> <slot em uso>
+```
+
+| Parte | O que muda | O que se pergunta |
+| --- | --- | --- |
+| 1. Balanço | Só os volumes Game e Chat do sistema, nunca acima dos atuais. Vai de ponta a ponta e volta, a cada 5 posições e 50 ms, com som nas duas saídas; confere cada posição por releitura e, nas pontas e no centro, de novo 1 s depois | Em cada ponta, em ordem sorteada: qual dos dois sons se ouve, o grave (Game) ou o agudo (Chat) |
+| 2. Equalizador | As cinco bandas do slot em uso, do PRO para −7 dB e de volta, sem `SAVE_VALUES` | Em três sons sorteados: o volume mudou no meio? Um no Game com mudança, um no Chat com mudança e um no Chat sem mudança |
+
+| Resultado | O que decide |
+| --- | --- |
+| Parte 1 sem interrupção, e cada ponta deixou só o som esperado | O balanço funciona em toda a faixa; pode ser liberado, com aprovação do usuário |
+| Parte 1 sem confirmação numa posição | O volume real não acompanha o pedido naquela posição; investigar antes de liberar |
+| Mudou no Game e não no Chat | O equalizador atua só no Game; o aviso atual está certo |
+| Mudou no Game e no Chat | O equalizador atua também no Chat; o aviso e a legenda precisam mudar |
+| Não mudou no Game, ou mudou sem o teste mexer | Inconclusivo; os controles do ensaio falharam |
+
+Ao terminar, ou com Ctrl+C, as bancadas devolvem os volumes e o slot e conferem. Se outro programa mudar um volume no meio, a bancada para, deixa esse volume como está, devolve o outro e mostra os valores do início. Em qualquer interrupção, o roteiro diz o que voltou; se o slot não voltou, mostra o comando que o devolve.
+
+**Limites.** O ensaio não cobre os botões Game/Voice do headset, a troca de perfil de áudio no meio de um gesto, a perda de uma saída nem a tela do Alloy com o headset real. A devolução dos volumes ao fechar é posterior a ele; o resultado está abaixo.
+
+#### Resultado no A50 · 23/12/2026
+
+Executado no `8eb7db5`, com autorização de João Pedro, que ouviu e respondeu. Nada foi gravado no headset; volumes, bandas, slot em uso (02) e ajustes terminaram iguais aos do início.
+
+| Condição | Ouviu | Esperado |
+| --- | --- | --- |
+| Balanço na ponta Game | só o grave (Game) | só o grave |
+| Balanço na ponta Chat | só o agudo (Chat) | só o agudo |
+| Equalizador baixado, som no Game | o volume mudou | mudar |
+| Equalizador baixado, som no Chat | o volume não mudou | é a pergunta |
+| Nada mudado, som no Chat | o volume não mudou | não mudar |
+
+- **REF-018:** a faixa inteira foi percorrida sem interrupção, e cada ponta deixou só o canal esperado. O balanço foi liberado na Stable e perdeu o selo **Experimental**.
+- **REF-047:** o equalizador atua só no canal Game. O aviso e a legenda atuais estão certos.
+- **O que isso não prova:** foram uma pessoa, uma resposta por condição e um só tom na parte do equalizador. Um efeito pequeno demais para se ouvir no Chat não apareceria.
+
+#### Devolução ao fechar, no A50 · 24/12/2026
+
+Executado no `ebc57d7`, com autorização de João Pedro: voz no Chat, bipes no Game e o Alloy fechado pelo botão da janela, com saída 0. **Passou.** Quem devolveu os volumes foi o Alloy.
+
+| Condição | Volume Game / Chat | Ouviu |
+| --- | --- | --- |
+| Sem o Alloy | 1,0 / 1,0 | os dois |
+| Balanço todo no Chat | 0,0 / 1,0 | só a voz |
+| Alloy fechado | 1,0 / 1,0 | os dois |
+| Balanço todo no Game | 1,0 / 0,0 | só os bipes |
+| Alloy fechado | 1,0 / 1,0 | os dois |
+
+- **Primeira tentativa, no `e9191a2`, com dois tons contínuos:** os volumes voltaram do mesmo modo, mas João Pedro ouviu só o som da saída que acabara de voltar. O segundo resultado é compatível com o tom contínuo passar despercebido, mas não prova: o commit também mudou, embora não no fechamento normal.
+- **Encerrado à força com o balanço no Chat, no `e9191a2`:** o Game ficou mudo com o mixer em 100%. Daí a devolução ao abrir, ainda não vista no A50.
+- **Sem headset:** no PipeWire 1.0.5, com duas saídas virtuais gravadas ao mesmo tempo, a mesma escrita zerou e devolveu uma sem mudar o nível da outra, nos dois sentidos.
+- **Não ensaiado:** fechar pela bandeja, reabrir depois de encerrar o processo e desconectar a base com o balanço numa ponta.
+
+## REF-065 · Editar dispositivo
+
+**Automatizado.**
+
+- **Núcleo e banco:** desenho de outra categoria recusado; migração do schema 8 com os dados preservados; nome e aparência salvos juntos por unidade ou por modelo; falha entre os dois sem gravação parcial.
+- **Interface** (`tests/dom/device-editor.test.mjs`): opções de cada aparelho, rascunho e prévia, Cancelar, X e Esc, aviso de restauração, nome inválido, janela presa durante a gravação, falha ao salvar e aparelho não reconhecido.
+- **Desenhos** (mesmo arquivo): as 70 combinações, sem arquivo faltando ou sobrando. Medidos à parte, todos têm pelo menos 27% de pixels visíveis, longe do limite de 10% que acusa um quadro em branco (REF-045).
+
+**Aplicativo Dev compilado, WebKitGTK sob Xvfb, em 24/12/2026, com aparelhos simulados.** Headset, mouse e teclado nos dois temas; português e inglês; larguras de 1440 e 360 px e altura mínima de 460 px; edição só pelo teclado; Home em grade e em lista; aparência e nome mantidos depois de fechar e abrir o Alloy; restauração. Em 20 aberturas seguidas da janela, a prévia apareceu em todas. O ensaio achou quatro defeitos, corrigidos: textos centralizados, X pequeno demais, foco invisível nas cores e nos seletores (ao entrar com Tab e, achado na revisão, ao mudar com as setas), e barra de rolagem sobre os campos.
+
+**Falta no computador do usuário.** Trocar a aparência do A50 e do VATA reais, reconectar, trocar de porta USB e reiniciar o Alloy. Nada é gravado nos aparelhos. O banco passa ao schema 9: usar perfil separado, porque versões anteriores o recusam.
+
+Para refazer os desenhos a partir do Figma: `node scripts/alloy-core-drawings.mjs <exportação.json>`.
+
+## REF-066 · Imagem personalizada
+
+**Automatizado.**
+
+- **Conversão** (`src-tauri/src/device_images.rs`): os três formatos, transparência, orientações EXIF, metadados removidos, extensão falsa, arquivo truncado e limites.
+- **Gravação e entrega:** migração do schema 9 com os dados preservados, falha na transação sem perder a imagem anterior, importação cancelada, limpeza de cópias sem uso, **Restaurar padrões** e recusa de endereços desconhecidos.
+- **Interface** (`tests/dom/device-editor.test.mjs`): estados da área, **Confirmar** desabilitado, erros com a imagem anterior mantida, substituição sobre a prévia, alternância, fechamento durante a importação, os dois avisos de restauração e o desenho no lugar de uma cópia perdida.
+
+**Memória**, medida na conversão: pico de 217 MB com um JPEG de 64 megapixels e de 391 MB com um PNG de 16 bits de 32 megapixels. A decodificação é limitada a 256 MB; acima disso, a imagem é recusada.
+
+**Aplicativo Dev compilado, WebKitGTK no X11 (Xvfb), em 24/12/2026, com aparelhos simulados.** Importar arrastando e pelo seletor; os três formatos; arquivo inválido e dois arquivos de uma vez; imagem de 63 megapixels, com **Importando…** na tela; Esc durante a importação, sem deixar arquivo; imagem mantida depois de reabrir o Alloy; volta ao desenho sem perder a imagem; restauração, com a cópia apagada só depois do **Confirmar**; cópia retirada do disco; Home em grade e em lista; os dois temas; 1440 e 360 px. Reordenar os cartões por arraste continua funcionando.
+
+**Corrigido na revisão.** A prévia do teclado usava uma área de 166 px de altura, e uma foto alta aparecia menor que na Home; agora o quadrado é o mesmo. A 360 px, o erro de um arquivo recusado nascia fora da vista; agora a janela rola até ele. Soltar dois arquivos durante uma importação mostra o erro e interrompe a importação, que antes trocava a imagem depois.
+
+**Falta no computador do usuário.** Arrastar um arquivo do gerenciador de arquivos no Hyprland (Wayland), que o contêiner não cobre; importar uma foto do A50 e do VATA reais e reabrir o Alloy. Nada é gravado nos aparelhos. O banco passa ao schema 10: usar perfil separado.
+
+## REF-069 · Iniciar com o sistema
+
+**Automatizado.** `platform::linux::autostart` cobre a decisão por sessão (Hyprland, Hyprland com uwsm, GNOME, KDE, XFCE, Cinnamon, sway e sessão sem nome), a entrada gravada, removida, desligada pelo ambiente ou recusada, e os dois formatos da linha. `instance.rs` confere que uma abertura automática não traz a janela para a frente. `tests/dom/autostart.test.mjs` confere o que a tela mostra em cada caso.
+
+**App compilado, 24/12/2026.** Build Stable de depuração em `/usr/bin`, no contêiner, com Xvfb, openbox, bandeja e systemd simulados no D-Bus e `XDG_CURRENT_DESKTOP` trocado por sessão:
+
+| Caso | Resultado |
+| --- | --- |
+| `--autostart` sem registro, ou depois de desligar a chave | Sai com código 0, sem janela |
+| Ligar no Hyprland e copiar | Entrada criada; a área de transferência recebe a linha em Lua |
+| GNOME, KDE e Hyprland com uwsm | Só a chave, sem texto nem botão |
+| Sessão desconhecida (sway) | Aviso, sem linha |
+| Primeira abertura por `--autostart` no Hyprland | O texto e o botão somem |
+| `--autostart` com o Alloy aberto | Sai em 2 s, sem segunda instância |
+| Iniciar minimizado | Só o ícone na bandeja; abrir pelo lançador mostra a janela |
+| Bandeja que some, ou ausente por 20 s | A janela aparece |
+| Pasta de início automático impossível de gravar | A chave continua desligada, com o motivo na linha |
+| Restaurar padrões (conferido na revisão) | A entrada é removida |
+
+**Falta no computador do usuário**, com o pacote instalado: colar a linha em `modules/autostart.lua`, sair e entrar na sessão com a chave ligada, com Iniciar minimizado e com a chave desligada. As sessões acima foram simuladas; nenhum GNOME ou KDE real foi usado.

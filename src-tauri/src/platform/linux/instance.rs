@@ -51,7 +51,8 @@ const REPLY_ALREADY_OWNER: u32 = 4;
 pub enum Outcome {
     /// This process holds the channel lock and must keep it until it exits.
     Primary(Primary),
-    /// The running instance was asked to show its window. Exit now.
+    /// Another instance runs and, unless this start is automatic, was asked to
+    /// show its window. Exit now.
     Forwarded,
 }
 
@@ -112,8 +113,11 @@ pub fn startup_token() -> String {
 ///
 /// `activate` runs on the thread-default main context of the caller (the GTK
 /// main loop in the app) each time a later launch of the same channel starts.
+///
+/// With `reveal` off (automatic start), a running instance is left as it is.
 pub fn acquire(
     identity: ChannelIdentity,
+    reveal: bool,
     activate: impl Fn(String) + 'static,
 ) -> Result<Outcome, Failure> {
     let connection = gio::bus_get_sync(gio::BusType::Session, gio::Cancellable::NONE)
@@ -121,7 +125,7 @@ pub fn acquire(
     acquire_on(
         &connection,
         identity,
-        &startup_token(),
+        reveal.then(startup_token).as_deref(),
         || super::safety::instance_lock(identity.identifier).map_err(|_| Failure::Runtime),
         activate,
     )
@@ -130,7 +134,7 @@ pub fn acquire(
 pub(crate) fn acquire_on(
     connection: &gio::DBusConnection,
     identity: ChannelIdentity,
-    token: &str,
+    token: Option<&str>,
     lock: impl Fn() -> Result<Option<File>, Failure>,
     activate: impl Fn(String) + 'static,
 ) -> Result<Outcome, Failure> {
@@ -140,6 +144,12 @@ pub(crate) fn acquire_on(
         if let Some(lock) = lock()? {
             return serve(connection, &name, lock, Rc::new(activate));
         }
+        // The previous owner may be leaving with the last session, so the lock is
+        // still retried before this launch gives way to it.
+        let Some(token) = token else {
+            std::thread::sleep(RETRY);
+            continue;
+        };
         match forward(connection, &name, token) {
             Ok(()) => return Ok(Outcome::Forwarded),
             // Nobody owns the name here: the holder is exiting, still starting,
@@ -152,6 +162,9 @@ pub(crate) fn acquire_on(
             Err(_) => return Err(Failure::Unresponsive),
         }
         std::thread::sleep(RETRY);
+    }
+    if token.is_none() {
+        return Ok(Outcome::Forwarded);
     }
     Err(if reachable {
         Failure::Unresponsive
@@ -382,7 +395,7 @@ mod tests {
         acquire_on(
             &connect(address),
             identity,
-            "second-token",
+            Some("second-token"),
             lock_in(runtime, identity),
             |_| panic!("uma execução encaminhada não recebe ativações"),
         )
@@ -438,7 +451,7 @@ mod tests {
                     let result = acquire_on(
                         &connection,
                         identity,
-                        "launch-token",
+                        Some("launch-token"),
                         lock_in(&runtime, identity),
                         move |token| {
                             let _ = activated.send(token);
@@ -487,6 +500,28 @@ mod tests {
                 .path()
                 .join("alloy-engine/instance-com.alloyengine.desktop.lock")
                 .is_file()
+        );
+    }
+
+    /// The autostart entry and the Hyprland line may both start the app (REF-069).
+    #[test]
+    fn an_automatic_start_leaves_the_running_instance_alone() {
+        let (bus, runtime) = (bus(), runtime());
+        let stable = launch(&bus.address, runtime.path(), STABLE, true);
+        assert!(stable.primary);
+        let again = acquire_on(
+            &connect(&bus.address),
+            STABLE,
+            None,
+            lock_in(runtime.path(), STABLE),
+            |_| panic!("uma execução encaminhada não recebe ativações"),
+        );
+        assert!(matches!(again, Ok(Outcome::Forwarded)));
+        assert!(
+            stable
+                .activations
+                .recv_timeout(Duration::from_millis(200))
+                .is_err()
         );
     }
 

@@ -60,7 +60,7 @@ async function render(settings, read, ipc = () => null) {
         heading: { current: null },
         preferencesBusy: false,
         preferencesError: null,
-        onRename: async () => true,
+        onPersonalize: async () => true,
         onBattery: async () => true,
       }),
     ),

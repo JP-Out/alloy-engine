@@ -76,7 +76,7 @@ const common = {
   heading: { current: null },
   preferencesBusy: false,
   preferencesError: null,
-  onRename: async () => true,
+  onPersonalize: async () => true,
 };
 
 /** Preferência resolvida pelo modelo, como o backend projeta no modo real. */
@@ -88,6 +88,7 @@ const byModel = (id, customName = null) => ({
   battery: { mode: "global" },
   keyboard: { mode: "global" },
   highlightKeys: false,
+  appearance: null,
 });
 
 const astroSettings = (persistentIdentity, preferences) =>
@@ -113,7 +114,7 @@ const vataSettings = (persistentIdentity, preferences) =>
 
 /** Lápis do nome: `null` sem ele; senão, se está habilitado (dados simples). */
 function pencil(container) {
-  const element = container.querySelector('[aria-label="Editar nome"]');
+  const element = container.querySelector('[aria-label="Editar dispositivo"]');
   return element && { disabled: element.disabled };
 }
 const selects = (container) =>

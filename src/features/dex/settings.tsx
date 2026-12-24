@@ -6,6 +6,7 @@ import type {
   GlobalSettings,
   LocalDevicePreference,
 } from "../../lib/contracts";
+import type { Personalization } from "../../lib/ipc";
 import { useText, type Text } from "../../lib/i18n";
 import { AstroCard, BatteryIndicator } from "../astro/controls";
 import { BatteryPolicy, DeviceInformation, Field } from "../astro/page";
@@ -35,7 +36,7 @@ export type DexPreferences = {
   global?: GlobalSettings;
   preferencesBusy: boolean;
   preferencesError: Text | null;
-  onRename: (name: string | null) => Promise<boolean>;
+  onPersonalize: (next: Personalization) => Promise<boolean>;
   onBattery: (battery: BatteryPreference) => Promise<boolean>;
 };
 
@@ -50,7 +51,7 @@ export function DexSettingsView({
   global,
   preferencesBusy,
   preferencesError,
-  onRename,
+  onPersonalize,
   onBattery,
 }: DexPreferences & {
   device: DeviceSnapshot;
@@ -70,10 +71,10 @@ export function DexSettingsView({
         model="logitech_superlight2_dex"
         editable={allowed}
         original={originalName}
-        custom={preferences?.customName}
+        preferences={preferences}
         busy={preferencesBusy}
         error={preferencesError}
-        onSave={onRename}
+        onSave={onPersonalize}
       />
       {state === "disconnected" && (
         <p role="status" className="astro-feedback">

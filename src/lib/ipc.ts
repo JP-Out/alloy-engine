@@ -3,9 +3,11 @@ import {
   CONTRACT_VERSION,
   type DesktopInfo,
   type BatteryPreference,
+  type DeviceAppearance,
   type DeviceId,
   type DeviceImageOutcome,
   type DeviceModel,
+  type DevicePictureEvent,
   type DiagnosticEntry,
   type ImportAssociation,
   type KeyboardPreference,
@@ -91,14 +93,44 @@ export function isStaleRevision(error: unknown) {
 export const loadSettings = () => invoke<SettingsSnapshot>("get_settings");
 export const updateSettings = (request: SettingsUpdate) =>
   invoke<SettingsSnapshot>("update_settings", { request });
-export const renameDevice = (
+export type Personalization = {
+  name: string | null;
+  appearance: DeviceAppearance | null;
+  picture: { id: string; active: boolean } | null;
+};
+
+/** Nome, desenho e imagem gravados juntos (REFs 065 e 066); `null` volta ao inicial. */
+export const personalizeDevice = (
   id: DeviceId,
-  name: string | null,
+  { name, appearance, picture }: Personalization,
   expectedRevision: number,
 ) =>
-  invoke<SettingsSnapshot>("rename_device", {
-    request: { id, name, expectedRevision },
+  invoke<SettingsSnapshot>("personalize_device", {
+    request: { id, name, appearance, picture, expectedRevision },
   });
+
+type PictureHandler = (event: DevicePictureEvent) => void;
+
+/** Aceita arquivos soltos na janela até `close`. O caminho não chega aqui. */
+export function watchDevicePicture(onEvent: PictureHandler) {
+  const events = new Channel<DevicePictureEvent>(onEvent);
+  void invoke("watch_device_picture", { events }).catch(() => undefined);
+  return {
+    close() {
+      events.onmessage = () => {};
+      void invoke("unwatch_device_picture").catch(() => undefined);
+    },
+  };
+}
+
+/** Abre o seletor de arquivos; o andamento chega por `onEvent`. */
+export const chooseDevicePicture = (onEvent: PictureHandler) =>
+  invoke("choose_device_picture", {
+    events: new Channel<DevicePictureEvent>(onEvent),
+  });
+
+/** Descarta a imagem não confirmada e interrompe a importação. */
+export const discardDevicePicture = () => invoke("discard_device_picture");
 export const saveDeviceOrder = (order: DeviceId[], expectedRevision: number) =>
   invoke<SettingsSnapshot>("save_device_order", {
     request: { order, expectedRevision },
@@ -106,6 +138,7 @@ export const saveDeviceOrder = (order: DeviceId[], expectedRevision: number) =>
 export const saveRoute = (route: SessionRoute, accessed: boolean) =>
   invoke<LocalDevicePreference[]>("save_session_route", { route, accessed });
 export const loadDesktopInfo = () => invoke<DesktopInfo>("get_desktop_info");
+export const copyAutostartLine = () => invoke<void>("copy_autostart_line");
 export const resetSettings = (expectedRevision: number) =>
   invoke<SettingsSnapshot>("reset_settings", {
     expectedRevision,

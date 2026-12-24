@@ -16,7 +16,7 @@
 
 - Página contínua com sete categorias, navegação que acompanha a rolagem e catálogos pt-BR/en. Tema, visualização, animações, preferências da Home e política de janela ligadas ao aplicativo.
 - Migração 003 compatível com as duas anteriores. Preferências globais e exceções, renomeação por identidade, acesso intencional e ordem local. Importação versionada com prévia e associação explícita, exportação atômica e restauração confirmada.
-- Linux usa seletor de arquivo GTK e valida o host antes do fechamento na bandeja. Autostart e início minimizado dependem de empacotamento e integração da sessão. Preferências de notificações, geometria e prévia RGB aguardam telemetria e renderer reais.
+- Linux usa seletor de arquivo GTK e valida o host antes do fechamento na bandeja. Autostart e início minimizado foram implementados na REF-069. Preferências de notificações, geometria e prévia RGB aguardam telemetria e renderer reais.
 - Integrada na main pelo PR #2. Resultados e condições dos ensaios em [TESTING.md](TESTING.md).
 
 ## Etapa 04 · Núcleo de integração Linux
@@ -226,3 +226,11 @@ Identificação, bateria e notificações com mouse simulado, conforme as imagen
 ## Leitura do mouse DEX pelo app · 23/12/2026
 
 O app encontra o DEX pelo cabo ou pelo receptor e lê identificação, bateria e níveis de DPI, sem ajustar nem gravar. Só no Dev, com `ALLOY_DEX_READ=read-only`. [Escopo liberado](IMPLEMENTATION_PLAN.md#mouse-dex--escopo-liberado). [Validação e roteiro](TESTING.md#leitura-do-mouse-dex-pelo-app), com o teste no aparelho pendente.
+
+## REF-018 e REF-047 · Balanço e equalizador por canal · 23/12/2026
+
+[Causa do bloqueio](docs/NOTAS-USO.md#ref-018--investigar-e-validar-o-controle-de-balanço-gamechat-do-headset) identificada: o balanço existe e ficou fora da Stable por falta de ensaio em toda a faixa. [Roteiro único](TESTING.md#ref-018-e-ref-047--balanço-e-equalizador-por-canal) executado no A50 em 23/12/2026: o balanço funciona em toda a faixa e o equalizador atua só no canal Game. Balanço liberado na Stable, sem o selo **Experimental**. Ao fechar, o Alloy [devolve o volume](ASTRO_A50.md#ao-fechar-o-alloy-e-depois-de-uma-queda) que o balanço baixou; depois de uma queda, devolve ao abrir. A devolução ao fechar [passou no A50](TESTING.md#devolução-ao-fechar-no-a50--24122026) em 24/12/2026. PR #94.
+
+## REF-069 · Iniciar o Alloy com o sistema · 24/12/2026
+
+Registro na sessão do usuário e, no Hyprland que não lê a pasta, uma linha para copiar. [Decisões](docs/NOTAS-USO.md#ref-069--iniciar-o-alloy-com-o-sistema). [Validação](TESTING.md#ref-069--iniciar-com-o-sistema) no WebKitGTK, com sessões simuladas. Falta o login real no computador do usuário.

@@ -658,6 +658,8 @@ mod tests {
                 battery: Default::default(),
                 keyboard: Default::default(),
                 highlight_keys: true,
+                appearance: None,
+                picture: None,
             }],
         };
         project_model_preferences(&mut snapshot, devices);

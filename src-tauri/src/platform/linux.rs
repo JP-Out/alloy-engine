@@ -1,4 +1,5 @@
 pub(crate) mod audio;
+pub(crate) mod autostart;
 pub(crate) mod discovery;
 pub(crate) mod instance;
 pub(crate) mod notifications;
@@ -7,7 +8,12 @@ mod sysfs;
 
 use alloy_core::{CommandError, ErrorCode, Theme, settings::CloseAction};
 use gtk::{gio, glib, prelude::*};
-use std::{cell::Cell, path::PathBuf, time::Duration};
+use std::{
+    cell::Cell,
+    path::PathBuf,
+    sync::atomic::{AtomicBool, Ordering},
+    time::{Duration, Instant},
+};
 use tauri::{AppHandle, Manager, WebviewWindow};
 
 use super::{ClosePolicy, SessionProfile};
@@ -358,9 +364,62 @@ pub(crate) fn reveal_main_window(app: &tauri::AppHandle, startup_token: &str) {
     {
         gtk_window.set_startup_id(startup_token);
     }
+    STARTED_IN_TRAY.store(false, Ordering::Release);
     let _ = window.show();
     let _ = window.unminimize();
     let _ = window.set_focus();
+}
+
+/// The window is still waiting in the tray since an automatic start. The icon is
+/// then the only way to open it, so it stays whatever the close action is.
+static STARTED_IN_TRAY: AtomicBool = AtomicBool::new(false);
+
+/// How long an automatic start waits for the tray host, which the session may
+/// start after the application, before giving up and showing the window.
+const TRAY_PATIENCE: Duration = Duration::from_secs(20);
+
+/// Next step of a window that started in the tray.
+#[derive(Debug, PartialEq, Eq)]
+enum TrayStart {
+    Wait,
+    /// The icon is there; keep watching the host.
+    Settled,
+    Reveal,
+}
+
+fn tray_start(registered: bool, settled: bool, waited: Duration) -> TrayStart {
+    if registered {
+        TrayStart::Settled
+    } else if settled || waited >= TRAY_PATIENCE {
+        TrayStart::Reveal
+    } else {
+        TrayStart::Wait
+    }
+}
+
+/// Opens only the tray icon (REF-069). Without a tray, or if it goes away, the
+/// window appears.
+pub(crate) fn start_in_tray(window: &WebviewWindow) {
+    STARTED_IN_TRAY.store(true, Ordering::Release);
+    watch_tray_start(window.clone(), false, Instant::now());
+}
+
+fn watch_tray_start(window: WebviewWindow, settled: bool, since: Instant) {
+    if !STARTED_IN_TRAY.load(Ordering::Acquire) {
+        return;
+    }
+    if host_present() {
+        session_info(&window);
+    }
+    let registered = host_present() && item_registered();
+    let interval = match tray_start(registered, settled, since.elapsed()) {
+        TrayStart::Reveal => return reveal_main_window(window.app_handle(), ""),
+        TrayStart::Settled => Duration::from_secs(2),
+        TrayStart::Wait => Duration::from_millis(500),
+    };
+    glib::timeout_add_local_once(interval, move || {
+        watch_tray_start(window, settled || registered, since);
+    });
 }
 
 pub(super) fn session_info(window: &WebviewWindow) -> (String, bool, bool) {
@@ -371,12 +430,14 @@ pub(super) fn session_info(window: &WebviewWindow) -> (String, bool, bool) {
     };
     let host = host_present();
     let (action, language) = window.state::<ClosePolicy>().current();
-    let effective = if action == CloseAction::Tray && host {
+    let wanted = action == CloseAction::Tray || STARTED_IN_TRAY.load(Ordering::Acquire);
+    let effective = if wanted && host {
         enable_tray(window, super::language_is_english(language)).is_ok()
     } else {
         if window.app_handle().tray_by_id(tray_id()).is_some() {
             // Retirar o ícone somente com a janela principal recuperável.
             if matches!(window.is_visible(), Ok(false)) {
+                STARTED_IN_TRAY.store(false, Ordering::Release);
                 let _ = window.show();
             }
             let _ = window.app_handle().remove_tray_by_id(tray_id());
@@ -459,6 +520,8 @@ pub(super) async fn choose_file(
     let title = match (kind, filename, english) {
         (super::FileKind::AstroEq, None, false) => "Importar preset .astroeq",
         (super::FileKind::AstroEq, None, true) => "Import .astroeq preset",
+        (super::FileKind::Image, _, false) => "Selecionar imagem",
+        (super::FileKind::Image, _, true) => "Select image",
         _ => title,
     };
     let dialog = gtk::FileChooserNative::new(
@@ -470,11 +533,18 @@ pub(super) async fn choose_file(
     );
     let filter = gtk::FileFilter::new();
     let (name, pattern) = match kind {
+        super::FileKind::Image => ("PNG, JPEG, WebP", ""),
         super::FileKind::Json => ("JSON", "*.json"),
         super::FileKind::AstroEq => ("ASTRO EQ", "*.[aA][sS][tT][rR][oO][eE][qQ]"),
     };
     filter.set_name(Some(name));
-    filter.add_pattern(pattern);
+    if matches!(kind, super::FileKind::Image) {
+        for mime in ["image/png", "image/jpeg", "image/webp"] {
+            filter.add_mime_type(mime);
+        }
+    } else {
+        filter.add_pattern(pattern);
+    }
     dialog.add_filter(filter);
     dialog.set_local_only(true);
     dialog.set_modal(true);
@@ -514,6 +584,21 @@ mod tests {
         }
         // 1/18 of the canvas on each side: 1 px at the 18 px reference size.
         assert_eq!((left, top, right, bottom), (8, 8, 136, 136));
+    }
+
+    #[test]
+    fn a_start_in_the_tray_never_leaves_the_app_unreachable() {
+        let soon = Duration::from_secs(1);
+        assert_eq!(tray_start(false, false, soon), TrayStart::Wait);
+        assert_eq!(tray_start(true, false, soon), TrayStart::Settled);
+        // No tray in time, or the host went away.
+        assert_eq!(tray_start(false, false, TRAY_PATIENCE), TrayStart::Reveal);
+        assert_eq!(tray_start(false, true, soon), TrayStart::Reveal);
+        // An icon that is still there keeps the window closed for as long as needed.
+        assert_eq!(
+            tray_start(true, true, TRAY_PATIENCE * 9),
+            TrayStart::Settled
+        );
     }
 
     #[test]

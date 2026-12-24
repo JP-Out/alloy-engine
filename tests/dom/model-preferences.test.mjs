@@ -57,6 +57,7 @@ const snapshotOf = (devices) => {
       battery: { mode: "global" },
       keyboard: { mode: "global" },
       highlightKeys: false,
+      appearance: null,
     })),
   };
 };

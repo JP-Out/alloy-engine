@@ -335,8 +335,16 @@ const english = {
   Português: "Português",
   English: "English",
   "Iniciar com o sistema": "Start with the system",
-  "Autostart indisponível nesta sessão.":
-    "Autostart is unavailable in this session.",
+  "Disponível só na versão instalada.":
+    "Available only in the installed version.",
+  "Cole a linha na configuração do Hyprland para concluir.":
+    "Paste the line into your Hyprland configuration to finish.",
+  "Esta sessão pode não abrir o Alloy sozinha.":
+    "This session may not open Alloy by itself.",
+  "Não foi possível alterar o início automático.":
+    "Could not change autostart.",
+  "Copiar linha": "Copy line",
+  "Linha copiada": "Line copied",
   "Iniciar minimizado": "Start minimized",
   "Requer início automático e bandeja.": "Requires autostart and system tray.",
   "Ao fechar a janela": "When closing the window",
@@ -424,12 +432,12 @@ const english = {
   "Preferências restauradas.": "Preferences restored.",
   "O arquivo contém as preferências globais.":
     "The file contains global preferences.",
-  "Isso restaura as preferências globais e remove nomes e preferências salvos por modelo. Histórico, registros e preferências individuais de demonstração são preservados.":
-    "This restores global preferences and removes names and preferences saved per model. History, logs, and individual demo preferences are preserved.",
+  "Isso restaura as preferências globais e remove nomes, aparências, imagens importadas e preferências salvos por modelo. Histórico, registros e preferências individuais de demonstração são preservados.":
+    "This restores global preferences and removes names, appearances, imported images, and preferences saved per model. History, logs, and individual demo preferences are preserved.",
   "O arquivo de configurações inclui os nomes personalizados fornecidos por você.":
     "The settings file includes custom names you entered.",
-  "Isso restaura as preferências globais e remove nomes personalizados, exceções locais e a ordem personalizada. Histórico e registros são preservados.":
-    "This restores global preferences and clears custom names, local overrides, and custom ordering. History and logs are preserved.",
+  "Isso restaura as preferências globais e remove nomes personalizados, aparências, imagens importadas, exceções locais e a ordem personalizada. Histórico e registros são preservados.":
+    "This restores global preferences and clears custom names, appearances, imported images, local overrides, and custom ordering. History and logs are preserved.",
   Confirmar: "Confirm",
   Cancelar: "Cancel",
   Fechar: "Close",
@@ -522,8 +530,42 @@ const english = {
   "Dispositivo indisponível.": "Device unavailable.",
   "Esta visão ainda não foi implementada.":
     "This view hasn’t been implemented yet.",
-  "Editar nome": "Edit name",
-  "Restaurar nome original": "Restore original name",
+  "Editar dispositivo": "Edit device",
+  "Nome do dispositivo": "Device name",
+  Prévia: "Preview",
+  "Alloy Core": "Alloy Core",
+  "Imagem personalizada": "Custom image",
+  "Arraste e solte sua imagem": "Drag and drop your image",
+  "PNG, JPEG ou WebP": "PNG, JPEG or WebP",
+  "Substituir imagem": "Replace image",
+  "Solte a imagem aqui": "Drop the image here",
+  "Importando…": "Importing…",
+  "O uso das imagens importadas é de responsabilidade do usuário.":
+    "You are responsible for the images you import.",
+  "A imagem importada será removida.": "The imported image will be removed.",
+  "Use uma imagem PNG, JPEG ou WebP.": "Use a PNG, JPEG or WebP image.",
+  "Use uma imagem de até 20 MB e 64 megapixels.":
+    "Use an image up to 20 MB and 64 megapixels.",
+  "Não foi possível abrir a imagem.": "The image could not be opened.",
+  "Use uma imagem por vez.": "Use one image at a time.",
+  Acabamento: "Finish",
+  "Petróleo · Original": "Teal · Original",
+  "Verde · Oliva mineral": "Green · Mineral olive",
+  "Preto · Titânio escovado": "Black · Brushed titanium",
+  "Branco · Cerâmica fosca": "White · Matte ceramic",
+  "Azul · Aço temperado": "Blue · Tempered steel",
+  "Vermelho · Óxido acetinado": "Red · Satin oxide",
+  "Amarelo · Ocre anodizado": "Yellow · Anodized ochre",
+  "Com fio": "Wired",
+  "Com microfone": "With microphone",
+  "Sem microfone": "No microphone",
+  Compacto: "Compact",
+  Numérico: "Numpad",
+  "Restaurar padrão": "Restore default",
+  "Restaurar padrão?": "Restore default?",
+  "O nome e a aparência voltarão ao padrão inicial.":
+    "The name and appearance will return to the initial default.",
+  "Salvando…": "Saving…",
   "Use de 1 a 64 caracteres em uma linha.":
     "Use 1 to 64 characters on one line.",
   "Arraste os dispositivos ou use Alt + setas para reordenar.":
@@ -582,7 +624,6 @@ const english = {
     "Attenuates one system output while preserving the other’s reference level.",
   Centralizar: "Center balance",
   "Balanço do sistema": "System balance",
-  Experimental: "Experimental",
   Microfone: "Microphone",
   "Entrada do sistema": "System input",
   Sensibilidade: "Sensitivity",
@@ -721,6 +762,7 @@ const errors: Record<string, Text> = {
   simulation_failure: "Falha simulada ao consultar o inventário.",
   file_failure: "Não foi possível acessar o arquivo selecionado.",
   platform_unavailable: "Integração de plataforma indisponível.",
+  autostart_failure: "Não foi possível alterar o início automático.",
 };
 
 export function errorText(

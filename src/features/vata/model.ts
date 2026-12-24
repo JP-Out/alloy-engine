@@ -124,9 +124,9 @@ export const initialDraft: LightingDraft = {
 };
 
 /**
- * Brilho 0 apaga a iluminação só onde isso foi observado nesta unidade
- * (Spectrum e Sólido). A regra vem do catálogo do núcleo (`zeroTurnsOff`); nos
- * demais efeitos o zero é só um nível e a prévia não afirma que o teclado apaga.
+ * Brilho 0 apaga a iluminação onde isso foi observado nesta unidade: todos os
+ * efeitos do catálogo do núcleo (`zeroTurnsOff`). Num efeito desconhecido, a
+ * prévia não afirma que o teclado apaga.
  */
 export function zeroTurnsOff(mode: number) {
   return effects.get(mode)?.zeroTurnsOff ?? false;
@@ -438,14 +438,7 @@ export function lightingView(
       brightness: has("brightness"),
       speed: has("speed"),
       direction: has("direction"),
-      color:
-        has("color") &&
-        effect?.fields.find((field) => field.kind === "color")
-          ?.compatibility === "compatible",
-      colorPending:
-        has("color") &&
-        effect?.fields.find((field) => field.kind === "color")
-          ?.compatibility === "conditional",
+      color: has("color"),
       palette: has("palette"),
       perKeyEditor: available && !!effect?.perKeyEditor,
     },

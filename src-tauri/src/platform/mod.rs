@@ -6,7 +6,8 @@ use std::sync::Mutex;
 use alloy_core::{
     CommandError, ErrorCode,
     settings::{
-        CloseAction, DesktopInfo, GlobalSettings, Language, WindowControls, WindowDecoration,
+        AutostartSupport, CloseAction, DesktopInfo, GlobalSettings, Language, WindowControls,
+        WindowDecoration,
     },
 };
 use tauri::{Manager, WebviewWindow};
@@ -115,6 +116,7 @@ pub async fn desktop_info(
 ) -> Result<DesktopInfo, CommandError> {
     let (sender, mut receiver) = tauri::async_runtime::channel(1);
     let target = window.clone();
+    let app = window.app_handle().clone();
     window
         .run_on_main_thread(move || {
             let decoration = apply(&target, &settings);
@@ -129,6 +131,8 @@ pub async fn desktop_info(
                     decoration,
                     tray_available,
                     tray_effective,
+                    autostart: AutostartSupport::Unavailable,
+                    autostart_enabled: false,
                 });
             };
             #[cfg(target_os = "linux")]
@@ -137,10 +141,79 @@ pub async fn desktop_info(
             send_info(String::new(), false, false);
         })
         .map_err(|_| ErrorCode::PlatformUnavailable)?;
-    receiver
+    let mut info = receiver
         .recv()
         .await
-        .ok_or(ErrorCode::PlatformUnavailable.into())
+        .ok_or(ErrorCode::PlatformUnavailable)?;
+    info.autostart = autostart_support(&app).await?;
+    #[cfg(target_os = "linux")]
+    {
+        info.autostart_enabled = info.autostart != AutostartSupport::Unavailable
+            && linux::autostart::enabled(crate::channel::current());
+    }
+    Ok(info)
+}
+
+async fn autostart_support(app: &tauri::AppHandle) -> Result<AutostartSupport, CommandError> {
+    #[cfg(target_os = "linux")]
+    {
+        let data = app.path().app_local_data_dir().ok();
+        tauri::async_runtime::spawn_blocking(move || linux::autostart::support(data.as_deref()))
+            .await
+            .map_err(|_| ErrorCode::PlatformUnavailable.into())
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = app;
+        Ok(AutostartSupport::Unavailable)
+    }
+}
+
+pub async fn autostart_status(
+    app: &tauri::AppHandle,
+) -> Result<alloy_core::ServiceStatus, CommandError> {
+    use alloy_core::ServiceStatus;
+    Ok(match autostart_support(app).await? {
+        AutostartSupport::Ready => ServiceStatus::Available,
+        AutostartSupport::Unavailable => ServiceStatus::Unavailable,
+        AutostartSupport::Hyprland | AutostartSupport::Unconfirmed => ServiceStatus::Unknown,
+    })
+}
+
+/// Whether the session starts this application now, whatever the preference says.
+pub fn autostart_registered() -> bool {
+    #[cfg(target_os = "linux")]
+    return linux::autostart::enabled(crate::channel::current());
+    #[cfg(not(target_os = "linux"))]
+    false
+}
+
+/// Registers or removes this application from the session autostart. Without an
+/// installed Stable there is nothing to change and the intent is only stored.
+pub fn set_autostart(enabled: bool) -> Result<(), CommandError> {
+    #[cfg(target_os = "linux")]
+    if linux::autostart::available() {
+        linux::autostart::set(enabled).map_err(|_| ErrorCode::AutostartFailure)?;
+    }
+    #[cfg(not(target_os = "linux"))]
+    let _ = enabled;
+    Ok(())
+}
+
+/// Copies the line that makes Hyprland start the application.
+pub fn copy_autostart_line(window: &WebviewWindow) -> Result<(), CommandError> {
+    #[cfg(target_os = "linux")]
+    return window
+        .run_on_main_thread(|| {
+            gtk::Clipboard::get(&gtk::gdk::SELECTION_CLIPBOARD)
+                .set_text(&linux::autostart::hyprland_line());
+        })
+        .map_err(|_| ErrorCode::PlatformUnavailable.into());
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = window;
+        Err(ErrorCode::PlatformUnavailable.into())
+    }
 }
 
 pub async fn session_services()
@@ -200,6 +273,7 @@ pub async fn choose_json(
 pub enum FileKind {
     Json,
     AstroEq,
+    Image,
 }
 
 pub async fn choose_file(

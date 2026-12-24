@@ -157,6 +157,13 @@
   padding-block: 4px;
 }
 
+.settings-row-actions {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 16px;
+}
+
 /* Gatilho do seletor compartilhado (REF-005) numa linha das Configurações. */
 .alloy-select.settings-select {
   flex-shrink: 0;
@@ -400,12 +407,26 @@
   object-fit: contain;
 }
 
-/* Imagem larga (teclado): altura fixa, como antes; a largura cede à janela. */
-.device-identity[data-size="wide"] :is(img, .device-image-missing) {
+/* Imagem larga (teclado): altura fixa, como antes; a largura cede à janela.
+   Só o filho direto: a janela Editar dispositivo também é montada aqui. */
+.device-identity[data-size="wide"] > :is(img, .device-image-missing) {
   block-size: 166px;
 }
 
-.device-identity[data-size="compact"] .device-image-missing {
+/* Imagem do usuário: quadrada, dentro da mesma área do desenho. */
+.device-identity > img[data-custom] {
+  inline-size: 120px;
+  block-size: 120px;
+  margin-block: 2.5px;
+}
+
+.device-identity[data-size="wide"] > img[data-custom] {
+  inline-size: 154px;
+  block-size: 154px;
+  margin-block: 6px;
+}
+
+.device-identity[data-size="compact"] > .device-image-missing {
   block-size: 125px;
 }
 
@@ -429,8 +450,471 @@
   overflow-wrap: anywhere;
 }
 
-.name-form {
+/* REF-065: janela Editar dispositivo. Cabeçalho e ações fixos; só o meio rola. */
+.settings-dialog.device-editor {
+  inline-size: 896px;
+  max-inline-size: calc(100% - 32px);
+  overflow: hidden;
+  padding: 28px;
+}
+
+/* A janela é montada dentro da identidade, que centraliza o texto. */
+.settings-dialog:is(.device-editor, .device-editor-confirm) {
+  text-align: start;
+}
+
+.settings-dialog.device-editor[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.settings-dialog.device-editor > h2 {
+  margin: 0;
+  padding-block-end: 24px;
+  padding-inline-end: 44px;
+  border-block-end: 1px solid var(--alloy-outline);
+  font-size: 24px;
+  line-height: 36px;
+}
+
+.device-editor-close {
+  position: absolute;
+  inset: 28px 28px auto auto;
+  padding: 0;
+  background: var(--alloy-background);
+}
+
+.device-editor-form {
+  display: flex;
+  flex-direction: column;
+  min-block-size: 0;
+}
+
+.device-editor-body {
+  display: grid;
+  grid-template-columns: minmax(0, 380fr) minmax(0, 436fr);
+  gap: 24px;
+  min-block-size: 0;
+  /* Folga para o contorno de foco e, à direita, para a barra de rolagem. */
+  margin-inline: -4px -12px;
+  overflow: auto;
+  padding: 24px 12px 24px 4px;
+}
+
+.device-editor-options {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+  min-inline-size: 0;
+}
+
+.device-editor-field {
+  display: grid;
+  gap: 8px;
+  min-inline-size: 0;
+}
+
+.device-editor-field > label,
+.device-editor-legend > :first-child,
+.device-editor-preview > h3 {
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 22px;
+}
+
+.device-editor-field > .settings-association-select {
+  block-size: 44px;
+}
+
+.device-editor-field > [aria-invalid="true"] {
+  border-color: var(--alloy-error);
+}
+
+.device-editor .text-error {
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.device-editor-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 12px;
+}
+
+.device-editor-legend > :nth-child(2) {
+  color: var(--alloy-muted);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+/* REF-066: área tracejada para soltar ou selecionar a imagem. */
+.device-editor-picture {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+.device-editor-drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-block-size: 190px;
+  padding: 16px;
+  border: 1px dashed var(--alloy-outline-high);
+  border-radius: 8px;
+  background: var(--alloy-background);
+  text-align: center;
+}
+
+.device-editor-drop > svg {
+  color: var(--alloy-muted);
+}
+
+.device-editor-drop > strong {
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 22px;
+}
+
+.device-editor-drop > span {
+  color: var(--alloy-muted);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+/* Folga quando o erro é trazido para a vista. */
+.device-editor-picture > .text-error {
+  scroll-margin-block: 16px;
+}
+
+.device-editor-picture button {
+  flex: none;
+  min-block-size: 40px;
+  background: var(--alloy-background);
+  font-size: 13px;
+}
+
+.device-editor-file {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.device-editor-file > span {
+  overflow: hidden;
+  font-size: 14px;
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* O rádio nativo cobre o rótulo: clique, setas e leitor de tela são dele. */
+.device-editor-field [type="radio"] {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  border-radius: inherit;
+  appearance: none;
+  cursor: pointer;
+}
+
+/* :focus, não :focus-visible: no WebKitGTK, o rádio alcançado pelas setas não
+   responde a :focus-visible e o contorno sumiria. */
+.device-editor-field [type="radio"]:focus {
+  outline: 2px solid var(--alloy-accent);
+  outline-offset: 3px;
+}
+
+.device-editor-field [type="radio"]:disabled {
+  cursor: default;
+}
+
+.device-editor-finishes {
+  display: flex;
+  justify-content: flex-start;
+  gap: 10px;
+}
+
+.device-editor-finishes label {
+  position: relative;
+  display: grid;
+  flex: 0 1 40px;
+  place-items: center;
+  block-size: 40px;
+  border: 1px solid var(--alloy-outline);
+  border-radius: 8px;
+  background: var(--alloy-background);
+}
+
+.device-editor-finishes label::before {
+  position: absolute;
+  inset: 4px;
+  border-radius: 6px;
+  background: var(--finish);
+  content: "";
+}
+
+.device-editor-finishes [data-finish="teal"] {
+  --finish: var(--alloy-finish-teal);
+}
+.device-editor-finishes [data-finish="green"] {
+  --finish: var(--alloy-finish-green);
+}
+.device-editor-finishes [data-finish="black"] {
+  --finish: var(--alloy-finish-black);
+}
+.device-editor-finishes [data-finish="white"] {
+  --finish: var(--alloy-finish-white);
+}
+.device-editor-finishes [data-finish="blue"] {
+  --finish: var(--alloy-finish-blue);
+}
+.device-editor-finishes [data-finish="red"] {
+  --finish: var(--alloy-finish-red);
+}
+.device-editor-finishes [data-finish="yellow"] {
+  --finish: var(--alloy-finish-yellow);
+}
+
+.device-editor-finishes label:hover:not(:has(:disabled)) {
+  border-color: var(--alloy-outline-high);
+}
+
+.device-editor-finishes label:has(:checked) {
+  border-color: var(--alloy-accent);
+  box-shadow: inset 0 0 0 1px var(--alloy-accent);
+}
+
+/* A seleção não depende só da cor da borda: a amostra leva uma marca. */
+.device-editor-finishes svg {
+  position: relative;
+  color: #ffffff;
+  visibility: hidden;
+}
+
+.device-editor-finishes :is([data-finish="white"], [data-finish="yellow"]) svg {
+  color: #101113;
+}
+
+.device-editor-finishes :checked + svg {
+  visibility: visible;
+}
+
+.device-editor-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--alloy-outline-high);
+  border-radius: 8px;
+  background: var(--alloy-background);
+}
+
+.device-editor-pair label {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-block-size: 38px;
+  padding: 4px 8px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 18px;
+  text-align: center;
+}
+
+.device-editor-pair label:hover:not(:has(:disabled, :checked)) {
+  background: var(--alloy-hover);
+}
+
+.device-editor-pair label:has(:checked) {
+  border-color: var(--alloy-accent);
+  background: var(--alloy-selected);
+  color: var(--alloy-battery);
+}
+
+.device-editor-field:has(:disabled) :is(label, .device-editor-legend) {
+  opacity: 0.5;
+}
+
+.device-editor-preview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 12px;
+  min-inline-size: 0;
+  padding: 20px;
+  border: 1px solid var(--alloy-outline);
+  border-radius: 12px;
+  background: var(--alloy-background);
+}
+
+.device-editor-stage {
+  display: grid;
+  place-items: center;
+  block-size: 332px;
+  border: 1px solid var(--alloy-outline);
+  border-radius: 8px;
+  background: var(--alloy-surface);
+}
+
+.device-editor-stage img {
+  inline-size: 263px;
+  block-size: 263px;
+  max-inline-size: calc(100% - 24px);
+  object-fit: contain;
+}
+
+.device-editor-stage[data-size="wide"] img:not([data-custom]) {
+  inline-size: 310px;
+}
+
+.device-editor-drop[data-over],
+.device-editor-stage[data-over] {
+  border: 1px dashed var(--alloy-accent);
+  background: var(--alloy-selected);
+}
+
+.device-editor-caption {
   display: grid;
   gap: 4px;
-  margin-block-start: 12px;
+  text-align: center;
+}
+
+.device-editor-caption > :first-child {
+  overflow: hidden;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 24px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.device-editor-caption > :last-child {
+  color: var(--alloy-muted);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.device-editor-footer {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding-block-start: 24px;
+  border-block-start: 1px solid var(--alloy-outline);
+}
+
+.device-editor-footer .text-error {
+  flex: 1;
+  min-inline-size: 0;
+  text-align: end;
+}
+
+.device-editor-actions {
+  display: flex;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+
+.device-editor-actions button {
+  min-inline-size: 104px;
+  min-block-size: 40px;
+  font-size: 13px;
+}
+
+.device-editor-actions button:first-child {
+  background: var(--alloy-background);
+}
+
+.device-editor-actions button:last-child {
+  min-inline-size: 122px;
+}
+
+.device-editor-restore {
+  justify-self: start;
+  min-block-size: 40px;
+  padding-inline: 10px;
+  font-size: 13px;
+}
+
+.device-editor-restore svg {
+  color: var(--alloy-muted);
+}
+
+.device-editor-restore-inline {
+  display: none;
+}
+
+.settings-dialog.device-editor-confirm {
+  inline-size: 400px;
+}
+
+/* Uma coluna: a prévia vem primeiro e Restaurar padrão vai ao fim do conteúdo. */
+@media (max-width: 720px) {
+  .settings-dialog.device-editor {
+    padding: 16px;
+  }
+  .settings-dialog.device-editor > h2 {
+    padding-block-end: 16px;
+  }
+  .device-editor-close {
+    inset: 16px 16px auto auto;
+  }
+  .device-editor-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    padding-block: 16px;
+  }
+  .device-editor-preview {
+    order: -1;
+    gap: 8px;
+    padding: 12px;
+  }
+  .device-editor-stage {
+    block-size: 184px;
+  }
+  .device-editor-stage img {
+    inline-size: 160px;
+    block-size: 160px;
+  }
+  .device-editor-stage[data-size="wide"] img:not([data-custom]) {
+    inline-size: 240px;
+  }
+  .device-editor-pair[data-uneven] {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .device-editor-finishes {
+    justify-content: space-between;
+    gap: 2px;
+  }
+  .device-editor-restore-inline {
+    display: inline-flex;
+  }
+  .device-editor-restore-footer {
+    display: none;
+  }
+  .device-editor-footer {
+    padding-block-start: 16px;
+  }
+  .device-editor-footer .text-error {
+    flex-basis: 100%;
+    text-align: start;
+  }
+  .device-editor-actions {
+    flex: 1;
+  }
+  .device-editor-actions button {
+    flex: 1;
+    min-inline-size: 0;
+  }
 }

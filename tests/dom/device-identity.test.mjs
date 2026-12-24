@@ -51,7 +51,7 @@ const common = {
   heading: { current: null },
   preferencesBusy: false,
   preferencesError: null,
-  onRename: async () => true,
+  onPersonalize: async () => true,
 };
 
 /** Estrutura do topo das Configurações, em valores simples. */

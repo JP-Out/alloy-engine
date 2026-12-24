@@ -66,7 +66,7 @@ Com `ALLOY_ASTRO_EQ_WRITE=enabled`, o opt-in `ALLOY_ASTRO_EQ_SAVE=enabled` liber
 
 O opt-in adicional `ALLOY_ASTRO_HID_NATIVE=enabled` libera Sidetone, Noise Gate e volume dos alertas na mesma execução com acesso HID autorizado. Cada gesto concluído altera somente o valor ativo e depende de confirmação por releitura. A execução padrão inicia sem esse opt-in. A regra udev permanece uma configuração opcional do ambiente, sob autorização própria.
 
-No inventário real, `ALLOY_ASTRO_AUDIO_WRITE=enabled` habilita volumes Game e Chat, sensibilidade e mute do microfone e balanço Experimental para a execução atual. A escrita PipeWire é independente do HID e depende de gesto explícito e confirmação dos valores na instância verificada.
+No inventário real, `ALLOY_ASTRO_AUDIO_WRITE=enabled` habilita volumes Game e Chat, sensibilidade e mute do microfone e balanço para a execução atual. A escrita PipeWire é independente do HID e depende de gesto explícito e confirmação dos valores na instância verificada.
 
 `ALLOY_ASTRO_METER=enabled` disponibiliza o interruptor **Nível de entrada** nos Controles do ASTRO quando o microfone verificado está disponível. Ligá-lo inicia captura local de nível e clipping. A captura termina ao desativar, sair da tela, abrir Configurações, perder visibilidade ou foco, silenciar ou perder a fonte. A aplicação não grava nem transmite amostras.
 

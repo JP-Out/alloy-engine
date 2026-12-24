@@ -11,9 +11,9 @@ use std::{
 use alloy_core::{
     CommandError, DeviceId, DeviceModel, ErrorCode, InventorySource, decode_request,
     settings::{
-        DesktopInfo, DeviceImageOutcome, DiagnosticEntry, IMPORT_LIMIT, ImportAssociation,
-        LocalDevicePreference, PendingImport, PreferenceOwner, SessionRoute, SettingsSnapshot,
-        SettingsUpdate, preview_import, project_model_preferences,
+        DesktopInfo, DeviceAppearance, DeviceImageOutcome, DevicePicture, DiagnosticEntry,
+        IMPORT_LIMIT, ImportAssociation, LocalDevicePreference, PendingImport, PreferenceOwner,
+        SessionRoute, SettingsSnapshot, SettingsUpdate, preview_import, project_model_preferences,
     },
 };
 use serde::Deserialize;
@@ -21,7 +21,9 @@ use serde_json::{Value, json};
 use tauri::{Manager, WebviewWindow};
 
 use super::with_store;
-use crate::{inventory::Inventory, persistence::PreferenceStore, platform};
+use crate::{
+    device_images::DeviceImages, inventory::Inventory, persistence::PreferenceStore, platform,
+};
 
 #[derive(Default)]
 pub struct ImportDraft {
@@ -31,10 +33,20 @@ pub struct ImportDraft {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct RenameRequest {
+struct PersonalizeRequest {
     id: DeviceId,
     name: Option<String>,
+    appearance: Option<DeviceAppearance>,
+    picture: Option<PictureChoice>,
     expected_revision: u32,
+}
+
+/// A imagem guardada ou o rascunho que acabou de ser importado.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct PictureChoice {
+    id: String,
+    active: bool,
 }
 
 #[derive(Deserialize)]
@@ -137,7 +149,46 @@ pub async fn update_settings(
     request: Value,
 ) -> Result<SettingsSnapshot, CommandError> {
     let update: SettingsUpdate = decode_request(request)?;
-    with_settings_update(window, |store| store.update_settings(update)).await
+    with_settings_update(window, |store| {
+        update_with_autostart(
+            store,
+            update,
+            platform::autostart_registered,
+            platform::set_autostart,
+        )
+    })
+    .await
+}
+
+/// The registration changes before the preference is stored, so a refusal by
+/// the system leaves both as they were (REF-069).
+fn update_with_autostart(
+    store: &mut PreferenceStore,
+    update: SettingsUpdate,
+    registered: impl Fn() -> bool,
+    set_autostart: impl Fn(bool) -> Result<(), CommandError>,
+) -> Result<SettingsSnapshot, CommandError> {
+    let Some(requested) = update.patch.get("autostart").and_then(Value::as_bool) else {
+        return store.update_settings(update);
+    };
+    let before = registered();
+    set_autostart(requested)?;
+    store.update_settings(update).inspect_err(|_| {
+        let _ = set_autostart(before);
+    })
+}
+
+/// Import and reset are already stored when the registration follows them. A
+/// refusal is recorded; the settings page shows the registration itself.
+fn follow_autostart(store: &PreferenceStore, snapshot: &SettingsSnapshot) {
+    if platform::set_autostart(snapshot.settings.autostart).is_err() {
+        let _ = store.record("warning", "settings", "autostart_failure");
+    }
+}
+
+#[tauri::command]
+pub async fn copy_autostart_line(window: WebviewWindow) -> Result<(), CommandError> {
+    platform::copy_autostart_line(&window)
 }
 
 /// Dono das preferências do dispositivo, se o modelo aceita as pedidas.
@@ -154,17 +205,75 @@ pub(super) fn preference_owner(
         .ok_or(ErrorCode::InvalidValue.into())
 }
 
+/// Dono do nome e da aparência; recusa o desenho de outra categoria.
+fn personalized_owner(
+    inventory: &Inventory,
+    id: &DeviceId,
+    appearance: Option<DeviceAppearance>,
+) -> Result<PreferenceOwner, CommandError> {
+    inventory
+        .preference_owner(id)
+        .filter(|(model, _)| {
+            model.supports_preferences(false, false)
+                && appearance.is_none_or(|drawing| drawing.fits(*model))
+        })
+        .map(|(_, owner)| owner)
+        .ok_or(ErrorCode::InvalidValue.into())
+}
+
 #[tauri::command]
-pub async fn rename_device(
+pub async fn personalize_device(
     app: tauri::AppHandle,
     request: Value,
 ) -> Result<SettingsSnapshot, CommandError> {
-    let request: RenameRequest = decode_request(request)?;
-    let owner = preference_owner(&app.state::<Inventory>(), &request.id, false, false)?;
-    with_settings_snapshot(app, move |store| {
-        store.rename_device(owner, request.name.as_deref(), request.expected_revision)
+    let request: PersonalizeRequest = decode_request(request)?;
+    let owner = personalized_owner(&app.state::<Inventory>(), &request.id, request.appearance)?;
+    with_settings_snapshot(app.clone(), move |store| {
+        personalize(store, &app.state::<DeviceImages>(), &owner, &request)
     })
     .await
+}
+
+/// Grava a cópia nova antes da transação e apaga a antiga só depois dela: uma
+/// falha em qualquer passo mantém a imagem que estava em uso.
+fn personalize(
+    store: &mut PreferenceStore,
+    images: &DeviceImages,
+    owner: &PreferenceOwner,
+    request: &PersonalizeRequest,
+) -> Result<SettingsSnapshot, CommandError> {
+    let saved = store.picture(owner)?;
+    let picture = match (&request.picture, saved) {
+        (None, _) => None,
+        (Some(choice), Some(saved)) if saved.id == choice.id => Some(DevicePicture {
+            active: choice.active,
+            ..saved
+        }),
+        (Some(choice), _) => Some(DevicePicture {
+            id: choice.id.clone(),
+            name: images.keep(&choice.id)?,
+            active: choice.active,
+        }),
+    };
+    let result = store.personalize_device(
+        owner.clone(),
+        request.name.as_deref(),
+        request.appearance,
+        picture.as_ref(),
+        request.expected_revision,
+    );
+    sweep_images(store, images);
+    if result.is_ok() {
+        images.discard();
+    }
+    result
+}
+
+/// Apaga as cópias que nenhuma preferência usa; sem ler o banco, nenhuma.
+pub fn sweep_images(store: &PreferenceStore, images: &DeviceImages) {
+    if let Ok(used) = store.picture_ids() {
+        images.sweep(&used);
+    }
 }
 
 #[tauri::command]
@@ -283,9 +392,12 @@ pub async fn reset_settings(
     } else {
         &[]
     };
+    let app = window.app_handle().clone();
     with_settings_update(window, move |store| {
         let result = store.reset_settings(expected_revision, identities, !simulation)?;
+        sweep_images(store, &app.state::<DeviceImages>());
         let _ = store.record("info", "settings", "settings_reset");
+        follow_autostart(store, &result);
         Ok(result)
     })
     .await
@@ -394,9 +506,14 @@ pub async fn apply_settings_import(
     let request: ImportRequest = decode_request(request)?;
     let app = window.app_handle().clone();
     with_settings_update(window, move |store| {
-        app.state::<ImportDraft>().apply(store, request, |id| {
+        let before = store.settings()?.settings.autostart;
+        let result = app.state::<ImportDraft>().apply(store, request, |id| {
             app.state::<Inventory>().persistent_model(id)
-        })
+        })?;
+        if result.settings.autostart != before {
+            follow_autostart(store, &result);
+        }
+        Ok(result)
     })
     .await
 }
@@ -594,6 +711,166 @@ mod tests {
         )
         .unwrap();
         assert!(changed && !policy.allows_hide(|| true));
+    }
+
+    #[test]
+    fn a_picture_replaces_the_previous_one_only_after_it_is_saved() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut store = PreferenceStore::open(directory.path()).unwrap();
+        let images = DeviceImages::new(Some(directory.path()));
+        let owner = PreferenceOwner::Model(DeviceModel::AstroA50Gen4PcXbox);
+        let import = |name: &str| {
+            let turn = images.begin();
+            let picture = crate::device_images::Picture {
+                bytes: name.into(),
+                mime: "image/png",
+            };
+            images.finish(turn, name.into(), picture).unwrap()
+        };
+        let request = |id: Option<&String>, active, expected_revision| PersonalizeRequest {
+            id: DeviceId::from_verified_key("sim-astro-a50-01").unwrap(),
+            name: None,
+            appearance: None,
+            picture: id.map(|id| PictureChoice {
+                id: id.clone(),
+                active,
+            }),
+            expected_revision,
+        };
+        let files = || {
+            std::fs::read_dir(directory.path().join("device-images"))
+                .unwrap()
+                .count()
+        };
+
+        let first = import("a.png");
+        personalize(&mut store, &images, &owner, &request(Some(&first), true, 0)).unwrap();
+        // Voltar ao desenho guarda a imagem, sem outra cópia.
+        personalize(
+            &mut store,
+            &images,
+            &owner,
+            &request(Some(&first), false, 1),
+        )
+        .unwrap();
+        let saved = store.picture(&owner).unwrap().unwrap();
+        assert_eq!((saved.name.as_str(), saved.active), ("a.png", false));
+
+        // Revisão antiga: a imagem anterior continua e a nova não fica no disco.
+        let second = import("b.png");
+        assert!(
+            personalize(
+                &mut store,
+                &images,
+                &owner,
+                &request(Some(&second), true, 0)
+            )
+            .is_err()
+        );
+        assert_eq!(store.picture(&owner).unwrap().unwrap().id, first);
+        assert_eq!(files(), 1);
+        assert!(images.serve(&first).is_some());
+
+        // O rascunho sobrevive à falha, e a nova tentativa grava.
+        personalize(
+            &mut store,
+            &images,
+            &owner,
+            &request(Some(&second), true, 2),
+        )
+        .unwrap();
+        assert_eq!(files(), 1);
+        assert!(images.serve(&first).is_none() && images.serve(&second).is_some());
+
+        // Um identificador que não é o guardado nem o rascunho não vale.
+        assert!(personalize(&mut store, &images, &owner, &request(Some(&first), true, 3)).is_err());
+        assert!(store.reset_settings(0, &[], true).is_err());
+        sweep_images(&store, &images);
+        assert_eq!(files(), 1);
+        personalize(&mut store, &images, &owner, &request(None, false, 3)).unwrap();
+        assert_eq!(files(), 0);
+    }
+
+    #[test]
+    fn restoring_the_real_mode_removes_its_pictures_and_keeps_the_simulated_ones() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut store = PreferenceStore::open(directory.path()).unwrap();
+        let images = DeviceImages::new(Some(directory.path()));
+        let unit = DeviceId::from_verified_key("sim-astro-a50-01").unwrap();
+        let owners = [
+            PreferenceOwner::Unit(unit.clone()),
+            PreferenceOwner::Model(DeviceModel::AstroA50Gen4PcXbox),
+        ];
+        let mut ids = Vec::new();
+        for (revision, owner) in owners.iter().enumerate() {
+            let picture = crate::device_images::Picture {
+                bytes: vec![1],
+                mime: "image/jpeg",
+            };
+            let id = images.finish(images.begin(), "x".into(), picture).unwrap();
+            let request = PersonalizeRequest {
+                id: unit.clone(),
+                name: None,
+                appearance: None,
+                picture: Some(PictureChoice {
+                    id: id.clone(),
+                    active: true,
+                }),
+                expected_revision: revision as u32,
+            };
+            personalize(&mut store, &images, owner, &request).unwrap();
+            ids.push(id);
+        }
+        store.reset_settings(2, &[], true).unwrap();
+        sweep_images(&store, &images);
+        assert!(images.serve(&ids[0]).is_some());
+        assert!(images.serve(&ids[1]).is_none());
+    }
+
+    #[test]
+    fn a_refused_registration_keeps_the_stored_preference() {
+        use std::cell::RefCell;
+        let directory = tempfile::tempdir().unwrap();
+        let mut store = PreferenceStore::open(directory.path()).unwrap();
+        let revision = store.settings().unwrap().revision;
+        let update = |expected_revision, patch: Value| SettingsUpdate {
+            expected_revision,
+            patch: patch.as_object().unwrap().clone(),
+        };
+        let on = || json!({ "autostart": true });
+
+        let refused = update_with_autostart(
+            &mut store,
+            update(revision, on()),
+            || false,
+            |_| Err(ErrorCode::AutostartFailure.into()),
+        );
+        assert_eq!(refused.unwrap_err().code, ErrorCode::AutostartFailure);
+        assert!(!store.settings().unwrap().settings.autostart);
+
+        let calls = RefCell::new(Vec::new());
+        let set = |enabled| {
+            calls.borrow_mut().push(enabled);
+            Ok(())
+        };
+        // A stale revision undoes the registration that was already made.
+        let stale = update(revision + 9, on());
+        assert!(update_with_autostart(&mut store, stale, || false, set).is_err());
+        assert_eq!(calls.take(), [true, false]);
+
+        let stored =
+            update_with_autostart(&mut store, update(revision, on()), || false, set).unwrap();
+        assert!(stored.settings.autostart);
+        let other = update(stored.revision, json!({ "startMinimized": true }));
+        update_with_autostart(&mut store, other, || true, set).unwrap();
+        // Another preference does not touch the registration.
+        assert_eq!(calls.take(), [true]);
+
+        // The desktop turned the entry off with the preference still on: the
+        // failure returns to the entry, not to the preference.
+        let stale = update(revision, on());
+        assert!(update_with_autostart(&mut store, stale, || false, set).is_err());
+        assert_eq!(calls.take(), [true, false]);
     }
 
     #[test]

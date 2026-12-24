@@ -73,8 +73,6 @@ const A50: &[DeviceModel] = &[DeviceModel::AstroA50Gen4PcXbox];
 const VATA: &[DeviceModel] = &[DeviceModel::RedragonVataProAbnt2];
 
 /// Capabilities of the Stable release. Anything absent stays unavailable.
-/// The PipeWire balance remains Experimental (Gate E) and is not released:
-/// see `AudioGates::STABLE`.
 pub const STABLE_PROFILE: &[Release] = &[
     Release {
         capability: Capability::HidRead,
@@ -95,7 +93,7 @@ pub const STABLE_PROFILE: &[Release] = &[
         models: A50,
         firmware: FirmwareScope::Any,
         requires: &[],
-        evidence: "Gates C e D (ganhos Game, Chat e microfone, mute)",
+        evidence: "Gates C a E (ganhos Game, Chat e microfone, mute e balanço) e REF-018",
     },
     Release {
         capability: Capability::Meter,
@@ -165,7 +163,7 @@ pub struct Grants {
     pub channel: Option<ReleaseChannel>,
     pub hid_read: bool,
     pub native: Grant,
-    /// PipeWire writes. The Stable profile excludes the Experimental balance.
+    /// PipeWire writes: gains, microphone mute and balance.
     pub audio: Grant,
     pub meter: Grant,
     pub eq_read: bool,

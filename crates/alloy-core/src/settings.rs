@@ -243,6 +243,96 @@ pub enum SessionRoute {
     Device { id: DeviceId, view: DevicePage },
 }
 
+/// Acabamento dos desenhos Alloy Core.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum Finish {
+    Teal,
+    Green,
+    Black,
+    White,
+    Blue,
+    Red,
+    Yellow,
+}
+
+/// Desenho escolhido para representar o periférico (REF-065). Só apresentação:
+/// `wireless`, `microphone` e `numpad` descrevem o desenho, nunca o aparelho.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum DeviceAppearance {
+    Headset {
+        finish: Finish,
+        wireless: bool,
+        microphone: bool,
+    },
+    Mouse {
+        finish: Finish,
+        wireless: bool,
+    },
+    Keyboard {
+        finish: Finish,
+        wireless: bool,
+        numpad: bool,
+    },
+}
+
+impl DeviceAppearance {
+    /// O desenho é da categoria do modelo.
+    pub fn fits(self, model: DeviceModel) -> bool {
+        matches!(
+            (self, model),
+            (Self::Headset { .. }, DeviceModel::AstroA50Gen4PcXbox)
+                | (Self::Mouse { .. }, DeviceModel::LogitechSuperlight2Dex)
+                | (Self::Keyboard { .. }, DeviceModel::RedragonVataProAbnt2)
+        )
+    }
+}
+
+/// Imagem do usuário para o periférico (REF-066). `id` identifica a cópia do
+/// Alloy; o arquivo original e o caminho dele não são guardados. Um campo novo
+/// é ignorado, sem invalidar as preferências.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct DevicePicture {
+    pub id: String,
+    /// Nome do arquivo escolhido, sem o caminho.
+    pub name: String,
+    /// Em uso no lugar do desenho; senão, só continua guardada.
+    pub active: bool,
+}
+
+/// Motivo para não aceitar o arquivo escolhido.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum DevicePictureRefusal {
+    /// O conteúdo não é PNG, JPEG nem WebP, seja qual for a extensão.
+    Format,
+    /// Passa do limite de bytes ou de pixels.
+    TooLarge,
+    /// O arquivo não abre, está incompleto ou corrompido.
+    Unreadable,
+    /// Mais de um arquivo solto de uma vez.
+    Multiple,
+}
+
+/// Andamento da escolha de uma imagem. A interface nunca recebe o caminho.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum DevicePictureEvent {
+    /// Um arquivo passa sobre a janela.
+    Over,
+    Leave,
+    Importing,
+    Imported {
+        id: String,
+        name: String,
+    },
+    Refused {
+        reason: DevicePictureRefusal,
+    },
+}
+
 #[derive(Debug, Clone, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct LocalDevicePreference {
@@ -256,6 +346,10 @@ pub struct LocalDevicePreference {
     pub keyboard: KeyboardPreference,
     /// Destacar na prévia a tecla pressionada (REF-043). Só a escolha é guardada.
     pub highlight_keys: bool,
+    /// Desenho escolhido; `None` é o padrão inicial do modelo.
+    pub appearance: Option<DeviceAppearance>,
+    /// Imagem do usuário, em uso ou só guardada.
+    pub picture: Option<DevicePicture>,
 }
 
 /// Escopo das preferências de apresentação (nome, bateria, teclado). Unidade
@@ -310,6 +404,10 @@ pub struct ModelPreference {
     pub keyboard: KeyboardPreference,
     /// Destacar na prévia a tecla pressionada (REF-043). Só a escolha é guardada.
     pub highlight_keys: bool,
+    /// Desenho escolhido; `None` é o padrão inicial do modelo.
+    pub appearance: Option<DeviceAppearance>,
+    /// Imagem do usuário, em uso ou só guardada.
+    pub picture: Option<DevicePicture>,
 }
 
 /// Publica as preferências de modelo com o ID de sessão de cada unidade sem
@@ -330,6 +428,8 @@ pub fn project_model_preferences(snapshot: &mut SettingsSnapshot, devices: &[Dev
             battery: stored.map(|item| item.battery).unwrap_or_default(),
             keyboard: stored.map(|item| item.keyboard).unwrap_or_default(),
             highlight_keys: stored.is_some_and(|item| item.highlight_keys),
+            appearance: stored.and_then(|item| item.appearance),
+            picture: stored.and_then(|item| item.picture.clone()),
         });
     }
 }
@@ -523,6 +623,43 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_drawing_only_fits_the_model_of_its_category() {
+        let drawings = [
+            (
+                json!({"kind":"headset","finish":"teal","wireless":true,"microphone":true}),
+                DeviceModel::AstroA50Gen4PcXbox,
+            ),
+            (
+                json!({"kind":"mouse","finish":"white","wireless":false}),
+                DeviceModel::LogitechSuperlight2Dex,
+            ),
+            (
+                json!({"kind":"keyboard","finish":"red","wireless":false,"numpad":true}),
+                DeviceModel::RedragonVataProAbnt2,
+            ),
+        ];
+        for (value, own) in &drawings {
+            let drawing: DeviceAppearance = serde_json::from_value(value.clone()).unwrap();
+            assert_eq!(&json!(drawing), value);
+            for model in [
+                DeviceModel::AstroA50Gen4PcXbox,
+                DeviceModel::LogitechSuperlight2Dex,
+                DeviceModel::RedragonVataProAbnt2,
+                DeviceModel::Unknown,
+            ] {
+                assert_eq!(drawing.fits(model), model == *own, "{value} {model:?}");
+            }
+        }
+        for invalid in [
+            json!({"kind":"mouse","finish":"white","wireless":false,"microphone":true}),
+            json!({"kind":"mouse","finish":"pink","wireless":false}),
+            json!({"kind":"headset","finish":"teal","wireless":true}),
+        ] {
+            assert!(serde_json::from_value::<DeviceAppearance>(invalid).is_err());
+        }
+    }
+
+    #[test]
     fn names_use_graphemes_and_preserve_unicode() {
         let name = "e\u{301}🧑‍💻".repeat(32);
         assert_eq!(
@@ -612,6 +749,18 @@ options!(WindowDecoration {
     Failed
 });
 
+// What turning autostart on still requires in this session (REF-069).
+options!(AutostartSupport {
+    // Not the installed Stable: nothing is registered.
+    Unavailable,
+    // The session starts the application by itself.
+    Ready,
+    // Hyprland that ignores the autostart folder and was not given the line yet.
+    Hyprland,
+    // Unknown session that may ignore the autostart folder.
+    Unconfirmed
+});
+
 #[derive(Debug, Clone, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct DesktopInfo {
@@ -624,6 +773,9 @@ pub struct DesktopInfo {
     pub decoration: WindowDecoration,
     pub tray_available: bool,
     pub tray_effective: bool,
+    pub autostart: AutostartSupport,
+    /// Whether the application is registered to start with the session.
+    pub autostart_enabled: bool,
 }
 
 #[derive(Debug, Clone, Serialize, TS)]
