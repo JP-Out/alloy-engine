@@ -29,7 +29,13 @@ import { useText, type Text } from "../../lib/i18n";
 import { Select } from "../../components/ui/select";
 import { Choice, SettingsRow, Switch } from "./controls";
 import { DataSettings } from "./data-settings";
-import { choices, decorationDetails, settingsLabels } from "./options";
+import { AutostartRows } from "./autostart";
+import {
+  autostartFailure,
+  choices,
+  decorationDetails,
+  settingsLabels,
+} from "./options";
 import { holdScroll } from "../navigation/reload";
 import { activeCategory, endSpace, sectionTarget } from "./scroll";
 import type { useSettings } from "./use-settings";
@@ -288,7 +294,7 @@ export function SettingsPage({
               {t("Configurações")}
             </h1>
           </div>
-          {error && (
+          {error && error !== autostartFailure && (
             <p className="text-error" role="alert">
               {t(error)}
             </p>
@@ -325,16 +331,7 @@ export function SettingsPage({
                 0,
                 <>
                   {select("language")}
-                  {toggle(
-                    "autostart",
-                    "Autostart indisponível nesta sessão.",
-                    true,
-                  )}
-                  {toggle(
-                    "startMinimized",
-                    "Requer início automático e bandeja.",
-                    true,
-                  )}
+                  <AutostartRows store={store} settings={value} />
                   {select(
                     "closeAction",
                     desktop?.trayAvailable

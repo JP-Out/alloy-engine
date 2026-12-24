@@ -16,7 +16,7 @@
 
 - Página contínua com sete categorias, navegação que acompanha a rolagem e catálogos pt-BR/en. Tema, visualização, animações, preferências da Home e política de janela ligadas ao aplicativo.
 - Migração 003 compatível com as duas anteriores. Preferências globais e exceções, renomeação por identidade, acesso intencional e ordem local. Importação versionada com prévia e associação explícita, exportação atômica e restauração confirmada.
-- Linux usa seletor de arquivo GTK e valida o host antes do fechamento na bandeja. Autostart e início minimizado dependem de empacotamento e integração da sessão. Preferências de notificações, geometria e prévia RGB aguardam telemetria e renderer reais.
+- Linux usa seletor de arquivo GTK e valida o host antes do fechamento na bandeja. Autostart e início minimizado foram implementados na REF-069. Preferências de notificações, geometria e prévia RGB aguardam telemetria e renderer reais.
 - Integrada na main pelo PR #2. Resultados e condições dos ensaios em [TESTING.md](TESTING.md).
 
 ## Etapa 04 · Núcleo de integração Linux
@@ -222,3 +222,7 @@ PR #97. Tela Controles com mouse simulado, conforme o protótipo aprovado. [Deci
 ## REF-048 · Configurações do mouse DEX · 23/12/2026
 
 Identificação, bateria e notificações com mouse simulado, conforme as imagens aprovadas. [Decisões](docs/NOTAS-USO.md#ref-048--prototipar-a-tela-do-mouse-logitech-dex-com-apenas-os-controles-efetivos-sem-expor-o-modo-host). [Validação](TESTING.md#ref-048--configurações-do-mouse-dex) no WebKitGTK.
+
+## REF-069 · Iniciar o Alloy com o sistema · 24/12/2026
+
+Registro na sessão do usuário e, no Hyprland que não lê a pasta, uma linha para copiar. [Decisões](docs/NOTAS-USO.md#ref-069--iniciar-o-alloy-com-o-sistema). [Validação](TESTING.md#ref-069--iniciar-com-o-sistema) no WebKitGTK, com sessões simuladas. Falta o login real no computador do usuário.

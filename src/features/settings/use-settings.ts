@@ -19,6 +19,8 @@ export function useSettings() {
   const [pending, setPending] = useState(true);
   const [error, setError] = useState<Text | null>(null);
   const [attempt, setAttempt] = useState(0);
+  // Relê o estado da sessão depois de mexer no início automático (REF-069).
+  const [registered, setRegistered] = useState(0);
   const writing = useRef(false);
   // Ordem de disparo das leituras e da última resposta aceita: uma resposta
   // disparada antes da que já está na tela é descartada (REF-020).
@@ -30,6 +32,7 @@ export function useSettings() {
   const theme = snapshot?.settings.theme;
   const controls = snapshot?.settings.windowControls;
   const close = snapshot?.settings.closeAction;
+  const autostart = snapshot?.settings.autostart;
 
   /** Aceita a resposta da leitura `order`; sem ordem, conta como a mais nova. */
   const accept = useCallback(
@@ -104,7 +107,7 @@ export function useSettings() {
       active = false;
       window.removeEventListener("focus", refresh);
     };
-  }, [language, theme, controls, close]);
+  }, [language, theme, controls, close, autostart, registered]);
 
   function reload() {
     setError(null);
@@ -147,10 +150,14 @@ export function useSettings() {
     }
   }
 
-  function change(patch: Partial<GlobalSettings>) {
-    return write((expectedRevision) =>
+  async function change(patch: Partial<GlobalSettings>) {
+    const saved = await write((expectedRevision) =>
       updateSettings({ patch, expectedRevision }),
     );
+    // O registro pode mudar sem a preferência mudar: o ambiente gráfico também
+    // o desliga.
+    if ("autostart" in patch) setRegistered((value) => value + 1);
+    return saved;
   }
 
   function updateAccess(devices: LocalDevicePreference[]) {

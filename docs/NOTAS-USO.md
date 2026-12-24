@@ -1822,17 +1822,18 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 ### REF-069 — Iniciar o Alloy com o sistema
 
 - **Data:** 24/12/2026
-- **Status:** Protótipo pronto — aguardando aprovação do usuário
+- **Status:** Implementada — aguardando revisão. Protótipo aprovado em 24/12/2026, com a condição de a linha não aparecer fora do Hyprland. Falta o login real no computador do usuário
 - **Área:** Configurações → Geral
 - **Categoria:** Prototipação e lógica
-- **Comportamento atual:** **Iniciar com o sistema** e **Iniciar minimizado** aparecem bloqueadas. A regra está em [APP_SETTINGS.md](../APP_SETTINGS.md#geral), mas nada registra o Alloy na sessão (pendência I4 da [política de release](../RELEASE_POLICY.md)).
+- **Comportamento anterior:** **Iniciar com o sistema** e **Iniciar minimizado** apareciam bloqueadas. A regra está em [APP_SETTINGS.md](../APP_SETTINGS.md#geral), mas nada registrava o Alloy na sessão (pendência I4 da [política de release](../RELEASE_POLICY.md)).
 - **Protótipo:** [prancha REF-069](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/?node-id=937-91261), com os estados que faltavam, nos dois temas.
-- **Proposta:**
+- **Regra:**
+  - A linha e o texto de colar na configuração aparecem só no Hyprland que não lê a pasta de início automático. Em GNOME, KDE e no Hyprland com uwsm basta a chave; uma sessão desconhecida recebe um aviso, sem linha. [Tabela por sessão](../APP_SETTINGS.md#o-que-cada-sistema-mostra-ref-069).
   - Ligar a opção grava `~/.config/autostart/com.alloyengine.desktop.desktop`; desligar remove só esse arquivo. Só a Stable instalada faz isso.
   - Na sessão de referência, `xdg-desktop-autostart.target` estava inativo ([TESTING.md](../TESTING.md)), então o Hyprland não leria essa entrada. Nesse caso, **Copiar linha** copia o comando para a configuração do Hyprland, em Lua ou no formato antigo. O Alloy não edita esses arquivos.
   - O comando usa `--autostart`. Com a opção desligada, o Alloy aberto assim sai sem mostrar nada. A linha é colada uma vez, e a chave do Alloy passa a mandar.
   - O aviso some depois da primeira abertura com `--autostart`.
-  - **Iniciar minimizado** vale só para o início automático. O Alloy espera a bandeja por alguns segundos e, sem ela, mostra a janela.
+  - **Iniciar minimizado** vale só para o início automático. O Alloy espera a bandeja por 20 segundos e, sem ela, mostra a janela.
 - **Limites:** Sem privilégios administrativos, serviço ou daemon. Importar um arquivo de configurações não liga o início automático sem confirmação. Nada é enviado aos periféricos.
 - **Critérios de aceite:**
   - No Hyprland do usuário, com o pacote instalado, o Alloy abre no login com a opção ligada e não abre com ela desligada.

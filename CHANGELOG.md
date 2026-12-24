@@ -21,6 +21,7 @@ A seção _Não publicado_ acumula o que já está na `main`. O PR _Prepara a re
 - ASTRO A50: **Meus presets** mostra "Nenhum preset personalizado" quando a lista está vazia.
 - VATA PRO: a lista de efeitos se divide em colunas quando passa de sete, com **←** e **→** para trocar de coluna. Os efeitos disponíveis continuam os mesmos.
 - ASTRO A50: quando uma falha de comunicação bloqueia a base, o motivo fica em **Registros do aplicativo**, nas Configurações.
+- Configurações: **Iniciar com o sistema** e **Iniciar minimizado** passam a funcionar no Alloy instalado. No Hyprland que não lê a pasta de início automático, **Copiar linha** entrega o comando para colar uma vez na configuração dele.
 
 ### Corrigido
 

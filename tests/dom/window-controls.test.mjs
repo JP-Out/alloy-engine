@@ -48,6 +48,8 @@ const responses = {
       decoration,
       trayAvailable: false,
       trayEffective: false,
+      autostart: "unavailable",
+      autostartEnabled: false,
     };
   },
   list_inventory: () => inventory,

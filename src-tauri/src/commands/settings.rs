@@ -137,7 +137,40 @@ pub async fn update_settings(
     request: Value,
 ) -> Result<SettingsSnapshot, CommandError> {
     let update: SettingsUpdate = decode_request(request)?;
-    with_settings_update(window, |store| store.update_settings(update)).await
+    with_settings_update(window, |store| {
+        update_with_autostart(store, update, platform::set_autostart)
+    })
+    .await
+}
+
+/// The registration changes before the preference is stored, so a refusal by
+/// the system leaves both as they were (REF-069).
+fn update_with_autostart(
+    store: &mut PreferenceStore,
+    update: SettingsUpdate,
+    set_autostart: impl Fn(bool) -> Result<(), CommandError>,
+) -> Result<SettingsSnapshot, CommandError> {
+    let Some(requested) = update.patch.get("autostart").and_then(Value::as_bool) else {
+        return store.update_settings(update);
+    };
+    let before = store.settings()?.settings.autostart;
+    set_autostart(requested)?;
+    store.update_settings(update).inspect_err(|_| {
+        let _ = set_autostart(before);
+    })
+}
+
+/// Import and reset are already stored when the registration follows them. A
+/// refusal is recorded; the settings page shows the registration itself.
+fn follow_autostart(store: &PreferenceStore, snapshot: &SettingsSnapshot) {
+    if platform::set_autostart(snapshot.settings.autostart).is_err() {
+        let _ = store.record("warning", "settings", "autostart_failure");
+    }
+}
+
+#[tauri::command]
+pub async fn copy_autostart_line(window: WebviewWindow) -> Result<(), CommandError> {
+    platform::copy_autostart_line(&window)
 }
 
 /// Dono das preferências do dispositivo, se o modelo aceita as pedidas.
@@ -286,6 +319,7 @@ pub async fn reset_settings(
     with_settings_update(window, move |store| {
         let result = store.reset_settings(expected_revision, identities, !simulation)?;
         let _ = store.record("info", "settings", "settings_reset");
+        follow_autostart(store, &result);
         Ok(result)
     })
     .await
@@ -394,9 +428,14 @@ pub async fn apply_settings_import(
     let request: ImportRequest = decode_request(request)?;
     let app = window.app_handle().clone();
     with_settings_update(window, move |store| {
-        app.state::<ImportDraft>().apply(store, request, |id| {
+        let before = store.settings()?.settings.autostart;
+        let result = app.state::<ImportDraft>().apply(store, request, |id| {
             app.state::<Inventory>().persistent_model(id)
-        })
+        })?;
+        if result.settings.autostart != before {
+            follow_autostart(store, &result);
+        }
+        Ok(result)
     })
     .await
 }
@@ -594,6 +633,41 @@ mod tests {
         )
         .unwrap();
         assert!(changed && !policy.allows_hide(|| true));
+    }
+
+    #[test]
+    fn a_refused_registration_keeps_the_stored_preference() {
+        use std::cell::RefCell;
+        let directory = tempfile::tempdir().unwrap();
+        let mut store = PreferenceStore::open(directory.path()).unwrap();
+        let revision = store.settings().unwrap().revision;
+        let update = |expected_revision, patch: Value| SettingsUpdate {
+            expected_revision,
+            patch: patch.as_object().unwrap().clone(),
+        };
+        let on = || json!({ "autostart": true });
+
+        let refused = update_with_autostart(&mut store, update(revision, on()), |_| {
+            Err(ErrorCode::AutostartFailure.into())
+        });
+        assert_eq!(refused.unwrap_err().code, ErrorCode::AutostartFailure);
+        assert!(!store.settings().unwrap().settings.autostart);
+
+        let calls = RefCell::new(Vec::new());
+        let set = |enabled| {
+            calls.borrow_mut().push(enabled);
+            Ok(())
+        };
+        // A stale revision undoes the registration that was already made.
+        assert!(update_with_autostart(&mut store, update(revision + 9, on()), set).is_err());
+        assert_eq!(calls.take(), [true, false]);
+
+        let stored = update_with_autostart(&mut store, update(revision, on()), set).unwrap();
+        assert!(stored.settings.autostart);
+        let other = update(stored.revision, json!({ "startMinimized": true }));
+        update_with_autostart(&mut store, other, set).unwrap();
+        // Another preference does not touch the registration.
+        assert_eq!(calls.take(), [true]);
     }
 
     #[test]
