@@ -89,7 +89,7 @@ Prototipar com os componentes e tokens do Foundations, nos dois temas, e entrega
 
 **3b. Com dispositivo físico (leituras e escritas ao vivo reversíveis seguem a exceção do AGENTS.md; parar para autorização antes de gravação em memória, ação física ou outro caso que ele não libere):**
 
-**Situação em 22/12/2026:** concluída a REF-039 (PR #75). Da REF-047, falta só a medição acústica do canal Bate-papo; as demais estão pendentes.
+**Situação em 23/12/2026:** concluídas a REF-039 (PR #75) e as REFs 012 e 016 (PR #96). Da REF-047, falta só a medição acústica do canal Bate-papo; as demais estão pendentes.
 
 | Ordem | REF     | O que investigar                                                   | Destrava                                 |
 | ----- | ------- | ------------------------------------------------------------------ | ---------------------------------------- |
@@ -128,7 +128,7 @@ Prototipar com os componentes e tokens do Foundations, nos dois temas, e entrega
 | 5     | REF-048 | Tela do mouse Logitech DEX: prototipar só o que ele controla    | Aprovada; tela em revisão                 |
 | 6     | REF-049 | Não exibir o P/N do periférico na interface                     | Aplicar a todas as telas de Identificação |
 | 7     | REF-050 | Controles do mouse em dois cards, com níveis de DPI na memória  | Tela na main; ensaio dos níveis           |
-| 8     | REF-051 | Perfis do mouse: faixa de perfis (ideia futura)                 | Ensaio de troca de perfil                 |
+| 8     | REF-051 | Perfis do mouse: faixa de perfis (ideia futura)                 | Guardada; depende de remapear botões      |
 
 ### Onda 6 — Personalizar a imagem dos periféricos
 
@@ -554,7 +554,8 @@ Ajustes de regras, estados, navegação e interação. Inclui, futuramente, regr
 ### REF-012 — Carregar automaticamente as memórias do headset ao abrir o equalizador
 
 - **Data:** 12/12/2026
-- **Status:** Pendente
+- **Status:** Concluída (23/12/2026, PR #96). Imagens e merge aprovados pelo usuário. Passou no [ensaio no A50](../TESTING.md#resultado-no-a50--23122026-1), sem gravação, na segunda tentativa: na primeira, a base estava com um bloqueio de segurança de causa desconhecida (REF-068).
+- **Solução:** O Equalizador lê os três slots ao abrir e ao voltar a ficar visível, sem escrever nada. **Ler memória** deixa de ser permanente e só aparece depois de uma falha. Recarregar (REF-011) também relê. O comportamento abaixo é o anterior à mudança. [Validação](../TESTING.md#ref-012-e-ref-016--leitura-automática-e-ativação-de-slots).
 - **Área:** ASTRO A50 / Equalizador
 - **Categoria:** Lógica e comportamento funcional
 - **Comportamento atual:** Ao acessar o equalizador, as memórias físicas do headset não são apresentadas até que o usuário pressione o botão `Ler memória`.
@@ -572,7 +573,9 @@ Ajustes de regras, estados, navegação e interação. Inclui, futuramente, regr
 ### REF-016 — Investigar conflito de memória ao ativar slots do headset
 
 - **Data:** 12/12/2026
-- **Status:** Pendente — investigação de falha
+- **Status:** Concluída (23/12/2026, PR #96). Merge aprovado pelo usuário. No [ensaio no A50](../TESTING.md#resultado-no-a50--23122026-1), seis trocas logo após reabrir a interface HID foram confirmadas, e uma mudança real foi recusada sem nada enviado.
+- **Causa comprovada em teste:** Ao voltar de oculta, a janela reabre a interface HID e a leitura anterior perde a validade. Uma ativação pedida antes da próxima consulta, em até dois segundos, era recusada como conflito, sem nada ter mudado e sem nada ser enviado ao headset. Não há como provar que esse foi o gatilho do relato de 12/12/2026; ele é compatível com o aviso descrito.
+- **Solução:** A ativação relê a memória inteira antes de enviar. Se nada mudou, segue; se algo mudou, nada é enviado. Gravar e restaurar mantêm a recusa. [Validação](../TESTING.md#ref-012-e-ref-016--leitura-automática-e-ativação-de-slots).
 - **Área:** ASTRO A50 / Equalizador / Memória do headset
 - **Categoria:** Lógica e comportamento funcional
 - **Comportamento atual:** Durante o uso das memórias físicas do headset, especialmente ao acionar `Ativar slot`, o aplicativo apresenta o aviso: “A memória mudou durante a leitura. Atualize para comparar.” Ainda não foi confirmado se a ativação física é concluída, bloqueada ou se o aviso é indevido.
@@ -677,7 +680,7 @@ Ajustes de regras, estados, navegação e interação. Inclui, futuramente, regr
 ### REF-029 — Ocultar o botão Desfazer depois de Restaurar os parâmetros do preset
 
 - **Data:** 13/12/2026
-- **Status:** Concluída (16/12/2026, merge do PR #42). O usuário testou no WebKitGTK pelo `npm run preview` (nos dois temas), aprovou no Figma os botões Desfazer das quatro telas do equalizador e autorizou o merge em 16/12/2026. Ampliação: `710584b`, correções `e62e2b3` e `1339538`. Revisão DuoForge 4/5 aprovou `f52bdb7` em 16/12/2026 (Chromium com IPC simulado de 360 a 1024 px, nos dois temas; 180 testes); um não impeditivo não aplicado: com uma edição já aplicada e o foco num campo de texto do editor, manter Home (ou End) pressionado bloqueia o Ctrl+Z até soltar a tecla, porque o editor conta as teclas de ajuste capturadas na seção inteira. Revisão DuoForge 3/5 (`63e5091`) pediu, para esta REF, que o Ctrl+Z não agisse durante um ajuste em andamento: um arraste que volta ao valor inicial com o mouse pressionado passava pela comparação entre rascunho e valor confirmado, e o atalho desfazia a edição anterior; corrigido em `1339538`: o editor registra o ponteiro pressionado (até a soltura na janela) e as teclas de ajuste mantidas, e o atalho não age nesse intervalo, com teste de regressão. Revisão DuoForge 2/5 (`46f8a50`, obrigatórias 1/2) pediu um item, corrigido em `e62e2b3`: com as bandas já iguais à referência (0 → 3 → 0), `restore` saía antes de esvaziar o histórico e o Desfazer trazia o 3 de volta; agora só encerra o histórico, sem gravar de novo (na interface o Restaurar fica desabilitado nesse estado). Teste da sequência em `tests/equalizer.test.mjs`. Ampliação: Ctrl+Z (ou Meta+Z), sem Shift, Alt nem composição, aciona o Desfazer pela regra de `src/features/astro/equalizer/undo-key.ts`, ligada à página do equalizador só quando ela está ativa (Configurações fechadas), sem diálogo próprio aberto e sem ajuste em andamento; como o Esc da REF-004, cede a menus e diálogos abertos e a outros campos de texto. O botão anuncia o atalho com `aria-keyshortcuts` (o tooltip não mudou). Nos campos numéricos do editor (`data-eq-undo`: ganho do Básico e campos do Avançado), um texto pendente é descartado primeiro e, sem ele, o atalho desfaz a última edição; o desfazer nativo do navegador fica bloqueado nesses campos porque usa uma pilha da página inteira: no Chromium, ele revertia o texto de outro campo de ganho sem aplicar o valor. Testes: `tests/equalizer.test.mjs` (regra do atalho) e `tests/dom/undo.test.mjs` (fora e dentro dos campos, fader, texto pendente, sem histórico, depois de Restaurar; falha sem o ouvinte). No Chromium com teclado real: com o foco num campo de ganho, Ctrl+Z desfez as edições em ordem e os campos mostraram sempre os valores aplicados. Implementação inicial (`891540f`) aprovada na revisão DuoForge 1/5: Causa confirmada: `restore` passava por `finishBands`, que empilha o estado anterior no histórico como numa edição comum; o Desfazer (visível com histórico) ficava na tela e trazia de volta o que foi restaurado. Agora Restaurar volta às bandas de referência e esvazia o histórico; o Desfazer some e só reaparece com uma nova edição, que é tudo o que ele desfaz. Ponto de decisão: prevalece o comportamento pedido pelo usuário (Restaurar é definitivo para o histórico da sessão), registrado em ASTRO_A50.md. As demais ações que redefinem a base já recomeçavam o histórico (abrir o equalizador, descartar ou salvar como cópia o rascunho de um preset de fábrica, criar, duplicar ou importar um preset, que entra com histórico vazio, e recarregar um preset sem pendências); renomear só troca os metadados e mantém o histórico das bandas. A visibilidade do Desfazer vem de uma regra única (`canUndo` em `model.ts`). Sem mudança na confirmação dos presets personalizados, na gravação do Restaurar nem em escritas físicas (o equalizador local não grava no headset). Testes: `tests/equalizer.test.mjs` (Restaurar esvazia o histórico, Desfazer sem histórico não grava, nova edição desfaz só ela; o teste antigo que esperava desfazer o Restaurar foi atualizado) e `tests/dom/undo.test.mjs` (o botão some após Restaurar e volta com nova edição, nos modos Básico e Avançado), mais a validação completa do AGENTS.md. Pendente: validação no WebKitGTK (`npm run preview`). Revisão DuoForge 1/5 aprovou `c1fe5e3` (obrigatórias 0/2), em 16/12/2026; um não impeditivo, aplicado depois em `fafb880` a pedido do usuário: `tests/dom/undo.test.mjs` comparava nós DOM diretamente entre si ou com `null` (a convenção do TESTING.md prefere comparar booleanos, como `undo() === null`, para o node:test não inspecionar a árvore numa falha).
+- **Status:** Concluída (16/12/2026, merge do PR #42). O usuário testou no WebKitGTK pelo `npm run preview` (nos dois temas), aprovou no Figma os botões Desfazer das quatro telas do equalizador e autorizou o merge em 16/12/2026. Ampliação: `710584b`, correções `e62e2b3` e `1339538`. Revisão DuoForge 4/5 aprovou `f52bdb7` em 16/12/2026 (Chromium com IPC simulado de 360 a 1024 px, nos dois temas; 180 testes); um não impeditivo não aplicado: com uma edição já aplicada e o foco num campo de texto do editor, manter Home (ou End) pressionado bloqueia o Ctrl+Z até soltar a tecla, porque o editor conta as teclas de ajuste capturadas na seção inteira. Corrigido depois, em 23/12/2026: num campo de texto, essas teclas não contam mais como ajuste em andamento. Revisão DuoForge 3/5 (`63e5091`) pediu, para esta REF, que o Ctrl+Z não agisse durante um ajuste em andamento: um arraste que volta ao valor inicial com o mouse pressionado passava pela comparação entre rascunho e valor confirmado, e o atalho desfazia a edição anterior; corrigido em `1339538`: o editor registra o ponteiro pressionado (até a soltura na janela) e as teclas de ajuste mantidas, e o atalho não age nesse intervalo, com teste de regressão. Revisão DuoForge 2/5 (`46f8a50`, obrigatórias 1/2) pediu um item, corrigido em `e62e2b3`: com as bandas já iguais à referência (0 → 3 → 0), `restore` saía antes de esvaziar o histórico e o Desfazer trazia o 3 de volta; agora só encerra o histórico, sem gravar de novo (na interface o Restaurar fica desabilitado nesse estado). Teste da sequência em `tests/equalizer.test.mjs`. Ampliação: Ctrl+Z (ou Meta+Z), sem Shift, Alt nem composição, aciona o Desfazer pela regra de `src/features/astro/equalizer/undo-key.ts`, ligada à página do equalizador só quando ela está ativa (Configurações fechadas), sem diálogo próprio aberto e sem ajuste em andamento; como o Esc da REF-004, cede a menus e diálogos abertos e a outros campos de texto. O botão anuncia o atalho com `aria-keyshortcuts` (o tooltip não mudou). Nos campos numéricos do editor (`data-eq-undo`: ganho do Básico e campos do Avançado), um texto pendente é descartado primeiro e, sem ele, o atalho desfaz a última edição; o desfazer nativo do navegador fica bloqueado nesses campos porque usa uma pilha da página inteira: no Chromium, ele revertia o texto de outro campo de ganho sem aplicar o valor. Testes: `tests/equalizer.test.mjs` (regra do atalho) e `tests/dom/undo.test.mjs` (fora e dentro dos campos, fader, texto pendente, sem histórico, depois de Restaurar; falha sem o ouvinte). No Chromium com teclado real: com o foco num campo de ganho, Ctrl+Z desfez as edições em ordem e os campos mostraram sempre os valores aplicados. Implementação inicial (`891540f`) aprovada na revisão DuoForge 1/5: Causa confirmada: `restore` passava por `finishBands`, que empilha o estado anterior no histórico como numa edição comum; o Desfazer (visível com histórico) ficava na tela e trazia de volta o que foi restaurado. Agora Restaurar volta às bandas de referência e esvazia o histórico; o Desfazer some e só reaparece com uma nova edição, que é tudo o que ele desfaz. Ponto de decisão: prevalece o comportamento pedido pelo usuário (Restaurar é definitivo para o histórico da sessão), registrado em ASTRO_A50.md. As demais ações que redefinem a base já recomeçavam o histórico (abrir o equalizador, descartar ou salvar como cópia o rascunho de um preset de fábrica, criar, duplicar ou importar um preset, que entra com histórico vazio, e recarregar um preset sem pendências); renomear só troca os metadados e mantém o histórico das bandas. A visibilidade do Desfazer vem de uma regra única (`canUndo` em `model.ts`). Sem mudança na confirmação dos presets personalizados, na gravação do Restaurar nem em escritas físicas (o equalizador local não grava no headset). Testes: `tests/equalizer.test.mjs` (Restaurar esvazia o histórico, Desfazer sem histórico não grava, nova edição desfaz só ela; o teste antigo que esperava desfazer o Restaurar foi atualizado) e `tests/dom/undo.test.mjs` (o botão some após Restaurar e volta com nova edição, nos modos Básico e Avançado), mais a validação completa do AGENTS.md. Pendente: validação no WebKitGTK (`npm run preview`). Revisão DuoForge 1/5 aprovou `c1fe5e3` (obrigatórias 0/2), em 16/12/2026; um não impeditivo, aplicado depois em `fafb880` a pedido do usuário: `tests/dom/undo.test.mjs` comparava nós DOM diretamente entre si ou com `null` (a convenção do TESTING.md prefere comparar booleanos, como `undo() === null`, para o node:test não inspecionar a árvore numa falha).
 - **Área:** ASTRO A50 / Equalizador / Histórico de edição (Desfazer e Restaurar)
 - **Categoria:** Lógica e comportamento funcional
 - **Comportamento atual:** Depois de editar o equalizador, o botão Desfazer aparece. Ao acionar Restaurar, que devolve os parâmetros do preset ao estado original e, portanto, reverte todas as modificações, o botão Desfazer continua visível. Para o usuário, isso é incoerente: após restaurar, não haveria mais nada a desfazer. Leitura inicial do código: Restaurar é executado como uma nova edição e registra o estado anterior ao restauro no histórico (o mesmo mecanismo das edições comuns), e o Desfazer é exibido sempre que o histórico não está vazio; por isso o botão permanece e, ao ser acionado, desfaz o restauro e traz as alterações de volta.
@@ -775,6 +778,7 @@ Ajustes de regras, estados, navegação e interação. Inclui, futuramente, regr
 
 - **Data:** 13/12/2026
 - **Status:** Pendente — investigação e validação em bancada
+- **Seletor (24/12/2026):** alternativa A da [prancha](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/?node-id=920-56307) aprovada pelo usuário e implementada. A lista abre em colunas de 7 a partir do oitavo efeito, com as colunas que couberem no cartão, e ← → trocam de coluna. Aparecem só os efeitos liberados e o que estiver ativo no teclado. Falta validar os demais efeitos em bancada; até lá, a lista continua com quatro.
 - **Área:** Teclado / Iluminação / Catálogo de efeitos (seletor de efeito e controles de cada efeito)
 - **Categoria:** Lógica e comportamento funcional
 - **Comportamento atual:** O seletor de efeitos do teclado oferece apenas quatro efeitos (Spectrum, Sólido, Corrida das Sombras e Customizável), e, segundo o usuário, dois deles ainda não estão totalmente corretos (ver REF-037 para o Corrida das Sombras e o editor do Customizável, com edição individual de teclas ainda restrita). A documentação do teclado (diagnosticos/redragon/MATRIZ_EFEITOS.md e REDRAGON_VATA_PRO.md) registra que o configurador oficial expõe 19 efeitos (identificadores 1 a 18 e 20; o 19 não existe e não deve ser oferecido), com controles diferentes por efeito: brilho (B), velocidade (V), direção (D), cor global (C) e paleta (P). Grande parte desses efeitos aparece na matriz como estática (nome e fluxo extraídos do pacote oficial) e com escrita no Linux e persistência ainda pendentes de validação.
@@ -1215,20 +1219,37 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
 ### REF-051 — Perfis do mouse: faixa de perfis (ideia futura)
 
 - **Data:** 20/12/2026
-- **Status:** Ideia registrada, não aprovada. Nenhum quadro, ensaio ou código a altera hoje. Os níveis de DPI saíram desta ideia em 22/12/2026 e estão no protótipo aprovado da REF-050.
+- **Status:** Guardada como ideia por decisão do usuário em 23/12/2026. Sem quadro, ensaio ou código previsto. Os níveis de DPI saíram desta ideia em 22/12/2026 e estão no protótipo aprovado da REF-050.
 - **Área:** Mouse (Logitech G PRO X SUPERLIGHT 2 DEX) / Controles
 - **Categoria:** Prototipação e Design System (nova função; exige ensaio de bancada antes do protótipo)
 - **Comportamento desejado (ideia do usuário em 20/12/2026):**
   - Faixa fixa de perfis (1 a 5) no topo dos Controles, com o ativo marcado. Selecionar um perfil faz os cartões abaixo mostrarem os valores dele, e o Gravar no mouse grava no perfil selecionado. O perfil abrange DPI, LOD, taxa e, no futuro, botões.
   - Cinco níveis de DPI por perfil, editáveis e alternáveis por clique na própria interface, sem botão físico (movido para a REF-050, no perfil ativo).
-- **Pontos de decisão:**
-  - A troca do perfil ativo não foi testada e a seleção de slot consta como excluída no projeto. Seria preciso um ensaio só de leitura para confirmar o comando e a reversibilidade.
-  - Só o perfil 1 está habilitado hoje. Os outros quatro usam valores de fábrica.
-  - Para a REF-050: alternar o nível por clique seria um ajuste ao vivo em modo host e volta ao nível inicial após cerca de 5 a 7 minutos parado, a menos que seja salvo.
-- **Critérios de aceite:** definir depois do ensaio.
-- **Dependências e referências:** REF-048, REF-050, `LOGITECH_DEX.md` (matriz de persistência), AGENTS.md (autorização de gravação em memória do dispositivo).
+- **Por que fica guardada (decisão do usuário em 23/12/2026):** o mouse não tem um botão dedicado à troca de perfil. Para trocar pelo próprio mouse, seria preciso antes remapear botões, com algo como o G-Shift. Os cinco níveis de DPI da REF-050 atendem ao uso atual.
+- **Formas de trocar de perfil, se a ideia voltar:**
+  - **Botão lateral dedicado:** o botão passa a trocar de perfil e perde a função atual. Depende do remapeamento.
+  - **G-Shift:** segurar um botão dá uma segunda função aos outros, e uma dessas combinações troca o perfil. Só o botão segurado perde a função atual. Também depende do remapeamento.
+  - **Pelo Alloy:** escolher o perfil na tela ou trocar conforme o programa aberto. Dispensa o remapeamento, mas exige o Alloy em execução e o comando de seleção comprovado.
+- **Lido na unidade (D04 e D10):**
+  - Cinco perfis na memória, só o 1 habilitado. Os perfis 2 a 5 têm os mesmos cinco níveis de DPI do perfil 1.
+  - Cada perfil guarda dois mapas para os cinco botões, o primário e o alternativo. O alternativo está vazio (`ffffffff`) em todos.
+  - O mouse não anuncia `1b04`, o recurso HID++ de remapeamento ao vivo. O caminho conhecido para remapear é gravar o mapa no perfil.
+- **Informado por fontes públicas, sem teste nesta unidade:**
+  - Em outro mouse da Logitech, o PRO X2 SUPERSTRIKE, o G HUB oferece a função "Onboard Profile Cycle", que ocupa um botão ou uma combinação com G-Shift e funciona sem o programa aberto ([PC Gamer](https://www.pcgamer.com/hardware/gaming-mice/you-dont-need-g-hub-running-to-keep-or-flick-between-the-logitech-g-pro-x2-superstrikes-settings)).
+  - No G600, a segunda função vale enquanto o botão de G-Shift está pressionado ([suporte da Logitech](https://support.logi.com/hc/articles/360023248894)).
+- **Hipóteses a comprovar em ensaio, cada uma com autorização própria:**
+  - O mapa alternativo é a camada usada pelo G-Shift.
+  - O DEX aceita as funções de G-Shift e de troca de perfil gravadas nos botões. Nenhum mapa de botões foi gravado até hoje.
+  - Os perfis 2 a 5 podem ser habilitados e desabilitados com segurança. Isso altera o diretório, que nunca foi gravado.
+  - O comando de seleção de perfil (`8100.3`) funciona e pode ser desfeito. Ele nunca foi enviado, e a seleção de perfil segue excluída do projeto.
+- **Relação com a REF-050:** alternar o nível por clique seria um ajuste ao vivo em modo host e volta ao nível inicial após cerca de 5 a 7 minutos parado, a menos que seja salvo.
+- **Critérios de aceite:** definir se a ideia for retomada, depois dos ensaios.
+- **Dependências e referências:**
+  - Trocar pelo mouse depende do remapeamento de botões, hoje excluído do projeto (`LOGITECH_DEX.md`) e sem REF própria.
+  - Com os perfis da memória do mouse, todas as formas dependem de habilitar mais de um; as do Alloy dependem também do comando de seleção.
+  - REF-048, REF-050, `LOGITECH_DEX.md` (matriz de persistência), `DEVICE_CAPABILITIES.md` (botões e perfis), `diagnosticos/logitech-dex/PROTOCOL.md` e AGENTS.md (autorização de gravação em memória do dispositivo).
 - **Justificativa:** O perfil é o contexto de toda a configuração do mouse. A ideia só vale se a troca for comprovada, então fica registrada e fora do protótipo atual.
-- **Evidência:** Decisão do usuário por voz em 20/12/2026.
+- **Evidência:** Decisão do usuário por voz em 20/12/2026; decisão por mensagem em 23/12/2026; leituras D04 e D10 em `diagnosticos/logitech-dex/RESULTADOS.md`.
 
 ### REF-054 — Configurações do teclado no Figma com os cartões lado a lado
 
@@ -1480,7 +1501,7 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
   - Validar a leitura da lista e o acesso a “Cancelar” e “Gravar tudo” com vários itens, nos dois temas e idiomas.
 - **Evidência:** Captura e sugestão do usuário durante o passo 7 do PR #77, em 22/12/2026. Ver REF-013 e REF-017.
 - **Decisão visual:** [Protótipo](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/?node-id=867-53342) aprovado pelo usuário em 22/12/2026. Ajustes primeiro ("Será gravado"), depois os slots ("Pode ser gravado junto com o slot NN"). O "pode" vem do ensaio único da bancada. Com quatro itens ou mais, só a lista rola, e **Cancelar** e **Gravar tudo** ficam à vista. Os espaçamentos do diálogo não mudaram.
-- **Status:** Concluída (22/12/2026, PR #85). Merge aprovado pelo usuário. Validada no WebKitGTK e no Hyprland do usuário, com headset simulado, sem ensaio no aparelho. Pendência à parte: a simulação grava só o slot pedido, e o headset gravou também o slot 01 na bancada. Ver a [validação](../TESTING.md#ref-057--lista-única-em-gravar-no-headset).
+- **Status:** Concluída (22/12/2026, PR #85). Merge aprovado pelo usuário. Validada no WebKitGTK e no Hyprland do usuário, com headset simulado, sem ensaio no aparelho. Pendência à parte já resolvida: a simulação gravava só o slot pedido, e o headset gravou também o slot 01 na bancada; hoje a simulação também grava todos os slots. Ver a [validação](../TESTING.md#ref-057--lista-única-em-gravar-no-headset).
 
 ### REF-058 — Gravar os ajustes do headset sem editar o Equalizador
 
@@ -1764,3 +1785,16 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 - **No computador do usuário:** enquadrar uma foto larga do teclado e uma alta do mouse e aprovar o aspecto na Home.
 
 **Dependências:** REF-066 e REF-040. **Evidência:** a mesma da REF-065.
+
+### REF-068 — Guardar e mostrar o motivo do bloqueio de segurança do A50
+
+- **Data:** 23/12/2026
+- **Status:** Pendente — causa desconhecida
+- **Área:** ASTRO A50 / Conexão / Segurança
+- **Categoria:** Investigação de falha
+- **Comportamento observado:** No ensaio das REFs 012 e 016, os slots não apareceram ao abrir o Equalizador nem ao religar o headset, e o painel mostrou "Leitura da memória indisponível". A base tinha um bloqueio de segurança criado às 12h02 daquele dia, horas antes do ensaio. Ele só saiu ao reconectar o USB da base; depois, a leitura funcionou.
+- **O que não se sabe:** Que falha criou o bloqueio e em que operação. O registro do sistema sugere que o Alloy foi aberto dois segundos antes, sem prova. O Alloy escreve o motivo só no terminal, e o registro em disco não o guarda.
+- **Comportamento desejado:** Descobrir a causa. Para isso, guardar nos registros do aplicativo o motivo, a hora e a operação que criaram o bloqueio, sem dados privados. Avaliar se a tela deve dizer que a base está bloqueada e que reconectar o USB a libera.
+- **Limites:** Não remover nem encurtar o bloqueio por causa desta ocorrência. Uma mudança visual pede protótipo aprovado.
+- **Critérios de aceite:** Um novo bloqueio deixa motivo, hora e operação consultáveis depois de fechar o Alloy; a causa desta ocorrência é identificada ou registrada como não reproduzida.
+- **Evidência:** [Ensaio no A50](../TESTING.md#resultado-no-a50--23122026-1).

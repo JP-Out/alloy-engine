@@ -14,6 +14,8 @@ import {
   window,
 } from "./support.mjs";
 
+const { StrictMode } = await import("react");
+
 let server;
 let EqualizerPage;
 let EqualizerLibrary;
@@ -79,6 +81,8 @@ async function mount({
   onRead,
   onPreview,
   locale = "pt-BR",
+  loaded = true,
+  wrap = (page) => page,
 } = {}) {
   const slot = (name, saved = 0) => ({
     active: { name, bands: bands() },
@@ -92,6 +96,7 @@ async function mount({
   let revision = 1;
   let preview = null;
   const sent = [];
+  const reads = [];
   const view = (fields = {}) => ({
     availability: "available",
     memory: structuredClone(headset),
@@ -115,7 +120,10 @@ async function mount({
   });
   mockIPC(async (command, args) => {
     if (command === "calculate_eq_response") return [];
-    if (command === "read_eq_memory") return onRead?.(view) || view();
+    if (command === "read_eq_memory") {
+      reads.push(args);
+      return (await onRead?.(view)) || view();
+    }
     if (command === "list_eq_slot_names") return names;
     if (command === "preview_astroeq")
       return { text: "eq", draft: { ...preset, name: "importado" } };
@@ -173,13 +181,15 @@ async function mount({
           LocaleContext.Provider,
           { value: locale },
           open &&
-            createElement(EqualizerPage, {
-              library,
-              heading: { current: null },
-              demo: false,
-              device,
-              active: true,
-            }),
+            wrap(
+              createElement(EqualizerPage, {
+                library,
+                heading: { current: null },
+                demo: false,
+                device: { ...device, ...open },
+                active: true,
+              }),
+            ),
         ),
       ),
     );
@@ -187,12 +197,14 @@ async function mount({
   };
   await show(true);
   const memory = container.querySelector(".eq-memory");
-  await click(button(memory, locale === "en" ? "Read memory" : "Ler memória"));
+  // REF-012: abrir a tela já lê a memória, sem clique.
+  if (loaded) await until(() => /MUSIC/.test(memory.textContent));
   return {
     container,
     memory,
     headset,
     sent,
+    reads,
     library,
     show,
     /** O worker devolve o slot quando a tela sai. */
@@ -452,7 +464,7 @@ test("um clique mostra Ativando…, trava o editor e mantém o foco no cartão",
     assert.equal(cards()[2].dataset.selected, "true");
     assert.match(cards()[1].textContent, /Em uso/, "até o headset confirmar");
     assert.equal(container.querySelector(".eq-editor-body").inert, true);
-    assert.equal(button(memory, "Ler memória").disabled, true);
+    assert.equal(button(memory, "Ler memória"), undefined);
     assert.equal(document.activeElement, open(2));
     await click(open(0));
     assert.equal(sent.length, 1, "uma troca por vez");
@@ -516,7 +528,7 @@ test("a prévia troca o rótulo e os botões, e encerrar devolve o slot", async 
       [...memory.querySelectorAll(".eq-memory-actions button")].map((item) =>
         item.textContent.trim(),
       );
-    const idle = ["Ler memória", "Gravar no headset"];
+    const idle = ["Gravar no headset"];
     // O preset já aberto só toca depois do clique.
     assert.equal(state().textContent, "");
     assert.deepEqual(buttons(), idle);
@@ -535,7 +547,7 @@ test("a prévia troca o rótulo e os botões, e encerrar devolve o slot", async 
     await until(() => cards()[1].dataset.selected === "true");
     assert.equal(gain(), 0);
     assert.equal(state().textContent, "");
-    assert.deepEqual(buttons(), ["Ler memória", "Gravar slot 02"]);
+    assert.deepEqual(buttons(), ["Gravar slot 02"]);
     assert.doesNotMatch(cards()[1].textContent, /prévia|Não gravado/);
     assert.equal(container.querySelector(".eq-preview-icon"), null);
 
@@ -674,21 +686,21 @@ test("preset adicionado sem permissão para tocar só é selecionado", async () 
   }
 });
 
-test("ir a Controles durante uma prévia, voltar e ler abre o slot em uso", async () => {
+test("ir a Controles durante uma prévia e voltar abre o slot em uso", async () => {
   const { container, headset, library, show, giveBack, unmount } =
     await mount();
   try {
     // Como depois de abrir o Alloy: edição pendente no slot 02, preset aberto.
     headset.slots[1].active.bands = bands(-7);
-    await click(button(container, "Ler memória"));
+    await show(false);
+    await show(true);
+    await until(() => /Não gravado/.test(container.textContent));
     assert.equal(library.snapshot().selected, "custom");
     await click(container.querySelector(".eq-preset-name"));
     await until(() => headset.slots[1].active.bands[0].gainDb === 5);
     await show(false);
     giveBack();
     await show(true);
-    assert.equal(library.snapshot().selected, "custom");
-    await click(button(container, "Ler memória"));
     await until(() =>
       container.querySelector('.eq-slot[data-selected="true"]'),
     );
@@ -696,6 +708,197 @@ test("ir a Controles durante uma prévia, voltar e ler abre o slot em uso", asyn
     assert.match(card.textContent, /02MUSICEm usoNão gravado/);
     const { selected } = library.snapshot();
     assert.equal(library.get(selected).draft[0].gainDb, -7);
+  } finally {
+    await unmount();
+  }
+});
+
+/** O que a janela informa ao voltar de oculta ou de outra janela. */
+async function visibility(state) {
+  Object.defineProperty(document, "visibilityState", {
+    configurable: true,
+    get: () => state,
+  });
+  await act(async () =>
+    document.dispatchEvent(new window.Event("visibilitychange")),
+  );
+  await settle();
+}
+const off = (view, fields) =>
+  view({ availability: "temporarily_unavailable", memory: null, ...fields });
+
+test("abrir o Equalizador lê a memória uma vez, sem escrever nada", async () => {
+  let release;
+  const { cards, memory, container, reads, sent, library, show, unmount } =
+    await mount({
+      loaded: false,
+      wrap: (page) => createElement(StrictMode, null, page),
+      onRead: () => new Promise((resolve) => (release = resolve)),
+    });
+  try {
+    await until(() => release);
+    assert.equal(reads.length, 1);
+    assert.deepEqual(
+      cards().map((card) => card.textContent.slice(2)),
+      ["—", "—", "—"],
+      "não lido não é vazio nem indisponível",
+    );
+    const reading = () => memory.querySelector(".eq-memory-state");
+    assert.equal(reading().textContent, "Lendo…");
+    assert.equal(button(memory, "Ler memória"), undefined);
+    assert.equal(
+      container.querySelector(".eq-preview-state").textContent,
+      "Lendo a memória…",
+    );
+    assert.equal(memory.getAttribute("aria-busy"), "true");
+    await act(async () => release(null));
+    await until(() => /Em uso/.test(cards()[1].textContent));
+    assert.equal(reading(), null);
+    assert.equal(button(memory, "Ler memória"), undefined);
+    assert.equal(container.querySelector(".eq-preview-state").textContent, "");
+    assert.equal(library.snapshot().selected, "custom", "o preset fica aberto");
+
+    // Voltar à tela lê de novo, uma vez.
+    await show(false);
+    release = undefined;
+    await show(true);
+    await until(() => release);
+    await act(async () => release(null));
+    await until(() => /Em uso/.test(cards()[1].textContent));
+    assert.equal(reads.length, 2);
+    assert.equal(sent.length, 0);
+  } finally {
+    await unmount();
+  }
+});
+
+test("a leitura espera o backend saber que o Equalizador está aberto", async () => {
+  const { setAstroActivity } = await server.ssrLoadModule(
+    "/src/features/astro/client.ts",
+  );
+  let announced;
+  mockIPC(() => new Promise((resolve) => (announced = resolve)));
+  setAstroActivity({ kind: "home" });
+  const { cards, reads, unmount } = await mount({ loaded: false });
+  try {
+    await act(() => new Promise((resolve) => setTimeout(resolve, 30)));
+    assert.equal(reads.length, 0);
+    await act(async () => announced());
+    await until(() => /Em uso/.test(cards()[1].textContent));
+    assert.equal(reads.length, 1);
+  } finally {
+    await unmount();
+  }
+});
+
+test("uma falha na leitura oferece Ler memória e não se repete sozinha", async () => {
+  let down = true;
+  const { cards, memory, reads, unmount } = await mount({
+    loaded: false,
+    onRead: (view) =>
+      down && view({ availability: "communication_failure", memory: null }),
+  });
+  try {
+    await until(() => button(memory, "Ler memória"));
+    assert.match(memory.textContent, /Leitura da memória indisponível/);
+    assert.match(cards()[0].textContent, /Indisponível/);
+    await visibility("visible");
+    assert.equal(reads.length, 1);
+    down = false;
+    await click(button(memory, "Ler memória"));
+    await until(() => /Em uso/.test(cards()[1].textContent));
+    assert.equal(button(memory, "Ler memória"), undefined);
+  } finally {
+    await unmount();
+  }
+});
+
+test("sem resposta do headset, a memória é lida quando a janela volta", async () => {
+  let away = true;
+  const { cards, memory, reads, unmount } = await mount({
+    loaded: false,
+    onRead: (view) => away && off(view),
+  });
+  try {
+    await until(() => button(memory, "Ler memória"));
+    away = false;
+    await visibility("hidden");
+    assert.equal(reads.length, 1, "nada com a janela oculta");
+    await visibility("visible");
+    await until(() => /Em uso/.test(cards()[1].textContent));
+    assert.equal(reads.length, 2);
+  } finally {
+    await unmount();
+  }
+});
+
+test("com a janela oculta, a primeira leitura espera ela aparecer", async () => {
+  await visibility("hidden");
+  const { cards, memory, reads, unmount } = await mount({ loaded: false });
+  try {
+    await act(() => new Promise((resolve) => setTimeout(resolve, 30)));
+    assert.equal(reads.length, 0);
+    assert.ok(memory.querySelector(".eq-memory-state"));
+    await visibility("visible");
+    await until(() => /Em uso/.test(cards()[1].textContent));
+  } finally {
+    await visibility("visible");
+    await unmount();
+  }
+});
+
+test("com o headset em uso por outro Alloy, só o usuário tenta de novo", async () => {
+  let held = true;
+  const { cards, memory, reads, unmount } = await mount({
+    loaded: false,
+    onRead: (view) =>
+      held &&
+      off(view, { physicalSafety: { state: "in_use", owner: "stable" } }),
+  });
+  try {
+    await until(() => button(memory, "Tentar novamente"));
+    assert.equal(button(memory, "Ler memória"), undefined, "um botão só");
+    await visibility("visible");
+    assert.equal(reads.length, 1);
+    held = false;
+    await click(button(memory, "Tentar novamente"));
+    await until(() => /Em uso/.test(cards()[1].textContent));
+  } finally {
+    await unmount();
+  }
+});
+
+test("uma leitura que encontra uma mudança se refaz sem clique", async () => {
+  let unstable = true;
+  const { cards, memory, reads, unmount } = await mount({
+    loaded: false,
+    onRead: (view) => unstable && view({ availability: "stale", memory: null }),
+  });
+  try {
+    await until(() => /Lendo de novo/.test(memory.textContent));
+    assert.equal(button(memory, "Ler memória"), undefined);
+    unstable = false;
+    await visibility("visible");
+    await until(() => /Em uso/.test(cards()[1].textContent));
+    assert.doesNotMatch(memory.textContent, /mudou durante/);
+    assert.equal(reads.length, 2);
+  } finally {
+    await unmount();
+  }
+});
+
+test("com o acesso negado, nada é lido", async () => {
+  const { memory, reads, show, unmount } = await mount();
+  try {
+    await show(false);
+    const before = reads.length;
+    await show({ access: "permission_denied" });
+    await act(() => new Promise((resolve) => setTimeout(resolve, 30)));
+    assert.equal(reads.length, before);
+    const now = document.querySelector(".eq-memory");
+    assert.match(now.textContent, /Acesso HID negado/);
+    assert.equal(button(now, "Ler memória").disabled, true);
+    assert.notEqual(now, memory);
   } finally {
     await unmount();
   }

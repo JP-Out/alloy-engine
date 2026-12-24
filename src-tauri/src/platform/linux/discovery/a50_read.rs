@@ -294,6 +294,16 @@ impl ReadTargets {
 }
 
 impl Input {
+    /// Whether a new memory operation is refused instead of queued. It waits for
+    /// what an earlier view left running, such as a reading that is stopping or the
+    /// return after a preview, and for a save of the settings.
+    fn memory_busy(&self) -> bool {
+        self.memory_job.is_some()
+            || self.active_memory.as_ref().is_some_and(|memory| {
+                !memory.settles && !memory.settings && memory.epoch == self.view_epoch
+            })
+    }
+
     fn cancel_edits(&mut self) {
         self.view_epoch = self.view_epoch.wrapping_add(1);
         if let Some(job) = self.memory_job.take() {
@@ -356,13 +366,7 @@ impl Reader {
         let (response, receiver) = sync_channel(1);
         self.targets.modify(move |state| {
             if state.stop
-                || state.memory_job.is_some()
-                // Reopening the view right after a preview waits for the return, and
-                // any operation waits for a save of the settings.
-                || state
-                    .active_memory
-                    .as_ref()
-                    .is_some_and(|memory| !memory.settles && !memory.settings)
+                || state.memory_busy()
                 || !equalizer_visible(&state.activity, &context)
                 || !state.targets.iter().any(|target| target.context == context)
             {
@@ -2503,6 +2507,19 @@ mod view_tests {
         control.clear();
         assert!(!control.authorizes(&target, Some(Request::Equalizer(report))));
         assert!(!control.authorizes(&target, Some(READ)));
+    }
+
+    #[test]
+    fn reopening_the_view_queues_its_reading_after_the_one_that_is_stopping() {
+        let (control, _) = running(EqReport::ActiveSlot);
+        let (state, _) = &*control.0;
+        assert!(
+            state.lock().unwrap().memory_busy(),
+            "uma operação por vez na mesma tela"
+        );
+        // The view closed, or its window was hidden, and opened again.
+        state.lock().unwrap().cancel_edits();
+        assert!(!state.lock().unwrap().memory_busy());
     }
 
     #[test]

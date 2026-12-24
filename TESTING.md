@@ -1902,7 +1902,7 @@ Nenhum passo grava na memória permanente. Substitui os passos 1 e 4 do [roteiro
 
 | Passo | Resultado esperado |
 | --- | --- |
-| 1. **Ler memória** e clicar em um slot fora de uso, com som no canal Jogo | "Ativando…", depois "Em uso" no cartão clicado; o som e o editor passam a ser os dele |
+| 1. Esperar os slots aparecerem e clicar em um slot fora de uso, com som no canal Jogo | "Ativando…", depois "Em uso" no cartão clicado; o som e o editor passam a ser os dele |
 | 2. Mudar um ganho e clicar em outro slot | O primeiro fica "Não gravado"; ao voltar a ele, a edição está no editor e no som |
 | 3. Trocar pelo botão do headset, com um slot aberto | Em cerca de dois segundos, "Em uso" e o editor vão para o novo slot |
 | 4. Repetir com um preset aberto | Só "Em uso" muda de cartão |
@@ -1920,7 +1920,7 @@ Nenhum passo grava na memória permanente. Substitui os passos 1 e 4 do [roteiro
 
 | Cenário | Resultado |
 | --- | --- |
-| Abrir o Equalizador e ler a memória | "Leia a memória para ouvir" some; nenhuma prévia começa |
+| Abrir o Equalizador e esperar os slots | "Lendo a memória…" some; nenhuma prévia começa |
 | Clicar em PRO e em MEDIA | "Em prévia" no editor e no slot 02; botões da prévia |
 | **Encerrar prévia** | O slot 02 abre com as bandas de antes |
 | **Aplicar ao slot 02** | "Não gravado" e **Desfazer** disponível |
@@ -2153,6 +2153,56 @@ Executado no `73faacd`, com autorização de João Pedro, que ouviu e respondeu.
 - **Botão do headset, com o Alloy fechado:** estalou com o tom e não estalou em silêncio. O headset também estala sozinho quando há som tocando, e o Alloy não alcança esse estalo.
 - **Relato a confirmar:** a transcrição automática de uma ligação, sem conferência, registra que, com o tom, o botão só estalou do slot 2 para o 3, e não do 1 para o 2. Se for assim, o estalo depende de quais slots são trocados, talvez da diferença entre as bandas. É hipótese.
 - **O que isso não prova:** que o estalo sumiu, nem a causa dele. A ordem nova foi a que estalou menos, não a que não estalou. Foram uma pessoa, um tom e um par de presets. A rodada 1 foi repetida uma vez, com o mesmo sorteio. Havia Spotify e mpv tocando antes do teste, e não se conferiu se foram pausados.
+
+## REF-012 e REF-016 · Leitura automática e ativação de slots
+
+**Automatizado, sempre com headset simulado.**
+
+- **Leitura ao abrir** (`tests/dom/slot-memory.test.mjs`): uma única leitura, sem clique e só depois de o backend saber que o Equalizador está aberto; "Lendo…" e "—" enquanto não há resposta; **Ler memória** só depois de falha; nova tentativa a cada 10 segundos com o headset fora de alcance; nova leitura ao voltar à janela; nenhuma leitura com acesso negado.
+- **Ativação** (`a50_memory.rs`): com a sessão reaberta e a memória igual, a troca segue com um único relatório; com um ganho ou o slot em uso alterados por fora, nada é enviado, nem na segunda tentativa; sem leitura anterior ou com o headset desligado, nada é enviado. Com a correção desligada, dois desses testes falham.
+- **Fila** (`a50_read.rs`): fechar e reabrir a tela depressa põe a nova leitura na fila, em vez de recusá-la.
+- **Conflito real** (`tests/slot-session.test.mjs`): a troca pelo botão do headset aparece como "O headset mudou de slot antes da troca", com o slot em uso.
+
+**No aplicativo aberto, em simulação** (Build Dev, WebKitGTK sob Xvfb, em inglês, 23/12/2026). Abrir o Equalizador mostrou os três slots sem clique. Minimizar, voltar e clicar logo em outro slot trocou o slot nas três tentativas, sem aviso. Sair e voltar à tela releu os slots. A simulação não passa pela interface HID: a correção da REF-016 está provada pelos testes de `a50_memory.rs`, não por este ensaio. As telas de leitura, falha, conflito e 360 px foram vistas no Chromium, nos dois temas, com respostas simuladas.
+
+**Não verificado.** No A50, a volta da janela com a tela aberta: a reabertura foi feita pela bancada, com a mesma sessão de memória.
+
+### Ensaio das REFs 012 e 016 no A50
+
+Exige autorização, Alloy fechado, headset ligado e nenhum slot com "Não gravado". Nada é gravado na memória permanente. O roteiro muda só o slot em uso, guarda um backup antes e compara os slots e os ajustes no fim.
+
+```sh
+python3 diagnosticos/astro_eq_acustica/slots.py --preparar                        # só compila, sem headset
+python3 diagnosticos/astro_eq_acustica/slots.py <diretório privado novo>          # as duas partes
+python3 diagnosticos/astro_eq_acustica/slots.py --simular <diretório novo>        # a parte 1, sem headset
+python3 diagnosticos/astro_eq_acustica/slots.py --restaurar <diretório da parte 1 interrompida>
+```
+
+| Parte | Quem faz | Resultado esperado |
+| --- | --- | --- |
+| 1. Leitura ao abrir e seis trocas de slot, cada uma logo depois de reabrir a interface HID, com a leitura vencida | Script, menos de um minuto | Leitura igual ao backup, com o tempo; as seis trocas confirmadas, com um comando cada |
+| 1. Uma troca feita por fora com a sessão ausente | Script | O pedido seguinte é recusado como conflito, sem nada enviado |
+| 2. O Alloy Dev aberto só para leitura, com perfil à parte; abrir o Equalizador | Usuário, uma resposta | Os três slots aparecem sem clique |
+| 2. Desligar o headset, esperar e ligar de novo | Usuário, uma resposta | Os slots voltam sozinhos |
+
+A parte 1 usa a mesma sessão de memória do aplicativo sobre o HID real, mas não a janela: a reabertura é feita pela bancada. Com Ctrl+C, com o terminal fechado ou com o roteiro encerrado à força, a bancada devolve o slot e termina; os três casos foram ensaiados com o headset simulado. Se a própria bancada for encerrada, ou se o headset sumir no meio, `--restaurar` devolve o slot e não escreve nada se os slots diferirem do backup.
+
+#### Resultado no A50 · 23/12/2026
+
+Executado à noite, com autorização de João Pedro, no `de0ca3c`, que junta o `0916f43` à REF-064 ("Conectando…"). A sessão de memória, a bancada e o `slots.py` são iguais nos dois. A tela já tinha o aviso da REF-064, então os resultados dela valem para a junção. Nada foi gravado na memória, e o headset terminou igual ao início.
+
+| Verificação | Resultado |
+| --- | --- |
+| Seis trocas de slot logo após reabrir a interface HID | Confirmadas, em 2,6 a 2,9 s cada |
+| Pedido depois de uma troca feita por fora | Recusado como conflito, sem nada enviado |
+| Slots ao abrir o Equalizador, com a base livre | Aparecem sozinhos |
+| Slots ao desligar e ligar o headset | Voltam sozinhos |
+| Slots depois de reconectar a base | Voltam sozinhos |
+
+- **Primeira tentativa da tela: falhou.** Os slots não apareceram ao abrir nem ao religar o headset, e o painel mostrou "Leitura da memória indisponível". A base estava com um bloqueio de segurança criado às 12h02 do mesmo dia, horas antes do ensaio, e nesse estado a leitura não é feita. Reconectar o USB liberou a base, sem criar outro bloqueio, e os slots voltaram.
+- **Segunda tentativa, com a base livre: passou.** Os três slots vieram sozinhos ao abrir, com REFERENCE+ em uso, e ao religar o headset.
+- **Causa do bloqueio: desconhecida.** O motivo só é escrito no terminal e não ficou guardado. O registro do sistema sugere que o Alloy foi aberto dois segundos antes, sem prova. Pendência na [REF-068](docs/NOTAS-USO.md#ref-068--guardar-e-mostrar-o-motivo-do-bloqueio-de-segurança-do-a50).
+- **Não registrado aqui:** o tempo da leitura ao abrir e o tempo individual de cada troca, só a faixa acima.
 
 ## REF-050 · Controles do mouse DEX
 
