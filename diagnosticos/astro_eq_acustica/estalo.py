@@ -24,10 +24,10 @@ ROUNDS = 5
 class Sound:
     """Um som contínuo no canal Jogo: ligar e desligar também poderia estalar."""
 
-    def __init__(self, folder, path=None):
-        self.path, self.player = path or folder / "tom.wav", None
+    def __init__(self, folder, path=None, sink=SINK, tone=500):
+        self.path, self.player, self.sink = path or folder / f"tom-{tone}.wav", None, sink
         if not path:
-            second = [0.1 * math.sqrt(2) * math.sin(2 * math.pi * 500 * n / RATE) for n in range(RATE)]
+            second = [0.1 * math.sqrt(2) * math.sin(2 * math.pi * tone * n / RATE) for n in range(RATE)]
             pcm = lambda gain: array.array("h", (int(32767 * x * gain(n)) for n, x in enumerate(second)))
             with wave.open(str(self.path), "wb") as file:
                 file.setnchannels(1), file.setsampwidth(2), file.setframerate(RATE)
@@ -36,10 +36,10 @@ class Sound:
 
     def play(self):
         if not self.player or self.player.poll() is not None:
-            self.player = subprocess.Popen(["pw-play", "--target", SINK, str(self.path)])
+            self.player = subprocess.Popen(["pw-play", "--target", self.sink, str(self.path)])
             time.sleep(1.5)
             if self.player.poll() is not None:
-                sys.exit("O som não tocou no canal Jogo do headset.")
+                sys.exit(f"O som não tocou em {self.sink}.")
 
     def stop(self):
         if self.player and self.player.poll() is None:
@@ -48,22 +48,26 @@ class Sound:
 
 
 def bench(mode, folder, slot):
-    env = os.environ | {
+    return start(TEST, {
         "ALLOY_ASTRO_CLICK_BENCH": mode,
         "ALLOY_ASTRO_EQ_ORIGINAL_SLOT": slot,
         "ALLOY_ASTRO_REF_RECORD": str(folder),
-    }
-    command = ["cargo", "test", "--release", "--locked", "-p", "alloy-engine", TEST, "--",
+    })
+
+
+def start(test, variables):
+    env = os.environ | variables
+    command = ["cargo", "test", "--release", "--locked", "-p", "alloy-engine", test, "--",
                "--exact", "--ignored", "--nocapture"]
     # Em outra sessão, o Ctrl+C do terminal não chega ao cargo nem à bancada.
     return subprocess.Popen(command, cwd=ROOT, env=env, text=True, start_new_session=True,
                             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
 
 
-def finish(run, log):
+def finish(run, log, message="Devolvendo o slot. Não desligue o headset."):
     """Sem mais pedidos, a bancada devolve o slot e termina; matá-la cortaria uma escrita."""
     signal.signal(signal.SIGINT, signal.SIG_IGN)
-    print("\nDevolvendo o slot. Não desligue o headset.", flush=True)
+    print("\n" + message, flush=True)
     try:
         run.stdin.close()
     except BrokenPipeError:

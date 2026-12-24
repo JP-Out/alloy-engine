@@ -9,6 +9,7 @@ import type {
   GlobalSettings,
   LocalDevicePreference,
 } from "../../lib/contracts";
+import type { Personalization } from "../../lib/ipc";
 import { useText, type Text } from "../../lib/i18n";
 import { modelEntry } from "../../lib/device-catalog";
 import { Select } from "../../components/ui/select";
@@ -42,7 +43,7 @@ type AstroProps = {
   global?: GlobalSettings;
   preferencesBusy: boolean;
   preferencesError: Text | null;
-  onRename: (name: string | null) => Promise<boolean>;
+  onPersonalize: (next: Personalization) => Promise<boolean>;
   onBattery: (battery: BatteryPreference) => Promise<boolean>;
   onOpenEqualizer: () => void;
 };
@@ -80,10 +81,10 @@ export function AstroPage(props: AstroProps) {
           model="astro_a50_gen4_pc_xbox"
           editable={personalizable(device, props.preferences)}
           original={props.originalName}
-          custom={props.preferences?.customName}
+          preferences={props.preferences}
           busy={props.preferencesBusy}
           error={props.preferencesError}
-          onSave={props.onRename}
+          onSave={props.onPersonalize}
         />
       ) : (
         <DeviceHeader heading={heading} title="Controles">
@@ -279,14 +280,9 @@ function AstroControls({
           value={snapshot?.balance ?? null}
           allowed={balanceAllowed}
           availability={
-            (game?.referencePercent != null &&
-              chat?.referencePercent != null &&
-              !balanceAllowed) ||
-            // Writable routes without a balance: the release keeps it out.
-            (snapshot?.source === "system" &&
-              game?.access.canWrite &&
-              chat?.access.canWrite &&
-              snapshot.balance === null)
+            game?.referencePercent != null &&
+            chat?.referencePercent != null &&
+            !balanceAllowed
               ? "not_implemented"
               : audio
           }
@@ -304,7 +300,6 @@ function AstroControls({
           ) : (
             <span>{t("Balanço do sistema")}</span>
           )}
-          <span className="astro-badge">{t("Experimental")}</span>
         </div>
         {snapshot?.balanceResetExternal && (
           <p className="astro-capability" role="status">

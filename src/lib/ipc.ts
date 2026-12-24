@@ -3,6 +3,7 @@ import {
   CONTRACT_VERSION,
   type DesktopInfo,
   type BatteryPreference,
+  type DeviceAppearance,
   type DeviceId,
   type DeviceImageOutcome,
   type DeviceModel,
@@ -91,13 +92,19 @@ export function isStaleRevision(error: unknown) {
 export const loadSettings = () => invoke<SettingsSnapshot>("get_settings");
 export const updateSettings = (request: SettingsUpdate) =>
   invoke<SettingsSnapshot>("update_settings", { request });
-export const renameDevice = (
+export type Personalization = {
+  name: string | null;
+  appearance: DeviceAppearance | null;
+};
+
+/** Nome e aparência gravados juntos (REF-065); `null` volta ao inicial. */
+export const personalizeDevice = (
   id: DeviceId,
-  name: string | null,
+  { name, appearance }: Personalization,
   expectedRevision: number,
 ) =>
-  invoke<SettingsSnapshot>("rename_device", {
-    request: { id, name, expectedRevision },
+  invoke<SettingsSnapshot>("personalize_device", {
+    request: { id, name, appearance, expectedRevision },
   });
 export const saveDeviceOrder = (order: DeviceId[], expectedRevision: number) =>
   invoke<SettingsSnapshot>("save_device_order", {
@@ -106,6 +113,7 @@ export const saveDeviceOrder = (order: DeviceId[], expectedRevision: number) =>
 export const saveRoute = (route: SessionRoute, accessed: boolean) =>
   invoke<LocalDevicePreference[]>("save_session_route", { route, accessed });
 export const loadDesktopInfo = () => invoke<DesktopInfo>("get_desktop_info");
+export const copyAutostartLine = () => invoke<void>("copy_autostart_line");
 export const resetSettings = (expectedRevision: number) =>
   invoke<SettingsSnapshot>("reset_settings", {
     expectedRevision,

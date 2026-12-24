@@ -122,7 +122,7 @@ async function open(changes = {}, view = {}) {
           originalName: device.displayName,
           preferencesBusy: false,
           preferencesError: null,
-          onRename: async () => true,
+          onPersonalize: async () => true,
           onBattery: async () => true,
           ...view,
         }),

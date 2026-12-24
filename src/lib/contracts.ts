@@ -171,7 +171,7 @@ settings: DexSettings | null, save: DexSave,
 changeFailed: boolean, };
 export type DexIntent = { "kind": "select_level", level: number, } | { "kind": "dpi", level: number, x: number, y: number, } | { "kind": "lod", level: number, lod: number, } | { "kind": "rate", hz: number, };
 export type SessionServices = { contractVersion: number, pipewire: ServiceStatus, wireplumber: ServiceStatus, notifications: ServiceStatus, tray: ServiceStatus, appearance: ServiceStatus, autostart: ServiceStatus, graphicalSession: ServiceStatus, audioEndpoints: Array<AudioEndpoint>, };
-export type ErrorCode = "invalid_value" | "stale_revision" | "storage_failure" | "incompatible_schema" | "newer_database" | "backup_failure" | "simulation_failure" | "platform_unavailable" | "file_failure";
+export type ErrorCode = "invalid_value" | "stale_revision" | "storage_failure" | "incompatible_schema" | "newer_database" | "backup_failure" | "simulation_failure" | "platform_unavailable" | "file_failure" | "autostart_failure";
 export type CommandError = { code: ErrorCode, retryable: boolean, };
 export type Theme = "system" | "light" | "dark";
 export type ThemePreference = { theme: Theme, revision: number, };
@@ -192,6 +192,8 @@ export type BatteryPreference = { "mode": "global" } | { "mode": "custom", "thre
 export type KeyboardPreference = { "mode": "global" } | { "mode": "custom", layout: KeyboardLayout, format: KeyboardFormat, };
 export type SessionRoute = { "kind": "home" } | { "kind": "device", id: DeviceId, view: DevicePage, };
 export type PreferenceScope = "unit" | "model";
+export type Finish = "teal" | "green" | "black" | "white" | "blue" | "red" | "yellow";
+export type DeviceAppearance = { "kind": "headset", finish: Finish, wireless: boolean, microphone: boolean, } | { "kind": "mouse", finish: Finish, wireless: boolean, } | { "kind": "keyboard", finish: Finish, wireless: boolean, numpad: boolean, };
 export type LocalDevicePreference = { id: DeviceId, 
 /**
  * Onde a preferência está guardada: na unidade ou no modelo.
@@ -200,18 +202,27 @@ scope: PreferenceScope, customName: string | null, lastAccess: number | null, ba
 /**
  * Destacar na prévia a tecla pressionada (REF-043). Só a escolha é guardada.
  */
-highlightKeys: boolean, };
+highlightKeys: boolean, 
+/**
+ * Desenho escolhido; `None` é o padrão inicial do modelo.
+ */
+appearance: DeviceAppearance | null, };
 export type SettingsSnapshot = { settings: GlobalSettings, revision: number, devices: Array<LocalDevicePreference>, customOrder: Array<DeviceId>, sessionRoute: SessionRoute | null, };
 export type SettingsUpdate = { expectedRevision: number, patch: Partial<GlobalSettings>, };
 export type PortableException = { reference: string, customName?: string | null, battery?: BatteryPreference, keyboard?: KeyboardPreference, highlightKeys?: boolean, };
 export type ImportPreview = { patch: Partial<GlobalSettings>, ignoredFields: Array<string>, exceptions: Array<PortableException>, };
 export type ImportAssociation = { reference: string, id: DeviceId, };
 export type WindowDecoration = "system" | "compositor" | "titlebar" | "unconfirmed" | "kept" | "failed";
+export type AutostartSupport = "unavailable" | "ready" | "hyprland" | "unconfirmed";
 export type DesktopInfo = { version: string, 
 /**
  * Short commit the build came from, or `None` when it is unknown.
  */
-commit: string | null, system: string, architecture: string, session: string, decoration: WindowDecoration, trayAvailable: boolean, trayEffective: boolean, };
+commit: string | null, system: string, architecture: string, session: string, decoration: WindowDecoration, trayAvailable: boolean, trayEffective: boolean, autostart: AutostartSupport, 
+/**
+ * Whether the application is registered to start with the session.
+ */
+autostartEnabled: boolean, };
 export type DiagnosticEntry = { occurredAt: number, level: string, component: string, code: string, };
 export type DeviceImageOutcome = "load_failed" | "decode_failed" | "frame_incomplete" | "timed_out" | "recovered" | "unavailable";
 export type PendingImport = { token: number, revision: number, preview: ImportPreview, };

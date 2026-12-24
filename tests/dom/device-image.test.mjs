@@ -27,6 +27,7 @@ let DeviceImage;
 let DeviceCard;
 let DeviceSettingsTop;
 let deviceVisuals;
+let deviceImage;
 let container;
 let root;
 let reports;
@@ -71,7 +72,7 @@ beforeEach(async () => {
   ({ DeviceImage } = await server.ssrLoadModule(
     "/src/components/device-image.tsx",
   ));
-  ({ deviceVisuals } = await server.ssrLoadModule(
+  ({ deviceVisuals, deviceImage } = await server.ssrLoadModule(
     "/src/lib/device-visuals.ts",
   ));
   ({ DeviceCard } = await server.ssrLoadModule(
@@ -84,7 +85,7 @@ beforeEach(async () => {
   complete = false;
   visible = () => 0.5;
   decode = async () => {};
-  source = deviceVisuals[VATA].source;
+  source = deviceImage(VATA);
   mockIPC((command, args) => {
     if (command === "report_device_image")
       reports.push([args.model, args.outcome]);
@@ -237,7 +238,7 @@ test("a falha de um periférico não troca a imagem do outro", async () => {
   const addresses = [...container.querySelectorAll("img")].map((element) =>
     element.getAttribute("src"),
   );
-  assert.deepEqual(addresses, [deviceVisuals[A50].source, `${source}?v=1`]);
+  assert.deepEqual(addresses, [deviceImage(A50), `${source}?v=1`]);
   assert.deepEqual(reports, [[VATA, "load_failed"]]);
 });
 
@@ -254,7 +255,6 @@ const screens = {
       model,
       editable: false,
       original: "Periférico",
-      custom: null,
       busy: false,
       error: null,
       onSave: async () => true,
@@ -263,20 +263,20 @@ const screens = {
 
 test("todo modelo com foto recupera a carga e tem substituto, nas duas telas", async () => {
   const photographed = Object.entries(deviceVisuals).filter(
-    ([, { source }]) => source !== null,
+    ([, { original }]) => original !== null,
   );
   assert.deepEqual(photographed.map(([model]) => model).sort(), [
     A50,
     DEX,
     VATA,
   ]);
-  for (const [model, { source: photo }] of photographed)
+  for (const [model] of photographed)
     for (const [screen, element] of Object.entries(screens)) {
       const label = `${model} · ${screen}`;
       visible = (address) => (address === bad ? 0 : 0.5);
       await act(async () => root.render(element(model)));
       const bad = src();
-      assert.ok(bad.startsWith(photo), label);
+      assert.ok(bad.startsWith(deviceImage(model)), label);
       await fire("load");
       assert.notEqual(src(), bad, label);
       await fire("load");
@@ -301,7 +301,7 @@ test("periférico desconhecido ou sem foto mostra o substituto, sem carga nem re
   assert.equal(img(), null);
   assert.match(container.textContent, /Dispositivo USB.*Imagem indisponível/);
   // Um modelo do catálogo que ainda não tem foto, nas duas telas.
-  deviceVisuals[A50] = { ...deviceVisuals[A50], source: null };
+  deviceVisuals[A50] = { ...deviceVisuals[A50], original: null };
   for (const [screen, element] of Object.entries(screens)) {
     await act(async () => root.render(element(A50)));
     assert.equal(img(), null, screen);

@@ -70,7 +70,7 @@ import { useSettings } from "./features/settings/use-settings";
 import type { DeviceId, DeviceSnapshot, SessionRoute } from "./lib/contracts";
 import { errorText, LocaleContext, useText, type Text } from "./lib/i18n";
 import {
-  renameDevice,
+  personalizeDevice,
   saveDeviceBattery,
   saveDeviceHighlightKeys,
   saveDeviceKeyboard,
@@ -658,6 +658,7 @@ function AppContent({
                   battery: { mode: "global" as const },
                   keyboard: { mode: "global" as const },
                   highlightKeys: false,
+                  appearance: null,
                   lastAccess: recentConnections.length - index,
                 })),
               ]}
@@ -707,9 +708,9 @@ function AppContent({
                   global={prefs}
                   preferencesBusy={store.pending || !store.snapshot}
                   preferencesError={store.error}
-                  onRename={(name) =>
+                  onPersonalize={(next) =>
                     store.write((revision) =>
-                      renameDevice(device.id, name, revision),
+                      personalizeDevice(device.id, next, revision),
                     )
                   }
                   onBattery={(battery) =>
@@ -735,9 +736,9 @@ function AppContent({
                     global={prefs}
                     preferencesBusy={store.pending || !store.snapshot}
                     preferencesError={store.error}
-                    onRename={(name) =>
+                    onPersonalize={(next) =>
                       store.write((revision) =>
-                        renameDevice(device.id, name, revision),
+                        personalizeDevice(device.id, next, revision),
                       )
                     }
                     onKeyboard={(keyboard) =>
@@ -780,9 +781,9 @@ function AppContent({
                   global={prefs}
                   preferencesBusy={store.pending || !store.snapshot}
                   preferencesError={store.error}
-                  onRename={(name) =>
+                  onPersonalize={(next) =>
                     store.write((revision) =>
-                      renameDevice(device.id, name, revision),
+                      personalizeDevice(device.id, next, revision),
                     )
                   }
                   onBattery={(battery) =>
@@ -812,15 +813,14 @@ function AppContent({
                         original.find(({ id }) => id === device.id)
                           ?.displayName ?? device.displayName
                       }
-                      custom={
-                        preferences?.find(({ id }) => id === device.id)
-                          ?.customName
-                      }
+                      preferences={preferences?.find(
+                        ({ id }) => id === device.id,
+                      )}
                       busy={store.pending || !store.snapshot}
                       error={store.error}
-                      onSave={(name) =>
+                      onSave={(next) =>
                         store.write((revision) =>
-                          renameDevice(device.id, name, revision),
+                          personalizeDevice(device.id, next, revision),
                         )
                       }
                     />

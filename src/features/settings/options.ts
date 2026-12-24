@@ -1,4 +1,8 @@
-import type { GlobalSettings, WindowDecoration } from "../../lib/contracts";
+import type {
+  AutostartSupport,
+  GlobalSettings,
+  WindowDecoration,
+} from "../../lib/contracts";
 import type { Text } from "../../lib/i18n";
 
 export const choices = {
@@ -44,6 +48,16 @@ export const decorationDetails: Record<WindowDecoration, Text> = {
   kept: "Sem efeito nesta sessão: a decoração padrão foi mantida, porque pode não haver outro modo de fechar a janela.",
   failed: "O sistema recusou a mudança. A decoração padrão foi mantida.",
 };
+
+/** O que ainda falta com o início automático ligado (REF-069). A linha do
+ * Hyprland só aparece quando ele não lê a pasta de início automático. */
+export const autostartDetails: Partial<Record<AutostartSupport, Text>> = {
+  hyprland: "Cole a linha na configuração do Hyprland para concluir.",
+  unconfirmed: "Esta sessão pode não abrir o Alloy sozinha.",
+};
+
+export const autostartFailure: Text =
+  "Não foi possível alterar o início automático.";
 
 export const settingsLabels: Record<keyof GlobalSettings, Text> = {
   language: "Idioma",

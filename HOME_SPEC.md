@@ -10,7 +10,7 @@ Ao voltar, restaurar apresentação, posição e foco do card; se ausente, foco 
 
 A implementação usa margens de até 48 px, largura de conteúdo de até 1344 px e intervalo de 16 px entre cards. A grade dá mais espaço à imagem do teclado e reorganiza as colunas conforme a largura útil. A lista preserva o espaço de miniatura. Nas duas visões, o nome ocupa uma linha, com reticências quando não couber. Ambos os modos usam a ordem padrão A–Z com colação pt-BR e desempate por identidade. A ordem dos exemplos no Figma representa dados de demonstração.
 
-A autorização das fotos do protótipo ainda precisa de confirmação. As duas representações implantadas são ilustrações genéricas provisórias, produzidas para esta etapa, sem vínculo visual exato com o SKU. A Home indica dados de demonstração quando a origem é simulada. Ambos os modos usam o mesmo layout. Candidatos sem suporte têm apresentação neutra e sem rota. A Home usa o inventário do sistema por padrão no Linux.
+A imagem de cada card é o desenho Alloy Core escolhido em **Editar dispositivo** ou, sem escolha, o desenho petróleo do modelo (REF-065, aprovada em 24/12/2026). Os desenhos são originais do Alloy e não reproduzem o SKU. A mudança aparece na grade e na lista logo depois de confirmada. A Home indica dados de demonstração quando a origem é simulada. Ambos os modos usam o mesmo layout. Candidatos sem suporte têm apresentação neutra e sem rota. A Home usa o inventário do sistema por padrão no Linux.
 
 ## Estados funcionais
 

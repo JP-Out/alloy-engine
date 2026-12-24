@@ -437,8 +437,13 @@ fn observe(
     };
     let ready = Rc::new(Cell::new(false));
     let error = Rc::new(Cell::new(None));
+    let cookie = Rc::new(Cell::new(None));
     let _core_listener = core
         .add_listener_local()
+        .info({
+            let cookie = cookie.clone();
+            move |info| cookie.set(Some(info.cookie()))
+        })
         .done({
             let ready = ready.clone();
             move |id, seq| {
@@ -559,16 +564,18 @@ fn observe(
                 pending = effect.start(&graph.borrow(), &state, &proxies.borrow(), &registry);
             }
             for (id, instance) in graph.borrow().active_level_instances() {
-                if proxies
-                    .borrow()
-                    .get(&id)
-                    .is_some_and(Proxy::allows_props_write)
+                let proxies = proxies.borrow();
+                if let Some(proxy) = proxies.get(&id)
+                    && proxy.allows_props_write()
                     && let Some(reading) = state
                         .levels
                         .iter_mut()
                         .find(|entry| entry.route.instance == instance)
                 {
                     reading.writable = true;
+                    if let Proxy::Node { serial, .. } = proxy {
+                        reading.node = cookie.get().zip(*serial);
+                    }
                 }
             }
             if let Some(deadline) =

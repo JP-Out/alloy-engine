@@ -872,6 +872,7 @@ impl Graph {
                         .values()
                         .any(|&(out, input)| out == id || input == id),
                 last_nonzero: node.last_nonzero.clone(),
+                node: None,
                 route: AstroAudioRoute {
                     role: context.role,
                     instance: observation.instance,

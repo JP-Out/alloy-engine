@@ -97,7 +97,7 @@ const controls = (device) =>
     heading: { current: null },
     preferencesBusy: false,
     preferencesError: null,
-    onRename: async () => true,
+    onPersonalize: async () => true,
     onBattery: async () => true,
   });
 
@@ -198,13 +198,15 @@ test("renomear o teclado nas Configurações atualiza o nome da prévia sem reca
         battery: { mode: "global" },
         keyboard: { mode: "global" },
         highlightKeys: false,
+        appearance: null,
       },
     ],
   });
   const current = { ...inventory, devices: [vata] };
   const responses = {
     get_settings: snapshot,
-    rename_device: ({ request: { name } }) => {
+    personalize_device: ({ request: { name, appearance } }) => {
+      assert.equal(appearance, null, "só o nome mudou");
       stored = name;
       return snapshot();
     },
@@ -233,8 +235,8 @@ test("renomear o teclado nas Configurações atualiza o nome da prévia sem reca
       assert.equal(header(), vata.displayName, "igual ao cartão da Home");
 
       await click('[aria-label="Configurações do dispositivo"]');
-      await click('[aria-label="Editar nome"]');
-      const input = document.querySelector(".name-form input");
+      await click('[aria-label="Editar dispositivo"]');
+      const input = document.querySelector(".device-editor input");
       await act(async () => {
         Object.getOwnPropertyDescriptor(
           window.HTMLInputElement.prototype,
@@ -244,7 +246,7 @@ test("renomear o teclado nas Configurações atualiza o nome da prévia sem reca
       });
       await act(async () =>
         document
-          .querySelector(".name-form")
+          .querySelector(".device-editor-form")
           .dispatchEvent(
             new window.Event("submit", { bubbles: true, cancelable: true }),
           ),

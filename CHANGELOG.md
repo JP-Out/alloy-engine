@@ -8,6 +8,7 @@ A seção _Não publicado_ acumula o que já está na `main`. O PR _Prepara a re
 
 ### Adicionado
 
+- ASTRO A50: **Balanço Game/Chat** disponível, sem o selo Experimental. Abaixa o volume do sistema de uma das saídas do headset, Game ou Chat, sem mexer na outra nem gravar no headset. Ao fechar o Alloy, o volume abaixado volta, se não tiver sido mudado fora dele. Se o Alloy cair, volta quando ele abrir de novo.
 - ASTRO A50: nos 20 segundos depois de conectar a base, o Alloy mostra **Conectando…** em vez de **Sem resposta**. Na Home, **Sem Fio** só aparece com o headset conectado.
 - ASTRO A50: abrir o Equalizador já lê os três slots do headset. **Ler memória** só aparece se a leitura falhar.
 - ASTRO A50: Retorno de voz, Noise Gate e Volume dos alertas são gravados sozinhos no headset, 5 segundos depois da última mudança. Com um slot alterado, nada é gravado sozinho e o ajuste vai junto com **Gravar slot**. Se o headset for desligado antes da gravação e voltar com o ajuste ainda ativo, a espera recomeça. O estado aparece ao lado do título, em Controles e em Configurações.
@@ -22,7 +23,9 @@ A seção _Não publicado_ acumula o que já está na `main`. O PR _Prepara a re
 - Teclados: **Destacar teclas pressionadas**, nas Preferências do teclado. Com a opção ligada, a tecla pressionada acende na prévia por 2 s e esmaece. Vem desligada, só funciona com a janela do Alloy em foco e não guarda o que é digitado.
 - ASTRO A50: **Meus presets** mostra "Nenhum preset personalizado" quando a lista está vazia.
 - VATA PRO: a lista de efeitos se divide em colunas quando passa de sete, com **←** e **→** para trocar de coluna. Os efeitos disponíveis continuam os mesmos.
+- **Editar dispositivo**, nas Configurações do headset, do mouse e do teclado: o botão de paleta substitui o lápis e reúne o nome e a aparência, com prévia. São 70 desenhos Alloy Core, em sete acabamentos, com ou sem fio; o headset pode ter ou não microfone, e o teclado, bloco numérico. A escolha aparece na Home e nas Configurações e não muda nada no aparelho.
 - ASTRO A50: quando uma falha de comunicação bloqueia a base, o motivo fica em **Registros do aplicativo**, nas Configurações.
+- Configurações: **Iniciar com o sistema** e **Iniciar minimizado** passam a funcionar no Alloy instalado. No Hyprland que não lê a pasta de início automático, **Copiar linha** entrega o comando para colar uma vez na configuração dele.
 
 ### Corrigido
 
@@ -37,11 +40,12 @@ A seção _Não publicado_ acumula o que já está na `main`. O PR _Prepara a re
 
 ### Removido
 
+- As três ilustrações provisórias dos periféricos, substituídas pelos desenhos Alloy Core.
 - ASTRO A50: seletor **Inspecionar**, **Slot de destino**, aplicação e renomeação temporárias e o aceite de riscos da gravação.
 
 ### Retorno para versões anteriores
 
-- O banco de preferências passa ao schema 8. Uma versão anterior o recusa e o preserva; a cópia anterior à migração fica em `backups/`.
+- O banco de preferências passa ao schema 9. Uma versão anterior o recusa e o preserva; a cópia anterior à migração fica em `backups/`.
 - Um JSON exportado com um layout ou formato de teclado novo não é importado por versões anteriores.
 
 ## [0.2.0] - 2026-12-12
