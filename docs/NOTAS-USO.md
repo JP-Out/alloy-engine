@@ -89,7 +89,7 @@ Prototipar com os componentes e tokens do Foundations, nos dois temas, e entrega
 
 **3b. Com dispositivo físico (leituras e escritas ao vivo reversíveis seguem a exceção do AGENTS.md; parar para autorização antes de gravação em memória, ação física ou outro caso que ele não libere):**
 
-**Situação em 22/12/2026:** concluída a REF-039 (PR #75). Da REF-047, falta só a medição acústica do canal Bate-papo; as demais estão pendentes.
+**Situação em 23/12/2026:** concluídas a REF-039 (PR #75) e as REFs 012 e 016 (PR #96). Da REF-047, falta só a medição acústica do canal Bate-papo; as demais estão pendentes.
 
 | Ordem | REF     | O que investigar                                                   | Destrava                                 |
 | ----- | ------- | ------------------------------------------------------------------ | ---------------------------------------- |
@@ -554,7 +554,8 @@ Ajustes de regras, estados, navegação e interação. Inclui, futuramente, regr
 ### REF-012 — Carregar automaticamente as memórias do headset ao abrir o equalizador
 
 - **Data:** 12/12/2026
-- **Status:** Pendente
+- **Status:** Concluída (23/12/2026, PR #96). Imagens e merge aprovados pelo usuário. Passou no [ensaio no A50](../TESTING.md#resultado-no-a50--23122026-1), sem gravação, na segunda tentativa: na primeira, a base estava com um bloqueio de segurança de causa desconhecida (REF-068).
+- **Solução:** O Equalizador lê os três slots ao abrir e ao voltar a ficar visível, sem escrever nada. **Ler memória** deixa de ser permanente e só aparece depois de uma falha. Recarregar (REF-011) também relê. O comportamento abaixo é o anterior à mudança. [Validação](../TESTING.md#ref-012-e-ref-016--leitura-automática-e-ativação-de-slots).
 - **Área:** ASTRO A50 / Equalizador
 - **Categoria:** Lógica e comportamento funcional
 - **Comportamento atual:** Ao acessar o equalizador, as memórias físicas do headset não são apresentadas até que o usuário pressione o botão `Ler memória`.
@@ -572,7 +573,9 @@ Ajustes de regras, estados, navegação e interação. Inclui, futuramente, regr
 ### REF-016 — Investigar conflito de memória ao ativar slots do headset
 
 - **Data:** 12/12/2026
-- **Status:** Pendente — investigação de falha
+- **Status:** Concluída (23/12/2026, PR #96). Merge aprovado pelo usuário. No [ensaio no A50](../TESTING.md#resultado-no-a50--23122026-1), seis trocas logo após reabrir a interface HID foram confirmadas, e uma mudança real foi recusada sem nada enviado.
+- **Causa comprovada em teste:** Ao voltar de oculta, a janela reabre a interface HID e a leitura anterior perde a validade. Uma ativação pedida antes da próxima consulta, em até dois segundos, era recusada como conflito, sem nada ter mudado e sem nada ser enviado ao headset. Não há como provar que esse foi o gatilho do relato de 12/12/2026; ele é compatível com o aviso descrito.
+- **Solução:** A ativação relê a memória inteira antes de enviar. Se nada mudou, segue; se algo mudou, nada é enviado. Gravar e restaurar mantêm a recusa. [Validação](../TESTING.md#ref-012-e-ref-016--leitura-automática-e-ativação-de-slots).
 - **Área:** ASTRO A50 / Equalizador / Memória do headset
 - **Categoria:** Lógica e comportamento funcional
 - **Comportamento atual:** Durante o uso das memórias físicas do headset, especialmente ao acionar `Ativar slot`, o aplicativo apresenta o aviso: “A memória mudou durante a leitura. Atualize para comparar.” Ainda não foi confirmado se a ativação física é concluída, bloqueada ou se o aviso é indevido.
@@ -1782,3 +1785,16 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 - **No computador do usuário:** enquadrar uma foto larga do teclado e uma alta do mouse e aprovar o aspecto na Home.
 
 **Dependências:** REF-066 e REF-040. **Evidência:** a mesma da REF-065.
+
+### REF-068 — Guardar e mostrar o motivo do bloqueio de segurança do A50
+
+- **Data:** 23/12/2026
+- **Status:** Pendente — causa desconhecida
+- **Área:** ASTRO A50 / Conexão / Segurança
+- **Categoria:** Investigação de falha
+- **Comportamento observado:** No ensaio das REFs 012 e 016, os slots não apareceram ao abrir o Equalizador nem ao religar o headset, e o painel mostrou "Leitura da memória indisponível". A base tinha um bloqueio de segurança criado às 12h02 daquele dia, horas antes do ensaio. Ele só saiu ao reconectar o USB da base; depois, a leitura funcionou.
+- **O que não se sabe:** Que falha criou o bloqueio e em que operação. O registro do sistema sugere que o Alloy foi aberto dois segundos antes, sem prova. O Alloy escreve o motivo só no terminal, e o registro em disco não o guarda.
+- **Comportamento desejado:** Descobrir a causa. Para isso, guardar nos registros do aplicativo o motivo, a hora e a operação que criaram o bloqueio, sem dados privados. Avaliar se a tela deve dizer que a base está bloqueada e que reconectar o USB a libera.
+- **Limites:** Não remover nem encurtar o bloqueio por causa desta ocorrência. Uma mudança visual pede protótipo aprovado.
+- **Critérios de aceite:** Um novo bloqueio deixa motivo, hora e operação consultáveis depois de fechar o Alloy; a causa desta ocorrência é identificada ou registrada como não reproduzida.
+- **Evidência:** [Ensaio no A50](../TESTING.md#resultado-no-a50--23122026-1).

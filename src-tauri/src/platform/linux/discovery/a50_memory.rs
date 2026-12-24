@@ -584,14 +584,15 @@ impl MemorySession {
     fn operate(
         &mut self,
         action: MemoryRequest,
-        MemoryLink {
+        link: MemoryLink<'_>,
+    ) -> Result<(), OperationError> {
+        let MemoryLink {
             gates,
             data_dir,
             context,
             query,
             button,
-        }: MemoryLink<'_>,
-    ) -> Result<(), OperationError> {
+        } = link;
         if matches!(action, MemoryRequest::Observe)
             && self.fresh
             && let Some(memory) = self.observed.as_ref()
@@ -610,7 +611,21 @@ impl MemorySession {
                 return Err(OperationError::NotAuthorized);
             }
             if !self.fresh {
-                return Err(OperationError::Stale);
+                let activating = matches!(
+                    action,
+                    MemoryRequest::Change {
+                        intent: EqPhysicalIntent::Activate { .. },
+                        ..
+                    }
+                );
+                if !activating || self.observed.is_none() {
+                    return Err(OperationError::Stale);
+                }
+                // REF-016: a handle reopened after the window was hidden ends the
+                // authority of the reading, but proves no change. Read again: an equal
+                // memory keeps its revision and the activation proceeds, and any
+                // difference advances it, which `change` refuses as a conflict.
+                self.operate(MemoryRequest::Read, link)?;
             }
             // Stable: the firmware of the memory reading may belong to a headset
             // that has since been replaced on the same base. Read it again before
@@ -1414,6 +1429,17 @@ pub(super) mod save_tests {
                 self.session.invalidate();
             }
             result.map(|()| self.session.snapshot(Availability::Available, gates))
+        }
+
+        fn activate(
+            &mut self,
+            revision: u32,
+            slot: u8,
+        ) -> Result<EqMemorySnapshot, OperationError> {
+            self.run(MemoryRequest::Change {
+                revision,
+                intent: EqPhysicalIntent::Activate { slot },
+            })
         }
 
         fn save(&mut self, slot: u8) -> Result<EqMemorySnapshot, OperationError> {
@@ -2284,6 +2310,53 @@ pub(super) mod save_tests {
         let reread = bench.run(MemoryRequest::Read).unwrap();
         assert!(reread.writable && reread.recovery.unwrap().can_restore);
         assert_eq!(bench.session.firmware.map(validated), Some(true));
+    }
+
+    #[test]
+    fn an_activation_after_a_reopened_session_reads_again_and_proceeds() {
+        let mut bench = Bench::new(device());
+        let read = bench.run(MemoryRequest::Read).unwrap();
+        bench.session.invalidate();
+        let activated = bench.activate(read.revision.unwrap(), 1).unwrap();
+        assert_eq!(activated.memory.unwrap().active_slot, 1);
+        assert_eq!(bench.device.borrow().modifying_reports, 1);
+    }
+
+    #[test]
+    fn an_activation_after_a_reopened_session_still_refuses_a_changed_memory() {
+        let changes: [fn(&mut EqMemory); 2] = [
+            |memory| gain(memory, 0, 1),
+            // The headset button.
+            |memory| memory.active_slot = 2,
+        ];
+        for change in changes {
+            let mut bench = Bench::new(device());
+            let revision = bench.run(MemoryRequest::Read).unwrap().revision.unwrap();
+            bench.session.invalidate();
+            change(&mut bench.device.borrow_mut().memory);
+            let refused = bench.activate(revision, 1);
+            assert_eq!(refused, Err(OperationError::Stale));
+            // Asking again with the same revision never turns the conflict into a write.
+            assert_eq!(bench.activate(revision, 1), Err(OperationError::Stale));
+            assert_eq!(bench.device.borrow().modifying_reports, 0);
+            let read = bench.run(MemoryRequest::Read).unwrap();
+            bench.activate(read.revision.unwrap(), 1).unwrap();
+            assert_eq!(bench.device.borrow().modifying_reports, 1);
+        }
+    }
+
+    #[test]
+    fn an_activation_without_any_reading_or_with_the_headset_off_sends_nothing() {
+        let mut bench = Bench::new(device());
+        assert_eq!(bench.activate(0, 1), Err(OperationError::Stale));
+        let revision = bench.run(MemoryRequest::Read).unwrap().revision.unwrap();
+        bench.session.invalidate();
+        bench.device.borrow_mut().headset = HeadsetState::Off;
+        assert_eq!(
+            bench.activate(revision, 1),
+            Err(OperationError::NotAuthorized)
+        );
+        assert_eq!(bench.device.borrow().modifying_reports, 0);
     }
 
     #[test]

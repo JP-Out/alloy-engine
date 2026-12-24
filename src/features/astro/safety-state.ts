@@ -51,6 +51,10 @@ export function physicalSafetyText(state: PhysicalSafety | undefined): Text[] {
   }
 }
 
+/** Only the user asks for another attempt. */
+export const canRetrySafety = (state: PhysicalSafety | undefined) =>
+  state?.state === "failed" || state?.state === "in_use";
+
 export const physicalAllowed = (state: PhysicalSafety | undefined) =>
   state === undefined ||
   state.state === "ready" ||

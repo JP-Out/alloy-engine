@@ -26,6 +26,7 @@ import type {
 import { editsText } from "../../../lib/escape-key";
 import { errorText, useText, type Text } from "../../../lib/i18n";
 import { SettingsDialog } from "../../settings/controls";
+import { astroActivity } from "../client";
 import {
   createEqPreset,
   deleteEqPreset,
@@ -42,7 +43,7 @@ import {
 } from "../equalizer-ipc";
 import { AdvancedEditor, BasicEditor } from "./editor";
 import { SlotMemory } from "./memory";
-import { SlotSession } from "./slot-session";
+import { SlotSession, type SlotApi } from "./slot-session";
 import { rangeKeys } from "../../../lib/range-gesture";
 import { undoField, undoShortcut } from "./undo-key";
 import {
@@ -54,13 +55,17 @@ import {
   staleEq,
   type EqualizerLibrary,
 } from "./model";
-import { previewAccess } from "./memory-state";
+import { memoryReadable, previewAccess } from "./memory-state";
 import { PresetMenu, type PresetAction } from "./preset-menu";
 import { DeviceHeader } from "../../navigation/device-header";
 import { AstroHeaderStatus, AstroWatched } from "../header-status";
 
-const slotApi = {
-  read: readEqMemory,
+const slotApi: SlotApi = {
+  // O backend recusa a leitura antes de saber que o Equalizador está aberto.
+  read: async (...request) => {
+    await astroActivity();
+    return readEqMemory(...request);
+  },
   change: changeEqMemory,
   simulate: simulateEqMemory,
   names: listEqSlotNames,
@@ -132,6 +137,8 @@ export function EqualizerPage({
     [library, connection],
   );
   useEffect(() => session.start(), [session]);
+  const readable = active && memoryReadable(device, demo);
+  useEffect(() => (readable ? session.load() : undefined), [session, readable]);
   const slots = useSyncExternalStore(session.subscribe, session.snapshot);
   const slotOpen = id !== undefined && isSlot(id);
   // Editar um slot escreve no headset: sem uma leitura atual que o permita, ou
@@ -515,7 +522,7 @@ export function EqualizerPage({
                       listening
                         ? "Em prévia"
                         : access === "unread"
-                          ? "Leia a memória para ouvir"
+                          ? "Lendo a memória…"
                           : "Prévia indisponível",
                     )}
                   </>
