@@ -335,8 +335,16 @@ const english = {
   Português: "Português",
   English: "English",
   "Iniciar com o sistema": "Start with the system",
-  "Autostart indisponível nesta sessão.":
-    "Autostart is unavailable in this session.",
+  "Disponível só na versão instalada.":
+    "Available only in the installed version.",
+  "Cole a linha na configuração do Hyprland para concluir.":
+    "Paste the line into your Hyprland configuration to finish.",
+  "Esta sessão pode não abrir o Alloy sozinha.":
+    "This session may not open Alloy by itself.",
+  "Não foi possível alterar o início automático.":
+    "Could not change autostart.",
+  "Copiar linha": "Copy line",
+  "Linha copiada": "Line copied",
   "Iniciar minimizado": "Start minimized",
   "Requer início automático e bandeja.": "Requires autostart and system tray.",
   "Ao fechar a janela": "When closing the window",
@@ -616,7 +624,6 @@ const english = {
     "Attenuates one system output while preserving the other’s reference level.",
   Centralizar: "Center balance",
   "Balanço do sistema": "System balance",
-  Experimental: "Experimental",
   Microfone: "Microphone",
   "Entrada do sistema": "System input",
   Sensibilidade: "Sensitivity",
@@ -755,6 +762,7 @@ const errors: Record<string, Text> = {
   simulation_failure: "Falha simulada ao consultar o inventário.",
   file_failure: "Não foi possível acessar o arquivo selecionado.",
   platform_unavailable: "Integração de plataforma indisponível.",
+  autostart_failure: "Não foi possível alterar o início automático.",
 };
 
 export function errorText(

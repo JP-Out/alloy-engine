@@ -26,9 +26,10 @@ static ACTIVATIONS: platform::linux::instance::ActivationGate =
 #[cfg(target_os = "linux")]
 fn claim_instance(
     identity: channel::ChannelIdentity,
+    automatic: bool,
 ) -> Option<platform::linux::instance::Primary> {
     use platform::linux::instance::{Outcome, acquire};
-    match acquire(identity, |token| {
+    match acquire(identity, !automatic, |token| {
         if let Some(token) = ACTIVATIONS.request(token)
             && let Some(app) = APP.get()
         {
@@ -66,8 +67,18 @@ fn main() {
         gtk::glib::set_prgname(Some(identity.identifier));
         gtk::glib::set_application_name(identity.name);
     }
+    // The session started the app. The line in the Hyprland configuration stays
+    // there when the preference is off, so the entry decides (REF-069).
     #[cfg(target_os = "linux")]
-    let Some(_instance) = claim_instance(identity) else {
+    let automatic = std::env::args_os()
+        .skip(1)
+        .any(|argument| argument == platform::linux::autostart::ARGUMENT);
+    #[cfg(target_os = "linux")]
+    if automatic && !platform::linux::autostart::enabled(identity) {
+        return;
+    }
+    #[cfg(target_os = "linux")]
+    let Some(_instance) = claim_instance(identity, automatic) else {
         return;
     };
 
@@ -89,6 +100,8 @@ fn main() {
                 .map_err(|_| alloy_core::ErrorCode::StorageFailure.into());
             let recovery_directory = directory.as_ref().ok().cloned();
             let images = device_images::DeviceImages::new(recovery_directory.as_deref());
+            #[cfg(target_os = "linux")]
+            let data_directory = recovery_directory.clone();
             #[cfg(target_os = "linux")]
             platform::linux::safety::set_process_channel(identity.channel);
             let preferences = commands::Preferences::new(directory);
@@ -133,7 +146,21 @@ fn main() {
                 .ok_or("janela principal ausente")?;
             window.set_title(identity.name)?;
             platform::prepare_window(&window, &initial);
-            window.show()?;
+            #[cfg(target_os = "linux")]
+            if automatic && let Some(directory) = data_directory {
+                platform::linux::autostart::note_launch(directory);
+            }
+            #[cfg(target_os = "linux")]
+            let in_tray = automatic && initial.start_minimized;
+            #[cfg(not(target_os = "linux"))]
+            let in_tray = false;
+            if !in_tray {
+                window.show()?;
+            }
+            #[cfg(target_os = "linux")]
+            if in_tray {
+                platform::linux::start_in_tray(&window);
+            }
             #[cfg(target_os = "linux")]
             if let Some(token) = ACTIVATIONS.open() {
                 platform::linux::reveal_main_window(app.handle(), &token);
@@ -205,6 +232,7 @@ fn main() {
             commands::settings::save_device_order,
             commands::settings::save_session_route,
             commands::settings::get_desktop_info,
+            commands::settings::copy_autostart_line,
             commands::settings::reset_settings,
             commands::settings::export_settings,
             commands::settings::preview_settings_import,

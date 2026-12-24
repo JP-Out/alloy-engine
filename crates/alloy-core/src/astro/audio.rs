@@ -91,6 +91,12 @@ pub struct BalanceSession {
     pub reset_external: bool,
     pub references: [Vec<f64>; 2],
     pub confirmed: [RouteReading; 2],
+    /// Gain each route goes back to on exit, while it still has the one the balance wrote.
+    returns: [Option<Vec<f64>>; 2],
+    /// References and gains of the request in progress, until the first reading after it.
+    sent: Option<[(Vec<f64>, Vec<f64>); 2]>,
+    /// Lowered by an Alloy that ended without closing: give it back now, not on exit.
+    pub recovered: bool,
 }
 
 impl BalanceSession {
@@ -100,17 +106,81 @@ impl BalanceSession {
             reset_external: false,
             references: [confirmed[0].gains.clone(), confirmed[1].gains.clone()],
             confirmed,
+            returns: [None, None],
+            sent: None,
+            recovered: false,
         }
     }
 
+    /// Records a request before it is written, to recognize its effect without a confirmation.
+    pub fn send(&mut self, references: &[Vec<f64>; 2], targets: &[Vec<f64>; 2]) {
+        self.sent = Some([0, 1].map(|index| (references[index].clone(), targets[index].clone())));
+    }
+
+    /// Gain to give back to a route on exit. `None` when the balance did not lower it
+    /// or when anything else changed it since.
+    pub fn owed(&self, route: PairRoute) -> Option<&[f64]> {
+        self.returns[route.index()].as_deref()
+    }
+
+    /// What must survive the process: the gain to give back and the ones the balance may
+    /// have left, including the one about to be written.
+    pub fn debt(&self, route: PairRoute) -> Option<(Vec<f64>, Vec<Vec<f64>>)> {
+        let index = route.index();
+        let current = self.returns[index]
+            .as_ref()
+            .map(|reference| (reference, &self.confirmed[index].gains));
+        let next = self
+            .sent
+            .as_ref()
+            .map(|sent| (&sent[index].0, &sent[index].1))
+            .filter(|(reference, target)| !same_gains(reference, target));
+        let (reference, _) = next.or(current)?;
+        let gains = [next, current].into_iter().flatten();
+        Some((
+            reference.clone(),
+            gains.map(|(_, gains)| gains.clone()).collect(),
+        ))
+    }
+
+    /// Takes over the debt of a process that ended without closing.
+    pub fn recover(&mut self, route: PairRoute, reference: Vec<f64>) {
+        self.returns[route.index()] = Some(reference);
+        self.recovered = true;
+    }
+
+    /// The user chose the volume of this route: it is no longer the balance's.
+    pub fn keep(&mut self, route: PairRoute) {
+        self.returns[route.index()] = None;
+    }
+
+    fn still_owed(&self, index: usize, live: &RouteReading) -> Option<Vec<f64>> {
+        let old = &self.confirmed[index];
+        if old.instance != live.instance {
+            return None;
+        }
+        if same_gains(&old.gains, &live.gains) {
+            return self.returns[index].clone();
+        }
+        let (reference, target) = &self.sent.as_ref()?[index];
+        (same_gains(target, &live.gains) && !same_gains(reference, target))
+            .then(|| reference.clone())
+    }
+
     pub fn observe(&mut self, confirmed: [RouteReading; 2]) {
+        let returns = [0, 1].map(|index| self.still_owed(index, &confirmed[index]));
+        // From here on, the same gain is someone else's choice.
+        self.sent = None;
         if !self
             .confirmed
             .iter()
             .zip(&confirmed)
             .all(|(old, new)| old.instance == new.instance && old.gains.len() == new.gains.len())
         {
-            *self = Self::new(confirmed);
+            *self = Self {
+                returns,
+                ..Self::new(confirmed)
+            };
             return;
         }
         if self
@@ -124,6 +194,7 @@ impl BalanceSession {
             self.references = [confirmed[0].gains.clone(), confirmed[1].gains.clone()];
         }
         self.confirmed = confirmed;
+        self.returns = returns;
     }
 
     pub fn confirm(
@@ -132,10 +203,16 @@ impl BalanceSession {
         references: [Vec<f64>; 2],
         confirmed: [RouteReading; 2],
     ) {
+        self.returns = [0, 1].map(|index| {
+            (!same_gains(&references[index], &confirmed[index].gains))
+                .then(|| references[index].clone())
+        });
+        self.sent = None;
         self.confirmed = confirmed;
         self.references = references;
         self.position = position;
         self.reset_external = false;
+        self.recovered = false;
     }
 }
 
@@ -191,6 +268,73 @@ fn external_gain_recenters_but_external_mute_preserves_the_balance() {
     ]);
     assert_eq!(session.position, 0);
     assert!(!session.reset_external);
+}
+
+#[cfg(test)]
+#[test]
+fn only_a_route_still_as_the_balance_left_it_is_owed_its_volume() {
+    let reading = |instance, revision, gain: f64| RouteReading {
+        instance,
+        revision,
+        gains: vec![gain, gain / 2.0],
+        muted: false,
+    };
+    let owed =
+        |session: &BalanceSession| PairRoute::ALL.map(|r| session.owed(r).map(|gains| gains[0]));
+    let start = [reading(1, 1, 0.8), reading(2, 1, 0.6)];
+    let references = start.clone().map(|route| route.gains);
+    let centred = BalanceSession::new(start.clone());
+    assert_eq!(owed(&centred), [None, None]);
+
+    let mut ended = centred.clone();
+    ended.confirm(
+        100,
+        references.clone(),
+        [reading(1, 2, 0.0), start[1].clone()],
+    );
+    assert_eq!(owed(&ended), [Some(0.8), None]);
+    // Back to the centre, nothing is owed.
+    let mut home = ended.clone();
+    home.confirm(0, references.clone(), start.clone());
+    assert_eq!(owed(&home), [None, None]);
+
+    // The volume keys change Chat: the balance ends, Game is still owed.
+    let mut other = ended.clone();
+    other.observe([reading(1, 2, 0.0), reading(2, 2, 0.3)]);
+    assert_eq!((other.position, owed(&other)), (0, [Some(0.8), None]));
+    // Chat changes instance: the same.
+    other.observe([reading(1, 2, 0.0), reading(5, 1, 0.3)]);
+    assert_eq!(owed(&other), [Some(0.8), None]);
+    // A volume chosen in Alloy, even the one already there.
+    let mut chosen = other.clone();
+    chosen.keep(PairRoute::Game);
+    assert_eq!(owed(&chosen), [None, None]);
+    // Another program changes Game, or Game is a new instance.
+    for game in [reading(1, 3, 0.2), reading(7, 1, 0.0)] {
+        let mut changed = other.clone();
+        changed.observe([game, reading(5, 1, 0.3)]);
+        assert_eq!(owed(&changed), [None, None]);
+        // Returning later to the same gain does not bring the debt back.
+        changed.observe([reading(1, 9, 0.0), reading(5, 1, 0.3)]);
+        assert_eq!(owed(&changed), [None, None]);
+    }
+
+    // Written without an answer: the effect seen later is still the balance's.
+    let targets = mix_gains(&references[0], &references[1], 50).unwrap();
+    let mut lost = centred;
+    lost.send(&references, &targets);
+    lost.observe([reading(1, 2, 0.4), start[1].clone()]);
+    assert_eq!(owed(&lost), [Some(0.8), None]);
+    lost.observe([reading(1, 3, 0.5), start[1].clone()]);
+    assert_eq!(owed(&lost), [None, None]);
+    // The same gain, after a reading in which the request had no effect, is not.
+    for game in [reading(1, 1, 0.8), reading(1, 2, 0.5)] {
+        let mut failed = BalanceSession::new(start.clone());
+        failed.send(&references, &targets);
+        failed.observe([game, start[1].clone()]);
+        failed.observe([reading(1, 3, 0.4), start[1].clone()]);
+        assert_eq!(owed(&failed), [None, None]);
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -749,6 +749,18 @@ options!(WindowDecoration {
     Failed
 });
 
+// What turning autostart on still requires in this session (REF-069).
+options!(AutostartSupport {
+    // Not the installed Stable: nothing is registered.
+    Unavailable,
+    // The session starts the application by itself.
+    Ready,
+    // Hyprland that ignores the autostart folder and was not given the line yet.
+    Hyprland,
+    // Unknown session that may ignore the autostart folder.
+    Unconfirmed
+});
+
 #[derive(Debug, Clone, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct DesktopInfo {
@@ -761,6 +773,9 @@ pub struct DesktopInfo {
     pub decoration: WindowDecoration,
     pub tray_available: bool,
     pub tray_effective: bool,
+    pub autostart: AutostartSupport,
+    /// Whether the application is registered to start with the session.
+    pub autostart_enabled: bool,
 }
 
 #[derive(Debug, Clone, Serialize, TS)]
