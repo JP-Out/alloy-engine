@@ -154,13 +154,18 @@ class Keyboard:
             record[offset:offset + len(data)] = data
         self.writes += 1
         self.recent.append(self.clock())
-        self.ask(1)
+        # Um sinal espera o `02`: nenhuma interrupção deixa a transação aberta.
+        previous = signal.pthread_sigmask(signal.SIG_BLOCK, SIGNALS)
         try:
-            for offset, data in fields:
-                self.ask(6, offset, data)
+            try:
+                self.ask(1)
+                for offset, data in fields:
+                    self.ask(6, offset, data)
+            finally:
+                self.sleep(0.010)
+                self.ask(2)
         finally:
-            self.sleep(0.010)
-            self.ask(2)
+            signal.pthread_sigmask(signal.SIG_SETMASK, previous)
         after = self.read()
         if after != (bytes(record), *before[1:]):
             raise RuntimeError(
@@ -636,6 +641,33 @@ def self_test():
         assert "NÃO foi confirmado" in str(failure) and fake.count == 4
         copies = list(Path(folder).glob("antes-*.json"))
         assert json.loads(copies[0].read_text())["registros"][0] == before[:42].hex()
+
+    # Interrompido em qualquer relatório da primeira escrita, por sinal ou por
+    # erro: a transação é encerrada e o original volta.
+    for command in (1, 6, 2):
+        for cause in ("sinal", "erro"):
+            with tempfile.TemporaryDirectory() as folder:
+                fake, sent = Fake(), []
+                before = bytes(fake.data)
+
+                def transfer(packet):
+                    sent.append(packet[3])
+                    reply = fake(packet)
+                    if packet[3] == command and sent.count(command) == 1:
+                        if cause == "erro":
+                            raise KeyboardInterrupt
+                        os.kill(os.getpid(), signal.SIGINT)
+                    return reply
+
+                handler = signal.signal(signal.SIGINT, signal.default_int_handler)
+                try:
+                    session(Keyboard(transfer, sleep=advance, clock=lambda: now), Script(),
+                            (12,), Path(folder), wait=advance)
+                finally:
+                    signal.signal(signal.SIGINT, handler)
+                assert not fake.open and bytes(fake.data) == before, (command, cause)
+                assert sent.count(1) == sent.count(2) <= 2
+                assert not pending_copies(Path(folder))
 
     # Um original que a recuperação recusaria também impede o ensaio.
     for offset, value in ((EFFECT, 0), (EFFECT, 19), (EFFECT, 21), (EFFECT, 23),

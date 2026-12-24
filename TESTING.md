@@ -1658,7 +1658,7 @@ São três partes, da mais importante para a menos. Cada uma começa com um Ente
 | `sentido` | 4 | 1 min | Para onde vão Lâmina Veloz e Vulto do Espectro com `ff` e `00`. O cálculo do firmware dá o contrário dos rótulos do configurador |
 | `ritmo` | 2 | uns 2 min | A volta de Respiração e de Corredor na velocidade mais lenta, contra 7,38 s e 3,24 s estimados. Corrige os tempos da prévia |
 
-Soma-se 1 gravação no fim, a da devolução: até 12 ao todo, que é também o teto do roteiro. As cópias, a trava, a devolução em qualquer saída e `--restaurar` são as do [roteiro automático](#roteiro-automático).
+Soma-se 1 gravação no fim, a da devolução: até 12 ao todo, que é também o teto do roteiro. As respostas são salvas uma a uma. As cópias, a trava e a devolução em qualquer saída são as do [roteiro automático](#roteiro-automático). Se o ensaio for cortado, devolva com `conferencia_vata.py --restaurar`: o `--restaurar` do outro roteiro não conhece a paleta e recusa a cópia, sem escrever, se ela tiver mudado.
 
 **Risco de escrever em `+0x11`.** É baixo. Nenhum ensaio escreveu ali, mas três caminhos do pacote oficial concordam: o configurador grava um byte em `42 × slot + 0x11`, pela mesma transação dos outros campos; o firmware lê esse byte só no Surmount; e o próprio teclado o muda, de 0 a 3, no caminho interno que alterna a cor. Valores de 4 em diante viram 0. O roteiro mostra o registro lido antes de escrever, recusa a parte se o byte não estiver entre 0 e 3, só escreve de 0 a 3 e para se qualquer outro byte mudar.
 

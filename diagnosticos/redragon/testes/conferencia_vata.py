@@ -97,9 +97,8 @@ def one(value):
     return bytes((value,))
 
 
-def palette(keyboard, person, wait, clock):
+def palette(keyboard, person, wait, clock, note):
     keyboard.write((EFFECT, one(17)), (BRIGHTNESS, one(5)))
-    answers = {}
     for index, value in enumerate(PALETTE_ORDER, 1):
         person.say(f"\nPaleta {index} de {len(PALETTE_ORDER)}.")
         if person.choose(NEXT, "\nq") == "q":
@@ -110,16 +109,15 @@ def palette(keyboard, person, wait, clock):
         key = person.choose("Que cor ficou nas teclas?  1 = vermelho ou rosa   "
                             "2 = amarelo ou laranja   3 = verde   4 = azul ou azul-claro   "
                             "0 = outra", "12340")
-        answers[str(value)] = SEEN[key]
+        note(f"paleta {value}", SEEN[key])
     person.say("\nAgora digite rápido, qualquer letra, por uns 10 segundos.")
     wait(10)
     key = person.choose("Digitando, a cor ficou:  1 = mais forte   2 = mais clara   "
                         "0 = não mudou", "120")
-    return {"cores": answers, "digitando": TYPING[key]}
+    note("digitando", TYPING[key])
 
 
-def direction(keyboard, person, wait, clock):
-    answers = {}
+def direction(keyboard, person, wait, clock, note):
     for mode, (name, question, options) in WAYS.items():
         person.say(f"\n{name}.")
         for value in (0xFF, 0x00):
@@ -130,12 +128,10 @@ def direction(keyboard, person, wait, clock):
                 (FLAG, one(0)), (COLOR, BLUE))), (DIRECTION, one(value)))
             wait(5)
             key = person.choose(question, "".join(options))
-            answers.setdefault(str(mode), {})[f"{value:02x}"] = options[key]
-    return answers
+            note(f"{name} {value:02x}", options[key])
 
 
-def rhythm(keyboard, person, wait, clock):
-    answers = {}
+def rhythm(keyboard, person, wait, clock, note):
     for mode, (name, moment, estimate) in LAPS.items():
         person.say(f"\n{name}. Aperte Enter cada vez que {moment}, {TAPS} vezes.")
         if person.choose(NEXT, "\nq") == "q":
@@ -147,9 +143,8 @@ def rhythm(keyboard, person, wait, clock):
             person.choose(f"  {tap} de {TAPS}: Enter", "\n")
             taps.append(clock())
         laps = [round(after - before, 2) for before, after in zip(taps, taps[1:])]
-        answers[str(mode)] = {"voltas_s": laps, "mediana_s": statistics.median(laps),
-                              "estimada_s": round(estimate, 2)}
-    return answers
+        note(name, {"voltas_s": laps, "mediana_s": statistics.median(laps),
+                    "estimada_s": round(estimate, 2)})
 
 
 STEPS = {"paleta": palette, "sentido": direction, "ritmo": rhythm}
@@ -183,8 +178,14 @@ def session(keyboard, person, parts, folder, wait=time.sleep, clock=time.monoton
                 raise Stop
             if key == "p":
                 continue
-            results["partes"][part] = STEPS[part](keyboard, person, wait, clock)
-            save(results_path, results)
+            answers = results["partes"][part] = {}
+
+            def note(name, answer):
+                # A cada resposta: parar no meio não perde o que já foi visto.
+                answers[name] = answer
+                save(results_path, results)
+
+            STEPS[part](keyboard, person, wait, clock, note)
     except (Stop, KeyboardInterrupt):
         pass
     finally:
@@ -286,10 +287,15 @@ def self_test():
         began = now
         result, fake, before, keyboard, person = play(folder)
         assert keyboard.writes == 12 and bytes(fake.data) == before
-        assert result["partes"]["ritmo"]["5"]["mediana_s"] == 7.4
-        assert result["partes"]["ritmo"]["5"]["estimada_s"] == 7.38
-        assert result["partes"]["ritmo"]["1"]["estimada_s"] == 3.24
+        assert result["partes"]["ritmo"]["Respiração"]["mediana_s"] == 7.4
+        assert result["partes"]["ritmo"]["Respiração"]["estimada_s"] == 7.38
+        assert result["partes"]["ritmo"]["Corredor"]["estimada_s"] == 3.24
         minutes, questions, total = (now - began) / 60, person.asked, fake.count
+    # Parar na terceira paleta guarda as duas respostas já dadas.
+    with tempfile.TemporaryDirectory() as folder:
+        play(folder, person=Script({6: "q"}))
+        kept, = Path(folder).glob("conferencia-*.json")
+        assert list(json.loads(kept.read_text())["partes"]["paleta"]) == ["paleta 2", "paleta 0"]
     # Pular, parar ou interromper em qualquer pergunta sempre devolve o original.
     with tempfile.TemporaryDirectory() as folder:
         result, fake, before, keyboard, _ = play(folder, person=Script({1: "p", 2: "p", 3: "p"}))
