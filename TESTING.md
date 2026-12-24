@@ -1621,7 +1621,9 @@ Roteiro automático, versão `f9d5322`, perfil 1, com autorização do usuário.
 
 Todos os valores foram relidos. O original (Sólido, `#5B380A`, brilho 100%) voltou idêntico, conferido também por uma leitura à parte. A primeira passada foi rápida demais para o usuário julgar, e a resposta registrada parece ser a da repetição. O número exato de escritas não ficou no arquivo.
 
-Liberado: brilho 1 a 5, interruptor e velocidade 0 a 5. Os níveis intermediários não foram ensaiados neste efeito. **Falta usar os controles pela tela do Alloy com o teclado real.**
+Liberado: brilho 1 a 5, interruptor e velocidade 0 a 5. Os níveis intermediários não foram ensaiados neste efeito.
+
+**Pela tela do Alloy, no mesmo dia, versão `13f9bd4`:** o usuário confirmou no teclado o efeito, o brilho em 0%, a velocidade em 0%, a direção para cima, desligar, ligar e a volta ao Sólido. As leituras bateram com cada passo; em "desligar", a primeira ainda trouxe o valor anterior e a seguinte veio certa. O registro do perfil 1 era `06 05 00 00 00 5b 38 0a` antes e depois, e os três registros continuavam iguais à cópia após reiniciar o computador. Foram uma gravação do roteiro e pelo menos dez pela tela. A lista de efeitos em colunas, que veio depois da main, não foi vista nesse teste.
 
 ### Roteiro automático
 
