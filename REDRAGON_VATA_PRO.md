@@ -160,7 +160,7 @@ Em um modo com equivalência validada, o controle de brilho não chega a zero (R
 | Vulto do Espectro (18)                                                  | Espalhar    | Convergir    |
 | A Nuvem (2), Lâmina Veloz (3) e ramo lateral confirmado no configurador | ← Esquerda  | → Direita    |
 
-Os rótulos descrevem os ícones do configurador oficial. A trajetória física permanece pendente. A UI usa o segmentado com propriedades de ícone, texto e seleção. Um valor bruto sem correspondência fica sem segmento ativo. [Mapeamento original](diagnosticos/redragon/MATRIZ_EFEITOS.md#rótulos-de-direção-no-configurador-oficial)
+Os rótulos descrevem os ícones do configurador oficial e foram conferidos no teclado nos quatro efeitos em 24/12/2026. A UI usa o segmentado com propriedades de ícone, texto e seleção. Um valor bruto sem correspondência fica sem segmento ativo. [Mapeamento original](diagnosticos/redragon/MATRIZ_EFEITOS.md#rótulos-de-direção-no-configurador-oficial)
 
 ### Seletor de cor e iluminação por tecla
 
