@@ -66,6 +66,9 @@ LAPS = {
     1: ("Corredor", "a parte MAIS CLARA passar pela tecla Esc", 3648 * TICK),
 }
 TAPS = 5
+# Enter repetido ou segurado não é outra volta. Fica bem abaixo da mais curta
+# (3,24 s): ainda aceitaria um teclado três vezes mais rápido que a estimativa.
+BOUNCE = 1.0
 
 
 def palette_report(command, offset=0, data=b""):
@@ -139,9 +142,16 @@ def rhythm(keyboard, person, wait, clock, note):
         keyboard.write((EFFECT, one(mode)), (BRIGHTNESS, one(5)), (SPEED, one(SLOW)),
                        (FLAG, one(0)), (COLOR, BLUE), (DIRECTION, one(0xFF)))
         taps = []
-        for tap in range(1, TAPS + 1):
-            person.choose(f"  {tap} de {TAPS}: Enter", "\n")
-            taps.append(clock())
+        previous = None
+        while len(taps) < TAPS:
+            person.choose(f"  {len(taps) + 1} de {TAPS}: Enter", "\n")
+            now = clock()
+            # Conta do último toque, aceito ou não: a tecla segurada nunca vale.
+            if previous is None or now - previous >= BOUNCE:
+                taps.append(now)
+            else:
+                person.say("  Muito perto do anterior: não contou.")
+            previous = now
         laps = [round(after - before, 2) for before, after in zip(taps, taps[1:])]
         note(name, {"voltas_s": laps, "mediana_s": statistics.median(laps),
                     "estimada_s": round(estimate, 2)})
@@ -291,6 +301,26 @@ def self_test():
         assert result["partes"]["ritmo"]["Respiração"]["estimada_s"] == 7.38
         assert result["partes"]["ritmo"]["Corredor"]["estimada_s"] == 3.24
         minutes, questions, total = (now - began) / 60, person.asked, fake.count
+    # Batida dupla e Enter segurado não contam como voltas, nas duas medidas.
+    class Hasty(Script):
+        gaps = ()
+
+        def choose(self, text, options):
+            if "de 5: Enter" in text:
+                advance(self.gaps[self.asked % len(self.gaps)])
+                self.asked += 1
+                return "\n"
+            return super().choose(text, options)
+
+    for lap in (LAPS[5][2], LAPS[1][2]):
+        for extra in ((0.1,), (0.1, 0.1), (0.03,) * 60):
+            person = Hasty()
+            person.gaps = (lap - sum(extra), *extra)
+            with tempfile.TemporaryDirectory() as folder:
+                result, fake, before, keyboard, _ = play(folder, ("ritmo",), person)
+                for answer in result["partes"]["ritmo"].values():
+                    assert abs(answer["mediana_s"] - lap) < 0.02, (lap, extra, answer)
+                assert keyboard.writes == 3 and bytes(fake.data) == before
     # Parar na terceira paleta guarda as duas respostas já dadas.
     with tempfile.TemporaryDirectory() as folder:
         play(folder, person=Script({6: "q"}))
