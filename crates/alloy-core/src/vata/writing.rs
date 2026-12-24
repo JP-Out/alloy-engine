@@ -68,12 +68,15 @@ pub enum Change {
 ///   a interface os vê como nível invertido ([`super::speed_level`]).
 /// - Sólido (6): brilho 0–5 escrito e relido no gate 6, com 0 apagado e a
 ///   mudança de nível vista a olho; mesma tabela de brilho no firmware.
+/// - Corrida das Sombras (12): brilho 0, 1 e 5 e velocidade 0 e 5 escritos,
+///   relidos e vistos em 24/12/2026. Brilho 2 a 4 vem da tabela única do
+///   firmware; velocidade 1 a 4, do intervalo entre os extremos.
 /// - Passagem Dupla (16): brilho 5 → 4 → 5 por releitura, sem observação.
 pub fn level_domain(mode: u8, kind: FieldKind) -> &'static [u8] {
     match (mode, kind) {
-        (4 | 6, FieldKind::Brightness) => &[0, 1, 2, 3, 4, 5],
+        (4 | 6 | 12, FieldKind::Brightness) => &[0, 1, 2, 3, 4, 5],
         (16, FieldKind::Brightness) => &[4, 5],
-        (4, FieldKind::Speed) => &[0, 1, 2, 3, 4, 5],
+        (4 | 12, FieldKind::Speed) => &[0, 1, 2, 3, 4, 5],
         _ => &[],
     }
 }

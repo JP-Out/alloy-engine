@@ -113,7 +113,7 @@ Os IDs e os campos continuam na [matriz de efeitos](diagnosticos/redragon/MATRIZ
 | 9 · Reativo (horizontal) | Frente horizontal a partir do evento local, se confirmada. | Eixo sugerido pelo rótulo. Medir se afeta uma linha, várias linhas ou toda a matriz e se as frentes são simétricas. |
 | 10 · Florescer Gélido | Efeito por pontos ou campo, a escolher após observar a forma. | Catálogo estático. A forma, a ordem e o período ainda estão em aberto. |
 | 11 · Rainbow | Gradiente de matizes amostrado no espaço, com movimento se observado. | ID lido. Sem seletor de cor global no ramo analisado. Medir orientação, ordem das cores e diferença real em relação a Spectrum. |
-| 12 · Corrida das Sombras | Campo ou faixa vertical com sentido por modo. | `0xff` e `0x00` têm escrita e leitura confirmadas. Ícones oficiais indicam cima/baixo. Gravar antes de atribuir origem, sinal do eixo e velocidade física. |
+| 12 · Corrida das Sombras | Campo ou faixa vertical com sentido por modo. | `0xff` e `0x00` têm escrita e leitura confirmadas e foram vistos como cima e baixo; velocidade 0 é a mais rápida. Gravar antes de atribuir origem, sinal do eixo e velocidade física. |
 | 13 · Tornado | Campo angular se houver giro visível. | ID lido. Medir centros, sentido e padrão. O nome sozinho também admite uma trajetória que não seja rotacional. |
 | 14 · Recarregar | Sequência por etapas se o efeito tiver fases discretas. | Catálogo estático. Medir gatilho, ordem de preenchimento e reinício. |
 | 15 · A Matrix | Campo de eventos esparsos com semente local se o padrão observado for estocástico. | Catálogo estático. Medir ocupação, direção e distribuição de cores. Uma semente local reproduziria a demonstração, sem referência à sequência do firmware. |

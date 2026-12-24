@@ -174,26 +174,25 @@ function shadowRace(change = {}) {
   const state = structuredClone(vataState);
   const { reading } = state.read.snapshot;
   reading.effect.id = 12;
-  reading.lit = "unknown";
-  reading.speed.read = "unconfirmed";
   reading.direction = {
-    value: { raw: 0xff, choice: "first", physicalConfirmed: false },
+    value: { raw: 0xff, choice: "first", physicalConfirmed: true },
     read: "confirmed",
   };
   Object.assign(state.write.access, {
     effects: [4, 6, 12, 20],
-    brightness: [],
-    speed: [],
+    brightness: [1, 2, 3, 4, 5],
+    speed: [0, 1, 2, 3, 4, 5],
     direction: true,
-    toggle: null,
+    toggle: { lit: true, restore: null },
     ...change,
   });
   return state;
 }
 
 for (const locale of ["pt-BR", "en"]) {
-  test(`REF-037 · direção da Corrida das Sombras em ${locale}`, async () => {
+  test(`REF-037 · controles da Corrida das Sombras em ${locale}`, async () => {
     const sent = [];
+    const unverified = locale === "en" ? "Unverified" : "Em validação";
     const show = async (state, check) => {
       mockIPC((cmd, args) => {
         if (cmd === "apply_vata") sent.push(args.intent);
@@ -229,21 +228,29 @@ for (const locale of ["pt-BR", "en"]) {
     await show(shadowRace(), async (host, [up, down]) => {
       assert.equal(up.getAttribute("aria-checked"), "true");
       assert.ok(!up.disabled && !down.disabled);
-      // Houve leitura: o interruptor não pode dizer que ela faltou.
-      assert.equal(
-        host.querySelector(".vata-toggle-unavailable").textContent,
-        locale === "en" ? "Unverified" : "Em validação",
-      );
-      assert.ok(
-        [...host.querySelectorAll('input[type="range"]')].every(
-          (input) => input.disabled,
-        ),
-      );
+      // Tudo foi ensaiado neste efeito: nada fica bloqueado nem em validação.
+      const ranges = [...host.querySelectorAll('input[type="range"]')];
+      assert.equal(ranges.length, 2);
+      assert.ok(ranges.every((input) => !input.disabled));
+      assert.ok(!host.textContent.includes(unverified));
+      const toggle = host.querySelector('[role="switch"]');
+      assert.ok(!toggle.disabled);
+      await act(async () => toggle.click());
+      assert.deepEqual(sent.splice(0), [{ kind: "lighting", on: false }]);
       await act(async () => up.click());
       assert.deepEqual(sent, [], "a opção atual não gera escrita");
       await act(async () => down.click());
       assert.deepEqual(sent, [{ kind: "direction", choice: "second" }]);
     });
+    // Sem evidência de zero: houve leitura, e o interruptor não diz que faltou.
+    const untested = shadowRace({ toggle: null });
+    untested.read.snapshot.reading.lit = "unknown";
+    await show(untested, (host) =>
+      assert.equal(
+        host.querySelector(".vata-toggle-unavailable").textContent,
+        unverified,
+      ),
+    );
     // Pendente: mostra o que foi pedido e não aceita outro pedido.
     const pending = shadowRace();
     pending.write.access = null;

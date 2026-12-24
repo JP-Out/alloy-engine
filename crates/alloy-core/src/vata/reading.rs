@@ -127,7 +127,7 @@ pub enum EffectReading {
 }
 
 /// Nível do configurador (`0–25`). A velocidade usa o nível exibido de
-/// [`super::speed_level`], que no Spectrum é invertido em relação ao byte.
+/// [`super::speed_level`], que pode ser invertido em relação ao byte.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 #[ts(rename = "VataLevelReading")]
@@ -179,7 +179,7 @@ impl DirectionChoice {
 }
 
 /// Direção lida. O par `0xff`/`0x00` corresponde aos rótulos do configurador;
-/// o sentido físico de cada opção ainda não foi confirmado.
+/// o sentido físico só foi confirmado na Corrida das Sombras.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(rename = "VataDirectionReading")]
@@ -274,7 +274,7 @@ pub fn interpret(raw: &RawLighting) -> LightingReading {
         value: DirectionReading {
             raw: record[3],
             choice: DirectionChoice::of(record[3]),
-            physical_confirmed: false,
+            physical_confirmed: mode == 12,
         },
         read: support.read,
     });
@@ -539,7 +539,8 @@ mod tests {
         let shadows = read([0x0c, 0x05, 0x03, 0x00, 0x00, 0xff, 0x00, 0x00]);
         let direction = shadows.direction.unwrap().value;
         assert_eq!(direction.choice, Some(DirectionChoice::Second));
-        assert!(!direction.physical_confirmed);
+        assert!(direction.physical_confirmed);
+        assert_eq!(shadows.lit, LitState::On);
         let odd = read([0x0c, 0x05, 0x03, 0x7f, 0x00, 0xff, 0x00, 0x00]);
         let direction = odd.direction.unwrap().value;
         assert_eq!((direction.raw, direction.choice), (0x7f, None));
@@ -588,10 +589,16 @@ mod tests {
                 LevelReading::OutOfDomain { raw: byte }
             );
         }
-        // Fora do Spectrum o sentido não foi verificado: o nível é o byte.
+        // A Corrida das Sombras tem o mesmo sentido, visto no teclado.
         let shadows = read([0x0c, 0x05, 0x03, 0xff, 0x00, 0xff, 0x00, 0x00]);
         assert_eq!(
             shadows.speed.unwrap().value,
+            LevelReading::Level { value: 2 }
+        );
+        // Nos demais o sentido não foi verificado: o nível é o byte.
+        let rainbow = read([0x0b, 0x05, 0x03, 0xff, 0x00, 0xff, 0x00, 0x00]);
+        assert_eq!(
+            rainbow.speed.unwrap().value,
             LevelReading::Level { value: 3 }
         );
     }

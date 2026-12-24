@@ -323,7 +323,9 @@ export function VataLighting({
                   {reading.raw.direction.toString(16).padStart(2, "0")}
                 </Note>
               )}
-              <Note>{t("Em validação")}</Note>
+              {direction.write !== "validated" && (
+                <Note>{t("Em validação")}</Note>
+              )}
             </div>
           )}
           {shows.color && (

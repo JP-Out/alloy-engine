@@ -8,7 +8,7 @@ Unidade SONiX `0c45:5004`, revisão USB `1.05`, coleção `ff1c:0092`. Nomes e I
 | --- | --- | --- |
 | Brilho (B) | `+1`, 0–25, degrau bruto 1. A interface usa 26 posições discretas. | Modo 4: 5 → 0 → 5 por Linux, apagamento confirmado. Modo 16: 5 → 4 → 5 por Linux, sem observação visual. Leituras com controle físico também registraram 1. |
 | Velocidade (V) | `+2`, 0–25, degrau bruto 1 nos modos com o slider. | 3 e 4 confirmados por escrita e leitura no Spectrum. Extremos, sentido e tempo por ciclo ainda em validação. |
-| Direção (D) | `+3`, opções discretas dependentes do efeito. Os handlers de Corrida das Sombras e Vulto do Spectro usam o par `0xff` e `0x00`. | `0x00` e `0xff` confirmados por escrita e leitura em Corrida das Sombras. O sentido visual e o domínio dos outros modos continuam pendentes. |
+| Direção (D) | `+3`, opções discretas dependentes do efeito. Os handlers de Corrida das Sombras e Vulto do Spectro usam o par `0xff` e `0x00`. | `0x00` e `0xff` confirmados por escrita e leitura em Corrida das Sombras. O sentido visual foi confirmado nele em 24/12/2026; o dos outros modos e o domínio deles continuam pendentes. |
 | Cor global (C) | Tripla RGB em `+5..+7`, representação de 8 bits por canal (0–255). Algumas rotinas escrevem também a flag de cor variável `+4`, normalmente 0/1 no configurador. | Sólido aceitou #FF0000 e #0000FF. Mudança confirmada nas teclas, com as faixas laterais constantes. O efeito pode ignorar a tripla. |
 | Paleta (P) | Quatro posições, 0–3, em `+0x11` no modo 17. Botões de vermelho, amarelo, verde e azul no pacote. | Pendente. |
 | Cor por tecla | Tripla RGB na paleta do modo 20, consultada por `10` e escrita por `11`. | Esc no índice 0. Magenta e ciano confirmados por HID e visualmente. Demais índices e persistência pendentes. |
@@ -33,7 +33,7 @@ Os limites de 0–25 vêm dos handlers de brilho e velocidade. Eles definem o do
 | 9 | Reativo (Horizontal) | B, V, C | Seleção inclui `+4`. Movimento horizontal ainda não documentado em bancada. | Estático | Estática | Pendente |
 | 10 | Florescer Gélido | B, V, C | Forma e tempo do efeito pendentes. | Estático | Estática | Pendente |
 | 11 | Rainbow | B, V | Sem seletor de cor global no ramo analisado. | Lido | Estática | Pendente |
-| 12 | Corrida das Sombras | B, V, D | `0xff` → `0x00` → `0xff` confirmado por HID. Usuário não conseguiu perceber a diferença no sentido. | Lido | Seleção e direção confirmadas por leitura. | Pendente |
+| 12 | Corrida das Sombras | B, V, D | `0xff` → `0x00` → `0xff` confirmado por HID. Sentidos vistos em 24/12/2026, com brilho 0, 1 e 5 e velocidade 0 e 5. | Lido | Seleção, brilho, velocidade e direção confirmados por leitura. | Pendente |
 | 13 | Tornado | B, V, C | Forma e direção interna do efeito pendentes. | Lido | Estática | Pendente |
 | 14 | Recarregar | B, V, C | Forma e tempo do efeito pendentes. | Estático | Estática | Pendente |
 | 15 | A Matrix | B, V, C | Caso presente no configurador brasileiro. | Estático | Estática | Pendente |
@@ -65,6 +65,6 @@ A [estratégia de prévia](../../RGB_EFFECT_PREVIEW.md#plano-de-representação-
 | Vulto do Spectro (18) | Espalhar (`kuosandown.bmp`) | Convergir (`julongdown.bmp`) |
 | Ramo padrão dos efeitos com direção | Para a esquerda (`leftdown.bmp`) | Para a direita (`rightdown.bmp`) |
 
-Em Vulto do Spectro, `julong` indica convergência e `kuosan` indica dispersão. Os rótulos seguem os recursos visuais oficiais. A leitura de bancada confirmou ambos os valores em Corrida das Sombras. A trajetória física ainda não foi distinguida visualmente.
+Em Vulto do Spectro, `julong` indica convergência e `kuosan` indica dispersão. Os rótulos seguem os recursos visuais oficiais. A leitura de bancada confirmou ambos os valores em Corrida das Sombras. A trajetória física foi vista nela em 24/12/2026; em Vulto do Spectro continua pendente.
 
 Para ampliar a cobertura em bancada, escolher primeiro modos com seletor e restauração documentados. Amostrar limites e degraus adjacentes com mudanças discretas, evitando percorrer todos os valores automaticamente. Para persistência de outros parâmetros, gravar um valor conhecido, desconectar na mesma porta e ler de volta antes de qualquer reaplicação. Capturar a UI oficial se houver dúvida sobre um parâmetro associado ou sobre controle lateral.

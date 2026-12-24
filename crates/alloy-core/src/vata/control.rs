@@ -9,7 +9,7 @@
 //! A interface só desenha o que [`access`] devolve; não há regra paralela.
 //!
 //! **Interruptor.** Existe onde brilho zero equivale a apagado com evidência
-//! ([`zero_turns_off`]: Spectrum e Sólido). Desligar grava brilho 0; religar
+//! ([`zero_turns_off`]: Spectrum, Sólido e Corrida das Sombras). Desligar grava brilho 0; religar
 //! grava a referência, o último brilho positivo confirmado do slot 0, guardado
 //! pelo Alloy fora do teclado. O brilho é um byte por slot no firmware (a troca
 //! de efeito o preserva), por isso a referência também é por slot.
@@ -512,7 +512,7 @@ mod tests {
 
     #[test]
     fn brightness_never_turns_the_lighting_off_only_the_switch_does() {
-        for mode in [4, 6] {
+        for mode in [4, 6, 12] {
             for restore in [None, Some(3)] {
                 let raw = with(&original(), [mode, 5, 3, 0xff, 0, 0xff, 0xff, 0xff]);
                 assert_eq!(
@@ -587,10 +587,20 @@ mod tests {
             resolve(toward(First), &odd, None),
             Err(Refusal::NotPermitted)
         );
-        // Brilho, velocidade e interruptor seguem sem evidência neste efeito.
+        // Ensaio de 24/12/2026: brilho, velocidade e interruptor liberados, com
+        // o byte 0 como a velocidade mais rápida.
         let access = access(&up, Some(5)).unwrap();
-        assert!(access.brightness.is_empty() && access.speed.is_empty());
-        assert_eq!(access.toggle, None);
+        assert_eq!(access.brightness, [1, 2, 3, 4, 5]);
+        assert_eq!(access.speed, [0, 1, 2, 3, 4, 5]);
+        assert!(access.toggle.is_some_and(|toggle| toggle.lit));
+        assert_eq!(
+            resolve(Intent::Speed { value: 5 }, &up, None),
+            Ok(Change::Speed { value: 0 })
+        );
+        assert_eq!(
+            resolve(Intent::Lighting { on: false }, &up, None),
+            Ok(Change::Brightness { value: 0 })
+        );
     }
 
     #[test]

@@ -1586,7 +1586,7 @@ Exige a unidade no perfil 1 e a escrita habilitada. Anote efeito, brilho e veloc
 | Sólido: repetir brilho e interruptor | Mesmo comportamento, com a cor preservada |
 | Apagar pelos atalhos do próprio teclado e voltar à janela | Interruptor desligado e possibilidade de religar pela tela |
 | Ajustar com as setas, uma após a outra | Cada seta anda um nível e o foco continua no controle |
-| Corrida das Sombras | Brilho e velocidade visíveis e desabilitados; direção editável (REF-037) |
+| Corrida das Sombras | Mesmo comportamento de brilho, velocidade e interruptor do Spectrum; direção editável (REF-037) |
 
 ### Resultado no VATA PRO em 22/12/2026
 
@@ -1607,7 +1607,21 @@ Leitura do código e dos registros, sem teclado. A leitura do efeito 12 funciona
 | Velocidade desabilitada | `level_domain(12, Speed)` vazio, pelo mesmo motivo. O sentido da escala também não é conhecido |
 | Direção desabilitada | Não existia operação de direção no núcleo nem no auxiliar, embora `ff → 00 → ff` já estivesse escrito, relido e restaurado em bancada |
 
-O Customizável tem o mesmo bloqueio de brilho e interruptor, pela mesma causa. Correção sem teclado: direção liberada e "Em validação" quando houve leitura. Brilho, velocidade e interruptor dependem do roteiro abaixo.
+O Customizável tem o mesmo bloqueio de brilho e interruptor, pela mesma causa. Correção sem teclado: direção liberada e "Em validação" quando houve leitura. Brilho, velocidade e interruptor foram liberados depois do ensaio abaixo.
+
+### Resultado da Corrida das Sombras no VATA PRO em 24/12/2026 (UTC)
+
+Roteiro automático, versão `f9d5322`, perfil 1, com autorização do usuário.
+
+| Campo | Resultado |
+| --- | --- |
+| Brilho 0, 1 e 5 | Apagado, fraco e forte |
+| Velocidade 0 e 5 | 0 é a mais rápida, como no Spectrum |
+| Direção `ff` e `00` | Para cima e para baixo, como a tela do roteiro disse |
+
+Todos os valores foram relidos. O original (Sólido, `#5B380A`, brilho 100%) voltou idêntico, conferido também por uma leitura à parte. A primeira passada foi rápida demais para o usuário julgar, e a resposta registrada parece ser a da repetição. O número exato de escritas não ficou no arquivo.
+
+Liberado: brilho 1 a 5, interruptor e velocidade 0 a 5. Os níveis intermediários não foram ensaiados neste efeito. **Falta usar os controles pela tela do Alloy com o teclado real.**
 
 ### Roteiro automático
 

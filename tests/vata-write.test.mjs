@@ -152,11 +152,11 @@ test("o bloqueio vem só do núcleo: a interface não deriva regra própria", ()
   assert.equal(view.dark, false);
 });
 
-test("zero apaga no Spectrum e no Sólido, pelo catálogo do núcleo", () => {
+test("zero apaga onde o núcleo diz, pelo catálogo do núcleo", () => {
   assert.equal(zeroTurnsOff(4), true);
   assert.equal(zeroTurnsOff(6), true);
-  for (const mode of [1, 12, 16, 20, 19])
-    assert.equal(zeroTurnsOff(mode), false);
+  assert.equal(zeroTurnsOff(12), true);
+  for (const mode of [1, 16, 20, 19]) assert.equal(zeroTurnsOff(mode), false);
 });
 
 test("apagada sem referência para religar, o brilho pode escolher um nível", () => {
