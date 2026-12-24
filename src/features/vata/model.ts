@@ -306,19 +306,8 @@ export function spectrumStepMs(level: number | null) {
 }
 
 /**
- * Sentido do ciclo. O Spectrum não oferece direção, mas o firmware usa o byte
- * `+3` do registro, que fica do efeito anterior: `00` anda ao contrário.
- */
-function spectrumReverse({
-  activeSlot,
-  rawRecords,
-}: VataLightingSnapshot["reading"]) {
-  return rawRecords[activeSlot]?.slice(6, 8) === "00";
-}
-
-/**
- * Cor do passo, no sentido `ff`: vermelho, amarelo, verde, ciano, azul e magenta. O firmware
- * curva a potência do LED dentro de cada trecho; matiz em ritmo constante
+ * Cor do passo, no sentido `ff`: vermelho, amarelo, verde, ciano, azul e
+ * magenta. O firmware curva a potência do LED dentro de cada trecho; matiz em ritmo constante
  * aproxima o que se percebe, como em `emissionGain`.
  */
 export function spectrumCycleColor(step: number): Rgb {
@@ -512,7 +501,7 @@ export function readingView(snapshot: VataLightingSnapshot) {
         kind: "spectrum",
         gain,
         stepMs: spectrumStepMs(speed),
-        reverse: spectrumReverse(reading),
+        reverse: reading.spectrumReversed,
       };
     if (preview === "solid" && color)
       emission = { kind: "uniform", color: draft.color, gain };

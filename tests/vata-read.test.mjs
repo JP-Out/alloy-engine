@@ -33,6 +33,7 @@ function snapshot(reading, origin = "device") {
       brightness: { value: { kind: "level", value: 5 }, read: "confirmed" },
       speed: { value: { kind: "level", value: 3 }, read: "confirmed" },
       direction: null,
+      spectrumReversed: false,
       color: null,
       lit: "on",
       rawInfo: "",
@@ -62,12 +63,8 @@ test("a leitura confirmada vira valores somente leitura e prévia calculada", ()
     stepMs: 106.5,
     reverse: false,
   });
-  // O sentido vem do byte +3 do perfil ativo, que o Spectrum não mostra.
-  const reverse = (rawRecords, activeSlot = 0) =>
-    readingView(snapshot({ rawRecords, activeSlot })).emission.reverse;
-  assert.equal(reverse(["040503ff00ff0000", "01050300"]), false);
-  assert.equal(reverse(["0405030000ff0000", "010503ff"]), true);
-  assert.equal(reverse(["040503ff00ff0000", "0405030000"], 1), true);
+  const reversed = readingView(snapshot({ spectrumReversed: true }));
+  assert.equal(reversed.emission.reverse, true);
   assert.equal(view.shows.brightness, true);
   assert.equal(view.shows.speed, true);
   assert.equal(view.shows.direction, false);

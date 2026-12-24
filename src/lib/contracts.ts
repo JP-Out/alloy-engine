@@ -279,6 +279,12 @@ export type VataLitState = "on" | "off" | "unknown";
 export type VataField<T> = { value: T, read: ReadConfirmation, };
 export type VataLightingReading = { activeSlot: number, effect: VataEffectReading, brightness: VataField<VataLevelReading>, speed: VataField<VataLevelReading> | null, direction: VataField<VataDirectionReading> | null, 
 /**
+ * O ciclo do Spectrum anda ao contrário (vermelho, magenta, azul...). O
+ * efeito não oferece direção, mas o firmware usa o byte `+3`, que pode vir
+ * de outro efeito: só `00` inverte.
+ */
+spectrumReversed: boolean, 
+/**
  * Presente só quando o efeito oferece cor e a leitura foi confirmada.
  */
 color: VataField<VataColorReading> | null, lit: VataLitState, 

@@ -121,6 +121,7 @@ const vataState = {
         brightness: { value: { kind: "level", value: 3 }, read: "confirmed" },
         speed: { value: { kind: "level", value: 3 }, read: "confirmed" },
         direction: null,
+        spectrumReversed: false,
         color: null,
         lit: "on",
         rawInfo: "",
