@@ -1034,7 +1034,7 @@ Regressões automatizadas, sem hardware. As 154 regressões do shell e as 59 do 
 | Perfil fechado nas dependências; toda escrita exige o firmware validado | `capabilities::the_profile_is_closed_under_its_dependencies` |
 | Só o par `40372.43`/`39964.43` é validado | `capabilities::only_the_evidence_firmware_is_validated` |
 | Nada concedido antes da resolução do canal | `capabilities::nothing_is_granted_before_install` |
-| Balanço Experimental fora da Stable, ganhos e mute dentro | `audio_control::the_stable_profile_keeps_the_experimental_balance_out` |
+| Ganhos, mute e, desde a REF-018, balanço dentro da Stable | `audio_control::the_stable_profile_grants_every_released_control` |
 | SET nativo recusado no worker com firmware diferente, ausente ou leitura do fone desatualizada | `a50_read::firmware_lock_tests::stable_native_writes_need_the_validated_and_current_firmware` |
 | Escrita volátil do EQ recusada sem o par validado, sem relatório modificador nem backup; Dev inalterado e sem consulta de firmware | `a50_memory::the_stable_lock_keeps_volatile_writes_to_the_validated_firmware` |
 | Gravação persistente: confirmação, aceite, firmware relido, `pending`, quarentena e nenhuma retransmissão | Regressões existentes de `a50_memory::save_tests` e do frontend, sem alteração |
@@ -2388,6 +2388,71 @@ Os slots carregados foram vistos pelo usuário em outra reconexão: ele acompanh
 **Correção de 23/12/2026.** Na versão do PR #99, mudar **Notificações de bateria** dava "O valor ou arquivo informado é inválido.", porque o núcleo só aceitava a preferência no A50. Agora aceita no DEX: "Personalizar" foi salvo no app compilado, e um teste cobre as preferências de cada modelo.
 
 **Falta no aparelho:** ler identificação e bateria do mouse real, depois do acesso do app a ele.
+
+## REF-018 e REF-047 · Balanço e equalizador por canal
+
+**Automatizado, sem headset.** `audio_control.rs` cobre a posição publicada, o volume ajustado com o balanço numa ponta, a mudança externa de volume, a troca e a falta de uma saída e o bloqueio sem a concessão. `tests/dom/balance.test.mjs` cobre a tela: motivo do bloqueio, gesto, **Centralizar** e aviso de ajuste externo. Os testes `closing_*` cobrem a devolução ao fechar, com saídas simuladas e a mesma fila do app: as duas pontas, uma posição intermediária, o centro, a tela já oculta, um volume escolhido no Alloy, um volume mudado por outro programa antes e durante o fechamento, e a falta das saídas. `a_balance_that_failed_*` cobre um balanço sem conclusão, seguido de um volume escolhido no Alloy ou em outro programa. `opening_after_a_crash_*` e `a_crash_in_the_middle_*` cobrem a devolução ao abrir depois de uma queda, inclusive no meio de uma escrita, com outro volume e com outra saída. `a_gesture_right_after_*` cobre um balanço pedido assim que as saídas aparecem, e `a_refused_headset_*`, a trava com outra instância, sem mexer na tela. As duas bancadas do ensaio abaixo rodam inteiras com saídas e headset simulados, inclusive com escrita sem confirmação e com outro programa mudando o volume no meio.
+
+### Ensaio no A50
+
+Um roteiro só, de cerca de 3 minutos, com cinco perguntas de uma tecla, sem microfone. Exige autorização, Alloy fechado, slots sem "Não gravado", volumes Game e Chat entre 10% e 100% e nenhum outro som no headset, o que o roteiro confere.
+
+```sh
+python3 diagnosticos/astro_eq_acustica/canais.py --preparar          # só compila, sem headset
+python3 diagnosticos/astro_eq_acustica/canais.py <diretório privado novo> <slot em uso>
+python3 diagnosticos/astro_eq_acustica/canais.py --so-equalizador <diretório novo> <slot em uso>
+python3 diagnosticos/astro_eq_acustica/estalo.py --restaurar <diretório do ensaio interrompido> <slot em uso>
+```
+
+| Parte | O que muda | O que se pergunta |
+| --- | --- | --- |
+| 1. Balanço | Só os volumes Game e Chat do sistema, nunca acima dos atuais. Vai de ponta a ponta e volta, a cada 5 posições e 50 ms, com som nas duas saídas; confere cada posição por releitura e, nas pontas e no centro, de novo 1 s depois | Em cada ponta, em ordem sorteada: qual dos dois sons se ouve, o grave (Game) ou o agudo (Chat) |
+| 2. Equalizador | As cinco bandas do slot em uso, do PRO para −7 dB e de volta, sem `SAVE_VALUES` | Em três sons sorteados: o volume mudou no meio? Um no Game com mudança, um no Chat com mudança e um no Chat sem mudança |
+
+| Resultado | O que decide |
+| --- | --- |
+| Parte 1 sem interrupção, e cada ponta deixou só o som esperado | O balanço funciona em toda a faixa; pode ser liberado, com aprovação do usuário |
+| Parte 1 sem confirmação numa posição | O volume real não acompanha o pedido naquela posição; investigar antes de liberar |
+| Mudou no Game e não no Chat | O equalizador atua só no Game; o aviso atual está certo |
+| Mudou no Game e no Chat | O equalizador atua também no Chat; o aviso e a legenda precisam mudar |
+| Não mudou no Game, ou mudou sem o teste mexer | Inconclusivo; os controles do ensaio falharam |
+
+Ao terminar, ou com Ctrl+C, as bancadas devolvem os volumes e o slot e conferem. Se outro programa mudar um volume no meio, a bancada para, deixa esse volume como está, devolve o outro e mostra os valores do início. Em qualquer interrupção, o roteiro diz o que voltou; se o slot não voltou, mostra o comando que o devolve.
+
+**Limites.** O ensaio não cobre os botões Game/Voice do headset, a troca de perfil de áudio no meio de um gesto, a perda de uma saída nem a tela do Alloy com o headset real. A devolução dos volumes ao fechar é posterior a ele; o resultado está abaixo.
+
+#### Resultado no A50 · 23/12/2026
+
+Executado no `8eb7db5`, com autorização de João Pedro, que ouviu e respondeu. Nada foi gravado no headset; volumes, bandas, slot em uso (02) e ajustes terminaram iguais aos do início.
+
+| Condição | Ouviu | Esperado |
+| --- | --- | --- |
+| Balanço na ponta Game | só o grave (Game) | só o grave |
+| Balanço na ponta Chat | só o agudo (Chat) | só o agudo |
+| Equalizador baixado, som no Game | o volume mudou | mudar |
+| Equalizador baixado, som no Chat | o volume não mudou | é a pergunta |
+| Nada mudado, som no Chat | o volume não mudou | não mudar |
+
+- **REF-018:** a faixa inteira foi percorrida sem interrupção, e cada ponta deixou só o canal esperado. O balanço foi liberado na Stable e perdeu o selo **Experimental**.
+- **REF-047:** o equalizador atua só no canal Game. O aviso e a legenda atuais estão certos.
+- **O que isso não prova:** foram uma pessoa, uma resposta por condição e um só tom na parte do equalizador. Um efeito pequeno demais para se ouvir no Chat não apareceria.
+
+#### Devolução ao fechar, no A50 · 24/12/2026
+
+Executado no `ebc57d7`, com autorização de João Pedro: voz no Chat, bipes no Game e o Alloy fechado pelo botão da janela, com saída 0. **Passou.** Quem devolveu os volumes foi o Alloy.
+
+| Condição | Volume Game / Chat | Ouviu |
+| --- | --- | --- |
+| Sem o Alloy | 1,0 / 1,0 | os dois |
+| Balanço todo no Chat | 0,0 / 1,0 | só a voz |
+| Alloy fechado | 1,0 / 1,0 | os dois |
+| Balanço todo no Game | 1,0 / 0,0 | só os bipes |
+| Alloy fechado | 1,0 / 1,0 | os dois |
+
+- **Primeira tentativa, no `e9191a2`, com dois tons contínuos:** os volumes voltaram do mesmo modo, mas João Pedro ouviu só o som da saída que acabara de voltar. O segundo resultado é compatível com o tom contínuo passar despercebido, mas não prova: o commit também mudou, embora não no fechamento normal.
+- **Encerrado à força com o balanço no Chat, no `e9191a2`:** o Game ficou mudo com o mixer em 100%. Daí a devolução ao abrir, ainda não vista no A50.
+- **Sem headset:** no PipeWire 1.0.5, com duas saídas virtuais gravadas ao mesmo tempo, a mesma escrita zerou e devolveu uma sem mudar o nível da outra, nos dois sentidos.
+- **Não ensaiado:** fechar pela bandeja, reabrir depois de encerrar o processo e desconectar a base com o balanço numa ponta.
 
 ## REF-065 · Editar dispositivo
 
