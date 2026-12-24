@@ -45,6 +45,7 @@ A linha para copiar é exclusiva do Hyprland que não lê a pasta de início aut
 - A chave mostra o registro real, `~/.config/autostart/com.alloyengine.desktop.desktop`. Se o ambiente gráfico o desligar, ela aparece desligada.
 - O registro e a linha do Hyprland chamam `alloy-engine --autostart`. Sem registro ativo, essa chamada sai sem abrir nada; com o Alloy já aberto, sai sem trazer a janela para a frente.
 - O Alloy não edita os arquivos do Hyprland. A linha sai em Lua ou, se só existir `hyprland.conf`, no formato antigo.
+- Colar a linha no fim da configuração do Hyprland, fora de qualquer bloco. Dentro de um `hl.on("hyprland.start", …)` já existente, o Hyprland a ignora. O texto da tela não muda (decisão do usuário em 24/12/2026).
 - **Iniciar minimizado** vale só para essa chamada. O Alloy espera a bandeja por 20 segundos; sem ela, ou se ela sumir, mostra a janela. O ícone fica na bandeja até a janela ser aberta, mesmo com **Ao fechar a janela** em Encerrar.
 - Importar configurações muda o registro só depois da confirmação da prévia. Restaurar padrões o remove.
 
