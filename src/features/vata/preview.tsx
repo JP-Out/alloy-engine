@@ -206,6 +206,7 @@ function useSpectrumCycle(
   keys: RefObject<SVGGElement | null>,
   {
     stepMs,
+    reverse,
     gain,
     hold,
     running,
@@ -213,6 +214,7 @@ function useSpectrumCycle(
   }: {
     /** `null`: sem ciclo. */
     stepMs: number | null;
+    reverse: boolean;
     gain: number;
     hold: number;
     running: boolean;
@@ -241,7 +243,8 @@ function useSpectrumCycle(
       // Depois de uma suspensão, continua de onde parou, sem saltar.
       const elapsed = last === null ? 0 : Math.min(now - last, 2 * interval);
       last = now;
-      step.current = (step.current + elapsed / stepMs) % SPECTRUM_STEPS;
+      const advance = (reverse ? -elapsed : elapsed) / stepMs;
+      step.current = (step.current + advance + SPECTRUM_STEPS) % SPECTRUM_STEPS;
       paint();
       next(interval);
     };
@@ -270,7 +273,7 @@ function useSpectrumCycle(
       stop();
       delete group.dataset.moving;
     };
-  }, [keys, stepMs, gain, hold, running, rate]);
+  }, [keys, stepMs, reverse, gain, hold, running, rate]);
 }
 
 export function KeyboardPreview({
@@ -309,6 +312,7 @@ export function KeyboardPreview({
   const keys = useRef<SVGGElement>(null);
   useSpectrumCycle(keys, {
     stepMs,
+    reverse: emission.kind === "spectrum" && emission.reverse,
     gain,
     hold: duration,
     running: active,

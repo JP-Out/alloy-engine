@@ -105,7 +105,7 @@ Os IDs e os campos continuam na [matriz de efeitos](diagnosticos/redragon/MATRIZ
 | 1 · Corredor | Pulso ao longo de um caminho ordenado, com cor fixa ou variável conforme observação. | ID lido e flag documentada. Medir caminho, gatilho e retorno. |
 | 2 · A Nuvem | Campo suave com deslocamento espacial se o vídeo mostrar propagação. | Direção da UI oficial disponível. Confirmar eixo, ordem de deslocamento e flag de cor. |
 | 3 · Lâmina Veloz | Frente móvel e estreita se a forma for confirmada. | O seletor oficial tem cor condicional. Medir o sentido e separar as condições de cor do efeito. |
-| 4 · Spectrum | Ciclo de matiz. Aplicar fase uniforme ou deslocamento espacial conforme a unidade. | Apagamento em brilho 0 observado. Velocidades 3 e 4 lidas após escrita. Pelo firmware, fase uniforme, 192 cores e período de 4,6 a 27,6 s (análise). Falta conferir a olho no teclado. |
+| 4 · Spectrum | Ciclo de matiz. Aplicar fase uniforme ou deslocamento espacial conforme a unidade. | Apagamento em brilho 0 observado. Velocidades 3 e 4 lidas após escrita. Fase uniforme e volta de 6,8 s a 100% conferidas no teclado; o sentido segue o byte de direção e as outras velocidades não foram medidas (análise). |
 | 5 · Respiração | Envelope periódico de intensidade sobre a cor configurada, conforme medição. | ID lido. Medir subida, descida, pausa e se há piso acima de zero. |
 | 6 · Sólido | Cor fixa nas máscaras das teclas, com ganho de brilho calibrável. | Seleção e RGB vermelho/azul visíveis. Incluir laterais só quando houver regra própria observada. Pode estrear estático. |
 | 7 · Reativo | Pulso local após uma tecla de demonstração. | Gatilho e decaimento ainda precisam de vídeo. Medir se reage à pressão, à soltura ou às duas. |

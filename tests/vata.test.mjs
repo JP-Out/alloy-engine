@@ -195,7 +195,7 @@ test("REF-042 · brilho e duração das transições da prévia", () => {
   };
   const blue = { ...red, color: { r: 0, g: 0, b: 255 } };
   const off = { kind: "off" };
-  const spectrum = { kind: "spectrum", gain: 1, stepMs: 96 };
+  const spectrum = { kind: "spectrum", gain: 1, stepMs: 96, reverse: false };
   assert.equal(transitionMs(red, blue), 200);
   assert.equal(transitionMs(red, { ...red, gain: 0.5 }), 200);
   assert.equal(transitionMs(spectrum, off), 300);
@@ -204,6 +204,7 @@ test("REF-042 · brilho e duração das transições da prévia", () => {
   assert.equal(transitionMs(spectrum, faster), 0);
   assert.equal(transitionMs(spectrum, { ...spectrum, gain: 0.5 }), 200);
   assert.ok(!sameEmission(spectrum, faster));
+  assert.ok(!sameEmission(spectrum, { ...spectrum, reverse: true }));
   assert.equal(transitionMs(off, red), 300);
   assert.ok(sameEmission(red, structuredClone(red)));
   assert.ok(!sameEmission(red, blue));
@@ -342,7 +343,7 @@ test("o Spectrum varia do magenta ao laranja ao longo da posição", () => {
 
 test("REF-042 · ciclo do Spectrum como no firmware 0105", () => {
   // Nível 5 grava o byte 0 (40 tiques por passo); nível 0, o byte 5 (240).
-  assert.deepEqual([5, 2, 0].map(spectrumStepMs), [24, 96, 144]);
+  assert.deepEqual([5, 2, 0].map(spectrumStepMs), [35.5, 142, 213]);
   assert.deepEqual([null, -1, 6].map(spectrumStepMs), [null, null, null]);
   const hex = (step) => rgbToHex(spectrumCycleColor(step));
   assert.deepEqual([0, 32, 64, 96, 128, 160, 192].map(hex), [

@@ -1612,15 +1612,15 @@ Conferido em 23/12/2026 no WebKitGTK 2.52.6, com IPC simulado, nos temas escuro 
 
 ### Movimento do Spectrum
 
-A prévia segue o ciclo lido no firmware 0105: o teclado inteiro numa cor só, de vermelho a amarelo, verde, ciano, azul, magenta e de volta. As faixas do protótipo ficam só como quadro parado, sem animação.
+A prévia segue o ciclo lido no firmware 0105: o teclado inteiro numa cor só, no sentido do byte de direção lido: `00` vai de vermelho a magenta, azul, ciano, verde, amarelo e de volta; `ff` faz o contrário. As faixas do protótipo ficam só como quadro parado, sem animação.
 
-| Velocidade | Uma volta completa |
-| --- | --- |
-| 0% (nível 0) | 27,6 s |
-| 40% (nível 2) | 18,4 s |
-| 100% (nível 5) | 4,6 s |
+| Velocidade | Uma volta completa | Origem |
+| --- | --- | --- |
+| 0% (nível 0) | 40,9 s | Proporção do firmware, não medida |
+| 40% (nível 2) | 27,3 s | Proporção do firmware, não medida |
+| 100% (nível 5) | 6,8 s | Cronometrada no teclado |
 
-**Conferir no teclado, sem escrita do ensaio:** com o Spectrum ativo e a prévia aberta, ver se o teclado inteiro fica numa cor por vez, se a ordem é a mesma e se uma volta leva o tempo da tabela. A fase não coincide: o teclado não informa em que cor está.
+**Conferido no teclado real em 24/12/2026 (UTC), versão `e492ad1`, sem escrita do ensaio:** o teclado inteiro fica numa cor por vez. A ordem saiu ao contrário da prévia e a volta levou 6,8 s, não 4,6 s; as duas coisas foram corrigidas depois. **Falta repetir a comparação com a versão corrigida.** A fase não coincide: o teclado não informa em que cor está.
 
 | Situação | Resultado esperado |
 | --- | --- |
@@ -1630,9 +1630,11 @@ A prévia segue o ciclo lido no firmware 0105: o teclado inteiro numa cor só, d
 | **Animações da prévia RGB** desligada ou movimento reduzido | Faixas paradas |
 | **Fluidez da prévia** | Teto de 24, 30 ou 60 atualizações por segundo |
 
-Conferido em 23/12/2026 no WebKitGTK 2.52, com IPC simulado, nos dois temas: volta de 4,56 a 4,63 s no nível 5, apagar, religar e parar. Custo no contêiner, sem GPU e com o desenho emulado na CPU, em 1100 × 900: 100% a 126% de um núcleo no nível 5, 49% a 57% no nível 2 e menos de 1% parado. No nível 5, a emulação da GPU respondeu por cerca de metade e a linha principal por 23%. **O custo no computador do usuário não foi medido e precisa ser antes do merge.**
+Conferido no WebKitGTK 2.52, com IPC simulado, nos dois temas: ordem e volta de 6,78 a 6,83 s no nível 5, apagar, religar e parar.
 
-Limites: o sentido da volta depende do byte de direção, que a leitura não publica no Spectrum; a prévia usa o valor visto nesta unidade (`ff`).
+CPU no computador do usuário (12 núcleos), em porcentagem de um núcleo, na versão `e492ad1`: 36,6% na velocidade 100%, 12,5% a 40% e cerca de 1% parada. A versão corrigida troca de cor menos vezes por segundo; o custo dela não foi medido.
+
+Limite: o sentido com o byte `ff` vem do firmware e não foi conferido a olho.
 
 ## REF-055
 

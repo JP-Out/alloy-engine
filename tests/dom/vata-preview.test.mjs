@@ -216,7 +216,12 @@ test("REF-042 · o Spectrum percorre as cores, para fora de vista e retoma do po
   const host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);
-  const spectrum = { kind: "spectrum", gain: 1, stepMs: 24 };
+  const spectrum = {
+    kind: "spectrum",
+    gain: 1,
+    stepMs: 24,
+    reverse: false,
+  };
   const show = (emission, props = {}) =>
     act(async () =>
       root.render(
@@ -245,6 +250,26 @@ test("REF-042 · o Spectrum percorre as cores, para fora de vista e retoma do po
   await wait(300);
   assert.notEqual(color(), "#FF0000");
   assert.equal(group().dataset.moving, "true");
+
+  // Direção `00` no teclado: do vermelho para o magenta, não para o amarelo.
+  const mirrored = document.createElement("div");
+  const other = createRoot(mirrored);
+  await act(async () =>
+    other.render(
+      createElement(KeyboardPreview, {
+        geometry: KEYBOARD_GEOMETRIES[0],
+        emission: { ...spectrum, reverse: true },
+        layoutName: "ABNT2",
+        rate: "high",
+      }),
+    ),
+  );
+  await wait(300);
+  const back = mirrored
+    .querySelector(".vata-key")
+    .parentElement.style.getPropertyValue("--glow-light");
+  assert.match(back, /^#FF00(?!00)/, "vermelho para magenta");
+  await act(async () => other.unmount());
 
   // Configurações abertas por cima: para.
   await show(spectrum, { active: false });

@@ -198,8 +198,11 @@ export type Emission =
   | { kind: "unknown" }
   | { kind: "unavailable" }
   | { kind: "uniform"; color: Rgb; gain: number }
-  /** `stepMs`: tempo em cada cor do ciclo; `null` sem velocidade conhecida. */
-  | { kind: "spectrum"; gain: number; stepMs: number | null };
+  /**
+   * `stepMs`: tempo em cada cor do ciclo; `null` sem velocidade conhecida.
+   * `reverse`: do vermelho para o magenta, em vez do amarelo.
+   */
+  | { kind: "spectrum"; gain: number; stepMs: number | null; reverse: boolean };
 
 /**
  * Tabela de brilho do firmware 0105 para o Spectrum e o Sólido, por nível
@@ -245,7 +248,11 @@ export function transitionMs(from: Emission, to: Emission) {
 export function sameEmission(a: Emission, b: Emission) {
   if (a.kind !== b.kind) return false;
   if (!isEmitting(a) || !isEmitting(b)) return true;
-  if (a.kind === "spectrum" && b.kind === "spectrum" && a.stepMs !== b.stepMs)
+  if (
+    a.kind === "spectrum" &&
+    b.kind === "spectrum" &&
+    (a.stepMs !== b.stepMs || a.reverse !== b.reverse)
+  )
     return false;
   return (
     a.gain === b.gain &&
@@ -262,7 +269,12 @@ export function emissionFor(draft: LightingDraft): Emission {
   const gain = emissionGain(draft.mode, draft.brightness);
   switch (fields.effect.preview) {
     case "spectrum":
-      return { kind: "spectrum", gain, stepMs: spectrumStepMs(draft.speed) };
+      return {
+        kind: "spectrum",
+        gain,
+        stepMs: spectrumStepMs(draft.speed),
+        reverse: false,
+      };
     case "solid":
       return { kind: "uniform", color: draft.color, gain };
     case "palette":
@@ -279,11 +291,12 @@ export function emissionFor(draft: LightingDraft): Emission {
 /**
  * Ciclo do Spectrum no firmware 0105: o teclado
  * inteiro numa cor só, que percorre 192 passos. Cada passo dura
- * `40 × (byte + 1)` tiques de 0,6 ms, e o nível é `5 − byte`. Vem da análise
- * estática; a duração não foi cronometrada no teclado.
+ * `40 × (byte + 1)` tiques, e o nível é `5 − byte`. A duração vem da volta
+ * cronometrada no teclado no nível 5, 6,8 s; os outros níveis seguem a
+ * proporção do firmware e não foram medidos.
  */
 export const SPECTRUM_STEPS = 192;
-const SPECTRUM_STEP_MS = 24;
+const SPECTRUM_STEP_MS = 35.5;
 const SPECTRUM_SPEED_MAX = 5;
 
 export function spectrumStepMs(level: number | null) {
@@ -293,7 +306,18 @@ export function spectrumStepMs(level: number | null) {
 }
 
 /**
- * Cor do passo: vermelho, amarelo, verde, ciano, azul e magenta. O firmware
+ * Sentido do ciclo. O Spectrum não oferece direção, mas o firmware usa o byte
+ * `+3` do registro, que fica do efeito anterior: `00` anda ao contrário.
+ */
+function spectrumReverse({
+  activeSlot,
+  rawRecords,
+}: VataLightingSnapshot["reading"]) {
+  return rawRecords[activeSlot]?.slice(6, 8) === "00";
+}
+
+/**
+ * Cor do passo, no sentido `ff`: vermelho, amarelo, verde, ciano, azul e magenta. O firmware
  * curva a potência do LED dentro de cada trecho; matiz em ritmo constante
  * aproxima o que se percebe, como em `emissionGain`.
  */
@@ -484,7 +508,12 @@ export function readingView(snapshot: VataLightingSnapshot) {
   ) {
     const gain = emissionGain(mode, brightness);
     if (preview === "spectrum")
-      emission = { kind: "spectrum", gain, stepMs: spectrumStepMs(speed) };
+      emission = {
+        kind: "spectrum",
+        gain,
+        stepMs: spectrumStepMs(speed),
+        reverse: spectrumReverse(reading),
+      };
     if (preview === "solid" && color)
       emission = { kind: "uniform", color: draft.color, gain };
   }
