@@ -127,7 +127,7 @@ pub enum EffectReading {
 }
 
 /// Nível do configurador (`0–25`). A velocidade usa o nível exibido de
-/// [`super::speed_level`], que pode ser invertido em relação ao byte.
+/// [`super::speed_level`], invertido em relação ao byte.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 #[ts(rename = "VataLevelReading")]
@@ -178,8 +178,8 @@ impl DirectionChoice {
     }
 }
 
-/// Direção lida. O par `0xff`/`0x00` corresponde aos rótulos do configurador;
-/// o sentido físico só foi confirmado na Corrida das Sombras.
+/// Direção lida. O par `0xff`/`0x00` corresponde aos rótulos do configurador,
+/// vistos no teclado em cada efeito que a oferece (TESTING.md).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(rename = "VataDirectionReading")]
@@ -187,7 +187,6 @@ pub struct DirectionReading {
     pub raw: u8,
     /// `None` quando o bruto não corresponde a nenhum segmento.
     pub choice: Option<DirectionChoice>,
-    pub physical_confirmed: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
@@ -268,7 +267,7 @@ pub fn interpret(raw: &RawLighting) -> LightingReading {
     // A velocidade é exibida como nível que cresce com a rapidez
     // (`speed_level`); um byte sem nível no efeito fica em bruto.
     let speed = field(FieldKind::Speed).map(|support| Field {
-        value: super::speed_level(mode, record[2])
+        value: super::speed_level(record[2])
             .map_or(LevelReading::OutOfDomain { raw: record[2] }, |value| {
                 LevelReading::Level { value }
             }),
@@ -278,7 +277,6 @@ pub fn interpret(raw: &RawLighting) -> LightingReading {
         value: DirectionReading {
             raw: record[3],
             choice: DirectionChoice::of(record[3]),
-            physical_confirmed: mode == 12,
         },
         read: support.read,
     });
@@ -523,10 +521,12 @@ mod tests {
     fn brightness_zero_is_off_only_where_validated() {
         let off = read([0x04, 0x00, 0x03, 0xff, 0x00, 0xff, 0x00, 0x00]);
         assert_eq!(off.lit, LitState::Off);
-        // Passagem Dupla: brilho lido, mas zero não foi validado como apagado.
         let double = read([0x10, 0x00, 0x03, 0xff, 0x00, 0x00, 0xff, 0xff]);
-        assert_eq!(double.lit, LitState::Unknown);
-        assert_eq!(double.brightness.value, LevelReading::Level { value: 0 });
+        assert_eq!(double.lit, LitState::Off);
+        // Efeito fora do catálogo: ninguém viu o que o zero faz nele.
+        let unknown = read([0x13, 0x00, 0x03, 0xff, 0x00, 0x00, 0xff, 0xff]);
+        assert_eq!(unknown.lit, LitState::Unknown);
+        assert_eq!(unknown.brightness.value, LevelReading::Level { value: 0 });
     }
 
     #[test]
@@ -544,16 +544,17 @@ mod tests {
         let shadows = read([0x0c, 0x05, 0x03, 0x00, 0x00, 0xff, 0x00, 0x00]);
         let direction = shadows.direction.unwrap().value;
         assert_eq!(direction.choice, Some(DirectionChoice::Second));
-        assert!(direction.physical_confirmed);
         assert_eq!(shadows.lit, LitState::On);
         let odd = read([0x0c, 0x05, 0x03, 0x7f, 0x00, 0xff, 0x00, 0x00]);
         let direction = odd.direction.unwrap().value;
         assert_eq!((direction.raw, direction.choice), (0x7f, None));
 
-        // A Nuvem oferece cor, mas a leitura do efeito não foi confirmada.
+        // A Nuvem oferece todos os controles.
         let cloud = read([0x02, 0x05, 0x03, 0xff, 0x00, 0x10, 0x20, 0x30]);
-        assert_eq!(cloud.color, None);
-        assert_eq!(cloud.speed.unwrap().read, ReadConfirmation::Unconfirmed);
+        let color = cloud.color.unwrap().value;
+        assert_eq!((color.r, color.g, color.b), (0x10, 0x20, 0x30));
+        assert_eq!(cloud.speed.unwrap().read, ReadConfirmation::Confirmed);
+        assert!(cloud.direction.is_some());
     }
 
     /// REF-042: conferido no teclado com `00` em 24/12/2026.
@@ -614,18 +615,15 @@ mod tests {
                 LevelReading::OutOfDomain { raw: byte }
             );
         }
-        // A Corrida das Sombras tem o mesmo sentido, visto no teclado.
-        let shadows = read([0x0c, 0x05, 0x03, 0xff, 0x00, 0xff, 0x00, 0x00]);
-        assert_eq!(
-            shadows.speed.unwrap().value,
-            LevelReading::Level { value: 2 }
-        );
-        // Nos demais o sentido não foi verificado: o nível é o byte.
-        let rainbow = read([0x0b, 0x05, 0x03, 0xff, 0x00, 0xff, 0x00, 0x00]);
-        assert_eq!(
-            rainbow.speed.unwrap().value,
-            LevelReading::Level { value: 3 }
-        );
+        // Os demais efeitos têm o mesmo sentido, visto no teclado.
+        for mode in [2, 3, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15] {
+            let reading = read([mode, 0x05, 0x01, 0xff, 0x00, 0xff, 0x00, 0x00]);
+            assert_eq!(
+                reading.speed.unwrap().value,
+                LevelReading::Level { value: 4 },
+                "{mode}"
+            );
+        }
     }
 
     #[test]

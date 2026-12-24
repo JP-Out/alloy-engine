@@ -6,10 +6,10 @@ Unidade SONiX `0c45:5004`, revisão USB `1.05`, coleção `ff1c:0092`. Nomes e I
 
 | Parâmetro | Configurador oficial | Confirmado nesta unidade |
 | --- | --- | --- |
-| Brilho (B) | `+1`, 0–25, degrau bruto 1. A interface usa 26 posições discretas. | Modo 4: 5 → 0 → 5 por Linux, apagamento confirmado. Modo 16: 5 → 4 → 5 por Linux, sem observação visual. Leituras com controle físico também registraram 1. |
-| Velocidade (V) | `+2`, 0–25, degrau bruto 1 nos modos com o slider. | 0 a 5 no Spectrum e na Corrida das Sombras, com 0 e 5 escritos, relidos e vistos: 0 é a mais rápida. Os outros modos, os valores acima de 5 e o tempo por ciclo da Corrida das Sombras continuam em validação. |
-| Direção (D) | `+3`, opções discretas dependentes do efeito. Os handlers de Corrida das Sombras e Vulto do Spectro usam o par `0xff` e `0x00`. | `0x00` e `0xff` confirmados por escrita e leitura em Corrida das Sombras. O sentido visual foi confirmado nele em 24/12/2026; o dos outros modos e o domínio deles continuam pendentes. |
-| Cor global (C) | Tripla RGB em `+5..+7`, representação de 8 bits por canal (0–255). Algumas rotinas escrevem também a flag de cor variável `+4`, normalmente 0/1 no configurador. | Sólido aceitou #FF0000 e #0000FF. Mudança confirmada nas teclas, com as faixas laterais constantes. O efeito pode ignorar a tripla. |
+| Brilho (B) | `+1`, 0–25, degrau bruto 1. A interface usa 26 posições discretas. | Modo 4: 5 → 0 → 5 por Linux, apagamento confirmado. 0, 1 e 5 escritos, relidos e vistos nos 19 efeitos: apagado, fraco e forte. |
+| Velocidade (V) | `+2`, 0–25, degrau bruto 1 nos modos com o slider. | 0 e 5 escritos, relidos e vistos: 0 é a mais rápida nos modos 2 a 5 e 7 a 15. Os valores acima de 5 e o tempo por ciclo dos modos além do Spectrum continuam em validação. |
+| Direção (D) | `+3`, opções discretas dependentes do efeito. Os handlers de Corrida das Sombras e Vulto do Spectro usam o par `0xff` e `0x00`. | `0x00` e `0xff` escritos, relidos e vistos nos modos 2, 3, 12 e 18 em 24/12/2026, com o sentido que os rótulos descrevem. |
+| Cor global (C) | Tripla RGB em `+5..+7`, representação de 8 bits por canal (0–255). Algumas rotinas escrevem também a flag de cor variável `+4`, normalmente 0/1 no configurador. | Sólido aceitou #FF0000 e #0000FF. Mudança confirmada nas teclas, com as faixas laterais constantes. Vermelho e azul, com flag 0, também foram vistos nos modos 1, 2, 3, 5, 7 a 10 e 13 a 16. |
 | Paleta (P) | Quatro posições, 0–3, em `+0x11` no modo 17. Botões de vermelho, amarelo, verde e azul no pacote. | Pendente. |
 | Cor por tecla | Tripla RGB na paleta do modo 20, consultada por `10` e escrita por `11`. | Esc no índice 0. Magenta e ciano confirmados por HID e visualmente. Demais índices e persistência pendentes. |
 | Lateral (L) | Nenhum controle ou campo de zona independente foi comprovado no fluxo principal deste configurador. | Laterais acompanharam a seleção de Sólido. Mantiveram a cor quando as teclas mudaram de vermelho para azul. Endereçamento separado permanece inconclusivo. |
@@ -18,28 +18,28 @@ Os limites de 0–25 vêm dos handlers de brilho e velocidade. Eles definem o do
 
 ## Matriz por efeito
 
-**Lido** significa que o ID apareceu em uma resposta `05` da unidade. **Estático** indica nome e fluxo no pacote oficial. A escrita física de um parâmetro tem evidência separada da escrita do seletor de efeito.
+**Lido** significa que o ID apareceu em uma resposta `05` da unidade. **Estático** indica nome e fluxo no pacote oficial. **Ensaio de 24/12/2026** indica seleção e todos os controles da linha escritos, relidos e vistos no teclado ([TESTING.md](../../TESTING.md#resultado-do-catálogo-no-vata-pro-em-24122026-utc)). A escrita física de um parâmetro tem evidência separada da escrita do seletor de efeito.
 
 | ID | Nome oficial | Controles no app | Comportamento e limitações | Leitura | Escrita Linux | Persistência |
 | ---: | --- | --- | --- | --- | --- | --- |
-| 1 | Corredor | B, C | Cor e flag variável no fluxo. O handler de seleção atualiza `+4` junto com o efeito. | Lido | Estática | Pendente |
-| 2 | A Nuvem | B, V, D, C | Opções discretas de direção. Seleção escreve também `+4`. | Estático | Estática | Pendente |
-| 3 | Lamina Veloz | B, V, D, C condicional | O grupo de cor difere entre a entrada no painel e a seleção. O handler escreve `+4`. Validar visibilidade da cor e efeito dessa flag. | Estático | Estática | Pendente |
+| 1 | Corredor | B, C | Cor e flag variável no fluxo. O handler de seleção atualiza `+4` junto com o efeito. | Lido | Ensaio de 24/12/2026 | Pendente |
+| 2 | A Nuvem | B, V, D, C | Opções discretas de direção. Seleção escreve também `+4`. | Lido | Ensaio de 24/12/2026 | Pendente |
+| 3 | Lamina Veloz | B, V, D, C | O grupo de cor difere entre a entrada no painel e a seleção. O handler escreve `+4`. Com flag 0, a cor fixa foi vista. O efeito da flag 1 não foi ensaiado. | Lido | Ensaio de 24/12/2026 | Pendente |
 | 4 | Spectrum | B, V | Brilho 0 apagou e 5 restaurou a iluminação. Velocidade 3 → 4 → 3 por HID. | Lido | Brilho, velocidade e seleção na restauração após Sólido. | Brilho 0 ajustado fisicamente sobreviveu à reconexão. Persistência da escrita Linux de brilho e velocidade pendente. |
-| 5 | Respiração | B, V, C | Confirmar transição e duração do ciclo. | Lido | Estática | Pendente |
+| 5 | Respiração | B, V, C | Confirmar transição e duração do ciclo. | Lido | Ensaio de 24/12/2026 | Pendente |
 | 6 | Sólido | B, C | A troca deixou teclas e laterais em cor fixa. As teclas seguiram a cor global, com as laterais constantes. O Esc permaneceu vermelho enquanto sua tripla na paleta personalizada estava em ciano. | Lido | Seleção e cor fixa confirmadas. | Seleção Linux sobreviveu a um ciclo USB. Persistência da mudança de cor pendente. |
-| 7 | Reativo | B, V, C | Confirmar como acionamento e espera alteram a luz. | Estático | Estática | Pendente |
-| 8 | Ondular | B, V, C | Seleção inclui `+4`. Duração e propagação pendentes. | Lido | Estática | Pendente |
-| 9 | Reativo (Horizontal) | B, V, C | Seleção inclui `+4`. Movimento horizontal ainda não documentado em bancada. | Estático | Estática | Pendente |
-| 10 | Florescer Gélido | B, V, C | Forma e tempo do efeito pendentes. | Estático | Estática | Pendente |
-| 11 | Rainbow | B, V | Sem seletor de cor global no ramo analisado. | Lido | Estática | Pendente |
+| 7 | Reativo | B, V, C | Confirmar como acionamento e espera alteram a luz. | Lido | Ensaio de 24/12/2026 | Pendente |
+| 8 | Ondular | B, V, C | Seleção inclui `+4`. Duração e propagação pendentes. | Lido | Ensaio de 24/12/2026 | Pendente |
+| 9 | Reativo (Horizontal) | B, V, C | Seleção inclui `+4`. Movimento horizontal ainda não documentado em bancada. | Lido | Ensaio de 24/12/2026 | Pendente |
+| 10 | Florescer Gélido | B, V, C | Forma e tempo do efeito pendentes. | Lido | Ensaio de 24/12/2026 | Pendente |
+| 11 | Rainbow | B, V | Sem seletor de cor global no ramo analisado. | Lido | Ensaio de 24/12/2026 | Pendente |
 | 12 | Corrida das Sombras | B, V, D | `0xff` → `0x00` → `0xff` confirmado por HID. Sentidos vistos em 24/12/2026, com brilho 0, 1 e 5 e velocidade 0 e 5. | Lido | Seleção, brilho, velocidade e direção confirmados por leitura. | Pendente |
-| 13 | Tornado | B, V, C | Forma e direção interna do efeito pendentes. | Lido | Estática | Pendente |
-| 14 | Recarregar | B, V, C | Forma e tempo do efeito pendentes. | Estático | Estática | Pendente |
-| 15 | A Matrix | B, V, C | Caso presente no configurador brasileiro. | Estático | Estática | Pendente |
-| 16 | Passagem Dupla | B, C | Brilho 5 → 4 → 5 conferido por HID. Sem validação visual desse intervalo. | Lido | Brilho confirmado | Escrita Linux pendente |
-| 17 | Surmount | B, P | Quatro escolhas de paleta em campo dedicado. Sem confirmação de cor RGB livre. | Estático | Estática | Pendente |
-| 18 | Vulto do Spectro | B, D | Opções discretas de direção. Sem slider de velocidade no ramo analisado. | Estático | Estática | Pendente |
+| 13 | Tornado | B, V, C | Forma e direção interna do efeito pendentes. | Lido | Ensaio de 24/12/2026 | Pendente |
+| 14 | Recarregar | B, V, C | Forma e tempo do efeito pendentes. | Lido | Ensaio de 24/12/2026 | Pendente |
+| 15 | A Matrix | B, V, C | Caso presente no configurador brasileiro. | Lido | Ensaio de 24/12/2026 | Pendente |
+| 16 | Passagem Dupla | B, C | Brilho 5 → 4 → 5 conferido por HID. 0, 1 e 5 vistos em 24/12/2026. | Lido | Ensaio de 24/12/2026 | Pendente |
+| 17 | Surmount | B, P | Quatro escolhas de paleta em campo dedicado. Sem confirmação de cor RGB livre. | Lido | Ensaio de 24/12/2026, menos a paleta | Pendente |
+| 18 | Vulto do Spectro | B, D | Opções discretas de direção. Sem slider de velocidade no ramo analisado. | Lido | Ensaio de 24/12/2026 | Pendente |
 | 20 | Customizável | B e editor personalizado | O Esc exibiu magenta e ciano nas rodadas de edição individual. A paleta e o efeito originais foram restaurados. | Efeito e paleta do slot 0 lidos | Seleção e cor do Esc confirmadas por leitura e observação visual da tecla. | Pendente após reconexão. |
 
 O ID 19 não tem nome em `[MODE]` e salta para a saída do seletor de efeitos sem um caso de configuração. Não oferecer esse ID. Códigos lidos sem rótulo reconhecido devem ser exibidos como desconhecidos e preservados.

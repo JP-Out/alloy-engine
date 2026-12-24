@@ -136,7 +136,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         DeviceImageOutcome::decl(&config),
         PendingImport::decl(&config),
         FieldKind::decl(&config),
-        Compatibility::decl(&config),
         DirectionSet::decl(&config),
         FieldDomain::decl(&config),
         ReadConfirmation::decl(&config),

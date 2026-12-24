@@ -9,7 +9,7 @@
 //! A interface só desenha o que [`access`] devolve; não há regra paralela.
 //!
 //! **Interruptor.** Existe onde brilho zero equivale a apagado com evidência
-//! ([`zero_turns_off`]: Spectrum, Sólido e Corrida das Sombras). Desligar grava brilho 0; religar
+//! ([`zero_turns_off`]: todos os do catálogo). Desligar grava brilho 0; religar
 //! grava a referência, o último brilho positivo confirmado do slot 0, guardado
 //! pelo Alloy fora do teclado. O brilho é um byte por slot no firmware (a troca
 //! de efeito o preserva), por isso a referência também é por slot.
@@ -181,7 +181,7 @@ pub fn offered_levels(mode: u8, kind: FieldKind) -> Vec<u8> {
     let mut levels: Vec<u8> = level_domain(mode, kind)
         .iter()
         .filter_map(|raw| match kind {
-            FieldKind::Speed => speed_level(mode, *raw),
+            FieldKind::Speed => speed_level(*raw),
             FieldKind::Brightness if *raw == 0 && zero_turns_off(mode) => None,
             _ => Some(*raw),
         })
@@ -229,7 +229,7 @@ pub fn resolve(intent: Intent, raw: &RawLighting, restore: Option<u8>) -> Result
         Intent::Brightness { value: 0 } if toggle.is_some() => return Err(Refusal::OutOfDomain),
         Intent::Brightness { value } => Change::Brightness { value },
         Intent::Speed { value } => Change::Speed {
-            value: speed_raw(record[0], value).ok_or(Refusal::OutOfDomain)?,
+            value: speed_raw(value).ok_or(Refusal::OutOfDomain)?,
         },
         Intent::Direction { choice } => Change::Direction { choice },
         Intent::Color { r, g, b } => Change::Color { r, g, b },
@@ -252,7 +252,7 @@ mod tests {
     #[test]
     fn access_lists_only_the_evidence_of_the_current_mode() {
         let lit = access(&spectrum(5), None).unwrap();
-        assert_eq!(lit.effects, [4, 6, 12, 20]);
+        assert_eq!(lit.effects, crate::vata::EFFECT_IDS);
         assert_eq!(lit.brightness, [1, 2, 3, 4, 5]);
         assert_eq!(lit.speed, [0, 1, 2, 3, 4, 5]);
         assert!(!lit.color);
@@ -276,11 +276,6 @@ mod tests {
             }),
             "zero apaga também no Sólido"
         );
-        let mut double = spectrum(5);
-        double.records[0][0] = 16;
-        let double = access(&double, None).unwrap();
-        assert_eq!(double.toggle, None);
-        assert_eq!(double.brightness, [4, 5]);
         let mut unknown = spectrum(5);
         unknown.records[0][0] = 19;
         assert_eq!(access(&unknown, None), None);
@@ -327,12 +322,6 @@ mod tests {
         assert_eq!(
             resolve(Intent::Lighting { on: true }, &spectrum(5), Some(5)),
             Err(Refusal::NoChange)
-        );
-        let mut double = spectrum(5);
-        double.records[0][0] = 16;
-        assert_eq!(
-            resolve(Intent::Lighting { on: false }, &double, None),
-            Err(Refusal::NotPermitted)
         );
     }
 
@@ -392,7 +381,7 @@ mod tests {
     #[test]
     fn the_lock_exists_only_when_the_switch_can_turn_the_lighting_on() {
         let base = original();
-        for mode in [4, 6, 12, 16, 20] {
+        for mode in crate::vata::EFFECT_IDS {
             for brightness in 0..=6 {
                 for restore in [None, Some(0), Some(1), Some(3), Some(5), Some(7)] {
                     let raw = with(&base, [mode, brightness, 3, 0xff, 0, 0xff, 0xff, 0xff]);
@@ -512,7 +501,7 @@ mod tests {
 
     #[test]
     fn brightness_never_turns_the_lighting_off_only_the_switch_does() {
-        for mode in [4, 6, 12] {
+        for mode in crate::vata::EFFECT_IDS {
             for restore in [None, Some(3)] {
                 let raw = with(&original(), [mode, 5, 3, 0xff, 0, 0xff, 0xff, 0xff]);
                 assert_eq!(
@@ -560,18 +549,25 @@ mod tests {
         }
     }
 
-    /// REF-037: a direção só é liberada onde o par foi escrito e relido, e só
-    /// a partir de um byte que a interface sabe devolver.
+    /// REF-041: cada efeito libera só os controles que oferece, todos vistos no
+    /// teclado; a direção, só a partir de um byte que a interface sabe devolver.
     #[test]
-    fn direction_is_released_only_in_the_shadow_race() {
+    fn every_effect_releases_exactly_the_controls_it_offers() {
         use DirectionChoice::{First, Second};
         let toward = |choice| Intent::Direction { choice };
         for id in crate::vata::EFFECT_IDS {
             let raw = with(&original(), [id, 5, 3, 0xff, 0, 0xff, 0, 0]);
-            assert_eq!(access(&raw, None).unwrap().direction, id == 12, "{id}");
+            let access = access(&raw, None).unwrap();
+            let effect = crate::vata::effect(id).unwrap();
+            let offers = |kind| effect.fields.iter().any(|field| field.kind == kind);
+            assert_eq!(access.brightness, [1, 2, 3, 4, 5], "{id}");
+            assert_eq!(!access.speed.is_empty(), offers(FieldKind::Speed), "{id}");
+            assert_eq!(access.color, offers(FieldKind::Color), "{id}");
+            assert_eq!(access.direction, offers(FieldKind::Direction), "{id}");
+            assert!(access.toggle.is_some_and(|toggle| toggle.lit), "{id}");
             assert_eq!(
                 resolve(toward(Second), &raw, None),
-                if id == 12 {
+                if access.direction {
                     Ok(Change::Direction { choice: Second })
                 } else {
                     Err(Refusal::NotPermitted)
@@ -587,8 +583,7 @@ mod tests {
             resolve(toward(First), &odd, None),
             Err(Refusal::NotPermitted)
         );
-        // Ensaio de 24/12/2026: brilho, velocidade e interruptor liberados, com
-        // o byte 0 como a velocidade mais rápida.
+        // O byte 0 é a velocidade mais rápida.
         let access = access(&up, Some(5)).unwrap();
         assert_eq!(access.brightness, [1, 2, 3, 4, 5]);
         assert_eq!(access.speed, [0, 1, 2, 3, 4, 5]);

@@ -18,6 +18,7 @@ import {
   hsvToRgb,
 } from "../src/features/vata/color.ts";
 import {
+  catalog,
   clampLevel,
   clampPalette,
   detectedKeyboard,
@@ -75,12 +76,11 @@ test("modos desconhecidos não têm campos nem leitura presumida", () => {
   assert.equal(emissionFor({ ...initialDraft, mode: 99 }).kind, "unavailable");
 });
 
-test("compatibilidade, leitura e escrita são perguntas independentes", () => {
+test("leitura e escrita são perguntas independentes", () => {
   const brightness = fieldsFor(4).effect.fields.find(
     (field) => field.kind === "brightness",
   );
   assert.ok(brightness);
-  assert.ok("compatibility" in brightness);
   assert.ok("read" in brightness);
   assert.ok("write" in brightness);
 });
@@ -95,13 +95,11 @@ test("o brilho começa em 1 onde zero apaga; a velocidade inclui o zero", () => 
   assert.deepEqual(levelsFor(4, "brightness"), [1, 2, 3, 4, 5]);
   assert.deepEqual(levelsFor(6, "brightness"), [1, 2, 3, 4, 5]);
   assert.deepEqual(levelsFor(4, "speed"), [0, 1, 2, 3, 4, 5]);
-  assert.deepEqual(levelsFor(16, "brightness"), [4, 5]);
-  // Sem nível liberado (ou efeito desconhecido): só o domínio documentado.
-  for (const mode of [11, 99]) {
-    const levels = levelsFor(mode, "brightness");
-    assert.equal(levels[0], 0);
-    assert.equal(levels.at(-1), VATA_LEVEL_MAX);
-  }
+  assert.deepEqual(levelsFor(16, "brightness"), [1, 2, 3, 4, 5]);
+  // Efeito desconhecido: só o domínio documentado.
+  const levels = levelsFor(99, "brightness");
+  assert.equal(levels[0], 0);
+  assert.equal(levels.at(-1), VATA_LEVEL_MAX);
 });
 
 test("trocar de efeito na demonstração leva os níveis aos do novo efeito", () => {
@@ -111,7 +109,6 @@ test("trocar de efeito na demonstração leva os níveis aos do novo efeito", ()
   assert.equal(spectrum.speed, 5);
   assert.equal(isLit(spectrum), true);
   assert.equal(selectEffect(initialDraft, 16).brightness, 5);
-  assert.equal(selectEffect(dim, 16).brightness, 4);
 });
 
 test("níveis e paleta são limitados aos domínios brutos", () => {
@@ -160,19 +157,16 @@ test("o interruptor desliga e religa sem tocar o brilho", () => {
   assert.deepEqual(toggleLighting(off), initialDraft);
 });
 
-test("o zero só apaga onde isso foi observado (Spectrum, Sólido e Corrida das Sombras)", () => {
-  for (const mode of [4, 6, 12]) {
-    assert.equal(zeroTurnsOff(mode), true, String(mode));
-    const draft = withBrightness({ ...initialDraft, mode }, 0);
-    assert.equal(isLit(draft), false, String(mode));
-    assert.equal(emissionFor(draft).kind, "off", String(mode));
+test("o zero apaga em todos os efeitos do catálogo, e só neles", () => {
+  for (const { id } of catalog) {
+    assert.equal(zeroTurnsOff(id), true, String(id));
+    const draft = withBrightness({ ...initialDraft, mode: id }, 0);
+    assert.equal(isLit(draft), false, String(id));
+    assert.equal(emissionFor(draft).kind, "off", String(id));
   }
-  for (const mode of [1, 2, 3, 11, 16, 17, 20]) {
-    assert.equal(zeroTurnsOff(mode), false, String(mode));
-    const draft = withBrightness({ ...initialDraft, mode }, 0);
-    assert.equal(isLit(draft), true, String(mode));
-    assert.notEqual(emissionFor(draft).kind, "off", String(mode));
-  }
+  assert.equal(zeroTurnsOff(19), false);
+  const unknown = withBrightness({ ...initialDraft, mode: 19 }, 0);
+  assert.equal(isLit(unknown), true);
 });
 
 test("REF-042 · brilho e duração das transições da prévia", () => {
@@ -186,7 +180,7 @@ test("REF-042 · brilho e duração das transições da prévia", () => {
     assert.ok(gains.every((gain, i) => i === 0 || gain > gains[i - 1]));
   }
   // Sem tabela conhecida, a intensidade não é inventada.
-  assert.equal(emissionGain(17, 2), 1);
+  assert.equal(emissionGain(19, 2), 1);
   assert.equal(emissionGain(6, 25), 1);
   const red = {
     kind: "uniform",
@@ -230,7 +224,7 @@ test("inventário real sem leitura: estado desconhecido e nenhum controle físic
   assert.equal(live.shows.speed, true);
   assert.equal(live.shows.color, false);
   assert.equal(
-    lightingView({ ...initialDraft, mode: 3 }, demo).shows.colorPending,
+    lightingView({ ...initialDraft, mode: 3 }, demo).shows.color,
     true,
   );
   assert.equal(

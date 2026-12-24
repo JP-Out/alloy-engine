@@ -1625,6 +1625,23 @@ Liberado: brilho 1 a 5, interruptor e velocidade 0 a 5. Os níveis intermediári
 
 **Pela tela do Alloy, no mesmo dia, versão `13f9bd4`:** o usuário confirmou no teclado o efeito, o brilho em 0%, a velocidade em 0%, a direção para cima, desligar, ligar e a volta ao Sólido. As leituras bateram com cada passo. Em "desligar", a primeira leitura do roteiro trouxe a iluminação ligada: pelos registros do Alloy, ela cabe no intervalo em que o usuário já tinha religado, antes de desligar de novo. O registro do perfil 1 era `06 05 00 00 00 5b 38 0a` antes e depois, e os três registros continuavam iguais à cópia após reiniciar o computador. Foram uma gravação do roteiro e 14 pela tela, todas confirmadas pela releitura em 60 a 63 ms. A lista de efeitos em colunas, que veio depois da main, não foi vista nesse teste.
 
+### Resultado do catálogo no VATA PRO em 24/12/2026 (UTC)
+
+Roteiro automático, versão `3ce8b57`, perfil 1, com autorização do usuário. Uma execução, das 13:43 às 13:53, com 122 escritas. Os 16 efeitos foram respondidos e todos os valores, relidos.
+
+| Campo | Resultado |
+| --- | --- |
+| Brilho 0, 1 e 5 | Apagado, fraco e forte nos 16 |
+| Velocidade 0 e 5 | 0 é a mais rápida em 2, 3, 5, 7, 8, 9, 10, 11, 13, 14 e 15 (2 e 7 na repetição) |
+| Direção `ff` e `00` | Como a tela do roteiro disse em 2, 3 e 18 |
+| Cor vermelha e azul | Vistas em 1, 2, 3, 5, 7, 8, 9, 10, 13, 14, 15 e 16 |
+
+O registro do perfil 1 era `06 05 00 00 00 5b 38 0a` antes e depois, e os três registros voltaram iguais à cópia.
+
+**Repetição de A Nuvem (2) e Reativo (7), 14:00 a 14:02:** na primeira execução, o usuário respondeu 5 como a mais rápida em A Nuvem e "iguais" em Reativo, e pediu para refazer os dois. Na repetição, com 27 escritas, 0 foi a mais rápida nos dois, e brilho, cor e a direção de A Nuvem passaram de novo. O original voltou, conferido pela releitura.
+
+Liberado: os 19 efeitos no seletor, com brilho 1 a 5, interruptor, velocidade 0 a 5, direção e cor onde cada um tem o controle. Os níveis intermediários não foram ensaiados nesses efeitos. Os controles novos ainda não foram usados pela tela do Alloy no teclado real.
+
 ### Roteiro automático
 
 `diagnosticos/redragon/testes/efeitos_vata.py`. Exige autorização: escreve no teclado e a seleção de efeito fica na memória do aparelho. Com o Alloy fechado e o perfil 1 ativo:
@@ -1644,7 +1661,7 @@ sudo -g alloy-hid python3 diagnosticos/redragon/testes/efeitos_vata.py --restaur
 
 O comando confere a cópia, para se algo fora dos campos do ensaio tiver mudado, escreve só o que difere, numa transação, relê e só então marca a cópia como devolvida.
 
-Usa só amostras: brilho 0, 1 e 5, velocidade 0 e 5, os dois sentidos e duas cores. São até 9 transações na corrida e até 117 no catálogo, contando a devolução; repetir um efeito com `r` soma até 8. Segue os limites do auxiliar, com 500 ms entre escritas e no máximo 20 por minuto, e para em 180 por execução. O catálogo leva cerca de 6 minutos, sem contar as respostas.
+Cada efeito só começa depois de um Enter, porque na Corrida das Sombras a primeira passada foi rápida demais para julgar; `q` nesse ponto para o ensaio e devolve o original. Usa só amostras: brilho 0, 1 e 5, velocidade 0 e 5, os dois sentidos e duas cores. São até 9 transações na corrida e até 117 no catálogo, contando a devolução; repetir um efeito com `r` soma até 10 (A Nuvem e Lâmina Veloz, que têm todos os controles). Segue os limites do auxiliar, com 500 ms entre escritas e no máximo 20 por minuto, e para em 180 por execução. O catálogo leva cerca de 6 minutos, sem contar as respostas.
 
 | O que libera | Critério |
 | --- | --- |
