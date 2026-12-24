@@ -31,6 +31,15 @@
   --alloy-card-outline-hover: rgb(255 255 255 / 22%);
   --alloy-text-disabled: rgb(255 255 255 / 30%);
   --alloy-tooltip-size: 280px;
+  /* Amostras dos acabamentos Alloy Core (REF-065): cor do desenho, igual nos
+     dois temas; não são cores de interface. */
+  --alloy-finish-teal: #0e444b;
+  --alloy-finish-green: #647451;
+  --alloy-finish-black: #383d46;
+  --alloy-finish-white: #e1e4e3;
+  --alloy-finish-blue: #3e6484;
+  --alloy-finish-red: #9e4d48;
+  --alloy-finish-yellow: #c69a4e;
 }
 
 :root[data-theme="light"] {

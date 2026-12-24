@@ -1187,7 +1187,7 @@ Sem hardware: nenhum relatório HID, ACL, udev, captura de digitação ou escrit
 
 - O catálogo aberto não tem quadro no Figma; usa o padrão de listas contextuais do Design System.
 - A ajuda contextual da prévia ("Sobre a prévia do teclado") junto à legenda "ABNT2 Full Size" foi pedida e não existe no Figma.
-- Os ícones de Espalhar e Convergir (Lucide) não constam no protótipo; a foto de Configurações é a ilustração genérica existente; o nome vem do inventário (`Redragon VATA PRO K580RGB-PRO ABNT2` na simulação) e não o curto do protótipo.
+- Os ícones de Espalhar e Convergir (Lucide) não constam no protótipo; a imagem de Configurações é o desenho Alloy Core (REF-065); o nome vem do inventário (`Redragon VATA PRO K580RGB-PRO ABNT2` na simulação) e não o curto do protótipo.
 - A prévia de efeitos sem modelo visual fica neutra e só descreve isso no rótulo acessível.
 - O título recebe anel de foco após a navegação, o mesmo padrão já usado no ASTRO.
 - Não verificado: estado indisponível com inventário real (sem VATA real nesta máquina; coberto por teste de unidade), toque e Stable.
@@ -2389,6 +2389,20 @@ Os slots carregados foram vistos pelo usuário em outra reconexão: ele acompanh
 
 **Falta no aparelho:** ler identificação e bateria do mouse real, depois do acesso do app a ele.
 
+## REF-065 · Editar dispositivo
+
+**Automatizado.**
+
+- **Núcleo e banco:** desenho de outra categoria recusado; migração do schema 8 com os dados preservados; nome e aparência salvos juntos por unidade ou por modelo; falha entre os dois sem gravação parcial.
+- **Interface** (`tests/dom/device-editor.test.mjs`): opções de cada aparelho, rascunho e prévia, Cancelar, X e Esc, aviso de restauração, nome inválido, janela presa durante a gravação, falha ao salvar e aparelho não reconhecido.
+- **Desenhos** (mesmo arquivo): as 70 combinações, sem arquivo faltando ou sobrando. Medidos à parte, todos têm pelo menos 27% de pixels visíveis, longe do limite de 10% que acusa um quadro em branco (REF-045).
+
+**Aplicativo Dev compilado, WebKitGTK sob Xvfb, em 24/12/2026, com aparelhos simulados.** Headset, mouse e teclado nos dois temas; português e inglês; larguras de 1440 e 360 px e altura mínima de 460 px; edição só pelo teclado; Home em grade e em lista; aparência e nome mantidos depois de fechar e abrir o Alloy; restauração. Em 20 aberturas seguidas da janela, a prévia apareceu em todas. O ensaio achou quatro defeitos, corrigidos: textos centralizados, X pequeno demais, foco invisível nas cores e nos seletores (ao entrar com Tab e, achado na revisão, ao mudar com as setas), e barra de rolagem sobre os campos.
+
+**Falta no computador do usuário.** Trocar a aparência do A50 e do VATA reais, reconectar, trocar de porta USB e reiniciar o Alloy. Nada é gravado nos aparelhos. O banco passa ao schema 9: usar perfil separado, porque versões anteriores o recusam.
+
+Para refazer os desenhos a partir do Figma: `node scripts/alloy-core-drawings.mjs <exportação.json>`.
+
 ## REF-069 · Iniciar com o sistema
 
 **Automatizado.** `platform::linux::autostart` cobre a decisão por sessão (Hyprland, Hyprland com uwsm, GNOME, KDE, XFCE, Cinnamon, sway e sessão sem nome), a entrada gravada, removida, desligada pelo ambiente ou recusada, e os dois formatos da linha. `instance.rs` confere que uma abertura automática não traz a janela para a frente. `tests/dom/autostart.test.mjs` confere o que a tela mostra em cada caso.
@@ -2406,5 +2420,6 @@ Os slots carregados foram vistos pelo usuário em outra reconexão: ele acompanh
 | Iniciar minimizado | Só o ícone na bandeja; abrir pelo lançador mostra a janela |
 | Bandeja que some, ou ausente por 20 s | A janela aparece |
 | Pasta de início automático impossível de gravar | A chave continua desligada, com o motivo na linha |
+| Restaurar padrões (conferido na revisão) | A entrada é removida |
 
 **Falta no computador do usuário**, com o pacote instalado: colar a linha em `modules/autostart.lua`, sair e entrar na sessão com a chave ligada, com Iniciar minimizado e com a chave desligada. As sessões acima foram simuladas; nenhum GNOME ou KDE real foi usado.

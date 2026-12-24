@@ -118,6 +118,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         KeyboardPreference::decl(&config),
         SessionRoute::decl(&config),
         PreferenceScope::decl(&config),
+        Finish::decl(&config),
+        DeviceAppearance::decl(&config),
         LocalDevicePreference::decl(&config),
         SettingsSnapshot::decl(&config),
         SettingsUpdate::decl(&config),

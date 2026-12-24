@@ -32,7 +32,7 @@
     "allow-set-home-view-preference",
     "allow-get-settings",
     "allow-update-settings",
-    "allow-rename-device",
+    "allow-personalize-device",
     "allow-set-device-battery",
     "allow-set-device-keyboard",
     "allow-set-device-highlight-keys",
