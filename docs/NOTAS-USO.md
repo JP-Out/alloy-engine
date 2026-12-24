@@ -779,7 +779,7 @@ Ajustes de regras, estados, navegação e interação. Inclui, futuramente, regr
 ### REF-041 — Ampliar o catálogo de efeitos de iluminação do teclado e validar seus controles
 
 - **Data:** 13/12/2026
-- **Status:** Em andamento — os 16 efeitos que faltavam foram vistos no teclado em 24/12/2026 ([TESTING.md](../TESTING.md#resultado-do-catálogo-no-vata-pro-em-24122026-utc)) e a lista passa a ter os 19, com os controles de cada um. Falta repetir a velocidade de A Nuvem e Reativo. A paleta do Surmount e o editor do Customizável ficam fora.
+- **Status:** Em revisão (PR #110) — os 16 efeitos que faltavam foram vistos no teclado em 24/12/2026 ([TESTING.md](../TESTING.md#resultado-do-catálogo-no-vata-pro-em-24122026-utc)) e a lista passa a ter os 19, com os controles de cada um. A paleta do Surmount e o editor do Customizável ficam fora.
 - **Seletor (24/12/2026):** alternativa A da [prancha](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/?node-id=920-56307) aprovada pelo usuário e implementada. A lista abre em colunas de 7 a partir do oitavo efeito, com as colunas que couberem no cartão, e ← → trocam de coluna. Aparecem só os efeitos liberados e o que estiver ativo no teclado.
 - **Área:** Teclado / Iluminação / Catálogo de efeitos (seletor de efeito e controles de cada efeito)
 - **Categoria:** Lógica e comportamento funcional

@@ -285,8 +285,8 @@ pub fn zero_turns_off(id: u8) -> bool {
 pub const SPEED_SLOWEST: u8 = 5;
 
 /// Nível de velocidade exibido para o byte `+2`: `5 − bruto`, de 0 (mais lento)
-/// a 5 (mais rápido). O byte 0 foi visto como o mais rápido nos efeitos com
-/// esse controle (TESTING.md; A Nuvem e Reativo esperam a repetição do ensaio). Um byte acima de 5 não tem nível: no Spectrum
+/// a 5 (mais rápido). O byte 0 foi visto como o mais rápido em todos os
+/// efeitos com esse controle (TESTING.md). Um byte acima de 5 não tem nível: no Spectrum
 /// ele congela o ciclo, nos demais não foi ensaiado. É a única fonte da regra
 /// para a leitura, o contrato de escrita e a intenção; o byte gravado continua
 /// bruto.
