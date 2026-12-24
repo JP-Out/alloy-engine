@@ -284,7 +284,9 @@
 .vata-catalog {
   position: absolute;
   z-index: 20;
-  inset-inline: 0;
+  inset-inline-start: 0;
+  inline-size: 100%;
+  min-inline-size: 100%;
   max-block-size: min(320px, 60vh);
   margin: 0;
   padding: 4px;
@@ -295,6 +297,13 @@
   border: 1px solid var(--vata-outline-high);
   border-radius: 8px;
   outline: none;
+}
+
+/* Mais de sete efeitos: colunas de 7, com as medidas de EffectPicker (REF-041). */
+.vata-catalog[data-columns] {
+  display: grid;
+  grid-auto-flow: column;
+  column-gap: 4px;
 }
 
 .vata-catalog[data-placement="below"] {
@@ -315,7 +324,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 8px 12px;
+  padding: 10px 12px;
   border-radius: 6px;
   font-size: 14px;
   line-height: 20px;
