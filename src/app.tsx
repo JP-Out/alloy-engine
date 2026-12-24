@@ -61,6 +61,7 @@ import {
   effectiveDevices,
   personalizable,
 } from "./features/settings/preferences";
+import { DexPage } from "./features/dex/page";
 import { isDemoInventory } from "./features/vata/model";
 import { VataLighting } from "./features/vata/page";
 import { VataSettings } from "./features/vata/settings";
@@ -764,6 +765,32 @@ function AppContent({
                     global={prefs}
                   />
                 )
+              ) : device?.model === "logitech_superlight2_dex" ? (
+                <DexPage
+                  key={`${device.id}:${device.generation}`}
+                  settings={route.view === "settings"}
+                  device={device}
+                  visible={!settingsOpen}
+                  heading={heading}
+                  originalName={
+                    original.find(({ id }) => id === device.id)?.displayName ??
+                    device.displayName
+                  }
+                  preferences={preferences?.find(({ id }) => id === device.id)}
+                  global={prefs}
+                  preferencesBusy={store.pending || !store.snapshot}
+                  preferencesError={store.error}
+                  onRename={(name) =>
+                    store.write((revision) =>
+                      renameDevice(device.id, name, revision),
+                    )
+                  }
+                  onBattery={(battery) =>
+                    store.write((revision) =>
+                      saveDeviceBattery(device.id, battery, revision),
+                    )
+                  }
+                />
               ) : (
                 <div
                   className={

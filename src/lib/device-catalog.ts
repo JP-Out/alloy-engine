@@ -27,6 +27,10 @@ export const deviceCatalog = {
     model: "K580RGB-PRO",
     keyboard: { layout: "abnt2", format: "full_size" },
   },
+  logitech_superlight2_dex: {
+    manufacturer: "Logitech",
+    model: "PRO X SUPERLIGHT 2 DEX",
+  },
 } as const satisfies Record<Exclude<DeviceModel, "unknown">, ModelEntry>;
 
 /** Entrada do modelo; `null` para um periférico fora do catálogo. */

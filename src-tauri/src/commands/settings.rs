@@ -511,6 +511,7 @@ fn device_image_entry(
     let component = match model {
         DeviceModel::AstroA50Gen4PcXbox => "image_astro_a50",
         DeviceModel::RedragonVataProAbnt2 => "image_vata_pro",
+        DeviceModel::LogitechSuperlight2Dex => "image_superlight2_dex",
         DeviceModel::Unknown => return None,
     };
     let (level, code) = match outcome {
