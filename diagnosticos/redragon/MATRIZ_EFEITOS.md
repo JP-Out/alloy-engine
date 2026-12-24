@@ -7,7 +7,7 @@ Unidade SONiX `0c45:5004`, revisão USB `1.05`, coleção `ff1c:0092`. Nomes e I
 | Parâmetro | Configurador oficial | Confirmado nesta unidade |
 | --- | --- | --- |
 | Brilho (B) | `+1`, 0–25, degrau bruto 1. A interface usa 26 posições discretas. | Modo 4: 5 → 0 → 5 por Linux, apagamento confirmado. Modo 16: 5 → 4 → 5 por Linux, sem observação visual. Leituras com controle físico também registraram 1. |
-| Velocidade (V) | `+2`, 0–25, degrau bruto 1 nos modos com o slider. | 3 e 4 confirmados por escrita e leitura no Spectrum. Extremos, sentido e tempo por ciclo ainda em validação. |
+| Velocidade (V) | `+2`, 0–25, degrau bruto 1 nos modos com o slider. | 0 a 5 no Spectrum e na Corrida das Sombras, com 0 e 5 escritos, relidos e vistos: 0 é a mais rápida. Os outros modos, os valores acima de 5 e o tempo por ciclo da Corrida das Sombras continuam em validação. |
 | Direção (D) | `+3`, opções discretas dependentes do efeito. Os handlers de Corrida das Sombras e Vulto do Spectro usam o par `0xff` e `0x00`. | `0x00` e `0xff` confirmados por escrita e leitura em Corrida das Sombras. O sentido visual foi confirmado nele em 24/12/2026; o dos outros modos e o domínio deles continuam pendentes. |
 | Cor global (C) | Tripla RGB em `+5..+7`, representação de 8 bits por canal (0–255). Algumas rotinas escrevem também a flag de cor variável `+4`, normalmente 0/1 no configurador. | Sólido aceitou #FF0000 e #0000FF. Mudança confirmada nas teclas, com as faixas laterais constantes. O efeito pode ignorar a tripla. |
 | Paleta (P) | Quatro posições, 0–3, em `+0x11` no modo 17. Botões de vermelho, amarelo, verde e azul no pacote. | Pendente. |

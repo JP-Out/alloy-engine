@@ -570,7 +570,7 @@ mod tests {
         assert_eq!(spectrum.fields[1].read, ReadConfirmation::Confirmed);
         // Passagem Dupla: brilho confirmado só por releitura.
         assert_eq!(known(16).fields[0].write, WriteValidation::Partial);
-        // Corrida das Sombras: bytes confirmados, sentido físico inconclusivo.
+        // Corrida das Sombras: bytes relidos e os dois sentidos vistos.
         assert_eq!(known(12).fields[2].write, WriteValidation::Validated);
         assert_eq!(known(12).fields[2].read, ReadConfirmation::Confirmed);
         // Compatível no configurador não é validado: Surmount e Tornado.
