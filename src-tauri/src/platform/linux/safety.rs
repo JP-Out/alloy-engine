@@ -21,6 +21,8 @@ use alloy_core::safety::{PhysicalSafety, ReleaseChannel, SafetyFailure};
 #[path = "safety/record_dir.rs"]
 mod record_dir;
 pub(crate) use record_dir::RecordDir;
+#[path = "safety/block_log.rs"]
+pub(crate) mod block_log;
 use record_dir::Unsafe;
 
 use rustix::{
@@ -680,6 +682,8 @@ pub(crate) struct HardwareSafety {
     /// serializes arming, lifting, importing and scanning between threads: the
     /// `flock` only excludes other processes.
     armed: Mutex<HashSet<String>>,
+    /// Why connections were blocked, for the application records (REF-068).
+    pub(crate) blocks: block_log::BlockLog,
 }
 
 impl HardwareSafety {
@@ -717,6 +721,7 @@ impl HardwareSafety {
             locks: Mutex::new(HashMap::new()),
             durable: Mutex::new(HashSet::new()),
             armed: Mutex::new(HashSet::new()),
+            blocks: block_log::BlockLog::new(),
         }
     }
 

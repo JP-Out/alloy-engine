@@ -21,6 +21,7 @@ A seção _Não publicado_ acumula o que já está na `main`. O PR _Prepara a re
 - ASTRO A50: **Meus presets** mostra "Nenhum preset personalizado" quando a lista está vazia.
 - VATA PRO: a lista de efeitos se divide em colunas quando passa de sete, com **←** e **→** para trocar de coluna. Os efeitos disponíveis continuam os mesmos.
 - **Editar dispositivo**, nas Configurações do headset, do mouse e do teclado: o botão de paleta substitui o lápis e reúne o nome e a aparência, com prévia. São 70 desenhos Alloy Core, em sete acabamentos, com ou sem fio; o headset pode ter ou não microfone, e o teclado, bloco numérico. A escolha aparece na Home e nas Configurações e não muda nada no aparelho.
+- ASTRO A50: quando uma falha de comunicação bloqueia a base, o motivo fica em **Registros do aplicativo**, nas Configurações.
 
 ### Corrigido
 
