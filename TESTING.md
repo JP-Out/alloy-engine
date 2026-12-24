@@ -1596,7 +1596,7 @@ A leitura final pelo auxiliar confirmou o perfil, o efeito Sólido, o brilho e a
 
 ## REF-042 · Transições da prévia
 
-Primeira parte: ligar, apagar, cor e brilho no Spectrum e no Sólido. O movimento do Spectrum espera a medição da ordem das cores, da distribuição e do período.
+Primeira parte: ligar, apagar, cor e brilho no Spectrum e no Sólido.
 
 | Situação | Resultado esperado |
 | --- | --- |
@@ -1609,6 +1609,32 @@ Primeira parte: ligar, apagar, cor e brilho no Spectrum e no Sólido. O moviment
 A intensidade usa a tabela de brilho do firmware 0105 com uma raiz de 2,2, que é escolha visual e não medição do teclado.
 
 Conferido em 23/12/2026 no WebKitGTK 2.52.6, com IPC simulado, nos temas escuro e claro: quadros parados no meio de cada transição, os cinco níveis de brilho e a releitura. Não conferido no computador do usuário nem medido o custo de CPU.
+
+### Movimento do Spectrum
+
+A prévia segue o ciclo lido no firmware 0105: o teclado inteiro numa cor só, no sentido do byte de direção lido: `00` vai de vermelho a magenta, azul, ciano, verde, amarelo e de volta; `ff` faz o contrário. As faixas do protótipo ficam só como quadro parado, sem animação.
+
+| Velocidade | Uma volta completa | Origem |
+| --- | --- | --- |
+| 0% (nível 0) | 40,9 s | Proporção do firmware, não medida |
+| 40% (nível 2) | 27,3 s | Proporção do firmware, não medida |
+| 100% (nível 5) | 6,8 s | Cronometrada no teclado |
+
+**Conferido no teclado real em 24/12/2026 (UTC), versão `e492ad1`, sem escrita do ensaio:** o teclado inteiro fica numa cor por vez. A ordem saiu ao contrário da prévia e a volta levou 6,8 s, não 4,6 s; as duas coisas foram corrigidas depois. **Comparado de novo no mesmo dia com a versão corrigida, `bf8cc61`:** mesma ordem no teclado e na prévia; em três voltas marcadas à mão, média de 6,96 s no teclado e 6,77 s na prévia. A fase não coincide: o teclado não informa em que cor está.
+
+| Situação | Resultado esperado |
+| --- | --- |
+| Mudar a velocidade | O ritmo muda na hora, sem salto de cor |
+| Apagar e ligar | Esmaece a partir da cor atual e retoma dela |
+| Abrir as Configurações, rolar a prévia para fora ou ocultar a janela | O movimento para e depois continua do mesmo ponto |
+| **Animações da prévia RGB** desligada ou movimento reduzido | Faixas paradas |
+| **Fluidez da prévia** | Teto de 24, 30 ou 60 atualizações por segundo |
+
+Conferido no WebKitGTK 2.52, com IPC simulado, nos dois temas: ordem e volta de 6,78 a 6,83 s no nível 5, apagar, religar e parar.
+
+CPU no computador do usuário (12 núcleos), em porcentagem de um núcleo, na versão `e492ad1`: 36,6% na velocidade 100%, 12,5% a 40% e cerca de 1% parada. A versão corrigida troca de cor menos vezes por segundo; o custo dela não foi medido.
+
+Limite: o sentido com o byte `ff` vem do firmware e não foi conferido a olho.
 
 ## REF-055
 

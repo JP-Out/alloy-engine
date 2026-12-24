@@ -211,3 +211,94 @@ test("REF-042 · transição por tipo de mudança, sem piscar durante a leitura"
   assert.deepEqual(await show(red, { animate: false }), lit("0ms"));
   await act(async () => root.unmount());
 });
+
+test("REF-042 · o Spectrum percorre as cores, para fora de vista e retoma do ponto", async () => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  const spectrum = {
+    kind: "spectrum",
+    gain: 1,
+    stepMs: 24,
+    reverse: false,
+  };
+  const show = (emission, props = {}) =>
+    act(async () =>
+      root.render(
+        createElement(KeyboardPreview, {
+          geometry: KEYBOARD_GEOMETRIES[0],
+          emission,
+          layoutName: "ABNT2",
+          rate: "high",
+          ...props,
+        }),
+      ),
+    );
+  const group = () => host.querySelector(".vata-key").parentElement;
+  const color = () => group().style.getPropertyValue("--glow-light");
+  const own = () =>
+    new Set(
+      [...host.querySelectorAll(".vata-key")].map((key) =>
+        key.style.getPropertyValue("--glow-light"),
+      ),
+    );
+  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  await show(spectrum);
+  assert.equal(color(), "#FF0000");
+  assert.deepEqual([...own()], [""], "uma cor só, do grupo");
+  await wait(300);
+  assert.notEqual(color(), "#FF0000");
+  assert.equal(group().dataset.moving, "true");
+
+  // Direção `00` no teclado: do vermelho para o magenta, não para o amarelo.
+  const mirrored = document.createElement("div");
+  const other = createRoot(mirrored);
+  await act(async () =>
+    other.render(
+      createElement(KeyboardPreview, {
+        geometry: KEYBOARD_GEOMETRIES[0],
+        emission: { ...spectrum, reverse: true },
+        layoutName: "ABNT2",
+        rate: "high",
+      }),
+    ),
+  );
+  await wait(300);
+  const back = mirrored
+    .querySelector(".vata-key")
+    .parentElement.style.getPropertyValue("--glow-light");
+  assert.match(back, /^#FF00(?!00)/, "vermelho para magenta");
+  await act(async () => other.unmount());
+
+  // Configurações abertas por cima: para.
+  await show(spectrum, { active: false });
+  const paused = color();
+  assert.equal(group().dataset.moving, undefined);
+  await wait(200);
+  assert.equal(color(), paused);
+
+  // Apagar esmaece a partir da cor atual e ligar retoma dela.
+  await show(spectrum);
+  await show({ kind: "off" });
+  const dark = color();
+  await wait(200);
+  assert.equal(color(), dark);
+  await show(spectrum);
+  assert.equal(color(), dark);
+  assert.equal(group().dataset.moving, undefined, "espera os 300 ms");
+  await wait(600);
+  assert.notEqual(color(), dark);
+
+  // Sem animação, ou com velocidade desconhecida: faixas paradas.
+  for (const [emission, props] of [
+    [spectrum, { animate: false }],
+    [{ ...spectrum, stepMs: null }, {}],
+  ]) {
+    await show(emission, props);
+    assert.ok(own().size > 10);
+    assert.equal(group().dataset.moving, undefined);
+  }
+  await act(async () => root.unmount());
+  host.remove();
+});

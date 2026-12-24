@@ -403,8 +403,6 @@ const english = {
   Alta: "High",
   "A detecção automática é aplicada ao inventário real.":
     "Automatic discovery applies to the system inventory.",
-  "A prévia visual será aplicada quando o renderer estiver disponível.":
-    "These preferences apply when the visual renderer is available.",
   "Notificar bateria baixa": "Notify on low battery",
   "Limiar padrão": "Default threshold",
   "Conexão e desconexão": "Connect and disconnect",

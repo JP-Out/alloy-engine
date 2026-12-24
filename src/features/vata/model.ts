@@ -22,6 +22,7 @@ import {
   type KeyboardLayout,
   type KeyboardPreference,
   type ModeFields,
+  type PreviewRate,
   type VataIdentity,
   type VataIntent,
   type VataLevelReading,
@@ -35,7 +36,7 @@ import type { Text } from "../../lib/i18n.ts";
 import { deviceCatalog } from "../../lib/device-catalog.ts";
 import { nearestLevel } from "../../lib/level-scale.ts";
 import { choices } from "../settings/options.ts";
-import { hslToRgb, sameColor, type Rgb } from "./color.ts";
+import { hslToRgb, hsvToRgb, sameColor, type Rgb } from "./color.ts";
 
 const effects = new Map<number, EffectModel>(
   VATA_EFFECTS.map((effect) => [effect.id, effect]),
@@ -188,8 +189,8 @@ export function selectEffect(draft: LightingDraft, mode: number) {
 export const catalog = VATA_EFFECTS;
 
 /**
- * Emissão da prévia. É um cálculo visual local: sem ritmo, ordem nem
- * distribuição confirmados do firmware.
+ * Emissão da prévia. É um cálculo visual local, com os parâmetros lidos; não
+ * acompanha a fase em que o teclado está.
  */
 export type Emission =
   | { kind: "off" }
@@ -197,7 +198,11 @@ export type Emission =
   | { kind: "unknown" }
   | { kind: "unavailable" }
   | { kind: "uniform"; color: Rgb; gain: number }
-  | { kind: "spectrum"; gain: number };
+  /**
+   * `stepMs`: tempo em cada cor do ciclo; `null` sem velocidade conhecida.
+   * `reverse`: do vermelho para o magenta, em vez do amarelo.
+   */
+  | { kind: "spectrum"; gain: number; stepMs: number | null; reverse: boolean };
 
 /**
  * Tabela de brilho do firmware 0105 para o Spectrum e o Sólido, por nível
@@ -226,14 +231,29 @@ export function isEmitting(
 export const POWER_MS = 300;
 export const CHANGE_MS = 200;
 
-/** Ligar e apagar esmaece mais devagar do que trocar cor ou brilho. */
+/**
+ * Ligar e apagar esmaece mais devagar do que trocar cor ou brilho. Mudar só a
+ * velocidade do Spectrum não altera a cor atual e não tem transição.
+ */
 export function transitionMs(from: Emission, to: Emission) {
+  if (
+    from.kind === "spectrum" &&
+    to.kind === "spectrum" &&
+    from.gain === to.gain
+  )
+    return 0;
   return isEmitting(from) === isEmitting(to) ? CHANGE_MS : POWER_MS;
 }
 
 export function sameEmission(a: Emission, b: Emission) {
   if (a.kind !== b.kind) return false;
   if (!isEmitting(a) || !isEmitting(b)) return true;
+  if (
+    a.kind === "spectrum" &&
+    b.kind === "spectrum" &&
+    (a.stepMs !== b.stepMs || a.reverse !== b.reverse)
+  )
+    return false;
   return (
     a.gain === b.gain &&
     (a.kind !== "uniform" ||
@@ -249,7 +269,12 @@ export function emissionFor(draft: LightingDraft): Emission {
   const gain = emissionGain(draft.mode, draft.brightness);
   switch (fields.effect.preview) {
     case "spectrum":
-      return { kind: "spectrum", gain };
+      return {
+        kind: "spectrum",
+        gain,
+        stepMs: spectrumStepMs(draft.speed),
+        reverse: false,
+      };
     case "solid":
       return { kind: "uniform", color: draft.color, gain };
     case "palette":
@@ -263,7 +288,47 @@ export function emissionFor(draft: LightingDraft): Emission {
   }
 }
 
-/** Faixas do Spectrum: magenta à esquerda, passando por azul, ciano e verde, até laranja. */
+/**
+ * Ciclo do Spectrum no firmware 0105: o teclado
+ * inteiro numa cor só, que percorre 192 passos. Cada passo dura
+ * `40 × (byte + 1)` tiques, e o nível é `5 − byte`. A duração vem da volta
+ * cronometrada no teclado no nível 5, 6,8 s; os outros níveis seguem a
+ * proporção do firmware e não foram medidos.
+ */
+export const SPECTRUM_STEPS = 192;
+const SPECTRUM_STEP_MS = 35.5;
+const SPECTRUM_SPEED_MAX = 5;
+
+export function spectrumStepMs(level: number | null) {
+  return level === null || level < 0 || level > SPECTRUM_SPEED_MAX
+    ? null
+    : SPECTRUM_STEP_MS * (SPECTRUM_SPEED_MAX + 1 - level);
+}
+
+/**
+ * Cor do passo, no sentido `ff`: vermelho, amarelo, verde, ciano, azul e
+ * magenta. O firmware curva a potência do LED dentro de cada trecho; matiz em ritmo constante
+ * aproxima o que se percebe, como em `emissionGain`.
+ */
+export function spectrumCycleColor(step: number): Rgb {
+  return hsvToRgb({
+    h: (step % SPECTRUM_STEPS) * (360 / SPECTRUM_STEPS),
+    s: 1,
+    v: 1,
+  });
+}
+
+/** Teto de atualizações por segundo de "Fluidez da prévia" (APP_SETTINGS.md). */
+export const previewFps = {
+  economy: 24,
+  balanced: 30,
+  high: 60,
+} as const satisfies Record<PreviewRate, number>;
+
+/**
+ * Quadro parado do Spectrum, sem animação: faixas de magenta a laranja, como
+ * no protótipo. Identificam o efeito; o teclado não mostra faixas.
+ */
 export function spectrumColor(position: number): Rgb {
   const t = Math.min(1, Math.max(0, position));
   return hslToRgb(320 - t * 290, 0.95, 0.55);
@@ -431,7 +496,13 @@ export function readingView(snapshot: VataLightingSnapshot) {
     (brightness > 0 || reading.lit !== "unknown")
   ) {
     const gain = emissionGain(mode, brightness);
-    if (preview === "spectrum") emission = { kind: "spectrum", gain };
+    if (preview === "spectrum")
+      emission = {
+        kind: "spectrum",
+        gain,
+        stepMs: spectrumStepMs(speed),
+        reverse: reading.spectrumReversed,
+      };
     if (preview === "solid" && color)
       emission = { kind: "uniform", color: draft.color, gain };
   }
