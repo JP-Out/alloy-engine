@@ -88,6 +88,7 @@ export function batteryFor(device: DeviceSnapshot) {
   if (!battery) return null;
   // REF-024: desconectado mostra só o estado de conexão, como no Figma.
   if (device.connection === "disconnected") return null;
+  if (device.connecting) return null;
   if (battery.availability === "communication_failure")
     return "communication_failure";
   if (

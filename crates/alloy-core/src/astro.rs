@@ -252,6 +252,8 @@ pub struct AstroSnapshot {
     pub revision: u32,
     pub confirmed_operation_id: Option<u32>,
     pub headset: HeadsetState,
+    /// REF-064: the base was just connected and the first reading waits for it.
+    pub connecting: bool,
     pub usb_port: Option<String>,
     /// ID USB (`vvvv:pppp`) com que o catálogo reconheceu a unidade conectada;
     /// `None` sem sessão física, como a porta (REF-044).

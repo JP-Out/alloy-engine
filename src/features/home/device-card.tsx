@@ -3,6 +3,7 @@ import {
   BatteryFull,
   BatteryLow,
   BatteryMedium,
+  LoaderCircle,
   Radio,
   Unplug,
 } from "lucide-react";
@@ -20,8 +21,11 @@ function DeviceStatus({ device }: { device: DeviceSnapshot }) {
   const battery = batteryFor(device);
   const wired = device.transport === "usb";
   const isConnected = device.connection === "connected";
+  const connecting = isConnected && device.connecting;
   const ConnectionIcon = isConnected ? (wired ? UsbIcon : Radio) : Unplug;
   const status = inventoryStatus(device, battery);
+  // REF-064: "Sem fio" descreve um headset que responde, não só a base.
+  const typed = status === "Conectado" || status === "Carregando";
   const BatteryIcon =
     typeof battery !== "number" || battery === 0
       ? Battery
@@ -34,13 +38,17 @@ function DeviceStatus({ device }: { device: DeviceSnapshot }) {
   return (
     <span className="device-status">
       <span className="inline-flex items-center gap-1">
-        <ConnectionIcon
-          size={16}
-          className={isConnected ? "device-status-accent" : undefined}
-          aria-hidden
-        />
+        {connecting ? (
+          <LoaderCircle size={16} className="eq-saving" aria-hidden />
+        ) : (
+          <ConnectionIcon
+            size={16}
+            className={isConnected ? "device-status-accent" : undefined}
+            aria-hidden
+          />
+        )}
         <span>{t(status)}</span>
-        {isConnected && <span>{wired ? "USB" : t("Sem fio")}</span>}
+        {typed && <span>{wired ? "USB" : t("Sem fio")}</span>}
       </span>
       {device.access === "permission_denied" && (
         <span>{t("Sem permissão")}</span>

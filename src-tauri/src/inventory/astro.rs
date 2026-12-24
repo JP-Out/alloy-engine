@@ -45,6 +45,8 @@ pub enum DemoScenario {
     External,
     Conflict,
     Timeout,
+    /// REF-064: the base was just connected; the headset answers after the wait.
+    Connecting,
     /// REF-058: a setting already pending when the application opens.
     Unsaved,
     /// The save is refused, never confirmed, not enabled or not validated.
@@ -71,6 +73,7 @@ impl DemoScenario {
             "external" => Self::External,
             "conflict" => Self::Conflict,
             "timeout" => Self::Timeout,
+            "connecting" => Self::Connecting,
             "unsaved" => Self::Unsaved,
             "save_failure" => Self::SaveFailure,
             "save_unconfirmed" => Self::SaveUnconfirmed,
@@ -88,6 +91,8 @@ impl DemoScenario {
 #[derive(Clone, PartialEq)]
 pub struct HidReading {
     status: Availability,
+    /// REF-064: no reading yet, because the base is still starting.
+    connecting: bool,
     headset: HeadsetState,
     battery: Option<AstroBattery>,
     base_firmware: Option<FirmwareReading>,
@@ -101,6 +106,24 @@ pub struct HidReading {
 }
 
 impl HidReading {
+    /// What is known while a base that was just connected starts.
+    #[cfg(target_os = "linux")]
+    pub fn connecting() -> Self {
+        Self {
+            status: Availability::TemporarilyUnavailable,
+            connecting: true,
+            headset: HeadsetState::Unknown,
+            battery: None,
+            base_firmware: None,
+            headset_firmware: None,
+            sidetone: None,
+            noise_gate: None,
+            alerts: None,
+            settings_save: None,
+            settings_locked: false,
+        }
+    }
+
     #[cfg(target_os = "linux")]
     pub fn from_telemetry(
         context: &Context,
@@ -110,6 +133,7 @@ impl HidReading {
     ) -> Self {
         Self {
             status,
+            connecting: false,
             headset: telemetry.headset,
             battery: telemetry
                 .battery
@@ -156,6 +180,7 @@ impl HidReading {
             Some(HeadsetState::Off) => ConnectionState::Disconnected,
             _ => ConnectionState::Unknown,
         });
+        device.connecting = reading.is_some_and(|reading| reading.connecting);
         let Some(capability) = device
             .capabilities
             .iter_mut()
@@ -243,6 +268,7 @@ pub(super) fn physical_snapshot(
         revision: device.revision,
         confirmed_operation_id: None,
         headset: reading.map_or(HeadsetState::Unknown, |reading| reading.headset),
+        connecting: reading.is_some_and(|reading| reading.connecting),
         usb_port: None,
         usb_id: None,
         base_firmware: reading.and_then(|value| value.base_firmware.clone()),
@@ -277,10 +303,15 @@ pub(super) struct DemoAstro {
     saver: SettingsSaver,
     /// End of the simulated save in progress and what it was asked to persist.
     saving: Option<(Instant, Vec<PendingNative>)>,
+    /// End of the simulated wait for the base and the device it belongs to.
+    connecting: Option<(Instant, DeviceSnapshot)>,
 }
 
 /// A save on the bench took about two seconds.
 const DEMO_SAVE_TIME: Duration = Duration::from_millis(1900);
+
+/// The wait of the reader after the base is connected (REF-060).
+const DEMO_CONNECTING_TIME: Duration = Duration::from_secs(20);
 
 impl DemoAstro {
     pub(super) fn new(
@@ -295,17 +326,20 @@ impl DemoAstro {
                 scenario,
                 DemoScenario::PermissionDenied | DemoScenario::Disconnected
             );
-        let powered = simulated_hid && scenario != DemoScenario::Off;
+        let connecting = simulated_hid && scenario == DemoScenario::Connecting;
+        let powered = simulated_hid && !connecting && scenario != DemoScenario::Off;
         snapshot.source = InventorySource::Simulation;
         snapshot.headset = if !simulated_hid {
             HeadsetState::Unknown
         } else {
             match scenario {
                 DemoScenario::Off => HeadsetState::Off,
+                DemoScenario::Connecting => HeadsetState::Unknown,
                 DemoScenario::Charging => HeadsetState::Docked,
                 _ => HeadsetState::On,
             }
         };
+        snapshot.connecting = connecting;
         snapshot.hid_access = if powered {
             AstroAccess {
                 availability: Availability::Available,
@@ -328,9 +362,9 @@ impl DemoAstro {
             snapshot.usb_port = Some("1-4".to_owned());
             snapshot.usb_id = Some(super::catalog::Candidate::Astro.usb_id());
         }
-        snapshot.base_firmware = simulated_hid.then(|| firmware("40372.43"));
+        snapshot.base_firmware = (simulated_hid && !connecting).then(|| firmware("40372.43"));
         snapshot.headset_firmware = powered.then(|| firmware("39964.43"));
-        if simulated_hid {
+        if simulated_hid && !connecting {
             let now = Instant::now();
             let age = if scenario == DemoScenario::Stale {
                 Duration::from_secs(90)
@@ -427,6 +461,7 @@ impl DemoAstro {
             memory: EqSimulation::default(),
             saver,
             saving: None,
+            connecting: connecting.then(|| (Instant::now() + DEMO_CONNECTING_TIME, device.clone())),
         };
         demo.sync_memory();
         demo.review(Instant::now());
@@ -478,11 +513,16 @@ impl DemoAstro {
             .next()
             .into_iter()
             .chain(self.saving.as_ref().map(|(until, _)| *until))
+            .chain(self.connecting.as_ref().map(|(until, _)| *until))
             .min()
     }
 
     /// Starts or ends a save and its notices. True when the snapshot changed.
     pub(super) fn tick(&mut self, now: Instant) -> bool {
+        if let Some((_, device)) = self.connecting.take_if(|(until, _)| now >= *until) {
+            self.connected(&device);
+            return true;
+        }
         let before = self.snapshot.settings_save.clone();
         if self.saving.as_ref().is_some_and(|(until, _)| now >= *until) {
             self.finish_save(now);
@@ -492,6 +532,58 @@ impl DemoAstro {
         self.saver.tick(now);
         self.review(now);
         before != self.snapshot.settings_save
+    }
+
+    /// The first reading arrives. The system audio did not wait for it.
+    fn connected(&mut self, device: &DeviceSnapshot) {
+        let ready = Self::new(device, SimulationScenario::Present, DemoScenario::On);
+        let AstroSnapshot {
+            routes,
+            balance,
+            revision,
+            ..
+        } = std::mem::replace(&mut self.snapshot, ready.snapshot);
+        self.snapshot.routes = routes;
+        self.snapshot.balance = balance;
+        self.snapshot.revision = revision;
+        self.memory = ready.memory;
+        self.saver = ready.saver;
+    }
+
+    /// The Home shows the same simulated headset.
+    pub(super) fn reflect_inventory(&self, device: &mut DeviceSnapshot) {
+        if let Some(capability) = device
+            .capabilities
+            .iter_mut()
+            .find(|c| c.id == alloy_core::CapabilityId::Battery)
+        {
+            capability.freshness = self
+                .snapshot
+                .battery
+                .map_or(ValueFreshness::Missing, |sample| sample.freshness);
+            capability.value = self
+                .snapshot
+                .battery
+                .map(|sample| alloy_core::CapabilityValue::BatteryPercent(sample.percent));
+            capability.availability = if capability.freshness == ValueFreshness::Stale {
+                Availability::Stale
+            } else {
+                self.snapshot.hid_access.availability
+            };
+            capability.can_read =
+                self.snapshot.battery.is_some() && self.snapshot.hid_access.can_write;
+        }
+        device.battery_power = self
+            .snapshot
+            .battery
+            .filter(|s| s.freshness == ValueFreshness::Current)
+            .map(|s| s.power);
+        device.headset = Some(match self.snapshot.headset {
+            HeadsetState::On | HeadsetState::Docked => ConnectionState::Connected,
+            HeadsetState::Off => ConnectionState::Disconnected,
+            HeadsetState::Unknown => ConnectionState::Unknown,
+        });
+        device.connecting = self.snapshot.connecting;
     }
 
     fn start_save(&mut self, accepted: Vec<PendingNative>, now: Instant) {

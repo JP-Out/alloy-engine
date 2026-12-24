@@ -155,6 +155,8 @@ function AstroControls({
     setAdjusting,
   } = controller;
   const save = snapshot?.settingsSave;
+  // O motivo do ajuste travado já está ao lado do título do grupo.
+  const locked = snapshot?.connecting || saveLocks(save);
   const route = (role: AudioRole) =>
     snapshot?.routes.find((item) => item.role === role);
   const game = route("game_playback");
@@ -373,6 +375,7 @@ function AstroControls({
           title={<h3>{t("Ajustes do headset")}</h3>}
           label="Ajustes do headset"
           save={save}
+          connecting={snapshot?.connecting}
           own={controlSettings}
           onSave={(settings) => void controller.saveSettings(settings)}
           onOpenEqualizer={onOpenEqualizer}
@@ -380,7 +383,8 @@ function AstroControls({
         <SliderControl
           interactionRevision={settingsRevision}
           onAdjusting={setAdjusting}
-          locked={saveLocks(save)}
+          connecting={snapshot?.connecting}
+          locked={locked}
           onCancel={() => cancel("sidetone")}
           label="Retorno de voz"
           value={snapshot?.sidetone?.active ?? lockedValue(save, "sidetone")}
@@ -400,7 +404,8 @@ function AstroControls({
           visible={visible}
           interactionRevision={settingsRevision}
           onAdjusting={setAdjusting}
-          locked={saveLocks(save)}
+          locked={locked}
+          connecting={snapshot?.connecting}
           value={snapshot?.noiseGate?.active ?? null}
           disabled={!noiseGate?.canWrite}
           availability={noiseGate?.availability ?? "unknown"}
@@ -471,6 +476,8 @@ function AstroSettings({
   const { snapshot, apply, cancel, settingsRevision, setAdjusting } =
     controller;
   const save = snapshot?.settingsSave;
+  // O motivo do ajuste travado já está ao lado do título do grupo.
+  const locked = snapshot?.connecting || saveLocks(save);
   const preference = preferences?.battery ?? { mode: "global" as const };
   const allowed = personalizable(device, preferences);
   const state = snapshot?.headset ?? "unknown";
@@ -482,7 +489,9 @@ function AstroSettings({
   const firmware = (value: FirmwareReading | null | undefined) =>
     value
       ? `${value.version}${value.freshness === "stale" ? ` (${t("Último valor")})` : ""}`
-      : unavailable;
+      : snapshot?.connecting
+        ? "—"
+        : unavailable;
   const base =
     device.connection === "connected"
       ? t("Conectada")
@@ -503,7 +512,8 @@ function AstroSettings({
               </Field>
               <Field title="Conexão">
                 {device.connection === "connected" &&
-                snapshot?.headset === "unknown"
+                snapshot?.headset === "unknown" &&
+                !snapshot.connecting
                   ? t("Apenas base")
                   : connection
                     ? t(connection)
@@ -522,6 +532,7 @@ function AstroSettings({
                 title={heading}
                 label="Preferências"
                 save={save}
+                connecting={snapshot?.connecting}
                 own={preferenceSettings}
                 onSave={(settings) => void controller.saveSettings(settings)}
                 onOpenEqualizer={onOpenEqualizer}
@@ -531,7 +542,8 @@ function AstroSettings({
             <SliderControl
               interactionRevision={settingsRevision}
               onAdjusting={setAdjusting}
-              locked={saveLocks(save)}
+              connecting={snapshot?.connecting}
+              locked={locked}
               onCancel={() => cancel("alerts")}
               label="Volume dos alertas"
               help="Ajusta os alertas nativos do headset."
@@ -571,7 +583,9 @@ function AstroSettings({
           <hr />
           <DeviceInformation>
             <Field title="Base">{base}</Field>
-            <Field title="Headset">{t(statuses[state])}</Field>
+            <Field title="Headset">
+              {t(snapshot?.connecting ? "Conectando…" : statuses[state])}
+            </Field>
           </DeviceInformation>
           <hr />
           <BatteryPolicy

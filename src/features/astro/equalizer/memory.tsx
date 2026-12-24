@@ -166,7 +166,11 @@ export function SlotMemory({
   const accessDenied = device?.connection === "connected" && !readable && !demo;
   const denied = snapshot?.availability === "permission_denied";
   const writable = session.writable;
-  const loading = busy === "read" || (state.unread && active && readable);
+  // REF-064: a leitura começa sozinha quando a base responder.
+  const connecting =
+    device?.connection === "connected" && device.connecting && !memory;
+  const loading =
+    connecting || busy === "read" || (state.unread && active && readable);
   // Com uma leitura atual, a tela acompanha o headset e não precisa do botão.
   // Fora disso ele fica, salvo se o aviso de segurança já oferece a tentativa.
   const readOffered =
@@ -212,7 +216,7 @@ export function SlotMemory({
           {loading && (
             <span className="eq-memory-state">
               <LoaderCircle size={16} aria-hidden className="eq-saving" />
-              {t("Lendo…")}
+              {t(connecting ? "Conectando…" : "Lendo…")}
             </span>
           )}
           {readOffered && (
@@ -282,7 +286,7 @@ export function SlotMemory({
         {busy === "save"
           ? t("Gravando…")
           : loading
-            ? t("Lendo a memória…")
+            ? t(connecting ? "Conectando…" : "Lendo a memória…")
             : activating
               ? `${t("Slot")} ${slotNumber(activating)}: ${t("Ativando…")}`
               : state.saved
@@ -432,17 +436,20 @@ export function SlotMemory({
       )}
       {snapshot?.firmwareUnvalidated && <p role="status">{t(firmwareText)}</p>}
       {/* A troca sem confirmação já tem o próprio aviso. */}
-      {snapshot && !snapshot.memory && (!notActivated || denied) && (
-        <p role="status">
-          {t(
-            denied
-              ? "Acesso HID negado."
-              : snapshot.availability === "stale"
-                ? "A memória mudou durante a leitura. Lendo de novo…"
-                : "Leitura da memória indisponível.",
-          )}
-        </p>
-      )}
+      {snapshot &&
+        !snapshot.memory &&
+        !connecting &&
+        (!notActivated || denied) && (
+          <p role="status">
+            {t(
+              denied
+                ? "Acesso HID negado."
+                : snapshot.availability === "stale"
+                  ? "A memória mudou durante a leitura. Lendo de novo…"
+                  : "Leitura da memória indisponível.",
+            )}
+          </p>
+        )}
       {selected !== null && !memory && readOffered && readable && (
         <p role="status">{t("Leia a memória para editar este slot.")}</p>
       )}

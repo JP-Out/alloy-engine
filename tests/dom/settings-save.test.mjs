@@ -397,6 +397,64 @@ test("a gesture in a headset setting holds the wait until it ends", (context) =>
   });
 });
 
+test("REF-064: enquanto a base inicia, só os ajustes do headset esperam", () => {
+  const waiting = { availability: "temporarily_unavailable", canWrite: false };
+  const connecting = snapshot(null, {
+    headset: "unknown",
+    connecting: true,
+    sidetone: null,
+    noiseGate: null,
+    alerts: null,
+    sidetoneAccess: waiting,
+    noiseGateAccess: waiting,
+    alertsAccess: waiting,
+  });
+  const header = (view) =>
+    view.container.querySelector(".device-header-status");
+  return open(connecting, async (view) => {
+    assert.equal(view.label(), "Conectando…");
+    assert.equal(header(view).textContent, "Conectando…");
+    assert.ok(header(view).querySelector(".eq-saving"));
+    const sidetone = view.slider("Retorno de voz");
+    assert.equal(sidetone.disabled, true);
+    assert.equal(sidetone.getAttribute("aria-valuetext"), "—");
+    assert.equal(view.slider("Volume Game").disabled, false);
+    // Só as rotas de áudio que faltam nesta leitura estão indisponíveis.
+    const unavailable = () =>
+      view.container.textContent.match(/Indisponível nesta sessão/g).length;
+    assert.equal(unavailable(), 3);
+    assert.doesNotMatch(view.container.textContent, /Sem resposta/);
+    // O headset desligado encerra a espera.
+    await view.receive({ ...connecting, connecting: false, headset: "off" });
+    assert.equal(view.label(), "");
+    assert.equal(header(view).textContent, "Desligado");
+    assert.equal(unavailable(), 5);
+  }).then(() =>
+    open(
+      connecting,
+      (view) => {
+        assert.equal(view.label(), "Conectando…");
+        const rows = Object.fromEntries(
+          [...view.container.querySelectorAll(".astro-row")]
+            .filter((row) => row.querySelector("dt"))
+            .map((row) => [
+              row.querySelector("dt").textContent,
+              row.querySelector("dd").textContent,
+            ]),
+        );
+        assert.equal(rows["Firmware do headset"], "—");
+        assert.equal(rows["Firmware da base"], "—");
+        assert.equal(rows["Conexão"], "Sem fio");
+        assert.equal(rows.Carga, "Sem leitura");
+        assert.equal(rows.Base, "Conectada");
+        assert.equal(rows.Headset, "Conectando…");
+        assert.equal(view.slider("Volume dos alertas").disabled, true);
+      },
+      { settings: true },
+    ),
+  );
+});
+
 test("the texts exist in English", () =>
   open(
     snapshot("slots_pending", { slots: [1] }),

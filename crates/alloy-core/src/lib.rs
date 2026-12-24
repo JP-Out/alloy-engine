@@ -114,6 +114,8 @@ pub struct DeviceSnapshot {
     pub display_name: String,
     pub connection: ConnectionState,
     pub headset: Option<ConnectionState>,
+    /// REF-064: the A50 base was just connected and the first reading waits for it.
+    pub connecting: bool,
     pub battery_power: Option<astro::BatteryPower>,
     pub recognition: Recognition,
     pub access: TransportAccess,
