@@ -3,6 +3,7 @@ import {
   AudioLines,
   Headphones,
   Lightbulb,
+  Mouse,
   Wrench,
 } from "lucide-react";
 import type { ReactNode } from "react";
@@ -42,7 +43,8 @@ export function DeviceLayout({
 }: DeviceLayoutProps) {
   const t = useText();
   const primary = primaryDeviceView[model];
-  const PrimaryIcon = viewIcon[primary];
+  const PrimaryIcon =
+    model === "logitech_superlight2_dex" ? Mouse : viewIcon[primary];
   return (
     <div className="device-layout">
       <nav
