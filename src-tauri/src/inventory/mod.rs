@@ -1553,13 +1553,16 @@ impl Published {
 
     #[cfg(target_os = "linux")]
     fn set_balance(&mut self, id: &DeviceId, generation: u32, balance: BalanceSession) {
-        if let Some((_, _, previous)) = self
-            .balances
-            .iter_mut()
-            .find(|(key, usb, _)| key == id && *usb == generation)
-        {
+        if let Some(previous) = self.balance_mut(id, generation) {
             *previous = balance;
         }
+    }
+
+    #[cfg(target_os = "linux")]
+    fn balance_mut(&mut self, id: &DeviceId, generation: u32) -> Option<&mut BalanceSession> {
+        self.balances
+            .iter_mut()
+            .find_map(|(key, usb, balance)| (key == id && *usb == generation).then_some(balance))
     }
 
     #[cfg(target_os = "linux")]

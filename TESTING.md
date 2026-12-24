@@ -2192,7 +2192,7 @@ A demonstração usa `ALLOY_SIMULATION_SCENARIO=present` e, opcionalmente, `ALLO
 
 ## REF-018 e REF-047 · Balanço e equalizador por canal
 
-**Automatizado, sem headset.** `audio_control.rs` cobre a posição publicada, o volume ajustado com o balanço numa ponta, a mudança externa de volume, a troca e a falta de uma saída e o bloqueio sem a concessão. `tests/dom/balance.test.mjs` cobre a tela: motivo do bloqueio, gesto, **Centralizar** e aviso de ajuste externo. As duas bancadas do ensaio abaixo rodam inteiras com saídas e headset simulados, inclusive com escrita sem confirmação e com outro programa mudando o volume no meio.
+**Automatizado, sem headset.** `audio_control.rs` cobre a posição publicada, o volume ajustado com o balanço numa ponta, a mudança externa de volume, a troca e a falta de uma saída e o bloqueio sem a concessão. `tests/dom/balance.test.mjs` cobre a tela: motivo do bloqueio, gesto, **Centralizar** e aviso de ajuste externo. Os testes `closing_*` cobrem a devolução ao fechar, com saídas simuladas e a mesma fila do app: as duas pontas, uma posição intermediária, o centro, a tela já oculta, um volume escolhido no Alloy, um volume mudado por outro programa antes e durante o fechamento, e a falta das saídas. As duas bancadas do ensaio abaixo rodam inteiras com saídas e headset simulados, inclusive com escrita sem confirmação e com outro programa mudando o volume no meio.
 
 ### Ensaio no A50
 
@@ -2220,7 +2220,7 @@ python3 diagnosticos/astro_eq_acustica/estalo.py --restaurar <diretório do ensa
 
 Ao terminar, ou com Ctrl+C, as bancadas devolvem os volumes e o slot e conferem. Se outro programa mudar um volume no meio, a bancada para, deixa esse volume como está, devolve o outro e mostra os valores do início. Em qualquer interrupção, o roteiro diz o que voltou; se o slot não voltou, mostra o comando que o devolve.
 
-**Limites.** O ensaio não cobre os botões Game/Voice do headset, a troca de perfil de áudio no meio de um gesto, a perda de uma saída nem a tela do Alloy com o headset real.
+**Limites.** O ensaio não cobre os botões Game/Voice do headset, a troca de perfil de áudio no meio de um gesto, a perda de uma saída nem a tela do Alloy com o headset real. A devolução dos volumes ao fechar (24/12/2026) é posterior ao ensaio e ainda não foi vista no A50: mover o balanço para uma ponta, fechar o Alloy e ouvir as duas saídas. Não grava nada.
 
 #### Resultado no A50 · 23/12/2026
 

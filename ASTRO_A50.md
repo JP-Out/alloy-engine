@@ -72,6 +72,15 @@ Em abertura de sessão com dois nós válidos, ler ambos antes de habilitar. Com
 
 Um evento próprio é correlacionado pelo nó, geração, sequência, valor esperado por canal e releitura, dentro de uma janela de confirmação. Tolerância inicial de contribuição por canal `0,002`, ajustável após teste de quantização da rota. Eventos inconclusivos são tratados como estado externo após leitura dos dois nós. Mudanças externas de **mute** apenas atualizam o bool. Para mudanças externas de **ganho** com mixagem ativa, cancelar o gesto, ler ambos e adotar os ganhos audíveis atuais como novas referências com `x=0`, sem escrever nada. A interface explica “Balanço desativado após ajuste externo de volume”. Essa política cobre a extremidade com fator zero sem dividir por zero ou restaurar um volume que o usuário acabou de baixar. Uma mudança explicitamente feita em Volume Game/Chat do Alloy é reconhecida como alteração da referência e preserva o valor de `x`.
 
+### Ao fechar o Alloy
+
+O balanço dura enquanto o Alloy está aberto. Ao fechar pela janela ou por **Sair** na bandeja, a saída que ele baixou volta ao volume de referência, o que **Volume Game** ou **Volume Chat** mostra. Minimizar para a bandeja não conta como fechar.
+
+- Só volta a saída que ainda está como o balanço a deixou. Um volume mudado fora do Alloy fica como está, mesmo no instante do fechamento.
+- Se só a outra saída mudou por fora, por exemplo pelas teclas de volume, o balanço termina, mas a saída que ele baixou ainda volta ao fechar. Um volume ou balanço escolhido depois no Alloy substitui essa devolução.
+- É uma tentativa por saída, de até 0,5 s, com confirmação por releitura. Escreve só no volume do sistema, nunca no headset nem no mute. Sem a trava do dispositivo ou sem uma das saídas, nada é escrito.
+- Nada é devolvido se o app cair, for encerrado à força ou a sessão do sistema terminar com ele aberto, nem se a base se desconectar antes. A saída continua baixa, e a próxima abertura mostra 50 / 50 com esse volume, que volta por **Volume Game** ou **Volume Chat**.
+
 ### Escrita, falha parcial e perda de rota
 
 ```text
@@ -194,7 +203,7 @@ O A50 só toca o que está no banco ativo de um slot, então a prévia (REF-060)
 - **Queda ou encerramento forçado:** nada é reescrito sozinho. A próxima leitura mostra o aviso e **Restaurar slot NN**. Até lá, não há nova prévia nem gravação. Uma edição nesse slot, ou o slot já com as bandas originais, encerra o aviso.
 - **Alteração feita por outro programa** no slot em prévia não é sobrescrita: a prévia termina e o aviso aparece. A devolução automática nunca escreve sobre uma prévia interrompida; só **Restaurar slot NN** faz isso.
 
-**Exceção à regra de encerramento.** Fechar o Alloy ou sair da tela durante uma prévia escreve no headset, para devolver as bandas que estavam nele. É a única escrita de encerramento, acontece uma vez, sem nova tentativa, e nunca grava na memória permanente. A regra de não reaplicar configurações na conexão, na inicialização ou no encerramento continua valendo para todo o resto.
+**Exceção à regra de encerramento.** Fechar o Alloy ou sair da tela durante uma prévia escreve no headset, para devolver as bandas que estavam nele. É a única escrita de encerramento no headset, acontece uma vez, sem nova tentativa, e nunca grava na memória permanente. A regra de não reaplicar configurações na conexão, na inicialização ou no encerramento continua valendo para todo o resto.
 
 #### Gravação dos ajustes do headset
 

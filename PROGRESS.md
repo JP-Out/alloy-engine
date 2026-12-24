@@ -225,4 +225,4 @@ Identificação, bateria e notificações com mouse simulado, conforme as imagen
 
 ## REF-018 e REF-047 · Balanço e equalizador por canal · 23/12/2026
 
-[Causa do bloqueio](docs/NOTAS-USO.md#ref-018--investigar-e-validar-o-controle-de-balanço-gamechat-do-headset) identificada: o balanço existe e ficou fora da Stable por falta de ensaio em toda a faixa. [Roteiro único](TESTING.md#ref-018-e-ref-047--balanço-e-equalizador-por-canal) executado no A50 em 23/12/2026: o balanço funciona em toda a faixa e o equalizador atua só no canal Game. Balanço liberado na Stable, sem o selo **Experimental**. PR #94.
+[Causa do bloqueio](docs/NOTAS-USO.md#ref-018--investigar-e-validar-o-controle-de-balanço-gamechat-do-headset) identificada: o balanço existe e ficou fora da Stable por falta de ensaio em toda a faixa. [Roteiro único](TESTING.md#ref-018-e-ref-047--balanço-e-equalizador-por-canal) executado no A50 em 23/12/2026: o balanço funciona em toda a faixa e o equalizador atua só no canal Game. Balanço liberado na Stable, sem o selo **Experimental**. Ao fechar, o Alloy [devolve o volume](ASTRO_A50.md#ao-fechar-o-alloy) que o balanço baixou. PR #94.

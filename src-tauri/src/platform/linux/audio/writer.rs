@@ -105,6 +105,28 @@ impl Sender {
     }
 }
 
+#[cfg(test)]
+impl Sender {
+    /// A writer without PipeWire: `serve` stands in for the outputs.
+    pub(crate) fn served(
+        serve: impl Fn(&AudioTarget, &Effect) -> Result<RouteReading, WriteError> + Send + 'static,
+    ) -> Self {
+        let (wake, _) = UnixStream::pair().unwrap();
+        let (sender, incoming) = Self::new(wake);
+        std::thread::spawn(move || {
+            for message in incoming {
+                let result = if (message.permit)() {
+                    serve(&message.target, &message.effect)
+                } else {
+                    Err(WriteError::Unavailable)
+                };
+                let _ = message.response.send(result);
+            }
+        });
+        sender
+    }
+}
+
 impl Message {
     pub(super) fn start(
         self,

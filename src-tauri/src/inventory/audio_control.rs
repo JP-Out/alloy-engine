@@ -14,12 +14,12 @@ use crate::platform::linux::audio::{
     writer::{AudioPair, AudioTarget, Sender},
 };
 use alloy_core::{
-    AudioRole, Availability, CONTRACT_VERSION, InventorySource,
+    AudioRole, Availability, CONTRACT_VERSION, DeviceId, InventorySource,
     astro::{
         AstroActivity, AstroAudioRoute, AstroIntent, AstroOperation, AstroOutcome,
         audio::{
-            BalanceSession, COALESCE_INTERVAL, PairOutcome, RouteReading, WriteError, apply_pair,
-            mix_gains, peak, resize_channels,
+            BalanceSession, COALESCE_INTERVAL, PairOutcome, PairRoute, RouteReading, WriteError,
+            apply_pair, mix_gains, peak, resize_channels,
         },
     },
 };
@@ -274,6 +274,11 @@ fn run(input: &Arc<(Mutex<Queue>, Condvar)>, published: &Mutex<Published>, write
             let mut state = queue.lock().unwrap();
             loop {
                 if state.stop {
+                    drop(state);
+                    return_volumes(published, |target, gains| {
+                        let deadline = Instant::now() + WRITER_DEADLINE;
+                        writer.set(target, Effect::Gains(gains), deadline, || true)
+                    });
                     return;
                 }
                 if let Some(job) = state.jobs.first() {
@@ -314,6 +319,16 @@ fn run(input: &Arc<(Mutex<Queue>, Condvar)>, published: &Mutex<Published>, write
                 continue;
             };
             state.audio_operation = Some(job.request.operation_id);
+            if let Plan::Pair {
+                references,
+                position,
+                ..
+            } = &plan
+                && let Some(targets) = mix_gains(&references[0], &references[1], *position)
+                && let Some(balance) = state.balance_mut(&job.request.id, job.request.generation)
+            {
+                balance.send(references, &targets);
+            }
             (plan, state.audio.clone(), guard)
         };
         let now = Instant::now();
@@ -336,14 +351,66 @@ fn run(input: &Arc<(Mutex<Queue>, Condvar)>, published: &Mutex<Published>, write
     }
 }
 
+/// Gives each output lowered by the balance its volume back, once, when Alloy closes.
+/// These are system volumes, never the headset. The writer refuses an output that
+/// changed after this reading, so a volume chosen elsewhere is never replaced.
+fn return_volumes(
+    published: &Mutex<Published>,
+    mut write: impl FnMut(AudioTarget, Vec<f64>) -> Result<RouteReading, WriteError>,
+) {
+    let mut state = published.lock().unwrap();
+    let devices: Vec<_> = state
+        .balances
+        .iter()
+        .filter(|(_, _, balance)| {
+            [PairRoute::Game, PairRoute::Chat]
+                .iter()
+                .any(|route| balance.owed(*route).is_some())
+        })
+        .map(|(id, generation, _)| (id.clone(), *generation))
+        .collect();
+    for (id, generation) in devices {
+        // Without the device lock, as when another Alloy holds it, nothing is written.
+        let Ok(guard) = state.acquire_physical(&id, generation) else {
+            eprintln!(
+                "Volumes do balanço não devolvidos: o headset não está liberado para esta instância."
+            );
+            continue;
+        };
+        for (route, role) in [
+            (PairRoute::Game, AudioRole::GamePlayback),
+            (PairRoute::Chat, AudioRole::ChatPlayback),
+        ] {
+            let Some(gains) = state
+                .balance_for(&id, generation)
+                .and_then(|balance| balance.owed(route))
+                .map(<[f64]>::to_vec)
+            else {
+                continue;
+            };
+            let Some(target) = audio_target(&state, &id, generation, role) else {
+                continue;
+            };
+            // The confirmation needs the publication, which waits for this lock.
+            drop(state);
+            if let Err(error) = write(target, gains) {
+                eprintln!("Volume do balanço não devolvido: {error:?}");
+            }
+            state = published.lock().unwrap();
+        }
+        drop(guard);
+    }
+}
+
 fn audio_target(
     state: &Published,
-    request: &AstroOperation,
+    id: &DeviceId,
+    generation: u32,
     role: AudioRole,
 ) -> Option<AudioTarget> {
     let device = state.snapshot.devices.iter().find(|device| {
-        device.id == request.id
-            && device.generation == request.generation
+        device.id == *id
+            && device.generation == generation
             && device.connection == alloy_core::ConnectionState::Connected
             && device.recognition == alloy_core::Recognition::Recognized
             && device.model == alloy_core::DeviceModel::AstroA50Gen4PcXbox
@@ -451,7 +518,7 @@ fn prepare(state: &Published, request: &AstroOperation, exact_revision: bool) ->
     if !state.audio_gates.permits_trial_intent(&request.intent) {
         return None;
     }
-    let get = |role| audio_target(state, request, role);
+    let get = |role| audio_target(state, &request.id, request.generation, role);
     let verified = |role, instance, revision| {
         let target = get(role)?;
         (target.observed.instance == instance
@@ -541,11 +608,21 @@ fn finish(
     let outcome = match result {
         Ok(confirmed)
             if confirmed.readings.iter().all(|(role, reading)| {
-                audio_target(state, request, *role).is_some_and(|route| route.observed == *reading)
+                audio_target(state, &request.id, request.generation, *role)
+                    .is_some_and(|route| route.observed == *reading)
             }) =>
         {
             if let Some(balance) = confirmed.balance {
                 state.set_balance(&request.id, request.generation, balance);
+            } else if let AstroIntent::RouteGain { role, .. } = request.intent
+                && let Some(route) = match role {
+                    AudioRole::GamePlayback => Some(PairRoute::Game),
+                    AudioRole::ChatPlayback => Some(PairRoute::Chat),
+                    AudioRole::Microphone => None,
+                }
+                && let Some(balance) = state.balance_mut(&request.id, request.generation)
+            {
+                balance.keep(route);
             }
             let unaffected = |level: &&super::AudioReading| {
                 level.id != request.id
@@ -582,7 +659,288 @@ fn finish(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use alloy_core::DeviceId;
+    use crate::inventory::{AudioReading, AudioState};
+    use alloy_core::{
+        DeviceModel, DeviceSnapshot, DiscoveryState, Recognition, TransportAccess,
+        astro::AstroAccess,
+        inventory::{Observation, Scan, Supervisor},
+    };
+    use std::collections::BTreeSet;
+
+    fn headset() -> DeviceSnapshot {
+        Supervisor::new("test".into())
+            .reconcile(
+                Scan {
+                    present: BTreeSet::from(["port".into()]),
+                    observed: vec![Observation {
+                        key: "port".into(),
+                        incarnation: Some("attachment".into()),
+                        hid_incarnation: Some("hid".into()),
+                        model: DeviceModel::AstroA50Gen4PcXbox,
+                        recognition: Recognition::Recognized,
+                        access: TransportAccess::Unknown,
+                    }],
+                },
+                &BTreeSet::new(),
+                true,
+            )
+            .remove(0)
+    }
+
+    fn level(
+        device: &DeviceSnapshot,
+        role: AudioRole,
+        instance: u32,
+        revision: u32,
+        gain: f64,
+    ) -> AudioReading {
+        AudioReading {
+            id: device.id.clone(),
+            generation: device.generation,
+            writable: true,
+            system_default: false,
+            idle: false,
+            last_nonzero: Some(vec![gain; 2]),
+            route: AstroAudioRoute {
+                role,
+                instance,
+                revision,
+                channels: Some(vec![gain; 2]),
+                reference_percent: Some(gain * 100.0),
+                muted: Some(false),
+                access: AstroAccess::unavailable(Availability::Available),
+                mute_access: AstroAccess::unavailable(Availability::Available),
+            },
+        }
+    }
+
+    /// Alloy with a headset whose outputs, Game 80% and Chat 60%, exist only here.
+    struct Bench {
+        device: DeviceSnapshot,
+        published: Arc<Mutex<Published>>,
+        control: Option<AudioControl>,
+        writes: Arc<Mutex<Vec<(AudioRole, f64)>>>,
+        /// Another program changes this output right before the next write.
+        intruder: Arc<Mutex<Option<(AudioRole, f64)>>>,
+        operation: u32,
+    }
+
+    fn change(published: &Mutex<Published>, role: AudioRole, gains: &[f64]) -> RouteReading {
+        let mut state = published.lock().unwrap();
+        let mut audio = state.audio.clone();
+        let route = &mut audio
+            .levels
+            .iter_mut()
+            .find(|level| level.route.role == role)
+            .unwrap()
+            .route;
+        route.channels = Some(gains.to_vec());
+        route.revision += 1;
+        let reading = RouteReading {
+            instance: route.instance,
+            revision: route.revision,
+            gains: gains.to_vec(),
+            muted: route.muted.unwrap(),
+        };
+        state.audio_update(audio);
+        reading
+    }
+
+    impl Bench {
+        fn new() -> Self {
+            let device = headset();
+            let mut state = Published::for_tests();
+            state.audio_gates = AudioGates::RELEASED;
+            state.replace(DiscoveryState::Available, vec![device.clone()]);
+            state.audio_update(AudioState {
+                levels: vec![
+                    level(&device, AudioRole::GamePlayback, 1, 1, 0.8),
+                    level(&device, AudioRole::ChatPlayback, 2, 1, 0.6),
+                ],
+                ..Default::default()
+            });
+            let published = Arc::new(Mutex::new(state));
+            let writes = Arc::new(Mutex::new(Vec::new()));
+            let intruder = Arc::new(Mutex::new(None));
+            let writer = Sender::served({
+                let (published, writes, intruder) =
+                    (published.clone(), writes.clone(), intruder.clone());
+                move |target, effect| {
+                    if let Some((role, gain)) = intruder.lock().unwrap().take() {
+                        change(&published, role, &[gain; 2]);
+                    }
+                    let live = published
+                        .lock()
+                        .unwrap()
+                        .audio
+                        .levels
+                        .iter()
+                        .find(|level| level.route.role == target.role)
+                        .unwrap()
+                        .route
+                        .revision;
+                    if live != target.observed.revision {
+                        return Err(WriteError::Conflict);
+                    }
+                    let Effect::Gains(gains) = effect else {
+                        panic!("só volumes");
+                    };
+                    writes.lock().unwrap().push((target.role, peak(gains)));
+                    Ok(change(&published, target.role, gains))
+                }
+            });
+            let control =
+                AudioControl::start(AudioGates::RELEASED, writer, published.clone()).unwrap();
+            control.set_activity(AstroActivity::Device {
+                id: device.id.clone(),
+                generation: device.generation,
+                controls: true,
+            });
+            Self {
+                device,
+                published,
+                control: Some(control),
+                writes,
+                intruder,
+                operation: 0,
+            }
+        }
+
+        fn ask(&mut self, intent: AstroIntent) {
+            self.operation += 1;
+            let state = self.published.lock().unwrap();
+            let request = AstroOperation {
+                contract_version: CONTRACT_VERSION,
+                id: self.device.id.clone(),
+                generation: self.device.generation,
+                hid_generation: None,
+                revision: state.astro_revision,
+                operation_id: self.operation,
+                intent,
+            };
+            let answer = self.control.as_ref().unwrap().submit(&request, &state);
+            drop(state);
+            assert_eq!(answer.unwrap().recv().unwrap(), AstroOutcome::Confirmed);
+        }
+
+        fn balance(&mut self, position: i16) {
+            self.ask(AstroIntent::Balance {
+                game_instance: 1,
+                chat_instance: 2,
+                position,
+            });
+        }
+
+        fn volume(&mut self, role: AudioRole, percent: u8) {
+            let (instance, revision) = {
+                let state = self.published.lock().unwrap();
+                let route = &state
+                    .audio
+                    .levels
+                    .iter()
+                    .find(|level| level.route.role == role)
+                    .unwrap()
+                    .route;
+                (route.instance, route.revision)
+            };
+            self.ask(AstroIntent::RouteGain {
+                role,
+                instance,
+                revision,
+                percent,
+            });
+        }
+
+        fn outside(&self, role: AudioRole, gain: f64) {
+            change(&self.published, role, &[gain; 2]);
+        }
+
+        /// Closes Alloy. The volumes left, Game and Chat, and what the exit wrote.
+        fn close(mut self) -> ([f64; 2], Vec<(AudioRole, f64)>) {
+            self.writes.lock().unwrap().clear();
+            drop(self.control.take());
+            let state = self.published.lock().unwrap();
+            let left = [0, 1].map(|index| {
+                let gain = peak(state.audio.levels[index].route.channels.as_ref().unwrap());
+                (gain * 1000.0).round() / 1000.0
+            });
+            (left, self.writes.lock().unwrap().clone())
+        }
+    }
+
+    const GAME: AudioRole = AudioRole::GamePlayback;
+    const CHAT: AudioRole = AudioRole::ChatPlayback;
+
+    #[test]
+    fn closing_gives_back_only_the_volume_the_balance_lowered() {
+        // Never moved, or back at the centre: closing writes nothing.
+        assert_eq!(Bench::new().close(), ([0.8, 0.6], vec![]));
+        let mut bench = Bench::new();
+        bench.balance(100);
+        bench.balance(0);
+        assert_eq!(bench.close(), ([0.8, 0.6], vec![]));
+
+        for (position, written) in [(100, (GAME, 0.8)), (-100, (CHAT, 0.6)), (30, (GAME, 0.8))] {
+            let mut bench = Bench::new();
+            bench.balance(position);
+            assert_eq!(bench.close(), ([0.8, 0.6], vec![written]), "{position}");
+        }
+
+        // The page is hidden before the window closes.
+        let mut bench = Bench::new();
+        bench.balance(100);
+        let control = bench.control.as_ref().unwrap();
+        control.set_activity(AstroActivity::Hidden);
+        assert_eq!(bench.close().0, [0.8, 0.6]);
+
+        // A volume chosen in Alloy with the balance on is the one that returns.
+        let mut bench = Bench::new();
+        bench.balance(100);
+        bench.volume(GAME, 40);
+        assert_eq!(bench.close(), ([0.4, 0.6], vec![(GAME, 0.4)]));
+    }
+
+    #[test]
+    fn closing_never_replaces_a_volume_changed_elsewhere() {
+        // The lowered output itself.
+        let mut bench = Bench::new();
+        bench.balance(50);
+        bench.outside(GAME, 0.2);
+        assert_eq!(bench.close(), ([0.2, 0.6], vec![]));
+
+        // The other output, as with the volume keys: only the lowered one returns.
+        let mut bench = Bench::new();
+        bench.balance(100);
+        bench.outside(CHAT, 0.3);
+        assert_eq!(bench.close(), ([0.8, 0.3], vec![(GAME, 0.8)]));
+
+        // Then the user picks 0% for it in Alloy: that is the volume now.
+        let mut bench = Bench::new();
+        bench.balance(100);
+        bench.outside(CHAT, 0.3);
+        bench.volume(GAME, 0);
+        assert_eq!(bench.close(), ([0.0, 0.3], vec![]));
+
+        // Changed between the last reading and the write of the exit.
+        let mut bench = Bench::new();
+        bench.balance(100);
+        *bench.intruder.lock().unwrap() = Some((GAME, 0.25));
+        assert_eq!(bench.close(), ([0.25, 0.6], vec![]));
+    }
+
+    #[test]
+    fn closing_without_the_outputs_writes_nothing() {
+        let mut bench = Bench::new();
+        bench.balance(100);
+        bench
+            .published
+            .lock()
+            .unwrap()
+            .audio_update(AudioState::default());
+        bench.writes.lock().unwrap().clear();
+        drop(bench.control.take());
+        assert!(bench.writes.lock().unwrap().is_empty());
+    }
 
     #[test]
     fn native_audio_queue_is_bounded_by_control_and_cancels_when_the_view_changes() {
@@ -704,49 +1062,8 @@ mod tests {
     /// REF-018: what the page shows and may ask, from the published state alone.
     #[test]
     fn the_balance_follows_the_published_routes_and_never_survives_a_change_of_them() {
-        use crate::inventory::{AudioReading, AudioState};
-        use alloy_core::{
-            DeviceModel, DiscoveryState, Recognition, TransportAccess,
-            astro::AstroAccess,
-            inventory::{Observation, Scan, Supervisor},
-        };
-        use std::collections::BTreeSet;
-
-        let device = Supervisor::new("test".into())
-            .reconcile(
-                Scan {
-                    present: BTreeSet::from(["port".into()]),
-                    observed: vec![Observation {
-                        key: "port".into(),
-                        incarnation: Some("attachment".into()),
-                        hid_incarnation: Some("hid".into()),
-                        model: DeviceModel::AstroA50Gen4PcXbox,
-                        recognition: Recognition::Recognized,
-                        access: TransportAccess::Unknown,
-                    }],
-                },
-                &BTreeSet::new(),
-                true,
-            )
-            .remove(0);
-        let level = |role, instance, revision, gain: f64| AudioReading {
-            id: device.id.clone(),
-            generation: device.generation,
-            writable: true,
-            system_default: false,
-            idle: false,
-            last_nonzero: Some(vec![gain; 2]),
-            route: AstroAudioRoute {
-                role,
-                instance,
-                revision,
-                channels: Some(vec![gain; 2]),
-                reference_percent: Some(gain * 100.0),
-                muted: Some(false),
-                access: AstroAccess::unavailable(Availability::Available),
-                mute_access: AstroAccess::unavailable(Availability::Available),
-            },
-        };
+        let device = headset();
+        let level = |role, instance, revision, gain| level(&device, role, instance, revision, gain);
         let audio = |levels| AudioState {
             levels,
             ..Default::default()
