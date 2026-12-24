@@ -1555,11 +1555,11 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
 ### REF-065 — Editar dispositivo: nome e desenho Alloy Core de cada periférico
 
 - **Data:** 23/12/2026
-- **Status:** Documentada a partir do protótipo; não implementada. Falta o usuário aprovar o protótipo para código: não há registro dessa aprovação neste documento.
+- **Status:** Implementada — aguardando revisão DuoForge. Protótipo, prancha complementar e desenho petróleo como imagem inicial aprovados pelo usuário em 24/12/2026.
 - **Área:** Configurações do headset, do mouse e do teclado; Home em grade e em lista
 - **Categoria:** Prototipação e Design System, com implementação
 - **Conjunto:** esta entrada é a base. A [REF-066](#ref-066--imagem-personalizada-do-periférico-importar-guardar-e-remover) acrescenta a imagem do usuário, e a [REF-067](#ref-067--enquadrar-a-imagem-personalizada-escala-rotação-e-posição), o enquadramento.
-- **Comportamento atual:** O lápis ao lado do nome, nas Configurações, abre **Editar nome**. A imagem é fixa por modelo (`src/lib/device-visuals.ts`): três ilustrações provisórias em WebP, iguais para todos.
+- **Comportamento anterior:** O lápis ao lado do nome, nas Configurações, abre **Editar nome**. A imagem é fixa por modelo (`src/lib/device-visuals.ts`): três ilustrações provisórias em WebP, iguais para todos.
 - **Comportamento desejado:** Um botão de paleta no lugar do lápis abre a janela **Editar dispositivo**, onde o usuário troca o nome e escolhe a aparência, com prévia. O resultado vale nas Configurações e na Home, nos dois temas.
 
 **Protótipo (Figma, página 03)**
@@ -1617,12 +1617,14 @@ As cores são do desenho, não da interface: registrar as amostras no Foundation
 - **Exportação:** a aparência fica fora do JSON portátil v1, como as demais preferências por modelo. Incluí-la pede decisão própria.
 - **Documentos a atualizar no mesmo PR:** DEVICE_UI_SPEC.md (Nome de exibição, topo das Configurações), DESIGN_SYSTEM.md (lápis, edição no título), DATA_MODEL.md, HOME_SPEC.md e CHANGELOG.md.
 
-**Pontos de decisão**
+**Decisões**
 
-1. **Imagem inicial.** No protótipo, o desenho Alloy Core petróleo substitui a ilustração atual de todos os aparelhos, e não há opção para mantê-la. Recomendação: seguir o protótipo, porque as ilustrações atuais são provisórias (HOME_SPEC.md).
-2. **Tamanho nas Configurações.** O protótipo difere da REF-046 (125 px; 418 × 166 px no teclado). Recomendação: manter as áreas da REF-046 e encaixar o desenho nelas, para os cartões não mudarem de lugar.
+1. **Imagem inicial.** No protótipo, o desenho Alloy Core petróleo substitui a ilustração atual de todos os aparelhos, e não há opção para mantê-la. Aprovado pelo usuário em 24/12/2026: o desenho petróleo substitui as três ilustrações provisórias.
+2. **Tamanho nas Configurações.** O protótipo difere da REF-046 (125 px; 418 × 166 px no teclado). Mantidas as áreas da REF-046, com o desenho encaixado nelas, para os cartões não mudarem de lugar.
+3. **Seletor Aparência.** A linha **Alloy Core / Imagem personalizada** só entra com a REF-066: até lá, teria uma única opção.
+4. **Desenho inicial escolhido de propósito.** Guardado como ausência de escolha, igual a **Restaurar padrão**.
 
-**Estados complementares no Figma (página 06, a aprovar)**
+**Estados complementares no Figma (página 06, aprovados em 24/12/2026)**
 
 A [prancha complementar](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=927-80598) cobre as REFs 065 a 067 nos dois temas, sem mudar os quadros da página 03:
 
@@ -1636,17 +1638,17 @@ Nos quadros claros do teclado, na página 03, o cartão Preferências aparece es
 
 **Critérios de aceite**
 
-- [ ] A paleta abre **Editar dispositivo** nos três aparelhos, com só as opções da categoria.
-- [ ] Cada uma das 70 combinações mostra o desenho correspondente do Figma, nos dois temas.
-- [ ] A prévia acompanha nome e aparência; a Home e as Configurações só mudam depois de **Confirmar**, sem recarregar.
-- [ ] Cancelar, X e Esc não gravam nada. Esc no aviso de restauração mantém o editor e o rascunho.
-- [ ] Nome e aparência persistem ao reiniciar, reconectar e trocar de porta USB.
-- [ ] Uma falha ao salvar mantém o rascunho e o estado anterior, sem gravação parcial.
-- [ ] Um nome inválido mostra o erro ao confirmar, recebe o foco e não grava. Durante a gravação, a janela não fecha.
-- [ ] Restaurar padrão só vale depois do **Confirmar** do editor e não afeta outro modelo.
-- [ ] Nenhuma opção gera comunicação com o aparelho nem muda preferências de hardware.
-- [ ] Tudo funciona só pelo teclado, com cor selecionada indicada também por marca e nome acessível.
-- [ ] Sem corte nem sobreposição a 360 px, em português e inglês.
+- [x] A paleta abre **Editar dispositivo** nos três aparelhos, com só as opções da categoria.
+- [x] Cada uma das 70 combinações mostra o desenho correspondente do Figma, nos dois temas.
+- [x] A prévia acompanha nome e aparência; a Home e as Configurações só mudam depois de **Confirmar**, sem recarregar.
+- [x] Cancelar, X e Esc não gravam nada. Esc no aviso de restauração mantém o editor e o rascunho.
+- [ ] Nome e aparência persistem ao reiniciar, reconectar e trocar de porta USB. (Reinício conferido em demonstração; reconexão e troca de porta dependem dos aparelhos reais.)
+- [x] Uma falha ao salvar mantém o rascunho e o estado anterior, sem gravação parcial.
+- [x] Um nome inválido mostra o erro ao confirmar, recebe o foco e não grava. Durante a gravação, a janela não fecha.
+- [x] Restaurar padrão só vale depois do **Confirmar** do editor e não afeta outro modelo.
+- [x] Nenhuma opção gera comunicação com o aparelho nem muda preferências de hardware.
+- [x] Tudo funciona só pelo teclado, com cor selecionada indicada também por marca e nome acessível.
+- [x] Sem corte nem sobreposição a 360 px, em português e inglês.
 
 **Testes**
 
@@ -1656,12 +1658,14 @@ Nos quadros claros do teclado, na página 03, o cartão Preferências aparece es
 - **WebKitGTK real:** três aparelhos simulados, dois temas, dois idiomas, larguras de 360, 1024 e 1440 px; várias aberturas seguidas, como na REF-045. Capturas para o usuário antes do merge.
 - **No computador do usuário:** trocar a aparência do A50 e do VATA reais, reconectar e reiniciar. Não exige gravação no aparelho.
 
+**Resultado:** [validação da REF-065](../TESTING.md#ref-065--editar-dispositivo).
+
 **Dependências:** REF-020, REF-024, REF-034, REF-045, REF-046 e REF-048. **Evidência:** pedido do usuário em 23/12/2026 e leitura do Figma, só leitura, na mesma data.
 
 ### REF-066 — Imagem personalizada do periférico: importar, guardar e remover
 
 - **Data:** 23/12/2026
-- **Status:** Documentada a partir do protótipo; não implementada. Depende da REF-065 e da mesma aprovação.
+- **Status:** Pendente. Protótipo aprovado pelo usuário em 24/12/2026. Entra depois da REF-065.
 - **Área:** Janela **Editar dispositivo**, aparência **Imagem personalizada**; Home e Configurações
 - **Categoria:** Prototipação e Design System, com implementação
 - **Comportamento atual:** Não há como usar uma imagem própria. A REF-024 já previa esse envio como função futura.
@@ -1697,7 +1701,7 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 - **Arquivo perdido:** se a cópia sumir ou não abrir, mostrar o desenho Alloy Core salvo e registrar o código da falha, sem nome nem caminho do arquivo.
 - **Exportação:** a imagem fica fora do JSON portátil (limite de 128 KiB) e dos registros.
 
-**Estados complementares no Figma (a aprovar)**, na mesma [prancha](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=927-80598), seção 2:
+**Estados complementares no Figma (aprovados em 24/12/2026)**, na mesma [prancha](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=927-80598), seção 2:
 
 - Arquivo sobre a área ("Solte a imagem aqui") e "Importando…".
 - Erros abaixo da área: "Use uma imagem PNG, JPEG ou WebP.", "Use uma imagem de até 20 MB e 64 megapixels.", "Não foi possível abrir a imagem." e "Use uma imagem por vez.".
@@ -1731,7 +1735,7 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 ### REF-067 — Enquadrar a imagem personalizada: escala, rotação e posição
 
 - **Data:** 23/12/2026
-- **Status:** Documentada a partir do protótipo; não implementada. Depende da REF-066 e da mesma aprovação.
+- **Status:** Pendente. Protótipo aprovado pelo usuário em 24/12/2026. Entra depois da REF-066.
 - **Área:** Janela **Editar dispositivo**, com uma imagem importada
 - **Categoria:** Prototipação e Design System, com implementação
 - **Comportamento atual:** Não existe.
@@ -1765,7 +1769,7 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 - Reaproveitar o controle deslizante e o campo numérico já usados nos ajustes percentuais (REF-040).
 - **Confirmar** segue a regra do nome (REF-065): continua ativo e, com escala ou rotação inválida, mostra o erro, leva o foco ao primeiro campo inválido e não grava.
 
-**Estados complementares no Figma (a aprovar)**, na mesma [prancha](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=927-80598), seções 1, 3 e 4: "Use de 50 a 200%.", "Use de −180° a 180°.", foco na área de enquadramento, janela estreita e inglês.
+**Estados complementares no Figma (aprovados em 24/12/2026)**, na mesma [prancha](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=927-80598), seções 1, 3 e 4: "Use de 50 a 200%.", "Use de −180° a 180°.", foco na área de enquadramento, janela estreita e inglês.
 
 **Critérios de aceite**
 
