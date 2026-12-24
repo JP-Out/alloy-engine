@@ -1,4 +1,4 @@
-// REF-018: o Balanço Game/Chat na tela Controles. Bloqueado com motivo enquanto o
+// REF-018: o Balanço Game/Chat na tela Controles. Bloqueado com motivo quando o
 // backend não publica posição; com posição, cada gesto vira uma intenção para as
 // duas saídas exibidas, e "Centralizar" pede o centro.
 // Roda em processo próprio (veja o script `test`): registra globais de DOM.
@@ -153,23 +153,28 @@ test("without a published position the balance is closed and says why", async ()
 });
 
 test("with a position, a gesture asks for it on the two routes shown", async () => {
-  await controls(0, {}, async ({ slider, value, reason, center, intents }) => {
-    assert.equal(slider.disabled, false);
-    assert.equal(value, "50 / 50");
-    assert.equal(reason, null);
-    assert.equal(center, undefined);
-    await act(async () => {
-      Object.getOwnPropertyDescriptor(
-        window.HTMLInputElement.prototype,
-        "value",
-      ).set.call(slider, "100");
-      slider.dispatchEvent(new window.Event("input", { bubbles: true }));
-    });
-    await settle();
-    assert.deepEqual(intents, [
-      { kind: "balance", gameInstance: 4, chatInstance: 7, position: 100 },
-    ]);
-  });
+  await controls(
+    0,
+    {},
+    async ({ slider, value, reason, center, intents, text }) => {
+      assert.equal(slider.disabled, false);
+      assert.equal(value, "50 / 50");
+      assert.equal(reason, null);
+      assert.ok(!text.includes("Experimental"));
+      assert.equal(center, undefined);
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(
+          window.HTMLInputElement.prototype,
+          "value",
+        ).set.call(slider, "100");
+        slider.dispatchEvent(new window.Event("input", { bubbles: true }));
+      });
+      await settle();
+      assert.deepEqual(intents, [
+        { kind: "balance", gameInstance: 4, chatInstance: 7, position: 100 },
+      ]);
+    },
+  );
 });
 
 test("away from the centre, Centralizar asks for it back", async () => {

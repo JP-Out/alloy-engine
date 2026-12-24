@@ -50,18 +50,11 @@ impl AudioGates {
         validation: false,
     };
 
-    /// Stable profile: the gains and mute of Gates C and D. The balance of
-    /// Gate E remains Experimental and outside the release.
-    pub(super) const STABLE: Self = Self {
-        balance: false,
-        ..Self::RELEASED
-    };
-
     pub(super) fn for_process() -> Self {
         use crate::capabilities::Grant;
         match &crate::capabilities::process().audio {
             Grant::Denied => Self::default(),
-            Grant::Profile => Self::STABLE,
+            Grant::Profile => Self::RELEASED,
             Grant::Environment(mode) => Self::select_mode(Some(mode)),
         }
     }
@@ -691,17 +684,17 @@ mod tests {
         assert!(!policy.allows(Control::MicMute));
     }
     #[test]
-    fn the_stable_profile_keeps_the_experimental_balance_out() {
-        let stable = AudioGates::STABLE;
+    fn the_stable_profile_grants_every_released_control() {
+        let stable = AudioGates::RELEASED;
         for control in [
             Control::Gain(AudioRole::GamePlayback),
             Control::Gain(AudioRole::ChatPlayback),
             Control::Gain(AudioRole::Microphone),
             Control::MicMute,
+            Control::Balance,
         ] {
             assert!(stable.allows(control));
         }
-        assert!(!stable.allows(Control::Balance) && !stable.can_balance());
         // Trial limits belong to the Development validation mode only.
         assert!(!stable.validation);
         // Nothing is granted before the process resolves its release grants.
@@ -842,8 +835,8 @@ mod tests {
         state.audio_update(audio(vec![chat()]));
         assert_eq!(shown(&state), (None, false, vec![60.0]));
 
-        // Stable: the same routes, no position and nothing to ask for.
-        state.audio_gates = AudioGates::STABLE;
+        // Without the grant: the same routes, no position and nothing to ask for.
+        state.audio_gates = AudioGates::default();
         state.audio_update(audio(vec![game(1, 1, 0.8), chat()]));
         assert_eq!(shown(&state), (None, false, vec![80.0, 60.0]));
         assert!(prepare(&state, &to_chat, true).is_none());

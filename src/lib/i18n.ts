@@ -580,7 +580,6 @@ const english = {
     "Attenuates one system output while preserving the other’s reference level.",
   Centralizar: "Center balance",
   "Balanço do sistema": "System balance",
-  Experimental: "Experimental",
   Microfone: "Microphone",
   "Entrada do sistema": "System input",
   Sensibilidade: "Sensitivity",

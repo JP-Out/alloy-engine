@@ -1034,7 +1034,7 @@ Regressões automatizadas, sem hardware. As 154 regressões do shell e as 59 do 
 | Perfil fechado nas dependências; toda escrita exige o firmware validado | `capabilities::the_profile_is_closed_under_its_dependencies` |
 | Só o par `40372.43`/`39964.43` é validado | `capabilities::only_the_evidence_firmware_is_validated` |
 | Nada concedido antes da resolução do canal | `capabilities::nothing_is_granted_before_install` |
-| Balanço Experimental fora da Stable, ganhos e mute dentro | `audio_control::the_stable_profile_keeps_the_experimental_balance_out` |
+| Ganhos, mute e, desde a REF-018, balanço dentro da Stable | `audio_control::the_stable_profile_grants_every_released_control` |
 | SET nativo recusado no worker com firmware diferente, ausente ou leitura do fone desatualizada | `a50_read::firmware_lock_tests::stable_native_writes_need_the_validated_and_current_firmware` |
 | Escrita volátil do EQ recusada sem o par validado, sem relatório modificador nem backup; Dev inalterado e sem consulta de firmware | `a50_memory::the_stable_lock_keeps_volatile_writes_to_the_validated_firmware` |
 | Gravação persistente: confirmação, aceite, firmware relido, `pending`, quarentena e nenhuma retransmissão | Regressões existentes de `a50_memory::save_tests` e do frontend, sem alteração |
@@ -2192,9 +2192,9 @@ A demonstração usa `ALLOY_SIMULATION_SCENARIO=present` e, opcionalmente, `ALLO
 
 ## REF-018 e REF-047 · Balanço e equalizador por canal
 
-**Automatizado, sem headset.** `audio_control.rs` cobre a posição publicada, o volume ajustado com o balanço numa ponta, a mudança externa de volume, a troca e a falta de uma saída e o bloqueio na Stable. `tests/dom/balance.test.mjs` cobre a tela: motivo do bloqueio, gesto, **Centralizar** e aviso de ajuste externo. As duas bancadas do ensaio abaixo rodam inteiras com saídas e headset simulados, inclusive com escrita sem confirmação e com outro programa mudando o volume no meio.
+**Automatizado, sem headset.** `audio_control.rs` cobre a posição publicada, o volume ajustado com o balanço numa ponta, a mudança externa de volume, a troca e a falta de uma saída e o bloqueio sem a concessão. `tests/dom/balance.test.mjs` cobre a tela: motivo do bloqueio, gesto, **Centralizar** e aviso de ajuste externo. As duas bancadas do ensaio abaixo rodam inteiras com saídas e headset simulados, inclusive com escrita sem confirmação e com outro programa mudando o volume no meio.
 
-### Ensaio no A50 · pendente
+### Ensaio no A50
 
 Um roteiro só, de cerca de 3 minutos, com cinco perguntas de uma tecla, sem microfone. Exige autorização, Alloy fechado, slots sem "Não gravado", volumes Game e Chat entre 10% e 100% e nenhum outro som no headset, o que o roteiro confere.
 
@@ -2221,3 +2221,19 @@ python3 diagnosticos/astro_eq_acustica/estalo.py --restaurar <diretório do ensa
 Ao terminar, ou com Ctrl+C, as bancadas devolvem os volumes e o slot e conferem. Se outro programa mudar um volume no meio, a bancada para, deixa esse volume como está, devolve o outro e mostra os valores do início. Em qualquer interrupção, o roteiro diz o que voltou; se o slot não voltou, mostra o comando que o devolve.
 
 **Limites.** O ensaio não cobre os botões Game/Voice do headset, a troca de perfil de áudio no meio de um gesto, a perda de uma saída nem a tela do Alloy com o headset real.
+
+#### Resultado no A50 · 23/12/2026
+
+Executado no `8eb7db5`, com autorização de João Pedro, que ouviu e respondeu. Nada foi gravado no headset; volumes, bandas, slot em uso (02) e ajustes terminaram iguais aos do início.
+
+| Condição | Ouviu | Esperado |
+| --- | --- | --- |
+| Balanço na ponta Game | só o grave (Game) | só o grave |
+| Balanço na ponta Chat | só o agudo (Chat) | só o agudo |
+| Equalizador baixado, som no Game | o volume mudou | mudar |
+| Equalizador baixado, som no Chat | o volume não mudou | é a pergunta |
+| Nada mudado, som no Chat | o volume não mudou | não mudar |
+
+- **REF-018:** a faixa inteira foi percorrida sem interrupção, e cada ponta deixou só o canal esperado. O balanço foi liberado na Stable e perdeu o selo **Experimental**.
+- **REF-047:** o equalizador atua só no canal Game. O aviso e a legenda atuais estão certos.
+- **O que isso não prova:** foram uma pessoa, uma resposta por condição e um só tom na parte do equalizador. Um efeito pequeno demais para se ouvir no Chat não apareceria.

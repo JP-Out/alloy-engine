@@ -1431,13 +1431,6 @@ impl Published {
                 route.access.can_write = writable && self.audio_gates.can_write_route(route);
                 route.mute_access.can_write = writable && self.audio_gates.can_mute(route);
             }
-            // A balance outside the release (Experimental in Stable) has no
-            // position to show or move; the page explains the limitation.
-            #[cfg(target_os = "linux")]
-            if self.audio_gates == AudioGates::STABLE && snapshot.source == InventorySource::System
-            {
-                snapshot.balance = None;
-            }
             #[cfg(target_os = "linux")]
             if let Some(balance) = self.balance_for(&snapshot.id, snapshot.generation) {
                 snapshot.balance = Some(balance.position);
