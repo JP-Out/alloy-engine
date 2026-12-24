@@ -3,7 +3,7 @@
 
 use alloy_core::astro::{AstroBattery, BatteryPower};
 use alloy_core::dex::{
-    DPI, DexIntent, DexLink, DexSave, DexSnapshot, LODS,
+    DPI, DexIdentity, DexIntent, DexLink, DexSave, DexSnapshot, LODS,
     fixture::{SimulatedMouse, WriteFault},
     session::{ChangeError, SaveGate, Session},
 };
@@ -47,6 +47,22 @@ impl DexScenario {
             "released" => Self::Released,
             _ => return None,
         })
+    }
+}
+
+/// The versions read from the mouse on the bench (LOGITECH_DEX.md).
+fn identity(link: DexLink, answers: bool) -> DexIdentity {
+    let (usb_id, usb_revision) = match link {
+        DexLink::Cable => ("046d:c0a0", "37.03"),
+        DexLink::Receiver => ("046d:c54d", "14.04"),
+    };
+    DexIdentity {
+        link,
+        usb_id: usb_id.into(),
+        usb_revision: usb_revision.into(),
+        application: answers.then(|| "MPM 37.03.0007".into()),
+        bootloader: answers.then(|| "BL2 38.03.0007".into()),
+        receiver: (link == DexLink::Receiver).then(|| "07.02.B0011".into()),
     }
 }
 
@@ -115,6 +131,8 @@ impl DemoDex {
             revision: 0,
             link: None,
             battery: None,
+            identity: (device.connection != ConnectionState::Disconnected)
+                .then(|| identity(link, session.is_some())),
             dpi: DPI.to_vec(),
             lods: LODS.to_vec(),
             settings: None,
@@ -238,6 +256,29 @@ mod tests {
             .unwrap();
         let demo = DemoDex::new(&mut device, scenario);
         (device, demo)
+    }
+
+    #[test]
+    fn the_identity_follows_what_is_plugged_in_and_what_answers() {
+        let (_, receiver) = demo(DexScenario::Receiver);
+        let receiver = receiver.snapshot().identity.as_ref().unwrap();
+        assert_eq!(receiver.usb_id, "046d:c54d");
+        assert!(receiver.application.is_some() && receiver.receiver.is_some());
+        let (_, cable) = demo(DexScenario::Cable);
+        let cable = cable.snapshot().identity.as_ref().unwrap();
+        assert_eq!(cable.usb_id, "046d:c0a0");
+        assert!(cable.application.is_some() && cable.receiver.is_none());
+        let (_, silent) = demo(DexScenario::NoResponse);
+        let silent = silent.snapshot().identity.as_ref().unwrap();
+        assert!(silent.application.is_none() && silent.bootloader.is_none());
+        assert!(silent.receiver.is_some());
+        assert!(
+            demo(DexScenario::Disconnected)
+                .1
+                .snapshot()
+                .identity
+                .is_none()
+        );
     }
 
     fn first_level(demo: &DemoDex) -> (u16, bool) {

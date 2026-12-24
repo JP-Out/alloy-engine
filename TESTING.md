@@ -2213,3 +2213,14 @@ A demonstração usa `ALLOY_SIMULATION_SCENARIO=present` e, opcionalmente, `ALLO
 | Desconectado | O mouse não aparece na Home |
 
 **Falta no aparelho:** o [ensaio dos níveis](diagnosticos/logitech-dex/PERFIL.md#ensaio-dos-níveis-de-dpi--ref-050), com autorização própria, e depois o acesso do app ao mouse real.
+
+## REF-048 · Configurações do mouse DEX
+
+**Só com mouse simulado**, com os cenários de `ALLOY_DEX_DEMO` da [REF-050](#ref-050--controles-do-mouse-dex). As versões mostradas são as lidas na bancada; o app ainda não as lê do mouse.
+
+- **Automatizado** (`src-tauri/src/inventory/dex.rs`, `tests/dom/dex.test.mjs`): identificação pelo receptor, pelo cabo, sem resposta e desconectado; nenhum ajuste enviado ao abrir.
+- **Aplicativo Dev compilado, WebKitGTK, em 23/12/2026:** receptor nos dois temas; cabo e sem resposta no tema Claro. Tudo cabe a 1440 × 900 sem rolar.
+
+**Correção de 23/12/2026.** Na versão do PR #99, mudar **Notificações de bateria** dava "O valor ou arquivo informado é inválido.", porque o núcleo só aceitava a preferência no A50. Agora aceita no DEX: "Personalizar" foi salvo no app compilado, e um teste cobre as preferências de cada modelo.
+
+**Falta no aparelho:** ler identificação e bateria do mouse real, depois do acesso do app a ele.
