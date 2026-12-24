@@ -540,8 +540,9 @@
   cursor: pointer;
 }
 
-/* No próprio rádio: o WebKitGTK não repinta label:has(:focus-visible). */
-.device-editor-field [type="radio"]:focus-visible {
+/* :focus, não :focus-visible: no WebKitGTK, o rádio alcançado pelas setas não
+   responde a :focus-visible e o contorno sumiria. */
+.device-editor-field [type="radio"]:focus {
   outline: 2px solid var(--alloy-accent);
   outline-offset: 3px;
 }
