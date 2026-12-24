@@ -109,6 +109,8 @@ pub enum StaticPreview {
     Solid,
     /// Cor uniforme escolhida na paleta discreta.
     Palette,
+    /// Movimento calculado tecla a tecla (`motion.ts`).
+    Motion,
     /// Sem modelo visual: layout neutro e indisponibilidade na ajuda.
     Unavailable,
 }
@@ -250,6 +252,7 @@ fn preview(id: u8) -> StaticPreview {
         4 => StaticPreview::Spectrum,
         6 => StaticPreview::Solid,
         17 => StaticPreview::Palette,
+        1..=3 | 5 | 7..=16 | 18 => StaticPreview::Motion,
         _ => StaticPreview::Unavailable,
     }
 }
@@ -494,14 +497,19 @@ mod tests {
     }
 
     #[test]
-    fn only_spectrum_solid_and_surmount_have_a_static_preview() {
-        let with_preview: Vec<u8> = catalog()
-            .into_iter()
-            .filter(|effect| effect.preview != StaticPreview::Unavailable)
-            .map(|effect| effect.id)
-            .collect();
-        assert_eq!(with_preview, [4, 6, 17]);
-        assert_eq!(known(20).preview, StaticPreview::Unavailable);
+    fn only_the_per_key_effect_has_no_preview() {
+        let with = |preview| -> Vec<u8> {
+            catalog()
+                .into_iter()
+                .filter(|effect| effect.preview == preview)
+                .map(|effect| effect.id)
+                .collect()
+        };
+        assert_eq!(with(StaticPreview::Unavailable), [20]);
+        assert_eq!(with(StaticPreview::Spectrum), [4]);
+        assert_eq!(with(StaticPreview::Solid), [6]);
+        assert_eq!(with(StaticPreview::Palette), [17]);
+        assert_eq!(with(StaticPreview::Motion).len(), 15);
     }
 
     #[test]

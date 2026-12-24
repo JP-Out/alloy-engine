@@ -229,10 +229,13 @@ pub struct LightingReading {
     pub brightness: Field<LevelReading>,
     pub speed: Option<Field<LevelReading>>,
     pub direction: Option<Field<DirectionReading>>,
-    /// O ciclo do Spectrum anda ao contrário (vermelho, magenta, azul...). O
-    /// efeito não oferece direção, mas o firmware usa o byte `+3`, que pode vir
-    /// de outro efeito: só `00` inverte.
-    pub spectrum_reversed: bool,
+    /// Velocidade que o firmware usa no movimento do efeito. O byte `+2` vale
+    /// também onde não há controle, como no Corredor.
+    pub motion_speed: LevelReading,
+    /// O movimento anda no segundo sentido. Vale para os efeitos com direção e
+    /// para Corredor e Spectrum, que não a oferecem mas usam o byte `+3`, que
+    /// pode vir de outro efeito: só `00` inverte.
+    pub motion_reversed: bool,
     /// Presente só quando o efeito oferece cor e a leitura foi confirmada.
     pub color: Option<Field<ColorReading>>,
     pub lit: LitState,
@@ -266,11 +269,12 @@ pub fn interpret(raw: &RawLighting) -> LightingReading {
     };
     // A velocidade é exibida como nível que cresce com a rapidez
     // (`speed_level`); um byte sem nível no efeito fica em bruto.
+    let motion_speed = super::speed_level(record[2])
+        .map_or(LevelReading::OutOfDomain { raw: record[2] }, |value| {
+            LevelReading::Level { value }
+        });
     let speed = field(FieldKind::Speed).map(|support| Field {
-        value: super::speed_level(record[2])
-            .map_or(LevelReading::OutOfDomain { raw: record[2] }, |value| {
-                LevelReading::Level { value }
-            }),
+        value: motion_speed,
         read: support.read,
     });
     let direction = field(FieldKind::Direction).map(|support| Field {
@@ -309,7 +313,8 @@ pub fn interpret(raw: &RawLighting) -> LightingReading {
         brightness,
         speed,
         direction,
-        spectrum_reversed: mode == 4 && record[3] == DIRECTION_SECOND,
+        motion_speed,
+        motion_reversed: matches!(mode, 1..=4 | 12 | 18) && record[3] == DIRECTION_SECOND,
         color,
         lit,
         raw_info: hex(&raw.info),
@@ -559,22 +564,28 @@ mod tests {
 
     /// REF-042: conferido no teclado com `00` em 24/12/2026.
     #[test]
-    fn the_spectrum_cycle_follows_the_direction_byte_of_the_active_slot() {
+    fn the_movement_follows_the_speed_and_direction_bytes_of_the_active_slot() {
         for (mode, byte, reversed) in [
             (4, 0x00, true),
             (4, 0xff, false),
             (4, 0x7f, false),
-            (12, 0x00, false),
+            (12, 0x00, true),
+            (12, 0xff, false),
+            // Corredor não oferece direção nem velocidade, mas usa os bytes.
+            (1, 0x00, true),
+            // Respiração não usa a direção.
+            (5, 0x00, false),
         ] {
             let reading = read([mode, 0x05, 0x03, byte, 0x00, 0xff, 0x00, 0x00]);
-            assert_eq!(reading.spectrum_reversed, reversed, "{mode} {byte:02x}");
+            assert_eq!(reading.motion_reversed, reversed, "{mode} {byte:02x}");
             assert_eq!(reading.direction.is_some(), mode == 12);
+            assert_eq!(reading.motion_speed, LevelReading::Level { value: 2 });
         }
         let mut raw = read_raw(&mut bench(SPECTRUM)).unwrap();
         raw.active_slot = Slot::new(1).unwrap();
         raw.records[1][..4].copy_from_slice(&[4, 5, 3, 0x00]);
         assert_eq!(raw.records[0][3], 0xff);
-        assert!(interpret(&raw).spectrum_reversed);
+        assert!(interpret(&raw).motion_reversed);
     }
 
     #[test]

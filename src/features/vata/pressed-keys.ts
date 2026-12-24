@@ -139,9 +139,26 @@ export function pressedKeyId(code: string, { id, layout }: Drawing) {
 export type PressPhase = "lit" | "fading";
 
 /**
- * Teclas acesas agora. Escuta só eventos locais da janela em foco, não os
- * consome e ignora campos de texto. Cada tecla fica em memória até apagar;
- * nada é registrado, guardado nem enviado.
+ * Avisa cada tecla do desenho apertada. Escuta só eventos locais da janela em
+ * foco, não os consome e ignora campos de texto.
+ */
+export function onKeyPress(
+  drawing: Drawing,
+  pressed: (id: string, event: KeyboardEvent) => void,
+) {
+  function press(event: KeyboardEvent) {
+    if (event.target && editsText(event.target as KeyTarget)) return;
+    const id = pressedKeyId(event.code, drawing);
+    if (id) pressed(id, event);
+  }
+  // Na captura: um controle que interrompe a propagação não esconde a tecla.
+  window.addEventListener("keydown", press, true);
+  return () => window.removeEventListener("keydown", press, true);
+}
+
+/**
+ * Teclas acesas agora. Cada tecla fica em memória até apagar; nada é
+ * registrado, guardado nem enviado.
  */
 export function usePressedKeys(
   drawing: Drawing,
@@ -165,10 +182,7 @@ export function usePressedKeys(
         return next;
       });
     };
-    function press(event: KeyboardEvent) {
-      if (event.target && editsText(event.target as KeyTarget)) return;
-      const id = pressedKeyId(event.code, drawing);
-      if (!id) return;
+    const stop = onKeyPress(drawing, (id) => {
       clearTimeout(timers.get(id));
       show(id, "lit");
       timers.set(
@@ -181,11 +195,9 @@ export function usePressedKeys(
           );
         }, LIT_MS),
       );
-    }
-    // Na captura: um controle que interrompe a propagação não esconde a tecla.
-    window.addEventListener("keydown", press, true);
+    });
     return () => {
-      window.removeEventListener("keydown", press, true);
+      stop();
       timers.forEach((timer) => clearTimeout(timer));
     };
   }, [drawing]);
