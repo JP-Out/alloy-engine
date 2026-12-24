@@ -611,16 +611,11 @@ function FramingOptions({
   onChange: (value: PictureFraming) => void;
 }) {
   const t = useText();
-  const gesture = useRangeGesture();
-  // Enquadramento do começo do gesto: Esc volta a ele sem fechar a janela (REF-004).
-  const start = useRef<PictureFraming | null>(null);
   const clear = (field: FramingField) =>
     onType((texts) => ({ ...texts, [field]: undefined }));
   const set = (field: FramingField, next: number) => {
     clear(field);
-    // O limite pode aproximar a posição no meio do gesto: cada passo parte do
-    // começo dele, e voltar ao valor devolve também a posição.
-    onChange({ ...(start.current ?? value), [field]: next });
+    onChange({ ...value, [field]: next });
   };
   const failing = (field: FramingField) =>
     typed[field]?.flagged === true && misread(field, typed[field]);
@@ -670,60 +665,6 @@ function FramingOptions({
       </p>
     );
 
-  const slider = (field: FramingField) => {
-    const { min, max } = framingLimits[field];
-    const place = (at: number) => ((at - min) / (max - min)) * 100;
-    // A rotação parte do meio: o trecho pintado mostra o lado do giro.
-    const from = field === "rotation" ? place(0) : 0;
-    const at = place(value[field]);
-    return (
-      <div
-        className="astro-slider-track"
-        style={
-          {
-            "--fill-start": `${Math.min(from, at)}%`,
-            "--fill-width": `${Math.abs(at - from)}%`,
-          } as CSSProperties
-        }
-      >
-        <span aria-hidden className="astro-rail">
-          <span />
-        </span>
-        <input
-          type="range"
-          min={min}
-          max={max}
-          step={1}
-          value={value[field]}
-          aria-label={t(framingLabels[field])}
-          aria-valuetext={showFraming(field, value[field])}
-          disabled={disabled}
-          onPointerDown={(event) => {
-            if (!gesture.down(event)) start.current = value;
-          }}
-          onPointerUp={() => (start.current = null)}
-          onPointerCancel={() => (start.current = null)}
-          onBlur={() => {
-            gesture.blur();
-            start.current = null;
-          }}
-          onKeyDown={(event) => {
-            gesture.escape(event, () => {
-              if (start.current === null) return false;
-              clear(field);
-              onChange(start.current);
-              start.current = null;
-              return true;
-            });
-          }}
-          onChange={(event) => {
-            if (!gesture.ignoring)
-              set(field, event.currentTarget.valueAsNumber);
-          }}
-        />
-      </div>
-    );
-  };
   const turn = (direction: 1 | -1) => {
     const label = t(
       direction === 1
@@ -759,7 +700,15 @@ function FramingOptions({
             )}
             {input(field)}
           </div>
-          {slider(field)}
+          <FramingSlider
+            field={field}
+            value={value}
+            disabled={disabled}
+            onChange={(next) => {
+              clear(field);
+              onChange(next);
+            }}
+          />
           <div className="astro-scale" aria-hidden>
             <span>{showFraming(field, framingLimits[field].min)}</span>
             <span>{showFraming(field, framingLimits[field].max)}</span>
@@ -767,6 +716,84 @@ function FramingOptions({
           {error(field)}
         </div>
       ))}
+    </div>
+  );
+}
+
+/**
+ * Controle deslizante da escala ou da rotação. O gesto é de cada um: ao passar
+ * direto de um para o outro, o primeiro só perde o foco depois do `pointerdown`
+ * do segundo, e não pode encerrar o gesto que já começou nele.
+ */
+function FramingSlider({
+  field,
+  value,
+  disabled,
+  onChange,
+}: {
+  field: FramingField;
+  value: PictureFraming;
+  disabled: boolean;
+  onChange: (value: PictureFraming) => void;
+}) {
+  const t = useText();
+  const gesture = useRangeGesture();
+  // Enquadramento do começo do gesto: Esc volta a ele sem fechar a janela (REF-004).
+  const start = useRef<PictureFraming | null>(null);
+  const { min, max } = framingLimits[field];
+  const place = (at: number) => ((at - min) / (max - min)) * 100;
+  // A rotação parte do meio: o trecho pintado mostra o lado do giro.
+  const from = field === "rotation" ? place(0) : 0;
+  const at = place(value[field]);
+  return (
+    <div
+      className="astro-slider-track"
+      style={
+        {
+          "--fill-start": `${Math.min(from, at)}%`,
+          "--fill-width": `${Math.abs(at - from)}%`,
+        } as CSSProperties
+      }
+    >
+      <span aria-hidden className="astro-rail">
+        <span />
+      </span>
+      <input
+        type="range"
+        min={min}
+        max={max}
+        step={1}
+        value={value[field]}
+        aria-label={t(framingLabels[field])}
+        aria-valuetext={showFraming(field, value[field])}
+        disabled={disabled}
+        onPointerDown={(event) => {
+          if (!gesture.down(event)) start.current = value;
+        }}
+        onPointerUp={() => (start.current = null)}
+        onPointerCancel={() => (start.current = null)}
+        onBlur={() => {
+          gesture.blur();
+          start.current = null;
+        }}
+        onKeyDown={(event) => {
+          gesture.escape(event, () => {
+            if (start.current === null) return false;
+            onChange(start.current);
+            start.current = null;
+            return true;
+          });
+        }}
+        onChange={(event) => {
+          // O limite pode aproximar a posição no meio do gesto: cada passo
+          // parte do começo dele, e voltar ao valor devolve a posição.
+          if (!gesture.ignoring)
+            onChange({
+              ...(start.current ?? value),
+              [field]: event.currentTarget.valueAsNumber,
+            });
+        }}
+      />
     </div>
   );
 }

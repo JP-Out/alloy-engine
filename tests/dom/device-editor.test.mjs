@@ -627,6 +627,39 @@ for (const [label, from, away, back, width] of [
     assert.equal(place(transform()), kept);
   });
 
+for (const [first, second, from, away] of [
+  ["Escala", "Rotação", { scale: 200, rotation: 0, x: 0, y: 900 }, "90"],
+  ["Rotação", "Escala", { scale: 192, rotation: 0, x: 700, y: 0 }, "63"],
+])
+  test(`de ${first} direto para ${second}: Esc desfaz o gesto sem fechar a janela`, async () => {
+    await framed(from);
+    const image = editor().querySelector("img");
+    Object.defineProperty(image, "naturalWidth", {
+      value: second === "Rotação" ? 300 : 1000,
+    });
+    Object.defineProperty(image, "naturalHeight", { value: 1000 });
+    const initial = transform();
+    const control = slider(second);
+    const pointer = (kind) =>
+      fire(
+        control,
+        new window.PointerEvent(kind, { bubbles: true, pointerId: 1 }),
+      );
+    await act(async () => slider(first).focus());
+    // Ordem do WebKitGTK: o primeiro só perde o foco depois do `pointerdown`.
+    await pointer("pointerdown");
+    await act(async () => control.focus());
+    await type(away, control);
+    assert.notEqual(transform(), initial);
+    assert.ok((await press("Escape", {}, control)).defaultPrevented);
+    assert.equal(transform(), initial);
+    assert.ok(editor());
+    // O resto do gesto descartado não muda nada.
+    await type(away, control);
+    assert.equal(transform(), initial);
+    await pointer("pointerup");
+  });
+
 test("Redefinir só fica ativo quando há o que desfazer e leva o foco à foto", async () => {
   await framed();
   assert.equal(button("Redefinir").disabled, true);
