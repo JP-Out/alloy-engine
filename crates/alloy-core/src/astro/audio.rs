@@ -95,6 +95,8 @@ pub struct BalanceSession {
     returns: [Option<Vec<f64>>; 2],
     /// References and gains of the request in progress, until the first reading after it.
     sent: Option<[(Vec<f64>, Vec<f64>); 2]>,
+    /// Lowered by an Alloy that ended without closing: give it back now, not on exit.
+    pub recovered: bool,
 }
 
 impl BalanceSession {
@@ -106,6 +108,7 @@ impl BalanceSession {
             confirmed,
             returns: [None, None],
             sent: None,
+            recovered: false,
         }
     }
 
@@ -118,6 +121,32 @@ impl BalanceSession {
     /// or when anything else changed it since.
     pub fn owed(&self, route: PairRoute) -> Option<&[f64]> {
         self.returns[route.index()].as_deref()
+    }
+
+    /// What must survive the process: the gain to give back and the ones the balance may
+    /// have left, including the one about to be written.
+    pub fn debt(&self, route: PairRoute) -> Option<(Vec<f64>, Vec<Vec<f64>>)> {
+        let index = route.index();
+        let current = self.returns[index]
+            .as_ref()
+            .map(|reference| (reference, &self.confirmed[index].gains));
+        let next = self
+            .sent
+            .as_ref()
+            .map(|sent| (&sent[index].0, &sent[index].1))
+            .filter(|(reference, target)| !same_gains(reference, target));
+        let (reference, _) = next.or(current)?;
+        let gains = [next, current].into_iter().flatten();
+        Some((
+            reference.clone(),
+            gains.map(|(_, gains)| gains.clone()).collect(),
+        ))
+    }
+
+    /// Takes over the debt of a process that ended without closing.
+    pub fn recover(&mut self, route: PairRoute, reference: Vec<f64>) {
+        self.returns[route.index()] = Some(reference);
+        self.recovered = true;
     }
 
     /// The user chose the volume of this route: it is no longer the balance's.
@@ -183,6 +212,7 @@ impl BalanceSession {
         self.references = references;
         self.position = position;
         self.reset_external = false;
+        self.recovered = false;
     }
 }
 

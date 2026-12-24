@@ -2,10 +2,14 @@ pub mod astro;
 #[cfg(target_os = "linux")]
 mod audio_control;
 #[cfg(target_os = "linux")]
-use alloy_core::astro::audio::{BalanceSession, RouteReading, peak};
+pub(crate) mod volume_returns;
+#[cfg(target_os = "linux")]
+use alloy_core::astro::audio::{BalanceSession, PairRoute, RouteReading, peak};
 use alloy_core::settings::PreferenceOwner;
 #[cfg(target_os = "linux")]
 use audio_control::{AudioControl, AudioGates};
+#[cfg(target_os = "linux")]
+use volume_returns::VolumeReturns;
 #[cfg(target_os = "linux")]
 pub mod catalog;
 pub mod dex;
@@ -53,8 +57,17 @@ pub struct AudioReading {
     #[cfg(test)]
     pub idle: bool,
     pub last_nonzero: Option<Vec<f64>>,
+    #[cfg(target_os = "linux")]
+    pub node: Option<volume_returns::NodeIdentity>,
     pub route: AstroAudioRoute,
 }
+
+/// The outputs of the balance.
+#[cfg(target_os = "linux")]
+const BALANCED: [(PairRoute, alloy_core::AudioRole); 2] = [
+    (PairRoute::Game, alloy_core::AudioRole::GamePlayback),
+    (PairRoute::Chat, alloy_core::AudioRole::ChatPlayback),
+];
 
 pub struct Inventory {
     state: Arc<Mutex<Published>>,
@@ -78,6 +91,8 @@ pub struct Published {
     native_gates: alloy_core::astro::transport::Gates,
     #[cfg(target_os = "linux")]
     balances: Vec<(DeviceId, u32, BalanceSession)>,
+    #[cfg(target_os = "linux")]
+    volume_returns: VolumeReturns,
     meter_allowed: bool,
     astro_revision: u32,
     astro_operation: Option<u32>,
@@ -227,6 +242,15 @@ impl Inventory {
                 .unwrap_or_default();
             Some(dex::DemoDex::new(device, scenario))
         });
+        // Automated tests inject their own file.
+        #[cfg(all(target_os = "linux", not(test)))]
+        let volume_returns = mode
+            .is_none()
+            .then(crate::channel::current)
+            .map(|channel| VolumeReturns::open(VolumeReturns::of_instance(channel.identifier)))
+            .unwrap_or_default();
+        #[cfg(all(target_os = "linux", test))]
+        let volume_returns = VolumeReturns::default();
         let state = Arc::new(Mutex::new(Published {
             snapshot,
             listener: None,
@@ -239,6 +263,8 @@ impl Inventory {
             native_gates: Default::default(),
             #[cfg(target_os = "linux")]
             balances: Vec::new(),
+            #[cfg(target_os = "linux")]
+            volume_returns,
             meter_allowed: false,
             astro_revision: 1,
             astro_operation: None,
@@ -310,7 +336,9 @@ impl Inventory {
                 .and_then(|worker| worker.audio_writer())
                 .and_then(|writer| AudioControl::start(gates, writer, state.clone()));
             if control.is_some() {
-                state.lock().unwrap().audio_gates = gates;
+                let mut state = state.lock().unwrap();
+                state.audio_gates = gates;
+                state.refresh_balances();
             }
             Mutex::new(control)
         };
@@ -1586,11 +1614,58 @@ impl Published {
                     balance.observe(pair);
                     balance.clone()
                 } else {
-                    BalanceSession::new(pair)
+                    let mut balance = BalanceSession::new(pair);
+                    for (route, role) in BALANCED {
+                        if let Some((node, gains)) =
+                            self.node_of(&device.id, device.generation, role)
+                            && let Some(reference) = self.volume_returns.claim(node, role, gains)
+                        {
+                            balance.recover(route, reference);
+                        }
+                    }
+                    balance
                 };
                 Some((device.id.clone(), device.generation, balance))
             })
             .collect();
+        if !self.balances.is_empty() {
+            self.volume_returns.settle();
+        }
+        self.save_volume_returns();
+    }
+
+    #[cfg(target_os = "linux")]
+    fn node_of(
+        &self,
+        id: &DeviceId,
+        generation: u32,
+        role: alloy_core::AudioRole,
+    ) -> Option<(volume_returns::NodeIdentity, &[f64])> {
+        let reading = self.audio.levels.iter().find(|reading| {
+            reading.id == *id && reading.generation == generation && reading.route.role == role
+        })?;
+        Some((reading.node?, reading.route.channels.as_deref()?))
+    }
+
+    /// Keeps on disk what a crash would leave lowered. Called before each write too.
+    #[cfg(target_os = "linux")]
+    fn save_volume_returns(&mut self) {
+        let mut debts = Vec::new();
+        for (id, generation, balance) in &self.balances {
+            for (route, role) in BALANCED {
+                if let Some((reference, gains)) = balance.debt(route)
+                    && let Some((node, _)) = self.node_of(id, *generation, role)
+                {
+                    debts.push(volume_returns::Debt {
+                        node,
+                        role,
+                        reference,
+                        gains,
+                    });
+                }
+            }
+        }
+        self.volume_returns.save(debts);
     }
 
     pub fn audio_update(&mut self, audio: AudioState) {
@@ -1622,6 +1697,8 @@ impl Published {
             native_gates: Default::default(),
             #[cfg(target_os = "linux")]
             balances: Vec::new(),
+            #[cfg(target_os = "linux")]
+            volume_returns: Default::default(),
             meter_allowed: false,
             astro_revision: 1,
             astro_operation: None,
@@ -1709,6 +1786,8 @@ mod tests {
             native_gates: Default::default(),
             #[cfg(target_os = "linux")]
             balances: Vec::new(),
+            #[cfg(target_os = "linux")]
+            volume_returns: Default::default(),
             meter_allowed: false,
             astro_revision: 1,
             astro_operation: None,
@@ -1782,6 +1861,8 @@ mod tests {
             native_gates: Default::default(),
             #[cfg(target_os = "linux")]
             balances: Vec::new(),
+            #[cfg(target_os = "linux")]
+            volume_returns: Default::default(),
             meter_allowed: false,
             astro_revision: 1,
             astro_operation: None,
@@ -1995,6 +2076,8 @@ mod tests {
                 ..Default::default()
             },
             balances: Vec::new(),
+            #[cfg(target_os = "linux")]
+            volume_returns: Default::default(),
             meter_allowed: false,
             astro_revision: 1,
             astro_operation: None,
@@ -2224,6 +2307,8 @@ mod tests {
             native_gates: Default::default(),
             #[cfg(target_os = "linux")]
             balances: Vec::new(),
+            #[cfg(target_os = "linux")]
+            volume_returns: Default::default(),
             meter_allowed: false,
             astro_revision: 1,
             astro_operation: None,

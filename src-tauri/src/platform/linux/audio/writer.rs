@@ -509,6 +509,7 @@ pub(super) mod tests {
                 system_default: false,
                 idle: true,
                 last_nonzero: Some(before.gains.clone()),
+                node: None,
                 route: AstroAudioRoute {
                     role: AudioRole::Microphone,
                     instance: before.instance,

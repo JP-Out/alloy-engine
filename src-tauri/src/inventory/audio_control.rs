@@ -24,9 +24,11 @@ use alloy_core::{
     },
 };
 
-use super::Published;
+use super::{BALANCED, Published};
 
 const WRITER_DEADLINE: Duration = Duration::from_millis(500);
+/// Between looks at the outputs left low by an Alloy that did not close.
+const RECOVERY_INTERVAL: Duration = Duration::from_secs(1);
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(super) struct AudioGates {
@@ -269,16 +271,23 @@ impl Drop for AudioControl {
 fn run(input: &Arc<(Mutex<Queue>, Condvar)>, published: &Mutex<Published>, writer: &Sender) {
     let (queue, wake) = &**input;
     let mut last_started = None;
+    let write = |target, gains| {
+        let deadline = Instant::now() + WRITER_DEADLINE;
+        writer.set(target, Effect::Gains(gains), deadline, || true)
+    };
+    let mut recovering = published.lock().unwrap().awaits_recovery();
     loop {
+        if recovering {
+            return_volumes(published, Return::Recovered, write);
+            recovering = published.lock().unwrap().awaits_recovery();
+        }
         let job = {
             let mut state = queue.lock().unwrap();
             loop {
                 if state.stop {
                     drop(state);
-                    return_volumes(published, |target, gains| {
-                        let deadline = Instant::now() + WRITER_DEADLINE;
-                        writer.set(target, Effect::Gains(gains), deadline, || true)
-                    });
+                    return_volumes(published, Return::Closing, write);
+                    published.lock().unwrap().volume_returns.close();
                     return;
                 }
                 if let Some(job) = state.jobs.first() {
@@ -293,6 +302,17 @@ fn run(input: &Arc<(Mutex<Queue>, Condvar)>, published: &Mutex<Published>, write
                         }
                     }
                     break state.jobs.remove(0);
+                }
+                if recovering {
+                    let (waited, timeout) = wake.wait_timeout(state, RECOVERY_INTERVAL).unwrap();
+                    state = waited;
+                    if timeout.timed_out() {
+                        drop(state);
+                        return_volumes(published, Return::Recovered, write);
+                        recovering = published.lock().unwrap().awaits_recovery();
+                        state = queue.lock().unwrap();
+                    }
+                    continue;
                 }
                 state = wake.wait(state).unwrap();
             }
@@ -328,6 +348,7 @@ fn run(input: &Arc<(Mutex<Queue>, Condvar)>, published: &Mutex<Published>, write
                 && let Some(balance) = state.balance_mut(&job.request.id, job.request.generation)
             {
                 balance.send(references, &targets);
+                state.save_volume_returns();
             }
             (plan, state.audio.clone(), guard)
         };
@@ -351,11 +372,33 @@ fn run(input: &Arc<(Mutex<Queue>, Condvar)>, published: &Mutex<Published>, write
     }
 }
 
-/// Gives each output lowered by the balance its volume back, once, when Alloy closes.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Return {
+    /// Every output lowered by the balance.
+    Closing,
+    /// Only those lowered by an Alloy that ended without closing.
+    Recovered,
+}
+
+impl Published {
+    fn awaits_recovery(&self) -> bool {
+        self.volume_returns.left()
+            || self.balances.iter().any(|(_, _, balance)| {
+                balance.recovered
+                    && BALANCED
+                        .iter()
+                        .any(|(route, _)| balance.owed(*route).is_some())
+            })
+    }
+}
+
+/// Gives each output lowered by the balance its volume back, once: when Alloy closes or,
+/// if it ended without closing, when it opens again.
 /// These are system volumes, never the headset. The writer refuses an output that
 /// changed after this reading, so a volume chosen elsewhere is never replaced.
 fn return_volumes(
     published: &Mutex<Published>,
+    why: Return,
     mut write: impl FnMut(AudioTarget, Vec<f64>) -> Result<RouteReading, WriteError>,
 ) {
     let mut state = published.lock().unwrap();
@@ -363,24 +406,27 @@ fn return_volumes(
         .balances
         .iter()
         .filter(|(_, _, balance)| {
-            [PairRoute::Game, PairRoute::Chat]
-                .iter()
-                .any(|route| balance.owed(*route).is_some())
+            (why == Return::Closing || balance.recovered)
+                && BALANCED
+                    .iter()
+                    .any(|(route, _)| balance.owed(*route).is_some())
         })
         .map(|(id, generation, _)| (id.clone(), *generation))
         .collect();
     for (id, generation) in devices {
         // Without the device lock, as when another Alloy holds it, nothing is written.
         let Ok(guard) = state.acquire_physical(&id, generation) else {
-            eprintln!(
-                "Volumes do balanço não devolvidos: o headset não está liberado para esta instância."
-            );
+            if why == Return::Closing {
+                eprintln!(
+                    "Volumes do balanço não devolvidos: o headset não está liberado para esta instância."
+                );
+            }
             continue;
         };
-        for (route, role) in [
-            (PairRoute::Game, AudioRole::GamePlayback),
-            (PairRoute::Chat, AudioRole::ChatPlayback),
-        ] {
+        if let Some(balance) = state.balance_mut(&id, generation) {
+            balance.recovered = false;
+        }
+        for (route, role) in BALANCED {
             let Some(gains) = state
                 .balance_for(&id, generation)
                 .and_then(|balance| balance.owed(route))
@@ -659,13 +705,14 @@ fn finish(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::inventory::VolumeReturns;
     use crate::inventory::{AudioReading, AudioState};
     use alloy_core::{
         DeviceModel, DeviceSnapshot, DiscoveryState, Recognition, TransportAccess,
         astro::AstroAccess,
         inventory::{Observation, Scan, Supervisor},
     };
-    use std::collections::BTreeSet;
+    use std::{collections::BTreeSet, path::Path};
 
     fn headset() -> DeviceSnapshot {
         Supervisor::new("test".into())
@@ -701,6 +748,7 @@ mod tests {
             system_default: false,
             idle: false,
             last_nonzero: Some(vec![gain; 2]),
+            node: Some((9, instance.into())),
             route: AstroAudioRoute {
                 role,
                 instance,
@@ -748,14 +796,22 @@ mod tests {
 
     impl Bench {
         fn new() -> Self {
+            Self::open([0.8, 0.6], [1, 2], None)
+        }
+
+        /// Alloy over outputs with these volumes and PipeWire nodes.
+        fn open([game, chat]: [f64; 2], nodes: [u32; 2], file: Option<&Path>) -> Self {
             let device = headset();
             let mut state = Published::for_tests();
+            if let Some(file) = file {
+                state.volume_returns = VolumeReturns::open(file.into());
+            }
             state.audio_gates = AudioGates::RELEASED;
             state.replace(DiscoveryState::Available, vec![device.clone()]);
             state.audio_update(AudioState {
                 levels: vec![
-                    level(&device, AudioRole::GamePlayback, 1, 1, 0.8),
-                    level(&device, AudioRole::ChatPlayback, 2, 1, 0.6),
+                    level(&device, AudioRole::GamePlayback, nodes[0], 1, game),
+                    level(&device, AudioRole::ChatPlayback, nodes[1], 1, chat),
                 ],
                 ..Default::default()
             });
@@ -855,6 +911,21 @@ mod tests {
             });
         }
 
+        fn volumes(&self) -> [f64; 2] {
+            let state = self.published.lock().unwrap();
+            [0, 1].map(|index| {
+                let gain = peak(state.audio.levels[index].route.channels.as_ref().unwrap());
+                (gain * 1000.0).round() / 1000.0
+            })
+        }
+
+        /// The process ends without closing: outputs and file stay as they are.
+        fn crash(self, file: &Path) -> ([f64; 2], Option<Vec<u8>>) {
+            let left = (self.volumes(), std::fs::read(file).ok());
+            self.published.lock().unwrap().volume_returns.close();
+            left
+        }
+
         fn outside(&self, role: AudioRole, gain: f64) {
             change(&self.published, role, &[gain; 2]);
         }
@@ -863,12 +934,7 @@ mod tests {
         fn close(mut self) -> ([f64; 2], Vec<(AudioRole, f64)>) {
             self.writes.lock().unwrap().clear();
             drop(self.control.take());
-            let state = self.published.lock().unwrap();
-            let left = [0, 1].map(|index| {
-                let gain = peak(state.audio.levels[index].route.channels.as_ref().unwrap());
-                (gain * 1000.0).round() / 1000.0
-            });
-            (left, self.writes.lock().unwrap().clone())
+            (self.volumes(), self.writes.lock().unwrap().clone())
         }
     }
 
@@ -953,6 +1019,89 @@ mod tests {
         let bench = failed();
         bench.outside(GAME, 0.0);
         assert_eq!(bench.close(), ([0.0, 0.6], vec![]));
+    }
+
+    #[test]
+    fn opening_after_a_crash_gives_back_what_the_balance_left_low() {
+        let directory = tempfile::tempdir().unwrap();
+        let file = directory.path().join("balance.json");
+        // Runs `before` until a crash, then opens Alloy again over what it left.
+        let reopen = |before: &dyn Fn(&mut Bench), change: &dyn Fn(&mut [f64; 2]), nodes| {
+            let _ = std::fs::remove_file(&file);
+            let mut bench = Bench::open([0.8, 0.6], [1, 2], Some(&file));
+            before(&mut bench);
+            let (mut volumes, record) = bench.crash(&file);
+            change(&mut volumes);
+            match record {
+                Some(record) => std::fs::write(&file, record).unwrap(),
+                None => assert!(!file.exists()),
+            }
+            let bench = Bench::open(volumes, nodes, Some(&file));
+            let until = Instant::now() + Duration::from_secs(5);
+            while bench.published.lock().unwrap().awaits_recovery() {
+                assert!(Instant::now() < until, "devolução sem fim");
+                thread::sleep(Duration::from_millis(5));
+            }
+            let volumes = bench.volumes();
+            // Nothing else is owed, on disk or at the exit.
+            let closed = bench.close();
+            assert_eq!(closed, (volumes, vec![]));
+            assert!(!file.exists());
+            volumes
+        };
+        let same = |_: &mut [f64; 2]| {};
+        let end = |bench: &mut Bench| bench.balance(100);
+        assert_eq!(reopen(&end, &same, [1, 2]), [0.8, 0.6]);
+        assert_eq!(reopen(&|b| b.balance(-40), &same, [1, 2]), [0.8, 0.6]);
+        // The volume chosen in Alloy with the balance on.
+        let chosen = |bench: &mut Bench| {
+            bench.balance(100);
+            bench.volume(GAME, 40);
+        };
+        assert_eq!(reopen(&chosen, &same, [1, 2]), [0.4, 0.6]);
+        // Back at the centre, or 0% chosen later: nothing to give back.
+        let centred = |bench: &mut Bench| {
+            bench.balance(100);
+            bench.balance(0);
+        };
+        assert_eq!(reopen(&centred, &same, [1, 2]), [0.8, 0.6]);
+        let silent = |bench: &mut Bench| {
+            bench.balance(100);
+            bench.outside(CHAT, 0.3);
+            bench.volume(GAME, 0);
+        };
+        assert_eq!(reopen(&silent, &same, [1, 2]), [0.0, 0.3]);
+        // Another program changed the volume, or the output is another one.
+        let raised = |volumes: &mut [f64; 2]| volumes[0] = 0.5;
+        assert_eq!(reopen(&end, &raised, [1, 2]), [0.5, 0.6]);
+        assert_eq!(reopen(&end, &same, [7, 2]), [0.0, 0.6]);
+    }
+
+    #[test]
+    fn a_crash_in_the_middle_of_a_write_is_covered_before_and_after_it() {
+        let directory = tempfile::tempdir().unwrap();
+        let file = directory.path().join("balance.json");
+        let bench = Bench::open([0.8, 0.6], [1, 2], Some(&file));
+        {
+            let mut state = bench.published.lock().unwrap();
+            let references = [vec![0.8; 2], vec![0.6; 2]];
+            let targets = [vec![0.4; 2], vec![0.6; 2]];
+            let (id, generation) = (bench.device.id.clone(), bench.device.generation);
+            let balance = state.balance_mut(&id, generation).unwrap();
+            balance.send(&references, &targets);
+            state.save_volume_returns();
+        }
+        let (_, record) = bench.crash(&file);
+        for (left, expected) in [(0.8, 0.8), (0.4, 0.8), (0.3, 0.3)] {
+            std::fs::write(&file, record.as_ref().unwrap()).unwrap();
+            let bench = Bench::open([left, 0.6], [1, 2], Some(&file));
+            let until = Instant::now() + Duration::from_secs(5);
+            while bench.published.lock().unwrap().awaits_recovery() {
+                assert!(Instant::now() < until);
+                thread::sleep(Duration::from_millis(5));
+            }
+            assert_eq!(bench.close().0, [expected, 0.6]);
+        }
     }
 
     #[test]

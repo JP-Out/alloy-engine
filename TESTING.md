@@ -2278,7 +2278,7 @@ Os slots carregados foram vistos pelo usuário em outra reconexão: ele acompanh
 
 ## REF-018 e REF-047 · Balanço e equalizador por canal
 
-**Automatizado, sem headset.** `audio_control.rs` cobre a posição publicada, o volume ajustado com o balanço numa ponta, a mudança externa de volume, a troca e a falta de uma saída e o bloqueio sem a concessão. `tests/dom/balance.test.mjs` cobre a tela: motivo do bloqueio, gesto, **Centralizar** e aviso de ajuste externo. Os testes `closing_*` cobrem a devolução ao fechar, com saídas simuladas e a mesma fila do app: as duas pontas, uma posição intermediária, o centro, a tela já oculta, um volume escolhido no Alloy, um volume mudado por outro programa antes e durante o fechamento, e a falta das saídas. `a_balance_that_failed_*` cobre um balanço sem conclusão, seguido de um volume escolhido no Alloy ou em outro programa. As duas bancadas do ensaio abaixo rodam inteiras com saídas e headset simulados, inclusive com escrita sem confirmação e com outro programa mudando o volume no meio.
+**Automatizado, sem headset.** `audio_control.rs` cobre a posição publicada, o volume ajustado com o balanço numa ponta, a mudança externa de volume, a troca e a falta de uma saída e o bloqueio sem a concessão. `tests/dom/balance.test.mjs` cobre a tela: motivo do bloqueio, gesto, **Centralizar** e aviso de ajuste externo. Os testes `closing_*` cobrem a devolução ao fechar, com saídas simuladas e a mesma fila do app: as duas pontas, uma posição intermediária, o centro, a tela já oculta, um volume escolhido no Alloy, um volume mudado por outro programa antes e durante o fechamento, e a falta das saídas. `a_balance_that_failed_*` cobre um balanço sem conclusão, seguido de um volume escolhido no Alloy ou em outro programa. `opening_after_a_crash_*` e `a_crash_in_the_middle_*` cobrem a devolução ao abrir depois de uma queda, inclusive no meio de uma escrita, com outro volume e com outra saída. As duas bancadas do ensaio abaixo rodam inteiras com saídas e headset simulados, inclusive com escrita sem confirmação e com outro programa mudando o volume no meio.
 
 ### Ensaio no A50
 
@@ -2306,7 +2306,7 @@ python3 diagnosticos/astro_eq_acustica/estalo.py --restaurar <diretório do ensa
 
 Ao terminar, ou com Ctrl+C, as bancadas devolvem os volumes e o slot e conferem. Se outro programa mudar um volume no meio, a bancada para, deixa esse volume como está, devolve o outro e mostra os valores do início. Em qualquer interrupção, o roteiro diz o que voltou; se o slot não voltou, mostra o comando que o devolve.
 
-**Limites.** O ensaio não cobre os botões Game/Voice do headset, a troca de perfil de áudio no meio de um gesto, a perda de uma saída nem a tela do Alloy com o headset real. A devolução dos volumes ao fechar (24/12/2026) é posterior ao ensaio e ainda não foi vista no A50: mover o balanço para uma ponta, fechar o Alloy e ouvir as duas saídas. Não grava nada.
+**Limites.** O ensaio não cobre os botões Game/Voice do headset, a troca de perfil de áudio no meio de um gesto, a perda de uma saída nem a tela do Alloy com o headset real. A devolução dos volumes ao fechar é posterior a ele; o resultado está abaixo.
 
 #### Resultado no A50 · 23/12/2026
 
@@ -2323,3 +2323,12 @@ Executado no `8eb7db5`, com autorização de João Pedro, que ouviu e respondeu.
 - **REF-018:** a faixa inteira foi percorrida sem interrupção, e cada ponta deixou só o canal esperado. O balanço foi liberado na Stable e perdeu o selo **Experimental**.
 - **REF-047:** o equalizador atua só no canal Game. O aviso e a legenda atuais estão certos.
 - **O que isso não prova:** foram uma pessoa, uma resposta por condição e um só tom na parte do equalizador. Um efeito pequeno demais para se ouvir no Chat não apareceria.
+
+#### Devolução ao fechar, no A50 · 24/12/2026
+
+Executado no `e9191a2`, com autorização de João Pedro. **Não passou de ouvido; causa desconhecida.**
+
+- Medido no PipeWire: as duas saídas voltaram a 100% por canal, com o app fechado pelo botão, saída 0 e sem erros.
+- Ouvido: depois de fechar, um som só, o da saída que acabara de voltar (Game, com o balanço que estava no Chat; Chat, com o que estava no Game).
+- Encerrado à força com o balanço no Chat, o Game ficou mudo com o mixer em 100%. Daí a devolução ao abrir, ainda não vista no A50.
+- Sem headset, no PipeWire 1.0.5 com duas saídas virtuais tocando e gravadas ao mesmo tempo, a mesma escrita levou uma saída a zero e de volta sem mudar o nível da outra, nos dois sentidos. Isso não cobre a placa do A50, o WirePlumber nem a base.
