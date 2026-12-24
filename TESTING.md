@@ -2520,4 +2520,6 @@ Para refazer os desenhos a partir do Figma: `node scripts/alloy-core-drawings.mj
 | Pasta de início automático impossível de gravar | A chave continua desligada, com o motivo na linha |
 | Restaurar padrões (conferido na revisão) | A entrada é removida |
 
-**Falta no computador do usuário**, com o pacote instalado: colar a linha em `modules/autostart.lua`, sair e entrar na sessão com a chave ligada, com Iniciar minimizado e com a chave desligada. As sessões acima foram simuladas; nenhum GNOME ou KDE real foi usado.
+**Primeira tentativa no computador do usuário (24/12/2026).** A linha foi colada dentro do bloco `hl.on("hyprland.start", …)` existente, e o Alloy não abriu no login. Numa instância isolada do Hyprland dele, a linha aninhada foi ignorada e a mesma linha fora do bloco funcionou.
+
+**Falta no computador do usuário**, com o pacote instalado: colar a linha no fim de `modules/autostart.lua`, fora de qualquer bloco, sair e entrar na sessão com a chave ligada, com Iniciar minimizado e com a chave desligada. As sessões acima foram simuladas; nenhum GNOME ou KDE real foi usado.
