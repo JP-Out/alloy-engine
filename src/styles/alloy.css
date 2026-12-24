@@ -496,8 +496,11 @@ h1[tabindex="-1"]:focus {
   border-inline-end: 1px solid var(--alloy-outline);
 }
 
-/* REF-066: recorte quadrado da imagem do usuário. */
-img[data-custom] {
+/* REFs 066 e 067: recorte quadrado da imagem do usuário. O tamanho é de cada
+   tela; a posição da imagem dentro dele, do enquadramento. */
+.device-picture {
+  display: block;
+  overflow: hidden;
   border-radius: 3%;
 }
 

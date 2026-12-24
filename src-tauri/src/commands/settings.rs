@@ -12,8 +12,9 @@ use alloy_core::{
     CommandError, DeviceId, DeviceModel, ErrorCode, InventorySource, decode_request,
     settings::{
         DesktopInfo, DeviceAppearance, DeviceImageOutcome, DevicePicture, DiagnosticEntry,
-        IMPORT_LIMIT, ImportAssociation, LocalDevicePreference, PendingImport, PreferenceOwner,
-        SessionRoute, SettingsSnapshot, SettingsUpdate, preview_import, project_model_preferences,
+        IMPORT_LIMIT, ImportAssociation, LocalDevicePreference, PendingImport, PictureFraming,
+        PreferenceOwner, SessionRoute, SettingsSnapshot, SettingsUpdate, preview_import,
+        project_model_preferences,
     },
 };
 use serde::Deserialize;
@@ -47,6 +48,7 @@ struct PersonalizeRequest {
 struct PictureChoice {
     id: String,
     active: bool,
+    framing: PictureFraming,
 }
 
 #[derive(Deserialize)]
@@ -242,17 +244,26 @@ fn personalize(
     owner: &PreferenceOwner,
     request: &PersonalizeRequest,
 ) -> Result<SettingsSnapshot, CommandError> {
+    if request
+        .picture
+        .as_ref()
+        .is_some_and(|choice| !choice.framing.is_valid())
+    {
+        return Err(ErrorCode::InvalidValue.into());
+    }
     let saved = store.picture(owner)?;
     let picture = match (&request.picture, saved) {
         (None, _) => None,
         (Some(choice), Some(saved)) if saved.id == choice.id => Some(DevicePicture {
             active: choice.active,
+            framing: choice.framing,
             ..saved
         }),
         (Some(choice), _) => Some(DevicePicture {
             id: choice.id.clone(),
             name: images.keep(&choice.id)?,
             active: choice.active,
+            framing: choice.framing,
         }),
     };
     let result = store.personalize_device(
@@ -734,6 +745,7 @@ mod tests {
             picture: id.map(|id| PictureChoice {
                 id: id.clone(),
                 active,
+                framing: PictureFraming::default(),
             }),
             expected_revision,
         };
@@ -756,6 +768,26 @@ mod tests {
         let saved = store.picture(&owner).unwrap().unwrap();
         assert_eq!((saved.name.as_str(), saved.active), ("a.png", false));
 
+        // O enquadramento vai e volta pelo banco; fora da faixa, nada é gravado.
+        let framed = |framing, expected_revision| {
+            let mut request = request(Some(&first), false, expected_revision);
+            request.picture.as_mut().unwrap().framing = framing;
+            request
+        };
+        let framing = PictureFraming {
+            scale: 115,
+            rotation: -8,
+            x: -120,
+            y: 35,
+        };
+        personalize(&mut store, &images, &owner, &framed(framing, 2)).unwrap();
+        let refused = PictureFraming {
+            scale: 201,
+            ..framing
+        };
+        assert!(personalize(&mut store, &images, &owner, &framed(refused, 3)).is_err());
+        assert_eq!(store.picture(&owner).unwrap().unwrap().framing, framing);
+
         // Revisão antiga: a imagem anterior continua e a nova não fica no disco.
         let second = import("b.png");
         assert!(
@@ -776,18 +808,18 @@ mod tests {
             &mut store,
             &images,
             &owner,
-            &request(Some(&second), true, 2),
+            &request(Some(&second), true, 3),
         )
         .unwrap();
         assert_eq!(files(), 1);
         assert!(images.serve(&first).is_none() && images.serve(&second).is_some());
 
         // Um identificador que não é o guardado nem o rascunho não vale.
-        assert!(personalize(&mut store, &images, &owner, &request(Some(&first), true, 3)).is_err());
+        assert!(personalize(&mut store, &images, &owner, &request(Some(&first), true, 4)).is_err());
         assert!(store.reset_settings(0, &[], true).is_err());
         sweep_images(&store, &images);
         assert_eq!(files(), 1);
-        personalize(&mut store, &images, &owner, &request(None, false, 3)).unwrap();
+        personalize(&mut store, &images, &owner, &request(None, false, 4)).unwrap();
         assert_eq!(files(), 0);
     }
 
@@ -815,6 +847,7 @@ mod tests {
                 picture: Some(PictureChoice {
                     id: id.clone(),
                     active: true,
+                    framing: PictureFraming::default(),
                 }),
                 expected_revision: revision as u32,
             };

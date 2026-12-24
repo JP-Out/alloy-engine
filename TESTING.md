@@ -2501,6 +2501,22 @@ Para refazer os desenhos a partir do Figma: `node scripts/alloy-core-drawings.mj
 
 **Falta no computador do usuário.** Arrastar um arquivo do gerenciador de arquivos no Hyprland (Wayland), que o contêiner não cobre; importar uma foto do A50 e do VATA reais e reabrir o Alloy. Nada é gravado nos aparelhos. O banco passa ao schema 10: usar perfil separado.
 
+## REF-067 · Enquadramento da imagem
+
+**Automatizado.**
+
+- **Cálculo** (`tests/framing.test.mjs`): valores digitados, limites, quatro giros de 90° e a garantia de que a imagem não sai do recorte, com várias escalas, ângulos e proporções.
+- **Núcleo e banco:** faixas exatas, valor fora delas recusado sem gravar, ida e volta pelo banco e imagem guardada antes da REF-067.
+- **Interface** (`tests/dom/device-editor.test.mjs`): campo, controle e prévia sincronizados, texto incompleto, erros, setas, arraste, Escape durante o arraste, restauração e imagem nova.
+
+**Aplicativo Dev compilado, WebKitGTK no X11 (Xvfb), em 24/12/2026, com aparelhos simulados.** Uma imagem com os cantos numerados, a 160% e −8° e fora do centro, tem o mesmo recorte na prévia, na Home e nas Configurações: na comparação das capturas, a diferença média entre a Home e as Configurações foi de 0,4 em 255, e entre a prévia e a Home, com a grade por cima, de 1,9. Conferidos também os campos, os erros, as setas, o arraste, Escape no meio do arraste, os dois temas, português e inglês, 1440 e 360 px. O ensaio achou um defeito, corrigido: um clique no campo não selecionava o valor. Na janela de 360 × 800, o erro da escala aparece à vista ao confirmar o campo.
+
+**Painel revisto (alternativa A), no mesmo aplicativo e no mesmo dia.** Controle deslizante da rotação, Escape no meio do arraste dele, giros de 90° para os dois lados, valor fora da faixa, **Redefinir** ativo e inativo com o foco na foto, dicas dos botões, dois temas, português e inglês, 1440 e 360 px. O recorte na Home e nas Configurações não mudou: o cálculo é o mesmo.
+
+**Corrigido na revisão.** Encolher a foto, ou girar uma foto estreita, pode aproximar a posição do centro. O Escape no meio do arraste do controle deslizante devolvia só o valor, e não a posição; voltar ao valor no mesmo gesto também a perdia. Cada passo agora parte do enquadramento do começo do gesto. Conferido no aplicativo com uma foto alta no VATA: Escape na escala e na rotação, ida e volta no mesmo gesto e soltar fora do controle, seguido de ajuste pelo teclado. Há teste de interface para os dois controles, que falha sem a correção. Um segundo achado: ao passar direto da escala para a rotação, ou o contrário, o Escape fechava a janela, porque os dois controles dividiam o mesmo gesto. Agora cada um tem o seu. Conferido no aplicativo nos dois sentidos, com Escape e com ida e volta, e vindo do campo numérico; sem gesto em curso, o Escape continua fechando a janela.
+
+**Falta no computador do usuário.** Enquadrar uma foto larga do teclado e uma alta do mouse e aprovar o aspecto na Home. Nada é gravado nos aparelhos.
+
 ## REF-069 · Iniciar com o sistema
 
 **Automatizado.** `platform::linux::autostart` cobre a decisão por sessão (Hyprland, Hyprland com uwsm, GNOME, KDE, XFCE, Cinnamon, sway e sessão sem nome), a entrada gravada, removida, desligada pelo ambiente ou recusada, e os dois formatos da linha. `instance.rs` confere que uma abertura automática não traz a janela para a frente. `tests/dom/autostart.test.mjs` confere o que a tela mostra em cada caso.
