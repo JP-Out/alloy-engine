@@ -36,6 +36,7 @@ const spectrum = {
   effects: [4, 6, 12, 20],
   brightness: [1, 4, 5],
   speed: [3, 4],
+  direction: false,
   color: false,
   toggle: { lit: true, restore: null },
   locked: false,
@@ -67,6 +68,7 @@ test("só os controles liberados para o efeito lido ficam disponíveis", () => {
     assert.equal(blocked.effects, null);
     assert.deepEqual(blocked.brightness, []);
     assert.deepEqual(blocked.speed, []);
+    assert.equal(blocked.direction, false);
     assert.equal(blocked.color, false);
     assert.equal(blocked.toggle, null);
   }
@@ -150,11 +152,11 @@ test("o bloqueio vem só do núcleo: a interface não deriva regra própria", ()
   assert.equal(view.dark, false);
 });
 
-test("zero apaga no Spectrum e no Sólido, pelo catálogo do núcleo", () => {
+test("zero apaga onde o núcleo diz, pelo catálogo do núcleo", () => {
   assert.equal(zeroTurnsOff(4), true);
   assert.equal(zeroTurnsOff(6), true);
-  for (const mode of [1, 12, 16, 20, 19])
-    assert.equal(zeroTurnsOff(mode), false);
+  assert.equal(zeroTurnsOff(12), true);
+  for (const mode of [1, 16, 20, 19]) assert.equal(zeroTurnsOff(mode), false);
 });
 
 test("apagada sem referência para religar, o brilho pode escolher um nível", () => {
@@ -251,7 +253,6 @@ test("as intenções saem só ao fim do gesto e por ação explícita", () => {
       client,
     ),
   );
-  // A direção e a paleta continuam somente leitura.
-  assert.ok(!/kind: "direction"/.test(page));
+  // A paleta continua somente leitura.
   assert.ok(!/kind: "palette"/.test(page));
 });

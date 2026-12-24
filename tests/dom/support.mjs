@@ -135,6 +135,7 @@ const vataState = {
       effects: [4],
       brightness: [1, 2, 3, 4, 5],
       speed: [0, 1, 2, 3, 4, 5],
+      direction: false,
       color: false,
       toggle: { lit: true, restore: null },
       locked: false,

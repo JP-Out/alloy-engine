@@ -169,6 +169,102 @@ test("REF-025 · só as legendas que não cabem em 1u usam o tamanho menor", asy
   }
 });
 
+/** Corrida das Sombras lida com o acesso que o núcleo publica hoje. */
+function shadowRace(change = {}) {
+  const state = structuredClone(vataState);
+  const { reading } = state.read.snapshot;
+  reading.effect.id = 12;
+  reading.direction = {
+    value: { raw: 0xff, choice: "first", physicalConfirmed: true },
+    read: "confirmed",
+  };
+  Object.assign(state.write.access, {
+    effects: [4, 6, 12, 20],
+    brightness: [1, 2, 3, 4, 5],
+    speed: [0, 1, 2, 3, 4, 5],
+    direction: true,
+    toggle: { lit: true, restore: null },
+    ...change,
+  });
+  return state;
+}
+
+for (const locale of ["pt-BR", "en"]) {
+  test(`REF-037 · controles da Corrida das Sombras em ${locale}`, async () => {
+    const sent = [];
+    const unverified = locale === "en" ? "Unverified" : "Em validação";
+    const show = async (state, check) => {
+      mockIPC((cmd, args) => {
+        if (cmd === "apply_vata") sent.push(args.intent);
+        return cmd === "watch_vata" ? state : null;
+      });
+      const host = document.createElement("div");
+      document.body.append(host);
+      const root = createRoot(host);
+      try {
+        await act(async () =>
+          root.render(
+            createElement(
+              LocaleContext.Provider,
+              { value: locale },
+              createElement(VataLighting, {
+                device: vata,
+                heading: { current: null },
+                demo: false,
+              }),
+            ),
+          ),
+        );
+        await settle();
+        await check(host, [
+          ...host.querySelectorAll('[role="radiogroup"] [role="radio"]'),
+        ]);
+      } finally {
+        await act(async () => root.unmount());
+        host.remove();
+        clearMocks();
+      }
+    };
+    await show(shadowRace(), async (host, [up, down]) => {
+      assert.equal(up.getAttribute("aria-checked"), "true");
+      assert.ok(!up.disabled && !down.disabled);
+      // Tudo foi ensaiado neste efeito: nada fica bloqueado nem em validação.
+      const ranges = [...host.querySelectorAll('input[type="range"]')];
+      assert.equal(ranges.length, 2);
+      assert.ok(ranges.every((input) => !input.disabled));
+      assert.ok(!host.textContent.includes(unverified));
+      const toggle = host.querySelector('[role="switch"]');
+      assert.ok(!toggle.disabled);
+      await act(async () => toggle.click());
+      assert.deepEqual(sent.splice(0), [{ kind: "lighting", on: false }]);
+      await act(async () => up.click());
+      assert.deepEqual(sent, [], "a opção atual não gera escrita");
+      await act(async () => down.click());
+      assert.deepEqual(sent, [{ kind: "direction", choice: "second" }]);
+    });
+    // Sem evidência de zero: houve leitura, e o interruptor não diz que faltou.
+    const untested = shadowRace({ toggle: null });
+    untested.read.snapshot.reading.lit = "unknown";
+    await show(untested, (host) =>
+      assert.equal(
+        host.querySelector(".vata-toggle-unavailable").textContent,
+        unverified,
+      ),
+    );
+    // Pendente: mostra o que foi pedido e não aceita outro pedido.
+    const pending = shadowRace();
+    pending.write.access = null;
+    pending.write.pending = { kind: "direction", choice: "second" };
+    await show(pending, (host, [up, down]) => {
+      assert.equal(down.getAttribute("aria-checked"), "true");
+      assert.ok(up.disabled && down.disabled);
+    });
+    await show(shadowRace({ direction: false }), (host, [up, down]) =>
+      assert.ok(up.disabled && down.disabled),
+    );
+  });
+}
+
 test("REF-042 · transição por tipo de mudança, sem piscar durante a leitura", async () => {
   const host = document.createElement("div");
   const root = createRoot(host);

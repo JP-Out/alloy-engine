@@ -97,7 +97,7 @@ test("o brilho começa em 1 onde zero apaga; a velocidade inclui o zero", () => 
   assert.deepEqual(levelsFor(4, "speed"), [0, 1, 2, 3, 4, 5]);
   assert.deepEqual(levelsFor(16, "brightness"), [4, 5]);
   // Sem nível liberado (ou efeito desconhecido): só o domínio documentado.
-  for (const mode of [12, 99]) {
+  for (const mode of [11, 99]) {
     const levels = levelsFor(mode, "brightness");
     assert.equal(levels[0], 0);
     assert.equal(levels.at(-1), VATA_LEVEL_MAX);
@@ -105,7 +105,7 @@ test("o brilho começa em 1 onde zero apaga; a velocidade inclui o zero", () => 
 });
 
 test("trocar de efeito na demonstração leva os níveis aos do novo efeito", () => {
-  const dim = withBrightness({ ...initialDraft, mode: 12, speed: 20 }, 0);
+  const dim = withBrightness({ ...initialDraft, mode: 11, speed: 20 }, 0);
   const spectrum = selectEffect(dim, 4);
   assert.equal(spectrum.brightness, 1);
   assert.equal(spectrum.speed, 5);
@@ -160,14 +160,14 @@ test("o interruptor desliga e religa sem tocar o brilho", () => {
   assert.deepEqual(toggleLighting(off), initialDraft);
 });
 
-test("o zero só apaga onde isso foi observado (Spectrum e Sólido)", () => {
-  for (const mode of [4, 6]) {
+test("o zero só apaga onde isso foi observado (Spectrum, Sólido e Corrida das Sombras)", () => {
+  for (const mode of [4, 6, 12]) {
     assert.equal(zeroTurnsOff(mode), true, String(mode));
     const draft = withBrightness({ ...initialDraft, mode }, 0);
     assert.equal(isLit(draft), false, String(mode));
     assert.equal(emissionFor(draft).kind, "off", String(mode));
   }
-  for (const mode of [1, 2, 3, 11, 12, 16, 17, 20]) {
+  for (const mode of [1, 2, 3, 11, 16, 17, 20]) {
     assert.equal(zeroTurnsOff(mode), false, String(mode));
     const draft = withBrightness({ ...initialDraft, mode }, 0);
     assert.equal(isLit(draft), true, String(mode));
