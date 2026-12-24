@@ -1572,7 +1572,7 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
 ### REF-065 — Editar dispositivo: nome e desenho Alloy Core de cada periférico
 
 - **Data:** 23/12/2026
-- **Status:** Implementada — aguardando revisão DuoForge. Protótipo, prancha complementar e desenho petróleo como imagem inicial aprovados pelo usuário em 24/12/2026.
+- **Status:** Concluída (24/12/2026, merge do PR #108, autorizado pelo usuário). Protótipo, prancha complementar e desenho petróleo como imagem inicial aprovados pelo usuário em 24/12/2026.
 - **Área:** Configurações do headset, do mouse e do teclado; Home em grade e em lista
 - **Categoria:** Prototipação e Design System, com implementação
 - **Conjunto:** esta entrada é a base. A [REF-066](#ref-066--imagem-personalizada-do-periférico-importar-guardar-e-remover) acrescenta a imagem do usuário, e a [REF-067](#ref-067--enquadrar-a-imagem-personalizada-escala-rotação-e-posição), o enquadramento.
