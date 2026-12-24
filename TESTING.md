@@ -224,7 +224,7 @@ A primeira série do release em modo real usou três perfis XDG temporários, te
 
 ### Ensaios sem efeitos físicos
 
-O contrato ASTRO só recebe operações semânticas. A demonstração usa `ALLOY_SIMULATION_SCENARIO=present` e, opcionalmente, `ALLOY_ASTRO_DEMO`. Os casos são `on`, `off`, `disconnected`, `low_battery`, `charging`, `stale`, `permission_denied`, `no_game`, `no_chat`, `no_microphone`, `write_failure`, `external`, `conflict` e `timeout`, além dos cinco da [REF-058](#ref-058--gravar-os-ajustes-do-headset-sozinho). No modo normal, a escolha de uma fixture não modifica o inventário nem concede acesso. O núcleo testa decodificação, ecos, faixas, geração, falhas de acesso, silêncio, validade de amostra, escala linear e restauração simulada. O shell testa associação e revisão das instâncias, independência do mute, comportamento de falha e balanço simulado.
+O contrato ASTRO só recebe operações semânticas. A demonstração usa `ALLOY_SIMULATION_SCENARIO=present` e, opcionalmente, `ALLOY_ASTRO_DEMO`. Os casos são `on`, `off`, `disconnected`, `low_battery`, `charging`, `stale`, `permission_denied`, `no_game`, `no_chat`, `no_microphone`, `write_failure`, `external`, `conflict` e `timeout`, além de `connecting`, da [REF-064](#ref-064--aviso-de-espera-da-base), e dos cinco da [REF-058](#ref-058--gravar-os-ajustes-do-headset-sozinho). No modo normal, a escolha de uma fixture não modifica o inventário nem concede acesso. O núcleo testa decodificação, ecos, faixas, geração, falhas de acesso, silêncio, validade de amostra, escala linear e restauração simulada. O shell testa associação e revisão das instâncias, independência do mute, comportamento de falha e balanço simulado.
 
 ```sh
 cargo test --locked -p alloy-engine passive_astro_node_props -- --ignored --nocapture
@@ -2252,6 +2252,42 @@ A demonstração usa `ALLOY_SIMULATION_SCENARIO=present` e, opcionalmente, `ALLO
 | Desconectado | O mouse não aparece na Home |
 
 **Falta no aparelho:** o [ensaio dos níveis](diagnosticos/logitech-dex/PERFIL.md#ensaio-dos-níveis-de-dpi--ref-050), com autorização própria, e depois o acesso do app ao mouse real.
+
+## REF-064 · Aviso de espera da base
+
+Nos 20 segundos depois de conectar a base do A50, a tela mostra "Conectando…". Regra em [NOTAS-USO.md](docs/NOTAS-USO.md#ref-064--avisar-que-o-a50-está-conectando).
+
+**Automático.** Os testes Rust cobrem a publicação da espera, o fim na primeira tentativa de leitura, a conexão bloqueada e a base conectada havia muito tempo. Os testes de DOM cobrem a Home, Controles, Configurações e o Equalizador, inclusive a leitura dos slots que começa sozinha.
+
+**Simulação.** `ALLOY_SIMULATION_SCENARIO=present ALLOY_ASTRO_DEMO=connecting` abre o Alloy com a base recém-conectada; depois de 20 segundos, o headset simulado responde. Em 23/12/2026, o aplicativo real foi conferido nos dois temas: Home, Controles, Equalizador e Configurações durante a espera, e Home e Equalizador depois dela.
+
+### Ensaio da REF-064 no A50
+
+Roteiro sem gravação. Executado em 23/12/2026; resultado abaixo.
+
+| Passo | Resultado esperado |
+| --- | --- |
+| 1. Com o Alloy aberto na Home e o headset ligado, desconectar e reconectar a base | "Conectando…" em poucos segundos, sem "Sem fio" nem bateria; por volta de 20 segundos depois, "Conectado", "Sem fio" e a bateria |
+| 2. Repetir com o Equalizador aberto | "Conectando…" no cabeçalho e no painel; os três slots aparecem sem clique |
+| 3. Repetir com o headset desligado | "Conectando…" e depois "Desligado" |
+| 4. Fechar e abrir o Alloy com a base conectada há mais de 20 segundos | "Conectando…" não aparece |
+
+#### Resultado do aviso no A50 · 23/12/2026
+
+Versão `de0ca3c`, com o Alloy de teste só em leitura e quatro reconexões da base: três no ensaio longo e uma no curto. O aviso passou. O headset foi lido antes e depois: slot 2 em uso, com slots, bandas e ajustes iguais. Nada foi gravado. O roteiro do ensaio longo, que também cobria as [REFs 012 e 016](#resultado-no-a50--23122026-1), trocou o slot em uso e o devolveu no fim.
+
+| Passo | Observado |
+| --- | --- |
+| 1. Home | "Conectando…" e depois "Conectado", "Sem Fio" e 66% de bateria, em capturas de 3 a 30 s |
+| 2. Equalizador | "Conectando…" no cabeçalho e na Memória do headset aos 3, 8 e 15 s, com os slots em "—"; aos 21 s, "Conectado", 65% e "Lendo…" |
+| 3. Headset desligado | "Conectando…" e depois "Desligado" |
+| 4. Alloy reaberto com a base conectada | Sem o aviso |
+
+Os slots carregados foram vistos pelo usuário em outra reconexão: ele acompanhou o aviso na Home e só depois entrou no Equalizador.
+
+**Base bloqueada por segurança.** No início, a base estava bloqueada desde antes do ensaio. O Equalizador mostrou "Leitura da memória indisponível" e não leu os slots; reconectar a base liberou a leitura. A causa é desconhecida e está na [REF-068](docs/NOTAS-USO.md#ref-068--guardar-e-mostrar-o-motivo-do-bloqueio-de-segurança-do-a50).
+
+**Sem registro:** se "Sem Fio" e a bateria ficaram ocultos durante o aviso na Home; o tempo exato até a primeira leitura; os slots preenchidos com o Equalizador aberto durante toda a espera; há quantos segundos a base estava conectada no passo 4; e se "Conectando…" ficou de fora com a base bloqueada. Os testes automáticos cobrem esses comportamentos, menos o tempo no aparelho.
 
 ## REF-048 · Configurações do mouse DEX
 

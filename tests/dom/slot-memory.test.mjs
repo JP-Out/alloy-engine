@@ -82,6 +82,7 @@ async function mount({
   onPreview,
   locale = "pt-BR",
   loaded = true,
+  fields = true,
   wrap = (page) => page,
 } = {}) {
   const slot = (name, saved = 0) => ({
@@ -195,7 +196,7 @@ async function mount({
     );
     await settle();
   };
-  await show(true);
+  await show(fields);
   const memory = container.querySelector(".eq-memory");
   // REF-012: abrir a tela já lê a memória, sem clique.
   if (loaded) await until(() => /MUSIC/.test(memory.textContent));
@@ -899,6 +900,39 @@ test("com o acesso negado, nada é lido", async () => {
     assert.match(now.textContent, /Acesso HID negado/);
     assert.equal(button(now, "Ler memória").disabled, true);
     assert.notEqual(now, memory);
+  } finally {
+    await unmount();
+  }
+});
+
+test("REF-064: a leitura dos slots espera a base e começa sozinha", async () => {
+  const { memory, cards, reads, show, container, unmount } = await mount({
+    loaded: false,
+    fields: { connecting: true, headset: "unknown" },
+  });
+  try {
+    const state = () => memory.querySelector(".eq-memory-state")?.textContent;
+    // A janela oculta e reaberta durante a espera não muda nada.
+    await act(async () => window.dispatchEvent(new window.Event("focus")));
+    await settle();
+    assert.equal(state(), "Conectando…");
+    assert.equal(button(memory, "Ler memória"), undefined);
+    assert.equal(memory.querySelector(".eq-save").disabled, true);
+    assert.deepEqual(
+      cards().map((card) => card.querySelector(".eq-slot-open").textContent),
+      ["01—", "02—", "03—"],
+    );
+    assert.equal(
+      container.querySelector(".eq-preview-state").textContent,
+      "",
+      "o painel já diz o motivo",
+    );
+    assert.equal(container.querySelector(".eq-editor-body").inert, false);
+    assert.equal(reads.length, 0);
+    await show({ connecting: false, headset: "connected" });
+    await until(() => /MUSIC/.test(memory.textContent));
+    assert.equal(state(), undefined);
+    assert.ok(reads.length > 0);
   } finally {
     await unmount();
   }

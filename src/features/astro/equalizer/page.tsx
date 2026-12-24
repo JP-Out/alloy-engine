@@ -137,7 +137,9 @@ export function EqualizerPage({
     [library, connection],
   );
   useEffect(() => session.start(), [session]);
-  const readable = active && memoryReadable(device, demo);
+  // Durante a espera da base (REF-064) a leitura só ficaria parada na fila.
+  const connecting = device?.connecting === true;
+  const readable = active && !connecting && memoryReadable(device, demo);
   useEffect(() => (readable ? session.load() : undefined), [session, readable]);
   const slots = useSyncExternalStore(session.subscribe, session.snapshot);
   const slotOpen = id !== undefined && isSlot(id);
@@ -507,26 +509,29 @@ export function EqualizerPage({
                   : t("Equalizador")}
               </h2>
               <span className="eq-preview-state" role="status">
-                {current && !slotOpen && (listening || access !== "ready") && (
-                  <>
-                    {listening ? (
-                      <AudioLines
-                        size={16}
-                        aria-hidden
-                        className="eq-preview-icon"
-                      />
-                    ) : (
-                      <Info size={16} aria-hidden />
-                    )}
-                    {t(
-                      listening
-                        ? "Em prévia"
-                        : access === "unread"
-                          ? "Lendo a memória…"
-                          : "Prévia indisponível",
-                    )}
-                  </>
-                )}
+                {current &&
+                  !slotOpen &&
+                  !connecting &&
+                  (listening || access !== "ready") && (
+                    <>
+                      {listening ? (
+                        <AudioLines
+                          size={16}
+                          aria-hidden
+                          className="eq-preview-icon"
+                        />
+                      ) : (
+                        <Info size={16} aria-hidden />
+                      )}
+                      {t(
+                        listening
+                          ? "Em prévia"
+                          : access === "unread"
+                            ? "Lendo a memória…"
+                            : "Prévia indisponível",
+                      )}
+                    </>
+                  )}
               </span>
             </div>
             <div className="eq-toolbar-actions">

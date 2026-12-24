@@ -49,6 +49,6 @@ A Home encaminha o A50 identificado para Controles na Etapa 05. A bateria da dem
 
 ## Estados do inventário (REF-055)
 
-A [linha de estado](DESIGN_SYSTEM.md#grade-e-lista-da-home) é igual na grade e na lista. A conexão com o computador tem prioridade. Só quando está confirmada aparece **Sem Fio** ou **USB**. O VATA PRO não exibe bateria.
+A [linha de estado](DESIGN_SYSTEM.md#grade-e-lista-da-home) é igual na grade e na lista. A conexão com o computador tem prioridade. **Sem Fio** ou **USB** só aparece ao lado de **Conectado** ou **Carregando** (REF-064). O VATA PRO não exibe bateria.
 
-Para o A50, a Home e os cabeçalhos de Controles e Equalizador usam `inventoryStatus` até chegar o detalhe do headset. A Home continua usando o inventário. O contrato `DeviceSnapshot.batteryPower` transporta a leitura existente, sem consulta extra ao hardware. Uma leitura vencida não confirma carga. Sem percentual válido, distinguir **Sem Leitura** de **Falha Na Leitura** quando houver indicador de bateria. Ver [roteiro de validação](TESTING.md#ref-055).
+Para o A50, a Home e os cabeçalhos de Controles e Equalizador usam `inventoryStatus` até chegar o detalhe do headset. A Home continua usando o inventário. O contrato `DeviceSnapshot.batteryPower` transporta a leitura existente, sem consulta extra ao hardware. Uma leitura vencida não confirma carga. Sem percentual válido, distinguir **Sem Leitura** de **Falha Na Leitura** quando houver indicador de bateria. Enquanto a base recém-conectada não responde, `DeviceSnapshot.connecting` mostra **Conectando…**, sem bateria (REF-064). Ver [roteiro de validação](TESTING.md#ref-055).
