@@ -1645,13 +1645,12 @@ impl Published {
                 Some((device.id.clone(), device.generation, balance))
             })
             .collect();
-        if !self.balances.is_empty() {
-            if self.volume_returns.settle()
-                && self.awaits_recovery()
-                && let Some(wake) = &self.recovery
-            {
-                wake();
-            }
+        if !self.balances.is_empty()
+            && self.volume_returns.settle()
+            && self.awaits_recovery()
+            && let Some(wake) = &self.recovery
+        {
+            wake();
         }
         self.save_volume_returns();
     }
