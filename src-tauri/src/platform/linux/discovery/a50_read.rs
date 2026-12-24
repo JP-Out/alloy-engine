@@ -294,6 +294,16 @@ impl ReadTargets {
 }
 
 impl Input {
+    /// Whether a new memory operation is refused instead of queued. It waits for
+    /// what an earlier view left running, such as a reading that is stopping or the
+    /// return after a preview, and for a save of the settings.
+    fn memory_busy(&self) -> bool {
+        self.memory_job.is_some()
+            || self.active_memory.as_ref().is_some_and(|memory| {
+                !memory.settles && !memory.settings && memory.epoch == self.view_epoch
+            })
+    }
+
     fn cancel_edits(&mut self) {
         self.view_epoch = self.view_epoch.wrapping_add(1);
         if let Some(job) = self.memory_job.take() {
@@ -356,13 +366,7 @@ impl Reader {
         let (response, receiver) = sync_channel(1);
         self.targets.modify(move |state| {
             if state.stop
-                || state.memory_job.is_some()
-                // Reopening the view right after a preview waits for the return, and
-                // any operation waits for a save of the settings.
-                || state
-                    .active_memory
-                    .as_ref()
-                    .is_some_and(|memory| !memory.settles && !memory.settings)
+                || state.memory_busy()
                 || !equalizer_visible(&state.activity, &context)
                 || !state.targets.iter().any(|target| target.context == context)
             {
@@ -1100,6 +1104,12 @@ impl ReadSession {
             return expiry(self);
         }
         if let Some(at) = self.settling(now) {
+            // REF-064: the page says that the headset is connecting. A blocked
+            // connection was answered above and never gets here.
+            shared
+                .lock()
+                .unwrap()
+                .publish_hid(&target.context, HidReading::connecting());
             return expiry(self).into_iter().chain([at]).min();
         }
         // Between background reads the node and the device lock are released, as
@@ -2277,6 +2287,82 @@ mod shared_block_tests {
         assert!(session.backoff.is_some());
     }
 
+    /// REF-064: the page tells the wait from a headset that did not answer.
+    #[test]
+    fn the_wait_is_published_until_the_first_reading_and_never_when_blocked() {
+        let mut supervisor = alloy_core::inventory::Supervisor::new("test".into());
+        let devices = supervisor.reconcile(
+            alloy_core::inventory::Scan {
+                present: BTreeSet::from(["1-4".into()]),
+                observed: vec![alloy_core::inventory::Observation {
+                    key: "1-4".into(),
+                    incarnation: Some("usb".into()),
+                    hid_incarnation: Some("hid".into()),
+                    model: alloy_core::DeviceModel::AstroA50Gen4PcXbox,
+                    recognition: alloy_core::Recognition::Recognized,
+                    access: alloy_core::TransportAccess::PermittedByMetadata,
+                }],
+            },
+            &BTreeSet::new(),
+            true,
+        );
+        let mut target = target();
+        target.context = Context {
+            device: devices[0].id.clone(),
+            usb_generation: devices[0].generation,
+            hid_generation: devices[0].hid_generation.unwrap(),
+        };
+        let mut published = Published::for_tests();
+        published.replace(alloy_core::DiscoveryState::Available, devices);
+        let shared = Mutex::new(published);
+        // The Home and the open page say the same.
+        let connecting = || {
+            let state = shared.lock().unwrap();
+            let device = state.notice_view().devices[0].connecting;
+            let page = state
+                .astro_snapshot(&target.context.device, target.context.usb_generation)
+                .unwrap();
+            assert_eq!(page.connecting, device);
+            assert_eq!(page.headset, alloy_core::astro::HeadsetState::Unknown);
+            assert!(!page.sidetone_access.can_write);
+            device
+        };
+        let control = ReadTargets::default();
+        control.modify(|state| {
+            state.targets = vec![target.clone()];
+            state.activity = AstroActivity::Home;
+            true
+        });
+        let link = Link {
+            control: &control,
+            shared: &shared,
+            safety: None,
+        };
+        let gates = Gates::READ_ONLY;
+        let mut session = ReadSession {
+            settled_at: Some(Instant::now() + Duration::from_secs(60)),
+            ..ReadSession::default()
+        };
+        assert!(!connecting(), "nada antes do worker");
+        let mut blocked = BTreeSet::from([target.usb_token.clone()]);
+        session.poll(&target, ReadScope::Home, link, gates, &mut blocked);
+        assert!(!connecting(), "conexão bloqueada por segurança");
+        let mut retired = BTreeSet::new();
+        session.poll(&target, ReadScope::Home, link, gates, &mut retired);
+        assert!(connecting());
+        // The first attempt ends the wait, even when it fails.
+        session.settled_at = Some(Instant::now());
+        session.poll(&target, ReadScope::Home, link, gates, &mut retired);
+        assert!(!connecting());
+        // A base connected long before Alloy opened never waits.
+        let mut session = ReadSession {
+            settled_at: Some(Instant::now()),
+            ..ReadSession::default()
+        };
+        session.poll(&target, ReadScope::Home, link, gates, &mut retired);
+        assert!(!connecting());
+    }
+
     /// Dev in use must not leave Stable "in use" when its window comes back,
     /// and the headset returns to the background reads without a user action.
     #[test]
@@ -2503,6 +2589,19 @@ mod view_tests {
         control.clear();
         assert!(!control.authorizes(&target, Some(Request::Equalizer(report))));
         assert!(!control.authorizes(&target, Some(READ)));
+    }
+
+    #[test]
+    fn reopening_the_view_queues_its_reading_after_the_one_that_is_stopping() {
+        let (control, _) = running(EqReport::ActiveSlot);
+        let (state, _) = &*control.0;
+        assert!(
+            state.lock().unwrap().memory_busy(),
+            "uma operação por vez na mesma tela"
+        );
+        // The view closed, or its window was hidden, and opened again.
+        state.lock().unwrap().cancel_edits();
+        assert!(!state.lock().unwrap().memory_busy());
     }
 
     #[test]

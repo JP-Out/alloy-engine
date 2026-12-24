@@ -3,6 +3,7 @@ import { createContext, useContext } from "react";
 const english = {
   "Sem leitura": "No reading",
   "Lendo…": "Reading…",
+  "Conectando…": "Connecting…",
   "Aplicando…": "Applying…",
   "Não aplicado": "Not applied",
   "Sem prévia": "No preview",
@@ -118,8 +119,9 @@ const english = {
   "Combinação indisponível. A prévia usa":
     "Combination unavailable. Preview uses",
 
-  "A memória mudou durante a leitura. Atualize para comparar.":
-    "Memory changed during the read. Refresh to compare.",
+  "A memória mudou durante a leitura. Lendo de novo…":
+    "Memory changed during the read. Reading again…",
+  "Lendo a memória…": "Reading memory…",
   "Ler memória": "Read memory",
   Gravado: "Saved",
   "Sem nome": "Unnamed",
@@ -130,13 +132,15 @@ const english = {
   "Não foi possível ativar o slot": "Slot",
   ". O slot": " could not be activated. Slot",
   "continua em uso.": "is still in use.",
+  "O headset mudou de slot antes da troca. O slot":
+    "The headset changed slots before the switch. Slot",
+  "está em uso.": "is in use.",
   "Não foi possível confirmar o slot em uso. Leia a memória novamente.":
     "The slot in use could not be confirmed. Read the memory again.",
   "Aplicar ao slot": "Apply to slot",
   "Em prévia": "Previewing",
   "Encerrar prévia": "End preview",
   "Prévia indisponível": "Preview unavailable",
-  "Leia a memória para ouvir": "Read the memory to listen",
   "Restaurar slot": "Restore slot",
   "A prévia de": "The",
   "foi interrompida. O slot": "preview was interrupted. Slot",
@@ -183,8 +187,8 @@ const english = {
     "The last write remains unconfirmed. Inspect memory before continuing.",
   "O backup da operação foi preservado.": "The operation backup was kept.",
   Rascunho: "Draft",
-  "A memória mudou entre as leituras. Nada foi gravado. Leia a memória novamente.":
-    "Memory changed between reads. Nothing was saved. Read memory again.",
+  "A memória mudou entre as leituras. Nada foi gravado. Tente novamente.":
+    "Memory changed between reads. Nothing was saved. Try again.",
   "O nome deste slot tem dados adicionais protegidos. Nada foi gravado.":
     "This slot name has protected extra data. Nothing was saved.",
   "Este slot não tem alterações pendentes.":

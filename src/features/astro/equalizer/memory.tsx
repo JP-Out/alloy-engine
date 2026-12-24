@@ -18,6 +18,7 @@ import { errorText, useText, type Text } from "../../../lib/i18n";
 import { SettingsDialog } from "../../settings/controls";
 import { validDeviceName } from "../../settings/name";
 import { PhysicalSafetyNotice } from "../safety";
+import { canRetrySafety } from "../safety-state";
 import { ItemMenu } from "./item-menu";
 import {
   firmwareText,
@@ -165,6 +166,18 @@ export function SlotMemory({
   const accessDenied = device?.connection === "connected" && !readable && !demo;
   const denied = snapshot?.availability === "permission_denied";
   const writable = session.writable;
+  // REF-064: a leitura começa sozinha quando a base responder.
+  const connecting =
+    device?.connection === "connected" && device.connecting && !memory;
+  const loading =
+    connecting || busy === "read" || (state.unread && active && readable);
+  // Com uma leitura atual, a tela acompanha o headset e não precisa do botão.
+  // Fora disso ele fica, salvo se o aviso de segurança já oferece a tentativa.
+  const readOffered =
+    !preview &&
+    !loading &&
+    !["available", "stale"].includes(snapshot?.availability ?? "") &&
+    !canRetrySafety(snapshot?.physicalSafety);
   const banks = selected ? memory?.slots[selected - 1] : undefined;
   const savable = demo || Boolean(snapshot?.savable);
   const canSave =
@@ -190,20 +203,32 @@ export function SlotMemory({
           {demo && <small> · {t("Simulação")}</small>}
         </h2>
         <div className="eq-memory-actions">
-          <Button
-            type="button"
-            disabled={!active || busy !== null || (!preview && !readable)}
-            onClick={() =>
-              void (preview ? session.endPreview() : session.read())
-            }
-          >
-            {preview ? (
+          {preview && (
+            <Button
+              type="button"
+              disabled={!active || busy !== null}
+              onClick={() => void session.endPreview()}
+            >
               <X size={16} aria-hidden />
-            ) : (
+              {t("Encerrar prévia")}
+            </Button>
+          )}
+          {loading && (
+            <span className="eq-memory-state">
+              <LoaderCircle size={16} aria-hidden className="eq-saving" />
+              {t(connecting ? "Conectando…" : "Lendo…")}
+            </span>
+          )}
+          {readOffered && (
+            <Button
+              type="button"
+              disabled={!active || busy !== null || !readable}
+              onClick={() => void session.read()}
+            >
               <RefreshCw size={16} aria-hidden />
-            )}
-            {t(preview ? "Encerrar prévia" : "Ler memória")}
-          </Button>
+              {t("Ler memória")}
+            </Button>
+          )}
           {preview ? (
             <Button
               type="button"
@@ -260,11 +285,13 @@ export function SlotMemory({
       <p className="sr-only" role="status">
         {busy === "save"
           ? t("Gravando…")
-          : activating
-            ? `${t("Slot")} ${slotNumber(activating)}: ${t("Ativando…")}`
-            : state.saved
-              ? `${t("Slot")} ${slotNumber(state.saved)}: ${t("Gravado")}`
-              : ""}
+          : loading
+            ? t(connecting ? "Conectando…" : "Lendo a memória…")
+            : activating
+              ? `${t("Slot")} ${slotNumber(activating)}: ${t("Ativando…")}`
+              : state.saved
+                ? `${t("Slot")} ${slotNumber(state.saved)}: ${t("Gravado")}`
+                : ""}
       </p>
       {state.failed && (
         <p role="alert" className="eq-save-failure">
@@ -279,11 +306,13 @@ export function SlotMemory({
         <p role="alert" className="eq-save-failure">
           <CircleAlert size={16} aria-hidden />
           <span>
-            {notActivated.inUse
-              ? `${t("Não foi possível ativar o slot")} ${slotNumber(notActivated.slot)}${t(". O slot")} ${slotNumber(notActivated.inUse)} ${t("continua em uso.")}`
-              : t(
-                  "Não foi possível confirmar o slot em uso. Leia a memória novamente.",
-                )}
+            {notActivated.moved
+              ? `${t("O headset mudou de slot antes da troca. O slot")} ${slotNumber(notActivated.inUse!)} ${t("está em uso.")}`
+              : notActivated.inUse
+                ? `${t("Não foi possível ativar o slot")} ${slotNumber(notActivated.slot)}${t(". O slot")} ${slotNumber(notActivated.inUse)} ${t("continua em uso.")}`
+                : t(
+                    "Não foi possível confirmar o slot em uso. Leia a memória novamente.",
+                  )}
           </span>
         </p>
       )}
@@ -300,7 +329,11 @@ export function SlotMemory({
       <div className="eq-slot-list">
         {[1, 2, 3].map((slot) => {
           const values = memory?.slots[slot - 1];
-          const name = values ? nameOf(slot) : t("Indisponível");
+          const name = values
+            ? nameOf(slot)
+            : loading
+              ? "—"
+              : t("Indisponível");
           const current = inUse === slot;
           const starting = activating === slot;
           const previewing = preview?.slot === slot;
@@ -403,18 +436,21 @@ export function SlotMemory({
       )}
       {snapshot?.firmwareUnvalidated && <p role="status">{t(firmwareText)}</p>}
       {/* A troca sem confirmação já tem o próprio aviso. */}
-      {snapshot && !snapshot.memory && (!notActivated || denied) && (
-        <p role="status">
-          {t(
-            denied
-              ? "Acesso HID negado."
-              : snapshot.availability === "stale"
-                ? "A memória mudou durante a leitura. Atualize para comparar."
-                : "Leitura da memória indisponível.",
-          )}
-        </p>
-      )}
-      {selected !== null && !memory && busy === null && readable && (
+      {snapshot &&
+        !snapshot.memory &&
+        !connecting &&
+        (!notActivated || denied) && (
+          <p role="status">
+            {t(
+              denied
+                ? "Acesso HID negado."
+                : snapshot.availability === "stale"
+                  ? "A memória mudou durante a leitura. Lendo de novo…"
+                  : "Leitura da memória indisponível.",
+            )}
+          </p>
+        )}
+      {selected !== null && !memory && readOffered && readable && (
         <p role="status">{t("Leia a memória para editar este slot.")}</p>
       )}
       {selected !== null &&
@@ -436,7 +472,10 @@ export function SlotMemory({
           {t(state.error)}
         </p>
       )}
-      <PhysicalSafetyNotice state={snapshot?.physicalSafety} />
+      <PhysicalSafetyNotice
+        state={snapshot?.physicalSafety}
+        onRetry={() => void session.read()}
+      />
       {memoryAlerts(snapshot).map((alert) => (
         <p key={alert} role="alert" className="text-error">
           {t(alert)}

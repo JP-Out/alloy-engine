@@ -138,6 +138,8 @@ type SliderProps = {
   onCancel: () => void;
   /** O ajuste está travado e o motivo já está à vista em outro lugar. */
   locked?: boolean;
+  /** À espera da primeira leitura (REF-064). */
+  connecting?: boolean;
   /** Começo e fim de um gesto, mesmo sem mudança de valor. */
   onAdjusting?: (adjusting: boolean) => void;
 };
@@ -155,6 +157,7 @@ export function SliderControl({
   continuous = false,
   balance = false,
   locked = false,
+  connecting,
   onAdjusting,
 }: SliderProps) {
   const t = useText();
@@ -235,7 +238,7 @@ export function SliderControl({
   }
 
   return (
-    <div className="astro-slider">
+    <div className="astro-slider" data-connecting={connecting || undefined}>
       <div className="astro-row">
         <span className="astro-label">
           <label htmlFor={id}>{t(label)}</label>
@@ -471,6 +474,7 @@ export function NoiseGateControl({
   firmwareUnvalidated,
   visible,
   interactionRevision,
+  connecting,
   locked,
   onAdjusting,
 }: {
@@ -481,6 +485,8 @@ export function NoiseGateControl({
   firmwareUnvalidated?: boolean;
   visible: boolean;
   interactionRevision: number;
+  /** À espera da primeira leitura: sem valor ainda, e não indisponível. */
+  connecting?: boolean;
   locked?: boolean;
   onAdjusting?: (adjusting: boolean) => void;
 }) {
@@ -488,7 +494,7 @@ export function NoiseGateControl({
   const [openFor, setOpenFor] = useState<number | null>(null);
   return (
     <>
-      <div className="astro-row">
+      <div className="astro-row" data-connecting={connecting || undefined}>
         <span className="astro-label">
           Noise Gate{" "}
           <Help
@@ -504,7 +510,7 @@ export function NoiseGateControl({
             label: t(modes[mode][0]),
             icon: modes[mode][1],
           }))}
-          emptyText={t("Indisponível")}
+          emptyText={connecting ? "—" : t("Indisponível")}
           showIcon
           align="end"
           disabled={disabled}
