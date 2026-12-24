@@ -2165,7 +2165,7 @@ Executado no `73faacd`, com autorização de João Pedro, que ouviu e respondeu.
 
 **No aplicativo aberto, em simulação** (Build Dev, WebKitGTK sob Xvfb, em inglês, 23/12/2026). Abrir o Equalizador mostrou os três slots sem clique. Minimizar, voltar e clicar logo em outro slot trocou o slot nas três tentativas, sem aviso. Sair e voltar à tela releu os slots. A simulação não passa pela interface HID: a correção da REF-016 está provada pelos testes de `a50_memory.rs`, não por este ensaio. As telas de leitura, falha, conflito e 360 px foram vistas no Chromium, nos dois temas, com respostas simuladas.
 
-**Não verificado.** O A50 real: tempo da leitura automática, volta da janela e volta do headset.
+**Não verificado.** No A50, a volta da janela com a tela aberta: a reabertura foi feita pela bancada, com a mesma sessão de memória.
 
 ### Ensaio das REFs 012 e 016 no A50
 
@@ -2187,7 +2187,22 @@ python3 diagnosticos/astro_eq_acustica/slots.py --restaurar <diretório da parte
 
 A parte 1 usa a mesma sessão de memória do aplicativo sobre o HID real, mas não a janela: a reabertura é feita pela bancada. Com Ctrl+C, com o terminal fechado ou com o roteiro encerrado à força, a bancada devolve o slot e termina; os três casos foram ensaiados com o headset simulado. Se a própria bancada for encerrada, ou se o headset sumir no meio, `--restaurar` devolve o slot e não escreve nada se os slots diferirem do backup.
 
-**Situação em 23/12/2026.** Roteiro pronto e ensaiado só em simulação. Falta executá-lo no A50.
+#### Resultado no A50 · 23/12/2026
+
+Executado à noite, com autorização de João Pedro, no `de0ca3c`, que junta o `0916f43` à REF-064 ("Conectando…"). A sessão de memória, a bancada e o `slots.py` são iguais nos dois. A tela já tinha o aviso da REF-064, então os resultados dela valem para a junção. Nada foi gravado na memória, e o headset terminou igual ao início.
+
+| Verificação | Resultado |
+| --- | --- |
+| Seis trocas de slot logo após reabrir a interface HID | Confirmadas, em 2,6 a 2,9 s cada |
+| Pedido depois de uma troca feita por fora | Recusado como conflito, sem nada enviado |
+| Slots ao abrir o Equalizador, com a base livre | Aparecem sozinhos |
+| Slots ao desligar e ligar o headset | Voltam sozinhos |
+| Slots depois de reconectar a base | Voltam sozinhos |
+
+- **Primeira tentativa da tela: falhou.** Os slots não apareceram ao abrir nem ao religar o headset, e o painel mostrou "Leitura da memória indisponível". A base estava com um bloqueio de segurança criado às 12h02 do mesmo dia, horas antes do ensaio, e nesse estado a leitura não é feita. Reconectar o USB liberou a base, sem criar outro bloqueio, e os slots voltaram.
+- **Segunda tentativa, com a base livre: passou.** Os três slots vieram sozinhos ao abrir, com REFERENCE+ em uso, e ao religar o headset.
+- **Causa do bloqueio: desconhecida.** O motivo só é escrito no terminal e não ficou guardado. O registro do sistema sugere que o Alloy foi aberto dois segundos antes, sem prova. Pendência na [REF-068](docs/NOTAS-USO.md#ref-068--guardar-e-mostrar-o-motivo-do-bloqueio-de-segurança-do-a50).
+- **Não registrado aqui:** o tempo da leitura ao abrir e o tempo individual de cada troca, só a faixa acima.
 
 ## REF-050 · Controles do mouse DEX
 
