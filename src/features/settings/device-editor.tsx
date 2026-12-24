@@ -1,13 +1,26 @@
-import { Check, LoaderCircle, RotateCcw, Upload, X } from "lucide-react";
+import {
+  Check,
+  LoaderCircle,
+  RotateCcw,
+  RotateCcwSquare,
+  RotateCwSquare,
+  Upload,
+  X,
+} from "lucide-react";
 import {
   useEffect,
   useId,
   useRef,
   useState,
   type FormEvent,
+  type CSSProperties,
+  type KeyboardEvent,
+  type PointerEvent,
   type ReactNode,
+  type RefObject,
 } from "react";
 import { DeviceImage } from "../../components/device-image";
+import { flushSync } from "react-dom";
 import { Button } from "../../components/ui/button";
 import type {
   DeviceAppearance,
@@ -16,12 +29,21 @@ import type {
   DevicePictureRefusal,
   Finish,
   LocalDevicePreference,
+  PictureFraming,
 } from "../../lib/contracts";
 import {
   deviceVisuals,
   drawingName,
   effectiveAppearance,
 } from "../../lib/device-visuals";
+import {
+  clampFraming,
+  framingLimits,
+  initialFraming,
+  parseFraming,
+  quarterTurn,
+  showFraming,
+} from "../../lib/framing";
 import { useText, type Text } from "../../lib/i18n";
 import {
   chooseDevicePicture,
@@ -29,6 +51,7 @@ import {
   watchDevicePicture,
   type Personalization,
 } from "../../lib/ipc";
+import { useRangeGesture } from "../../lib/range-gesture";
 import { SettingsDialog } from "./controls";
 import { nameForSave, type DeviceNameDraft } from "./name";
 
@@ -53,9 +76,10 @@ const refusals = {
 type Refusal = { text: Text };
 
 /**
- * Janela Editar dispositivo (REFs 065 e 066): nome, desenho Alloy Core e imagem
- * do usuário, com prévia. Tudo é rascunho até Confirmar, que grava junto. As opções descrevem
- * só o desenho; nada é enviado ao aparelho nem muda as preferências dele.
+ * Janela Editar dispositivo (REFs 065 a 067): nome, desenho Alloy Core e imagem
+ * do usuário, com enquadramento e prévia. Tudo é rascunho até Confirmar, que
+ * grava junto. As opções descrevem só o desenho; nada é enviado ao aparelho nem
+ * muda as preferências dele.
  */
 export function DeviceEditor({
   model,
@@ -93,6 +117,12 @@ export function DeviceEditor({
   const [picture, setPicture] = useState<{ id: string; name: string } | null>(
     preferences?.picture ?? null,
   );
+  const [framing, setFraming] = useState(
+    preferences?.picture?.framing ?? initialFraming,
+  );
+  /** Texto dos campos de enquadramento enquanto não vira um valor. */
+  const [typed, setTyped] = useState<TypedFraming>({});
+  const stage = useRef<HTMLDivElement>(null);
   const [over, setOver] = useState(false);
   const [importing, setImporting] = useState(false);
   const [refusal, setRefusal] = useState<Refusal | null>(null);
@@ -116,6 +146,8 @@ export function DeviceEditor({
       setImporting(false);
       setRefusal(null);
       setPicture({ id: event.id, name: event.name });
+      setFraming(initialFraming);
+      setTyped({});
     } else if (event.kind === "refused") {
       setImporting(false);
       setRefusal({ text: refusals[event.reason] });
@@ -143,6 +175,21 @@ export function DeviceEditor({
     );
   }
 
+  const framed = custom && picture !== null;
+
+  function frame(next: PictureFraming) {
+    const image = stage.current?.querySelector("img");
+    const ratio = image?.naturalHeight
+      ? image.naturalWidth / image.naturalHeight
+      : 1;
+    setFraming(clampFraming(next, ratio));
+  }
+
+  function resetFraming() {
+    setFraming(initialFraming);
+    setTyped({});
+  }
+
   const incomplete = importing || (custom && !picture);
 
   async function save(event: FormEvent) {
@@ -154,12 +201,23 @@ export function DeviceEditor({
       input.current?.focus();
       return;
     }
+    const wrong = framingFields.filter((field) => misread(field, typed[field]));
+    if (framed && wrong[0]) {
+      // O erro precisa existir para vir à vista na janela baixa.
+      flushSync(() => setTyped((texts) => flag(texts, wrong)));
+      const field = `${id}-${wrong[0]}`;
+      document.getElementById(field)?.focus();
+      document
+        .getElementById(`${field}-error`)
+        ?.scrollIntoView({ block: "nearest" });
+      return;
+    }
     setFailed(false);
     setSaving(true);
     const saved = await onSave({
       name: next,
       appearance: stored(appearance),
-      picture: picture && { id: picture.id, active: custom },
+      picture: picture && { id: picture.id, active: custom, framing },
     });
     setSaving(false);
     if (saved) onClose();
@@ -179,6 +237,7 @@ export function DeviceEditor({
     setAppearance(deviceVisuals[model].original);
     setCustom(false);
     setPicture(null);
+    resetFraming();
     setRefusal(null);
     if (importing) {
       setImporting(false);
@@ -199,6 +258,20 @@ export function DeviceEditor({
       {t("Restaurar padrão")}
     </Button>
   );
+
+  const framingOptions = framed && (
+    <FramingOptions
+      id={id}
+      value={framing}
+      typed={typed}
+      disabled={locked}
+      onType={setTyped}
+      onChange={frame}
+    />
+  );
+  const untouched =
+    Object.values(typed).every((entry) => entry === undefined) &&
+    framingKeys.every((key) => framing[key] === initialFraming[key]);
 
   return (
     <>
@@ -262,7 +335,11 @@ export function DeviceEditor({
                 second={custom}
                 disabled={locked}
                 uneven
-                onChange={setCustom}
+                onChange={(next) => {
+                  setCustom(next);
+                  // Um texto inválido não segue escondido: vale o último valor.
+                  setTyped({});
+                }}
               />
               {custom && (
                 <PictureSource
@@ -274,6 +351,7 @@ export function DeviceEditor({
                   onChoose={choose}
                 />
               )}
+              {framingOptions}
               {!custom && appearance && (
                 <DrawingOptions
                   value={appearance}
@@ -287,17 +365,48 @@ export function DeviceEditor({
               className="device-editor-preview"
               aria-labelledby={`${id}-preview`}
             >
-              <h3 id={`${id}-preview`}>{t("Prévia")}</h3>
-              <div
-                className="device-editor-stage"
-                data-size={deviceVisuals[model].width}
-                data-over={(over && picture !== null) || undefined}
-              >
-                <DeviceImage
-                  model={model}
-                  appearance={appearance}
-                  picture={picture && { ...picture, active: custom }}
-                />
+              <div className="device-editor-preview-title">
+                <h3 id={`${id}-preview`}>
+                  {t(framed ? "Enquadramento" : "Prévia")}
+                </h3>
+                {framed && (
+                  <Button
+                    variant="ghost"
+                    className="device-editor-reset"
+                    disabled={locked || untouched}
+                    onClick={() => {
+                      resetFraming();
+                      // O botão se desabilita: o foco segue para a imagem.
+                      stage.current?.focus({ preventScroll: true });
+                    }}
+                  >
+                    {t("Redefinir")}
+                  </Button>
+                )}
+              </div>
+              <div className="device-editor-area">
+                <Stage
+                  ref={stage}
+                  size={deviceVisuals[model].width}
+                  over={over && picture !== null}
+                  framing={framed ? framing : null}
+                  disabled={locked}
+                  labelledBy={`${id}-preview`}
+                  describedBy={`${id}-drag`}
+                  onChange={frame}
+                >
+                  <DeviceImage
+                    model={model}
+                    appearance={appearance}
+                    picture={picture && { ...picture, active: custom, framing }}
+                    draggable={false}
+                  />
+                </Stage>
+                {framed && (
+                  <p id={`${id}-drag`} className="device-editor-hint">
+                    {t("Arraste para posicionar")}
+                  </p>
+                )}
               </div>
               <div className="device-editor-caption">
                 <p>{name.value.trim() || original}</p>
@@ -448,6 +557,361 @@ function PictureSource({
           {t(refusal.text)}
         </p>
       )}
+    </div>
+  );
+}
+
+const framingKeys = ["scale", "rotation", "x", "y"] as const;
+const framingFields = ["scale", "rotation"] as const;
+type FramingField = (typeof framingFields)[number];
+type TypedFraming = Partial<
+  Record<FramingField, { text: string; flagged: boolean }>
+>;
+
+const framingLabels = {
+  scale: "Escala",
+  rotation: "Rotação",
+} as const satisfies Record<FramingField, Text>;
+
+const framingErrors = {
+  scale: "Use de 50 a 200%.",
+  rotation: "Use de −180° a 180°.",
+} as const satisfies Record<FramingField, Text>;
+
+const misread = (field: FramingField, typed: TypedFraming[FramingField]) =>
+  typed !== undefined && parseFraming(field, typed.text) === null;
+
+/** Mostra o erro dos campos dados, se ainda têm texto. */
+function flag(typed: TypedFraming, fields: readonly FramingField[]) {
+  const next = { ...typed };
+  for (const field of fields) {
+    const entry = next[field];
+    if (entry) next[field] = { ...entry, flagged: true };
+  }
+  return next;
+}
+
+/**
+ * Escala, rotação e volta ao inicial. Campo, controle e prévia mudam juntos a
+ * cada valor válido. O erro espera a saída do campo: "1" é o começo de "115".
+ */
+function FramingOptions({
+  id,
+  value,
+  typed,
+  disabled,
+  onType,
+  onChange,
+}: {
+  id: string;
+  value: PictureFraming;
+  typed: TypedFraming;
+  disabled: boolean;
+  onType: (change: (typed: TypedFraming) => TypedFraming) => void;
+  onChange: (value: PictureFraming) => void;
+}) {
+  const t = useText();
+  const clear = (field: FramingField) =>
+    onType((texts) => ({ ...texts, [field]: undefined }));
+  const set = (field: FramingField, next: number) => {
+    clear(field);
+    onChange({ ...value, [field]: next });
+  };
+  const failing = (field: FramingField) =>
+    typed[field]?.flagged === true && misread(field, typed[field]);
+
+  const input = (field: FramingField) => (
+    <input
+      id={`${id}-${field}`}
+      type="text"
+      inputMode="numeric"
+      autoComplete="off"
+      className="device-editor-value"
+      value={typed[field]?.text ?? showFraming(field, value[field])}
+      aria-invalid={failing(field)}
+      aria-describedby={failing(field) ? `${id}-${field}-error` : undefined}
+      disabled={disabled}
+      // Um clique seleciona o valor inteiro: no WebKitGTK, soltar o botão
+      // desfaria a seleção feita no foco. O segundo clique põe o cursor.
+      onMouseDown={(event) => {
+        if (document.activeElement === event.currentTarget) return;
+        event.preventDefault();
+        event.currentTarget.focus();
+      }}
+      onFocus={(event) => event.currentTarget.select()}
+      onChange={(event) => {
+        const text = event.currentTarget.value;
+        const next = parseFraming(field, text);
+        onType((texts) => ({
+          ...texts,
+          [field]: {
+            text,
+            flagged: next === null && texts[field]?.flagged === true,
+          },
+        }));
+        if (next !== null) onChange({ ...value, [field]: next });
+      }}
+      onBlur={() =>
+        misread(field, typed[field])
+          ? onType((texts) => flag(texts, [field]))
+          : clear(field)
+      }
+    />
+  );
+  const error = (field: FramingField) =>
+    failing(field) && (
+      <p id={`${id}-${field}-error`} className="text-error" role="alert">
+        {t(framingErrors[field])}
+      </p>
+    );
+
+  const turn = (direction: 1 | -1) => {
+    const label = t(
+      direction === 1
+        ? "Girar 90° para a direita"
+        : "Girar 90° para a esquerda",
+    );
+    const Icon = direction === 1 ? RotateCwSquare : RotateCcwSquare;
+    return (
+      <Button
+        size="icon"
+        className="device-editor-turn"
+        aria-label={label}
+        data-tooltip={label}
+        disabled={disabled}
+        onClick={() => set("rotation", quarterTurn(value.rotation, direction))}
+      >
+        <Icon size={18} aria-hidden />
+      </Button>
+    );
+  };
+
+  return (
+    <div className="device-editor-framing">
+      {framingFields.map((field) => (
+        <div key={field} className="astro-slider vata-slider">
+          <div className="astro-row">
+            <label htmlFor={`${id}-${field}`}>{t(framingLabels[field])}</label>
+            {field === "rotation" && (
+              <>
+                {turn(-1)}
+                {turn(1)}
+              </>
+            )}
+            {input(field)}
+          </div>
+          <FramingSlider
+            field={field}
+            value={value}
+            disabled={disabled}
+            onChange={(next) => {
+              clear(field);
+              onChange(next);
+            }}
+          />
+          <div className="astro-scale" aria-hidden>
+            <span>{showFraming(field, framingLimits[field].min)}</span>
+            <span>{showFraming(field, framingLimits[field].max)}</span>
+          </div>
+          {error(field)}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * Controle deslizante da escala ou da rotação. O gesto é de cada um: ao passar
+ * direto de um para o outro, o primeiro só perde o foco depois do `pointerdown`
+ * do segundo, e não pode encerrar o gesto que já começou nele.
+ */
+function FramingSlider({
+  field,
+  value,
+  disabled,
+  onChange,
+}: {
+  field: FramingField;
+  value: PictureFraming;
+  disabled: boolean;
+  onChange: (value: PictureFraming) => void;
+}) {
+  const t = useText();
+  const gesture = useRangeGesture();
+  // Enquadramento do começo do gesto: Esc volta a ele sem fechar a janela (REF-004).
+  const start = useRef<PictureFraming | null>(null);
+  const { min, max } = framingLimits[field];
+  const place = (at: number) => ((at - min) / (max - min)) * 100;
+  // A rotação parte do meio: o trecho pintado mostra o lado do giro.
+  const from = field === "rotation" ? place(0) : 0;
+  const at = place(value[field]);
+  return (
+    <div
+      className="astro-slider-track"
+      style={
+        {
+          "--fill-start": `${Math.min(from, at)}%`,
+          "--fill-width": `${Math.abs(at - from)}%`,
+        } as CSSProperties
+      }
+    >
+      <span aria-hidden className="astro-rail">
+        <span />
+      </span>
+      <input
+        type="range"
+        min={min}
+        max={max}
+        step={1}
+        value={value[field]}
+        aria-label={t(framingLabels[field])}
+        aria-valuetext={showFraming(field, value[field])}
+        disabled={disabled}
+        onPointerDown={(event) => {
+          if (!gesture.down(event)) start.current = value;
+        }}
+        onPointerUp={() => (start.current = null)}
+        onPointerCancel={() => (start.current = null)}
+        onBlur={() => {
+          gesture.blur();
+          start.current = null;
+        }}
+        onKeyDown={(event) => {
+          gesture.escape(event, () => {
+            if (start.current === null) return false;
+            onChange(start.current);
+            start.current = null;
+            return true;
+          });
+        }}
+        onChange={(event) => {
+          // O limite pode aproximar a posição no meio do gesto: cada passo
+          // parte do começo dele, e voltar ao valor devolve a posição.
+          if (!gesture.ignoring)
+            onChange({
+              ...(start.current ?? value),
+              [field]: event.currentTarget.valueAsNumber,
+            });
+        }}
+      />
+    </div>
+  );
+}
+
+const arrows: Record<string, readonly [number, number]> = {
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+  ArrowUp: [0, -1],
+  ArrowDown: [0, 1],
+};
+
+/**
+ * Área da prévia. Com uma imagem para enquadrar, arrastar ou usar as setas (1%,
+ * com Shift 10%) muda a posição; Esc durante o arraste volta ao começo dele.
+ */
+function Stage({
+  ref,
+  size,
+  over,
+  framing,
+  disabled,
+  labelledBy,
+  describedBy,
+  onChange,
+  children,
+}: {
+  ref: RefObject<HTMLDivElement | null>;
+  size: string;
+  over: boolean;
+  framing: PictureFraming | null;
+  disabled: boolean;
+  labelledBy: string;
+  describedBy: string;
+  onChange: (value: PictureFraming) => void;
+  children: ReactNode;
+}) {
+  const t = useText();
+  const id = useId();
+  const crop = useRef<HTMLDivElement>(null);
+  const drag = useRef<{
+    pointer: number;
+    left: number;
+    top: number;
+    from: PictureFraming;
+  } | null>(null);
+  const common = {
+    ref,
+    className: "device-editor-stage",
+    "data-size": size,
+    "data-over": over || undefined,
+  };
+  if (!framing) return <div {...common}>{children}</div>;
+
+  const end = () => (drag.current = null);
+  function begin(event: PointerEvent<HTMLDivElement>) {
+    if (disabled || !framing || event.button !== 0 || drag.current) return;
+    // Sem seleção de texto; o foco, que isto também impede, vai à mão.
+    event.preventDefault();
+    event.currentTarget.focus({ preventScroll: true });
+    event.currentTarget.setPointerCapture(event.pointerId);
+    drag.current = {
+      pointer: event.pointerId,
+      left: event.clientX,
+      top: event.clientY,
+      from: framing,
+    };
+  }
+  function move(event: PointerEvent) {
+    const side = crop.current?.offsetWidth;
+    if (!side || drag.current?.pointer !== event.pointerId) return;
+    const { left, top, from } = drag.current;
+    onChange({
+      ...(framing ?? from),
+      x: from.x + ((event.clientX - left) / side) * 1000,
+      y: from.y + ((event.clientY - top) / side) * 1000,
+    });
+  }
+  function press(event: KeyboardEvent) {
+    if (disabled || !framing) return;
+    if (event.key === "Escape" && drag.current) {
+      event.preventDefault();
+      onChange(drag.current.from);
+      return end();
+    }
+    const arrow = arrows[event.key];
+    if (!arrow || event.ctrlKey || event.altKey || event.metaKey) return;
+    event.preventDefault();
+    const step = event.shiftKey ? 100 : 10;
+    onChange({
+      ...framing,
+      x: framing.x + arrow[0] * step,
+      y: framing.y + arrow[1] * step,
+    });
+  }
+  const percent = (value: number) =>
+    String(Math.round(value / 10)).replace("-", "−");
+  return (
+    <div
+      {...common}
+      role="group"
+      tabIndex={disabled ? -1 : 0}
+      aria-labelledby={labelledBy}
+      aria-describedby={`${describedBy} ${id}`}
+      onPointerDown={begin}
+      onPointerMove={move}
+      onPointerUp={end}
+      onPointerCancel={end}
+      onLostPointerCapture={end}
+      onKeyDown={press}
+    >
+      <div ref={crop} className="device-editor-crop">
+        {children}
+      </div>
+      <output id={id} className="sr-only">
+        {t("Horizontal {x}%, vertical {y}%")
+          .replace("{x}", percent(framing.x))
+          .replace("{y}", percent(framing.y))}
+      </output>
     </div>
   );
 }

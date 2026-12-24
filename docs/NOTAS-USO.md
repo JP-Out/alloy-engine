@@ -1685,7 +1685,7 @@ Nos quadros claros do teclado, na página 03, o cartão Preferências aparece es
 ### REF-066 — Imagem personalizada do periférico: importar, guardar e remover
 
 - **Data:** 23/12/2026
-- **Status:** Implementada — aguardando revisão DuoForge. Protótipo aprovado pelo usuário em 24/12/2026.
+- **Status:** Concluída (24/12/2026, merge do PR #111, autorizado pelo usuário). Protótipo aprovado pelo usuário em 24/12/2026.
 - **Área:** Janela **Editar dispositivo**, aparência **Imagem personalizada**; Home e Configurações
 - **Categoria:** Prototipação e Design System, com implementação
 - **Comportamento anterior:** Não havia como usar uma imagem própria. A REF-024 já previa esse envio como função futura.
@@ -1735,7 +1735,7 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 3. **Perfil de cor.** Mantido na cópia, para a foto não mudar de cor. Os outros metadados saem.
 4. **Memória.** A decodificação para em 256 MB. Uma imagem de 16 bits com transparência pode ser recusada antes dos 64 megapixels, a partir de cerca de 32.
 5. **Tamanho nas Configurações.** Mantidas as áreas da REF-046: o mouse usa 120 px, não os 154 do protótipo.
-6. **Enquadramento.** Até a REF-067, a imagem aparece inteira dentro do quadrado.
+6. **Enquadramento.** A imagem começa inteira dentro do quadrado; a REF-067 permite ajustar.
 
 **Critérios de aceite**
 
@@ -1766,10 +1766,10 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 ### REF-067 — Enquadrar a imagem personalizada: escala, rotação e posição
 
 - **Data:** 23/12/2026
-- **Status:** Pendente. Protótipo aprovado pelo usuário em 24/12/2026. Entra depois da REF-066.
+- **Status:** Implementada — aguardando revisão DuoForge. Protótipo aprovado pelo usuário em 24/12/2026.
 - **Área:** Janela **Editar dispositivo**, com uma imagem importada
 - **Categoria:** Prototipação e Design System, com implementação
-- **Comportamento atual:** Não existe.
+- **Comportamento anterior:** A imagem aparecia sempre inteira e centralizada.
 - **Comportamento desejado:** O usuário ajusta a imagem dentro do recorte quadrado e vê, na prévia, o mesmo resultado que aparecerá no app.
 
 | Aparelho | Ajustar (escuro / claro)  |
@@ -1783,10 +1783,10 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 | Controle                    | Protótipo                                          | A completar (proposta)                                          |
 | --------------------------- | -------------------------------------------------- | --------------------------------------------------------------- |
 | **Escala**                  | 50% a 200%, por controle deslizante e campo        | 100% = imagem inteira dentro do quadrado; passo de 1%           |
-| **Rotação**                 | Campo em graus, aceita negativos                   | −180° a 180°, passo de 1°, em torno do centro da imagem         |
-| **Girar 90°**               | Botão ao lado do campo                             | Sentido horário, somado ao ângulo atual e trazido para a faixa  |
+| **Rotação**                 | Campo em graus, aceita negativos                   | −180° a 180°, passo de 1°, por campo e controle deslizante      |
+| **Girar 90°**               | Dois botões de ícone, à esquerda e à direita       | Somado ao ângulo atual e trazido para a faixa                   |
 | **Posição**                 | Arrastar na prévia ("Arraste para posicionar")     | Setas movem 1%, com Shift 10%; a imagem não sai toda do recorte |
-| **Restaurar enquadramento** | Centraliza, volta à escala inicial e zera o ângulo | Escala inicial de 100%; mantém a imagem e o nome                |
+| **Redefinir**               | Centraliza, volta à escala inicial e zera o ângulo | Junto da foto; escala de 100%; mantém a imagem e o nome         |
 
 - O painel passa a se chamar **Enquadramento** e mostra o limite tracejado e a grade de terços, só no editor.
 - Escala e rotação aceitam digitação, com % e ° automáticos. Campo, controle e prévia mudam juntos a cada valor válido. Um valor inválido mostra erro e mantém a última prévia válida.
@@ -1802,15 +1802,23 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 
 **Estados complementares no Figma (aprovados em 24/12/2026)**, na mesma [prancha](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=927-80598), seções 1, 3 e 4: "Use de 50 a 200%.", "Use de −180° a 180°.", foco na área de enquadramento, janela estreita e inglês.
 
+**Decisões da implementação**
+
+1. **Limite da posição.** Contado nos eixos da própria imagem: qualquer ponto dela pode ir ao centro do recorte, o que permite aproximar um detalhe do canto. Uma imagem pequena ou estreita chega até perto da borda, sem sumir.
+2. **Quando o erro aparece.** Ao sair do campo ou no **Confirmar**, porque "1" é o começo de "115". Trocar para **Alloy Core** descarta o texto inválido e mantém o último valor.
+3. **Precisão.** Escala e rotação em números inteiros; posição em milésimos do recorte, para o arraste ser contínuo.
+4. **Fora do recorte.** A parte cortada não aparece, como no protótipo.
+5. **Painel revisto em 24/12/2026.** O usuário não gostou do botão **Girar 90°** nem de dois botões de restaurar com o mesmo ícone, e escolheu a alternativa A da [prancha](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=941-83005): rotação com controle deslizante igual ao da escala, giro para os dois lados e **Redefinir** junto da foto, no lugar de **Restaurar enquadramento**. A alternativa B, com as ferramentas sob a foto, foi recusada por deixar a coluna esquerda vazia. A escolha vale sobre os quadros da tabela.
+
 **Critérios de aceite**
 
-- [ ] O recorte da prévia é o mesmo na grade, na lista e nas Configurações, em proporção.
-- [ ] Escala e rotação dão o mesmo resultado pelo campo, pelo controle e pelo botão.
-- [ ] Imagens quadradas, largas, altas e transparentes começam inteiras e centralizadas.
-- [ ] Reabrir o editor mostra o enquadramento salvo, e ele pode ser ajustado de novo sem perda de qualidade.
-- [ ] Restaurar enquadramento não muda nome, imagem nem aparência ativa.
-- [ ] Tudo pode ser feito só pelo teclado, com nome e valor acessíveis.
-- [ ] Arrastar não seleciona texto, não move a janela e termina certo se o ponteiro sair da área.
+- [x] O recorte da prévia é o mesmo na grade, na lista e nas Configurações, em proporção.
+- [x] Escala e rotação dão o mesmo resultado pelo campo, pelo controle e pelo botão.
+- [x] Imagens quadradas, largas, altas e transparentes começam inteiras e centralizadas.
+- [x] Reabrir o editor mostra o enquadramento salvo, e ele pode ser ajustado de novo sem perda de qualidade.
+- [x] **Redefinir** não muda nome, imagem nem aparência ativa.
+- [x] Tudo pode ser feito só pelo teclado, com nome e valor acessíveis.
+- [x] Arrastar não seleciona texto, não move a janela e termina certo se o ponteiro sair da área.
 
 **Testes**
 
@@ -1818,6 +1826,8 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 - **Interface (`tests/dom/`):** digitação parcial ("-", vazio, "115%"), valores fora da faixa, sincronismo, arraste, setas, restauração e **Confirmar** com campo inválido, que mostra o erro, foca o campo e não grava.
 - **WebKitGTK real:** comparar por captura o recorte da prévia com o da Home e o das Configurações, com uma imagem de teste numerada nos cantos; arraste contínuo com imagem de 2048 px; dois temas e 360 px de largura.
 - **No computador do usuário:** enquadrar uma foto larga do teclado e uma alta do mouse e aprovar o aspecto na Home.
+
+**Resultado:** [validação da REF-067](../TESTING.md#ref-067--enquadramento-da-imagem).
 
 **Dependências:** REF-066 e REF-040. **Evidência:** a mesma da REF-065.
 
@@ -1840,7 +1850,7 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 ### REF-069 — Iniciar o Alloy com o sistema
 
 - **Data:** 24/12/2026
-- **Status:** Implementada — aguardando revisão. Protótipo aprovado em 24/12/2026, com a condição de a linha não aparecer fora do Hyprland. Falta o login real no computador do usuário
+- **Status:** Implementada e revisada (24/12/2026, merge do PR #109). Protótipo aprovado em 24/12/2026, com a condição de a linha não aparecer fora do Hyprland. Falta o login real no computador do usuário
 - **Área:** Configurações → Geral
 - **Categoria:** Prototipação e lógica
 - **Comportamento anterior:** **Iniciar com o sistema** e **Iniciar minimizado** apareciam bloqueadas. A regra está em [APP_SETTINGS.md](../APP_SETTINGS.md#geral), mas nada registrava o Alloy na sessão (pendência I4 da [política de release](../RELEASE_POLICY.md)).
@@ -1848,7 +1858,7 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 - **Regra:**
   - A linha e o texto de colar na configuração aparecem só no Hyprland que não lê a pasta de início automático. Em GNOME, KDE e no Hyprland com uwsm basta a chave; uma sessão desconhecida recebe um aviso, sem linha. [Tabela por sessão](../APP_SETTINGS.md#o-que-cada-sistema-mostra-ref-069).
   - Ligar a opção grava `~/.config/autostart/com.alloyengine.desktop.desktop`; desligar remove só esse arquivo. Só a Stable instalada faz isso.
-  - Na sessão de referência, `xdg-desktop-autostart.target` estava inativo ([TESTING.md](../TESTING.md)), então o Hyprland não leria essa entrada. Nesse caso, **Copiar linha** copia o comando para a configuração do Hyprland, em Lua ou no formato antigo. O Alloy não edita esses arquivos.
+  - Na sessão de referência, `xdg-desktop-autostart.target` estava inativo ([TESTING.md](../TESTING.md)), então o Hyprland não leria essa entrada. Nesse caso, **Copiar linha** copia o comando para a configuração do Hyprland, em Lua ou no formato antigo. O Alloy não edita esses arquivos. A linha vai no fim da configuração, [fora de qualquer bloco](../APP_SETTINGS.md#o-que-cada-sistema-mostra-ref-069); o usuário preferiu manter o texto da tela sem essa instrução.
   - O comando usa `--autostart`. Com a opção desligada, o Alloy aberto assim sai sem mostrar nada. A linha é colada uma vez, e a chave do Alloy passa a mandar.
   - O aviso some depois da primeira abertura com `--autostart`.
   - **Iniciar minimizado** vale só para o início automático. O Alloy espera a bandeja por 20 segundos e, sem ela, mostra a janela.

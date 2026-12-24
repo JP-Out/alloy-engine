@@ -300,6 +300,48 @@ pub struct DevicePicture {
     pub name: String,
     /// Em uso no lugar do desenho; senão, só continua guardada.
     pub active: bool,
+    /// Ausente nas imagens guardadas antes da REF-067.
+    #[serde(default)]
+    pub framing: PictureFraming,
+}
+
+/// Enquadramento da imagem no recorte quadrado (REF-067). São números, não uma
+/// imagem recortada: servem a qualquer tamanho e podem ser refeitos.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct PictureFraming {
+    /// Em porcentagem; em 100, a imagem inteira cabe no quadrado.
+    pub scale: u16,
+    /// Graus no sentido horário, em torno do centro da imagem.
+    pub rotation: i16,
+    /// Distância entre os centros, em milésimos do lado do quadrado.
+    pub x: i16,
+    pub y: i16,
+}
+
+impl Default for PictureFraming {
+    fn default() -> Self {
+        Self {
+            scale: 100,
+            rotation: 0,
+            x: 0,
+            y: 0,
+        }
+    }
+}
+
+impl PictureFraming {
+    /// Com a escala máxima, a diagonal do quadrado limita a posição. A
+    /// interface aplica o limite exato, que depende da proporção da imagem.
+    const REACH: i16 = 1415;
+
+    pub fn is_valid(self) -> bool {
+        let reach = -Self::REACH..=Self::REACH;
+        (50..=200).contains(&self.scale)
+            && (-180..=180).contains(&self.rotation)
+            && reach.contains(&self.x)
+            && reach.contains(&self.y)
+    }
 }
 
 /// Motivo para não aceitar o arquivo escolhido.
@@ -621,6 +663,51 @@ pub fn preview_import(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn framing_limits_are_exact_and_an_older_picture_gets_the_initial_one() {
+        let initial = PictureFraming::default();
+        assert!(initial.is_valid());
+        for (scale, rotation, x, y) in [(50, -180, -1415, 1415), (200, 180, 1415, -1415)] {
+            assert!(
+                PictureFraming {
+                    scale,
+                    rotation,
+                    x,
+                    y
+                }
+                .is_valid()
+            );
+        }
+        for refused in [
+            PictureFraming {
+                scale: 49,
+                ..initial
+            },
+            PictureFraming {
+                scale: 201,
+                ..initial
+            },
+            PictureFraming {
+                rotation: -181,
+                ..initial
+            },
+            PictureFraming {
+                rotation: 181,
+                ..initial
+            },
+            PictureFraming { x: 1416, ..initial },
+            PictureFraming {
+                y: i16::MIN,
+                ..initial
+            },
+        ] {
+            assert!(!refused.is_valid(), "{refused:?}");
+        }
+        let older = r#"{"id":"a","name":"a.png","active":true}"#;
+        let picture: DevicePicture = serde_json::from_str(older).unwrap();
+        assert_eq!(picture.framing, initial);
+    }
 
     #[test]
     fn a_drawing_only_fits_the_model_of_its_category() {

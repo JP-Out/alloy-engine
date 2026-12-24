@@ -120,6 +120,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         PreferenceScope::decl(&config),
         Finish::decl(&config),
         DeviceAppearance::decl(&config),
+        PictureFraming::decl(&config),
         DevicePicture::decl(&config),
         DevicePictureRefusal::decl(&config),
         DevicePictureEvent::decl(&config),

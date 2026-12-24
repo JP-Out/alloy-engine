@@ -198,6 +198,19 @@ export type SessionRoute = { "kind": "home" } | { "kind": "device", id: DeviceId
 export type PreferenceScope = "unit" | "model";
 export type Finish = "teal" | "green" | "black" | "white" | "blue" | "red" | "yellow";
 export type DeviceAppearance = { "kind": "headset", finish: Finish, wireless: boolean, microphone: boolean, } | { "kind": "mouse", finish: Finish, wireless: boolean, } | { "kind": "keyboard", finish: Finish, wireless: boolean, numpad: boolean, };
+export type PictureFraming = { 
+/**
+ * Em porcentagem; em 100, a imagem inteira cabe no quadrado.
+ */
+scale: number, 
+/**
+ * Graus no sentido horário, em torno do centro da imagem.
+ */
+rotation: number, 
+/**
+ * Distância entre os centros, em milésimos do lado do quadrado.
+ */
+x: number, y: number, };
 export type DevicePicture = { id: string, 
 /**
  * Nome do arquivo escolhido, sem o caminho.
@@ -206,7 +219,11 @@ name: string,
 /**
  * Em uso no lugar do desenho; senão, só continua guardada.
  */
-active: boolean, };
+active: boolean, 
+/**
+ * Ausente nas imagens guardadas antes da REF-067.
+ */
+framing: PictureFraming, };
 export type DevicePictureRefusal = "format" | "too_large" | "unreadable" | "multiple";
 export type DevicePictureEvent = { "kind": "over" } | { "kind": "leave" } | { "kind": "importing" } | { "kind": "imported", id: string, name: string, } | { "kind": "refused", reason: DevicePictureRefusal, };
 export type LocalDevicePreference = { id: DeviceId, 
