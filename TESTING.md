@@ -1721,14 +1721,14 @@ A prévia anima mais 15 efeitos, conforme a leitura do firmware 0105. O ritmo é
 
 | Situação | Resultado esperado |
 | --- | --- |
-| Escolher qualquer efeito, menos **Surmount** e **Customizável** | A prévia se move; os dois mostram **Sem prévia** |
+| Escolher qualquer efeito, menos **Surmount** e **Customizável** | A prévia se move; os dois mostram **Sem prévia** com o teclado real. Na demonstração, o Surmount aparece parado, com a cor da paleta |
 | Mudar cor, brilho, velocidade ou direção | A mudança aparece sem recomeçar o movimento |
 | Apertar uma tecla com **Reativo**, **Ondular** ou **Reativo (horizontal)** | O efeito parte da tecla apertada, mesmo com **Destacar teclas pressionadas** desligada |
 | Segurar a tecla ou digitar num campo de texto | Segurar conta uma vez; o campo de texto não aciona a prévia |
 | Não digitar num efeito reativo | A tecla H acende a cada 2 s, como exemplo |
 | **Animações da prévia RGB** desligada ou movimento reduzido | Um quadro parado que representa o efeito |
 
-Conferido em 24/12/2026 no WebKitGTK do contêiner, com IPC simulado, nos temas escuro e claro: os 15 efeitos, comparados com o firmware executado num simulador. Não conferido no teclado. A CPU ali, com a velocidade no máximo, ficou entre 101% e 170% de um núcleo, contra 106% a 127% do Spectrum; no computador do usuário ainda não foi medida.
+Conferido em 24/12/2026 no WebKitGTK do contêiner, com IPC simulado, nos temas escuro e claro: os 15 efeitos, comparados com o firmware executado num simulador. Não conferido no teclado. A CPU ali, com a velocidade no máximo, ficou entre 101% e 170% de um núcleo, contra 106% a 127% do Spectrum; em outra medição, a 60%, os efeitos tecla a tecla usaram de 47% a 55%, contra 16% do Spectrum. No computador do usuário ainda não foi medida; medir a 60% e a 100%.
 
 Falta conferir no teclado: o sentido de Lâmina Veloz e de Vulto do Espectro e o ritmo de dois efeitos.
 
