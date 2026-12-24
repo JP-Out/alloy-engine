@@ -3,6 +3,7 @@
 mod capabilities;
 mod channel;
 mod commands;
+mod device_images;
 mod inventory;
 mod persistence;
 mod platform;
