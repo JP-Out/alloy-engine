@@ -1946,18 +1946,18 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 ### REF-071 — Inverter os lados do balanço Game/Chat
 
 - **Data:** 24/12/2026
-- **Status:** Pendente — só registrada, para fazer depois, por pedido do usuário. Lugar na Onda 7 confirmado por ele em 25/12/2026 (UTC).
+- **Status:** Implementada (25/12/2026), à espera da revisão e do merge. Desenho e nome aprovados pelo usuário em 25/12/2026.
 - **Área:** ASTRO A50 / Áudio / Balanço Game/Chat
 - **Categoria:** Prototipação e interface
-- **Comportamento atual** (código conferido em 24/12/2026, `b7cd961`): Game fica à esquerda e Chat à direita, com o visor na mesma ordem (`Game / Chat`). Levar o controle para a esquerda abaixa o Chat; para a direita, abaixa o Game.
+- **Comportamento anterior** (código conferido em 24/12/2026, `b7cd961`): Game fica à esquerda e Chat à direita, com o visor na mesma ordem (`Game / Chat`). Levar o controle para a esquerda abaixa o Chat; para a direita, abaixa o Game.
 - **Comportamento desejado:** Chat à esquerda e Game à direita, por pedido do usuário. No fone, os botões Game e Chat ficam os dois no lado direito (informado por ele em 25/12/2026), então o aparelho não define um lado esquerdo e um direito. Levar o controle para um lado favorece a saída escrita naquele lado.
 - **Diretrizes:**
   - Desenhar primeiro no Figma e só programar depois da aprovação do usuário.
   - Inverter juntos os rótulos, o sentido do controle, o preenchimento, as setas do teclado e a ordem do visor. Trocar só os rótulos deixaria o controle ao contrário.
-  - Decidir na implementação se a inversão fica só na tela ou muda também o sentido da posição (`x`) no backend. Só na tela, a fórmula e a recuperação dos volumes depois de uma queda não mudam.
+  - A inversão fica só na tela, no `BalanceControl`. O sentido da posição (`x`) no backend, a fórmula e a recuperação dos volumes depois de uma queda não mudam.
   - Continua sendo um balanço por software: nada é escrito no headset, e o balanço físico não muda.
-  - Atualizar a [definição do balanço](../ASTRO_A50.md#controles--balanço-gamechat-do-sistema), que hoje fixa Game à esquerda, e os testes.
-- **Protótipo:** [prancha REF-071](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/?node-id=964-167473), à espera da aprovação do usuário. Propõe o nome **Balanço Chat/Game** e o visor na mesma ordem; **Volume Game** continua acima de **Volume Chat**.
+  - Atualizar a [definição do balanço](../ASTRO_A50.md#controles--balanço-gamechat-do-sistema) e os testes.
+- **Protótipo:** [prancha REF-071](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/?node-id=964-167473), aprovada em 25/12/2026, com o nome **Balanço Chat/Game** e o visor na mesma ordem; **Volume Game** continua acima de **Volume Chat**.
 - **Critérios de aceite:**
   - Protótipo aprovado pelo usuário, nos temas claro e escuro.
   - Na ponta esquerda só o Chat toca; na ponta direita, só o Game. No centro, os dois ficam no volume de referência.

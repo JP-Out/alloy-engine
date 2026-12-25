@@ -2849,3 +2849,11 @@ O responsável aprovou o merge do PR #122 e a tag. Compilado no computador do us
 | Atualização e volta, em chroot | A partir da 0.2.0-1 e da 0.2.0-1.1, com volta idêntica, e por cima do candidato |
 | Sistema real | Instalado às 17:51 (horário de Brasília). O programa é idêntico ao do pacote, e o auxiliar ficou `2755 root:alloy-hid`. **Sobre** mostra `0.3.0 · 623aebb`. No Hyprland, não há barra, botão de fechar nem **Controles de janela**, com **Sempre exibir** salvo antes no perfil. As preferências ficaram iguais |
 | Publicação | GitHub Releases `v0.3.0`, às 17:53, com o ok do responsável, o pacote e o `SHA256SUMS`. O pacote baixado da release é idêntico ao local |
+
+## REF-071 — Balanço com Chat à esquerda e Game à direita
+
+25/12/2026, sem headset real. A inversão fica no `BalanceControl`; o backend não mudou.
+
+- **Automatizado** (`tests/dom/balance.test.mjs`): a ponta esquerda pede a posição 100 (só Chat) e a direita, −100 (só Game). Alça, preenchimento, número, texto do leitor de tela, rótulos das pontas e **Centralizar** seguem a nova ordem. As suítes de frontend passaram: 223 e 274 testes.
+- **Tela** (Chromium, IPC simulado, temas claro e escuro, 1040 e 360 px): seta para a esquerda, Home, End e clique no trilho levam ao lado escrito naquela ponta.
+- **Não ensaiado:** o som de cada ponta no A50 depois da inversão, a tela em inglês e no WebKitGTK.
