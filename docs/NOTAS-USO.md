@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Evitar textos explicativos sobre o funcionamento interno da interface (tooltips e notas do tipo "como isso funciona"): manter apenas mensagens curtas que informem um fato ou um estado úteis ao usuário. Manter tudo padronizado: usar somente as cores, os tamanhos e os espaçamentos já definidos no Design System (quadro Foundations do Figma: https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65), sem inventar valores novos; se faltar um valor, defini-lo primeiro no Figma a partir dos tokens existentes. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 14 referências pendentes — nenhuma de interface, 4 de lógica e 10 de prototipação.
+**Resumo:** 13 referências pendentes — nenhuma de interface, 3 de lógica e 10 de prototipação.
 
 ## Ordem de execução
 
@@ -1940,7 +1940,7 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 ### REF-072 — Recuperar o áudio do A50 ao religar a base com o Alloy aberto
 
 - **Data:** 25/12/2026
-- **Status:** Implementada, revisada e validada no A50 em 25/12/2026 (`1318fcf`) — aguardando o merge do PR #124
+- **Status:** Concluída (25/12/2026, merge do PR #124, autorizado pelo usuário). Revisada sem achados e validada no A50 no `1318fcf`.
 - **Área:** ASTRO A50 / Áudio
 - **Categoria:** Lógica
 - **Comportamento observado:** Com o Alloy aberto, tirar e religar o cabo da base deixava **Volume Game**, **Volume Chat**, **Balanço Game/Chat** e **Sensibilidade do microfone** em "—", desativados. Só reabrir o Alloy resolvia. Visto no A50 em 2 de 2 tentativas, no `283ad42`.
