@@ -37,6 +37,22 @@ Terceira Stable, de uso pessoal (_não redistribuir_). Dispositivos suportados: 
 - **Imagem personalizada**, em **Editar dispositivo**: usa uma imagem PNG, JPEG ou WebP, selecionada ou arrastada, no lugar do desenho. O Alloy guarda uma cópia própria, sem os dados de localização da foto, e não altera o arquivo original.
 - Enquadramento da **Imagem personalizada**: escala, rotação e posição, com prévia do recorte. A roda do mouse sobre a foto muda a escala. O mesmo ajuste vale na Home e nas Configurações.
 - Configurações: **Iniciar com o sistema** e **Iniciar minimizado** passam a funcionar no Alloy instalado. No Hyprland que não lê a pasta de início automático, **Copiar linha** entrega o comando para colar uma vez na configuração dele.
+- **Notificações do sistema**, também com a janela oculta: bateria baixa, conexão e desconexão, e erros de comunicação. Cada tipo tem o seu interruptor nas Configurações. Bateria baixa tem um limiar padrão, que cada aparelho pode seguir, trocar ou desativar.
+- Nome, layout, formato e notificações de bateria podem ser mudados também nos aparelhos que não informam número de série, como o A50 e o VATA PRO. A escolha vale para o modelo. O nome escolhido aparece em todas as telas.
+- ASTRO A50: estado e bateria continuam atualizados com o Equalizador aberto. Quando a saída padrão do sistema é o canal Chat, o Equalizador avisa que só atua no canal Game.
+- ASTRO A50: no Equalizador, Ctrl+Z faz o mesmo que o botão **Desfazer**. Duplicar um preset sugere o nome **Cópia de** seguido do original.
+- Os botões Voltar e Avançar do mouse percorrem as telas visitadas, e Esc volta à Home.
+- Menu de contexto e dicas próprios do Alloy, no lugar dos nativos. Botões e imagens não abrem mais o menu de navegador.
+
+### Alterado
+
+- VATA PRO: brilho e velocidade aparecem em porcentagem. No Spectrum e no Sólido, o controle de brilho não chega mais a zero, e apagar é só pelo interruptor.
+- ASTRO A50: a medição do microfone liga e desliga pelo interruptor **Nível de entrada**.
+- O cabeçalho é o mesmo em todas as telas dos aparelhos: título à esquerda, estado e bateria à direita. O topo das Configurações dos aparelhos também foi unificado.
+- Os textos de estado dos aparelhos foram padronizados, e a identificação mostra só o que foi lido ou vem do catálogo do modelo.
+- Na Home, a foto de um aparelho desconectado fica esmaecida.
+- VATA PRO: os painéis das Configurações ficam lado a lado, e a prévia da iluminação tem menos avisos.
+- Listas suspensas, ícones de botões selecionados e cores dos botões de confirmação seguem um só padrão. O ícone da bandeja ficou um pouco menor.
 
 ### Corrigido
 
@@ -50,6 +66,10 @@ Terceira Stable, de uso pessoal (_não redistribuir_). Dispositivos suportados: 
 - ASTRO A50: o Equalizador não sobrepõe mais bandas, valores e controles na janela estreita.
 - ASTRO A50: em duas colunas, o editor e os presets têm a mesma altura, e a visão ficou mais estreita em telas grandes. A quantidade de presets não desloca mais a memória do headset.
 - A foto de um periférico não fica mais em branco em algumas aberturas do aplicativo. Se ela não carregar, ou se o periférico não tiver foto, aparece **Imagem indisponível**. A falha fica nos registros do aplicativo.
+- **Recarregar** mantém a tela atual, em vez de voltar à Home.
+- ASTRO A50: **Desfazer** some depois de **Restaurar**, quando não há mais o que desfazer.
+- Configurações: a roda do mouse rola a página em qualquer ponto da tela, e a seção em destaque acompanha a leitura.
+- Esc não acende mais o contorno de foco no último botão clicado.
 
 ### Removido
 
@@ -78,7 +98,7 @@ Inclui as da [0.2.0](#020---2026-12-12), mais:
 
 - O banco de preferências passa ao schema 10. Uma versão anterior o recusa e o preserva; a cópia anterior à migração fica em `backups/`.
 - Um JSON exportado com um layout ou formato de teclado novo não é importado por versões anteriores.
-- **Para a 0.2.0:** exige restaurar a cópia `preferences-v4-*.sqlite3`, conforme o [procedimento](RELEASE_POLICY.md#retorno-a-uma-versão-anterior). Perdem-se as alterações feitas depois da atualização: nomes dos slots, aparência, imagens e preferências novas. O que foi gravado no headset e no teclado permanece neles. Antes, desligue **Iniciar com o sistema** e apague a linha colada no Hyprland, se houver: a 0.2.0 não conhece `--autostart`. As imagens importadas ficam em `device-images/`, sem uso.
+- **Para a 0.2.0:** exige restaurar a cópia `preferences-v4-*.sqlite3`, conforme o [procedimento](RELEASE_POLICY.md#retorno-a-uma-versão-anterior). Perdem-se as alterações feitas depois da atualização: presets criados, mudados ou excluídos, nomes, aparência, imagens e demais preferências. Para levar um preset, exporte-o antes em `.astroeq`. O que foi gravado no headset e no teclado permanece neles. Antes, desligue **Iniciar com o sistema** e apague a linha colada no Hyprland, se houver: a 0.2.0 não conhece `--autostart`. As imagens importadas ficam em `device-images/`, sem uso.
 
 ### Instalação, atualização, retorno e remoção
 

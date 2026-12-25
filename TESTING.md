@@ -2735,4 +2735,17 @@ Exceção da [política de release](RELEASE_POLICY.md#9-critérios-de-aceite-de-
 | `frontend` | Classificador, versão, Prettier, ESLint, tipos, 223 + 271 testes e build, sem falha |
 | `desktop-linux` | Clippy com `-D warnings`, 531 testes do workspace sem falha e build Tauri de release. 22 testes ignorados, que pedem aparelho, sessão real ou medição própria |
 
-**Falta:** pacote candidato em chroot limpo, os três logins do início automático e o aceite do pacote instalado, com o retorno para a 0.2.0.
+### Retorno para a 0.2.0 no contêiner (25/12/2026)
+
+Feito pela revisão do PR #122 no commit `4a9abd0`, com as duas versões compiladas, canal Dev, aparelhos simulados e perfil descartável.
+
+| Passo | Resultado |
+| --- | --- |
+| A 0.2.0 cria tema e preset, e a 0.3.0 abre o perfil | Migração do schema 4 ao 10, com a cópia v4 em `backups/` e tudo mantido |
+| A 0.2.0 abre o perfil no schema 10 | Abre com o aviso, recusa leitura e escrita, e o arquivo fica idêntico (hash) |
+| [Procedimento da política](RELEASE_POLICY.md#retorno-a-uma-versão-anterior), com a cópia v4 | O tema e o preset de antes voltam. `--autostart` é ignorado, e a janela abre |
+| A 0.3.0 abre de novo | Migra outra vez, com uma segunda cópia |
+
+Pelo código, a 0.2.0 aceita os registros de segurança física que a 0.3.0 grava. O ensaio não cobre o pacote, o auxiliar nem aparelhos reais.
+
+**Falta:** pacote candidato em chroot limpo, os três logins do início automático e o aceite do pacote instalado.

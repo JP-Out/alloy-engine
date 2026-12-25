@@ -378,7 +378,7 @@ Toda mudança incompatível de dados ou comportamento aparece na seção *Incomp
 | `v0.1.x` | Correções da primeira Stable |
 | `v0.2.0` | Integração consolidada do Redragon VATA PRO (Etapa 07) |
 | `v0.3.0` | Refinamentos das Ondas 1 a 6 do [NOTAS-USO](docs/NOTAS-USO.md#ordem-de-execução), sem o mouse DEX |
-| `v0.4.0` | Onda 7 (animações) e mouse DEX, conforme os gates |
+| `v0.4.0` | Onda 7 (balanço invertido e animações) e mouse DEX, conforme os gates |
 | Posteriores | Conforme o [plano](IMPLEMENTATION_PLAN.md#sequência-das-próximas-etapas), inclusive a Etapa 08 de integração e qualidade |
 
 **Decisão.** Etapas de desenvolvimento não estão vinculadas a releases. Uma etapa pode terminar sem release, e uma release pode reunir várias etapas.
