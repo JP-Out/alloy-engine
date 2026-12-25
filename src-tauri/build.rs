@@ -58,6 +58,8 @@ fn main() {
     println!("cargo:rerun-if-changed=icons/notifications");
     let manifest = tauri_build::AppManifest::new().commands(&[
         "get_release_channel",
+        "watch_window_shown",
+        "unwatch_window_shown",
         "list_inventory",
         "refresh_inventory",
         "watch_inventory",

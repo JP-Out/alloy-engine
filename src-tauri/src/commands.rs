@@ -17,6 +17,24 @@ pub fn get_release_channel() -> alloy_core::safety::ReleaseChannel {
     crate::channel::current().channel
 }
 
+/// Reports when the window goes out of sight in ways the page does not notice,
+/// such as another workspace. Silent where the platform cannot tell.
+#[tauri::command]
+pub fn watch_window_shown(window: tauri::WebviewWindow, changes: tauri::ipc::Channel<bool>) {
+    #[cfg(target_os = "linux")]
+    crate::platform::linux::shown::watch(&window, changes);
+    #[cfg(not(target_os = "linux"))]
+    let _ = (window, changes);
+}
+
+#[tauri::command]
+pub fn unwatch_window_shown(window: tauri::WebviewWindow, id: u32) {
+    #[cfg(target_os = "linux")]
+    crate::platform::linux::shown::unwatch(&window, id);
+    #[cfg(not(target_os = "linux"))]
+    let _ = (window, id);
+}
+
 pub struct Preferences {
     directory: Result<PathBuf, CommandError>,
     store: Mutex<Option<PreferenceStore>>,

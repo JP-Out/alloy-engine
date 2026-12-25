@@ -15,6 +15,7 @@ import type {
   PreviewRate,
 } from "../../lib/contracts";
 import { useText, type Text } from "../../lib/i18n";
+import { useWindowShown } from "../../lib/window-shown";
 import { emissionTones, hsvToRgb, type Rgb } from "./color";
 import {
   isEmitting,
@@ -343,8 +344,7 @@ function motionCycle(
 /**
  * Movimento da prévia: pinta cada passo no grupo das teclas, sem passar pelo
  * React. Espera a transição em curso, para e retoma do mesmo ponto e não
- * agenda nada fora da tela. O `requestAnimationFrame` suspende sozinho com a
- * janela oculta. Devolve o passo atual.
+ * agenda nada fora da tela nem com `running` falso. Devolve o passo atual.
  */
 function useCycle(
   keys: RefObject<SVGGElement | null>,
@@ -458,7 +458,14 @@ export function KeyboardPreview({
         )
       : null;
   }, [emission, geometry, animate]);
-  const step = useCycle(keys, cycle, { hold: duration, running: active, rate });
+  const shown = useWindowShown(
+    active && cycle !== null && cycle.stepMs !== null,
+  );
+  const step = useCycle(keys, cycle, {
+    hold: duration,
+    running: active && shown,
+    rate,
+  });
   const press = active ? cycle?.press : undefined;
   useEffect(
     () =>

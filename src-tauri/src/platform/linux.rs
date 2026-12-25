@@ -4,6 +4,7 @@ pub(crate) mod discovery;
 pub(crate) mod instance;
 pub(crate) mod notifications;
 pub(crate) mod safety;
+pub(crate) mod shown;
 mod sysfs;
 
 use alloy_core::{CommandError, ErrorCode, Theme, settings::CloseAction};

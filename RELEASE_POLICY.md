@@ -344,7 +344,7 @@ Decisões tomadas na implementação, dentro das regras acima:
 - `options=(!debug !lto)`: o `-flto` do `makepkg.conf` gera objetos que o `rust-lld` não liga no wrapper C do `libspa-sys`.
 - Rust (`rust-toolchain.toml`) vem do rustup dentro de `$srcdir`. Node e npm são os do Arch (26.15.0 e 12.2.3, enquanto `package.json` fixa 26.13.1), pois só constroem o frontend. A reprodutibilidade do `dist/` não depende deles, conforme a medição.
 - A documentação instalada é README, CHANGELOG, APP_SETTINGS e ASTRO_A50, mais REDRAGON_VATA_PRO desde a 0.2.0. A política de release fica fora do pacote por citar caminhos privados.
-- Dependências: `cairo dbus gdk-pixbuf2 glib2 glibc gtk3 libayatana-appindicator libgcc libpipewire libsoup3 sqlite systemd-libs webkit2gtk-4.1`.
+- Dependências: `cairo dbus gdk-pixbuf2 glib2 glibc gtk3 libayatana-appindicator libgcc libpipewire libsoup3 sqlite systemd-libs wayland webkit2gtk-4.1`.
 - Limitações: licença de redistribuição indefinida; a compilação precisa de rede para npm e crates (`npm ci`, `cargo fetch --locked`); o pacote definitivo sai da tag `v0.1.0`, ainda não criada.
 
 ## 6. Versionamento

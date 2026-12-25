@@ -19,6 +19,7 @@ uuid = { version = "1.29.3", features = ["v4"] }
 image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "webp"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
+gdkwayland-sys = "0.19"
 gtk = "0.19"
 libc = "0.2"
 pipewire = "0.10.1"
