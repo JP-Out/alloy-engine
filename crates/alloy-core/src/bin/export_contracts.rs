@@ -130,7 +130,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         PortableException::decl(&config),
         ImportPreview::decl(&config),
         ImportAssociation::decl(&config),
-        WindowDecoration::decl(&config),
         AutostartSupport::decl(&config),
         DesktopInfo::decl(&config),
         DiagnosticEntry::decl(&config),

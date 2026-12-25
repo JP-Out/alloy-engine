@@ -235,6 +235,10 @@ Registro na sessão do usuário e, no Hyprland que não lê a pasta, uma linha p
 
 Os controles de áudio voltam sozinhos quando a base é conectada com o Alloy aberto. [Causa e correção](docs/NOTAS-USO.md#ref-072--recuperar-o-áudio-do-a50-ao-religar-a-base-com-o-alloy-aberto). [Validação](TESTING.md#ref-072--áudio-ao-religar-a-base) com uma base de mentira e no A50 real, em duas reconexões.
 
+## REF-073 · Janela segue o ambiente · 25/12/2026
+
+Sem barra nem botão de fechar no Hyprland; a opção **Controles de janela** saiu. [Decisão](docs/NOTAS-USO.md#ref-073--a-janela-segue-o-ambiente-sem-a-opção-controles-de-janela). [Validação](TESTING.md#ref-073--janela-segue-o-ambiente).
+
 ## Release v0.3.0 · em preparação · 25/12/2026
 
 Versão e [CHANGELOG](CHANGELOG.md) preparados. O mouse DEX fica para a `v0.4.0`, por decisão do responsável. A paleta do Surmount (REF-041, PR #119) entrou. As verificações do CI [passaram fora do GitHub](TESTING.md#release-v030). O pacote candidato, a volta para a 0.2.0 e os três logins do início automático (REF-069) e o aceite no sistema real passaram. Depois da tag, falta o pacote final, com duas compilações comparadas. Tag e publicação só depois, com o ok do responsável.
