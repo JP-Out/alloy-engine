@@ -29,12 +29,12 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use super::{
-    FieldKind,
+    FieldKind, PALETTE_OFFSET,
     reading::{DirectionChoice, RawLighting},
     speed_level, speed_raw,
     writing::{
         self, Change, Fault, Refusal, SELECTABLE_EFFECTS, WRITE_SLOT, color_writable,
-        direction_writable, level_domain, zero_turns_off,
+        direction_writable, level_domain, palette_writable, zero_turns_off,
     },
 };
 
@@ -61,6 +61,10 @@ pub enum Intent {
         r: u8,
         g: u8,
         b: u8,
+    },
+    /// Posição da paleta do Surmount.
+    Palette {
+        position: u8,
     },
     /// Interruptor: desligar grava brilho 0, religar restaura o último
     /// brilho positivo confirmado (só onde zero equivale a apagado).
@@ -91,10 +95,12 @@ pub struct WriteAccess {
     /// Níveis de velocidade exibidos, crescentes com a rapidez. Vazio:
     /// indisponível.
     pub speed: Vec<u8>,
-    /// Direção na Corrida das Sombras.
+    /// Direção, onde o efeito a oferece.
     pub direction: bool,
-    /// Cor global das teclas no Sólido.
+    /// Cor global das teclas, onde o efeito a oferece.
     pub color: bool,
+    /// Paleta do Surmount.
+    pub palette: bool,
     pub toggle: Option<ToggleAccess>,
     /// Apagada e religável: só o interruptor está liberado; os demais campos
     /// ficam visíveis e desabilitados, com o brilho exibindo a referência.
@@ -203,6 +209,7 @@ pub fn access(raw: &RawLighting, restore: Option<u8>) -> Option<WriteAccess> {
         speed: offered_levels(mode, FieldKind::Speed),
         direction: direction_writable(mode, record[3]),
         color: color_writable(mode) && record[4] == 0,
+        palette: palette_writable(mode, record[usize::from(PALETTE_OFFSET)]),
         toggle,
         locked: locked(toggle),
     })
@@ -233,6 +240,7 @@ pub fn resolve(intent: Intent, raw: &RawLighting, restore: Option<u8>) -> Result
         },
         Intent::Direction { choice } => Change::Direction { choice },
         Intent::Color { r, g, b } => Change::Color { r, g, b },
+        Intent::Palette { position } => Change::Palette { position },
     };
     writing::plan(change, raw)?;
     Ok(change)
@@ -355,6 +363,7 @@ mod tests {
                     choice: DirectionChoice::Second,
                 },
                 Intent::Color { r: 1, g: 2, b: 3 },
+                Intent::Palette { position: 1 },
             ] {
                 assert_eq!(
                     resolve(intent, &raw, Some(5)),
@@ -564,6 +573,16 @@ mod tests {
             assert_eq!(!access.speed.is_empty(), offers(FieldKind::Speed), "{id}");
             assert_eq!(access.color, offers(FieldKind::Color), "{id}");
             assert_eq!(access.direction, offers(FieldKind::Direction), "{id}");
+            assert_eq!(access.palette, offers(FieldKind::Palette), "{id}");
+            assert_eq!(
+                resolve(Intent::Palette { position: 3 }, &raw, None),
+                if id == 17 {
+                    Ok(Change::Palette { position: 3 })
+                } else {
+                    Err(Refusal::NotPermitted)
+                },
+                "{id}"
+            );
             assert!(access.toggle.is_some_and(|toggle| toggle.lit), "{id}");
             assert_eq!(
                 resolve(toward(Second), &raw, None),
@@ -613,5 +632,28 @@ mod tests {
             resolve(Intent::Color { r: 1, g: 2, b: 3 }, &raw, None),
             Err(Refusal::NotPermitted)
         );
+    }
+
+    /// Roteiro da paleta pela tela (TESTING.md): sete gravações, uma por
+    /// gesto, e o registro volta ao original.
+    #[test]
+    fn the_palette_session_returns_the_original_in_seven_writes() {
+        let start = with(&original(), [6, 5, 0, 0, 0, 0x5b, 0x38, 0x0a]);
+        let gestures = [
+            Intent::Effect { id: 17 },
+            Intent::Palette { position: 3 },
+            Intent::Palette { position: 0 },
+            Intent::Effect { id: 3 },
+            Intent::Speed { value: 0 },
+            Intent::Speed { value: 5 },
+            Intent::Effect { id: 6 },
+        ];
+        assert_eq!(start.records[0][usize::from(PALETTE_OFFSET)], 0);
+        let mut raw = start.clone();
+        for intent in gestures {
+            let change = resolve(intent, &raw, Some(5)).unwrap();
+            raw = writing::plan(change, &raw).unwrap().expected(&raw);
+        }
+        assert_eq!(raw, start);
     }
 }

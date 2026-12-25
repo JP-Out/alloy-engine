@@ -1721,14 +1721,14 @@ A prévia anima mais 15 efeitos, conforme a leitura do firmware 0105. O ritmo é
 
 | Situação | Resultado esperado |
 | --- | --- |
-| Escolher qualquer efeito, menos **Surmount** e **Customizável** | A prévia se move; os dois mostram **Sem prévia** com o teclado real. Na demonstração, o Surmount aparece parado, com a cor da paleta |
+| Escolher qualquer efeito, menos **Surmount** e **Customizável** | A prévia se move. O Customizável mostra **Sem prévia**; o Surmount só muda com a digitação |
 | Mudar cor, brilho, velocidade ou direção | A mudança aparece sem recomeçar o movimento |
 | Apertar uma tecla com **Reativo**, **Ondular** ou **Reativo (horizontal)** | O efeito parte da tecla apertada, mesmo com **Destacar teclas pressionadas** desligada |
 | Segurar a tecla ou digitar num campo de texto | Segurar conta uma vez; o campo de texto não aciona a prévia |
 | Não digitar num efeito reativo | A tecla H acende a cada 2 s, como exemplo |
 | **Animações da prévia RGB** desligada ou movimento reduzido | Um quadro parado que representa o efeito |
 
-Conferido em 24/12/2026 no WebKitGTK do contêiner, com IPC simulado, nos temas escuro e claro: os 15 efeitos, comparados com o firmware executado num simulador. Não conferido no teclado. A CPU ali, com a velocidade no máximo, ficou entre 101% e 170% de um núcleo, contra 106% a 127% do Spectrum; em outra medição, a 60%, os efeitos tecla a tecla usaram de 47% a 55%, contra 16% do Spectrum. No computador do usuário ainda não foi medida; medir a 60% e a 100%.
+Conferido em 24/12/2026 no WebKitGTK do contêiner, com IPC simulado, nos temas escuro e claro: os 15 efeitos, comparados com o firmware executado num simulador. Não conferido no teclado. A CPU ali, com a velocidade no máximo, ficou entre 101% e 170% de um núcleo, contra 106% a 127% do Spectrum; em outra medição, a 60%, os efeitos tecla a tecla usaram de 47% a 55%, contra 16% do Spectrum. As medidas no computador do usuário estão [abaixo](#prévia-com-a-janela-fora-de-vista).
 
 Ritmo comparado com o teclado em 25/12/2026 (UTC), na velocidade mais lenta, com voltas marcadas à mão: Corredor, mediana de 3,21 s contra 3,24 s estimados (2,91 a 3,59 s, na segunda tentativa; a primeira foi descartada pelo usuário). Respiração, voltas de 6,06, 6,23, 8,14 e 7,38 s contra 7,38 s estimados; o usuário considerou as duas últimas marcações as mais certas, e o intervalo entre elas é o de 7,38 s. O ritmo da prévia não mudou. Os outros efeitos não foram cronometrados.
 
@@ -1743,7 +1743,79 @@ Conferido no teclado real em 25/12/2026 (UTC), com o roteiro `c5e603e` do PR #11
 
 O catálogo de 24/12/2026 tinha aprovado os rótulos antigos, mas a tela anunciava o sentido antes da resposta. O Alloy agora mostra o que se vê no teclado, e os botões continuam na mesma posição. Nenhum byte enviado ao teclado muda de significado: só o rótulo e a prévia.
 
-Na prévia de Lâmina Veloz, as três fileiras de cima vão para o lado escolhido e as três de baixo, para o outro, como no firmware executado no simulador. Falta ver no teclado se as fileiras de baixo fazem isso.
+Na prévia de Lâmina Veloz, as três fileiras de cima vão para o lado escolhido e as três de baixo, para o outro, como no firmware executado no simulador. Conferido no teclado em 25/12/2026 (UTC) com `00`: as de cima foram para a esquerda e as de baixo, para a direita. Com `ff`, as fileiras de baixo não foram vistas em separado.
+
+### Paleta do Surmount
+
+Conferida no teclado real em 25/12/2026 (UTC), com o roteiro `c5e603e` do PR #114: posições 0 a 3 de `+0x11` escritas e relidas, e o teclado devolvido.
+
+| Posição | Visto no teclado parado | Nome no Alloy |
+| --- | --- | --- |
+| 0 | Vermelho, mais para o rosa | Vermelho |
+| 1 | Amarelo | Amarelo |
+| 2 | Verde | Verde |
+| 3 | Azul-claro, mais para o ciano | Azul |
+
+Ao digitar, a cor fica mais forte. As cores intermediárias e o tempo até voltar vêm do firmware e não foram conferidos.
+
+| Situação | Resultado esperado |
+| --- | --- |
+| Surmount ativo no teclado | A paleta mostra a posição lida e a prévia, a cor de repouso |
+| Escolher outra posição | Uma gravação; o teclado e a prévia mudam juntos |
+| Digitar rápido com a janela em foco | A prévia vai à cor forte e volta sozinha em uns 3 a 4,5 s |
+| Auxiliar anterior a esta versão | **Pedido inválido para o auxiliar de acesso.** Nada é enviado ao teclado |
+
+**Pela tela do Alloy, em 25/12/2026 (UTC), versão `4786401`:** passou no teclado real, com autorização do usuário e o roteiro abaixo. Foram sete gravações, todas confirmadas pela releitura e já com a devolução. Os três registros, relidos no fim, estavam iguais aos do começo.
+
+| Pergunta | Resposta do usuário |
+| --- | --- |
+| A paleta marcada na tela é a do teclado? | Sim |
+| O teclado mudou para Azul junto com a tela? | Sim |
+| A prévia reagiu à digitação como o teclado? | Sim |
+| A cor voltou depois do Azul? E a de sempre, no fim? | Sim, nas duas |
+| Lâmina Veloz a 0%, direção `00` | Em cima para a esquerda, embaixo para a direita |
+
+Pela tela, só Vermelho e Azul foram usados; Amarelo e Verde foram vistos na bancada.
+
+#### Roteiro pela tela
+
+Grava no teclado: cada execução exige autorização própria, com o número de gravações. São sete, já com a devolução: quatro da paleta (passos 1 a 3 e 7) e três das fileiras de Lâmina Veloz (passos 4 a 6), que podem ser pulados. Uns 3 minutos.
+
+**Antes**
+
+1. Compilar nesta versão o Alloy Dev e o auxiliar, e instalar o auxiliar com `lxsudo /usr/bin/bash scripts/vata-helper-dev.sh install <caminho do alloy-hid-helper compilado>`, que pede a senha. O anterior não conhece a paleta e recusa o passo 2 sem enviar nada.
+2. Fechar todo Alloy aberto e deixar o perfil 1 ativo.
+3. Ler e guardar os três registros. O roteiro conta com Sólido, brilho acima de zero, velocidade `00` e paleta `00`, como na última leitura. Se algum for diferente, parar e refazer os passos e a conta. Anotar também a direção (`+0x03`), usada no passo 5.
+4. Abrir o Alloy Dev em Iluminação com `ALLOY_VATA_READ=helper ALLOY_VATA_WRITE=enabled`.
+
+**Na tela**, um gesto por vez, esperando a confirmação:
+
+| Passo | Gesto | Grava | O que responder |
+| --- | --- | --- | --- |
+| 1 | Escolher **Surmount** | `+0x00` = `11` | A paleta marcada na tela é a cor do teclado? |
+| 2 | Escolher a paleta **Azul** e digitar rápido por uns 5 segundos, só letras e com a janela do Alloy em foco | `+0x11` = `03` | O teclado mudou junto com a tela? A prévia reagiu à digitação como o teclado? |
+| 3 | Escolher a paleta **Vermelho** | `+0x11` = `00` | A cor voltou? |
+| 4 | Escolher **Lâmina Veloz** | `+0x00` = `03` | Nada: rápido demais para julgar |
+| 5 | Levar a velocidade a 0% e soltar uma vez só | `+0x02` = `05` | Para que lado vão as três fileiras de cima? E as três de baixo? "Não deu para ver" também vale |
+| 6 | Levar a velocidade a 100% e soltar uma vez só | `+0x02` = `00` | Nada: é a devolução |
+| 7 | Escolher **Sólido** | `+0x00` = `06` | A cor de sempre voltou? |
+
+No passo 5, perguntar cada grupo de fileiras em separado, sem dizer o esperado e com a prévia fora da vista: ela já mostra a resposta. A cor é a do Sólido, `#5B380A`, mais escura que o azul da conferência anterior. Para quem conduz: com `+0x03` em `ff`, o esperado é em cima para a direita e embaixo para a esquerda; com `00`, o inverso.
+
+No passo 2, Tab, Espaço e Enter ficam de fora: podem acionar outro controle da tela e gravar.
+
+**Depois:** fechar o Alloy, reler e comparar os três registros com a cópia. Amarelo e Verde não são repetidos pela tela: os bytes já foram vistos no teclado e o caminho é o mesmo.
+
+**Se parar no meio:** na tela, escolher Surmount e Vermelho, depois Lâmina Veloz e 100%, depois Sólido, pulando o que não tiver mudado. Parar depois de qualquer passo e devolver assim nunca passa de sete gravações no total.
+
+**Se uma gravação ficar sem confirmação:** o Alloy e o auxiliar recusam novas gravações até o cabo ser reconectado. Não repetir o gesto.
+
+1. Fechar o Alloy, reconectar o cabo do teclado e reler os três registros.
+2. Comparar com a cópia. Se forem iguais, acabou.
+3. Se só efeito, velocidade ou paleta mudaram, pedir nova autorização, com o número de gravações, e devolver pela tela, na ordem de "Se parar no meio".
+4. Se qualquer outro byte mudou, não gravar mais nada e levar as duas leituras para análise.
+
+O `--restaurar` de `conferencia_vata.py` não serve aqui: ele só devolve a cópia que o próprio roteiro guarda ao começar.
 
 ### Prévia com a janela fora de vista
 
@@ -1764,7 +1836,18 @@ Para repetir sem placa de vídeo: sway em Xvfb, como na REF-023, e o app com `GD
 | Outra área de trabalho | 126% | 0% |
 | Bandeja | não medida | 0,2% |
 
-Ao esconder a janela, o WebKitGTK ainda pode desenhar por uns 3 s o sumiço da barra de rolagem, também em telas sem prévia. Falta conferir no Hyprland com a placa de vídeo. Janela marcada com `render_unfocused` no Hyprland continua a receber quadros e, por isso, a prévia não para.
+Ao esconder a janela, o WebKitGTK ainda pode desenhar por uns 3 s o sumiço da barra de rolagem, também em telas sem prévia. Janela marcada com `render_unfocused` no Hyprland continua a receber quadros e, por isso, a prévia não para.
+
+**Conferido na tela do usuário em 25/12/2026 (UTC)**, versão `49e716d`, Hyprland com a placa de vídeo, monitor de 165 Hz e janela de 1100 × 760, em porcentagem de um núcleo:
+
+| Efeito à vista | Velocidade 60% | Velocidade 100% |
+| --- | --- | --- |
+| Spectrum | 12,3% | 36,0% |
+| Lâmina Veloz | 43,4% | 55,4% |
+| Ondular | 19,0% | 23,0% |
+| Rainbow | 42,3% | 51,9% |
+
+Em outra área de trabalho, Spectrum e Lâmina Veloz caem para 0,1% e 0,2% e, na volta, retomam com 36,7% e 57,6%. Sem o foco por 30 s, a prévia não para (média de 56,2%, mínimo de 55,2%). Com as Configurações abertas, 0,8%. A 100%, o custo ficou acima do medido fora da tela, a 60 Hz; a taxa do monitor é a explicação provável, não comprovada.
 
 ## REF-055
 

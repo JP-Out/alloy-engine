@@ -70,7 +70,7 @@ test("a leitura confirmada vira valores somente leitura e prévia calculada", ()
   assert.equal(view.shows.speed, true);
   assert.equal(view.shows.direction, false);
   assert.equal(view.shows.color, false);
-  // A paleta nunca é lida nesta etapa.
+  // Sem paleta no efeito, nada aparece.
   assert.equal(view.shows.palette, false);
   assert.equal(view.origin, "device");
 });

@@ -1,9 +1,9 @@
 //! Leitura semântica da iluminação do VATA PRO (Etapa 07.4).
 //!
 //! A sequência é fixa: `03` para o slot ativo e `05` para os três registros
-//! de 42 bytes. Só os oito primeiros bytes do registro têm semântica
-//! identificada (efeito, brilho, velocidade, direção, flag de cor e RGB); o
-//! restante e o bloco `03` inteiro são preservados em bruto e nunca
+//! de 42 bytes. Só os oito primeiros bytes do registro (efeito, brilho,
+//! velocidade, direção, flag de cor e RGB) e o da paleta do Surmount (`+0x11`)
+//! têm semântica identificada; o restante e o bloco `03` inteiro são preservados em bruto e nunca
 //! interpretados. Um campo só é apresentado quando o efeito o oferece, e a cor
 //! só quando a leitura foi confirmada para o efeito (`fields_for`).
 
@@ -11,8 +11,8 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use super::{
-    DIRECTION_FIRST, DIRECTION_SECOND, FieldKind, LEVEL_MAX, ModeFields, ReadConfirmation,
-    fields_for,
+    DIRECTION_FIRST, DIRECTION_SECOND, FieldKind, LEVEL_MAX, ModeFields, PALETTE_OFFSET,
+    PALETTE_POSITIONS, ReadConfirmation, fields_for,
     protocol::{self, Query, RECORD_LENGTH, ResponseError, SLOT_BYTE, Slot},
 };
 use crate::{DeviceId, safety::ReleaseChannel};
@@ -200,6 +200,25 @@ pub struct ColorReading {
     pub flag: u8,
 }
 
+/// Posição da paleta do Surmount (`+0x11`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(rename = "VataPaletteReading")]
+pub struct PaletteReading {
+    pub raw: u8,
+    /// `None` fora das quatro posições.
+    pub position: Option<u8>,
+}
+
+impl PaletteReading {
+    pub fn of(raw: u8) -> Self {
+        Self {
+            raw,
+            position: (raw < PALETTE_POSITIONS).then_some(raw),
+        }
+    }
+}
+
 /// Estado aceso/apagado, só onde brilho zero foi validado como apagamento.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "snake_case")]
@@ -238,6 +257,8 @@ pub struct LightingReading {
     pub motion_reversed: bool,
     /// Presente só quando o efeito oferece cor e a leitura foi confirmada.
     pub color: Option<Field<ColorReading>>,
+    /// Presente só no efeito que a oferece (Surmount).
+    pub palette: Option<Field<PaletteReading>>,
     pub lit: LitState,
     /// Bytes brutos (hex): bloco `03` e os três registros, para diagnóstico.
     pub raw_info: String,
@@ -295,6 +316,10 @@ pub fn interpret(raw: &RawLighting) -> LightingReading {
             },
             read: support.read,
         });
+    let palette = field(FieldKind::Palette).map(|support| Field {
+        value: PaletteReading::of(record[usize::from(PALETTE_OFFSET)]),
+        read: support.read,
+    });
     // Brilho zero só equivale a apagado onde isso foi observado nesta unidade
     // (`zero_turns_off`). Fora disso, o estado é desconhecido.
     let zero_validated = known.is_some() && super::zero_turns_off(mode);
@@ -316,6 +341,7 @@ pub fn interpret(raw: &RawLighting) -> LightingReading {
         motion_speed,
         motion_reversed: matches!(mode, 1..=4 | 12 | 18) && record[3] == DIRECTION_SECOND,
         color,
+        palette,
         lit,
         raw_info: hex(&raw.info),
         raw_records: raw.records.iter().map(|record| hex(record)).collect(),
@@ -560,6 +586,27 @@ mod tests {
         assert_eq!((color.r, color.g, color.b), (0x10, 0x20, 0x30));
         assert_eq!(cloud.speed.unwrap().read, ReadConfirmation::Confirmed);
         assert!(cloud.direction.is_some());
+    }
+
+    #[test]
+    fn the_palette_is_read_only_in_surmount_and_only_in_its_four_positions() {
+        let mut raw = read_raw(&mut bench([17, 5, 3, 0xff, 0, 0xff, 0, 0])).unwrap();
+        for (byte, position) in [(0, Some(0)), (3, Some(3)), (4, None), (0xff, None)] {
+            raw.records[0][0x11] = byte;
+            let palette = interpret(&raw).palette.unwrap();
+            assert_eq!(
+                palette.value,
+                PaletteReading {
+                    raw: byte,
+                    position
+                }
+            );
+            assert_eq!(palette.read, ReadConfirmation::Confirmed);
+        }
+        for mode in [4, 6, 0x13] {
+            raw.records[0][0] = mode;
+            assert_eq!(interpret(&raw).palette, None, "{mode}");
+        }
     }
 
     /// REF-042: conferido no teclado com `00` em 24/12/2026.
