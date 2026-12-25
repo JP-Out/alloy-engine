@@ -1642,6 +1642,28 @@ O registro do perfil 1 era `06 05 00 00 00 5b 38 0a` antes e depois, e os três 
 
 Liberado: os 19 efeitos no seletor, com brilho 1 a 5, interruptor, velocidade 0 a 5, direção e cor onde cada um tem o controle. Os níveis intermediários não foram ensaiados nesses efeitos. Os controles novos ainda não foram usados pela tela do Alloy no teclado real.
 
+### Conferência curta: paleta, sentido e ritmo (REF-042)
+
+**Executada em 25/12/2026 (UTC)**, na versão `c5e603e`, com autorização: 12 gravações e, para repetir só o Corredor, mais 2. Nas duas vezes o teclado foi devolvido e relido. A paleta seguiu a ordem prevista, os dois sentidos deram o contrário dos rótulos do configurador e o ritmo bateu com a estimativa: Corredor, mediana de 3,21 s contra 3,24 s; Respiração, última volta de 7,38 s, igual à estimativa, com as outras entre 6,06 e 8,14 s.
+
+`diagnosticos/redragon/testes/conferencia_vata.py` escreve no teclado e cada execução exige nova autorização. Com o Alloy fechado e o perfil 1 ativo:
+
+```sh
+sudo -g alloy-hid python3 diagnosticos/redragon/testes/conferencia_vata.py --executar
+```
+
+São três partes, da mais importante para a menos. Cada uma começa com um Enter, `p` pula e `q` para tudo. Para fazer só algumas, passe os nomes depois de `--executar`. As perguntas não dizem o resultado esperado: no catálogo, a tela anunciava o sentido antes de o usuário responder.
+
+| Parte | Gravações | Duração | O que decide |
+| --- | --- | --- | --- |
+| `paleta` | até 5 | uns 2 min | Se `+0x11` escolhe as quatro cores do Surmount. |
+| `sentido` | 4 | 1 min | Para onde vão Lâmina Veloz e Vulto do Espectro com `ff` e `00`. O cálculo do firmware dá o contrário dos rótulos do configurador |
+| `ritmo` | 2 | uns 2 min | A volta de Respiração e de Corredor na velocidade mais lenta, contra 7,38 s e 3,24 s estimados. Corrige os tempos da prévia |
+
+Soma-se 1 gravação no fim, a da devolução: até 12 ao todo, que é também o teto do roteiro. No ritmo, um Enter a menos de 1 s do anterior não conta. As respostas são salvas uma a uma. As cópias, a trava e a devolução em qualquer saída são as do [roteiro automático](#roteiro-automático). Se o ensaio for cortado, devolva com `conferencia_vata.py --restaurar`: o `--restaurar` do outro roteiro não conhece a paleta e recusa a cópia, sem escrever, se ela tiver mudado.
+
+**Risco de escrever em `+0x11`.** É baixo, e as escritas de 25/12/2026 confirmaram. Antes delas, três caminhos do pacote oficial já concordavam: o configurador grava um byte em `42 × slot + 0x11`, pela mesma transação dos outros campos; o firmware lê esse byte só no Surmount; e o próprio teclado o muda, de 0 a 3, no caminho interno que alterna a cor. Valores de 4 em diante viram 0. O roteiro mostra o registro lido antes de escrever, recusa a parte se o byte não estiver entre 0 e 3, só escreve de 0 a 3 e para se qualquer outro byte mudar.
+
 ### Roteiro automático
 
 `diagnosticos/redragon/testes/efeitos_vata.py`. Exige autorização: escreve no teclado e a seleção de efeito fica na memória do aparelho. Com o Alloy fechado e o perfil 1 ativo:
@@ -2677,3 +2699,26 @@ Para refazer os desenhos a partir do Figma: `node scripts/alloy-core-drawings.mj
 **Primeira tentativa no computador do usuário (24/12/2026).** A linha foi colada dentro do bloco `hl.on("hyprland.start", …)` existente, e o Alloy não abriu no login. Numa instância isolada do Hyprland dele, a linha aninhada foi ignorada e a mesma linha fora do bloco funcionou.
 
 **Falta no computador do usuário**, com o pacote instalado: colar a linha no fim de `modules/autostart.lua`, fora de qualquer bloco, sair e entrar na sessão com a chave ligada, com Iniciar minimizado e com a chave desligada. As sessões acima foram simuladas; nenhum GNOME ou KDE real foi usado.
+
+## REF-072 · Áudio ao religar a base
+
+**Ensaio isolado**, sem aparelho e sem tocar no som da sessão: `diagnosticos/astro-reconexao/ensaio.sh`, como usuário comum. Exige `cc`, `pkg-config`, o programa `pipewire` e os cabeçalhos dele, `python3` e namespaces de usuário liberados. O script sobe um PipeWire próprio em `/tmp` e um `/sys` descartável. A base de mentira (`base.c`) chega com o perfil desligado, ativa as três rotas 0,3 s depois e, ao sair, some do PipeWire e do USB. Cada volta usa endereço USB e identidade novos.
+
+| Código | Resultado em 25/12/2026, PipeWire 1.0.5 |
+| --- | --- |
+| v0.2.0 | Falha já na primeira conexão: as três rotas aparecem sem volume e sem escrita |
+| `b7cd961`, sem a correção | A mesma falha |
+| Com a correção | Três conexões seguidas, com os três volumes lidos e liberados em todas |
+
+O ensaio usa o observador de áudio real do Alloy, sem WirePlumber e sem a janela. O reconhecimento USB do modelo é fornecido pelo teste. O código do PipeWire que descarta os parâmetros foi lido em `src/pipewire/impl-device.c`.
+
+**A50 real, 25/12/2026, 13:32 (-03), `1318fcf`: passou.** O Alloy ficou aberto o tempo todo, e o cabo da base ficou uns 10 s fora em cada volta, sempre na mesma porta. Nada foi gravado no headset.
+
+| Volta | Balanço antes de tirar o cabo | Volume Game, Volume Chat, Balanço e Sensibilidade |
+| --- | --- | --- |
+| 1 | Todo no Chat | Ativos de novo em 0,3 s |
+| 2 | Todo no Game | Ativos de novo em 0,3 s |
+
+O tempo conta de quando as duas saídas reaparecem no PipeWire, com até cerca de 0,3 s de atraso na detecção. Depois de cada volta, os valores eram os mesmos: Game 100, Chat 100, balanço 0 e sensibilidade 83. Os volumes do sistema terminaram iguais aos do começo, e o balanço funcionou na conexão nova. No `283ad42`, sem a correção, a falha apareceu em 2 de 2 tentativas no A50, em 24/12/2026.
+
+**Sem teste:** religar em outra porta USB e religar com o headset desligado. A sensibilidade de antes do ensaio não foi anotada, então não há comparação com o valor inicial.

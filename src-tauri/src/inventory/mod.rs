@@ -1713,6 +1713,11 @@ impl Published {
 
 #[cfg(test)]
 impl Published {
+    #[cfg(target_os = "linux")]
+    pub(crate) fn audio_state(&self) -> AudioState {
+        self.audio.clone()
+    }
+
     /// An empty system publication for worker regressions.
     pub(crate) fn for_tests() -> Self {
         Self {
