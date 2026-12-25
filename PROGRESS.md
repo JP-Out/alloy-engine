@@ -229,7 +229,7 @@ Identificação, bateria e notificações com mouse simulado, conforme as imagen
 
 ## REF-069 · Iniciar o Alloy com o sistema · 24/12/2026
 
-Registro na sessão do usuário e, no Hyprland que não lê a pasta, uma linha para copiar. [Decisões](docs/NOTAS-USO.md#ref-069--iniciar-o-alloy-com-o-sistema). [Validação](TESTING.md#ref-069--iniciar-com-o-sistema) no WebKitGTK, com sessões simuladas. Falta o login real no computador do usuário.
+Registro na sessão do usuário e, no Hyprland que não lê a pasta, uma linha para copiar. [Decisões](docs/NOTAS-USO.md#ref-069--iniciar-o-alloy-com-o-sistema). [Validação](TESTING.md#ref-069--iniciar-com-o-sistema) no WebKitGTK, com sessões simuladas, e em três logins reais no computador do usuário.
 
 ## REF-072 · Áudio do A50 ao religar a base · 25/12/2026
 
@@ -237,4 +237,4 @@ Os controles de áudio voltam sozinhos quando a base é conectada com o Alloy ab
 
 ## Release v0.3.0 · em preparação · 25/12/2026
 
-Versão e [CHANGELOG](CHANGELOG.md) preparados. O mouse DEX fica para a `v0.4.0`, por decisão do responsável. A paleta do Surmount (REF-041, PR #119) entrou. As verificações do CI [passaram fora do GitHub](TESTING.md#release-v030). Faltam os logins do início automático (REF-069) e o aceite do pacote instalado. Tag e publicação só depois, com o ok do responsável.
+Versão e [CHANGELOG](CHANGELOG.md) preparados. O mouse DEX fica para a `v0.4.0`, por decisão do responsável. A paleta do Surmount (REF-041, PR #119) entrou. As verificações do CI [passaram fora do GitHub](TESTING.md#release-v030). O pacote candidato, a volta para a 0.2.0 e os três logins do início automático (REF-069) passaram. Faltam o aceite do pacote no sistema real e a comparação de duas compilações. Tag e publicação só depois, com o ok do responsável.

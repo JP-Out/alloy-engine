@@ -2698,7 +2698,15 @@ Para refazer os desenhos a partir do Figma: `node scripts/alloy-core-drawings.mj
 
 **Primeira tentativa no computador do usuário (24/12/2026).** A linha foi colada dentro do bloco `hl.on("hyprland.start", …)` existente, e o Alloy não abriu no login. Numa instância isolada do Hyprland dele, a linha aninhada foi ignorada e a mesma linha fora do bloco funcionou.
 
-**Falta no computador do usuário**, com o pacote instalado: colar a linha no fim de `modules/autostart.lua`, fora de qualquer bloco, sair e entrar na sessão com a chave ligada, com Iniciar minimizado e com a chave desligada. As sessões acima foram simuladas; nenhum GNOME ou KDE real foi usado.
+**Login real no computador do usuário (25/12/2026).** Com o pacote candidato 0.3.0-1 instalado, três logins, cada um numa sessão nova e na primeira tentativa (horário de Brasília):
+
+| Login | Resultado |
+| --- | --- |
+| 17:00, chave ligada | O Alloy abriu sozinho, uma vez, com a janela e as preferências anteriores. O texto e o botão **Copiar linha** sumiram |
+| 17:02, com **Iniciar minimizado** | Só o ícone na bandeja; a janela abriu por ele |
+| 17:03, chave desligada | Nada abriu, e a entrada de início automático não existe mais |
+
+O `autostart.lua` do usuário tem o comando direto dentro do bloco `hyprland.start` existente, e não a linha copiada do Alloy. Foi esse formato que os logins provaram; a linha copiada só foi provada na instância isolada. Nenhum GNOME ou KDE real foi usado.
 
 ## REF-072 · Áudio ao religar a base
 
@@ -2748,4 +2756,18 @@ Feito pela revisão do PR #122 no commit `4a9abd0`, com as duas versões compila
 
 Pelo código, a 0.2.0 aceita os registros de segurança física que a 0.3.0 grava. O ensaio não cobre o pacote, o auxiliar nem aparelhos reais.
 
-**Falta:** pacote candidato em chroot limpo, os três logins do início automático e o aceite do pacote instalado.
+### Pacote candidato 0.3.0-1 (25/12/2026)
+
+Gerado no commit `f48ab79`, no computador do usuário. Não é o pacote da release, que sai do checkout da tag.
+
+| Verificação | Resultado |
+| --- | --- |
+| Compilação | `makechrootpkg` em chroot limpo, uma vez. 5.412.742 bytes, SHA256 `2b4850939536accdd67713ac107931d5876cb5fd8c879d42bc2fd09227ba567a` |
+| Conteúdo | `namcap` só com os avisos esperados, nenhuma biblioteca faltando, nenhum caminho pessoal e CHANGELOG igual ao do commit |
+| Volta para a 0.2.0 | `pacman -U` num chroot separado, sem root no sistema real, a partir desse pacote: passou para a 0.2.0-1 e para a 0.2.0-1.1, com o auxiliar do teclado de cada uma e sem sobras |
+| Sessão isolada | Aceite e três logins em duas rodadas seguidas, todos os casos, com a atualização do schema 4 e interrupções |
+| Sistema real | Pacote instalado e [três logins](#ref-069--iniciar-com-o-sistema) na primeira tentativa |
+
+A 0.2.0-1.1 é um pacote de ensaio do início automático (commit `687e3f1`), nunca publicado.
+
+**Falta:** o aceite no sistema real, em andamento, e a comparação de duas compilações.
