@@ -2766,8 +2766,9 @@ Gerado no commit `f48ab79`, no computador do usuário. Não é o pacote da relea
 | Conteúdo | `namcap` só com os avisos esperados, nenhuma biblioteca faltando, nenhum caminho pessoal e CHANGELOG igual ao do commit |
 | Volta para a 0.2.0 | `pacman -U` num chroot separado, sem root no sistema real, a partir desse pacote: passou para a 0.2.0-1 e para a 0.2.0-1.1, com o auxiliar do teclado de cada uma e sem sobras |
 | Sessão isolada | Aceite e três logins em duas rodadas seguidas, todos os casos, com a atualização do schema 4 e interrupções |
-| Sistema real | Pacote instalado e [três logins](#ref-069--iniciar-com-o-sistema) na primeira tentativa |
+| Sistema real, logins | Pacote instalado e [três logins](#ref-069--iniciar-com-o-sistema) na primeira tentativa |
+| Sistema real, aceite | Roteiro completo sem nenhuma falha, às 17:06 (horário de Brasília). A janela foi fechada pela barra da REF-023, porque o usuário usa **Sempre exibir** |
 
 A 0.2.0-1.1 é um pacote de ensaio do início automático (commit `687e3f1`), nunca publicado.
 
-**Falta:** o aceite no sistema real, em andamento, e a comparação de duas compilações.
+**Falta, depois da tag:** o pacote gerado do checkout dela, com duas compilações comparadas (pendência I7 da [política](RELEASE_POLICY.md#11-decisões-registradas-e-pendências)).
