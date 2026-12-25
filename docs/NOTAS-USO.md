@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Evitar textos explicativos sobre o funcionamento interno da interface (tooltips e notas do tipo "como isso funciona"): manter apenas mensagens curtas que informem um fato ou um estado úteis ao usuário. Manter tudo padronizado: usar somente as cores, os tamanhos e os espaçamentos já definidos no Design System (quadro Foundations do Figma: https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65), sem inventar valores novos; se faltar um valor, defini-lo primeiro no Figma a partir dos tokens existentes. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 12 referências pendentes — nenhuma de interface, 3 de lógica e 9 de prototipação.
+**Resumo:** 13 referências pendentes — nenhuma de interface, 3 de lógica e 10 de prototipação.
 
 ## Ordem de execução
 
@@ -142,13 +142,14 @@ Uma referência por PR, nesta ordem. Antes do código, o usuário aprova o prot�
 
 As REFs 066 e 067 chegam juntas ao usuário: sem o enquadramento, a tela de importação fica diferente do protótipo.
 
-### Onda 7 — Animações da interface
+### Onda 7 — Balanço invertido e animações da interface
 
-Fica no fim da fila: começa só depois que as outras referências estiverem prontas.
+Fica no fim da fila. A REF-071 vem antes; a REF-070 começa só depois que as outras referências estiverem prontas.
 
 | Ordem | REF     | O que é                                                                | Depende de                                     |
 | ----- | ------- | ---------------------------------------------------------------------- | ---------------------------------------------- |
-| 1     | REF-070 | Animações mais ricas e, em seguida, a opção de reduzi-las e poupar CPU | Demais referências prontas; aprovação no Figma |
+| 1     | REF-071 | Balanço com Chat à esquerda e Game à direita, como nos botões do fone  | Aprovação no Figma                             |
+| 2     | REF-070 | Animações mais ricas e, em seguida, a opção de reduzi-las e poupar CPU | Demais referências prontas; aprovação no Figma |
 
 ## Interface e consistência visual
 
@@ -1910,4 +1911,28 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
   - CPU medida no WebKitGTK real, antes e depois, com a opção ligada e desligada, nas mesmas telas e ações. Desligada, o gasto é comprovadamente menor durante o uso, e não passa do que era antes das animações novas.
   - Com a interface parada ou a janela escondida, as animações novas não gastam CPU.
 - **Dependências:** as demais referências pendentes. **Relacionadas:** REF-042 (prévia do teclado) e [Aparência](../APP_SETTINGS.md#aparência).
+- **Evidência:** pedido do usuário por voz em 24/12/2026.
+
+### REF-071 — Inverter os lados do balanço Game/Chat
+
+- **Data:** 24/12/2026
+- **Status:** Pendente — só registrada, para fazer depois, por pedido do usuário. Lugar na Onda 7 confirmado por ele em 25/12/2026 (UTC).
+- **Área:** ASTRO A50 / Áudio / Balanço Game/Chat
+- **Categoria:** Prototipação e interface
+- **Comportamento atual** (código conferido em 24/12/2026, `b7cd961`): Game fica à esquerda e Chat à direita, com o visor na mesma ordem (`Game / Chat`). Levar o controle para a esquerda abaixa o Chat; para a direita, abaixa o Game.
+- **Comportamento desejado:** Chat à esquerda e Game à direita, na mesma posição dos botões do fone. Levar o controle para um lado favorece a saída escrita naquele lado.
+- **Diretrizes:**
+  - Desenhar primeiro no Figma e só programar depois da aprovação do usuário.
+  - Inverter juntos os rótulos, o sentido do controle, o preenchimento, as setas do teclado e a ordem do visor. Trocar só os rótulos deixaria o controle ao contrário.
+  - Decidir na implementação se a inversão fica só na tela ou muda também o sentido da posição (`x`) no backend. Só na tela, a fórmula e a recuperação dos volumes depois de uma queda não mudam.
+  - Continua sendo um balanço por software: nada é escrito no headset, e o balanço físico não muda.
+  - Atualizar a [definição do balanço](../ASTRO_A50.md#controles--balanço-gamechat-do-sistema), que hoje fixa Game à esquerda, e os testes.
+- **A decidir no protótipo:** se o nome **Balanço Game/Chat** e a ordem dos cursores **Volume Game** e **Volume Chat** continuam como estão.
+- **Critérios de aceite:**
+  - Protótipo aprovado pelo usuário, nos temas claro e escuro.
+  - A posição dos lados é conferida com o fone na mão antes do código: o repositório não registra de que lado fica cada botão.
+  - Na ponta esquerda só o Chat toca; na ponta direita, só o Game. No centro, os dois ficam no volume de referência.
+  - Mouse, setas, Home e End seguem o novo sentido, e o visor e o texto lido por leitores de tela mostram os valores na nova ordem.
+  - **Centralizar**, a devolução dos volumes ao fechar e a recuperação depois de uma queda continuam funcionando.
+- **Relacionadas:** REF-018 (balanço liberado) e REF-047 (canais de áudio).
 - **Evidência:** pedido do usuário por voz em 24/12/2026.
