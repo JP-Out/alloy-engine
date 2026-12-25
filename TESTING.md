@@ -2494,14 +2494,14 @@ Operações: `poll` (consulta periódica), `setting` (ajuste ao vivo), `memory_r
 
 ## REF-050 · Controles do mouse DEX
 
-**Só com mouse simulado. O app ainda não abre o mouse real.**
+**Ajuste e gravação só com mouse simulado.** O mouse real é só lido: [leitura do DEX](#leitura-do-mouse-dex-pelo-app).
 
 - **Núcleo** (`crates/alloy-core/src/dex/`): imagem do setor, CRC, faixas e passos do DPI, o que pode ser gravado por transporte e a sessão (ajuste, escolha de nível, gravação parcial, falha, falta de confirmação e volta ao onboard).
 - **Shell** (`src-tauri/src/inventory/dex.rs`): cenários, revisão, instância trocada e bloqueio.
 - **Tela** (`tests/dex.test.mjs`, `tests/dom/dex.test.mjs`): níveis, eixos, LOD, taxa, estados do botão, teclado e inglês.
 - **Roteiro da bancada** (`diagnosticos/logitech-dex/test_niveis.py`): sequência inteira, retomada, falha e restauração com um mouse em memória.
 
-A demonstração usa `ALLOY_SIMULATION_SCENARIO=present` e, opcionalmente, `ALLOY_DEX_DEMO`: `receiver` (padrão), `cable`, `disconnected`, `no_response`, `change_failure`, `save_failure`, `save_unconfirmed`, `idle` e `released`.
+A demonstração usa `ALLOY_SIMULATION_SCENARIO=present` e, opcionalmente, `ALLOY_DEX_DEMO`: `receiver` (padrão), `cable`, `disconnected`, `no_response`, `change_failure`, `save_failure`, `save_unconfirmed`, `idle`, `released` e `read_only`.
 
 **Aplicativo Dev compilado, WebKitGTK, em 23/12/2026.** Demonstração. A tela a 1440 × 900 foi conferida nos dois temas; os demais estados, em um deles. A volta ao onboard (`idle`) só tem teste automático. Capturas fora do Git.
 
@@ -2515,7 +2515,7 @@ A demonstração usa `ALLOY_SIMULATION_SCENARIO=present` e, opcionalmente, `ALLO
 | Cabo e sem resposta | Cabeçalho e controles conforme o estado |
 | Desconectado | O mouse não aparece na Home |
 
-**Falta no aparelho:** o [ensaio dos níveis](diagnosticos/logitech-dex/PERFIL.md#ensaio-dos-níveis-de-dpi--ref-050), com autorização própria, e depois o acesso do app ao mouse real.
+**Falta no aparelho:** o [ensaio dos níveis](diagnosticos/logitech-dex/PERFIL.md#ensaio-dos-níveis-de-dpi--ref-050), com autorização própria, e depois o ajuste pelo app no mouse real.
 
 ## REF-064 · Aviso de espera da base
 
@@ -2555,14 +2555,53 @@ Os slots carregados foram vistos pelo usuário em outra reconexão: ele acompanh
 
 ## REF-048 · Configurações do mouse DEX
 
-**Só com mouse simulado**, com os cenários de `ALLOY_DEX_DEMO` da [REF-050](#ref-050--controles-do-mouse-dex). As versões mostradas são as lidas na bancada; o app ainda não as lê do mouse.
+**Só com mouse simulado**, com os cenários de `ALLOY_DEX_DEMO` da [REF-050](#ref-050--controles-do-mouse-dex). As versões mostradas na demonstração são as lidas na bancada.
 
 - **Automatizado** (`src-tauri/src/inventory/dex.rs`, `tests/dom/dex.test.mjs`): identificação pelo receptor, pelo cabo, sem resposta e desconectado; nenhum ajuste enviado ao abrir.
 - **Aplicativo Dev compilado, WebKitGTK, em 23/12/2026:** receptor nos dois temas; cabo e sem resposta no tema Claro. Tudo cabe a 1440 × 900 sem rolar.
 
 **Correção de 23/12/2026.** Na versão do PR #99, mudar **Notificações de bateria** dava "O valor ou arquivo informado é inválido.", porque o núcleo só aceitava a preferência no A50. Agora aceita no DEX: "Personalizar" foi salvo no app compilado, e um teste cobre as preferências de cada modelo.
 
-**Falta no aparelho:** ler identificação e bateria do mouse real, depois do acesso do app a ele.
+**Falta no aparelho:** a [leitura do DEX](#leitura-do-mouse-dex-pelo-app).
+
+## Leitura do mouse DEX pelo app
+
+**Automatizada e aprovada no aparelho em 25/12/2026.** [O que o app lê](LOGITECH_DEX.md#leitura-pelo-app--23122026).
+
+- **Protocolo** (`crates/alloy-core/src/dex/hidpp.rs`): um mouse em memória responde com os formatos da bancada e encerra o teste diante de qualquer pedido fora da lista. Cobre os dois transportes, receptor de outro mouse, mouse ausente, outro modelo, outro perfil, memória danificada, resposta truncada e ajustes recusados sem envio.
+- **Nó e agenda** (`src-tauri/src/platform/linux/discovery/dex.rs`): relatórios alheios, prazo, encerramento, desconexão, trava ocupada e leitura pedida durante outra.
+- **Inventário** (`inventory/dex/board.rs`, `inventory/mod.rs`, `inventory/catalog.rs`): receptor sem mouse, mouse que para de responder, conexão antiga, troca entre cabo e receptor e aviso de bateria baixa.
+- **Tela** (`tests/dom/dex.test.mjs`): valores à vista e nenhum pedido enviado.
+- **Aplicativo Dev compilado, WebKitGTK, em 23/12/2026:** `ALLOY_DEX_DEMO=read_only` mostra os valores com os controles desabilitados. Com `ALLOY_DEX_READ=read-only` e nenhum mouse, a Home abre sem dispositivos.
+
+### Resultado no aparelho · 25/12/2026
+
+Executado no `7efbaea`, das 13:38 às 13:46 (horário de Brasília), com autorização de João Pedro, que mexeu no mouse e no cabo e respondeu. **Passou.** Nada foi gravado no mouse, e a regra temporária foi retirada.
+
+| Condição | Resultado |
+| --- | --- |
+| Receptor (`046d:c54d`) e cabo (`046d:c0a0`) | Cinco níveis, DPI em uso, LOD 2, taxa (8.000 Hz sem fio, 1.000 Hz no cabo), versões, conexão e carga iguais aos da sonda |
+| Controles | Nenhum ajustável |
+| Cabo e receptor juntos | Um só mouse na Home |
+| Mouse desligado | "Sem resposta" 18,4 s depois do Enter (limite de 35 s), sem valores antigos |
+| Mouse ligado de novo | Os valores já estavam na tela quando João Pedro apertou Enter |
+| Ponteiro, em 65 s com o app lendo | João Pedro respondeu que não travou, não pulou nem sumiu |
+| Sonda no fim | Igual à do começo, fora a carga (79% para 78%) |
+
+- **Não medido:** o tempo de volta desde que o mouse foi ligado; o limite de 10 s do roteiro fica sem prova.
+- **Primeira tentativa, no `9f843a6`, em 24/12/2026 (horário de Brasília):** o script parou ao conferir os cinco níveis, por um defeito dele. No Hyprland, o WebKit publica os níveis como nome dos botões, e o script só procurava no texto.
+
+### Roteiro no aparelho
+
+Só leitura, sem ajuste nem gravação. Instalar a regra e abrir o app no computador do usuário pedem autorização.
+
+1. Copiar `packaging/logitech-dex/72-alloy-engine-dex.rules` para `/etc/udev/rules.d/`, executar `udevadm control --reload` e reconectar o receptor. Conferir com `getfacl` que só o nó da interface 02 recebeu acesso. Se o kernel tiver criado um nó próprio para o mouse pareado, abaixo do nó do receptor, ele também deve ficar sem acesso.
+2. Abrir o Dev com `ALLOY_DEX_READ=read-only` e perfil descartável. O mouse aparece na Home, sem fio, com a carga.
+3. Em Controles, comparar os cinco níveis, o LOD e a taxa com `python -B sonda.py cabo` ou `receptor.py --mouse`. Em Configurações, comparar as versões. Nada pode ser ajustado.
+4. Desligar o mouse: "Sem resposta" em até 35 s, sem valores antigos. Ligar: volta em até 10 s com a tela aberta.
+5. Ligar o cabo com o receptor no lugar: um só mouse na Home, agora por USB e em carga. Tirar o cabo: volta para o receptor.
+6. Usar o mouse durante as leituras e notar se o ponteiro falha.
+7. Repetir a leitura da bancada e confirmar que modo, sensor, taxa e setor estão iguais. Retirar a regra se ela não for ficar.
 
 ## REF-018 e REF-047 · Balanço e equalizador por canal
 

@@ -62,10 +62,19 @@ const reading = {
     savable: false,
   },
   save: "idle",
+  adjustable: true,
   changeFailed: false,
 };
 
-let server, DexPage, LocaleContext, host, root, sent, current, publish;
+let server,
+  DexPage,
+  LocaleContext,
+  host,
+  root,
+  sent,
+  current,
+  publish,
+  watching;
 before(async () => {
   server = await createAppServer();
   ({ DexPage } = await server.ssrLoadModule("/src/features/dex/page.tsx"));
@@ -84,9 +93,11 @@ beforeEach(() => {
   // Responde como o app: cada pedido devolve a leitura seguinte.
   mockIPC((command, args) => {
     if (command === "watch_dex") {
+      watching = true;
       publish = (next) => act(async () => args.changes.onmessage(next));
       return current;
     }
+    if (command === "unwatch_dex") watching = false;
     if (command !== "apply_dex" && command !== "save_dex") return null;
     sent.push({ command, revision: args.revision, intent: args.intent });
     current = structuredClone(current);
@@ -288,6 +299,38 @@ test("uma gravação sem confirmação bloqueia os ajustes", async () => {
   assert.equal(host.querySelector('input[type="range"]').disabled, true);
   await click(level(1));
   assert.deepEqual(sent, []);
+});
+
+test("o mouse real é só lido: valores à vista, nenhum pedido enviado", async () => {
+  Object.assign(current, { source: "system", adjustable: false });
+  await open();
+  assert.match(host.textContent, /Mouse conectado.*82%/);
+  assert.doesNotMatch(host.textContent, /Demonstração/);
+  assert.equal(level(2).textContent, "031.600 DPI");
+  await click(level(2));
+  const [slider] = host.querySelectorAll('input[type="range"]');
+  assert.equal(slider.disabled, true);
+  assert.equal(saveButton().disabled, true);
+  assert.deepEqual(sent, []);
+});
+
+test("com a janela oculta, o mouse deixa de ser acompanhado até ela voltar", async (t) => {
+  let hidden = false;
+  t.mock.getter(document, "hidden", () => hidden);
+  const turn = async (value) => {
+    hidden = value;
+    await act(async () =>
+      document.dispatchEvent(new window.Event("visibilitychange")),
+    );
+    await settle();
+  };
+  await open();
+  assert.equal(watching, true);
+  await turn(true);
+  assert.equal(watching, false);
+  assert.match(host.textContent, /800 DPI/);
+  await turn(false);
+  assert.equal(watching, true);
 });
 
 test("sem resposta ou desconectado, nenhum valor anterior aparece", async () => {

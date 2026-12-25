@@ -96,7 +96,18 @@ O setor 2 desabilitado reteve X, Y, LOD e taxa cabeada em ensaios separados pelo
 
 ### O que a tela libera · 23/12/2026
 
-A tela Controles (REF-050) existe só com mouse simulado. A regra de gravação vem da tabela acima: nível 0 (X, Y e LOD) pelos dois transportes, X do nível 1 pelo cabo e a taxa do transporte em uso. O resto vale ao vivo e fica bloqueado para gravar até o [ensaio dos níveis](diagnosticos/logitech-dex/PERFIL.md#ensaio-dos-níveis-de-dpi--ref-050), ainda não executado. Na tela, os níveis são contados de 1 a 5.
+A tela Controles (REF-050) ajusta e grava só no mouse simulado. O mouse real é [só lido](#leitura-pelo-app--23122026). A regra de gravação vem da tabela acima: nível 0 (X, Y e LOD) pelos dois transportes, X do nível 1 pelo cabo e a taxa do transporte em uso. O resto vale ao vivo e fica bloqueado para gravar até o [ensaio dos níveis](diagnosticos/logitech-dex/PERFIL.md#ensaio-dos-níveis-de-dpi--ref-050), ainda não executado. Na tela, os níveis são contados de 1 a 5.
+
+### Leitura pelo app · 23/12/2026
+
+O protocolo fica em `crates/alloy-core/src/dex/hidpp.rs` e a abertura do nó em `src-tauri/src/platform/linux/discovery/dex.rs`. **Testada com um mouse em memória e [aprovada no aparelho](TESTING.md#resultado-no-aparelho--25122026) em 25/12/2026.**
+
+- **Só consultas.** Os pedidos são os GET da tabela de `sonda.py` e `receptor.py`. Não existe no app um pedido de modo, ajuste ou gravação, e o que a sessão tentar mudar é recusado antes do envio.
+- **Identidade.** Interface 02, revisões 3703 (cabo) e 1404 (receptor), o descritor conhecido e o modelo `40b8c0a00000`. O receptor só é reconhecido depois de informar o WPID `40b8`: o mesmo c54d acompanha outros mouses. Sem permissão de acesso ele não pode informar, e aparece como dispositivo USB não identificado.
+- **O que é lido.** Versões, carga e, com o perfil 1 ativo e a memória no formato conhecido, os cinco níveis e a taxa. O setor é lido duas vezes e o CRC conferido. Fora disso, os níveis ficam indisponíveis. O número único da unidade não é guardado nem mostrado.
+- **Quando.** Ao conectar, ao abrir a tela e ao voltar o foco. Com a tela aberta, a cada 30 s, ou 5 s enquanto o mouse não responde; fora dela ou com a janela oculta, a cada 5 min, ou 1 min sem resposta. O nó fica aberto só durante cada leitura, com a mesma trava de segurança do A50.
+- **Sem resposta** é o mouse dormindo, desligado ou fora de alcance. Os últimos valores não ficam na tela.
+- **Acesso.** [Regra udev](packaging/logitech-dex/72-alloy-engine-dex.rules) só para o nó da interface 02, sem o nó que o kernel pode criar para o mouse pareado, fora do pacote e não instalada.
 
 ## Recorte para o Figma
 
