@@ -49,11 +49,13 @@ function report(model: DeviceModel, outcome: DeviceImageOutcome) {
 /** Opacidade (0–255) a partir da qual um pixel da foto conta como visível. */
 const VISIBLE_ALPHA = 16;
 /** Os desenhos cobrem mais de um quarto da área; um quadro incompleto, nada. */
-const MIN_VISIBLE = 0.1;
+const MIN_VISIBLE = 0.01;
 
 /**
  * Indica um quadro sem a foto. `decode()` não serve para isso: aceita o
  * quadro incompleto que o WebKit guardou. Sem canvas, não há o que acusar.
+ * O tamanho vai explícito: sem ele, o WebKit pinta um SVG com o tamanho do
+ * cartão, que pode ser bem menor que o canvas, e o desenho parecia faltar.
  */
 function blank(image: HTMLImageElement) {
   const canvas = document.createElement("canvas");
@@ -62,7 +64,7 @@ function blank(image: HTMLImageElement) {
   try {
     const context = canvas.getContext("2d", { willReadFrequently: true });
     if (!context) return false;
-    context.drawImage(image, 0, 0);
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
     const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
     let visible = 0;
     for (let alpha = 3; alpha < data.length; alpha += 4)

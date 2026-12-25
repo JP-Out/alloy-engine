@@ -1630,7 +1630,7 @@ As cores são do desenho, não da interface: registrar as amostras no Foundation
 
 - **Desenhos:** exportar as 70 matrizes em SVG, por script versionado que confira nomes e quantidade. São cerca de 1,2 MB sem compressão. Não gerar as cores por troca de paleta: comparando os SVGs exportados sem as cores, a geometria varia entre acabamentos no teclado e no headset com fio. Carregar só o desenho em uso.
 - **Componente único:** `DeviceImage` passa a receber a aparência efetiva, usada na Home, nas Configurações e na prévia. `deviceVisuals` guarda o padrão de cada modelo.
-- **Detecção de quadro em branco:** `blank()` acusa imagens com menos de 10% de pixels visíveis. Medir os 70 desenhos, principalmente o headset sem microfone, e ajustar o critério se algum ficar perto do limite.
+- **Detecção de quadro em branco:** `blank()` acusa imagens com menos de 1% de pixels visíveis (10% até 24/12/2026, o que escondia o desenho do A50 num cartão pequeno). Medir os 70 desenhos, principalmente o headset sem microfone, e ajustar o critério se algum ficar perto do limite.
 - **Persistência:** migração aditiva (009, se nenhuma outra entrar antes) em `device_preferences` e `model_preferences`, com a aparência em campo tipado e validado no núcleo. Sem escolha salva, vale o padrão inicial. Nome e aparência entram numa única transação, com a revisão existente.
 - **Escopo:** `PreferenceOwner::of`, sem regra nova. O A50 e o VATA verificados não informam serial, então a escolha vale para o modelo e é compartilhada por unidades idênticas.
 - **Restaurar padrões (Dados):** também remove a aparência; atualizar o texto da confirmação.
@@ -1717,7 +1717,7 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 - **Cópia própria:** aplicar a orientação EXIF, remover metadados (inclusive localização), preservar a transparência e regravar com no máximo 2048 px no maior lado. Exige uma biblioteca de decodificação nova no projeto; avaliar a `image`, só com os três formatos.
 - **Armazenamento:** cópia nos dados locais do Alloy, por canal e por escopo (real ou demonstração), com nome aleatório, e referência no banco. Gravar o arquivo antes da transação e apagar o antigo só depois dela. Remover órfãos ao iniciar.
 - **Entrega à tela:** a CSP só aceita `img-src 'self'`. Usar um protocolo interno que sirva apenas a imagem registrada, por identificador opaco, e liberar só esse esquema. Não abrir acesso geral a arquivos.
-- **`DeviceImage`:** uma imagem do usuário pode ser quase toda transparente. O critério de 10% de `blank()` não pode acusar falha nela.
+- **`DeviceImage`:** uma imagem do usuário pode ser quase toda transparente. O critério de `blank()` não pode acusar falha nela.
 - **Arquivo perdido:** se a cópia sumir ou não abrir, mostrar o desenho Alloy Core salvo e registrar o código da falha, sem nome nem caminho do arquivo.
 - **Exportação:** a imagem fica fora do JSON portátil (limite de 128 KiB) e dos registros.
 

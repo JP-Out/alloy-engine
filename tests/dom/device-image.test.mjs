@@ -34,6 +34,7 @@ let reports;
 let decode;
 let complete;
 let visible;
+let unsized;
 let source;
 
 before(async () => {
@@ -46,13 +47,19 @@ before(async () => {
   // Canvas de 10 × 10 com a fração `visible(endereço)` de pixels opacos.
   window.HTMLCanvasElement.prototype.getContext = () => {
     let address;
+    let share;
     return {
-      drawImage: (image) => (address = image.getAttribute("src")),
+      // Sem tamanho, o WebKit pinta o SVG do tamanho do cartão (REF-045).
+      drawImage: (image, x, y, width, height) => {
+        address = image.getAttribute("src");
+        share = width === undefined || height === undefined ? unsized : 1;
+      },
       getImageData: () => {
         const data = new Uint8ClampedArray(400);
         // Resíduo quase transparente, como no quadro incompleto medido.
         for (let pixel = 0; pixel < 100; pixel += 1)
-          data[pixel * 4 + 3] = pixel < visible(address) * 100 ? 255 : 4;
+          data[pixel * 4 + 3] =
+            pixel < visible(address) * share * 100 ? 255 : 4;
         return { data };
       },
     };
@@ -84,6 +91,7 @@ beforeEach(async () => {
   reports = [];
   complete = false;
   visible = () => 0.5;
+  unsized = 1;
   decode = async () => {};
   source = deviceImage(VATA);
   mockIPC((command, args) => {
@@ -153,6 +161,16 @@ test("a foto só é pintada depois de carregada, em cada tentativa", async () =>
   assert.equal(img().style.visibility, "hidden");
   await fire("load");
   assert.equal(img().style.visibility, "");
+});
+
+test("um desenho num cartão pequeno não passa por quadro em branco", async () => {
+  visible = () => 0.29;
+  unsized = 0;
+  await render({ model: A50 });
+  await fire("load");
+  assert.ok(img());
+  assert.equal(container.textContent, "");
+  assert.deepEqual(reports, []);
 });
 
 test("quadro em branco com `decode()` aceito é detectado e recuperado", async () => {
