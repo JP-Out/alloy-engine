@@ -117,7 +117,7 @@ Identificadores são os decimais **1 a 18 e 20**, com os nomes de exibição der
 | Sólido (6)               | Brilho e cor das teclas                                                    | Seleção e cores vermelha/azul confirmadas. Seleção após Spectrum persistiu num ciclo USB. O controle de cor não é de laterais                                                                                 |
 | Corrida das Sombras (12) | Brilho, velocidade e direção vertical                                      | Seleção e escrita em `0x00`/`0xff` confirmadas por leitura e a olho em 24/12/2026                                                                                                            |
 | Passagem Dupla (16)      | Brilho e cor                                                               | Brilho e cor vistos no teclado em 24/12/2026 |
-| Vulto do Espectro (18)   | Brilho e dispersão/convergência                                            | Os rótulos seguem os ícones oficiais. Os dois sentidos foram vistos em 24/12/2026. O ramo observado não oferece velocidade                                                                                                |
+| Vulto do Espectro (18)   | Brilho e dispersão/convergência                                            | Os dois sentidos foram vistos no teclado; são o contrário dos ícones oficiais. O ramo observado não oferece velocidade                                                                                                |
 | Surmount (17)            | Brilho e paleta                                                            | Quatro posições de paleta. Leitura e escrita da paleta seguem em validação; o brilho está liberado. Sem campo hexadecimal livre                                                                                                       |
 | Lâmina Veloz (3)         | Brilho, velocidade, direção e cor | O configurador condiciona a cor a um predicado não resolvido; com a flag `0`, vermelho e azul foram vistos no teclado em 24/12/2026 |
 | Customizável (20)        | Estado preservado, com indicação de que o editor ainda não está disponível | Esc no índice 0 passou em leitura e observação visual. Demais LEDs e persistência da paleta após reconexão seguem pendentes                                                                                   |
@@ -157,10 +157,11 @@ Em um modo com equivalência validada, o controle de brilho não chega a zero (R
 | Modo                                                                    | `0xff`      | `0x00`       |
 | ----------------------------------------------------------------------- | ----------- | ------------ |
 | Corrida das Sombras (12)                                                | ↑ Para cima | ↓ Para baixo |
-| Vulto do Espectro (18)                                                  | Espalhar    | Convergir    |
-| A Nuvem (2), Lâmina Veloz (3) e ramo lateral confirmado no configurador | ← Esquerda  | → Direita    |
+| Vulto do Espectro (18)                                                  | Convergir   | Espalhar     |
+| A Nuvem (2)                                                             | ← Esquerda  | → Direita    |
+| Lâmina Veloz (3)                                                        | → Direita   | ← Esquerda   |
 
-Os rótulos descrevem os ícones do configurador oficial e foram conferidos no teclado nos quatro efeitos em 24/12/2026. A UI usa o segmentado com propriedades de ícone, texto e seleção. Um valor bruto sem correspondência fica sem segmento ativo. [Mapeamento original](diagnosticos/redragon/MATRIZ_EFEITOS.md#rótulos-de-direção-no-configurador-oficial)
+Os rótulos descrevem o que se vê no teclado. Em Lâmina Veloz e Vulto do Espectro, isso é o contrário dos ícones do configurador oficial ([conferência](TESTING.md#sentido-de-lâmina-veloz-e-vulto-do-espectro)). Os botões ficam sempre na mesma ordem: esquerda e direita, espalhar e convergir. A UI usa o segmentado com propriedades de ícone, texto e seleção. Um valor bruto sem correspondência fica sem segmento ativo. [Mapeamento original](diagnosticos/redragon/MATRIZ_EFEITOS.md#rótulos-de-direção-no-configurador-oficial)
 
 ### Seletor de cor e iluminação por tecla
 

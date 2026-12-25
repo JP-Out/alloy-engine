@@ -8,7 +8,7 @@ Unidade SONiX `0c45:5004`, revisão USB `1.05`, coleção `ff1c:0092`. Nomes e I
 | --- | --- | --- |
 | Brilho (B) | `+1`, 0–25, degrau bruto 1. A interface usa 26 posições discretas. | Modo 4: 5 → 0 → 5 por Linux, apagamento confirmado. 0, 1 e 5 escritos, relidos e vistos nos 19 efeitos: apagado, fraco e forte. |
 | Velocidade (V) | `+2`, 0–25, degrau bruto 1 nos modos com o slider. | 0 e 5 escritos, relidos e vistos: 0 é a mais rápida nos modos 2 a 5 e 7 a 15. Os valores acima de 5 e o tempo por ciclo dos modos além do Spectrum continuam em validação. |
-| Direção (D) | `+3`, opções discretas dependentes do efeito. Os handlers de Corrida das Sombras e Vulto do Spectro usam o par `0xff` e `0x00`. | `0x00` e `0xff` escritos, relidos e vistos nos modos 2, 3, 12 e 18 em 24/12/2026, com o sentido que os rótulos descrevem. |
+| Direção (D) | `+3`, opções discretas dependentes do efeito. Os handlers de Corrida das Sombras e Vulto do Spectro usam o par `0xff` e `0x00`. | `0x00` e `0xff` escritos, relidos e vistos nos modos 2, 3, 12 e 18 em 24/12/2026. Em 3 e 18, o sentido é o contrário do rótulo do configurador (25/12/2026). |
 | Cor global (C) | Tripla RGB em `+5..+7`, representação de 8 bits por canal (0–255). Algumas rotinas escrevem também a flag de cor variável `+4`, normalmente 0/1 no configurador. | Sólido aceitou #FF0000 e #0000FF. Mudança confirmada nas teclas, com as faixas laterais constantes. Vermelho e azul, com flag 0, também foram vistos nos modos 1, 2, 3, 5, 7 a 10 e 13 a 16. |
 | Paleta (P) | Quatro posições, 0–3, em `+0x11` no modo 17. Botões de vermelho, amarelo, verde e azul no pacote. | Pendente. |
 | Cor por tecla | Tripla RGB na paleta do modo 20, consultada por `10` e escrita por `11`. | Esc no índice 0. Magenta e ciano confirmados por HID e visualmente. Demais índices e persistência pendentes. |
@@ -65,6 +65,6 @@ A [estratégia de prévia](../../RGB_EFFECT_PREVIEW.md#plano-de-representação-
 | Vulto do Spectro (18) | Espalhar (`kuosandown.bmp`) | Convergir (`julongdown.bmp`) |
 | Ramo padrão dos efeitos com direção | Para a esquerda (`leftdown.bmp`) | Para a direita (`rightdown.bmp`) |
 
-Em Vulto do Spectro, `julong` indica convergência e `kuosan` indica dispersão. Os rótulos seguem os recursos visuais oficiais. A leitura de bancada confirmou ambos os valores em Corrida das Sombras. A trajetória física foi vista nela em 24/12/2026; em Vulto do Spectro continua pendente.
+Em Vulto do Spectro, `julong` indica convergência e `kuosan` indica dispersão. Os rótulos seguem os recursos visuais oficiais. A leitura de bancada confirmou ambos os valores em Corrida das Sombras. A trajetória física foi vista nela em 24/12/2026; em Vulto do Spectro e na Lâmina Veloz, em 25/12/2026, com o sentido contrário ao dos ícones: `0xff` converge e vai para a direita. O Alloy usa os rótulos do que se vê no teclado.
 
 Para ampliar a cobertura em bancada, escolher primeiro modos com seletor e restauração documentados. Amostrar limites e degraus adjacentes com mudanças discretas, evitando percorrer todos os valores automaticamente. Para persistência de outros parâmetros, gravar um valor conhecido, desconectar na mesma porta e ler de volta antes de qualquer reaplicação. Capturar a UI oficial se houver dúvida sobre um parâmetro associado ou sobre controle lateral.

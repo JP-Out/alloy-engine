@@ -1730,7 +1730,20 @@ A prévia anima mais 15 efeitos, conforme a leitura do firmware 0105. O ritmo é
 
 Conferido em 24/12/2026 no WebKitGTK do contêiner, com IPC simulado, nos temas escuro e claro: os 15 efeitos, comparados com o firmware executado num simulador. Não conferido no teclado. A CPU ali, com a velocidade no máximo, ficou entre 101% e 170% de um núcleo, contra 106% a 127% do Spectrum; em outra medição, a 60%, os efeitos tecla a tecla usaram de 47% a 55%, contra 16% do Spectrum. No computador do usuário ainda não foi medida; medir a 60% e a 100%.
 
-Falta conferir no teclado: o sentido de Lâmina Veloz e de Vulto do Espectro e o ritmo de dois efeitos.
+Falta conferir no teclado o ritmo desses efeitos.
+
+### Sentido de Lâmina Veloz e Vulto do Espectro
+
+Conferido no teclado real em 25/12/2026 (UTC), com o roteiro `c5e603e` do PR #114, que pergunta sem dizer o esperado. O teclado foi devolvido e relido no fim.
+
+| Efeito | `ff` | `00` | Rótulo antigo do Alloy para `ff` |
+| --- | --- | --- | --- |
+| Lâmina Veloz | Direita | Esquerda | Para a esquerda |
+| Vulto do Espectro | Converge | Espalha | Espalhar |
+
+O catálogo de 24/12/2026 tinha aprovado os rótulos antigos, mas a tela anunciava o sentido antes da resposta. O Alloy agora mostra o que se vê no teclado, e os botões continuam na mesma posição. Nenhum byte enviado ao teclado muda de significado: só o rótulo e a prévia.
+
+Na prévia de Lâmina Veloz, as três fileiras de cima vão para o lado escolhido e as três de baixo, para o outro, como no firmware executado no simulador. Falta ver no teclado se as fileiras de baixo fazem isso.
 
 ### Prévia com a janela fora de vista
 

@@ -104,7 +104,7 @@ Os IDs e os campos continuam na [matriz de efeitos](diagnosticos/redragon/MATRIZ
 | --- | --- | --- |
 | 1 · Corredor | Onda larga ao longo das colunas, com piso acima de zero. | Animado. Forma lida no firmware e ritmo estimado. |
 | 2 · A Nuvem | Faixa que atravessa as colunas. | Animado. Forma lida no firmware e ritmo estimado. |
-| 3 · Lâmina Veloz | Ondas estreitas, deslocadas por fileira. | Animado. Forma lida no firmware e ritmo estimado. O sentido calculado diverge do rótulo e espera a conferência no teclado. |
+| 3 · Lâmina Veloz | Ondas estreitas, para um lado nas três fileiras de cima e para o outro nas de baixo. | Animado. Forma lida no firmware e ritmo estimado. Sentido conferido no teclado em 25/12/2026, sem separar as fileiras. |
 | 4 · Spectrum | Ciclo de matiz. Aplicar fase uniforme ou deslocamento espacial conforme a unidade. | Apagamento em brilho 0 observado. Velocidades 3 e 4 lidas após escrita. Fase uniforme e volta de 6,8 s a 100% conferidas no teclado; o sentido segue o byte de direção e as outras velocidades não foram medidas (análise). |
 | 5 · Respiração | Claridade única no teclado inteiro, sem pausa no escuro. | Animado. Forma lida no firmware e ritmo estimado. |
 | 6 · Sólido | Cor fixa nas máscaras das teclas, com ganho de brilho calibrável. | Seleção e RGB vermelho/azul visíveis. Incluir laterais só quando houver regra própria observada. Pode estrear estático. |
@@ -119,7 +119,7 @@ Os IDs e os campos continuam na [matriz de efeitos](diagnosticos/redragon/MATRIZ
 | 15 · A Matrix | Pingos por coluna, em três ritmos, com sorteio local. | Animado. Forma lida no firmware e ritmo estimado. |
 | 16 · Passagem dupla | Faixa com rastro que vai e volta, no ritmo sem digitação. | Animado. Forma lida no firmware e ritmo estimado. |
 | 17 · Surmount | Selecionar amostra indexada e acoplar ao padrão visual capturado. | A UI oferece quatro posições. Validar semântica do campo candidato e aparência da paleta. Até lá, limitar a demonstração às amostras oficiais identificadas. |
-| 18 · Vulto do Espectro | Anéis de matiz junto do O, no ritmo sem digitação. | Animado. Forma lida no firmware e ritmo estimado. O sentido calculado diverge do rótulo e espera a conferência no teclado. |
+| 18 · Vulto do Espectro | Anéis de matiz junto do O, no ritmo sem digitação. | Animado. Forma lida no firmware e ritmo estimado. Sentido conferido no teclado em 25/12/2026. |
 | 20 · Customizável | Cor RGB estática por índice aprovado, com a máscara do emissor correspondente. | Paleta lida. Esc confirmado em magenta e ciano. Pode estrear estático para Esc. Estender após confirmar o restante do mapa e as regras de intensidade. |
 
 O ID 19 segue fora do catálogo. Efeito desconhecido, parâmetro ilegível ou mapa parcial conservam o último valor conhecido com sua procedência quando fizer sentido, ou exibem indisponibilidade. Nos efeitos reativos, a prévia responde às teclas apertadas com a janela em foco e, sem digitação, acende a tecla H a cada 2 s como exemplo. Esse fluxo usa só eventos locais da interface, ignora campos de texto, guarda cada tecla apenas enquanto ela aparece e descarta tudo ao sair ou trocar de efeito. Ele não depende de **Destacar teclas pressionadas**. O destaque das teclas pressionadas (REF-043) é outra camada: indica o uso do teclado e não simula um efeito.

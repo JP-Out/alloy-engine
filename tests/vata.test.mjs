@@ -22,6 +22,8 @@ import {
   clampLevel,
   clampPalette,
   detectedKeyboard,
+  directionLabels,
+  directionOrder,
   effectiveKeyboard,
   emissionFor,
   emissionGain,
@@ -134,6 +136,31 @@ test("a emissão reflete ligado, apagado e o modelo de cada efeito", () => {
   assert.equal(emissionFor({ ...second, mode: 5 }).reverse, false);
   assert.equal(emissionFor({ ...second, mode: 12 }).reverse, true);
   assert.equal(emissionFor({ ...initialDraft, mode: 20 }).kind, "unavailable");
+});
+
+test("a posição dos botões de direção não segue o byte, e o rótulo sim", () => {
+  const shown = (id) => {
+    const { set } = catalog
+      .find((effect) => effect.id === id)
+      .fields.find(({ kind }) => kind === "direction").domain;
+    return directionOrder(set).map((choice) => [
+      choice,
+      directionLabels[set][choice === "first" ? 0 : 1],
+    ]);
+  };
+  // `first` é o byte `ff`.
+  assert.deepEqual(shown(2), [
+    ["first", "Para a esquerda"],
+    ["second", "Para a direita"],
+  ]);
+  assert.deepEqual(shown(3), [
+    ["second", "Para a esquerda"],
+    ["first", "Para a direita"],
+  ]);
+  assert.deepEqual(shown(18), [
+    ["second", "Espalhar"],
+    ["first", "Convergir"],
+  ]);
 });
 
 test("Spectrum com brilho zero apaga, reconcilia o interruptor e restaura o último brilho", () => {
