@@ -2722,3 +2722,17 @@ O ensaio usa o observador de áudio real do Alloy, sem WirePlumber e sem a janel
 O tempo conta de quando as duas saídas reaparecem no PipeWire, com até cerca de 0,3 s de atraso na detecção. Depois de cada volta, os valores eram os mesmos: Game 100, Chat 100, balanço 0 e sensibilidade 83. Os volumes do sistema terminaram iguais aos do começo, e o balanço funcionou na conexão nova. No `283ad42`, sem a correção, a falha apareceu em 2 de 2 tentativas no A50, em 24/12/2026.
 
 **Sem teste:** religar em outra porta USB e religar com o headset desligado. A sensibilidade de antes do ensaio não foi anotada, então não há comparação com o valor inicial.
+
+## Release v0.3.0
+
+### Verificações do CI fora do GitHub (25/12/2026)
+
+Exceção da [política de release](RELEASE_POLICY.md#9-critérios-de-aceite-de-uma-stable), decidida pelo responsável só para esta versão: o CI do GitHub está desativado. Os passos dos três jobs de `ci.yml` rodaram no commit `0ca42f0`, num contêiner Ubuntu 24.04, como usuário comum, com Node 26.13.1, npm 12.2.0 e Rust 1.100.1. O registro deste resultado muda só a documentação.
+
+| Job | Resultado |
+| --- | --- |
+| `rust-core` | Formatação, 179 testes do núcleo e contratos, sem falha |
+| `frontend` | Classificador, versão, Prettier, ESLint, tipos, 223 + 271 testes e build, sem falha |
+| `desktop-linux` | Clippy com `-D warnings`, 531 testes do workspace sem falha e build Tauri de release. 22 testes ignorados, que pedem aparelho, sessão real ou medição própria |
+
+**Falta:** pacote candidato em chroot limpo, os três logins do início automático e o aceite do pacote instalado, com o retorno para a 0.2.0.

@@ -237,4 +237,4 @@ Os controles de áudio voltam sozinhos quando a base é conectada com o Alloy ab
 
 ## Release v0.3.0 · em preparação · 25/12/2026
 
-Versão e [CHANGELOG](CHANGELOG.md) preparados. O mouse DEX fica para a `v0.4.0`, por decisão do responsável. A paleta do Surmount (REF-041, PR #119) entrou. Faltam os logins do início automático (REF-069), as verificações do CI rodadas fora do GitHub no commit final e o aceite do pacote instalado. Tag e publicação só depois, com o ok do responsável.
+Versão e [CHANGELOG](CHANGELOG.md) preparados. O mouse DEX fica para a `v0.4.0`, por decisão do responsável. A paleta do Surmount (REF-041, PR #119) entrou. As verificações do CI [passaram fora do GitHub](TESTING.md#release-v030). Faltam os logins do início automático (REF-069) e o aceite do pacote instalado. Tag e publicação só depois, com o ok do responsável.
