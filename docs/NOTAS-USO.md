@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Evitar textos explicativos sobre o funcionamento interno da interface (tooltips e notas do tipo "como isso funciona"): manter apenas mensagens curtas que informem um fato ou um estado úteis ao usuário. Manter tudo padronizado: usar somente as cores, os tamanhos e os espaçamentos já definidos no Design System (quadro Foundations do Figma: https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65), sem inventar valores novos; se faltar um valor, defini-lo primeiro no Figma a partir dos tokens existentes. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 12 referências pendentes — 1 de interface, nenhuma de lógica e 11 de prototipação.
+**Resumo:** 13 referências pendentes — 2 de interface, nenhuma de lógica e 11 de prototipação.
 
 ## Ordem de execução
 
@@ -144,7 +144,7 @@ As REFs 066 e 067 chegam juntas ao usuário: sem o enquadramento, a tela de impo
 
 ### Onda 7 — Mouse DEX, balanço invertido, botões de janela e animações (v0.4.0)
 
-Os itens 1 e 2 andam em sequência; os itens 3, 4 e 5 são independentes e podem andar em paralelo com eles. A REF-070 começa só depois que os outros estiverem prontos.
+Os itens 1 e 2 andam em sequência; os itens 3 a 6 são independentes e podem andar em paralelo com eles. A REF-070 começa só depois que os outros estiverem prontos.
 
 | Ordem | REF              | O que é                                                                | Depende de                                                                  |
 | ----- | ---------------- | ---------------------------------------------------------------------- | --------------------------------------------------------------------------- |
@@ -153,7 +153,8 @@ Os itens 1 e 2 andam em sequência; os itens 3, 4 e 5 são independentes e podem
 | 3     | REF-071          | Balanço com Chat à esquerda e Game à direita, como nos botões do fone  | Lados conferidos no fone; aprovação no Figma                                |
 | 4     | REF-074          | Botões de janela ao lado da engrenagem, fora do Hyprland               | Aprovação no Figma; mover e redimensionar próprios                          |
 | 5     | REF-076          | Dados de **Sobre** lidos pelo leitor de tela                           | —                                                                           |
-| 6     | REF-070          | Animações mais ricas e, em seguida, a opção de reduzi-las e poupar CPU | Itens 1 a 5; aprovação no Figma                                             |
+| 6     | REF-078          | Contorno de foco só na navegação por Tab                               | —                                                                           |
+| 7     | REF-070          | Animações mais ricas e, em seguida, a opção de reduzi-las e poupar CPU | Itens 1 a 6; aprovação no Figma                                             |
 
 **Mouse DEX.** Em 25/12/2026, o usuário decidiu que a v0.4.0 leva o mouse completo: ler, ajustar e gravar. A decisão define o escopo; cada gravação na memória do mouse continua pedindo backup e autorização própria. Um PR por passo, nesta ordem:
 
@@ -497,6 +498,25 @@ Ajustes de aparência, layout e padronização de componentes com referência vi
 - **Critérios de aceite:** telas iguais à prancha, nos dois temas e nos dois idiomas; nenhum texto muda no teclado.
 - **Relacionadas:** REF-048 e REF-055.
 - **Evidência:** pedido e aprovação do usuário por voz em 25/12/2026.
+
+### REF-078 — Contorno de foco só na navegação por Tab
+
+- **Data:** 25/12/2026
+- **Status:** Implementada, aguardando revisão. Para a v0.4.0.
+- **Área:** Toda a interface / foco e teclado
+- **Categoria:** Interface
+- **Comportamento observado:** O contorno de foco aparecia usando só o mouse ou ao apertar uma tecla que não é o Tab. Exemplo: abrir **Editar dispositivo** e clicar em **Cancelar** deixava o contorno, e a dica, no botão de editar.
+- **Causa:** O WebKit responde a `:focus-visible` em qualquer tecla e quando o código devolve o foco a partir de um campo de texto. A REF-008 só tratava o Esc.
+- **Comportamento desejado:** O contorno aparece só depois de Tab ou Shift+Tab e some no próximo clique. O desenho dele não muda.
+- **Regra:** uma marca na raiz (`src/lib/focus-ring.ts`) e uma regra global em `alloy.css`, que valem também para componentes novos. Substitui a guarda da REF-008 e mantém o retorno sem contorno da REF-004.
+- **Consequências:**
+  - Campos de texto também não mostram o contorno no clique; o cursor indica o campo.
+  - A dica por foco segue a mesma regra.
+  - Nos seletores e nos menus do Equalizador abertos pelo mouse, a opção alcançada pelas setas usa o fundo do hover, como no menu de contexto.
+- **Critérios de aceite:** com o mouse, Esc, setas, Enter ou letras, nenhum contorno surge; com Tab e Shift+Tab, ele aparece em todos os controles, nos dois temas.
+- **Relacionadas:** REF-004 e REF-008.
+- **Resultado:** [validação da REF-078](../TESTING.md#ref-078--contorno-de-foco-só-no-tab).
+- **Evidência:** pedido do usuário por voz em 25/12/2026.
 
 ## Lógica e comportamento funcional
 

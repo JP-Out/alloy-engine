@@ -2795,6 +2795,23 @@ Aparência sem **Controles de janela** no tema claro, e a janela sem barra nos d
 
 **Limites.** O atalho do ensaio foi F12 ligado ao fechamento da janela, não o do usuário. Aparência foi fotografada só no tema claro. GNOME e KDE reais não foram ensaiados.
 
+## REF-078 · Contorno de foco só no Tab
+
+Em 25/12/2026, no WebKitGTK 2.52.6 em Xvfb, com mouse e teclado do X (`xdotool`), IPC simulado e um VATA PRO. A cada passo, uma consulta lista todos os elementos com `outline` visível.
+
+| Passo | Antes | Depois |
+| --- | --- | --- |
+| Editar dispositivo → **Cancelar** com o mouse | Contorno e dica no botão de editar | Nenhum |
+| Fechar com Esc, aberto pelo mouse | Só a dica | Nenhum |
+| Seta ou letra depois do mouse | Contorno | Nenhum |
+| Clique num campo de texto | Contorno | Nenhum |
+| Lista de efeitos: abrir com o mouse e usar a seta | Contorno na lista | Nenhum; a opção tem o fundo do hover |
+| Seletor: abrir com o mouse e usar a seta | Opção sem destaque | Fundo do hover na opção |
+| Tab e Shift+Tab | Contorno | Contorno |
+| Enter abre e Esc fecha, depois do Tab | Contorno | Contorno |
+
+A coluna "Depois" foi igual nos temas escuro e claro. "Antes" foi medido só no escuro. O menu de opções do Equalizador não foi aberto nesse ensaio. Falta o uso no computador do usuário. As regras estão em `tests/dom/escape.test.mjs`, `select.test.mjs` e `tooltip.test.mjs`.
+
 ## Release v0.3.0
 
 ### Verificações do CI fora do GitHub (25/12/2026)
