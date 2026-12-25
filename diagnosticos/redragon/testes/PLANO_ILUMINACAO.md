@@ -6,7 +6,7 @@ Ordem de validação para a unidade USB `0c45:5004` revisão `1.05`, interface 0
 
 [`efeitos_vata.py`](efeitos_vata.py) executa os itens 1 a 5 em um efeito por vez, relê os três registros depois de cada escrita, faz uma ou duas perguntas por efeito e devolve o estado original ao sair. Começa pela Corrida das Sombras (`--executar corrida`) e segue pelo restante da matriz (`--executar catalogo`), em partes se for preciso. Sem argumentos, confere tudo com um teclado falso. Instruções e critérios em [TESTING.md](../../../TESTING.md#ref-037-e-ref-041--efeitos-do-vata-pro).
 
-[`conferencia_vata.py`](conferencia_vata.py) cobre o que ficou em aberto: a paleta do Surmount, o sentido de Lâmina Veloz e Vulto do Espectro e o ritmo de dois efeitos. Não foi executado e pede autorização própria. Partes, contagem e risco no [TESTING.md](../../../TESTING.md#conferência-curta-paleta-sentido-e-ritmo-ref-042).
+[`conferencia_vata.py`](conferencia_vata.py) cobre o que tinha ficado em aberto: a paleta do Surmount, o sentido de Lâmina Veloz e Vulto do Espectro e o ritmo de dois efeitos. Executado em 25/12/2026 (UTC); cada nova execução pede autorização própria. Resultado, partes e contagem no [TESTING.md](../../../TESTING.md#conferência-curta-paleta-sentido-e-ritmo-ref-042).
 
 ## Procedimento comum
 
