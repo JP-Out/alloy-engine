@@ -2808,4 +2808,5 @@ O responsável aprovou o merge do PR #122 e a tag. Compilado no computador do us
 | Conteúdo | `namcap` com os mesmos cinco avisos do candidato, nenhuma biblioteca faltando, nenhum caminho pessoal e auxiliar `0755 root:root` |
 | Sessão isolada | Conferência curta do pacote da tag, em duas rodadas, sem falha |
 | Atualização e volta, em chroot | A partir da 0.2.0-1 e da 0.2.0-1.1, com volta idêntica, e por cima do candidato |
-| Sistema real | Instalado às 17:51 (horário de Brasília): **Sobre** mostra `0.3.0 · 623aebb`, a janela não tem barra no Hyprland e as preferências ficaram iguais |
+| Sistema real | Instalado às 17:51 (horário de Brasília). O programa é idêntico ao do pacote, e o auxiliar ficou `2755 root:alloy-hid`. **Sobre** mostra `0.3.0 · 623aebb`. No Hyprland, não há barra, botão de fechar nem **Controles de janela**, com **Sempre exibir** salvo antes no perfil. As preferências ficaram iguais |
+| Publicação | GitHub Releases `v0.3.0`, às 17:53, com o ok do responsável, o pacote e o `SHA256SUMS`. O pacote baixado da release é idêntico ao local |
