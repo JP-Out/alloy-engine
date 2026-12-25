@@ -234,3 +234,7 @@ Registro na sessão do usuário e, no Hyprland que não lê a pasta, uma linha p
 ## REF-072 · Áudio do A50 ao religar a base · 25/12/2026
 
 Os controles de áudio voltam sozinhos quando a base é conectada com o Alloy aberto. [Causa e correção](docs/NOTAS-USO.md#ref-072--recuperar-o-áudio-do-a50-ao-religar-a-base-com-o-alloy-aberto). [Validação](TESTING.md#ref-072--áudio-ao-religar-a-base) com uma base de mentira e no A50 real, em duas reconexões.
+
+## REF-073 · Janela segue o ambiente · 25/12/2026
+
+Sem barra nem botão de fechar no Hyprland; a opção **Controles de janela** saiu. [Decisão](docs/NOTAS-USO.md#ref-073--a-janela-segue-o-ambiente-sem-a-opção-controles-de-janela). [Validação](TESTING.md#ref-073--janela-segue-o-ambiente).

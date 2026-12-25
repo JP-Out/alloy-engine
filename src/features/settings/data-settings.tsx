@@ -28,7 +28,7 @@ import {
 } from "../../lib/ipc";
 import { Select } from "../../components/ui/select";
 import { Choice, SettingsDialog, SettingsRow } from "./controls";
-import { choices, settingsLabels } from "./options";
+import { choices, settingsLabels, type VisibleSetting } from "./options";
 import type { useSettings } from "./use-settings";
 
 type Mode = "reset" | "export" | "import" | "logs" | "export-logs";
@@ -196,6 +196,11 @@ export function DataSettings({
     return name === "batteryThreshold" ? `${value}%` : String(value);
   }
 
+  const changed = Object.entries(preview?.preview.patch ?? {}).filter(
+    ([key, value]) =>
+      key in settingsLabels &&
+      store.snapshot?.settings[key as VisibleSetting] !== value,
+  );
   const disabled = busy || store.pending;
   const errorLabel = error ?? (dialog ? store.error : null);
   return (
@@ -327,26 +332,16 @@ export function DataSettings({
             <div className="settings-dialog-content">
               <h3 className="font-semibold">{t("Preferências alteradas")}</h3>
               <dl className="settings-preview">
-                {Object.entries(preview.preview.patch)
-                  .filter(
-                    ([key, value]) =>
-                      store.snapshot?.settings[key as keyof GlobalSettings] !==
-                      value,
-                  )
-                  .map(([key, value]) => (
-                    <div key={key}>
-                      <dt>{t(settingsLabels[key as keyof GlobalSettings])}</dt>
-                      <dd>
-                        {displayValue(key as keyof GlobalSettings, value)}
-                      </dd>
-                    </div>
-                  ))}
+                {changed.map(([key, value]) => (
+                  <div key={key}>
+                    <dt>{t(settingsLabels[key as VisibleSetting])}</dt>
+                    <dd>{displayValue(key as keyof GlobalSettings, value)}</dd>
+                  </div>
+                ))}
               </dl>
-              {!Object.entries(preview.preview.patch).some(
-                ([key, value]) =>
-                  store.snapshot?.settings[key as keyof GlobalSettings] !==
-                  value,
-              ) && <p>{t("Nenhuma preferência global será alterada.")}</p>}
+              {changed.length === 0 && (
+                <p>{t("Nenhuma preferência global será alterada.")}</p>
+              )}
               {preview.preview.ignoredFields.length > 0 && (
                 <p>
                   {t("Campos ignorados")} ·{" "}

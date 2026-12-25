@@ -1,8 +1,4 @@
-import type {
-  AutostartSupport,
-  GlobalSettings,
-  WindowDecoration,
-} from "../../lib/contracts";
+import type { AutostartSupport, GlobalSettings } from "../../lib/contracts";
 import type { Text } from "../../lib/i18n";
 
 export const choices = {
@@ -14,11 +10,6 @@ export const choices = {
   closeAction: { quit: "Encerrar", tray: "Minimizar para a bandeja" },
   theme: { system: "Acompanhar o sistema", light: "Claro", dark: "Escuro" },
   defaultHomeView: { grid: "Grade", list: "Lista" },
-  windowControls: {
-    automatic: "Automático",
-    always_show: "Sempre exibir",
-    hide: "Ocultar",
-  },
   deviceOrder: {
     name_asc: "Nome (A–Z)",
     name_desc: "Nome (Z–A)",
@@ -37,18 +28,6 @@ export const choices = {
   previewRate: { economy: "Econômica", balanced: "Equilibrada", high: "Alta" },
 } as const;
 
-/** O que a janela mostra de fato, ou por que a opção não teve efeito (REF-023). */
-export const decorationDetails: Record<WindowDecoration, Text> = {
-  system: "A decoração padrão da plataforma está em uso.",
-  compositor: "O compositor gerencia a janela.",
-  titlebar:
-    "O Alloy mostra a própria barra de título, porque o compositor não desenha uma.",
-  unconfirmed:
-    "O Alloy pediu a barra de título, mas não reconhece esta sessão e ela pode não aparecer.",
-  kept: "Sem efeito nesta sessão: a decoração padrão foi mantida, porque pode não haver outro modo de fechar a janela.",
-  failed: "O sistema recusou a mudança. A decoração padrão foi mantida.",
-};
-
 /** O que ainda falta com o início automático ligado (REF-069). A linha do
  * Hyprland só aparece quando ele não lê a pasta de início automático. */
 export const autostartDetails: Partial<Record<AutostartSupport, Text>> = {
@@ -59,7 +38,11 @@ export const autostartDetails: Partial<Record<AutostartSupport, Text>> = {
 export const autostartFailure: Text =
   "Não foi possível alterar o início automático.";
 
-export const settingsLabels: Record<keyof GlobalSettings, Text> = {
+/** `windowControls` só existe para manter legíveis o banco e os arquivos
+ * exportados: não tem controle na tela nem efeito na janela (REF-073). */
+export type VisibleSetting = Exclude<keyof GlobalSettings, "windowControls">;
+
+export const settingsLabels: Record<VisibleSetting, Text> = {
   language: "Idioma",
   autostart: "Iniciar com o sistema",
   startMinimized: "Iniciar minimizado",
@@ -68,7 +51,6 @@ export const settingsLabels: Record<keyof GlobalSettings, Text> = {
   theme: "Tema",
   defaultHomeView: "Visualização padrão da Home",
   animations: "Animações da interface",
-  windowControls: "Controles de janela",
   detectDevices: "Detecção automática",
   showDisconnected: "Exibir desconectados",
   showUnsupported: "Exibir identificados sem suporte",

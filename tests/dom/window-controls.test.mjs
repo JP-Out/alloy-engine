@@ -1,5 +1,5 @@
-// REF-023: "Controles de janela" informa o que a janela mostra de fato e, sem
-// efeito, o motivo. O resultado vem do backend e é relido a cada mudança.
+// REF-073: a janela segue o ambiente. "Controles de janela" saiu de Aparência;
+// o valor salvo continua legível, mas não aparece em tela nenhuma.
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import {
@@ -20,43 +20,35 @@ let server;
 let App;
 let root;
 let container;
-let decoration = "compositor";
-let current = settings;
-let reads = 0;
-const patches = [];
+let imported = {};
+const current = {
+  ...settings,
+  settings: { ...settings.settings, windowControls: "always_show" },
+};
 
 const responses = {
   get_settings: () => current,
-  update_settings: ({ request }) => {
-    patches.push(request.patch);
-    current = {
-      ...current,
-      settings: { ...current.settings, ...request.patch },
-      revision: current.revision + 1,
-    };
-    if (request.patch.windowControls === "always_show") decoration = "titlebar";
-    return current;
-  },
-  get_desktop_info: () => {
-    reads += 1;
-    return {
-      version: "0.0.0",
-      commit: null,
-      system: "linux",
-      architecture: "x86_64",
-      session: "Hyprland",
-      decoration,
-      trayAvailable: false,
-      trayEffective: false,
-      autostart: "unavailable",
-      autostartEnabled: false,
-    };
-  },
+  get_desktop_info: () => ({
+    version: "0.0.0",
+    commit: null,
+    system: "linux",
+    architecture: "x86_64",
+    session: "Hyprland",
+    trayAvailable: false,
+    trayEffective: false,
+    autostart: "unavailable",
+    autostartEnabled: false,
+  }),
   list_inventory: () => inventory,
   refresh_inventory: () => inventory,
   watch_inventory: () => inventory,
   get_home_view_preference: () => ({ view: "grid", revision: 0 }),
   save_session_route: () => [],
+  preview_settings_import: () => ({
+    token: 1,
+    revision: current.revision,
+    preview: { patch: imported, ignoredFields: [], exceptions: [] },
+  }),
 };
 
 before(async () => {
@@ -81,43 +73,34 @@ after(async () => {
   window.close();
 });
 
-const shows = (text) => container.textContent.includes(text);
+const button = (label) =>
+  [...document.querySelectorAll("button")].find(
+    (item) => item.textContent.trim() === label,
+  );
 
-test("choosing Always show applies it at once and names who draws the bar", async () => {
-  assert.ok(shows("O compositor gerencia a janela."));
-  const trigger = [...container.querySelectorAll("button")].find(
-    (button) => button.textContent.trim() === "Automático",
-  );
-  await act(async () => trigger.click());
+async function previewImport(patch) {
+  imported = patch;
+  await act(async () => button("Importar").click());
   await settle();
-  const option = [...document.querySelectorAll('[role="option"]')].find(
-    (item) => item.textContent.trim() === "Sempre exibir",
-  );
-  await act(async () => option.click());
+  const dialog = document.querySelector('[role="dialog"], dialog');
+  const text = dialog.textContent;
+  await act(async () => button("Cancelar").click());
   await settle();
-  assert.deepEqual(patches, [{ windowControls: "always_show" }]);
-  assert.ok(shows("O Alloy mostra a própria barra de título"));
-  assert.ok(!shows("O compositor gerencia a janela."));
+  return text;
+}
+
+test("Aparência has no window controls option, even with one saved", () => {
+  assert.match(container.textContent, /Animações da interface/);
+  for (const text of ["Controles de janela", "Sempre exibir", "always_show"])
+    assert.ok(!container.textContent.includes(text), text);
 });
 
-test("changing the theme rereads the window, so the bar follows it", async () => {
-  const before = reads;
-  await act(async () =>
-    container.querySelector('button[aria-label="Ativar tema claro"]').click(),
-  );
-  await settle();
-  assert.ok(reads > before);
-});
+test("importing an old file does not announce the retired option", async () => {
+  const only = await previewImport({ windowControls: "hide" });
+  assert.match(only, /Nenhuma preferência global será alterada\./);
+  assert.doesNotMatch(only, /janela|hide/);
 
-test("an option without effect states the reason", async () => {
-  for (const [value, text] of [
-    ["unconfirmed", "não reconhece esta sessão e ela pode não aparecer"],
-    ["kept", "pode não haver outro modo de fechar a janela"],
-    ["failed", "O sistema recusou a mudança"],
-  ]) {
-    decoration = value;
-    await act(async () => window.dispatchEvent(new window.Event("focus")));
-    await settle();
-    assert.ok(shows(text), value);
-  }
+  const mixed = await previewImport({ windowControls: "hide", theme: "light" });
+  assert.match(mixed, /Tema/);
+  assert.doesNotMatch(mixed, /janela|hide|Nenhuma preferência/);
 });
