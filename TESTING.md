@@ -1644,7 +1644,9 @@ Liberado: os 19 efeitos no seletor, com brilho 1 a 5, interruptor, velocidade 0 
 
 ### Conferência curta: paleta, sentido e ritmo (REF-042)
 
-**Não executada.** `diagnosticos/redragon/testes/conferencia_vata.py` escreve no teclado e exige autorização. Com o Alloy fechado e o perfil 1 ativo:
+**Executada em 25/12/2026 (UTC)**, na versão `c5e603e`, com autorização: 12 gravações e, para repetir só o Corredor, mais 2. Nas duas vezes o teclado foi devolvido e relido. A paleta seguiu a ordem prevista, os dois sentidos deram o contrário dos rótulos do configurador e o ritmo bateu com a estimativa: Corredor, mediana de 3,21 s contra 3,24 s; Respiração, última volta de 7,38 s, igual à estimativa, com as outras entre 6,06 e 8,14 s.
+
+`diagnosticos/redragon/testes/conferencia_vata.py` escreve no teclado e cada execução exige nova autorização. Com o Alloy fechado e o perfil 1 ativo:
 
 ```sh
 sudo -g alloy-hid python3 diagnosticos/redragon/testes/conferencia_vata.py --executar
