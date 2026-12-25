@@ -127,7 +127,7 @@ A PSS inicial da Home ficou 38,16 MiB acima da referência da Etapa 02. Nesta s�
 
 ## Decoração e ciclo de vida da janela
 
-- Validar **Automático**, **Sempre exibir** e **Ocultar** em Hyprland, em uma sessão Linux convencional e em sessão desconhecida ou aninhada. Incluir X11 e Wayland com perfis de janela diferentes, além de XWayland em sessão tiling. Simular identificadores XDG ausentes, herdados e contraditórios e confirmar o fallback sem depender de comandos do compositor. Em Windows e macOS, executar a matriz quando cada plataforma entrar no escopo de suporte.
+- Validar a decoração da janela em Hyprland, em uma sessão Linux convencional e em sessão desconhecida ou aninhada. Incluir X11 e Wayland com perfis de janela diferentes, além de XWayland em sessão tiling. Simular identificadores XDG ausentes, herdados e contraditórios e confirmar o fallback sem depender de comandos do compositor. Em Windows e macOS, executar a matriz quando cada plataforma entrar no escopo de suporte.
 - Simular e ensaiar decoração nativa presente, ausente, imposta pelo compositor e de estado desconhecido. Confirmar que há no máximo um conjunto de botões e que as ações exibidas funcionam. Testar alteração em tempo real, aplicação adiada para a próxima abertura, falha durante a mudança e recuperação da janela. Verificar arraste, redimensionamento, minimizar, maximizar/restaurar ou tela cheia conforme as convenções de cada plataforma suportada.
 - Capturar a Home, as telas dos dispositivos e as Configurações globais com os botões personalizados presentes e ausentes nos dois temas. Conferir altura de 60 px e o mesmo eixo da marca dentro da área cliente, região de controles nativos quando aplicável, disponibilidade de Tema e Configurações e ordem de foco sem alvos invisíveis.
 - Exercitar fechamento pelo botão nativo, atalho ou comando normal do compositor e botão Alloy. Para **Encerrar**, confirmar saída limpa. Para **Minimizar para a bandeja**, confirmar interceptação, janela ocultada e retorno por **Abrir** com bandeja funcional. Sem host, verificar encerramento com a preferência preservada. Simular falha de ocultação e perda do host com a janela oculta, garantindo uma janela recuperável. Verificar que **Sair** e o fim normal da sessão encerram de fato e que eventos repetidos não iniciam duas transições.
@@ -1642,6 +1642,28 @@ O registro do perfil 1 era `06 05 00 00 00 5b 38 0a` antes e depois, e os três 
 
 Liberado: os 19 efeitos no seletor, com brilho 1 a 5, interruptor, velocidade 0 a 5, direção e cor onde cada um tem o controle. Os níveis intermediários não foram ensaiados nesses efeitos. Os controles novos ainda não foram usados pela tela do Alloy no teclado real.
 
+### Conferência curta: paleta, sentido e ritmo (REF-042)
+
+**Executada em 25/12/2026 (UTC)**, na versão `c5e603e`, com autorização: 12 gravações e, para repetir só o Corredor, mais 2. Nas duas vezes o teclado foi devolvido e relido. A paleta seguiu a ordem prevista, os dois sentidos deram o contrário dos rótulos do configurador e o ritmo bateu com a estimativa: Corredor, mediana de 3,21 s contra 3,24 s; Respiração, última volta de 7,38 s, igual à estimativa, com as outras entre 6,06 e 8,14 s.
+
+`diagnosticos/redragon/testes/conferencia_vata.py` escreve no teclado e cada execução exige nova autorização. Com o Alloy fechado e o perfil 1 ativo:
+
+```sh
+sudo -g alloy-hid python3 diagnosticos/redragon/testes/conferencia_vata.py --executar
+```
+
+São três partes, da mais importante para a menos. Cada uma começa com um Enter, `p` pula e `q` para tudo. Para fazer só algumas, passe os nomes depois de `--executar`. As perguntas não dizem o resultado esperado: no catálogo, a tela anunciava o sentido antes de o usuário responder.
+
+| Parte | Gravações | Duração | O que decide |
+| --- | --- | --- | --- |
+| `paleta` | até 5 | uns 2 min | Se `+0x11` escolhe as quatro cores do Surmount. |
+| `sentido` | 4 | 1 min | Para onde vão Lâmina Veloz e Vulto do Espectro com `ff` e `00`. O cálculo do firmware dá o contrário dos rótulos do configurador |
+| `ritmo` | 2 | uns 2 min | A volta de Respiração e de Corredor na velocidade mais lenta, contra 7,38 s e 3,24 s estimados. Corrige os tempos da prévia |
+
+Soma-se 1 gravação no fim, a da devolução: até 12 ao todo, que é também o teto do roteiro. No ritmo, um Enter a menos de 1 s do anterior não conta. As respostas são salvas uma a uma. As cópias, a trava e a devolução em qualquer saída são as do [roteiro automático](#roteiro-automático). Se o ensaio for cortado, devolva com `conferencia_vata.py --restaurar`: o `--restaurar` do outro roteiro não conhece a paleta e recusa a cópia, sem escrever, se ela tiver mudado.
+
+**Risco de escrever em `+0x11`.** É baixo, e as escritas de 25/12/2026 confirmaram. Antes delas, três caminhos do pacote oficial já concordavam: o configurador grava um byte em `42 × slot + 0x11`, pela mesma transação dos outros campos; o firmware lê esse byte só no Surmount; e o próprio teclado o muda, de 0 a 3, no caminho interno que alterna a cor. Valores de 4 em diante viram 0. O roteiro mostra o registro lido antes de escrever, recusa a parte se o byte não estiver entre 0 e 3, só escreve de 0 a 3 e para se qualquer outro byte mudar.
+
 ### Roteiro automático
 
 `diagnosticos/redragon/testes/efeitos_vata.py`. Exige autorização: escreve no teclado e a seleção de efeito fica na memória do aparelho. Com o Alloy fechado e o perfil 1 ativo:
@@ -1960,6 +1982,8 @@ Executada em 22/12/2026 no computador do usuário, com o commit `76f64e7` e tecl
 | Desligar a detecção e trocar os padrões globais | A prévia segue os padrões escolhidos |
 
 ## REF-023 · Sempre exibir
+
+> Substituída pela [REF-073](#ref-073--janela-segue-o-ambiente): a opção e a barra própria saíram. O registro abaixo é histórico.
 
 **Automatizado.** O teste da política em `src-tauri/src/platform/mod.rs` cobre as nove combinações de sessão e preferência, além do Hyprland sem barra própria. `tests/dom/window-controls.test.mjs` cobre a aplicação imediata, a releitura ao mudar o tema e o texto de cada motivo.
 
@@ -2715,4 +2739,100 @@ Para refazer os desenhos a partir do Figma: `node scripts/alloy-core-drawings.mj
 
 **Primeira tentativa no computador do usuário (24/12/2026).** A linha foi colada dentro do bloco `hl.on("hyprland.start", …)` existente, e o Alloy não abriu no login. Numa instância isolada do Hyprland dele, a linha aninhada foi ignorada e a mesma linha fora do bloco funcionou.
 
-**Falta no computador do usuário**, com o pacote instalado: colar a linha no fim de `modules/autostart.lua`, fora de qualquer bloco, sair e entrar na sessão com a chave ligada, com Iniciar minimizado e com a chave desligada. As sessões acima foram simuladas; nenhum GNOME ou KDE real foi usado.
+**Login real no computador do usuário (25/12/2026).** Com o pacote candidato 0.3.0-1 instalado, três logins, cada um numa sessão nova e na primeira tentativa (horário de Brasília):
+
+| Login | Resultado |
+| --- | --- |
+| 17:00, chave ligada | O Alloy abriu sozinho, uma vez, com a janela e as preferências anteriores. O texto e o botão **Copiar linha** sumiram |
+| 17:02, com **Iniciar minimizado** | Só o ícone na bandeja; a janela abriu por ele |
+| 17:03, chave desligada | Nada abriu, e a entrada de início automático não existe mais |
+
+O `autostart.lua` do usuário tem o comando direto dentro do bloco `hyprland.start` existente, e não a linha copiada do Alloy. Foi esse formato que os logins provaram; a linha copiada só foi provada na instância isolada. Nenhum GNOME ou KDE real foi usado.
+
+## REF-072 · Áudio ao religar a base
+
+**Ensaio isolado**, sem aparelho e sem tocar no som da sessão: `diagnosticos/astro-reconexao/ensaio.sh`, como usuário comum. Exige `cc`, `pkg-config`, o programa `pipewire` e os cabeçalhos dele, `python3` e namespaces de usuário liberados. O script sobe um PipeWire próprio em `/tmp` e um `/sys` descartável. A base de mentira (`base.c`) chega com o perfil desligado, ativa as três rotas 0,3 s depois e, ao sair, some do PipeWire e do USB. Cada volta usa endereço USB e identidade novos.
+
+| Código | Resultado em 25/12/2026, PipeWire 1.0.5 |
+| --- | --- |
+| v0.2.0 | Falha já na primeira conexão: as três rotas aparecem sem volume e sem escrita |
+| `b7cd961`, sem a correção | A mesma falha |
+| Com a correção | Três conexões seguidas, com os três volumes lidos e liberados em todas |
+
+O ensaio usa o observador de áudio real do Alloy, sem WirePlumber e sem a janela. O reconhecimento USB do modelo é fornecido pelo teste. O código do PipeWire que descarta os parâmetros foi lido em `src/pipewire/impl-device.c`.
+
+**A50 real, 25/12/2026, 13:32 (-03), `1318fcf`: passou.** O Alloy ficou aberto o tempo todo, e o cabo da base ficou uns 10 s fora em cada volta, sempre na mesma porta. Nada foi gravado no headset.
+
+| Volta | Balanço antes de tirar o cabo | Volume Game, Volume Chat, Balanço e Sensibilidade |
+| --- | --- | --- |
+| 1 | Todo no Chat | Ativos de novo em 0,3 s |
+| 2 | Todo no Game | Ativos de novo em 0,3 s |
+
+O tempo conta de quando as duas saídas reaparecem no PipeWire, com até cerca de 0,3 s de atraso na detecção. Depois de cada volta, os valores eram os mesmos: Game 100, Chat 100, balanço 0 e sensibilidade 83. Os volumes do sistema terminaram iguais aos do começo, e o balanço funcionou na conexão nova. No `283ad42`, sem a correção, a falha apareceu em 2 de 2 tentativas no A50, em 24/12/2026.
+
+**Sem teste:** religar em outra porta USB e religar com o headset desligado. A sensibilidade de antes do ensaio não foi anotada, então não há comparação com o valor inicial.
+
+## REF-073 · Janela segue o ambiente
+
+**Automatizado.** `src-tauri/src/platform/mod.rs` cobre a decoração por sessão. `crates/alloy-core/src/settings.rs` cobre a leitura e a gravação de `windowControls` com os três valores. `tests/dom/window-controls.test.mjs` cobre a ausência da opção em Aparência, com um valor salvo, e na prévia da importação.
+
+**Alloy Dev compilado, com dispositivos simulados (25/12/2026).** WebKitGTK 2.52.6, no contêiner, comparado com a main `b0e3156`. O valor antigo foi posto no banco antes de abrir.
+
+| Sessão e valor salvo | Antes | Depois |
+| --- | --- | --- |
+| Hyprland simulado (Sway sem bordas), Sempre exibir | Barra com título e botão de fechar | Sem barra; fechar pelo compositor encerra o Alloy |
+| Xfce (`xfwm4`, X11), Ocultar | Barra do sistema | A mesma barra, com os botões |
+| Wayland sem decoração do servidor (Weston, sessão anunciada como GNOME), Ocultar | Barra desenhada pelo GTK | A mesma barra, com o botão de fechar |
+
+Aparência sem **Controles de janela** no tema claro, e a janela sem barra nos dois temas. O botão invisível visto no computador do usuário não se repetiu no contêiner. Ele ficava na barra que saiu, com o CSS do Alloy; nas outras sessões, a barra é inteira do sistema.
+
+**Hyprland real, no computador do usuário (25/12/2026).** Uma rodada do `946aa9b`, em sessão isolada, fora da tela dele, com perfil descartável, `always_show` salvo e dispositivos simulados. **Aprovado.**
+
+- Sem barra, título nem botão de fechar, nos dois temas; "Fechar" também não está na árvore de acessibilidade.
+- Aparência só tem **Tema**, **Visualização padrão da Home** e **Animações da interface**. O valor antigo continua no banco.
+- Fechar por atalho do Hyprland encerra com código 0, sem processo restante.
+- No mesmo roteiro, o `f48ab79`, sem a mudança, mostrou a barra e a opção.
+
+**Limites.** O atalho do ensaio foi F12 ligado ao fechamento da janela, não o do usuário. Aparência foi fotografada só no tema claro. GNOME e KDE reais não foram ensaiados.
+
+## Release v0.3.0
+
+### Verificações do CI fora do GitHub (25/12/2026)
+
+Exceção da [política de release](RELEASE_POLICY.md#9-critérios-de-aceite-de-uma-stable), decidida pelo responsável só para esta versão: o CI do GitHub está desativado. Os passos dos três jobs de `ci.yml` rodaram no commit `cc87fff`, já com a REF-073, num contêiner Ubuntu 24.04, como usuário comum, com Node 26.13.1, npm 12.2.0 e Rust 1.100.1. O registro deste resultado muda só a documentação.
+
+| Job | Resultado |
+| --- | --- |
+| `rust-core` | Formatação, 180 testes do núcleo e contratos, sem falha |
+| `frontend` | Classificador, versão, Prettier, ESLint, tipos, 223 + 270 testes e build, sem falha |
+| `desktop-linux` | Clippy com `-D warnings`, 532 testes do workspace sem falha e build Tauri de release. 22 testes ignorados, que pedem aparelho, sessão real ou medição própria |
+
+### Retorno para a 0.2.0 no contêiner (25/12/2026)
+
+Feito pela revisão do PR #122 no commit `4a9abd0`, com as duas versões compiladas, canal Dev, aparelhos simulados e perfil descartável.
+
+| Passo | Resultado |
+| --- | --- |
+| A 0.2.0 cria tema e preset, e a 0.3.0 abre o perfil | Migração do schema 4 ao 10, com a cópia v4 em `backups/` e tudo mantido |
+| A 0.2.0 abre o perfil no schema 10 | Abre com o aviso, recusa leitura e escrita, e o arquivo fica idêntico (hash) |
+| [Procedimento da política](RELEASE_POLICY.md#retorno-a-uma-versão-anterior), com a cópia v4 | O tema e o preset de antes voltam. `--autostart` é ignorado, e a janela abre |
+| A 0.3.0 abre de novo | Migra outra vez, com uma segunda cópia |
+
+Pelo código, a 0.2.0 aceita os registros de segurança física que a 0.3.0 grava. O ensaio não cobre o pacote, o auxiliar nem aparelhos reais.
+
+### Pacote candidato 0.3.0-1 (25/12/2026)
+
+Gerado no commit `f48ab79`, no computador do usuário. Não é o pacote da release, que sai do checkout da tag. A [REF-073](#ref-073--janela-segue-o-ambiente) entrou depois dele. Ela não muda a migração, o início automático nem a abertura minimizada, então os três logins não foram repetidos.
+
+| Verificação | Resultado |
+| --- | --- |
+| Compilação | `makechrootpkg` em chroot limpo, uma vez. 5.412.742 bytes, SHA256 `2b4850939536accdd67713ac107931d5876cb5fd8c879d42bc2fd09227ba567a` |
+| Conteúdo | `namcap` só com os avisos esperados, nenhuma biblioteca faltando, nenhum caminho pessoal e CHANGELOG igual ao do commit |
+| Volta para a 0.2.0 | `pacman -U` num chroot separado, sem root no sistema real, a partir desse pacote: passou para a 0.2.0-1 e para a 0.2.0-1.1, com o auxiliar do teclado de cada uma e sem sobras |
+| Sessão isolada | Aceite e três logins em duas rodadas seguidas, todos os casos, com a atualização do schema 4 e interrupções |
+| Sistema real, logins | Pacote instalado e [três logins](#ref-069--iniciar-com-o-sistema) na primeira tentativa |
+| Sistema real, aceite | Dez conferências sem nenhuma falha, às 17:05 (horário de Brasília): o menu abre o pacote instalado; fechar a janela encerra o Alloy (sem registro de por qual caminho ela foi fechada); **Sobre** mostra `0.3.0 · f48ab79`; os temas claro e escuro ficam salvos; Alloy e Alloy Dev abrem juntos, cada um com os próprios dados; fechar o Dev não fecha o Alloy; as preferências terminam iguais |
+
+A 0.2.0-1.1 é um pacote de ensaio do início automático (commit `687e3f1`), nunca publicado.
+
+**Falta, depois da tag:** o pacote gerado do checkout dela, com duas compilações comparadas (pendência I7 da [política](RELEASE_POLICY.md#11-decisões-registradas-e-pendências)).

@@ -5,10 +5,7 @@ use std::sync::Mutex;
 
 use alloy_core::{
     CommandError, ErrorCode,
-    settings::{
-        AutostartSupport, CloseAction, DesktopInfo, GlobalSettings, Language, WindowControls,
-        WindowDecoration,
-    },
+    settings::{AutostartSupport, CloseAction, DesktopInfo, GlobalSettings, Language},
 };
 use tauri::{Manager, WebviewWindow};
 
@@ -47,34 +44,17 @@ enum SessionProfile {
     Unknown,
 }
 
-/// Resolves the preference for the session. `titlebar` tells whether the window
-/// carries its own title bar, which only [`prepare_window`] can install.
-fn decoration(
-    profile: SessionProfile,
-    requested: WindowControls,
-    titlebar: bool,
-) -> WindowDecoration {
-    match (profile, requested) {
-        (SessionProfile::Tiling, WindowControls::Automatic | WindowControls::Hide) => {
-            WindowDecoration::Compositor
-        }
-        (SessionProfile::Tiling, WindowControls::AlwaysShow) if titlebar => {
-            WindowDecoration::Titlebar
-        }
-        (SessionProfile::Tiling | SessionProfile::Unknown, WindowControls::AlwaysShow) => {
-            WindowDecoration::Unconfirmed
-        }
-        (_, WindowControls::Hide) => WindowDecoration::Kept,
-        _ => WindowDecoration::System,
-    }
+/// Hyprland draws no controls and the window manager closes the window, so the
+/// application asks for none there. Every other session keeps its own controls,
+/// because there may be no other way to close the window. The saved
+/// `window_controls` no longer takes part: the field stays only so that
+/// existing databases and exported files remain readable.
+fn decorated(profile: SessionProfile) -> bool {
+    profile != SessionProfile::Tiling
 }
 
 pub fn prepare_window(window: &WebviewWindow, settings: &GlobalSettings) {
-    #[cfg(target_os = "linux")]
-    if linux::session_profile(window) == SessionProfile::Tiling {
-        linux::install_titlebar(window);
-    }
-    apply(window, settings);
+    decorate(window);
     #[cfg(target_os = "linux")]
     linux::allow_clipboard(window);
     #[cfg(target_os = "linux")]
@@ -83,24 +63,18 @@ pub fn prepare_window(window: &WebviewWindow, settings: &GlobalSettings) {
     }
 }
 
-fn apply(window: &WebviewWindow, settings: &GlobalSettings) -> WindowDecoration {
+fn decorate(window: &WebviewWindow) {
     #[cfg(target_os = "linux")]
-    let (profile, titlebar) = (linux::session_profile(window), linux::has_titlebar(window));
+    let profile = linux::session_profile(window);
     #[cfg(not(target_os = "linux"))]
-    let (profile, titlebar) = (SessionProfile::Unknown, false);
+    let profile = SessionProfile::Unknown;
 
-    #[cfg(target_os = "linux")]
-    linux::style_titlebar(window, settings.theme);
-
-    let decoration = decoration(profile, settings.window_controls, titlebar);
-    let decorated = decoration != WindowDecoration::Compositor;
+    let decorated = decorated(profile);
     if !matches!(window.is_decorated(), Ok(current) if current == decorated)
         && window.set_decorations(decorated).is_err()
     {
         let _ = window.set_decorations(true);
-        return WindowDecoration::Failed;
     }
-    decoration
 }
 
 /// The commit embedded by `build.rs`, if the build knew it.
@@ -110,16 +84,12 @@ pub fn source_commit() -> Option<String> {
         .map(str::to_owned)
 }
 
-pub async fn desktop_info(
-    window: WebviewWindow,
-    settings: GlobalSettings,
-) -> Result<DesktopInfo, CommandError> {
+pub async fn desktop_info(window: WebviewWindow) -> Result<DesktopInfo, CommandError> {
     let (sender, mut receiver) = tauri::async_runtime::channel(1);
     let target = window.clone();
     let app = window.app_handle().clone();
     window
         .run_on_main_thread(move || {
-            let decoration = apply(&target, &settings);
             let version = target.app_handle().package_info().version.to_string();
             let send_info = move |session, tray_available, tray_effective| {
                 let _ = sender.try_send(DesktopInfo {
@@ -128,7 +98,6 @@ pub async fn desktop_info(
                     system: std::env::consts::OS.into(),
                     architecture: std::env::consts::ARCH.into(),
                     session,
-                    decoration,
                     tray_available,
                     tray_effective,
                     autostart: AutostartSupport::Unavailable,
@@ -346,31 +315,9 @@ mod tests {
     }
 
     #[test]
-    fn window_policy_reports_what_each_session_can_do() {
-        use SessionProfile::{Conventional, Tiling, Unknown};
-        use WindowControls::{AlwaysShow, Automatic, Hide};
-
-        for (profile, requested, expected) in [
-            (Tiling, Automatic, WindowDecoration::Compositor),
-            (Tiling, AlwaysShow, WindowDecoration::Titlebar),
-            (Tiling, Hide, WindowDecoration::Compositor),
-            (Conventional, Automatic, WindowDecoration::System),
-            (Conventional, AlwaysShow, WindowDecoration::System),
-            (Conventional, Hide, WindowDecoration::Kept),
-            (Unknown, Automatic, WindowDecoration::System),
-            (Unknown, AlwaysShow, WindowDecoration::Unconfirmed),
-            (Unknown, Hide, WindowDecoration::Kept),
-        ] {
-            assert_eq!(
-                decoration(profile, requested, profile == Tiling),
-                expected,
-                "{profile:?} {requested:?}"
-            );
-        }
-        // Without its own bar, Hyprland accepts the request and draws nothing (REF-023).
-        assert_eq!(
-            decoration(Tiling, AlwaysShow, false),
-            WindowDecoration::Unconfirmed
-        );
+    fn only_hyprland_goes_without_window_controls() {
+        assert!(!decorated(SessionProfile::Tiling));
+        assert!(decorated(SessionProfile::Conventional));
+        assert!(decorated(SessionProfile::Unknown));
     }
 }

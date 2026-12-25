@@ -377,6 +377,8 @@ Toda mudança incompatível de dados ou comportamento aparece na seção *Incomp
 | `v0.1.0` | Primeira Stable com o ASTRO A50 (Etapa 06.6) |
 | `v0.1.x` | Correções da primeira Stable |
 | `v0.2.0` | Integração consolidada do Redragon VATA PRO (Etapa 07) |
+| `v0.3.0` | Refinamentos das Ondas 1 a 6 do [NOTAS-USO](docs/NOTAS-USO.md#ordem-de-execução), sem o mouse DEX |
+| `v0.4.0` | Onda 7 (balanço invertido e animações) e mouse DEX, conforme os gates |
 | Posteriores | Conforme o [plano](IMPLEMENTATION_PLAN.md#sequência-das-próximas-etapas), inclusive a Etapa 08 de integração e qualidade |
 
 **Decisão.** Etapas de desenvolvimento não estão vinculadas a releases. Uma etapa pode terminar sem release, e uma release pode reunir várias etapas.
@@ -442,7 +444,7 @@ O procedimento foi exercitado com perfis descartáveis no teste `restoring_a_bac
 Uma release só é considerada apta à instalação quando:
 
 - os testes obrigatórios do [README](README.md#desenvolvimento-local) passam no commit da tag;
-- o CI do PR de preparação e do merge está verde;
+- o CI do PR de preparação e do merge está verde (exceção só para a 0.3.0, decidida pelo responsável em 25/12/2026: com o CI do GitHub desativado, as verificações dos três jobs rodam fora dele, no commit final, com o resultado em [TESTING.md](TESTING.md));
 - o build release e o pacote foram gerados a partir do checkout da tag em ambiente limpo, sem credenciais, com `namcap` sem erros não justificados;
 - a instalação, a abertura pelo Rofi e o encerramento pelo menu e pela bandeja foram verificados no sistema-alvo;
 - as funcionalidades incluídas foram validadas no binário instalado, e as não incluídas aparecem como indisponíveis;
@@ -493,7 +495,7 @@ Cada release traz, quando aplicável:
 | I1 | `app_id` Wayland efetivo com e sem `enableGTKAppId` e regras do Hyprland | Resolvido na 06.6.1: classe igual ao identifier pelo nome do programa ([TESTING.md](TESTING.md#canais-e-isolamento--0661)) |
 | I2 | Mecanismo de instância única por canal | Resolvido na 06.6.1: trava por canal e ativação por D-Bus ([detalhes](#detalhes-da-implementação-0661)) |
 | I3 | Lista exata de dependências de execução e biblioteca AppIndicator | Resolvido na 06.6.6: `namcap` e `ldd` ([TESTING.md](TESTING.md#pacote-arch--0666)). `libayatana-appindicator` é carregada por `dlopen` e declarada à mão |
-| I4 | XDG Autostart com o pacote instalado na sessão Hyprland | Implementado na REF-069; falta validar no login real. Antes disso: Limitação registrada na 06.6.8: o autostart não está implementado (`ServiceStatus::NotImplemented`), o pacote não instala entrada XDG e `xdg-desktop-autostart.target` está inativo na sessão. Nenhum mecanismo novo. Iniciar com o sistema e minimizado seguem indisponíveis |
+| I4 | XDG Autostart com o pacote instalado na sessão Hyprland | Resolvido na REF-069: [três logins reais](TESTING.md#ref-069--iniciar-com-o-sistema) com o pacote instalado, em 25/12/2026. Antes disso: Limitação registrada na 06.6.8: o autostart não está implementado (`ServiceStatus::NotImplemented`), o pacote não instala entrada XDG e `xdg-desktop-autostart.target` está inativo na sessão. Nenhum mecanismo novo. Iniciar com o sistema e minimizado seguem indisponíveis |
 | I5 | Ícones derivados da 03B e autorização dos recursos gráficos | Aprovado pelo responsável: uso da marca 03B original e dos recursos gráficos existentes autorizado na release pessoal; redistribuição pública não autorizada; identidade visual preservada integralmente |
 | I6 | Exclusão entre duas instâncias com hardware real | Ensaio autorizado opcional, depois de passar com transporte falso |
 | I7 | Reprodutibilidade de duas compilações da mesma tag | Medido na 06.6.6 com a origem candidata: binário e arquivos instalados idênticos; só `.PKGINFO` (`builddate`), `.BUILDINFO` e `.MTREE` diferem. Reconfirmar a partir da tag na release |

@@ -21,6 +21,8 @@ options!(Language {
     English
 });
 options!(CloseAction { Quit, Tray });
+// No longer offered or applied (REF-073). It stays so that databases and exported
+// files, including those the previous version reads, keep their format.
 options!(WindowControls {
     Automatic,
     AlwaysShow,
@@ -785,6 +787,22 @@ mod tests {
     }
 
     #[test]
+    fn the_retired_window_controls_keep_the_format_the_previous_version_reads() {
+        for value in ["automatic", "always_show", "hide"] {
+            let source = json!({
+                "product": "alloy-engine",
+                "version": 1,
+                "preferences": { "windowControls": value }
+            });
+            let current = GlobalSettings::default();
+            let preview = preview_import(source.to_string().as_bytes(), &current).unwrap();
+            assert!(preview.ignored_fields.is_empty());
+            let saved = serde_json::to_value(current.patched(&preview.patch).unwrap()).unwrap();
+            assert_eq!(saved["windowControls"], value);
+        }
+    }
+
+    #[test]
     fn battery_requires_a_valid_sample_and_rearms_only_after_recovery() {
         let mut global = GlobalSettings::default();
         let rule = BatteryPreference::Custom(25);
@@ -822,20 +840,6 @@ mod tests {
     }
 }
 
-// Who draws the window controls, or why the preference could not be applied.
-options!(WindowDecoration {
-    System,
-    Compositor,
-    // The application's own GTK title bar.
-    Titlebar,
-    // "Always show" in a session that may not draw the requested decoration.
-    Unconfirmed,
-    // "Hide" where no other way to close the window is guaranteed.
-    Kept,
-    // The window system refused the change.
-    Failed
-});
-
 // What turning autostart on still requires in this session (REF-069).
 options!(AutostartSupport {
     // Not the installed Stable: nothing is registered.
@@ -857,7 +861,6 @@ pub struct DesktopInfo {
     pub system: String,
     pub architecture: String,
     pub session: String,
-    pub decoration: WindowDecoration,
     pub tray_available: bool,
     pub tray_effective: bool,
     pub autostart: AutostartSupport,

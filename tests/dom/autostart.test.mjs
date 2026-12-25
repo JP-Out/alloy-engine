@@ -50,7 +50,6 @@ const responses = {
     system: "linux",
     architecture: "x86_64",
     session: "",
-    decoration: "system",
     trayAvailable: true,
     trayEffective: false,
     ...desktop,
