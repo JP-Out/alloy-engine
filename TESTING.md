@@ -1765,7 +1765,36 @@ Ao digitar, a cor fica mais forte. As cores intermediárias e o tempo até volta
 | Digitar rápido com a janela em foco | A prévia vai à cor forte e volta sozinha em uns 3 a 4,5 s |
 | Auxiliar anterior a esta versão | **Pedido inválido para o auxiliar de acesso.** Nada é enviado ao teclado |
 
-Falta usar a paleta pela tela do Alloy com o teclado real.
+Falta usar a paleta pela tela do Alloy com o teclado real. O PR que a libera espera esse teste.
+
+#### Roteiro pela tela, não executado
+
+Grava no teclado: exige autorização própria, com o número de gravações. São sete, já com a devolução: quatro da paleta (passos 1 a 3 e 7) e três das fileiras de Lâmina Veloz (passos 4 a 6), que podem ser pulados. Uns 3 minutos.
+
+**Antes**
+
+1. Compilar nesta versão o Alloy Dev e o auxiliar, e instalar o auxiliar com `scripts/vata-helper-dev.sh install`, que pede a senha. O anterior não conhece a paleta e recusa o passo 2 sem enviar nada.
+2. Fechar todo Alloy aberto e deixar o perfil 1 ativo.
+3. Ler e guardar os três registros. O roteiro conta com Sólido, brilho acima de zero, velocidade `00` e paleta `00`, como na última leitura. Se algum for diferente, parar e refazer os passos e a conta.
+4. Abrir o Alloy Dev em Iluminação com `ALLOY_VATA_READ=helper ALLOY_VATA_WRITE=enabled`.
+
+**Na tela**, um gesto por vez, esperando a confirmação:
+
+| Passo | Gesto | Grava | O que responder |
+| --- | --- | --- | --- |
+| 1 | Escolher **Surmount** | `+0x00` = `11` | A paleta marcada na tela é a cor do teclado? |
+| 2 | Escolher a paleta **Azul** e digitar rápido por uns 5 segundos | `+0x11` = `03` | O teclado mudou junto com a tela? A prévia reagiu à digitação como o teclado? |
+| 3 | Escolher a paleta **Vermelho** | `+0x11` = `00` | A cor voltou? |
+| 4 | Escolher **Lâmina Veloz** | `+0x00` = `03` | Nada: rápido demais para julgar |
+| 5 | Levar a velocidade a 0% e soltar uma vez só | `+0x02` = `05` | Para que lado vão as três fileiras de cima? E as três de baixo? |
+| 6 | Levar a velocidade a 100% e soltar uma vez só | `+0x02` = `00` | Nada: é a devolução |
+| 7 | Escolher **Sólido** | `+0x00` = `06` | A cor de sempre voltou? |
+
+No passo 5, perguntar cada grupo de fileiras em separado, sem dizer o esperado e com a prévia fora da vista: ela já mostra a resposta.
+
+**Depois:** fechar o Alloy, reler e comparar os três registros com a cópia. Amarelo e Verde não são repetidos pela tela: os bytes já foram vistos no teclado e o caminho é o mesmo.
+
+**Se parar no meio:** na tela, escolher Surmount e Vermelho, depois Lâmina Veloz e 100%, depois Sólido, pulando o que não tiver mudado. Se uma gravação ficar sem confirmação, o Alloy bloqueia a conexão: não repetir, reler os registros e pedir nova autorização para devolver pela cópia.
 
 ### Prévia com a janela fora de vista
 

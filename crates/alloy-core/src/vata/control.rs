@@ -633,4 +633,27 @@ mod tests {
             Err(Refusal::NotPermitted)
         );
     }
+
+    /// Roteiro da paleta pela tela (TESTING.md): sete gravações, uma por
+    /// gesto, e o registro volta ao original.
+    #[test]
+    fn the_palette_session_returns_the_original_in_seven_writes() {
+        let start = with(&original(), [6, 5, 0, 0, 0, 0x5b, 0x38, 0x0a]);
+        let gestures = [
+            Intent::Effect { id: 17 },
+            Intent::Palette { position: 3 },
+            Intent::Palette { position: 0 },
+            Intent::Effect { id: 3 },
+            Intent::Speed { value: 0 },
+            Intent::Speed { value: 5 },
+            Intent::Effect { id: 6 },
+        ];
+        assert_eq!(start.records[0][usize::from(PALETTE_OFFSET)], 0);
+        let mut raw = start.clone();
+        for intent in gestures {
+            let change = resolve(intent, &raw, Some(5)).unwrap();
+            raw = writing::plan(change, &raw).unwrap().expected(&raw);
+        }
+        assert_eq!(raw, start);
+    }
 }
