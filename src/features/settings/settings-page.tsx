@@ -30,12 +30,7 @@ import { Select } from "../../components/ui/select";
 import { Choice, SettingsRow, Switch } from "./controls";
 import { DataSettings } from "./data-settings";
 import { AutostartRows } from "./autostart";
-import {
-  autostartFailure,
-  choices,
-  decorationDetails,
-  settingsLabels,
-} from "./options";
+import { autostartFailure, choices, settingsLabels } from "./options";
 import { holdScroll } from "../navigation/reload";
 import { activeCategory, endSpace, sectionTarget } from "./scroll";
 import type { useSettings } from "./use-settings";
@@ -349,10 +344,6 @@ export function SettingsPage({
                   {select("theme")}
                   {select("defaultHomeView")}
                   {toggle("animations")}
-                  {select(
-                    "windowControls",
-                    desktop ? decorationDetails[desktop.decoration] : undefined,
-                  )}
                 </>,
               )}
               {card(

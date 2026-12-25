@@ -382,8 +382,7 @@ pub async fn save_session_route(
 
 #[tauri::command]
 pub async fn get_desktop_info(window: WebviewWindow) -> Result<DesktopInfo, CommandError> {
-    let settings = get_settings(window.app_handle().clone()).await?;
-    platform::desktop_info(window, settings.settings).await
+    platform::desktop_info(window).await
 }
 
 #[tauri::command]

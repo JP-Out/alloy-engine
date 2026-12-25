@@ -244,13 +244,12 @@ export type SettingsUpdate = { expectedRevision: number, patch: Partial<GlobalSe
 export type PortableException = { reference: string, customName?: string | null, battery?: BatteryPreference, keyboard?: KeyboardPreference, highlightKeys?: boolean, };
 export type ImportPreview = { patch: Partial<GlobalSettings>, ignoredFields: Array<string>, exceptions: Array<PortableException>, };
 export type ImportAssociation = { reference: string, id: DeviceId, };
-export type WindowDecoration = "system" | "compositor" | "titlebar" | "unconfirmed" | "kept" | "failed";
 export type AutostartSupport = "unavailable" | "ready" | "hyprland" | "unconfirmed";
 export type DesktopInfo = { version: string, 
 /**
  * Short commit the build came from, or `None` when it is unknown.
  */
-commit: string | null, system: string, architecture: string, session: string, decoration: WindowDecoration, trayAvailable: boolean, trayEffective: boolean, autostart: AutostartSupport, 
+commit: string | null, system: string, architecture: string, session: string, trayAvailable: boolean, trayEffective: boolean, autostart: AutostartSupport, 
 /**
  * Whether the application is registered to start with the session.
  */
