@@ -2739,4 +2739,11 @@ O tempo conta de quando as duas saídas reaparecem no PipeWire, com até cerca d
 
 Aparência sem **Controles de janela** no tema claro, e a janela sem barra nos dois temas. O botão invisível visto no computador do usuário não se repetiu no contêiner. Ele ficava na barra que saiu, com o CSS do Alloy; nas outras sessões, a barra é inteira do sistema.
 
-**Falta** o ensaio no Hyprland real. GNOME e KDE reais não foram ensaiados.
+**Hyprland real, no computador do usuário (25/12/2026).** Uma rodada do `946aa9b`, em sessão isolada, fora da tela dele, com perfil descartável, `always_show` salvo e dispositivos simulados. **Aprovado.**
+
+- Sem barra, título nem botão de fechar, nos dois temas; "Fechar" também não está na árvore de acessibilidade.
+- Aparência só tem **Tema**, **Visualização padrão da Home** e **Animações da interface**. O valor antigo continua no banco.
+- Fechar por atalho do Hyprland encerra com código 0, sem processo restante.
+- No mesmo roteiro, o `f48ab79`, sem a mudança, mostrou a barra e a opção.
+
+**Limites.** O atalho do ensaio foi F12 ligado ao fechamento da janela, não o do usuário. Aparência foi fotografada só no tema claro. GNOME e KDE reais não foram ensaiados.
