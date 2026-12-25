@@ -2796,4 +2796,17 @@ Gerado no commit `f48ab79`, no computador do usuário. Não é o pacote da relea
 
 A 0.2.0-1.1 é um pacote de ensaio do início automático (commit `687e3f1`), nunca publicado.
 
-**Falta, depois da tag:** o pacote gerado do checkout dela, com duas compilações comparadas (pendência I7 da [política](RELEASE_POLICY.md#11-decisões-registradas-e-pendências)).
+### Pacote da release v0.3.0 (25/12/2026)
+
+O responsável aprovou o merge do PR #122 e a tag. Compilado no computador do usuário.
+
+| Passo | Resultado |
+| --- | --- |
+| Tag | Anotada `v0.3.0` (objeto `c9e2bd5`) no commit de merge `623aebbf332c639f3ce13dee1c70b6dd2c954dd2`, enviada ao GitHub |
+| Origem | Clone limpo da tag e `make-source.sh v0.3.0`. O tar descomprimido tem SHA256 `80e480fa523794865c38f8644a42af8aa9c0326b5ed1ddaf2dd34ffbe16d694b`, igual ao gerado do mesmo commit no contêiner |
+| Compilações | Duas com `makechrootpkg -c -u`, no mesmo chroot. Os 63 itens têm tipo, modo, dono e conteúdo idênticos. `.PKGINFO` e `.BUILDINFO` só diferem na data; o `.MTREE` não foi comparado. Pacote da primeira: `alloy-engine-0.3.0-1-x86_64.pkg.tar.zst`, 5.410.861 bytes, SHA256 `b18708b2f6963ee7ad24b965ae3b798e5433abb70b458209f748656fbdd7ee2b` |
+| Conteúdo | `namcap` com os mesmos cinco avisos do candidato, nenhuma biblioteca faltando, nenhum caminho pessoal e auxiliar `0755 root:root` |
+| Sessão isolada | Conferência curta do pacote da tag, em duas rodadas, sem falha |
+| Atualização e volta, em chroot | A partir da 0.2.0-1 e da 0.2.0-1.1, com volta idêntica, e por cima do candidato |
+| Sistema real | Instalado às 17:51 (horário de Brasília). O programa é idêntico ao do pacote, e o auxiliar ficou `2755 root:alloy-hid`. **Sobre** mostra `0.3.0 · 623aebb`. No Hyprland, não há barra, botão de fechar nem **Controles de janela**, com **Sempre exibir** salvo antes no perfil. As preferências ficaram iguais |
+| Publicação | GitHub Releases `v0.3.0`, às 17:53, com o ok do responsável, o pacote e o `SHA256SUMS`. O pacote baixado da release é idêntico ao local |
