@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Evitar textos explicativos sobre o funcionamento interno da interface (tooltips e notas do tipo "como isso funciona"): manter apenas mensagens curtas que informem um fato ou um estado úteis ao usuário. Manter tudo padronizado: usar somente as cores, os tamanhos e os espaçamentos já definidos no Design System (quadro Foundations do Figma: https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65), sem inventar valores novos; se faltar um valor, defini-lo primeiro no Figma a partir dos tokens existentes. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 16 referências pendentes — nenhuma de interface, 4 de lógica e 12 de prototipação.
+**Resumo:** 12 referências pendentes — 1 de interface, nenhuma de lógica e 11 de prototipação.
 
 ## Ordem de execução
 
@@ -142,18 +142,28 @@ Uma referência por PR, nesta ordem. Antes do código, o usuário aprova o prot�
 
 As REFs 066 e 067 chegam juntas ao usuário: sem o enquadramento, a tela de importação fica diferente do protótipo.
 
-### Onda 7 — Balanço invertido, animações e botões de janela (v0.4.0)
+### Onda 7 — Mouse DEX, balanço invertido, botões de janela e animações (v0.4.0)
 
-Fica no fim da fila. A REF-071 vem antes; a REF-070 começa só depois que as outras referências estiverem prontas.
+Os itens 1 e 2 andam em sequência; os itens 3, 4 e 5 são independentes e podem andar em paralelo com eles. A REF-070 começa só depois que os outros estiverem prontos.
 
-A REF-075 (pesquisa nas Configurações) está registrada, sem onda definida.
+| Ordem | REF              | O que é                                                                | Depende de                                                                  |
+| ----- | ---------------- | ---------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| 1     | REF-048, REF-050 | Mouse DEX no app: ler, ajustar e gravar                                | PR #102 e a ordem abaixo |
+| 2     | REF-077          | Textos de desconexão iguais no headset e no mouse                      | PR #102, que mexe na mesma tela                                             |
+| 3     | REF-071          | Balanço com Chat à esquerda e Game à direita, como nos botões do fone  | Lados conferidos no fone; aprovação no Figma                                |
+| 4     | REF-074          | Botões de janela ao lado da engrenagem, fora do Hyprland               | Aprovação no Figma; mover e redimensionar próprios                          |
+| 5     | REF-076          | Dados de **Sobre** lidos pelo leitor de tela                           | —                                                                           |
+| 6     | REF-070          | Animações mais ricas e, em seguida, a opção de reduzi-las e poupar CPU | Itens 1 a 5; aprovação no Figma                                             |
 
-| Ordem | REF     | O que é                                                                | Depende de                                     |
-| ----- | ------- | ---------------------------------------------------------------------- | ---------------------------------------------- |
-| 1     | REF-071 | Balanço com Chat à esquerda e Game à direita, como nos botões do fone  | Aprovação no Figma                             |
-| 2     | REF-070 | Animações mais ricas e, em seguida, a opção de reduzi-las e poupar CPU | Demais referências prontas; aprovação no Figma |
-| 3     | REF-074 | Botões de janela ao lado da engrenagem, fora do Hyprland               | Mover e redimensionar próprios                 |
-| 4     | REF-076 | Dados de **Sobre** lidos pelo leitor de tela                           | —                                              |
+**Mouse DEX.** Em 25/12/2026, o usuário decidiu que a v0.4.0 leva o mouse completo: ler, ajustar e gravar. A decisão define o escopo; cada gravação na memória do mouse continua pedindo backup e autorização própria. Um PR por passo, nesta ordem:
+
+1. Leitura do mouse real, só no canal Dev (PR #102).
+2. Ajuste ao vivo de DPI, LOD e taxa.
+3. [Ensaio dos níveis](../diagnosticos/logitech-dex/PERFIL.md#ensaio-dos-níveis-de-dpi--ref-050), com quatro gravações. Não depende do passo 2.
+4. **Gravar no mouse** no aparelho, depois dos passos 2 e 3.
+5. Liberação na Stable, com a regra udev no pacote.
+
+**Fora da v0.4.0:** a REF-075 (pesquisa nas Configurações) segue sem onda definida, a REF-051 segue guardada como ideia e a REF-068 espera uma nova ocorrência.
 
 ## Interface e consistência visual
 
@@ -471,6 +481,22 @@ Ajustes de aparência, layout e padronização de componentes com referência vi
   - Em duas colunas, os painéis mantêm os 524 px da REF-061. Com os painéis empilhados, o texto ocupa a altura de um item, e criar o primeiro preset não desloca a memória do headset.
   - Texto inteiro e centralizado nos dois temas e idiomas, até 360 px de janela.
 - **Status:** Concluída (22/12/2026, merge do PR #82). Textos aprovados pelo usuário em 22/12/2026. Validada no WebKitGTK com dispositivos simulados, sem ensaio no computador do usuário. Ver a [validação](../TESTING.md#ref-062--texto-de-meus-presets-vazio).
+
+### REF-077 — Textos de desconexão iguais no headset e no mouse
+
+- **Data:** 25/12/2026
+- **Status:** Protótipo aprovado pelo usuário em 25/12/2026. Falta o código, para a v0.4.0.
+- **Área:** ASTRO A50 e mouse DEX / Controles e Configurações
+- **Categoria:** Interface
+- **Comportamento desejado:**
+  - Sem USB, os dois mostram **Desconectado** em Controles, com o ícone `unlink` e o aviso **Dispositivo indisponível.**
+  - Nas Configurações do A50 sem USB, a linha Headset mostra **Desconectado** em vez de **Sem resposta**.
+  - Com o mouse respondendo, o cabeçalho mostra **Conectado** em vez de **Mouse conectado**. Substitui o texto da REF-048 e segue a REF-055.
+- **Não muda:** o headset desligado continua **Desligado**. O mouse desligado continua **Sem resposta**, porque o Alloy não distingue desligado de dormindo.
+- **Desenho:** [prancha no Figma](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=961-114938).
+- **Critérios de aceite:** telas iguais à prancha, nos dois temas e nos dois idiomas; nenhum texto muda no teclado.
+- **Relacionadas:** REF-048 e REF-055.
+- **Evidência:** pedido e aprovação do usuário por voz em 25/12/2026.
 
 ## Lógica e comportamento funcional
 
