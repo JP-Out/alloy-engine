@@ -3,7 +3,9 @@ import binascii
 from contextlib import nullcontext
 import io
 import json
+import os
 from pathlib import Path
+import signal
 import struct
 import sys
 import tempfile
@@ -35,7 +37,7 @@ class Dex:
         self.imagem = bytearray(imagem)
         self.radio, self.instancia, self.ligado = False, 1, True
         self.gravacoes, self.avisos, self.ajustes = 0, [], []
-        self.falha, self.carga = None, 80
+        self.falha, self.carga, self.mudos = None, 80, 0
         self.recebidos = None
         self.partir()
 
@@ -72,7 +74,8 @@ class Dex:
                 versao = {1: b"\7\2", 2: b"\0\x11", 4: b"\2\x11"}[pacote[4]]
                 resposta = b"\x10" + pacote[1:5] + versao
         else:
-            if not self.ligado:
+            if not self.ligado or self.mudos:
+                self.mudos -= bool(self.mudos)
                 raise TimeoutError
             recurso = next(r for r, i in INDICES.items() if i == pacote[2])
             dados = self.responder(recurso, pacote[3] >> 4, pacote[4:])
@@ -154,6 +157,7 @@ class Niveis(unittest.TestCase):
                 (n, "localizar_cabo", self.dex.localizar(False)),
                 (n, "localizar_receptor", self.dex.localizar(True)),
                 (n, "esperar", self.dex.obedecer), (n.time, "sleep", Mock()),
+                (n, "SILENCIO", 0),
                 (n.hid, "exchange", self.dex.exchange),
                 (n.hid, "open_hid", lambda _: abrir("/dev/null", n.os.O_RDONLY)),
                 (sys, "stdout", io.StringIO())):
@@ -194,6 +198,8 @@ class Niveis(unittest.TestCase):
         self.assertEqual(bytes(self.dex.imagem), self.base)
         self.assertEqual((self.dex.gravacoes, self.dex.modo), (n.GRAVACOES, 1))
         self.assertIn(n.EDITADO, self.dex.ajustes)
+        # O modo temporário termina no nível que a memória aplica ao ligar.
+        self.assertEqual(self.dex.ajustes[-1], n.ORIGINAL[0])
         self.assertEqual(len(self.dex.avisos), 6)
         for fase in n.FASES:
             self.assertEqual(self.eventos(fase)[-1]["evento"], "confirmada")
@@ -264,6 +270,63 @@ class Niveis(unittest.TestCase):
         self.assertEqual(self.dex.gravacoes, 0)
         self.executar()
         self.assertEqual((bytes(self.dex.imagem), self.dex.gravacoes), (self.base, n.GRAVACOES))
+
+    def test_so_comeca_com_carga_para_a_gravacao_pelo_receptor(self):
+        self.dex.carga = 49
+        with self.assertRaisesRegex(RuntimeError, "mínimo 50%"):
+            self.executar()
+        self.assertEqual(self.dex.gravacoes, 0)
+
+    def test_leitura_sem_resposta_depois_de_gravar_se_repete_sem_novo_envio(self):
+        troca = self.dex.troca
+
+        def calar(fd, pacote):
+            resposta = troca(fd, pacote)
+            if pacote[3] >> 4 == 8:
+                self.dex.mudos = 1
+            return resposta
+
+        with patch.object(n.e, "troca", calar):
+            self.executar()
+        self.assertEqual((bytes(self.dex.imagem), self.dex.gravacoes), (self.base, n.GRAVACOES))
+
+    def test_interrupcao_so_vale_depois_do_envio_e_da_conferencia(self):
+        troca = self.dex.troca
+
+        def interromper(fd, pacote):
+            if self.dex.gravacoes == 0 and pacote[3] >> 4 == 7:
+                os.kill(os.getpid(), signal.SIGINT)
+            return troca(fd, pacote)
+
+        with patch.object(n.e, "troca", interromper), self.assertRaises(KeyboardInterrupt):
+            self.executar()
+        self.assertEqual(self.dex.gravacoes, 1)
+        self.assertEqual(bytes(self.dex.imagem), n.montar(self.base)["cabo-1"])
+        self.assertIn("cabo-1", [evento["evento"] for evento in self.eventos("cabo")])
+
+    def test_ciclo_curto_do_interruptor_pede_outro(self):
+        respostas = iter([False, False, False, True, False, False, False, True])
+        conexao = Mock(responde=lambda: next(respostas))
+        avisos = []
+
+        def esperar(texto, pronto):
+            avisos.append(texto)
+            self.assertTrue(pronto())
+
+        with patch.object(n, "esperar", esperar), patch.object(n, "SILENCIO", 10), \
+                patch.object(n.time, "monotonic", Mock(side_effect=[0, 1, 2, 20, 31, 32])):
+            n.Ensaio.religar_pelo_interruptor(conexao)
+        self.assertEqual(len([a for a in avisos if "interruptor" in a]), 2)
+
+    def test_parada_explica_se_ficou_gravacao_pela_metade(self):
+        ensaio = n.Ensaio(None, self.raiz)
+        ensaio.explicar(KeyboardInterrupt())
+        self.assertIn("PAROU: interrompido", sys.stdout.getvalue())
+        self.assertIn("Nenhuma gravação", sys.stdout.getvalue())
+        self.parar_na_segunda_gravacao()
+        ensaio.explicar(RuntimeError("depois"))
+        self.assertIn("não continua sozinho", sys.stdout.getvalue())
+        self.assertEqual((self.raiz / "erros.log").stat().st_mode & 0o777, 0o600)
 
     def test_memoria_diferente_da_referencia_nao_recebe_nada(self):
         self.dex.imagem[300] ^= 1
