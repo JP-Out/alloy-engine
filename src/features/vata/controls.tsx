@@ -43,7 +43,12 @@ import {
   type Levels,
 } from "../../lib/level-scale";
 import { rangeKeys, useRangeGesture } from "../../lib/range-gesture";
-import { directionLabels, effectName, type DirectionChoice } from "./model";
+import {
+  directionLabels,
+  directionOrder,
+  effectName,
+  type DirectionChoice,
+} from "./model";
 
 /**
  * Slider de níveis em escala percentual (REF-040). `levels` são os níveis que
@@ -422,8 +427,9 @@ export function EffectPicker({
 
 const directionIcons = {
   up_down: [ArrowUp, ArrowDown],
-  spread_gather: [Maximize2, Minimize2],
+  gather_spread: [Minimize2, Maximize2],
   left_right: [ArrowLeft, ArrowRight],
+  right_left: [ArrowRight, ArrowLeft],
 } as const satisfies Record<DirectionSet, readonly unknown[]>;
 
 /** Duas opções com ícone e texto. Sem valor reconhecido, nenhuma fica ativa. */
@@ -441,12 +447,12 @@ export function DirectionControl({
   onChange: (value: DirectionChoice) => void;
 }) {
   const t = useText();
-  const choices: readonly DirectionChoice[] = ["first", "second"];
   return (
     <div role="radiogroup" aria-labelledby={labelId} className="vata-segmented">
-      {choices.map((choice, index) => {
-        const Icon = directionIcons[set][index === 0 ? 0 : 1];
-        const label = directionLabels[set][index === 0 ? 0 : 1];
+      {directionOrder(set).map((choice) => {
+        const index = choice === "first" ? 0 : 1;
+        const Icon = directionIcons[set][index];
+        const label = directionLabels[set][index];
         return (
           <button
             key={choice}

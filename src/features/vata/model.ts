@@ -86,12 +86,23 @@ export function effectName(mode: number, unknown: string) {
 
 export type DirectionChoice = "first" | "second";
 
-/** `0xff` é a primeira opção e `0x00` a segunda (MATRIZ_EFEITOS.md). */
+/** `0xff` é a primeira opção e `0x00` a segunda, como visto no teclado. */
 export const directionLabels = {
   up_down: ["Para cima", "Para baixo"],
-  spread_gather: ["Espalhar", "Convergir"],
+  gather_spread: ["Convergir", "Espalhar"],
   left_right: ["Para a esquerda", "Para a direita"],
+  right_left: ["Para a direita", "Para a esquerda"],
 } as const satisfies Record<DirectionSet, readonly [Text, Text]>;
+
+/**
+ * Ordem dos botões. A posição na tela não muda de um efeito para o outro, mesmo
+ * quando o byte de cada sentido é o contrário.
+ */
+export function directionOrder(set: DirectionSet): readonly DirectionChoice[] {
+  return set === "right_left" || set === "gather_spread"
+    ? ["second", "first"]
+    : ["first", "second"];
+}
 
 export const paletteChoices = [
   { name: "Vermelho", color: { r: 255, g: 0, b: 0 } },

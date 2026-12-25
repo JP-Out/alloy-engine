@@ -94,7 +94,7 @@ const steps = (from: Cell, to: Cell) =>
   rounded(from.col - to.col) + rounded(from.row - to.row);
 
 /** Ondas de Lâmina Veloz: atraso de cada fileira, em colunas. */
-const BLADE = [0, 0, 0, 3, 7, 8];
+const BLADE = [1, 1, 0, 5, 1, 2];
 const TORNADO_UNIT = 12.8;
 /** Passagem Dupla: colunas percorridas em cada sentido e passos por coluna. */
 const SWEEP = 27;
@@ -150,14 +150,17 @@ export const MOTIONS: Readonly<Record<number, Motion>> = {
       return Math.max(0, 1 - Math.min(away, 24 - away) / 5);
     },
   },
-  // Lâmina Veloz: ondas estreitas, deslocadas de uma fileira para a outra.
+  // Lâmina Veloz: ondas estreitas. As três fileiras de cima vão para a direita
+  // e as três de baixo voltam para a esquerda.
   3: {
     kind: "level",
     ticks: 5,
     slower: 5,
     still: 0,
-    at: ({ col, row }, step) =>
-      0.3 + 0.7 * triangle((col + (BLADE[row] ?? 0) + step / 5) / 19.2),
+    at: ({ col, row }, step) => {
+      const wave = (row < 3 ? col : -col) + (BLADE[row] ?? 0);
+      return 0.3 + 0.7 * triangle((wave - step / 5) / 19.2);
+    },
   },
   // Respiração: o teclado inteiro junto, sem parar no escuro.
   5: {
@@ -269,14 +272,14 @@ export const MOTIONS: Readonly<Record<number, Motion>> = {
       return fade(Math.min(going, coming) * SWEEP_PACE);
     },
   },
-  // Vulto do Espectro: anéis coloridos que se abrem a partir do O.
+  // Vulto do Espectro: anéis coloridos que se fecham no O.
   18: {
     kind: "hue",
     ticks: 20.2,
     slower: 0,
     still: 0,
     at: ({ col, row }, step) =>
-      28 * Math.hypot(col - HUB.col, 1.5 * (row - HUB.row)) - turn(step),
+      28 * Math.hypot(col - HUB.col, 1.5 * (row - HUB.row)) + turn(step),
   },
 };
 

@@ -36,13 +36,16 @@ pub enum FieldKind {
     Palette,
 }
 
-/// Par de rótulos de direção. O valor bruto `0xff` é sempre o primeiro.
+/// Par de rótulos de direção. O valor bruto `0xff` é sempre o primeiro. Vale o
+/// sentido visto no teclado: em Lâmina Veloz e no Vulto do Espectro ele é o
+/// contrário do rótulo do configurador (TESTING.md).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "snake_case")]
 pub enum DirectionSet {
     UpDown,
-    SpreadGather,
+    GatherSpread,
     LeftRight,
+    RightLeft,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
@@ -194,7 +197,7 @@ const NONE: Controls = Controls {
 };
 
 fn controls(id: u8) -> Controls {
-    use DirectionSet::{LeftRight, SpreadGather, UpDown};
+    use DirectionSet::{GatherSpread, LeftRight, RightLeft, UpDown};
     match id {
         1 | 6 | 16 => Controls {
             color: true,
@@ -208,7 +211,7 @@ fn controls(id: u8) -> Controls {
         },
         3 => Controls {
             speed: true,
-            direction: Some(LeftRight),
+            direction: Some(RightLeft),
             color: true,
             ..NONE
         },
@@ -231,7 +234,7 @@ fn controls(id: u8) -> Controls {
             ..NONE
         },
         18 => Controls {
-            direction: Some(SpreadGather),
+            direction: Some(GatherSpread),
             ..NONE
         },
         _ => NONE,
@@ -466,11 +469,23 @@ mod tests {
         assert_eq!(
             known(18).fields[1].domain,
             FieldDomain::Direction {
-                set: DirectionSet::SpreadGather,
+                set: DirectionSet::GatherSpread,
                 first: 0xff,
                 second: 0x00
             }
         );
+        // Vistos no teclado em 25/12/2026: `ff` vai para a direita em Lâmina
+        // Veloz, ao contrário de A Nuvem.
+        for (id, set) in [(2, DirectionSet::LeftRight), (3, DirectionSet::RightLeft)] {
+            assert_eq!(
+                known(id).fields[2].domain,
+                FieldDomain::Direction {
+                    set,
+                    first: 0xff,
+                    second: 0x00
+                }
+            );
+        }
         assert_eq!(
             known(17).fields[1].domain,
             FieldDomain::Palette { positions: 4 }
