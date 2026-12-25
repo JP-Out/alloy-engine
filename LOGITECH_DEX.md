@@ -100,7 +100,7 @@ A tela Controles (REF-050) ajusta e grava só no mouse simulado. O mouse real é
 
 ### Leitura pelo app · 23/12/2026
 
-O protocolo fica em `crates/alloy-core/src/dex/hidpp.rs` e a abertura do nó em `src-tauri/src/platform/linux/discovery/dex.rs`. **Testada com um mouse em memória; no aparelho, só [em parte](TESTING.md#leitura-do-mouse-dex-pelo-app).**
+O protocolo fica em `crates/alloy-core/src/dex/hidpp.rs` e a abertura do nó em `src-tauri/src/platform/linux/discovery/dex.rs`. **Testada com um mouse em memória e [aprovada no aparelho](TESTING.md#resultado-no-aparelho--25122026) em 25/12/2026.**
 
 - **Só consultas.** Os pedidos são os GET da tabela de `sonda.py` e `receptor.py`. Não existe no app um pedido de modo, ajuste ou gravação, e o que a sessão tentar mudar é recusado antes do envio.
 - **Identidade.** Interface 02, revisões 3703 (cabo) e 1404 (receptor), o descritor conhecido e o modelo `40b8c0a00000`. O receptor só é reconhecido depois de informar o WPID `40b8`: o mesmo c54d acompanha outros mouses. Sem permissão de acesso ele não pode informar, e aparece como dispositivo USB não identificado.

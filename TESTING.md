@@ -2542,7 +2542,7 @@ Os slots carregados foram vistos pelo usuário em outra reconexão: ele acompanh
 
 ## Leitura do mouse DEX pelo app
 
-**Automatizada; no aparelho, só em parte.** [O que o app lê](LOGITECH_DEX.md#leitura-pelo-app--23122026).
+**Automatizada e aprovada no aparelho em 25/12/2026.** [O que o app lê](LOGITECH_DEX.md#leitura-pelo-app--23122026).
 
 - **Protocolo** (`crates/alloy-core/src/dex/hidpp.rs`): um mouse em memória responde com os formatos da bancada e encerra o teste diante de qualquer pedido fora da lista. Cobre os dois transportes, receptor de outro mouse, mouse ausente, outro modelo, outro perfil, memória danificada, resposta truncada e ajustes recusados sem envio.
 - **Nó e agenda** (`src-tauri/src/platform/linux/discovery/dex.rs`): relatórios alheios, prazo, encerramento, desconexão, trava ocupada e leitura pedida durante outra.
@@ -2550,9 +2550,26 @@ Os slots carregados foram vistos pelo usuário em outra reconexão: ele acompanh
 - **Tela** (`tests/dom/dex.test.mjs`): valores à vista e nenhum pedido enviado.
 - **Aplicativo Dev compilado, WebKitGTK, em 23/12/2026:** `ALLOY_DEX_DEMO=read_only` mostra os valores com os controles desabilitados. Com `ALLOY_DEX_READ=read-only` e nenhum mouse, a Home abre sem dispositivos.
 
-**No aparelho, em 24/12/2026, no `9f843a6`: interrompido.** Pelo receptor, o app leu a bateria (83%), 800 DPI, LOD 2 e 8.000 Hz. O script do teste parou ao conferir os cinco níveis, por um defeito dele: no Hyprland, o WebKit publica os níveis como nome dos botões, e o script só procurava no texto. Os cinco níveis, o mouse desligado, o cabo, o ponteiro e a releitura final continuam sem prova. A regra temporária foi retirada.
+### Resultado no aparelho · 25/12/2026
 
-**Roteiro no aparelho.** Só leitura, sem ajuste nem gravação. Instalar a regra e abrir o app no computador do usuário pedem autorização.
+Executado no `7efbaea`, das 13:38 às 13:46 (horário de Brasília), com autorização de João Pedro, que mexeu no mouse e no cabo e respondeu. **Passou.** Nada foi gravado no mouse, e a regra temporária foi retirada.
+
+| Condição | Resultado |
+| --- | --- |
+| Receptor (`046d:c54d`) e cabo (`046d:c0a0`) | Cinco níveis, DPI em uso, LOD 2, taxa (8.000 Hz sem fio, 1.000 Hz no cabo), versões, conexão e carga iguais aos da sonda |
+| Controles | Nenhum ajustável |
+| Cabo e receptor juntos | Um só mouse na Home |
+| Mouse desligado | "Sem resposta" 18,4 s depois do Enter (limite de 35 s), sem valores antigos |
+| Mouse ligado de novo | Os valores já estavam na tela quando João Pedro apertou Enter |
+| Ponteiro, em 65 s com o app lendo | João Pedro respondeu que não travou, não pulou nem sumiu |
+| Sonda no fim | Igual à do começo, fora a carga (79% para 78%) |
+
+- **Não medido:** o tempo de volta desde que o mouse foi ligado; o limite de 10 s do roteiro fica sem prova.
+- **Primeira tentativa, no `9f843a6`, em 24/12/2026 (horário de Brasília):** o script parou ao conferir os cinco níveis, por um defeito dele. No Hyprland, o WebKit publica os níveis como nome dos botões, e o script só procurava no texto.
+
+### Roteiro no aparelho
+
+Só leitura, sem ajuste nem gravação. Instalar a regra e abrir o app no computador do usuário pedem autorização.
 
 1. Copiar `packaging/logitech-dex/72-alloy-engine-dex.rules` para `/etc/udev/rules.d/`, executar `udevadm control --reload` e reconectar o receptor. Conferir com `getfacl` que só o nó da interface 02 recebeu acesso. Se o kernel tiver criado um nó próprio para o mouse pareado, abaixo do nó do receptor, ele também deve ficar sem acesso.
 2. Abrir o Dev com `ALLOY_DEX_READ=read-only` e perfil descartável. O mouse aparece na Home, sem fio, com a carga.

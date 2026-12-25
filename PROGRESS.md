@@ -225,7 +225,7 @@ Identificação, bateria e notificações com mouse simulado, conforme as imagen
 
 ## Leitura do mouse DEX pelo app · 23/12/2026
 
-O app encontra o DEX pelo cabo ou pelo receptor e lê identificação, bateria e níveis de DPI, sem ajustar nem gravar. Só no Dev, com `ALLOY_DEX_READ=read-only`. [Escopo liberado](IMPLEMENTATION_PLAN.md#mouse-dex--escopo-liberado). [Validação e roteiro](TESTING.md#leitura-do-mouse-dex-pelo-app), com o teste no aparelho pendente.
+O app encontra o DEX pelo cabo ou pelo receptor e lê identificação, bateria e níveis de DPI, sem ajustar nem gravar. Só no Dev, com `ALLOY_DEX_READ=read-only`. [Escopo liberado](IMPLEMENTATION_PLAN.md#mouse-dex--escopo-liberado). A leitura [passou no aparelho](TESTING.md#resultado-no-aparelho--25122026) em 25/12/2026.
 
 ## REF-018 e REF-047 · Balanço e equalizador por canal · 23/12/2026
 
