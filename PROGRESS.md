@@ -230,3 +230,7 @@ Identificação, bateria e notificações com mouse simulado, conforme as imagen
 ## REF-069 · Iniciar o Alloy com o sistema · 24/12/2026
 
 Registro na sessão do usuário e, no Hyprland que não lê a pasta, uma linha para copiar. [Decisões](docs/NOTAS-USO.md#ref-069--iniciar-o-alloy-com-o-sistema). [Validação](TESTING.md#ref-069--iniciar-com-o-sistema) no WebKitGTK, com sessões simuladas. Falta o login real no computador do usuário.
+
+## Release v0.3.0 · em preparação · 25/12/2026
+
+Versão e [CHANGELOG](CHANGELOG.md) preparados. O mouse DEX fica para a `v0.4.0`, por decisão do responsável. Faltam os logins do início automático (REF-069), a decisão sobre a paleta do Surmount (REF-041), as verificações do CI rodadas fora do GitHub no commit final e o aceite do pacote instalado. Tag e publicação só depois, com o ok do responsável.
