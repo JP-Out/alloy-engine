@@ -233,4 +233,4 @@ Registro na sessão do usuário e, no Hyprland que não lê a pasta, uma linha p
 
 ## Release v0.3.0 · em preparação · 25/12/2026
 
-Versão e [CHANGELOG](CHANGELOG.md) preparados. O mouse DEX fica para a `v0.4.0`, por decisão do responsável. Faltam os logins do início automático (REF-069), a decisão sobre a paleta do Surmount (REF-041), as verificações do CI rodadas fora do GitHub no commit final e o aceite do pacote instalado. Tag e publicação só depois, com o ok do responsável.
+Versão e [CHANGELOG](CHANGELOG.md) preparados. O mouse DEX fica para a `v0.4.0`, por decisão do responsável. A paleta do Surmount (REF-041, PR #119) entrou. Faltam os logins do início automático (REF-069), as verificações do CI rodadas fora do GitHub no commit final e o aceite do pacote instalado. Tag e publicação só depois, com o ok do responsável.

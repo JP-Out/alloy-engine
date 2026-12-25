@@ -60,7 +60,7 @@ Terceira Stable, de uso pessoal (_não redistribuir_). Dispositivos suportados: 
 Inclui as da [0.2.0](#020---2026-12-12), mais:
 
 - ASTRO A50: balanço Game/Chat pelo volume do sistema ([evidência](TESTING.md#ref-018-e-ref-047--balanço-e-equalizador-por-canal)); prévia de preset, sem gravar ([evidência](TESTING.md#ref-060--ouvir-o-preset-com-um-clique)); gravação automática de Retorno de voz, Noise Gate e Volume dos alertas ([evidência](TESTING.md#ref-058--gravar-os-ajustes-do-headset-sozinho)).
-- VATA PRO: seleção dos 19 efeitos, com brilho, velocidade, direção e cor global onde o efeito tem o controle, sempre no slot 0, pelo auxiliar e só na revisão `0105` ([evidência](TESTING.md#ref-037-e-ref-041--efeitos-do-vata-pro)).
+- VATA PRO: seleção dos 19 efeitos, com brilho, velocidade, direção e cor global onde o efeito tem o controle, e a paleta do **Surmount**, sempre no slot 0, pelo auxiliar e só na revisão `0105` ([evidência dos efeitos](TESTING.md#ref-037-e-ref-041--efeitos-do-vata-pro) e [da paleta](TESTING.md#paleta-do-surmount)).
 
 ### Firmwares validados
 
@@ -70,7 +70,7 @@ Inclui as da [0.2.0](#020---2026-12-12), mais:
 ### Incompatibilidades
 
 - O banco de preferências passa do schema 4 ao 10 na primeira abertura, com cópia automática em `backups/`.
-- O auxiliar do VATA PRO continua no protocolo 2, mas um auxiliar da 0.2.0 recusa a troca de direção. O pacote atualiza o auxiliar da Stable; o do Dev é instalado à parte.
+- O auxiliar do VATA PRO continua no protocolo 2, mas um auxiliar da 0.2.0 recusa a troca de direção e a paleta do **Surmount**. O pacote atualiza o auxiliar da Stable; o do Dev é instalado à parte.
 - O pacote passa a depender de `wayland`.
 
 ### Retorno para versões anteriores
