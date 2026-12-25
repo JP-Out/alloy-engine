@@ -2808,3 +2808,4 @@ O responsável aprovou o merge do PR #122 e a tag. Compilado no computador do us
 | Conteúdo | `namcap` com os mesmos cinco avisos do candidato, nenhuma biblioteca faltando, nenhum caminho pessoal e auxiliar `0755 root:root` |
 | Sessão isolada | Conferência curta do pacote da tag, em duas rodadas, sem falha |
 | Atualização e volta, em chroot | A partir da 0.2.0-1 e da 0.2.0-1.1, com volta idêntica, e por cima do candidato |
+| Sistema real | Instalado às 17:51 (horário de Brasília): **Sobre** mostra `0.3.0 · 623aebb`, a janela não tem barra no Hyprland e as preferências ficaram iguais |
