@@ -2699,3 +2699,17 @@ Para refazer os desenhos a partir do Figma: `node scripts/alloy-core-drawings.mj
 **Primeira tentativa no computador do usuário (24/12/2026).** A linha foi colada dentro do bloco `hl.on("hyprland.start", …)` existente, e o Alloy não abriu no login. Numa instância isolada do Hyprland dele, a linha aninhada foi ignorada e a mesma linha fora do bloco funcionou.
 
 **Falta no computador do usuário**, com o pacote instalado: colar a linha no fim de `modules/autostart.lua`, fora de qualquer bloco, sair e entrar na sessão com a chave ligada, com Iniciar minimizado e com a chave desligada. As sessões acima foram simuladas; nenhum GNOME ou KDE real foi usado.
+
+## REF-072 · Áudio ao religar a base
+
+**Ensaio isolado**, sem aparelho e sem tocar no som da sessão: `diagnosticos/astro-reconexao/ensaio.sh`, como usuário comum. Exige `cc`, `pkg-config`, os cabeçalhos do PipeWire, `python3` e namespaces de usuário liberados. O script sobe um PipeWire próprio em `/tmp` e um `/sys` descartável. A base de mentira (`base.c`) chega com o perfil desligado, ativa as três rotas 0,3 s depois e, ao sair, some do PipeWire e do USB. Cada volta usa endereço USB e identidade novos.
+
+| Código | Resultado em 25/12/2026, PipeWire 1.0.5 |
+| --- | --- |
+| v0.2.0 | Falha já na primeira conexão: as três rotas aparecem sem volume e sem escrita |
+| `b7cd961`, sem a correção | A mesma falha |
+| Com a correção | Três conexões seguidas, com os três volumes lidos e liberados em todas |
+
+O ensaio usa o observador de áudio real do Alloy, sem WirePlumber e sem a janela. O reconhecimento USB do modelo é fornecido pelo teste. O código do PipeWire que descarta os parâmetros foi lido em `src/pipewire/impl-device.c`.
+
+**Falta no A50:** com o Alloy aberto e o balanço numa ponta, tirar o cabo da base por 10 s e religar, duas vezes. Volumes, balanço e sensibilidade devem voltar sem reabrir o Alloy. Nada é gravado no headset.

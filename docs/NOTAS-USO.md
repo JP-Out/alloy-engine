@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Evitar textos explicativos sobre o funcionamento interno da interface (tooltips e notas do tipo "como isso funciona"): manter apenas mensagens curtas que informem um fato ou um estado úteis ao usuário. Manter tudo padronizado: usar somente as cores, os tamanhos e os espaçamentos já definidos no Design System (quadro Foundations do Figma: https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65), sem inventar valores novos; se faltar um valor, defini-lo primeiro no Figma a partir dos tokens existentes. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 13 referências pendentes — nenhuma de interface, 3 de lógica e 10 de prototipação.
+**Resumo:** 14 referências pendentes — nenhuma de interface, 4 de lógica e 10 de prototipação.
 
 ## Ordem de execução
 
@@ -1936,3 +1936,16 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
   - **Centralizar**, a devolução dos volumes ao fechar e a recuperação depois de uma queda continuam funcionando.
 - **Relacionadas:** REF-018 (balanço liberado) e REF-047 (canais de áudio).
 - **Evidência:** pedido do usuário por voz em 24/12/2026.
+
+### REF-072 — Recuperar o áudio do A50 ao religar a base com o Alloy aberto
+
+- **Data:** 25/12/2026
+- **Status:** Implementada — aguardando revisão e a reconexão da base real
+- **Área:** ASTRO A50 / Áudio
+- **Categoria:** Lógica
+- **Comportamento observado:** Com o Alloy aberto, tirar e religar o cabo da base deixava **Volume Game**, **Volume Chat**, **Balanço Game/Chat** e **Sensibilidade do microfone** em "—", desativados. Só reabrir o Alloy resolvia. Visto no A50 em 2 de 2 tentativas, no `283ad42`.
+- **Causa:** Quando a placa chega, o WirePlumber a publica no PipeWire com o perfil desligado e o ativa em seguida. O Alloy assinava as mudanças de perfil e rota (`subscribe_params`), mas o servidor descarta os parâmetros que outro processo responde depois; a mudança só chega como aviso no `info` do Device. Sem rota ativa, o Alloy não lê o volume. Ao reabrir, o perfil já está ligado. O defeito existe desde a v0.2.0 e vale também para uma base conectada pela primeira vez com o Alloy aberto.
+- **Correção:** O Alloy pede de novo o perfil e as rotas sempre que o Device avisa que mudaram, um pedido por parâmetro.
+- **Limites:** Nada é enviado ao headset nem reaplicado na reconexão.
+- **Critérios de aceite:** Com o Alloy aberto, religar a base devolve os quatro controles sem reabrir o app, em todas as reconexões seguidas.
+- **Resultado:** [validação da REF-072](../TESTING.md#ref-072--áudio-ao-religar-a-base).

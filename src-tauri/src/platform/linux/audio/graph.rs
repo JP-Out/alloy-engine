@@ -38,7 +38,7 @@ pub(super) struct Graph {
     instance: u64,
     needs_recheck: bool,
     associations: BTreeMap<u32, Association>,
-    route_subscriptions: BTreeSet<u32>,
+    route_requests: BTreeSet<u32>,
     registry_had_removal: bool,
     routes: BTreeMap<(u32, u32, bool), Route>,
     /// `node.name` of each observed node, compared only with the system default.
@@ -325,7 +325,7 @@ impl Graph {
                 let association = probe(&new);
                 let observed = matches!(association, Association::Anchored { .. });
                 if observed {
-                    self.route_subscriptions.insert(id);
+                    self.route_requests.insert(id);
                 }
                 self.associations.insert(id, association);
                 self.cards.insert(id, new);
@@ -339,14 +339,21 @@ impl Graph {
 
     fn retire_card(&mut self, id: u32) {
         self.associations.insert(id, Association::Retired);
-        self.route_subscriptions.remove(&id);
+        self.route_requests.remove(&id);
         self.routes.retain(|&(card, _, _), _| card != id);
     }
 
-    pub(super) fn take_route_subscriptions(&mut self) -> BTreeSet<u32> {
-        let mut subscriptions = std::mem::take(&mut self.route_subscriptions);
-        subscriptions.retain(|&id| self.can_observe_routes(id));
-        subscriptions
+    /// The card announced new params: its profile and routes must be read again.
+    pub(super) fn request_routes(&mut self, id: u32) {
+        if self.can_observe_routes(id) {
+            self.route_requests.insert(id);
+        }
+    }
+
+    pub(super) fn take_route_requests(&mut self) -> BTreeSet<u32> {
+        let mut requests = std::mem::take(&mut self.route_requests);
+        requests.retain(|&id| self.can_observe_routes(id));
+        requests
     }
 
     pub(super) fn finish_initial_registry(&mut self) {
@@ -678,7 +685,7 @@ impl Graph {
         self.profiles.remove(&id);
         self.card_instances.remove(&id);
         self.associations.remove(&id);
-        self.route_subscriptions.remove(&id);
+        self.route_requests.remove(&id);
         self.routes.retain(|&(card, _, _), _| card != id);
         for node in self.nodes.values_mut() {
             if matches!(node.binding, NodeBinding::Pending { card, .. } | NodeBinding::Bound { card, .. } if card == id)
@@ -745,7 +752,7 @@ impl Graph {
                         continue;
                     };
                     confirmed.insert(id, (target.id.clone(), target.generation));
-                    self.route_subscriptions.insert(id);
+                    self.route_requests.insert(id);
                     *association = Association::Anchored {
                         witness: current,
                         owner: Some(target.id.clone()),
@@ -1733,12 +1740,12 @@ mod tests {
         graph.update_node(11, Some(game_node()));
         assert!(graph.snapshot(&targets, |_| None).endpoints.is_empty());
         assert!(graph.needs_recheck);
-        assert!(graph.take_route_subscriptions().is_empty());
+        assert!(graph.take_route_requests().is_empty());
         let resolve = |_: &Card| witness(root.path(), "usb-a");
         let recovered = graph.snapshot(&targets, resolve);
         assert_eq!(recovered.endpoints.len(), 1);
         assert!(!recovered.endpoints[0].active_route_observed);
-        assert_eq!(graph.take_route_subscriptions(), BTreeSet::from([10]));
+        assert_eq!(graph.take_route_requests(), BTreeSet::from([10]));
         assert!(graph.can_observe_routes(10));
         graph.routes.insert(
             (10, 4, false),
@@ -1750,7 +1757,15 @@ mod tests {
             },
         );
         assert!(graph.snapshot(&targets, resolve).endpoints[0].active_route_observed);
-        assert!(graph.take_route_subscriptions().is_empty());
+        assert!(graph.take_route_requests().is_empty());
+
+        // WirePlumber turns the profile on after the card is known, and only announces it.
+        graph.request_routes(10);
+        assert_eq!(graph.take_route_requests(), BTreeSet::from([10]));
+        graph.request_routes(10);
+        graph.remove(10);
+        graph.request_routes(10);
+        assert!(graph.take_route_requests().is_empty());
     }
 
     #[test]
@@ -1778,7 +1793,7 @@ mod tests {
         assert!(graph.snapshot(&targets, resolve).endpoints.is_empty());
         fs::create_dir(root.path().join("card")).unwrap();
         assert_eq!(graph.snapshot(&targets, resolve).endpoints.len(), 1);
-        assert_eq!(graph.take_route_subscriptions(), BTreeSet::from([10]));
+        assert_eq!(graph.take_route_requests(), BTreeSet::from([10]));
     }
 
     #[test]
@@ -1799,7 +1814,7 @@ mod tests {
         ));
         graph.observe_card(10, Some(fixture_card()), |_| anchored(root.path(), "usb-a"));
         assert!(graph.snapshot(&targets, resolve).endpoints.is_empty());
-        assert!(graph.take_route_subscriptions().is_empty());
+        assert!(graph.take_route_requests().is_empty());
     }
 
     #[test]
@@ -1834,7 +1849,7 @@ mod tests {
             graph.associations.get(&10),
             Some(Association::Retired)
         ));
-        assert!(graph.take_route_subscriptions().is_empty());
+        assert!(graph.take_route_requests().is_empty());
     }
 
     #[test]
