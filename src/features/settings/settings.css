@@ -413,16 +413,14 @@
   block-size: 166px;
 }
 
-/* Imagem do usuário: quadrada, dentro da mesma área do desenho. */
+/* Imagem do usuário: dentro da mesma área do desenho. */
 .device-identity > .device-picture {
   inline-size: 120px;
-  block-size: 120px;
   margin-block: 2.5px;
 }
 
 .device-identity[data-size="wide"] > .device-picture {
-  inline-size: 154px;
-  block-size: 154px;
+  inline-size: min(100%, 308px);
   margin-block: 6px;
 }
 
@@ -921,6 +919,7 @@
 
 .device-editor-stage {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   place-items: center;
   block-size: 332px;
   border: 1px solid var(--alloy-outline);
@@ -941,6 +940,17 @@
 
 .device-editor-stage[data-size="wide"] > img {
   inline-size: 310px;
+}
+
+/* Recorte do teclado (`cropAspect`). */
+.device-editor-stage[data-size="wide"] > .device-editor-crop {
+  inline-size: 360px;
+  block-size: auto;
+  aspect-ratio: 2;
+}
+
+.device-editor-stage[data-size="wide"] > .device-editor-crop::after {
+  border-radius: 1.5% / 3%;
 }
 
 .device-editor-drop[data-over],

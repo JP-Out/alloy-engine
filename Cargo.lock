@@ -48,6 +48,7 @@ name = "alloy-engine"
 version = "0.2.0"
 dependencies = [
  "alloy-core",
+ "gdkwayland-sys",
  "gtk",
  "image",
  "libc",

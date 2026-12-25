@@ -36,13 +36,16 @@ pub enum FieldKind {
     Palette,
 }
 
-/// Par de rótulos de direção. O valor bruto `0xff` é sempre o primeiro.
+/// Par de rótulos de direção. O valor bruto `0xff` é sempre o primeiro. Vale o
+/// sentido visto no teclado: em Lâmina Veloz e no Vulto do Espectro ele é o
+/// contrário do rótulo do configurador (TESTING.md).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "snake_case")]
 pub enum DirectionSet {
     UpDown,
-    SpreadGather,
+    GatherSpread,
     LeftRight,
+    RightLeft,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
@@ -107,8 +110,10 @@ pub enum StaticPreview {
     Spectrum,
     /// Cor global uniforme nas teclas.
     Solid,
-    /// Cor uniforme escolhida na paleta discreta.
+    /// Cor uniforme da paleta discreta, que muda com a digitação.
     Palette,
+    /// Movimento calculado tecla a tecla (`motion.ts`).
+    Motion,
     /// Sem modelo visual: layout neutro e indisponibilidade na ajuda.
     Unavailable,
 }
@@ -144,6 +149,8 @@ pub const LEVEL_MAX: u8 = 25;
 pub const DIRECTION_FIRST: u8 = 0xff;
 pub const DIRECTION_SECOND: u8 = 0x00;
 pub const PALETTE_POSITIONS: u8 = 4;
+/// Byte da paleta do Surmount no registro.
+pub const PALETTE_OFFSET: u8 = 0x11;
 /// IDs oferecidos pela interface, na ordem do catálogo. O 19 não tem nome em
 /// `[MODE]` e é omitido.
 pub const EFFECT_IDS: [u8; 19] = [
@@ -192,7 +199,7 @@ const NONE: Controls = Controls {
 };
 
 fn controls(id: u8) -> Controls {
-    use DirectionSet::{LeftRight, SpreadGather, UpDown};
+    use DirectionSet::{GatherSpread, LeftRight, RightLeft, UpDown};
     match id {
         1 | 6 | 16 => Controls {
             color: true,
@@ -206,7 +213,7 @@ fn controls(id: u8) -> Controls {
         },
         3 => Controls {
             speed: true,
-            direction: Some(LeftRight),
+            direction: Some(RightLeft),
             color: true,
             ..NONE
         },
@@ -229,7 +236,7 @@ fn controls(id: u8) -> Controls {
             ..NONE
         },
         18 => Controls {
-            direction: Some(SpreadGather),
+            direction: Some(GatherSpread),
             ..NONE
         },
         _ => NONE,
@@ -250,15 +257,8 @@ fn preview(id: u8) -> StaticPreview {
         4 => StaticPreview::Spectrum,
         6 => StaticPreview::Solid,
         17 => StaticPreview::Palette,
+        1..=3 | 5 | 7..=16 | 18 => StaticPreview::Motion,
         _ => StaticPreview::Unavailable,
-    }
-}
-
-/// Só a paleta do Surmount nunca foi lida nem escrita: ela não está no registro.
-fn read_of(kind: FieldKind) -> ReadConfirmation {
-    match kind {
-        FieldKind::Palette => ReadConfirmation::Unconfirmed,
-        _ => ReadConfirmation::Confirmed,
     }
 }
 
@@ -298,22 +298,16 @@ pub fn speed_raw(level: u8) -> Option<u8> {
     SPEED_SLOWEST.checked_sub(level)
 }
 
-/// Brilho, velocidade, direção e cor de cada efeito foram escritos, relidos e
-/// vistos nesta unidade (gates 2 a 6 e ensaio de 24/12/2026, TESTING.md).
-fn write_of(kind: FieldKind) -> WriteValidation {
-    match kind {
-        FieldKind::Palette => WriteValidation::NotValidated,
-        _ => WriteValidation::Validated,
-    }
-}
-
+/// Todo campo do catálogo foi lido, escrito, relido e visto nesta unidade:
+/// brilho, velocidade, direção e cor (gates 2 a 6 e ensaio de 24/12/2026) e a
+/// paleta do Surmount (25/12/2026, TESTING.md).
 fn support(id: u8, kind: FieldKind, domain: FieldDomain) -> FieldSupport {
     FieldSupport {
         kind,
         domain,
         levels: control::offered_levels(id, kind),
-        read: read_of(kind),
-        write: write_of(kind),
+        read: ReadConfirmation::Confirmed,
+        write: WriteValidation::Validated,
     }
 }
 
@@ -463,11 +457,23 @@ mod tests {
         assert_eq!(
             known(18).fields[1].domain,
             FieldDomain::Direction {
-                set: DirectionSet::SpreadGather,
+                set: DirectionSet::GatherSpread,
                 first: 0xff,
                 second: 0x00
             }
         );
+        // Vistos no teclado em 25/12/2026: `ff` vai para a direita em Lâmina
+        // Veloz, ao contrário de A Nuvem.
+        for (id, set) in [(2, DirectionSet::LeftRight), (3, DirectionSet::RightLeft)] {
+            assert_eq!(
+                known(id).fields[2].domain,
+                FieldDomain::Direction {
+                    set,
+                    first: 0xff,
+                    second: 0x00
+                }
+            );
+        }
         assert_eq!(
             known(17).fields[1].domain,
             FieldDomain::Palette { positions: 4 }
@@ -476,32 +482,35 @@ mod tests {
     }
 
     #[test]
-    fn only_the_surmount_palette_lacks_read_and_write_evidence() {
+    fn every_offered_field_has_read_and_write_evidence() {
         let spectrum = known(4);
         assert_eq!(spectrum.fields[0].write, WriteValidation::Validated);
         assert_eq!(spectrum.fields[1].write, WriteValidation::Validated);
         assert_eq!(spectrum.fields[1].read, ReadConfirmation::Confirmed);
-        // Só a paleta do Surmount continua sem leitura nem escrita.
         for id in EFFECT_IDS {
             assert_eq!(known(id).selection, WriteValidation::Validated, "{id}");
             for field in known(id).fields {
-                let tested = field.kind != FieldKind::Palette;
-                assert_eq!(field.write == WriteValidation::Validated, tested, "{id}");
-                assert_eq!(field.read == ReadConfirmation::Confirmed, tested, "{id}");
+                assert_eq!(field.write, WriteValidation::Validated, "{id}");
+                assert_eq!(field.read, ReadConfirmation::Confirmed, "{id}");
             }
         }
         assert_eq!(selection(19), WriteValidation::NotValidated);
     }
 
     #[test]
-    fn only_spectrum_solid_and_surmount_have_a_static_preview() {
-        let with_preview: Vec<u8> = catalog()
-            .into_iter()
-            .filter(|effect| effect.preview != StaticPreview::Unavailable)
-            .map(|effect| effect.id)
-            .collect();
-        assert_eq!(with_preview, [4, 6, 17]);
-        assert_eq!(known(20).preview, StaticPreview::Unavailable);
+    fn only_the_per_key_effect_has_no_preview() {
+        let with = |preview| -> Vec<u8> {
+            catalog()
+                .into_iter()
+                .filter(|effect| effect.preview == preview)
+                .map(|effect| effect.id)
+                .collect()
+        };
+        assert_eq!(with(StaticPreview::Unavailable), [20]);
+        assert_eq!(with(StaticPreview::Spectrum), [4]);
+        assert_eq!(with(StaticPreview::Solid), [6]);
+        assert_eq!(with(StaticPreview::Palette), [17]);
+        assert_eq!(with(StaticPreview::Motion).len(), 15);
     }
 
     #[test]

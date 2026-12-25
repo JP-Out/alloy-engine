@@ -33,7 +33,8 @@ function snapshot(reading, origin = "device") {
       brightness: { value: { kind: "level", value: 5 }, read: "confirmed" },
       speed: { value: { kind: "level", value: 3 }, read: "confirmed" },
       direction: null,
-      spectrumReversed: false,
+      motionReversed: false,
+      motionSpeed: { kind: "level", value: 3 },
       color: null,
       lit: "on",
       rawInfo: "",
@@ -63,13 +64,13 @@ test("a leitura confirmada vira valores somente leitura e prévia calculada", ()
     stepMs: 106.5,
     reverse: false,
   });
-  const reversed = readingView(snapshot({ spectrumReversed: true }));
+  const reversed = readingView(snapshot({ motionReversed: true }));
   assert.equal(reversed.emission.reverse, true);
   assert.equal(view.shows.brightness, true);
   assert.equal(view.shows.speed, true);
   assert.equal(view.shows.direction, false);
   assert.equal(view.shows.color, false);
-  // A paleta nunca é lida nesta etapa.
+  // Sem paleta no efeito, nada aparece.
   assert.equal(view.shows.palette, false);
   assert.equal(view.origin, "device");
 });
@@ -92,8 +93,8 @@ test("o estado aceso só vem da leitura e brilho zero sem validação é desconh
     }),
   );
   assert.equal(unknown.toggle, "unknown");
-  // A falta de modelo do Passagem Dupla independe do estado do interruptor.
-  assert.deepEqual(unknown.emission, { kind: "unavailable" });
+  // Brilho zero sem equivalência validada não é desenhado.
+  assert.deepEqual(unknown.emission, { kind: "unknown" });
   const solid = readingView(
     snapshot({
       effect: { kind: "known", id: 6 },
@@ -135,17 +136,51 @@ test("cor só desenha o Sólido quando lida e a direção bruta sem par fica sem
       lit: "unknown",
     }),
   );
-  assert.deepEqual(shadows.emission, { kind: "unavailable" });
+  assert.equal(shadows.emission.kind, "motion");
   const zero = snapshot({
     effect: { kind: "known", id: 12 },
     brightness: { value: { kind: "level", value: 0 }, read: "confirmed" },
     lit: "unknown",
   });
-  assert.deepEqual(readingView(zero).emission, { kind: "unavailable" });
+  assert.deepEqual(readingView(zero).emission, { kind: "unknown" });
   zero.reading.lit = "off";
   assert.deepEqual(readingView(zero).emission, { kind: "off" });
   assert.equal(shadows.shows.direction, true);
   assert.equal(shadows.raw.direction, 0x7f);
+});
+
+test("REF-042: o movimento usa a cor, a velocidade e o sentido lidos", () => {
+  const color = (flag) => ({
+    value: { r: 0, g: 140, b: 254, flag },
+    read: "confirmed",
+  });
+  // Corredor não oferece velocidade nem direção, mas o teclado usa os bytes.
+  const runner = {
+    effect: { kind: "known", id: 1 },
+    speed: null,
+    motionSpeed: { kind: "level", value: 0 },
+    motionReversed: true,
+    color: color(0),
+  };
+  assert.deepEqual(readingView(snapshot(runner)).emission, {
+    kind: "motion",
+    mode: 1,
+    color: { r: 0, g: 140, b: 254 },
+    gain: 1,
+    stepMs: 38 * 0.8875,
+    reverse: true,
+  });
+  const emission = (change) =>
+    readingView(snapshot({ ...runner, ...change })).emission;
+  // Velocidade sem nível: desenhado, mas parado.
+  const raw = { motionSpeed: { kind: "out_of_domain", raw: 40 } };
+  assert.equal(emission(raw).stepMs, null);
+  // Cor não lida não é inventada, e com a cor variável o teclado usa outra.
+  assert.deepEqual(emission({ color: null }), { kind: "unknown" });
+  assert.deepEqual(emission({ color: color(1) }), { kind: "unavailable" });
+  // Rainbow não usa a cor.
+  const rainbow = { effect: { kind: "known", id: 11 }, color: null };
+  assert.equal(emission(rainbow).kind, "motion");
 });
 
 test("valores fora do domínio e efeitos desconhecidos não são inventados", () => {

@@ -200,7 +200,7 @@ export type Finish = "teal" | "green" | "black" | "white" | "blue" | "red" | "ye
 export type DeviceAppearance = { "kind": "headset", finish: Finish, wireless: boolean, microphone: boolean, } | { "kind": "mouse", finish: Finish, wireless: boolean, } | { "kind": "keyboard", finish: Finish, wireless: boolean, numpad: boolean, };
 export type PictureFraming = { 
 /**
- * Em porcentagem; em 100, a imagem inteira cabe no quadrado.
+ * Em porcentagem; em 100, a imagem inteira cabe no recorte.
  */
 scale: number, 
 /**
@@ -208,7 +208,7 @@ scale: number,
  */
 rotation: number, 
 /**
- * Distância entre os centros, em milésimos do lado do quadrado.
+ * Distância entre os centros, em milésimos do lado maior do recorte.
  */
 x: number, y: number, };
 export type DevicePicture = { id: string, 
@@ -263,7 +263,7 @@ export type DiagnosticEntry = { occurredAt: number, level: string, component: st
 export type DeviceImageOutcome = "load_failed" | "decode_failed" | "frame_incomplete" | "timed_out" | "recovered" | "unavailable";
 export type PendingImport = { token: number, revision: number, preview: ImportPreview, };
 export type FieldKind = "brightness" | "speed" | "direction" | "color" | "palette";
-export type DirectionSet = "up_down" | "spread_gather" | "left_right";
+export type DirectionSet = "up_down" | "gather_spread" | "left_right" | "right_left";
 export type FieldDomain = { "kind": "stepped", min: number, max: number, step: number, } | { "kind": "direction", set: DirectionSet, first: number, second: number, } | { "kind": "rgb" } | { "kind": "palette", positions: number, };
 export type ReadConfirmation = "confirmed" | "unconfirmed";
 export type WriteValidation = "validated" | "partial" | "not_validated";
@@ -274,7 +274,7 @@ export type FieldSupport = { kind: FieldKind, domain: FieldDomain,
  * 0% é o primeiro e 100% o último. Vazio: sem níveis liberados.
  */
 levels: Array<number>, read: ReadConfirmation, write: WriteValidation, };
-export type StaticPreview = "spectrum" | "solid" | "palette" | "unavailable";
+export type StaticPreview = "spectrum" | "solid" | "palette" | "motion" | "unavailable";
 export type EffectModel = { id: number, 
 /**
  * Nome padronizado da interface, em português do Brasil.
@@ -329,19 +329,33 @@ export type VataColorReading = { r: number, g: number, b: number,
  * Flag de cor variável em `+4`, preservada como lida.
  */
 flag: number, };
+export type VataPaletteReading = { raw: number, 
+/**
+ * `None` fora das quatro posições.
+ */
+position: number | null, };
 export type VataLitState = "on" | "off" | "unknown";
 export type VataField<T> = { value: T, read: ReadConfirmation, };
 export type VataLightingReading = { activeSlot: number, effect: VataEffectReading, brightness: VataField<VataLevelReading>, speed: VataField<VataLevelReading> | null, direction: VataField<VataDirectionReading> | null, 
 /**
- * O ciclo do Spectrum anda ao contrário (vermelho, magenta, azul...). O
- * efeito não oferece direção, mas o firmware usa o byte `+3`, que pode vir
- * de outro efeito: só `00` inverte.
+ * Velocidade que o firmware usa no movimento do efeito. O byte `+2` vale
+ * também onde não há controle, como no Corredor.
  */
-spectrumReversed: boolean, 
+motionSpeed: VataLevelReading, 
+/**
+ * O movimento anda no segundo sentido. Vale para os efeitos com direção e
+ * para Corredor e Spectrum, que não a oferecem mas usam o byte `+3`, que
+ * pode vir de outro efeito: só `00` inverte.
+ */
+motionReversed: boolean, 
 /**
  * Presente só quando o efeito oferece cor e a leitura foi confirmada.
  */
-color: VataField<VataColorReading> | null, lit: VataLitState, 
+color: VataField<VataColorReading> | null, 
+/**
+ * Presente só no efeito que a oferece (Surmount).
+ */
+palette: VataField<VataPaletteReading> | null, lit: VataLitState, 
 /**
  * Bytes brutos (hex): bloco `03` e os três registros, para diagnóstico.
  */
@@ -349,10 +363,10 @@ rawInfo: string, rawRecords: Array<string>, };
 export type VataReadingOrigin = "device" | "bench_fixture";
 export type VataLightingSnapshot = { hidGeneration: number, revision: number, origin: VataReadingOrigin, reading: VataLightingReading, };
 export type VataReadState = { "kind": "disabled" } | { "kind": "blocked" } | { "kind": "safety_unavailable" } | { "kind": "idle" } | { "kind": "in_use", channel: ReleaseChannel | null, } | { "kind": "reading" } | { "kind": "confirmed", snapshot: VataLightingSnapshot, } | { "kind": "failed", reason: VataReadFailure, } | { "kind": "refused", reason: VataWriteRefusal, } | { "kind": "quarantined" };
-export type VataChange = { "kind": "effect", id: number, } | { "kind": "brightness", value: number, } | { "kind": "speed", value: number, } | { "kind": "direction", choice: VataDirectionChoice, } | { "kind": "color", r: number, g: number, b: number, };
+export type VataChange = { "kind": "effect", id: number, } | { "kind": "brightness", value: number, } | { "kind": "speed", value: number, } | { "kind": "direction", choice: VataDirectionChoice, } | { "kind": "color", r: number, g: number, b: number, } | { "kind": "palette", position: number, };
 export type VataWriteRefusal = "unreadable" | "stale" | "slot" | "unknown_effect" | "not_permitted" | "out_of_domain" | "no_change" | "color_flag" | "identity" | "unavailable" | "ambiguous" | "busy" | "rate_limited" | "no_session" | "environment" | "usage" | "no_restore" | "lighting_off" | "safety_unavailable" | "in_use" | "quarantined" | "record" | "helper_unavailable" | "pending";
 export type VataWriteFault = "transport" | "response" | "device_status" | "readback" | "mismatch" | "interrupted";
-export type VataIntent = { "kind": "effect", id: number, } | { "kind": "brightness", value: number, } | { "kind": "speed", value: number, } | { "kind": "direction", choice: VataDirectionChoice, } | { "kind": "color", r: number, g: number, b: number, } | { "kind": "lighting", on: boolean, };
+export type VataIntent = { "kind": "effect", id: number, } | { "kind": "brightness", value: number, } | { "kind": "speed", value: number, } | { "kind": "direction", choice: VataDirectionChoice, } | { "kind": "color", r: number, g: number, b: number, } | { "kind": "palette", position: number, } | { "kind": "lighting", on: boolean, };
 export type VataToggleAccess = { 
 /**
  * Brilho lido acima de zero.
@@ -377,13 +391,17 @@ brightness: Array<number>,
  */
 speed: Array<number>, 
 /**
- * Direção na Corrida das Sombras.
+ * Direção, onde o efeito a oferece.
  */
 direction: boolean, 
 /**
- * Cor global das teclas no Sólido.
+ * Cor global das teclas, onde o efeito a oferece.
  */
-color: boolean, toggle: VataToggleAccess | null, 
+color: boolean, 
+/**
+ * Paleta do Surmount.
+ */
+palette: boolean, toggle: VataToggleAccess | null, 
 /**
  * Apagada e religável: só o interruptor está liberado; os demais campos
  * ficam visíveis e desabilitados, com o brilho exibindo a referência.
@@ -429,24 +447,24 @@ export type VataState = { id: DeviceId, generation: number, revision: number, id
 export const VATA_LEVEL_MAX = 25 as const;
 export const VATA_PALETTE_POSITIONS = 4 as const;
 export const VATA_EFFECTS: ReadonlyArray<EffectModel> = [
-  {"id":1,"name":"Corredor","preview":"unavailable","selection":"validated","fields":[{"kind":"brightness","domain":{"kind":"stepped","min":0,"max":25,"step":1},"levels":[1,2,3,4,5],"read":"confirmed","write":"validated"},{"kind":"color","domain":{"kind":"rgb"},"levels":[],"read":"confirmed","write":"validated"}],"perKeyEditor":false,"zeroTurnsOff":true},
-  {"id":2,"name":"A Nuvem","preview":"unavailable","selection":"validated","fields":[{"kind":"brightness","domain":{"kind":"stepped","min":0,"max":25,"step":1},"levels":[1,2,3,4,5],"read":"confirmed","write":"validated"},{"kind":"speed","domain":{"kind":"stepped","min":0,"max":25,"step":1},"levels":[0,1,2,3,4,5],"read":"confirmed","write":"validated"},{"kind":"direction","domain":{"kind":"direction","set":"left_right","first":255,"second":0},"levels":[],"read":"confirmed","write":"validated"},{"kind":"color","domain":{"kind":"rgb"},"levels":[],"read":"confirmed","write":"validated"}],"perKeyEditor":false,"zeroTurnsOff":true},
-  {"id":3,"name":"Lâmina Veloz","preview":"unavailable","selection":"validated","fields":[{"kind":"brightness","domain":{"kind":"stepped","min":0,"max":25,"step":1},"levels":[1,2,3,4,5],"read":"confirmed","write":"validated"},{"kind":"speed","domain":{"kind":"stepped","min":0,"max":25,"step":1},"levels":[0,1,2,3,4,5],"read":"confirmed","write":"validated"},{"kind":"direction","domain":{"kind":"direction","set":"left_right","first":255,"second":0},"levels":[],"read":"confirmed","write":"validated"},{"kind":"color","domain":{"kind":"rgb"},"levels":[],"read":"confirmed","write":"validated"}],"perKeyEditor":false,"zeroTurnsOff":true},
+  {"id":1,"name":"Corredor","preview":"motion","selection":"validated","fields":[{"kind":"brightness","domain":{"kind":"stepped","min":0,"max":25,"step":1},"levels":[1,2,3,4,5],"read":"confirmed","write":"validated"},{"kind":"color","domain":{"kind":"rgb"},"levels":[],"read":"confirmed","write":"validated"}],"perKeyEditor":false,"zeroTurnsOff":true},
+  {"id":2,"name":"A Nuvem","preview":"motion","selection":"validated","fields":[{"kind":"brightness","domain":{"kind":"stepped","min":0,"max":25,"step":1},"levels":[1,2,3,4,5],"read":"confirmed","write":"validated"},{"kind":"speed","domain":{"kind":"stepped","min":0,"max":25,"step":1},"levels":[0,1,2,3,4,5],"read":"confirmed","write":"validated"},{"kind":"direction","domain":{"kind":"direction","set":"left_right","first":255,"second":0},"levels":[],"read":"confirmed","write":"validated"},{"kind":"color","domain":{"kind":"rgb"},"levels":[],"read":"confirmed","write":"validated"}],"perKeyEditor":false,"zeroTurnsOff":true},
+  {"id":3,"name":"Lâmina Veloz","preview":"motion","selection":"validated","fields":[{"kind":"brightness","domain":{"kind":"stepped","min":0,"max":25,"step":1},"levels":[1,2,3,4,5],"read":"confirmed","write":"validated"},{"kind":"speed","domain":{"kind":"stepped","min":0,"max":25,"step":1},"levels":[0,1,2,3,4,5],"read":"confirmed","write":"validated"},{"kind":"direction","domain":{"kind":"direction","set":"right_left","first":255,"second":0},"levels":[],"read":"confirmed","write":"validated"},{"kind":"color","domain":{"kind":"rgb"},"levels":[],"read":"confirmed","write":"validated"}],"perKeyEditor":false,"zeroTurnsOff":true},
   {"id":4,"name":"Spectrum","preview":"spectrum","selection":"validated","fields":[{"kind":"brightness","domain":{"kind":"stepped","min":0,"max":25,"step":1},"levels":[1,2,3,4,5],"read":"confirmed","write":"validated"},{"kind":"speed","domain":{"kind":"stepped","min":0,"max":25,"step":1},"levels":[0,1,2,3,4,5],"read":"confirmed","write":"validated"}],"perKeyEditor":false,"zeroTurnsOff":true},
-  {"id":5,"name":"Respiração","preview":"unavailable","selection":"validated","fields":[{"kind":"brightness","domain":{"kind":"stepped","min":0,"max":25,"step":1},"levels":[1,2,3,4,5],"read":"confirmed","write":"validated"},{"kind":"speed","domain":{"kind":"stepped","min":0,"max":25,"step":1},"levels":[0,1,2,3,4,5],"read":"confirmed","write":"validated"},{"kind":"color","domain":{"kind":"rgb"},"levels":[],"read":"confirmed","write":"validated"}],"perKeyEditor":false,"zeroTurnsOff":true},
+  {"id":5,"name":"Respiração","preview":"motion","selection":"validated","fields":[{"kind":"brightness","domain":{"kind":"stepped","min":0,"max":25,"step":1},"levels":[1,2,3,4,5],"read":"confirmed","write":"validated"},{"kind":"speed","domain":{"kind":"stepped","min":0,"max":25,"step":1},"levels":[0,1,2,3,4,5],"read":"confirmed","write":"validated"},{"kind":"color","domain":{"kind":"rgb"},"levels":[],"read":"confirmed","write":"validated"}],"perKeyEditor":false,"zeroTurnsOff":true},
   {"id":6,"name":"Sólido","preview":"solid","selection":"validated","fields":[{"kind":"brightness","domain":{"kind":"stepped","min":0,"max":25,"step":1},"levels":[1,2,3,4,5],"read":"confirmed","write":"validated"},{"kind":"color","domain":{"kind":"rgb"},"levels":[],"read":"confirmed","write":"validated"}],"perKeyEditor":false,"zeroTurnsOff":true},
-  {"id":7,"name":"Reativo","preview":"unavailable","selection":"validated","fields":[{"kind":"brightness","domain":{"kind":"stepped","min":0,"max":25,"step":1},"levels":[1,2,3,4,5],"read":"confirmed","write":"validated"},{"kind":"speed","domain":{"kind":"stepped","min":0,"max":25,"step":1},"levels":[0,1,2,3,4,5],"read":"confirmed","write":"validated"},{"kind":"color","domain":{"kind":"rgb"},"levels":[],"read":"confirmed","write":"validated"}],"perKeyEditor":false,"zeroTurnsOff":true},
-  {"id":8,"name":"Ondular","preview":"unavailable","selection":"validated","fields":[{"kind":"brightness","domain":{"kind":"stepped","min":0,"max":25,"step":1},"levels":[1,2,3,4,5],"read":"confirmed","write":"validated"},{"kind":"speed","domain":{"kind":"stepped","min":0,"max":25,"step":1},"levels":[0,1,2,3,4,5],"read":"confirmed","write":"validated"},{"kind":"color","domain":{"kind":"rgb"},"levels":[],"read":"confirmed","write":"validated"}],"perKeyEditor":false,"zeroTurnsOff":true},
-  {"id":9,"name":"Reativo (horizontal)","preview":"unavailable","selection":"validated","fields":[{"kind":"brightness","domain":{"kind":"stepped","min":0,"max":25,"step":1},"levels":[1,2,3,4,5],"read":"confirmed","write":"validated"},{"kind":"speed","domain":{"kind":"stepped","min":0,"max":25,"step":1},"levels":[0,1,2,3,4,5],"read":"confirmed","write":"validated"},{"kind":"color","domain":{"kind":"rgb"},"levels":[],"read":"confirmed","write":"validated"}],"perKeyEditor":false,"zeroTurnsOff":true},
-  {"id":10,"name":"Florescer Gélido","preview":"unavailable","selection":"validated","fields":[{"kind":"brightness","domain":{"kind":"stepped","min":0,"max":25,"step":1},"levels":[1,2,3,4,5],"read":"confirmed","write":"validated"},{"kind":"speed","domain":{"kind":"stepped","min":0,"max":25,"step":1},"levels":[0,1,2,3,4,5],"read":"confirmed","write":"validated"},{"kind":"color","domain":{"kind":"rgb"},"levels":[],"read":"confirmed","write":"validated"}],"perKeyEditor":false,"zeroTurnsOff":true},
-  {"id":11,"name":"Rainbow","preview":"unavailable","selection":"validated","fields":[{"kind":"brightness","domain":{"kind":"stepped","min":0,"max":25,"step":1},"levels":[1,2,3,4,5],"read":"confirmed","write":"validated"},{"kind":"speed","domain":{"kind":"stepped","min":0,"max":25,"step":1},"levels":[0,1,2,3,4,5],"read":"confirmed","write":"validated"}],"perKeyEditor":false,"zeroTurnsOff":true},
-  {"id":12,"name":"Corrida das Sombras","preview":"unavailable","selection":"validated","fields":[{"kind":"brightness","domain":{"kind":"stepped","min":0,"max":25,"step":1},"levels":[1,2,3,4,5],"read":"confirmed","write":"validated"},{"kind":"speed","domain":{"kind":"stepped","min":0,"max":25,"step":1},"levels":[0,1,2,3,4,5],"read":"confirmed","write":"validated"},{"kind":"direction","domain":{"kind":"direction","set":"up_down","first":255,"second":0},"levels":[],"read":"confirmed","write":"validated"}],"perKeyEditor":false,"zeroTurnsOff":true},
-  {"id":13,"name":"Tornado","preview":"unavailable","selection":"validated","fields":[{"kind":"brightness","domain":{"kind":"stepped","min":0,"max":25,"step":1},"levels":[1,2,3,4,5],"read":"confirmed","write":"validated"},{"kind":"speed","domain":{"kind":"stepped","min":0,"max":25,"step":1},"levels":[0,1,2,3,4,5],"read":"confirmed","write":"validated"},{"kind":"color","domain":{"kind":"rgb"},"levels":[],"read":"confirmed","write":"validated"}],"perKeyEditor":false,"zeroTurnsOff":true},
-  {"id":14,"name":"Recarregar","preview":"unavailable","selection":"validated","fields":[{"kind":"brightness","domain":{"kind":"stepped","min":0,"max":25,"step":1},"levels":[1,2,3,4,5],"read":"confirmed","write":"validated"},{"kind":"speed","domain":{"kind":"stepped","min":0,"max":25,"step":1},"levels":[0,1,2,3,4,5],"read":"confirmed","write":"validated"},{"kind":"color","domain":{"kind":"rgb"},"levels":[],"read":"confirmed","write":"validated"}],"perKeyEditor":false,"zeroTurnsOff":true},
-  {"id":15,"name":"A Matrix","preview":"unavailable","selection":"validated","fields":[{"kind":"brightness","domain":{"kind":"stepped","min":0,"max":25,"step":1},"levels":[1,2,3,4,5],"read":"confirmed","write":"validated"},{"kind":"speed","domain":{"kind":"stepped","min":0,"max":25,"step":1},"levels":[0,1,2,3,4,5],"read":"confirmed","write":"validated"},{"kind":"color","domain":{"kind":"rgb"},"levels":[],"read":"confirmed","write":"validated"}],"perKeyEditor":false,"zeroTurnsOff":true},
-  {"id":16,"name":"Passagem Dupla","preview":"unavailable","selection":"validated","fields":[{"kind":"brightness","domain":{"kind":"stepped","min":0,"max":25,"step":1},"levels":[1,2,3,4,5],"read":"confirmed","write":"validated"},{"kind":"color","domain":{"kind":"rgb"},"levels":[],"read":"confirmed","write":"validated"}],"perKeyEditor":false,"zeroTurnsOff":true},
-  {"id":17,"name":"Surmount","preview":"palette","selection":"validated","fields":[{"kind":"brightness","domain":{"kind":"stepped","min":0,"max":25,"step":1},"levels":[1,2,3,4,5],"read":"confirmed","write":"validated"},{"kind":"palette","domain":{"kind":"palette","positions":4},"levels":[],"read":"unconfirmed","write":"not_validated"}],"perKeyEditor":false,"zeroTurnsOff":true},
-  {"id":18,"name":"Vulto do Espectro","preview":"unavailable","selection":"validated","fields":[{"kind":"brightness","domain":{"kind":"stepped","min":0,"max":25,"step":1},"levels":[1,2,3,4,5],"read":"confirmed","write":"validated"},{"kind":"direction","domain":{"kind":"direction","set":"spread_gather","first":255,"second":0},"levels":[],"read":"confirmed","write":"validated"}],"perKeyEditor":false,"zeroTurnsOff":true},
+  {"id":7,"name":"Reativo","preview":"motion","selection":"validated","fields":[{"kind":"brightness","domain":{"kind":"stepped","min":0,"max":25,"step":1},"levels":[1,2,3,4,5],"read":"confirmed","write":"validated"},{"kind":"speed","domain":{"kind":"stepped","min":0,"max":25,"step":1},"levels":[0,1,2,3,4,5],"read":"confirmed","write":"validated"},{"kind":"color","domain":{"kind":"rgb"},"levels":[],"read":"confirmed","write":"validated"}],"perKeyEditor":false,"zeroTurnsOff":true},
+  {"id":8,"name":"Ondular","preview":"motion","selection":"validated","fields":[{"kind":"brightness","domain":{"kind":"stepped","min":0,"max":25,"step":1},"levels":[1,2,3,4,5],"read":"confirmed","write":"validated"},{"kind":"speed","domain":{"kind":"stepped","min":0,"max":25,"step":1},"levels":[0,1,2,3,4,5],"read":"confirmed","write":"validated"},{"kind":"color","domain":{"kind":"rgb"},"levels":[],"read":"confirmed","write":"validated"}],"perKeyEditor":false,"zeroTurnsOff":true},
+  {"id":9,"name":"Reativo (horizontal)","preview":"motion","selection":"validated","fields":[{"kind":"brightness","domain":{"kind":"stepped","min":0,"max":25,"step":1},"levels":[1,2,3,4,5],"read":"confirmed","write":"validated"},{"kind":"speed","domain":{"kind":"stepped","min":0,"max":25,"step":1},"levels":[0,1,2,3,4,5],"read":"confirmed","write":"validated"},{"kind":"color","domain":{"kind":"rgb"},"levels":[],"read":"confirmed","write":"validated"}],"perKeyEditor":false,"zeroTurnsOff":true},
+  {"id":10,"name":"Florescer Gélido","preview":"motion","selection":"validated","fields":[{"kind":"brightness","domain":{"kind":"stepped","min":0,"max":25,"step":1},"levels":[1,2,3,4,5],"read":"confirmed","write":"validated"},{"kind":"speed","domain":{"kind":"stepped","min":0,"max":25,"step":1},"levels":[0,1,2,3,4,5],"read":"confirmed","write":"validated"},{"kind":"color","domain":{"kind":"rgb"},"levels":[],"read":"confirmed","write":"validated"}],"perKeyEditor":false,"zeroTurnsOff":true},
+  {"id":11,"name":"Rainbow","preview":"motion","selection":"validated","fields":[{"kind":"brightness","domain":{"kind":"stepped","min":0,"max":25,"step":1},"levels":[1,2,3,4,5],"read":"confirmed","write":"validated"},{"kind":"speed","domain":{"kind":"stepped","min":0,"max":25,"step":1},"levels":[0,1,2,3,4,5],"read":"confirmed","write":"validated"}],"perKeyEditor":false,"zeroTurnsOff":true},
+  {"id":12,"name":"Corrida das Sombras","preview":"motion","selection":"validated","fields":[{"kind":"brightness","domain":{"kind":"stepped","min":0,"max":25,"step":1},"levels":[1,2,3,4,5],"read":"confirmed","write":"validated"},{"kind":"speed","domain":{"kind":"stepped","min":0,"max":25,"step":1},"levels":[0,1,2,3,4,5],"read":"confirmed","write":"validated"},{"kind":"direction","domain":{"kind":"direction","set":"up_down","first":255,"second":0},"levels":[],"read":"confirmed","write":"validated"}],"perKeyEditor":false,"zeroTurnsOff":true},
+  {"id":13,"name":"Tornado","preview":"motion","selection":"validated","fields":[{"kind":"brightness","domain":{"kind":"stepped","min":0,"max":25,"step":1},"levels":[1,2,3,4,5],"read":"confirmed","write":"validated"},{"kind":"speed","domain":{"kind":"stepped","min":0,"max":25,"step":1},"levels":[0,1,2,3,4,5],"read":"confirmed","write":"validated"},{"kind":"color","domain":{"kind":"rgb"},"levels":[],"read":"confirmed","write":"validated"}],"perKeyEditor":false,"zeroTurnsOff":true},
+  {"id":14,"name":"Recarregar","preview":"motion","selection":"validated","fields":[{"kind":"brightness","domain":{"kind":"stepped","min":0,"max":25,"step":1},"levels":[1,2,3,4,5],"read":"confirmed","write":"validated"},{"kind":"speed","domain":{"kind":"stepped","min":0,"max":25,"step":1},"levels":[0,1,2,3,4,5],"read":"confirmed","write":"validated"},{"kind":"color","domain":{"kind":"rgb"},"levels":[],"read":"confirmed","write":"validated"}],"perKeyEditor":false,"zeroTurnsOff":true},
+  {"id":15,"name":"A Matrix","preview":"motion","selection":"validated","fields":[{"kind":"brightness","domain":{"kind":"stepped","min":0,"max":25,"step":1},"levels":[1,2,3,4,5],"read":"confirmed","write":"validated"},{"kind":"speed","domain":{"kind":"stepped","min":0,"max":25,"step":1},"levels":[0,1,2,3,4,5],"read":"confirmed","write":"validated"},{"kind":"color","domain":{"kind":"rgb"},"levels":[],"read":"confirmed","write":"validated"}],"perKeyEditor":false,"zeroTurnsOff":true},
+  {"id":16,"name":"Passagem Dupla","preview":"motion","selection":"validated","fields":[{"kind":"brightness","domain":{"kind":"stepped","min":0,"max":25,"step":1},"levels":[1,2,3,4,5],"read":"confirmed","write":"validated"},{"kind":"color","domain":{"kind":"rgb"},"levels":[],"read":"confirmed","write":"validated"}],"perKeyEditor":false,"zeroTurnsOff":true},
+  {"id":17,"name":"Surmount","preview":"palette","selection":"validated","fields":[{"kind":"brightness","domain":{"kind":"stepped","min":0,"max":25,"step":1},"levels":[1,2,3,4,5],"read":"confirmed","write":"validated"},{"kind":"palette","domain":{"kind":"palette","positions":4},"levels":[],"read":"confirmed","write":"validated"}],"perKeyEditor":false,"zeroTurnsOff":true},
+  {"id":18,"name":"Vulto do Espectro","preview":"motion","selection":"validated","fields":[{"kind":"brightness","domain":{"kind":"stepped","min":0,"max":25,"step":1},"levels":[1,2,3,4,5],"read":"confirmed","write":"validated"},{"kind":"direction","domain":{"kind":"direction","set":"gather_spread","first":255,"second":0},"levels":[],"read":"confirmed","write":"validated"}],"perKeyEditor":false,"zeroTurnsOff":true},
   {"id":20,"name":"Customizável","preview":"unavailable","selection":"validated","fields":[{"kind":"brightness","domain":{"kind":"stepped","min":0,"max":25,"step":1},"levels":[1,2,3,4,5],"read":"confirmed","write":"validated"}],"perKeyEditor":true,"zeroTurnsOff":true},
 ];
 export const KEYBOARD_GEOMETRIES: ReadonlyArray<KeyboardGeometry> = [

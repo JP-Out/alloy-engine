@@ -1,9 +1,9 @@
 //! Leitura semântica da iluminação do VATA PRO (Etapa 07.4).
 //!
 //! A sequência é fixa: `03` para o slot ativo e `05` para os três registros
-//! de 42 bytes. Só os oito primeiros bytes do registro têm semântica
-//! identificada (efeito, brilho, velocidade, direção, flag de cor e RGB); o
-//! restante e o bloco `03` inteiro são preservados em bruto e nunca
+//! de 42 bytes. Só os oito primeiros bytes do registro (efeito, brilho,
+//! velocidade, direção, flag de cor e RGB) e o da paleta do Surmount (`+0x11`)
+//! têm semântica identificada; o restante e o bloco `03` inteiro são preservados em bruto e nunca
 //! interpretados. Um campo só é apresentado quando o efeito o oferece, e a cor
 //! só quando a leitura foi confirmada para o efeito (`fields_for`).
 
@@ -11,8 +11,8 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use super::{
-    DIRECTION_FIRST, DIRECTION_SECOND, FieldKind, LEVEL_MAX, ModeFields, ReadConfirmation,
-    fields_for,
+    DIRECTION_FIRST, DIRECTION_SECOND, FieldKind, LEVEL_MAX, ModeFields, PALETTE_OFFSET,
+    PALETTE_POSITIONS, ReadConfirmation, fields_for,
     protocol::{self, Query, RECORD_LENGTH, ResponseError, SLOT_BYTE, Slot},
 };
 use crate::{DeviceId, safety::ReleaseChannel};
@@ -200,6 +200,25 @@ pub struct ColorReading {
     pub flag: u8,
 }
 
+/// Posição da paleta do Surmount (`+0x11`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(rename = "VataPaletteReading")]
+pub struct PaletteReading {
+    pub raw: u8,
+    /// `None` fora das quatro posições.
+    pub position: Option<u8>,
+}
+
+impl PaletteReading {
+    pub fn of(raw: u8) -> Self {
+        Self {
+            raw,
+            position: (raw < PALETTE_POSITIONS).then_some(raw),
+        }
+    }
+}
+
 /// Estado aceso/apagado, só onde brilho zero foi validado como apagamento.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "snake_case")]
@@ -229,12 +248,17 @@ pub struct LightingReading {
     pub brightness: Field<LevelReading>,
     pub speed: Option<Field<LevelReading>>,
     pub direction: Option<Field<DirectionReading>>,
-    /// O ciclo do Spectrum anda ao contrário (vermelho, magenta, azul...). O
-    /// efeito não oferece direção, mas o firmware usa o byte `+3`, que pode vir
-    /// de outro efeito: só `00` inverte.
-    pub spectrum_reversed: bool,
+    /// Velocidade que o firmware usa no movimento do efeito. O byte `+2` vale
+    /// também onde não há controle, como no Corredor.
+    pub motion_speed: LevelReading,
+    /// O movimento anda no segundo sentido. Vale para os efeitos com direção e
+    /// para Corredor e Spectrum, que não a oferecem mas usam o byte `+3`, que
+    /// pode vir de outro efeito: só `00` inverte.
+    pub motion_reversed: bool,
     /// Presente só quando o efeito oferece cor e a leitura foi confirmada.
     pub color: Option<Field<ColorReading>>,
+    /// Presente só no efeito que a oferece (Surmount).
+    pub palette: Option<Field<PaletteReading>>,
     pub lit: LitState,
     /// Bytes brutos (hex): bloco `03` e os três registros, para diagnóstico.
     pub raw_info: String,
@@ -266,11 +290,12 @@ pub fn interpret(raw: &RawLighting) -> LightingReading {
     };
     // A velocidade é exibida como nível que cresce com a rapidez
     // (`speed_level`); um byte sem nível no efeito fica em bruto.
+    let motion_speed = super::speed_level(record[2])
+        .map_or(LevelReading::OutOfDomain { raw: record[2] }, |value| {
+            LevelReading::Level { value }
+        });
     let speed = field(FieldKind::Speed).map(|support| Field {
-        value: super::speed_level(record[2])
-            .map_or(LevelReading::OutOfDomain { raw: record[2] }, |value| {
-                LevelReading::Level { value }
-            }),
+        value: motion_speed,
         read: support.read,
     });
     let direction = field(FieldKind::Direction).map(|support| Field {
@@ -291,6 +316,10 @@ pub fn interpret(raw: &RawLighting) -> LightingReading {
             },
             read: support.read,
         });
+    let palette = field(FieldKind::Palette).map(|support| Field {
+        value: PaletteReading::of(record[usize::from(PALETTE_OFFSET)]),
+        read: support.read,
+    });
     // Brilho zero só equivale a apagado onde isso foi observado nesta unidade
     // (`zero_turns_off`). Fora disso, o estado é desconhecido.
     let zero_validated = known.is_some() && super::zero_turns_off(mode);
@@ -309,8 +338,10 @@ pub fn interpret(raw: &RawLighting) -> LightingReading {
         brightness,
         speed,
         direction,
-        spectrum_reversed: mode == 4 && record[3] == DIRECTION_SECOND,
+        motion_speed,
+        motion_reversed: matches!(mode, 1..=4 | 12 | 18) && record[3] == DIRECTION_SECOND,
         color,
+        palette,
         lit,
         raw_info: hex(&raw.info),
         raw_records: raw.records.iter().map(|record| hex(record)).collect(),
@@ -557,24 +588,51 @@ mod tests {
         assert!(cloud.direction.is_some());
     }
 
+    #[test]
+    fn the_palette_is_read_only_in_surmount_and_only_in_its_four_positions() {
+        let mut raw = read_raw(&mut bench([17, 5, 3, 0xff, 0, 0xff, 0, 0])).unwrap();
+        for (byte, position) in [(0, Some(0)), (3, Some(3)), (4, None), (0xff, None)] {
+            raw.records[0][0x11] = byte;
+            let palette = interpret(&raw).palette.unwrap();
+            assert_eq!(
+                palette.value,
+                PaletteReading {
+                    raw: byte,
+                    position
+                }
+            );
+            assert_eq!(palette.read, ReadConfirmation::Confirmed);
+        }
+        for mode in [4, 6, 0x13] {
+            raw.records[0][0] = mode;
+            assert_eq!(interpret(&raw).palette, None, "{mode}");
+        }
+    }
+
     /// REF-042: conferido no teclado com `00` em 24/12/2026.
     #[test]
-    fn the_spectrum_cycle_follows_the_direction_byte_of_the_active_slot() {
+    fn the_movement_follows_the_speed_and_direction_bytes_of_the_active_slot() {
         for (mode, byte, reversed) in [
             (4, 0x00, true),
             (4, 0xff, false),
             (4, 0x7f, false),
-            (12, 0x00, false),
+            (12, 0x00, true),
+            (12, 0xff, false),
+            // Corredor não oferece direção nem velocidade, mas usa os bytes.
+            (1, 0x00, true),
+            // Respiração não usa a direção.
+            (5, 0x00, false),
         ] {
             let reading = read([mode, 0x05, 0x03, byte, 0x00, 0xff, 0x00, 0x00]);
-            assert_eq!(reading.spectrum_reversed, reversed, "{mode} {byte:02x}");
+            assert_eq!(reading.motion_reversed, reversed, "{mode} {byte:02x}");
             assert_eq!(reading.direction.is_some(), mode == 12);
+            assert_eq!(reading.motion_speed, LevelReading::Level { value: 2 });
         }
         let mut raw = read_raw(&mut bench(SPECTRUM)).unwrap();
         raw.active_slot = Slot::new(1).unwrap();
         raw.records[1][..4].copy_from_slice(&[4, 5, 3, 0x00]);
         assert_eq!(raw.records[0][3], 0xff);
-        assert!(interpret(&raw).spectrum_reversed);
+        assert!(interpret(&raw).motion_reversed);
     }
 
     #[test]

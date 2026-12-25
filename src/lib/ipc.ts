@@ -68,6 +68,23 @@ export function watchInventory(
   };
 }
 
+/**
+ * Avisa quando a janela sai de vista ou volta sem a página perceber, como em
+ * outra área de trabalho. Começa em "à vista".
+ */
+export function watchWindowShown(onChange: (shown: boolean) => void) {
+  const changes = new Channel<boolean>(onChange);
+  void invoke("watch_window_shown", { changes }).catch(() => undefined);
+  return {
+    close() {
+      changes.onmessage = () => {};
+      void invoke("unwatch_window_shown", { id: changes.id }).catch(
+        () => undefined,
+      );
+    },
+  };
+}
+
 export const loadDeviceSnapshot = (id: DeviceId, generation: number) =>
   invoke<DeviceSnapshot | null>("get_device_snapshot", { id, generation });
 

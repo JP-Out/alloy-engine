@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Evitar textos explicativos sobre o funcionamento interno da interface (tooltips e notas do tipo "como isso funciona"): manter apenas mensagens curtas que informem um fato ou um estado úteis ao usuário. Manter tudo padronizado: usar somente as cores, os tamanhos e os espaçamentos já definidos no Design System (quadro Foundations do Figma: https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65), sem inventar valores novos; se faltar um valor, defini-lo primeiro no Figma a partir dos tokens existentes. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 11 referências pendentes — nenhuma de interface, 3 de lógica e 8 de prototipação.
+**Resumo:** 12 referências pendentes — nenhuma de interface, 3 de lógica e 9 de prototipação.
 
 ## Ordem de execução
 
@@ -141,6 +141,14 @@ Uma referência por PR, nesta ordem. Antes do código, o usuário aprova o prot�
 | 3     | REF-067 | Enquadramento da imagem: escala, rotação e posição               | REF-066                                         |
 
 As REFs 066 e 067 chegam juntas ao usuário: sem o enquadramento, a tela de importação fica diferente do protótipo.
+
+### Onda 7 — Animações da interface
+
+Fica no fim da fila: começa só depois que as outras referências estiverem prontas.
+
+| Ordem | REF     | O que é                                                                | Depende de                                     |
+| ----- | ------- | ---------------------------------------------------------------------- | ---------------------------------------------- |
+| 1     | REF-070 | Animações mais ricas e, em seguida, a opção de reduzi-las e poupar CPU | Demais referências prontas; aprovação no Figma |
 
 ## Interface e consistência visual
 
@@ -779,7 +787,7 @@ Ajustes de regras, estados, navegação e interação. Inclui, futuramente, regr
 ### REF-041 — Ampliar o catálogo de efeitos de iluminação do teclado e validar seus controles
 
 - **Data:** 13/12/2026
-- **Status:** Em revisão (PR #110) — os 16 efeitos que faltavam foram vistos no teclado em 24/12/2026 ([TESTING.md](../TESTING.md#resultado-do-catálogo-no-vata-pro-em-24122026-utc)) e a lista passa a ter os 19, com os controles de cada um. A paleta do Surmount e o editor do Customizável ficam fora.
+- **Status:** Concluída (24/12/2026, merge do PR #110) — os 16 efeitos que faltavam foram vistos no teclado em 24/12/2026 ([TESTING.md](../TESTING.md#resultado-do-catálogo-no-vata-pro-em-24122026-utc)) e a lista passa a ter os 19, com os controles de cada um. A paleta do Surmount, conferida no teclado em 25/12/2026 (UTC), entrou depois ([validação](../TESTING.md#paleta-do-surmount)). O editor do Customizável fica fora.
 - **Seletor (24/12/2026):** alternativa A da [prancha](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/?node-id=920-56307) aprovada pelo usuário e implementada. A lista abre em colunas de 7 a partir do oitavo efeito, com as colunas que couberem no cartão, e ← → trocam de coluna. Aparecem só os efeitos liberados e o que estiver ativo no teclado.
 - **Área:** Teclado / Iluminação / Catálogo de efeitos (seletor de efeito e controles de cada efeito)
 - **Categoria:** Lógica e comportamento funcional
@@ -1075,7 +1083,7 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
 ### REF-042 — Prévia do teclado dinâmica, acompanhando efeitos e mudanças de estado (funcionalidade futura)
 
 - **Data:** 13/12/2026
-- **Status:** Protótipo aprovado com ajustes em 18/12/2026. [Quadro REF-042](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=691-20104). Storyboard conceitual (a distribuição e o deslocamento reais do Spectrum dependem da calibração do RGB_EFFECT_PREVIEW.md): Spectrum em movimento, apagar com esmaecimento e retomada do mesmo ponto e troca de cor; brilho, velocidade e direção seguem a mesma regra. Decisões: o efeito escolhido anima sozinho, no próprio loop, sem alternar para outros efeitos; sem controles de reprodução (Pausar/Retomar, Play, pausa manual ou pausa guardada), o que não impede suspender a animação fora de vista, ao sair da tela ou com movimento reduzido; 300 ms para ligar e apagar e 200 ms para troca de cor; prévia simulada, que nunca grava no teclado. Prioridade de implementação: Sólido (estático quando apropriado), Spectrum e Corrida das Sombras, cada um só com comportamento medido (REF-041); a ordem dos demais efeitos fica para depois. RGB_EFFECT_PREVIEW.md deixou de prever a pausa da prévia. Implementação na Onda 5. Em 23/12/2026, primeira parte implementada: transições de ligar, apagar, cor e brilho no Spectrum e no Sólido ([validação](../TESTING.md#ref-042--transições-da-prévia)). Segunda parte, na mesma data: movimento do Spectrum pelo ciclo lido no firmware, com o teclado inteiro numa cor só em vez das faixas do storyboard ([validação](../TESTING.md#movimento-do-spectrum)); conferido no teclado em 24/12/2026 (UTC): cor única confirmada, sentido e ritmo corrigidos e comparados de novo, com a mesma ordem e voltas de 6,96 s no teclado e 6,77 s na prévia. A Corrida das Sombras depende de medição.
+- **Status:** Protótipo aprovado com ajustes em 18/12/2026. [Quadro REF-042](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=691-20104). Storyboard conceitual (a distribuição e o deslocamento reais do Spectrum dependem da calibração do RGB_EFFECT_PREVIEW.md): Spectrum em movimento, apagar com esmaecimento e retomada do mesmo ponto e troca de cor; brilho, velocidade e direção seguem a mesma regra. Decisões: o efeito escolhido anima sozinho, no próprio loop, sem alternar para outros efeitos; sem controles de reprodução (Pausar/Retomar, Play, pausa manual ou pausa guardada), o que não impede suspender a animação fora de vista, ao sair da tela ou com movimento reduzido; 300 ms para ligar e apagar e 200 ms para troca de cor; prévia simulada, que nunca grava no teclado. Prioridade de implementação: Sólido (estático quando apropriado), Spectrum e Corrida das Sombras, cada um só com comportamento medido (REF-041); a ordem dos demais efeitos fica para depois. RGB_EFFECT_PREVIEW.md deixou de prever a pausa da prévia. Implementação na Onda 5. Em 23/12/2026, primeira parte implementada: transições de ligar, apagar, cor e brilho no Spectrum e no Sólido ([validação](../TESTING.md#ref-042--transições-da-prévia)). Segunda parte, na mesma data: movimento do Spectrum pelo ciclo lido no firmware, com o teclado inteiro numa cor só em vez das faixas do storyboard ([validação](../TESTING.md#movimento-do-spectrum)); conferido no teclado em 24/12/2026 (UTC): cor única confirmada, sentido e ritmo corrigidos e comparados de novo, com a mesma ordem e voltas de 6,96 s no teclado e 6,77 s na prévia. A Corrida das Sombras depende de medição. Terceira parte, em 24/12/2026: movimento dos outros 15 efeitos, com a forma lida no firmware e o ritmo estimado, aprovado pelo usuário na [prancha](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/?node-id=947-58873) ([validação](../TESTING.md#movimento-dos-outros-efeitos)). O Surmount veio depois, com a paleta; Customizável espera a cor por tecla.
 - **Área:** Teclado / Iluminação / Prévia do teclado
 - **Categoria:** Prototipação e Design System (com implementação posterior)
 - **Comportamento atual:** A prévia do teclado é estática: ela não acompanha os efeitos de iluminação do teclado e não tem animação nem transição quando a cor muda ou quando a iluminação é apagada ou ligada; o resultado simplesmente troca de estado. O interruptor de iluminação já funciona na prévia (ao desligar, ela passa a mostrar o teclado apagado, e ao ligar volta a mostrar o estado aceso), mas a troca é instantânea; o que falta é o comportamento durante um efeito: apagar ou ligar os LEDs com um efeito em andamento deveria interromper e retomar o efeito de forma visível na prévia, com transição suave. Leitura inicial do código e da documentação: a prévia só tem modelo visual para Spectrum, Sólido e Paleta, e os demais efeitos aparecem sem modelo visual; a arquitetura da prévia dinâmica já está especificada em RGB_EFFECT_PREVIEW.md, mas a parte animada ainda não foi implementada.
@@ -1630,7 +1638,7 @@ As cores são do desenho, não da interface: registrar as amostras no Foundation
 
 - **Desenhos:** exportar as 70 matrizes em SVG, por script versionado que confira nomes e quantidade. São cerca de 1,2 MB sem compressão. Não gerar as cores por troca de paleta: comparando os SVGs exportados sem as cores, a geometria varia entre acabamentos no teclado e no headset com fio. Carregar só o desenho em uso.
 - **Componente único:** `DeviceImage` passa a receber a aparência efetiva, usada na Home, nas Configurações e na prévia. `deviceVisuals` guarda o padrão de cada modelo.
-- **Detecção de quadro em branco:** `blank()` acusa imagens com menos de 10% de pixels visíveis. Medir os 70 desenhos, principalmente o headset sem microfone, e ajustar o critério se algum ficar perto do limite.
+- **Detecção de quadro em branco:** `blank()` acusa imagens com menos de 1% de pixels visíveis (10% até 24/12/2026, o que escondia o desenho do A50 num cartão pequeno). Medir os 70 desenhos, principalmente o headset sem microfone, e ajustar o critério se algum ficar perto do limite.
 - **Persistência:** migração aditiva (009, se nenhuma outra entrar antes) em `device_preferences` e `model_preferences`, com a aparência em campo tipado e validado no núcleo. Sem escolha salva, vale o padrão inicial. Nome e aparência entram numa única transação, com a revisão existente.
 - **Escopo:** `PreferenceOwner::of`, sem regra nova. O A50 e o VATA verificados não informam serial, então a escolha vale para o modelo e é compartilhada por unidades idênticas.
 - **Restaurar padrões (Dados):** também remove a aparência; atualizar o texto da confirmação.
@@ -1707,7 +1715,7 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 - **Alternar a aparência** preserva as escolhas do Alloy Core, a imagem e o enquadramento. **Confirmar** grava as duas configurações e qual delas está ativa.
 - **Restaurar padrão** acrescenta "A imagem importada será removida." se houver imagem salva ou no rascunho, mesmo com Alloy Core selecionado. A remoção só acontece no **Confirmar** do editor.
 - **Restaurar padrões (Dados)** também apaga as cópias guardadas das imagens, depois que a restauração for gravada. Os arquivos originais do usuário não mudam.
-- **Exibição:** recorte quadrado com raio de 3% do lado. Na grade, 214 px; na lista, 70; nas Configurações, 120 no headset e 154 no mouse e no teclado. O cartão largo do teclado também mostra um quadrado.
+- **Exibição:** recorte quadrado com raio de 3% do lado. Na grade, 214 px; na lista, 70; nas Configurações, 120 no headset e 154 no mouse e no teclado. O cartão largo do teclado também mostrava um quadrado; desde o pedido de 24/12/2026, o recorte dele tem o dobro da largura (REF-067, decisão 7).
 
 **Diretrizes de implementação (propostas, o protótipo não define)**
 
@@ -1717,7 +1725,7 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 - **Cópia própria:** aplicar a orientação EXIF, remover metadados (inclusive localização), preservar a transparência e regravar com no máximo 2048 px no maior lado. Exige uma biblioteca de decodificação nova no projeto; avaliar a `image`, só com os três formatos.
 - **Armazenamento:** cópia nos dados locais do Alloy, por canal e por escopo (real ou demonstração), com nome aleatório, e referência no banco. Gravar o arquivo antes da transação e apagar o antigo só depois dela. Remover órfãos ao iniciar.
 - **Entrega à tela:** a CSP só aceita `img-src 'self'`. Usar um protocolo interno que sirva apenas a imagem registrada, por identificador opaco, e liberar só esse esquema. Não abrir acesso geral a arquivos.
-- **`DeviceImage`:** uma imagem do usuário pode ser quase toda transparente. O critério de 10% de `blank()` não pode acusar falha nela.
+- **`DeviceImage`:** uma imagem do usuário pode ser quase toda transparente. O critério de `blank()` não pode acusar falha nela.
 - **Arquivo perdido:** se a cópia sumir ou não abrir, mostrar o desenho Alloy Core salvo e registrar o código da falha, sem nome nem caminho do arquivo.
 - **Exportação:** a imagem fica fora do JSON portátil (limite de 128 KiB) e dos registros.
 
@@ -1766,7 +1774,7 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 ### REF-067 — Enquadrar a imagem personalizada: escala, rotação e posição
 
 - **Data:** 23/12/2026
-- **Status:** Implementada — aguardando revisão DuoForge. Protótipo aprovado pelo usuário em 24/12/2026.
+- **Status:** Concluída (24/12/2026, merge do PR #112, autorizado pelo usuário). Protótipo aprovado pelo usuário em 24/12/2026. Ajuste pedido no mesmo dia, no teste dele: a roda do mouse muda a escala.
 - **Área:** Janela **Editar dispositivo**, com uma imagem importada
 - **Categoria:** Prototipação e Design System, com implementação
 - **Comportamento anterior:** A imagem aparecia sempre inteira e centralizada.
@@ -1782,7 +1790,7 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 
 | Controle                    | Protótipo                                          | A completar (proposta)                                          |
 | --------------------------- | -------------------------------------------------- | --------------------------------------------------------------- |
-| **Escala**                  | 50% a 200%, por controle deslizante e campo        | 100% = imagem inteira dentro do quadrado; passo de 1%           |
+| **Escala**                  | 50% a 200%, por controle deslizante e campo        | 100% = imagem inteira dentro do recorte; passo de 1%            |
 | **Rotação**                 | Campo em graus, aceita negativos                   | −180° a 180°, passo de 1°, por campo e controle deslizante      |
 | **Girar 90°**               | Dois botões de ícone, à esquerda e à direita       | Somado ao ângulo atual e trazido para a faixa                   |
 | **Posição**                 | Arrastar na prévia ("Arraste para posicionar")     | Setas movem 1%, com Shift 10%; a imagem não sai toda do recorte |
@@ -1795,7 +1803,7 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 
 **Diretrizes de implementação**
 
-- Guardar os números, não uma imagem recortada: escala, ângulo e deslocamento relativo ao lado do quadrado. Assim o ajuste pode ser refeito e serve a qualquer tamanho. O núcleo valida as faixas.
+- Guardar os números, não uma imagem recortada: escala, ângulo e deslocamento relativo ao lado maior do recorte. Assim o ajuste pode ser refeito e serve a qualquer tamanho. O núcleo valida as faixas.
 - Uma única função transforma esses números em exibição, usada pela prévia, pela Home e pelas Configurações.
 - Reaproveitar o controle deslizante e o campo numérico já usados nos ajustes percentuais (REF-040).
 - **Confirmar** segue a regra do nome (REF-065): continua ativo e, com escala ou rotação inválida, mostra o erro, leva o foco ao primeiro campo inválido e não grava.
@@ -1809,6 +1817,8 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 3. **Precisão.** Escala e rotação em números inteiros; posição em milésimos do recorte, para o arraste ser contínuo.
 4. **Fora do recorte.** A parte cortada não aparece, como no protótipo.
 5. **Painel revisto em 24/12/2026.** O usuário não gostou do botão **Girar 90°** nem de dois botões de restaurar com o mesmo ícone, e escolheu a alternativa A da [prancha](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=941-83005): rotação com controle deslizante igual ao da escala, giro para os dois lados e **Redefinir** junto da foto, no lugar de **Restaurar enquadramento**. A alternativa B, com as ferramentas sob a foto, foi recusada por deixar a coluna esquerda vazia. A escolha vale sobre os quadros da tabela.
+6. **Roda do mouse.** Pedida pelo usuário em 24/12/2026: sobre a área da foto, para cima amplia e para baixo reduz, 5% por passo, nos limites da escala. Ali ela não rola a janela. Num touchpad, a escala segue o deslize.
+7. **Recorte largo no teclado.** No teste do usuário em 24/12/2026, a foto do teclado ficou "muito pequenininha" na tela inicial, porque uma foto larga encolhia para caber num quadrado. Ele escolheu cartões padronizados, com a mesma altura e margem: a alternativa A da [prancha](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=959-91213), em que o recorte do teclado tem o dobro da largura na Home, na lista, nas Configurações e no editor. A alternativa B, com a foto de borda a borda, foi recusada por deixar o teclado diferente dos outros. A posição passa a ser relativa ao lado maior do recorte, sem mudar o que já valia no quadrado. Uma foto de teclado já enquadrada em versão de teste mantém os números e pode precisar de novo ajuste.
 
 **Critérios de aceite**
 
@@ -1870,3 +1880,34 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
   - Uma falha ao gravar mantém a opção desligada, mostra o motivo e permite tentar de novo.
   - **Restaurar preferências padrão** remove a entrada do Alloy.
 - **Evidência:** pedido do usuário em 24/12/2026. A sintaxe em Lua vem do [exemplo oficial do Hyprland](https://github.com/hyprwm/Hyprland/blob/main/example/hyprland.lua) e ainda não foi testada no computador do usuário.
+
+### REF-070 — Enriquecer as animações do Alloy e fazer a opção de reduzi-las poupar CPU
+
+- **Data:** 24/12/2026
+- **Status:** Pendente — só registrada. Fica no fim da fila, para depois das outras referências, por pedido do usuário.
+- **Área:** Toda a interface; Configurações → Aparência
+- **Categoria:** Prototipação, interface e desempenho
+- **Comportamento atual** (código conferido em 24/12/2026, `eab7c18`):
+  - Fora da prévia do teclado, a interface quase não se move: só as chaves de ligar e desligar deslizam (140 ms) e dois ícones giram durante uma espera. Cards, troca de tela, menus e diálogos aparecem de uma vez.
+  - A opção já existe: **Configurações → Aparência → Animações da interface**, ligada por padrão. Desligada, ou com o movimento reduzido do sistema, ela zera a duração das animações e transições em CSS, torna imediata a rolagem das Configurações e para a prévia do teclado num quadro fixo.
+  - A regra de CSS (`src/features/settings/settings.css`) alcança só o que está dentro de `.alloy-window`, sem `::after`. Menus e tooltips podem ser criados fora dali; hoje não têm animação, mas uma animação nova neles escaparia da opção.
+  - O gasto conhecido está na prévia do teclado: no computador do usuário, o Spectrum usou [27% de um núcleo à vista](../TESTING.md#prévia-com-a-janela-fora-de-vista) e uma versão anterior usou [cerca de 1% parada](../TESTING.md#ref-042--transições-da-prévia). O efeito da opção sobre a CPU no resto da interface não foi medido.
+- **Comportamento desejado, nesta ordem:**
+  1. **Animações mais ricas.** Deixar os cards e toda a tela mais dinâmicos e bem animados.
+  2. **Reduzir de verdade.** Depois, trabalhar a opção existente para que ela diminua o gasto de CPU, pensando em computadores mais lentos e em quem não quer gastar processamento com animação.
+- **Diretrizes:**
+  - Desenhar o movimento primeiro no Figma e só programar depois da aprovação do usuário. Definir ali durações e curvas, que ainda não existem no Foundations.
+  - Com a opção desligada, não basta zerar a duração: o trabalho por trás da animação (temporizadores, quadros, desfoques) também não deve rodar.
+  - Toda animação nova obedece à opção e ao movimento reduzido do sistema, inclusive em menus, tooltips e diálogos, e para com a janela fora de vista.
+  - A animação não atrasa cliques, teclado nem foco, e nenhuma informação depende só dela.
+- **A decidir no protótipo:**
+  - Se a opção continua uma chave ou ganha um nível intermediário, como "reduzidas".
+  - Se ela continua parando também a prévia do teclado, que tem a própria chave, **Animações da prévia RGB**.
+  - Se os tooltips passam a ter animação; o [Design System](../DESIGN_SYSTEM.md) hoje os define sem.
+- **Critérios de aceite:**
+  - Protótipo aprovado pelo usuário, nos temas claro e escuro.
+  - Com a opção desligada, nenhuma animação roda em nenhuma tela, menu ou diálogo.
+  - CPU medida no WebKitGTK real, antes e depois, com a opção ligada e desligada, nas mesmas telas e ações. Desligada, o gasto é comprovadamente menor durante o uso, e não passa do que era antes das animações novas.
+  - Com a interface parada ou a janela escondida, as animações novas não gastam CPU.
+- **Dependências:** as demais referências pendentes. **Relacionadas:** REF-042 (prévia do teclado) e [Aparência](../APP_SETTINGS.md#aparência).
+- **Evidência:** pedido do usuário por voz em 24/12/2026.

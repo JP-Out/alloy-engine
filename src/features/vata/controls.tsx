@@ -43,7 +43,13 @@ import {
   type Levels,
 } from "../../lib/level-scale";
 import { rangeKeys, useRangeGesture } from "../../lib/range-gesture";
-import { directionLabels, effectName, type DirectionChoice } from "./model";
+import {
+  directionLabels,
+  directionOrder,
+  effectName,
+  type DirectionChoice,
+} from "./model";
+import { PALETTES, paletteEnds } from "./surmount";
 
 /**
  * Slider de níveis em escala percentual (REF-040). `levels` são os níveis que
@@ -422,8 +428,9 @@ export function EffectPicker({
 
 const directionIcons = {
   up_down: [ArrowUp, ArrowDown],
-  spread_gather: [Maximize2, Minimize2],
+  gather_spread: [Minimize2, Maximize2],
   left_right: [ArrowLeft, ArrowRight],
+  right_left: [ArrowRight, ArrowLeft],
 } as const satisfies Record<DirectionSet, readonly unknown[]>;
 
 /** Duas opções com ícone e texto. Sem valor reconhecido, nenhuma fica ativa. */
@@ -441,12 +448,12 @@ export function DirectionControl({
   onChange: (value: DirectionChoice) => void;
 }) {
   const t = useText();
-  const choices: readonly DirectionChoice[] = ["first", "second"];
   return (
     <div role="radiogroup" aria-labelledby={labelId} className="vata-segmented">
-      {choices.map((choice, index) => {
-        const Icon = directionIcons[set][index === 0 ? 0 : 1];
-        const label = directionLabels[set][index === 0 ? 0 : 1];
+      {directionOrder(set).map((choice) => {
+        const index = choice === "first" ? 0 : 1;
+        const Icon = directionIcons[set][index];
+        const label = directionLabels[set][index];
         return (
           <button
             key={choice}
@@ -464,6 +471,11 @@ export function DirectionControl({
       })}
     </div>
   );
+}
+
+function paletteSample(position: number) {
+  const { rest, strong } = paletteEnds(position);
+  return `linear-gradient(135deg, ${rgbToHex(rest)} 50%, ${rgbToHex(strong)} 50%)`;
 }
 
 /** Amostra e HEX abaixo do rótulo; o clique abre o editor. */
@@ -699,16 +711,17 @@ export function ColorEditor({
   );
 }
 
-/** Quatro posições de paleta, cada uma com cor e nome (Surmount). */
+/**
+ * Quatro posições de paleta (Surmount). A amostra traz a cor com o teclado
+ * parado e a cor com digitação. Sem posição reconhecida, nenhuma fica ativa.
+ */
 export function PaletteControl({
-  choices,
   value,
   disabled,
   labelId,
   onChange,
 }: {
-  choices: ReadonlyArray<{ name: Text; color: Rgb }>;
-  value: number;
+  value: number | null;
   disabled: boolean;
   labelId: string;
   onChange: (index: number) => void;
@@ -716,7 +729,7 @@ export function PaletteControl({
   const t = useText();
   return (
     <div role="radiogroup" aria-labelledby={labelId} className="vata-palette">
-      {choices.map((choice, index) => (
+      {PALETTES.map((choice, index) => (
         <button
           key={choice.name}
           type="button"
@@ -729,7 +742,7 @@ export function PaletteControl({
           <span
             aria-hidden
             className="vata-swatch vata-swatch-small"
-            style={{ background: rgbToHex(choice.color) }}
+            style={{ background: paletteSample(index) }}
           />
           {t(choice.name)}
         </button>

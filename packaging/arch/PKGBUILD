@@ -21,7 +21,7 @@ license=(LicenseRef-AlloyEngine-personal)
 # namcap não a detecta.
 depends=(
   cairo dbus gdk-pixbuf2 glib2 glibc gtk3 libayatana-appindicator libgcc
-  libpipewire libsoup3 sqlite systemd-libs webkit2gtk-4.1
+  libpipewire libsoup3 sqlite systemd-libs wayland webkit2gtk-4.1
 )
 makedepends=(clang git nodejs npm pkgconf rustup)
 options=(!debug !lto)
