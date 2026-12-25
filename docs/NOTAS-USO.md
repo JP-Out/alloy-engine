@@ -1946,7 +1946,7 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 ### REF-071 — Inverter os lados do balanço Game/Chat
 
 - **Data:** 24/12/2026
-- **Status:** Implementada (25/12/2026), à espera da revisão e do merge. Desenho e nome aprovados pelo usuário em 25/12/2026.
+- **Status:** Concluída (25/12/2026, PR #129). Desenho e nome aprovados pelo usuário em 25/12/2026. Código revisado sem defeitos no `12aff03`. Falta ouvir cada ponta no A50.
 - **Área:** ASTRO A50 / Áudio / Balanço Game/Chat
 - **Categoria:** Prototipação e interface
 - **Comportamento anterior** (código conferido em 24/12/2026, `b7cd961`): Game fica à esquerda e Chat à direita, com o visor na mesma ordem (`Game / Chat`). Levar o controle para a esquerda abaixa o Chat; para a direita, abaixa o Game.

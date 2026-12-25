@@ -2856,4 +2856,5 @@ O responsável aprovou o merge do PR #122 e a tag. Compilado no computador do us
 
 - **Automatizado** (`tests/dom/balance.test.mjs`): a ponta esquerda pede a posição 100 (só Chat) e a direita, −100 (só Game). Alça, preenchimento, número, texto do leitor de tela, rótulos das pontas e **Centralizar** seguem a nova ordem. As suítes de frontend passaram: 223 e 274 testes.
 - **Tela** (Chromium, IPC simulado, temas claro e escuro, 1040 e 360 px): seta para a esquerda, Home, End e clique no trilho levam ao lado escrito naquela ponta.
-- **Não ensaiado:** o som de cada ponta no A50 depois da inversão, a tela em inglês e no WebKitGTK.
+- **App compilado, na revisão** (12aff03, canal Dev, WebKitGTK em X11, A50 simulado, mouse e teclado do sistema): clique na ponta esquerda dá 99,5 / 0,5; Home, 100 / 0; End, 0 / 100; cada seta anda 0,5 para o seu lado. No arrasto, alça, preenchimento, número e texto do leitor de tela andam juntos. Esc encerra o gesto e mantém o último valor aplicado, como antes. **Centralizar** volta a 50 / 50 e some. Em inglês, no tema escuro, nenhum texto é cortado.
+- **Não ensaiado:** o som de cada ponta no A50 depois da inversão.
