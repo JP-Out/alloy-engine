@@ -229,7 +229,7 @@ Identificação, bateria e notificações com mouse simulado, conforme as imagen
 
 ## REF-069 · Iniciar o Alloy com o sistema · 24/12/2026
 
-Registro na sessão do usuário e, no Hyprland que não lê a pasta, uma linha para copiar. [Decisões](docs/NOTAS-USO.md#ref-069--iniciar-o-alloy-com-o-sistema). [Validação](TESTING.md#ref-069--iniciar-com-o-sistema) no WebKitGTK, com sessões simuladas. Falta o login real no computador do usuário.
+Registro na sessão do usuário e, no Hyprland que não lê a pasta, uma linha para copiar. [Decisões](docs/NOTAS-USO.md#ref-069--iniciar-o-alloy-com-o-sistema). [Validação](TESTING.md#ref-069--iniciar-com-o-sistema) no WebKitGTK, com sessões simuladas, e em três logins reais no computador do usuário.
 
 ## REF-072 · Áudio do A50 ao religar a base · 25/12/2026
 
@@ -238,3 +238,7 @@ Os controles de áudio voltam sozinhos quando a base é conectada com o Alloy ab
 ## REF-073 · Janela segue o ambiente · 25/12/2026
 
 Sem barra nem botão de fechar no Hyprland; a opção **Controles de janela** saiu. [Decisão](docs/NOTAS-USO.md#ref-073--a-janela-segue-o-ambiente-sem-a-opção-controles-de-janela). [Validação](TESTING.md#ref-073--janela-segue-o-ambiente).
+
+## Release v0.3.0 · em preparação · 25/12/2026
+
+Versão e [CHANGELOG](CHANGELOG.md) preparados. O mouse DEX fica para a `v0.4.0`, por decisão do responsável. A paleta do Surmount (REF-041, PR #119) e a janela sem barra no Hyprland (REF-073, PR #125) entraram. As verificações do CI [passaram fora do GitHub](TESTING.md#release-v030). O pacote candidato, anterior à REF-073, a volta para a 0.2.0, os três logins do início automático (REF-069) e o aceite no sistema real passaram. Depois da tag, falta o pacote final, com duas compilações comparadas. O responsável aprovou o merge e a tag em 25/12/2026. A publicação só depois do pacote final e da conferência dele.

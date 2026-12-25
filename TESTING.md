@@ -2700,7 +2700,15 @@ Para refazer os desenhos a partir do Figma: `node scripts/alloy-core-drawings.mj
 
 **Primeira tentativa no computador do usuário (24/12/2026).** A linha foi colada dentro do bloco `hl.on("hyprland.start", …)` existente, e o Alloy não abriu no login. Numa instância isolada do Hyprland dele, a linha aninhada foi ignorada e a mesma linha fora do bloco funcionou.
 
-**Falta no computador do usuário**, com o pacote instalado: colar a linha no fim de `modules/autostart.lua`, fora de qualquer bloco, sair e entrar na sessão com a chave ligada, com Iniciar minimizado e com a chave desligada. As sessões acima foram simuladas; nenhum GNOME ou KDE real foi usado.
+**Login real no computador do usuário (25/12/2026).** Com o pacote candidato 0.3.0-1 instalado, três logins, cada um numa sessão nova e na primeira tentativa (horário de Brasília):
+
+| Login | Resultado |
+| --- | --- |
+| 17:00, chave ligada | O Alloy abriu sozinho, uma vez, com a janela e as preferências anteriores. O texto e o botão **Copiar linha** sumiram |
+| 17:02, com **Iniciar minimizado** | Só o ícone na bandeja; a janela abriu por ele |
+| 17:03, chave desligada | Nada abriu, e a entrada de início automático não existe mais |
+
+O `autostart.lua` do usuário tem o comando direto dentro do bloco `hyprland.start` existente, e não a linha copiada do Alloy. Foi esse formato que os logins provaram; a linha copiada só foi provada na instância isolada. Nenhum GNOME ou KDE real foi usado.
 
 ## REF-072 · Áudio ao religar a base
 
@@ -2747,3 +2755,45 @@ Aparência sem **Controles de janela** no tema claro, e a janela sem barra nos d
 - No mesmo roteiro, o `f48ab79`, sem a mudança, mostrou a barra e a opção.
 
 **Limites.** O atalho do ensaio foi F12 ligado ao fechamento da janela, não o do usuário. Aparência foi fotografada só no tema claro. GNOME e KDE reais não foram ensaiados.
+
+## Release v0.3.0
+
+### Verificações do CI fora do GitHub (25/12/2026)
+
+Exceção da [política de release](RELEASE_POLICY.md#9-critérios-de-aceite-de-uma-stable), decidida pelo responsável só para esta versão: o CI do GitHub está desativado. Os passos dos três jobs de `ci.yml` rodaram no commit `cc87fff`, já com a REF-073, num contêiner Ubuntu 24.04, como usuário comum, com Node 26.13.1, npm 12.2.0 e Rust 1.100.1. O registro deste resultado muda só a documentação.
+
+| Job | Resultado |
+| --- | --- |
+| `rust-core` | Formatação, 180 testes do núcleo e contratos, sem falha |
+| `frontend` | Classificador, versão, Prettier, ESLint, tipos, 223 + 270 testes e build, sem falha |
+| `desktop-linux` | Clippy com `-D warnings`, 532 testes do workspace sem falha e build Tauri de release. 22 testes ignorados, que pedem aparelho, sessão real ou medição própria |
+
+### Retorno para a 0.2.0 no contêiner (25/12/2026)
+
+Feito pela revisão do PR #122 no commit `4a9abd0`, com as duas versões compiladas, canal Dev, aparelhos simulados e perfil descartável.
+
+| Passo | Resultado |
+| --- | --- |
+| A 0.2.0 cria tema e preset, e a 0.3.0 abre o perfil | Migração do schema 4 ao 10, com a cópia v4 em `backups/` e tudo mantido |
+| A 0.2.0 abre o perfil no schema 10 | Abre com o aviso, recusa leitura e escrita, e o arquivo fica idêntico (hash) |
+| [Procedimento da política](RELEASE_POLICY.md#retorno-a-uma-versão-anterior), com a cópia v4 | O tema e o preset de antes voltam. `--autostart` é ignorado, e a janela abre |
+| A 0.3.0 abre de novo | Migra outra vez, com uma segunda cópia |
+
+Pelo código, a 0.2.0 aceita os registros de segurança física que a 0.3.0 grava. O ensaio não cobre o pacote, o auxiliar nem aparelhos reais.
+
+### Pacote candidato 0.3.0-1 (25/12/2026)
+
+Gerado no commit `f48ab79`, no computador do usuário. Não é o pacote da release, que sai do checkout da tag. A [REF-073](#ref-073--janela-segue-o-ambiente) entrou depois dele. Ela não muda a migração, o início automático nem a abertura minimizada, então os três logins não foram repetidos.
+
+| Verificação | Resultado |
+| --- | --- |
+| Compilação | `makechrootpkg` em chroot limpo, uma vez. 5.412.742 bytes, SHA256 `2b4850939536accdd67713ac107931d5876cb5fd8c879d42bc2fd09227ba567a` |
+| Conteúdo | `namcap` só com os avisos esperados, nenhuma biblioteca faltando, nenhum caminho pessoal e CHANGELOG igual ao do commit |
+| Volta para a 0.2.0 | `pacman -U` num chroot separado, sem root no sistema real, a partir desse pacote: passou para a 0.2.0-1 e para a 0.2.0-1.1, com o auxiliar do teclado de cada uma e sem sobras |
+| Sessão isolada | Aceite e três logins em duas rodadas seguidas, todos os casos, com a atualização do schema 4 e interrupções |
+| Sistema real, logins | Pacote instalado e [três logins](#ref-069--iniciar-com-o-sistema) na primeira tentativa |
+| Sistema real, aceite | Dez conferências sem nenhuma falha, às 17:05 (horário de Brasília): o menu abre o pacote instalado; fechar a janela encerra o Alloy (sem registro de por qual caminho ela foi fechada); **Sobre** mostra `0.3.0 · f48ab79`; os temas claro e escuro ficam salvos; Alloy e Alloy Dev abrem juntos, cada um com os próprios dados; fechar o Dev não fecha o Alloy; as preferências terminam iguais |
+
+A 0.2.0-1.1 é um pacote de ensaio do início automático (commit `687e3f1`), nunca publicado.
+
+**Falta, depois da tag:** o pacote gerado do checkout dela, com duas compilações comparadas (pendência I7 da [política](RELEASE_POLICY.md#11-decisões-registradas-e-pendências)).

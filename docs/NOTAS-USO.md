@@ -1865,7 +1865,7 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 ### REF-069 — Iniciar o Alloy com o sistema
 
 - **Data:** 24/12/2026
-- **Status:** Implementada e revisada (24/12/2026, merge do PR #109). Protótipo aprovado em 24/12/2026, com a condição de a linha não aparecer fora do Hyprland. Falta o login real no computador do usuário
+- **Status:** Implementada e revisada (24/12/2026, merge do PR #109). Protótipo aprovado em 24/12/2026, com a condição de a linha não aparecer fora do Hyprland. Os [três logins reais](../TESTING.md#ref-069--iniciar-com-o-sistema) passaram no computador do usuário em 25/12/2026, com o pacote candidato 0.3.0-1
 - **Área:** Configurações → Geral
 - **Categoria:** Prototipação e lógica
 - **Comportamento anterior:** **Iniciar com o sistema** e **Iniciar minimizado** apareciam bloqueadas. A regra está em [APP_SETTINGS.md](../APP_SETTINGS.md#geral), mas nada registrava o Alloy na sessão (pendência I4 da [política de release](../RELEASE_POLICY.md)).
@@ -1884,7 +1884,7 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
   - Com **Iniciar minimizado**, só o ícone aparece; sem bandeja, a janela aparece.
   - Uma falha ao gravar mantém a opção desligada, mostra o motivo e permite tentar de novo.
   - **Restaurar preferências padrão** remove a entrada do Alloy.
-- **Evidência:** pedido do usuário em 24/12/2026. A sintaxe em Lua vem do [exemplo oficial do Hyprland](https://github.com/hyprwm/Hyprland/blob/main/example/hyprland.lua) e ainda não foi testada no computador do usuário.
+- **Evidência:** pedido do usuário em 24/12/2026. A sintaxe em Lua vem do [exemplo oficial do Hyprland](https://github.com/hyprwm/Hyprland/blob/main/example/hyprland.lua) e passou numa instância isolada do Hyprland do usuário. Nos logins reais, ele usa o comando direto dentro do bloco `hyprland.start`.
 
 ### REF-070 — Enriquecer as animações do Alloy e fazer a opção de reduzi-las poupar CPU
 

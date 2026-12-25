@@ -6,6 +6,12 @@ A seção _Não publicado_ acumula o que já está na `main`. O PR _Prepara a re
 
 ## [Não publicado]
 
+Nada ainda.
+
+## [0.3.0] - 2026-12-25
+
+Terceira Stable, de uso pessoal (_não redistribuir_). Dispositivos suportados: **ASTRO A50 Gen 4** e **Redragon VATA PRO K580RGB-PRO ABNT2**, revisão `0105`.
+
 ### Adicionado
 
 - ASTRO A50: **Balanço Game/Chat** disponível, sem o selo Experimental. Abaixa o volume do sistema de uma das saídas do headset, Game ou Chat, sem mexer na outra nem gravar no headset. Ao fechar o Alloy, o volume abaixado volta, se não tiver sido mudado fora dele. Se o Alloy cair, volta quando ele abrir de novo.
@@ -26,11 +32,27 @@ A seção _Não publicado_ acumula o que já está na `main`. O PR _Prepara a re
 - Teclados: **Destacar teclas pressionadas**, nas Preferências do teclado. Com a opção ligada, a tecla pressionada acende na prévia por 2 s e esmaece. Vem desligada, só funciona com a janela do Alloy em foco e não guarda o que é digitado.
 - ASTRO A50: **Meus presets** mostra "Nenhum preset personalizado" quando a lista está vazia.
 - VATA PRO: a lista de efeitos se divide em colunas quando passa de sete, com **←** e **→** para trocar de coluna.
-- **Editar dispositivo**, nas Configurações do headset, do mouse e do teclado: o botão de paleta substitui o lápis e reúne o nome e a aparência, com prévia. São 70 desenhos Alloy Core, em sete acabamentos, com ou sem fio; o headset pode ter ou não microfone, e o teclado, bloco numérico. A escolha aparece na Home e nas Configurações e não muda nada no aparelho.
+- **Editar dispositivo**, nas Configurações do headset e do teclado: o botão de paleta substitui o lápis e reúne o nome e a aparência, com prévia. São 70 desenhos Alloy Core, em sete acabamentos, com ou sem fio; o headset pode ter ou não microfone, e o teclado, bloco numérico. A escolha aparece na Home e nas Configurações e não muda nada no aparelho.
 - ASTRO A50: quando uma falha de comunicação bloqueia a base, o motivo fica em **Registros do aplicativo**, nas Configurações.
 - **Imagem personalizada**, em **Editar dispositivo**: usa uma imagem PNG, JPEG ou WebP, selecionada ou arrastada, no lugar do desenho. O Alloy guarda uma cópia própria, sem os dados de localização da foto, e não altera o arquivo original.
 - Enquadramento da **Imagem personalizada**: escala, rotação e posição, com prévia do recorte. A roda do mouse sobre a foto muda a escala. O mesmo ajuste vale na Home e nas Configurações.
 - Configurações: **Iniciar com o sistema** e **Iniciar minimizado** passam a funcionar no Alloy instalado. No Hyprland que não lê a pasta de início automático, **Copiar linha** entrega o comando para colar uma vez na configuração dele.
+- **Notificações do sistema**, também com a janela oculta: bateria baixa, conexão e desconexão, e erros de comunicação. Cada tipo tem o seu interruptor nas Configurações. Bateria baixa tem um limiar padrão, que cada aparelho pode seguir, trocar ou desativar.
+- Nome, layout, formato e notificações de bateria podem ser mudados também nos aparelhos que não informam número de série, como o A50 e o VATA PRO. A escolha vale para o modelo. O nome escolhido aparece em todas as telas.
+- ASTRO A50: estado e bateria continuam atualizados com o Equalizador aberto. Quando a saída padrão do sistema é o canal Chat, o Equalizador avisa que só atua no canal Game.
+- ASTRO A50: no Equalizador, Ctrl+Z faz o mesmo que o botão **Desfazer**. Duplicar um preset sugere o nome **Cópia de** seguido do original.
+- Os botões Voltar e Avançar do mouse percorrem as telas visitadas, e Esc volta à Home.
+- Menu de contexto e dicas próprios do Alloy, no lugar dos nativos. Botões e imagens não abrem mais o menu de navegador.
+
+### Alterado
+
+- VATA PRO: brilho e velocidade aparecem em porcentagem. No Spectrum e no Sólido, o controle de brilho não chega mais a zero, e apagar é só pelo interruptor.
+- ASTRO A50: a medição do microfone liga e desliga pelo interruptor **Nível de entrada**.
+- O cabeçalho é o mesmo em todas as telas dos aparelhos: título à esquerda, estado e bateria à direita. O topo das Configurações dos aparelhos também foi unificado.
+- Os textos de estado dos aparelhos foram padronizados, e a identificação mostra só o que foi lido ou vem do catálogo do modelo.
+- Na Home, a foto de um aparelho desconectado fica esmaecida.
+- VATA PRO: os painéis das Configurações ficam lado a lado, e a prévia da iluminação tem menos avisos.
+- Listas suspensas, ícones de botões selecionados e cores dos botões de confirmação seguem um só padrão. O ícone da bandeja ficou um pouco menor.
 
 ### Corrigido
 
@@ -43,6 +65,10 @@ A seção _Não publicado_ acumula o que já está na `main`. O PR _Prepara a re
 - ASTRO A50: o Equalizador não sobrepõe mais bandas, valores e controles na janela estreita.
 - ASTRO A50: em duas colunas, o editor e os presets têm a mesma altura, e a visão ficou mais estreita em telas grandes. A quantidade de presets não desloca mais a memória do headset.
 - A foto de um periférico não fica mais em branco em algumas aberturas do aplicativo. Se ela não carregar, ou se o periférico não tiver foto, aparece **Imagem indisponível**. A falha fica nos registros do aplicativo.
+- **Recarregar** mantém a tela atual, em vez de voltar à Home.
+- ASTRO A50: **Desfazer** some depois de **Restaurar**, quando não há mais o que desfazer.
+- Configurações: a roda do mouse rola a página em qualquer ponto da tela, e a seção em destaque acompanha a leitura.
+- Esc não acende mais o contorno de foco no último botão clicado.
 
 ### Removido
 
@@ -50,10 +76,43 @@ A seção _Não publicado_ acumula o que já está na `main`. O PR _Prepara a re
 - ASTRO A50: seletor **Inspecionar**, **Slot de destino**, aplicação e renomeação temporárias e o aceite de riscos da gravação.
 - Configurações: a opção **Controles de janela**, em **Aparência**. O Alloy segue o ambiente: no Hyprland, a janela não tem barra de título nem botão de fechar; nos outros ambientes, a barra do sistema continua. A escolha salva antes deixa de ter efeito.
 
+### Capacidades físicas liberadas
+
+Inclui as da [0.2.0](#020---2026-12-12), mais:
+
+- ASTRO A50: balanço Game/Chat pelo volume do sistema ([evidência](TESTING.md#ref-018-e-ref-047--balanço-e-equalizador-por-canal)); prévia de preset, sem gravar ([evidência](TESTING.md#ref-060--ouvir-o-preset-com-um-clique)); gravação automática de Retorno de voz, Noise Gate e Volume dos alertas ([evidência](TESTING.md#ref-058--gravar-os-ajustes-do-headset-sozinho)).
+- VATA PRO: seleção dos 19 efeitos, com brilho, velocidade, direção e cor global onde o efeito tem o controle, e a paleta do **Surmount**, sempre no slot 0, pelo auxiliar e só na revisão `0105` ([evidência dos efeitos](TESTING.md#ref-037-e-ref-041--efeitos-do-vata-pro) e [da paleta](TESTING.md#paleta-do-surmount)).
+
+### Firmwares validados
+
+- ASTRO A50: sem mudanças (base `40372.43`, fone `39964.43`).
+- VATA PRO: sem mudanças (revisão USB `0105`, `0c45:5004`).
+
+### Incompatibilidades
+
+- O banco de preferências passa do schema 4 ao 10 na primeira abertura, com cópia automática em `backups/`.
+- O auxiliar do VATA PRO continua no protocolo 2, mas um auxiliar da 0.2.0 recusa a troca de direção e a paleta do **Surmount**. O pacote atualiza o auxiliar da Stable; o do Dev é instalado à parte.
+- O pacote passa a depender de `wayland`.
+
 ### Retorno para versões anteriores
 
 - O banco de preferências passa ao schema 10. Uma versão anterior o recusa e o preserva; a cópia anterior à migração fica em `backups/`.
 - Um JSON exportado com um layout ou formato de teclado novo não é importado por versões anteriores.
+- **Para a 0.2.0:** exige restaurar a cópia `preferences-v4-*.sqlite3`, conforme o [procedimento](RELEASE_POLICY.md#retorno-a-uma-versão-anterior). Perdem-se as alterações feitas depois da atualização: presets criados, mudados ou excluídos, nomes, aparência, imagens e demais preferências. Para levar um preset, exporte-o antes em `.astroeq`. O que foi gravado no headset e no teclado permanece neles. Antes, desligue **Iniciar com o sistema** e apague a linha colada no Hyprland, se houver: a 0.2.0 não conhece `--autostart`. As imagens importadas ficam em `device-images/`, sem uso.
+
+### Instalação, atualização, retorno e remoção
+
+- **Atualizar da 0.2.0:** encerrar a Stable pela bandeja (**Sair**), conferir o `SHA256SUMS` e executar `sudo pacman -U alloy-engine-0.3.0-1-x86_64.pkg.tar.zst`. Não é preciso reconectar os aparelhos: as regras udev não mudaram.
+- **Iniciar com o sistema:** ligar a chave nas Configurações. No Hyprland que não lê a pasta de início automático, usar **Copiar linha** e colar no fim do arquivo, fora de qualquer bloco.
+- **Retornar e remover:** como na 0.2.0, com as notas acima.
+
+### Limitações conhecidas
+
+- O mouse Logitech DEX não faz parte desta versão.
+- ASTRO A50: o equalizador atua só no canal Game. O headset estala ao trocar de slot, também pelo próprio botão. A causa dos bloqueios de segurança da base é desconhecida; o motivo agora fica registrado. A volta do áudio ao religar a base não foi testada em outra porta USB nem com o headset desligado.
+- VATA PRO: a cor por tecla do **Customizável** e os slots 1 e 2 seguem indisponíveis. A persistência de cada campo no flash não foi caracterizada, e o ritmo da prévia é estimado.
+- A 0.3.0 foi testada fora do GitHub, com as mesmas verificações do CI, que estava desativado ([exceção](RELEASE_POLICY.md#9-critérios-de-aceite-de-uma-stable)).
+- Sem atualizador automático nem assinatura dos artefatos.
 
 ## [0.2.0] - 2026-12-12
 

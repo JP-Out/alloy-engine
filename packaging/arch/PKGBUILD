@@ -11,7 +11,7 @@
 # grupo e aplica root:alloy-hid 2755 após cada instalação ou atualização.
 
 pkgname=alloy-engine
-pkgver=0.2.0
+pkgver=0.3.0
 pkgrel=1
 pkgdesc='Gerenciador de periféricos gamer (ASTRO A50 e Redragon VATA PRO) para Linux, canal Stable'
 arch=(x86_64)
