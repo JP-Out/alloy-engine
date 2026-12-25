@@ -38,6 +38,7 @@ import {
 } from "../../lib/device-visuals";
 import {
   clampFraming,
+  cropAspect,
   framingLimits,
   initialFraming,
   parseFraming,
@@ -183,7 +184,9 @@ export function DeviceEditor({
     const ratio = image?.naturalHeight
       ? image.naturalWidth / image.naturalHeight
       : 1;
-    setFraming(clampFraming(next, ratio));
+    setFraming(
+      clampFraming(next, ratio, cropAspect[deviceVisuals[model].width]),
+    );
   }
 
   function resetFraming() {

@@ -1715,7 +1715,7 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 - **Alternar a aparência** preserva as escolhas do Alloy Core, a imagem e o enquadramento. **Confirmar** grava as duas configurações e qual delas está ativa.
 - **Restaurar padrão** acrescenta "A imagem importada será removida." se houver imagem salva ou no rascunho, mesmo com Alloy Core selecionado. A remoção só acontece no **Confirmar** do editor.
 - **Restaurar padrões (Dados)** também apaga as cópias guardadas das imagens, depois que a restauração for gravada. Os arquivos originais do usuário não mudam.
-- **Exibição:** recorte quadrado com raio de 3% do lado. Na grade, 214 px; na lista, 70; nas Configurações, 120 no headset e 154 no mouse e no teclado. O cartão largo do teclado também mostra um quadrado.
+- **Exibição:** recorte quadrado com raio de 3% do lado. Na grade, 214 px; na lista, 70; nas Configurações, 120 no headset e 154 no mouse e no teclado. O cartão largo do teclado também mostrava um quadrado; desde o pedido de 24/12/2026, o recorte dele tem o dobro da largura (REF-067, decisão 7).
 
 **Diretrizes de implementação (propostas, o protótipo não define)**
 
@@ -1790,7 +1790,7 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 
 | Controle                    | Protótipo                                          | A completar (proposta)                                          |
 | --------------------------- | -------------------------------------------------- | --------------------------------------------------------------- |
-| **Escala**                  | 50% a 200%, por controle deslizante e campo        | 100% = imagem inteira dentro do quadrado; passo de 1%           |
+| **Escala**                  | 50% a 200%, por controle deslizante e campo        | 100% = imagem inteira dentro do recorte; passo de 1%            |
 | **Rotação**                 | Campo em graus, aceita negativos                   | −180° a 180°, passo de 1°, por campo e controle deslizante      |
 | **Girar 90°**               | Dois botões de ícone, à esquerda e à direita       | Somado ao ângulo atual e trazido para a faixa                   |
 | **Posição**                 | Arrastar na prévia ("Arraste para posicionar")     | Setas movem 1%, com Shift 10%; a imagem não sai toda do recorte |
@@ -1803,7 +1803,7 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 
 **Diretrizes de implementação**
 
-- Guardar os números, não uma imagem recortada: escala, ângulo e deslocamento relativo ao lado do quadrado. Assim o ajuste pode ser refeito e serve a qualquer tamanho. O núcleo valida as faixas.
+- Guardar os números, não uma imagem recortada: escala, ângulo e deslocamento relativo ao lado maior do recorte. Assim o ajuste pode ser refeito e serve a qualquer tamanho. O núcleo valida as faixas.
 - Uma única função transforma esses números em exibição, usada pela prévia, pela Home e pelas Configurações.
 - Reaproveitar o controle deslizante e o campo numérico já usados nos ajustes percentuais (REF-040).
 - **Confirmar** segue a regra do nome (REF-065): continua ativo e, com escala ou rotação inválida, mostra o erro, leva o foco ao primeiro campo inválido e não grava.
@@ -1818,6 +1818,7 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 4. **Fora do recorte.** A parte cortada não aparece, como no protótipo.
 5. **Painel revisto em 24/12/2026.** O usuário não gostou do botão **Girar 90°** nem de dois botões de restaurar com o mesmo ícone, e escolheu a alternativa A da [prancha](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=941-83005): rotação com controle deslizante igual ao da escala, giro para os dois lados e **Redefinir** junto da foto, no lugar de **Restaurar enquadramento**. A alternativa B, com as ferramentas sob a foto, foi recusada por deixar a coluna esquerda vazia. A escolha vale sobre os quadros da tabela.
 6. **Roda do mouse.** Pedida pelo usuário em 24/12/2026: sobre a área da foto, para cima amplia e para baixo reduz, 5% por passo, nos limites da escala. Ali ela não rola a janela. Num touchpad, a escala segue o deslize.
+7. **Recorte largo no teclado.** No teste do usuário em 24/12/2026, a foto do teclado ficou "muito pequenininha" na tela inicial, porque uma foto larga encolhia para caber num quadrado. Ele escolheu cartões padronizados, com a mesma altura e margem: a alternativa A da [prancha](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=959-91213), em que o recorte do teclado tem o dobro da largura na Home, na lista, nas Configurações e no editor. A alternativa B, com a foto de borda a borda, foi recusada por deixar o teclado diferente dos outros. A posição passa a ser relativa ao lado maior do recorte, sem mudar o que já valia no quadrado. Uma foto de teclado já enquadrada em versão de teste mantém os números e pode precisar de novo ajuste.
 
 **Critérios de aceite**
 

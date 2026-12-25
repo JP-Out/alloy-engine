@@ -496,12 +496,19 @@ h1[tabindex="-1"]:focus {
   border-inline-end: 1px solid var(--alloy-outline);
 }
 
-/* REFs 066 e 067: recorte quadrado da imagem do usuário. O tamanho é de cada
-   tela; a posição da imagem dentro dele, do enquadramento. */
+/* REFs 066 e 067: recorte da imagem do usuário, quadrado ou, no teclado, com o
+   dobro da largura (`cropAspect`). O tamanho é de cada tela; a posição da
+   imagem dentro dele, do enquadramento. */
 .device-picture {
   display: block;
   overflow: hidden;
+  aspect-ratio: 1;
   border-radius: 3%;
+}
+
+.device-picture[data-size="wide"] {
+  aspect-ratio: 2;
+  border-radius: 1.5% / 3%;
 }
 
 /* REF-045: no lugar da foto que não carregou, com o mesmo espaço dela. */
