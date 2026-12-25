@@ -1,4 +1,4 @@
-import { LoaderCircle, Radio } from "lucide-react";
+import { LoaderCircle, Radio, Unlink } from "lucide-react";
 import type { ReactNode } from "react";
 import type { AstroSnapshot, DeviceSnapshot } from "../../lib/contracts";
 import { useText, type Text } from "../../lib/i18n";
@@ -45,6 +45,8 @@ export function AstroHeaderStatus({
       <DeviceHeaderItem>
         {general === "Conectando…" ? (
           <LoaderCircle size={16} className="eq-saving" aria-hidden />
+        ) : device.connection === "disconnected" ? (
+          <Unlink size={16} aria-hidden />
         ) : (
           <Radio size={16} aria-hidden />
         )}

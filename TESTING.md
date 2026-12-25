@@ -2564,6 +2564,20 @@ Os slots carregados foram vistos pelo usuário em outra reconexão: ele acompanh
 
 **Falta no aparelho:** a [leitura do DEX](#leitura-do-mouse-dex-pelo-app).
 
+## REF-077 · Textos de desconexão
+
+**Automático** (`tests/dom/device-header.test.mjs`, `astro-heading.test.mjs` e `dex.test.mjs`): texto, ícone e aviso sem o USB; linha Headset das Configurações; headset desligado, mouse sem resposta e mouse conectado.
+
+**Aplicativo Dev compilado, WebKitGTK, em 25/12/2026**, só com simulação: `ALLOY_SIMULATION_SCENARIO=present`, `ALLOY_ASTRO_DEMO` e `ALLOY_DEX_DEMO`, com **Exibir desconectados** ligado.
+
+| Situação | Resultado |
+| --- | --- |
+| Os dois `disconnected`, Escuro e Claro em português e Escuro em inglês | **Desconectado** com o ícone `unlink` e **Dispositivo indisponível.** em Controles; Configurações com **Desconectado** nas linhas Headset e Mouse |
+| Headset `off` e mouse `no_response`, no Claro | **Desligado** e **Sem resposta**, sem o aviso |
+| Headset `on` e mouse `receiver`, no Escuro | **Conectado** nos dois |
+
+**Falta no aparelho:** retirar o USB da base e o receptor com a tela Controles aberta.
+
 ## Leitura do mouse DEX pelo app
 
 **Automatizada e aprovada no aparelho em 25/12/2026.** [O que o app lê](LOGITECH_DEX.md#leitura-pelo-app--23122026).

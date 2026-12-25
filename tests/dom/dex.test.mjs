@@ -142,6 +142,7 @@ async function open(changes = {}, view = {}) {
   );
   await settle();
 }
+const status = () => host.querySelector(".device-header-status").textContent;
 const level = (index) => host.querySelectorAll(".eq-slot-open")[index];
 const saveButton = () => host.querySelector(".eq-save");
 const saveState = () => host.querySelector(".dex-save-state").textContent;
@@ -165,7 +166,7 @@ const pointer = (type) => {
 test("abrir a tela só lê: mostra o mouse, a bateria e os cinco níveis", async () => {
   await open();
   const text = host.textContent;
-  assert.match(text, /Mouse conectado.*82%/);
+  assert.match(status(), /^Conectado.*82%/);
   assert.match(level(0).textContent, /01800 DPIAo ligar/);
   assert.equal(level(0).getAttribute("aria-pressed"), "true");
   assert.equal(level(4).textContent, "053.200 DPI");
@@ -304,7 +305,7 @@ test("uma gravação sem confirmação bloqueia os ajustes", async () => {
 test("o mouse real é só lido: valores à vista, nenhum pedido enviado", async () => {
   Object.assign(current, { source: "system", adjustable: false });
   await open();
-  assert.match(host.textContent, /Mouse conectado.*82%/);
+  assert.match(status(), /^Conectado.*82%/);
   assert.doesNotMatch(host.textContent, /Demonstração/);
   assert.equal(level(2).textContent, "031.600 DPI");
   await click(level(2));
@@ -336,11 +337,13 @@ test("com a janela oculta, o mouse deixa de ser acompanhado até ela voltar", as
 test("sem resposta ou desconectado, nenhum valor anterior aparece", async () => {
   Object.assign(current, { link: null, battery: null, settings: null });
   await open();
-  assert.match(host.textContent, /Sem resposta/);
-  assert.doesNotMatch(host.textContent, /82%|800 DPI/);
+  assert.equal(status(), "Sem resposta");
+  assert.doesNotMatch(host.textContent, /82%|800 DPI|Dispositivo indisponível/);
   assert.equal(level(0).disabled, true);
   await open({ connection: "disconnected" });
-  assert.match(host.textContent, /Mouse desconectado/);
+  assert.equal(status(), "Desconectado");
+  assert.ok(host.querySelector(".device-header-status .lucide-unlink"));
+  assert.match(host.textContent, /Dispositivo indisponível\./);
 });
 
 const rows = () =>

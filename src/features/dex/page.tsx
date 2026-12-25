@@ -40,8 +40,8 @@ import {
 } from "./model";
 
 const stateText = {
-  connected: "Mouse conectado",
-  disconnected: "Mouse desconectado",
+  connected: "Conectado",
+  disconnected: "Desconectado",
   unanswered: "Sem resposta",
 } as const satisfies Record<MouseState, Text>;
 
@@ -96,6 +96,11 @@ export function DexPage({
         </DeviceHeaderItem>
         {current?.battery && <BatteryIndicator sample={current.battery} />}
       </DeviceHeader>
+      {state === "disconnected" && (
+        <p role="status" className="astro-feedback">
+          {t("Dispositivo indisponível.")}
+        </p>
+      )}
       {current?.changeFailed && (
         <p role="status" className="astro-feedback">
           {t("A alteração não foi aplicada.")}

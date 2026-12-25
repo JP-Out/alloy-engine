@@ -293,8 +293,6 @@ const english = {
   "Memória do mouse": "Mouse memory",
   "Gravar no mouse": "Write to mouse",
   "Falha na gravação": "Save failed",
-  "Mouse conectado": "Mouse connected",
-  "Mouse desconectado": "Mouse disconnected",
   "Ao ligar": "On power-up",
   "Ajuste avançado de DPI": "Advanced DPI",
   "Taxa de relatórios": "Report rate",

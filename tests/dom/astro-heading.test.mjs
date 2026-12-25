@@ -45,7 +45,7 @@ after(async () => {
 });
 
 /** Renderiza a página, devolve o texto do cabeçalho ou da página e desmonta. */
-async function render(settings, read, ipc = () => null) {
+async function render(settings, read, ipc = () => null, device = astro) {
   mockIPC(ipc);
   const container = document.createElement("div");
   document.body.append(container);
@@ -55,7 +55,7 @@ async function render(settings, read, ipc = () => null) {
       createElement(AstroPage, {
         settings,
         visible: false,
-        device: astro,
+        device,
         originalName: astro.displayName,
         heading: { current: null },
         preferencesBusy: false,
@@ -135,6 +135,16 @@ const rows = (container) =>
         row.querySelector("dd").textContent,
       ]),
   );
+
+test("REF-077: sem o USB da base, a linha Headset mostra Desconectado", async () => {
+  const read = await render(true, rows, undefined, {
+    ...astro,
+    connection: "disconnected",
+    headset: null,
+  });
+  assert.equal(read.Base, "Desconectada");
+  assert.equal(read.Headset, "Desconectado");
+});
 
 test("REF-044: Identificação sem valores do A50 escritos na tela", async () => {
   const read = await render(

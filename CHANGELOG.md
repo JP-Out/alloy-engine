@@ -10,6 +10,10 @@ A seção _Não publicado_ acumula o que já está na `main`. O PR _Prepara a re
 
 - Logitech G PRO X SUPERLIGHT 2 DEX, **só no canal Dev**: o Alloy encontra o mouse real, pelo cabo ou pelo receptor, e lê identificação, bateria, níveis de DPI, LOD e taxa. Não ajusta nem grava nada nele. Exige `ALLOY_DEX_READ=read-only` e uma regra de acesso que o pacote não instala. Na Stable, o mouse continua fora.
 
+### Corrigido
+
+- ASTRO A50: sem o USB da base, Controles e Equalizador mostram o ícone de desconexão ao lado de **Desconectado**, e a linha **Headset** das Configurações mostra **Desconectado** em vez de **Sem resposta**. O mouse DEX, no canal Dev, usa os mesmos textos e o mesmo aviso.
+
 ## [0.3.0] - 2026-12-25
 
 Terceira Stable, de uso pessoal (_não redistribuir_). Dispositivos suportados: **ASTRO A50 Gen 4** e **Redragon VATA PRO K580RGB-PRO ABNT2**, revisão `0105`.

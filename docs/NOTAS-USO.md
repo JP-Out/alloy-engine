@@ -485,7 +485,7 @@ Ajustes de aparência, layout e padronização de componentes com referência vi
 ### REF-077 — Textos de desconexão iguais no headset e no mouse
 
 - **Data:** 25/12/2026
-- **Status:** Protótipo aprovado pelo usuário em 25/12/2026. Falta o código, para a v0.4.0.
+- **Status:** Protótipo aprovado e código feito em 25/12/2026, para a v0.4.0. Falta o merge.
 - **Área:** ASTRO A50 e mouse DEX / Controles e Configurações
 - **Categoria:** Interface
 - **Comportamento desejado:**
@@ -1169,9 +1169,9 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
 - **Comportamento atual:** O DEX está suspenso para interface e código de produto. A bancada mostrou que DPI X/Y, LOD e taxa de relatórios só aceitam escrita no modo host, que é temporário: o mouse voltou ao modo onboard após cerca de 342 s sem uso, ao desligar e religar e, conforme o transporte, na troca de conexão. No modo onboard, os três ajustes foram recusados.
 - **Comportamento desejado (decisão do usuário em 18/12/2026):** A tela mostra o que o mouse consegue controlar, sem seletor de modo onboard/host e sem aviso sobre ajuste temporário. O modo host é tratado pelo aplicativo, por baixo da interface. O usuário descartou expor esse mecanismo.
 - **Estado da conexão (REF-035/036).** Nos dois temas, seguir o padrão do ASTRO A50 no `DeviceHeader` de Controles. Mostrar à direita o ícone Lucide da biblioteca e o estado do mouse conforme o transporte da leitura atual.
-  - **Cabo USB** — ícone `usb` e **Mouse conectado** quando o mouse responde pelo cabo.
-  - **Receptor USB** — ícone `radio` e **Mouse conectado** quando o mouse responde pelo receptor.
-  - **Sem sinal** — ícone de desconexão `unlink`. Exibir **Mouse desconectado** se a desconexão estiver confirmada ou **Sem resposta** se apenas o receptor estiver presente e o estado do mouse for incerto. Ocultar a bateria sem leitura atual válida.
+  - **Cabo USB** — ícone `usb` e **Conectado** quando o mouse responde pelo cabo.
+  - **Receptor USB** — ícone `radio` e **Conectado** quando o mouse responde pelo receptor.
+  - **Sem sinal** — ícone de desconexão `unlink`. Exibir **Desconectado** se a desconexão estiver confirmada ou **Sem resposta** se apenas o receptor estiver presente e o estado do mouse for incerto. Ocultar a bateria sem leitura atual válida.
   - Se o cabo e o receptor estiverem conectados ao mesmo tempo, usar o transporte que fornece a leitura confirmada do mouse. A presença do receptor por si só não indica conexão do mouse.
   - Em Configurações, mostrar **Receptor USB** ou **Cabo USB** em Identificação › Conexão. O cartão Bateria informa a carga, o carregamento e o estado do mouse. Seguir o A50 e evitar repetir esses dados no cabeçalho dessa tela.
 - **Escopo da tela (conforme a matriz de bancada):**
