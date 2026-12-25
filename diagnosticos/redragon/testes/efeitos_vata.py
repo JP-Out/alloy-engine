@@ -92,6 +92,11 @@ def report(command, offset=0, data=b""):
     }.get(command, False)
     if not ok:
         raise ValueError("Relatório fora do escopo do ensaio.")
+    return frame(command, offset, data)
+
+
+def frame(command, offset=0, data=b""):
+    """Monta o relatório de 64 bytes. Quem chama confere antes se ele é permitido."""
     packet = bytearray(64)
     packet[0], packet[3] = 4, command
     packet[4] = data if isinstance(data, int) else len(data)
@@ -104,6 +109,10 @@ def report(command, offset=0, data=b""):
 
 class Keyboard:
     """Troca relatórios por `transfer(pedido) -> resposta` e confere cada passo."""
+
+    report = staticmethod(report)
+    # Campos que o ensaio pode mudar e, por isso, devolve.
+    fields = ((EFFECT, 1), (BRIGHTNESS, 1), (SPEED, 1), (DIRECTION, 1), (FLAG, 1), (COLOR, 3))
 
     def __init__(self, transfer, sleep=time.sleep, clock=time.monotonic):
         self.transfer, self.sleep, self.clock = transfer, sleep, clock
@@ -118,7 +127,7 @@ class Keyboard:
             self.sleep(max(0, ready - self.clock()))
 
     def ask(self, *arguments):
-        packet = report(*arguments)
+        packet = self.report(*arguments)
         reply = self.transfer(packet)
         if len(reply) != 64 or reply[:7] != packet[:7]:
             raise RuntimeError("Resposta diferente do pedido.")
@@ -145,13 +154,18 @@ class Keyboard:
             record[offset:offset + len(data)] = data
         self.writes += 1
         self.recent.append(self.clock())
-        self.ask(1)
+        # Um sinal espera o `02`: nenhuma interrupção deixa a transação aberta.
+        previous = signal.pthread_sigmask(signal.SIG_BLOCK, SIGNALS)
         try:
-            for offset, data in fields:
-                self.ask(6, offset, data)
+            try:
+                self.ask(1)
+                for offset, data in fields:
+                    self.ask(6, offset, data)
+            finally:
+                self.sleep(0.010)
+                self.ask(2)
         finally:
-            self.sleep(0.010)
-            self.ask(2)
+            signal.pthread_sigmask(signal.SIG_SETMASK, previous)
         after = self.read()
         if after != (bytes(record), *before[1:]):
             raise RuntimeError(
@@ -160,13 +174,15 @@ class Keyboard:
         return after
 
     def restore(self, original):
-        """Devolve os oito campos conhecidos. Nunca escreve fora deles."""
+        """Devolve os campos do ensaio. Nunca escreve fora deles."""
         current = self.read()
-        if current[0][8:] != original[0][8:] or current[1:] != original[1:]:
+        mine = {at for offset, size in self.fields for at in range(offset, offset + size)}
+        if current[1:] != original[1:] or any(
+                now != before for at, (now, before) in enumerate(zip(current[0], original[0]))
+                if at not in mine):
             raise RuntimeError("Mudou algo fora dos campos do ensaio. Nada mais foi escrito.")
         fields = [(offset, original[0][offset:offset + size])
-                  for offset, size in ((EFFECT, 1), (BRIGHTNESS, 1), (SPEED, 1),
-                                       (DIRECTION, 1), (FLAG, 1), (COLOR, 3))
+                  for offset, size in self.fields
                   if current[0][offset:offset + size] != original[0][offset:offset + size]]
         if fields:
             # Uma transação só, que não espera nem depende do teto de escritas.
@@ -417,7 +433,7 @@ def refuse_blocked(state, unit):
                            "Desconecte e reconecte o cabo do teclado antes do ensaio.")
 
 
-def run(operation):
+def run(operation, keyboard=Keyboard):
     """Trava o teclado, confere a conexão e roda `operation(teclado, pessoa)`."""
     for name in SIGNALS:
         signal.signal(name, interrupt)
@@ -442,7 +458,7 @@ def run(operation):
                 finally:
                     signal.pthread_sigmask(signal.SIG_SETMASK, previous)
 
-            operation(Keyboard(transfer), person)
+            operation(keyboard(transfer), person)
         finally:
             person.discard()
             os.close(fd)
@@ -625,6 +641,33 @@ def self_test():
         assert "NÃO foi confirmado" in str(failure) and fake.count == 4
         copies = list(Path(folder).glob("antes-*.json"))
         assert json.loads(copies[0].read_text())["registros"][0] == before[:42].hex()
+
+    # Interrompido em qualquer relatório da primeira escrita, por sinal ou por
+    # erro: a transação é encerrada e o original volta.
+    for command in (1, 6, 2):
+        for cause in ("sinal", "erro"):
+            with tempfile.TemporaryDirectory() as folder:
+                fake, sent = Fake(), []
+                before = bytes(fake.data)
+
+                def transfer(packet):
+                    sent.append(packet[3])
+                    reply = fake(packet)
+                    if packet[3] == command and sent.count(command) == 1:
+                        if cause == "erro":
+                            raise KeyboardInterrupt
+                        os.kill(os.getpid(), signal.SIGINT)
+                    return reply
+
+                handler = signal.signal(signal.SIGINT, signal.default_int_handler)
+                try:
+                    session(Keyboard(transfer, sleep=advance, clock=lambda: now), Script(),
+                            (12,), Path(folder), wait=advance)
+                finally:
+                    signal.signal(signal.SIGINT, handler)
+                assert not fake.open and bytes(fake.data) == before, (command, cause)
+                assert sent.count(1) == sent.count(2) <= 2
+                assert not pending_copies(Path(folder))
 
     # Um original que a recuperação recusaria também impede o ensaio.
     for offset, value in ((EFFECT, 0), (EFFECT, 19), (EFFECT, 21), (EFFECT, 23),
