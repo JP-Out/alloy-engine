@@ -2760,13 +2760,13 @@ Aparência sem **Controles de janela** no tema claro, e a janela sem barra nos d
 
 ### Verificações do CI fora do GitHub (25/12/2026)
 
-Exceção da [política de release](RELEASE_POLICY.md#9-critérios-de-aceite-de-uma-stable), decidida pelo responsável só para esta versão: o CI do GitHub está desativado. Os passos dos três jobs de `ci.yml` rodaram no commit `0ca42f0`, num contêiner Ubuntu 24.04, como usuário comum, com Node 26.13.1, npm 12.2.0 e Rust 1.100.1. O registro deste resultado muda só a documentação.
+Exceção da [política de release](RELEASE_POLICY.md#9-critérios-de-aceite-de-uma-stable), decidida pelo responsável só para esta versão: o CI do GitHub está desativado. Os passos dos três jobs de `ci.yml` rodaram no commit `cc87fff`, já com a REF-073, num contêiner Ubuntu 24.04, como usuário comum, com Node 26.13.1, npm 12.2.0 e Rust 1.100.1. O registro deste resultado muda só a documentação.
 
 | Job | Resultado |
 | --- | --- |
-| `rust-core` | Formatação, 179 testes do núcleo e contratos, sem falha |
-| `frontend` | Classificador, versão, Prettier, ESLint, tipos, 223 + 271 testes e build, sem falha |
-| `desktop-linux` | Clippy com `-D warnings`, 531 testes do workspace sem falha e build Tauri de release. 22 testes ignorados, que pedem aparelho, sessão real ou medição própria |
+| `rust-core` | Formatação, 180 testes do núcleo e contratos, sem falha |
+| `frontend` | Classificador, versão, Prettier, ESLint, tipos, 223 + 270 testes e build, sem falha |
+| `desktop-linux` | Clippy com `-D warnings`, 532 testes do workspace sem falha e build Tauri de release. 22 testes ignorados, que pedem aparelho, sessão real ou medição própria |
 
 ### Retorno para a 0.2.0 no contêiner (25/12/2026)
 
