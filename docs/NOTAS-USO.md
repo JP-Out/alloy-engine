@@ -2022,8 +2022,11 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 ### REF-076 — Dados de Sobre fora do leitor de tela
 
 - **Data:** 25/12/2026
-- **Status:** Pendente — só registrada, para a v0.4.0.
+- **Status:** Em revisão, para a v0.4.0.
 - **Área:** Configurações / Sobre
 - **Categoria:** Lógica
-- **Comportamento atual:** No WebKit, versão, ambiente, licença, repositório e créditos não aparecem para o leitor de tela. Achado no teste do pacote 0.3.0-1; causa não investigada. O código escreve cada par com `span`, sem ligação entre rótulo e valor.
+- **Comportamento atual:** No WebKit, versão, ambiente, licença, repositório e créditos não aparecem para o leitor de tela. Achado no teste do pacote 0.3.0-1; o código escrevia cada par com `span`, sem ligação entre rótulo e valor.
+- **Causa:** O WebKitGTK tira da árvore de acessibilidade a linha `display: flex` que só contém `span`, junto com o texto dela. A mesma linha com `div`, `p` ou `dt`/`dd` aparece.
+- **Correção:** Sobre passa a ser uma lista de descrição (`dl`), com um `dt` e um `dd` por linha e as mesmas classes.
 - **Critérios de aceite:** O leitor de tela lê cada rótulo com o seu valor, no WebKitGTK real, sem mudança visual.
+- **Resultado:** [validação da REF-076](../TESTING.md#ref-076--sobre-no-leitor-de-tela).

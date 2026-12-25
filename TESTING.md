@@ -2795,6 +2795,18 @@ Aparência sem **Controles de janela** no tema claro, e a janela sem barra nos d
 
 **Limites.** O atalho do ensaio foi F12 ligado ao fechamento da janela, não o do usuário. Aparência foi fotografada só no tema claro. GNOME e KDE reais não foram ensaiados.
 
+## REF-076 · Sobre no leitor de tela
+
+**Automatizado.** `tests/dom/about.test.mjs` cobre os cinco pares de rótulo e valor em `dl`; falha com os `span` de antes.
+
+**WebKitGTK 2.52.6, no contêiner, com a interface compilada e IPC simulado (25/12/2026).** Árvore de acessibilidade lida pelo AT-SPI, a interface que o Orca usa, comparada com a main `623aebb`:
+
+- Antes: a seção **Sobre** só expunha o título.
+- Depois: expõe também a lista de descrição, com os cinco rótulos (`description term`), cada um seguido do seu valor (`description value`).
+- Capturas idênticas, byte a byte, antes e depois: temas claro e escuro, janela de 1040 e de 420 px.
+
+**Limites.** O Orca não foi ouvido, e o aplicativo compilado não foi aberto: a página rodou num WebView do mesmo motor. Falta conferir no WebKitGTK do computador do usuário.
+
 ## Release v0.3.0
 
 ### Verificações do CI fora do GitHub (25/12/2026)
