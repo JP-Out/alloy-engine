@@ -2767,7 +2767,7 @@ Gerado no commit `f48ab79`, no computador do usuário. Não é o pacote da relea
 | Volta para a 0.2.0 | `pacman -U` num chroot separado, sem root no sistema real, a partir desse pacote: passou para a 0.2.0-1 e para a 0.2.0-1.1, com o auxiliar do teclado de cada uma e sem sobras |
 | Sessão isolada | Aceite e três logins em duas rodadas seguidas, todos os casos, com a atualização do schema 4 e interrupções |
 | Sistema real, logins | Pacote instalado e [três logins](#ref-069--iniciar-com-o-sistema) na primeira tentativa |
-| Sistema real, aceite | Roteiro completo sem nenhuma falha, às 17:06 (horário de Brasília). A janela foi fechada pela barra da REF-023, porque o usuário usa **Sempre exibir** |
+| Sistema real, aceite | Dez conferências sem nenhuma falha, às 17:05 (horário de Brasília): o menu abre o pacote instalado; fechar a janela encerra o Alloy (sem registro de por qual caminho ela foi fechada); **Sobre** mostra `0.3.0 · f48ab79`; os temas claro e escuro ficam salvos; Alloy e Alloy Dev abrem juntos, cada um com os próprios dados; fechar o Dev não fecha o Alloy; as preferências terminam iguais |
 
 A 0.2.0-1.1 é um pacote de ensaio do início automático (commit `687e3f1`), nunca publicado.
 
