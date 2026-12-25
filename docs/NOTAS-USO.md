@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Evitar textos explicativos sobre o funcionamento interno da interface (tooltips e notas do tipo "como isso funciona"): manter apenas mensagens curtas que informem um fato ou um estado úteis ao usuário. Manter tudo padronizado: usar somente as cores, os tamanhos e os espaçamentos já definidos no Design System (quadro Foundations do Figma: https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65), sem inventar valores novos; se faltar um valor, defini-lo primeiro no Figma a partir dos tokens existentes. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 17 referências pendentes — 1 de interface, 4 de lógica e 12 de prototipação.
+**Resumo:** 16 referências pendentes — nenhuma de interface, 4 de lógica e 12 de prototipação.
 
 ## Ordem de execução
 
@@ -1957,7 +1957,7 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 ### REF-073 — A janela segue o ambiente, sem a opção Controles de janela
 
 - **Data:** 25/12/2026
-- **Status:** Implementada, para a v0.3.0. Merge pendente da aprovação do usuário.
+- **Status:** Concluída (25/12/2026, merge do PR #125, autorizado pelo usuário), para a v0.3.0. Revisada sem achados no `65573a1` e ensaiada no Hyprland do computador do usuário no `946aa9b`.
 - **Área:** Janela; Configurações / Aparência
 - **Categoria:** Interface
 - **Comportamento anterior:** No Hyprland, com **Sempre exibir** salvo, o Alloy desenhava uma barra com o título e um botão de fechar que funcionava, mas estava invisível no computador do usuário.
