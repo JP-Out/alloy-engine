@@ -2542,7 +2542,7 @@ Os slots carregados foram vistos pelo usuário em outra reconexão: ele acompanh
 
 ## Leitura do mouse DEX pelo app
 
-**Automatizada. Nenhum mouse real foi aberto.** [O que o app lê](LOGITECH_DEX.md#leitura-pelo-app--23122026).
+**Automatizada; no aparelho, só em parte.** [O que o app lê](LOGITECH_DEX.md#leitura-pelo-app--23122026).
 
 - **Protocolo** (`crates/alloy-core/src/dex/hidpp.rs`): um mouse em memória responde com os formatos da bancada e encerra o teste diante de qualquer pedido fora da lista. Cobre os dois transportes, receptor de outro mouse, mouse ausente, outro modelo, outro perfil, memória danificada, resposta truncada e ajustes recusados sem envio.
 - **Nó e agenda** (`src-tauri/src/platform/linux/discovery/dex.rs`): relatórios alheios, prazo, encerramento, desconexão, trava ocupada e leitura pedida durante outra.
@@ -2550,7 +2550,9 @@ Os slots carregados foram vistos pelo usuário em outra reconexão: ele acompanh
 - **Tela** (`tests/dom/dex.test.mjs`): valores à vista e nenhum pedido enviado.
 - **Aplicativo Dev compilado, WebKitGTK, em 23/12/2026:** `ALLOY_DEX_DEMO=read_only` mostra os valores com os controles desabilitados. Com `ALLOY_DEX_READ=read-only` e nenhum mouse, a Home abre sem dispositivos.
 
-**Roteiro no aparelho, não executado.** Só leitura, sem ajuste nem gravação. Instalar a regra e abrir o app no computador do usuário pedem autorização.
+**No aparelho, em 24/12/2026, no `9f843a6`: interrompido.** Pelo receptor, o app leu a bateria (83%), 800 DPI, LOD 2 e 8.000 Hz. O script do teste parou ao conferir os cinco níveis, por um defeito dele: no Hyprland, o WebKit publica os níveis como nome dos botões, e o script só procurava no texto. Os cinco níveis, o mouse desligado, o cabo, o ponteiro e a releitura final continuam sem prova. A regra temporária foi retirada.
+
+**Roteiro no aparelho.** Só leitura, sem ajuste nem gravação. Instalar a regra e abrir o app no computador do usuário pedem autorização.
 
 1. Copiar `packaging/logitech-dex/72-alloy-engine-dex.rules` para `/etc/udev/rules.d/`, executar `udevadm control --reload` e reconectar o receptor. Conferir com `getfacl` que só o nó da interface 02 recebeu acesso. Se o kernel tiver criado um nó próprio para o mouse pareado, abaixo do nó do receptor, ele também deve ficar sem acesso.
 2. Abrir o Dev com `ALLOY_DEX_READ=read-only` e perfil descartável. O mouse aparece na Home, sem fio, com a carga.
