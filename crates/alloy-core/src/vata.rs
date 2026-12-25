@@ -110,7 +110,7 @@ pub enum StaticPreview {
     Spectrum,
     /// Cor global uniforme nas teclas.
     Solid,
-    /// Cor uniforme escolhida na paleta discreta.
+    /// Cor uniforme da paleta discreta, que muda com a digitação.
     Palette,
     /// Movimento calculado tecla a tecla (`motion.ts`).
     Motion,
@@ -149,6 +149,8 @@ pub const LEVEL_MAX: u8 = 25;
 pub const DIRECTION_FIRST: u8 = 0xff;
 pub const DIRECTION_SECOND: u8 = 0x00;
 pub const PALETTE_POSITIONS: u8 = 4;
+/// Byte da paleta do Surmount no registro.
+pub const PALETTE_OFFSET: u8 = 0x11;
 /// IDs oferecidos pela interface, na ordem do catálogo. O 19 não tem nome em
 /// `[MODE]` e é omitido.
 pub const EFFECT_IDS: [u8; 19] = [
@@ -260,14 +262,6 @@ fn preview(id: u8) -> StaticPreview {
     }
 }
 
-/// Só a paleta do Surmount nunca foi lida nem escrita: ela não está no registro.
-fn read_of(kind: FieldKind) -> ReadConfirmation {
-    match kind {
-        FieldKind::Palette => ReadConfirmation::Unconfirmed,
-        _ => ReadConfirmation::Confirmed,
-    }
-}
-
 /// Brilho zero equivale a iluminação apagada, com observação visual nesta
 /// unidade. É a única fonte da regra para a leitura (aceso/apagado), para o
 /// interruptor e para a prévia.
@@ -304,22 +298,16 @@ pub fn speed_raw(level: u8) -> Option<u8> {
     SPEED_SLOWEST.checked_sub(level)
 }
 
-/// Brilho, velocidade, direção e cor de cada efeito foram escritos, relidos e
-/// vistos nesta unidade (gates 2 a 6 e ensaio de 24/12/2026, TESTING.md).
-fn write_of(kind: FieldKind) -> WriteValidation {
-    match kind {
-        FieldKind::Palette => WriteValidation::NotValidated,
-        _ => WriteValidation::Validated,
-    }
-}
-
+/// Todo campo do catálogo foi lido, escrito, relido e visto nesta unidade:
+/// brilho, velocidade, direção e cor (gates 2 a 6 e ensaio de 24/12/2026) e a
+/// paleta do Surmount (25/12/2026, TESTING.md).
 fn support(id: u8, kind: FieldKind, domain: FieldDomain) -> FieldSupport {
     FieldSupport {
         kind,
         domain,
         levels: control::offered_levels(id, kind),
-        read: read_of(kind),
-        write: write_of(kind),
+        read: ReadConfirmation::Confirmed,
+        write: WriteValidation::Validated,
     }
 }
 
@@ -494,18 +482,16 @@ mod tests {
     }
 
     #[test]
-    fn only_the_surmount_palette_lacks_read_and_write_evidence() {
+    fn every_offered_field_has_read_and_write_evidence() {
         let spectrum = known(4);
         assert_eq!(spectrum.fields[0].write, WriteValidation::Validated);
         assert_eq!(spectrum.fields[1].write, WriteValidation::Validated);
         assert_eq!(spectrum.fields[1].read, ReadConfirmation::Confirmed);
-        // Só a paleta do Surmount continua sem leitura nem escrita.
         for id in EFFECT_IDS {
             assert_eq!(known(id).selection, WriteValidation::Validated, "{id}");
             for field in known(id).fields {
-                let tested = field.kind != FieldKind::Palette;
-                assert_eq!(field.write == WriteValidation::Validated, tested, "{id}");
-                assert_eq!(field.read == ReadConfirmation::Confirmed, tested, "{id}");
+                assert_eq!(field.write, WriteValidation::Validated, "{id}");
+                assert_eq!(field.read, ReadConfirmation::Confirmed, "{id}");
             }
         }
         assert_eq!(selection(19), WriteValidation::NotValidated);

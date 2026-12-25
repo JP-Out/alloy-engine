@@ -127,8 +127,8 @@ function recharge(cell: Cell, total: number) {
 }
 
 /**
- * Efeitos em movimento, por identificador. Surmount (17) espera a confirmação
- * da paleta e Customizável (20), a leitura da cor de cada tecla.
+ * Efeitos em movimento, por identificador. Surmount (17) tem modelo próprio
+ * (`surmount.ts`) e Customizável (20) espera a leitura da cor de cada tecla.
  */
 export const MOTIONS: Readonly<Record<number, Motion>> = {
   // Corredor: uma onda larga que não chega a apagar.
@@ -284,7 +284,7 @@ export const MOTIONS: Readonly<Record<number, Motion>> = {
 };
 
 /** Tique do firmware, em ms, acertado pela volta do Spectrum no teclado. */
-const TICK_MS = 0.8875;
+export const TICK_MS = 0.8875;
 const FASTEST = 5;
 
 /** Duração de um passo no nível de velocidade; `null` se ela não é conhecida. */

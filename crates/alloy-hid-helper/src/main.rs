@@ -81,6 +81,7 @@ fn describe(change: Change) -> String {
         Change::Speed { value } => format!("speed={value}"),
         Change::Direction { choice } => format!("direction={:02x}", choice.raw()),
         Change::Color { r, g, b } => format!("color={r:02x}{g:02x}{b:02x}"),
+        Change::Palette { position } => format!("palette={position}"),
     }
 }
 

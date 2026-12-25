@@ -1,7 +1,7 @@
 //! Escritas semânticas da iluminação do VATA PRO (Etapa 07.5).
 //!
-//! Só existem cinco mudanças ([`Change`]): seleção de efeito, brilho,
-//! velocidade, direção e cor global das teclas. Cada uma é validada contra o estado
+//! Só existem seis mudanças ([`Change`]): seleção de efeito, brilho,
+//! velocidade, direção, cor global das teclas e paleta do Surmount. Cada uma é validada contra o estado
 //! **lido** do teclado e contra a evidência de bancada do modo, do campo e do
 //! valor ([`plan`]). Não há construtor de relatório a partir de bytes livres:
 //! o único caminho de escrita é a transação documentada `01 → 06 → 02`, com o
@@ -24,10 +24,10 @@ use sha2::{Digest, Sha256};
 use ts_rs::TS;
 
 use super::{
-    FieldKind, ModeFields, fields_for,
+    FieldKind, ModeFields, PALETTE_OFFSET, PALETTE_POSITIONS, fields_for,
     identity::REPORT_ID,
     protocol::{RECORD_LENGTH, REPORT_SIZE},
-    reading::{DirectionChoice, RawLighting, ReportTransport, read_raw},
+    reading::{DirectionChoice, PaletteReading, RawLighting, ReportTransport, read_raw},
 };
 
 /// Único slot com escrita ensaiada.
@@ -59,6 +59,7 @@ pub enum Change {
     Speed { value: u8 },
     Direction { choice: DirectionChoice },
     Color { r: u8, g: u8, b: u8 },
+    Palette { position: u8 },
 }
 
 /// Níveis com escrita e releitura confirmadas, por modo e campo.
@@ -93,6 +94,12 @@ pub fn color_writable(mode: u8) -> bool {
 /// porque a interface não saberia devolvê-lo.
 pub fn direction_writable(mode: u8, raw: u8) -> bool {
     super::controls(mode).direction.is_some() && DirectionChoice::of(raw).is_some()
+}
+
+/// Paleta, só no Surmount: as quatro posições foram escritas, relidas e vistas
+/// (TESTING.md). Como na direção, um byte lido fora delas não é substituído.
+pub fn palette_writable(mode: u8, raw: u8) -> bool {
+    super::controls(mode).palette && PaletteReading::of(raw).position.is_some()
 }
 
 pub use super::zero_turns_off;
@@ -285,6 +292,19 @@ pub fn plan(change: Change, before: &RawLighting) -> Result<Plan, Refusal> {
             }
             // O seletor oficial de cor fixa envia a flag 0 antes da tripla.
             vec![(COLOR_FLAG, vec![0]), (COLOR, vec![r, g, b])]
+        }
+        Change::Palette { position } => {
+            let raw = record[usize::from(PALETTE_OFFSET)];
+            if !palette_writable(mode, raw) {
+                return Err(Refusal::NotPermitted);
+            }
+            if position >= PALETTE_POSITIONS {
+                return Err(Refusal::OutOfDomain);
+            }
+            if raw == position {
+                return Err(Refusal::NoChange);
+            }
+            vec![(PALETTE_OFFSET, vec![position])]
         }
     };
     Ok(Plan { writes })
@@ -627,6 +647,35 @@ mod tests {
         assert_eq!(run(&mut device, Change::Effect { id: 4 }).records[0][0], 4);
         // A tripla gravada no Sólido continua no registro (campo preservado).
         assert_eq!(device.records[0][..8], [4, 5, 4, 0xff, 0, 0, 0, 255]);
+    }
+
+    #[test]
+    fn the_palette_writes_one_byte_only_in_surmount_and_within_its_positions() {
+        let mut device = BenchDevice::spectrum();
+        let (raw, _) = state(&mut device);
+        assert_eq!(
+            plan(Change::Palette { position: 1 }, &raw),
+            Err(Refusal::NotPermitted)
+        );
+        device.records[0][0] = 17;
+        let original = device.records.clone();
+        for position in [1, 2, 3, 0] {
+            let (_, digest) = state(&mut device);
+            let change = Change::Palette { position };
+            let outcome = apply(&mut device, &digest, change, &mut no_pause());
+            assert!(matches!(outcome, Outcome::Confirmed { .. }), "{position}");
+            let mut expected = original.clone();
+            expected[0][0x11] = position;
+            assert_eq!(device.records, expected);
+        }
+        let (mut raw, _) = state(&mut device);
+        let refused = |raw: &RawLighting, position| plan(Change::Palette { position }, raw).err();
+        assert_eq!(refused(&raw, 0), Some(Refusal::NoChange));
+        for position in [4, 0xff] {
+            assert_eq!(refused(&raw, position), Some(Refusal::OutOfDomain));
+        }
+        raw.records[0][0x11] = 4;
+        assert_eq!(refused(&raw, 1), Some(Refusal::NotPermitted));
     }
 
     #[test]

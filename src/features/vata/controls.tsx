@@ -49,6 +49,7 @@ import {
   effectName,
   type DirectionChoice,
 } from "./model";
+import { PALETTES, paletteEnds } from "./surmount";
 
 /**
  * Slider de níveis em escala percentual (REF-040). `levels` são os níveis que
@@ -472,6 +473,11 @@ export function DirectionControl({
   );
 }
 
+function paletteSample(position: number) {
+  const { rest, strong } = paletteEnds(position);
+  return `linear-gradient(135deg, ${rgbToHex(rest)} 50%, ${rgbToHex(strong)} 50%)`;
+}
+
 /** Amostra e HEX abaixo do rótulo; o clique abre o editor. */
 export function ColorField({
   color,
@@ -705,16 +711,17 @@ export function ColorEditor({
   );
 }
 
-/** Quatro posições de paleta, cada uma com cor e nome (Surmount). */
+/**
+ * Quatro posições de paleta (Surmount). A amostra traz a cor com o teclado
+ * parado e a cor com digitação. Sem posição reconhecida, nenhuma fica ativa.
+ */
 export function PaletteControl({
-  choices,
   value,
   disabled,
   labelId,
   onChange,
 }: {
-  choices: ReadonlyArray<{ name: Text; color: Rgb }>;
-  value: number;
+  value: number | null;
   disabled: boolean;
   labelId: string;
   onChange: (index: number) => void;
@@ -722,7 +729,7 @@ export function PaletteControl({
   const t = useText();
   return (
     <div role="radiogroup" aria-labelledby={labelId} className="vata-palette">
-      {choices.map((choice, index) => (
+      {PALETTES.map((choice, index) => (
         <button
           key={choice.name}
           type="button"
@@ -735,7 +742,7 @@ export function PaletteControl({
           <span
             aria-hidden
             className="vata-swatch vata-swatch-small"
-            style={{ background: rgbToHex(choice.color) }}
+            style={{ background: paletteSample(index) }}
           />
           {t(choice.name)}
         </button>
