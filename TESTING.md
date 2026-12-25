@@ -2805,7 +2805,9 @@ Aparência sem **Controles de janela** no tema claro, e a janela sem barra nos d
 - Depois: expõe também a lista de descrição, com os cinco rótulos (`description term`), cada um seguido do seu valor (`description value`).
 - Capturas idênticas, byte a byte, antes e depois: temas claro e escuro, janela de 1040 e de 420 px.
 
-**Limites.** O Orca não foi ouvido, e o aplicativo compilado não foi aberto: a página rodou num WebView do mesmo motor. Falta conferir no WebKitGTK do computador do usuário.
+**Alloy Dev compilado, na revisão, com dispositivos simulados (25/12/2026).** Em outro contêiner, em X11, com a árvore AT-SPI lida na mesma sessão. O `946aa9b`, com o **Sobre** antigo, só expõe o título; o `7525691` expõe os cinco rótulos, cada um seguido do seu valor. Linhas, margens e fontes têm as mesmas medidas, e a captura, em um tema e a 1436 px, só difere no texto da versão.
+
+**Limites.** O Orca não foi ouvido. Falta conferir no WebKitGTK do computador do usuário.
 
 ## Release v0.3.0
 

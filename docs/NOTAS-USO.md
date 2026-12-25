@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Evitar textos explicativos sobre o funcionamento interno da interface (tooltips e notas do tipo "como isso funciona"): manter apenas mensagens curtas que informem um fato ou um estado úteis ao usuário. Manter tudo padronizado: usar somente as cores, os tamanhos e os espaçamentos já definidos no Design System (quadro Foundations do Figma: https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65), sem inventar valores novos; se faltar um valor, defini-lo primeiro no Figma a partir dos tokens existentes. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 12 referências pendentes — 1 de interface, nenhuma de lógica e 11 de prototipação.
+**Resumo:** 11 referências pendentes — 1 de interface, nenhuma de lógica e 10 de prototipação.
 
 ## Ordem de execução
 
@@ -2022,7 +2022,7 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 ### REF-076 — Dados de Sobre fora do leitor de tela
 
 - **Data:** 25/12/2026
-- **Status:** Em revisão, para a v0.4.0.
+- **Status:** Concluída (25/12/2026, PR #128), para a v0.4.0.
 - **Área:** Configurações / Sobre
 - **Categoria:** Lógica
 - **Comportamento atual:** No WebKit, versão, ambiente, licença, repositório e créditos não aparecem para o leitor de tela. Achado no teste do pacote 0.3.0-1; o código escrevia cada par com `span`, sem ligação entre rótulo e valor.
