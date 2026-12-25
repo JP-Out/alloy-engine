@@ -211,9 +211,9 @@ export type Emission =
    * `reverse`: do vermelho para o magenta, em vez do amarelo.
    */
   | { kind: "spectrum"; gain: number; stepMs: number | null; reverse: boolean }
-  /** Movimento calculado tecla a tecla (`motion.ts`); `mode` é o efeito. */
   /** Surmount: a cor muda com a digitação (`surmount.ts`). */
   | { kind: "palette"; position: number; gain: number }
+  /** Movimento calculado tecla a tecla (`motion.ts`); `mode` é o efeito. */
   | {
       kind: "motion";
       mode: number;
