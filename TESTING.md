@@ -1773,9 +1773,9 @@ Grava no teclado: exige autorização própria, com o número de gravações. S�
 
 **Antes**
 
-1. Compilar nesta versão o Alloy Dev e o auxiliar, e instalar o auxiliar com `scripts/vata-helper-dev.sh install`, que pede a senha. O anterior não conhece a paleta e recusa o passo 2 sem enviar nada.
+1. Compilar nesta versão o Alloy Dev e o auxiliar, e instalar o auxiliar com `lxsudo /usr/bin/bash scripts/vata-helper-dev.sh install <caminho do alloy-hid-helper compilado>`, que pede a senha. O anterior não conhece a paleta e recusa o passo 2 sem enviar nada.
 2. Fechar todo Alloy aberto e deixar o perfil 1 ativo.
-3. Ler e guardar os três registros. O roteiro conta com Sólido, brilho acima de zero, velocidade `00` e paleta `00`, como na última leitura. Se algum for diferente, parar e refazer os passos e a conta.
+3. Ler e guardar os três registros. O roteiro conta com Sólido, brilho acima de zero, velocidade `00` e paleta `00`, como na última leitura. Se algum for diferente, parar e refazer os passos e a conta. Anotar também a direção (`+0x03`), usada no passo 5.
 4. Abrir o Alloy Dev em Iluminação com `ALLOY_VATA_READ=helper ALLOY_VATA_WRITE=enabled`.
 
 **Na tela**, um gesto por vez, esperando a confirmação:
@@ -1783,18 +1783,29 @@ Grava no teclado: exige autorização própria, com o número de gravações. S�
 | Passo | Gesto | Grava | O que responder |
 | --- | --- | --- | --- |
 | 1 | Escolher **Surmount** | `+0x00` = `11` | A paleta marcada na tela é a cor do teclado? |
-| 2 | Escolher a paleta **Azul** e digitar rápido por uns 5 segundos | `+0x11` = `03` | O teclado mudou junto com a tela? A prévia reagiu à digitação como o teclado? |
+| 2 | Escolher a paleta **Azul** e digitar rápido por uns 5 segundos, só letras e com a janela do Alloy em foco | `+0x11` = `03` | O teclado mudou junto com a tela? A prévia reagiu à digitação como o teclado? |
 | 3 | Escolher a paleta **Vermelho** | `+0x11` = `00` | A cor voltou? |
 | 4 | Escolher **Lâmina Veloz** | `+0x00` = `03` | Nada: rápido demais para julgar |
-| 5 | Levar a velocidade a 0% e soltar uma vez só | `+0x02` = `05` | Para que lado vão as três fileiras de cima? E as três de baixo? |
+| 5 | Levar a velocidade a 0% e soltar uma vez só | `+0x02` = `05` | Para que lado vão as três fileiras de cima? E as três de baixo? "Não deu para ver" também vale |
 | 6 | Levar a velocidade a 100% e soltar uma vez só | `+0x02` = `00` | Nada: é a devolução |
 | 7 | Escolher **Sólido** | `+0x00` = `06` | A cor de sempre voltou? |
 
-No passo 5, perguntar cada grupo de fileiras em separado, sem dizer o esperado e com a prévia fora da vista: ela já mostra a resposta.
+No passo 5, perguntar cada grupo de fileiras em separado, sem dizer o esperado e com a prévia fora da vista: ela já mostra a resposta. A cor é a do Sólido, `#5B380A`, mais escura que o azul da conferência anterior. Para quem conduz: com `+0x03` em `ff`, o esperado é em cima para a direita e embaixo para a esquerda; com `00`, o inverso.
+
+No passo 2, Tab, Espaço e Enter ficam de fora: podem acionar outro controle da tela e gravar.
 
 **Depois:** fechar o Alloy, reler e comparar os três registros com a cópia. Amarelo e Verde não são repetidos pela tela: os bytes já foram vistos no teclado e o caminho é o mesmo.
 
-**Se parar no meio:** na tela, escolher Surmount e Vermelho, depois Lâmina Veloz e 100%, depois Sólido, pulando o que não tiver mudado. Se uma gravação ficar sem confirmação, o Alloy bloqueia a conexão: não repetir, reler os registros e pedir nova autorização para devolver pela cópia.
+**Se parar no meio:** na tela, escolher Surmount e Vermelho, depois Lâmina Veloz e 100%, depois Sólido, pulando o que não tiver mudado. Parar depois de qualquer passo e devolver assim nunca passa de sete gravações no total.
+
+**Se uma gravação ficar sem confirmação:** o Alloy e o auxiliar recusam novas gravações até o cabo ser reconectado. Não repetir o gesto.
+
+1. Fechar o Alloy, reconectar o cabo do teclado e reler os três registros.
+2. Comparar com a cópia. Se forem iguais, acabou.
+3. Se só efeito, velocidade ou paleta mudaram, pedir nova autorização, com o número de gravações, e devolver pela tela, na ordem de "Se parar no meio".
+4. Se qualquer outro byte mudou, não gravar mais nada e levar as duas leituras para análise.
+
+O `--restaurar` de `conferencia_vata.py` não serve aqui: ele só devolve a cópia que o próprio roteiro guarda ao começar.
 
 ### Prévia com a janela fora de vista
 
