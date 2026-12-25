@@ -20,7 +20,7 @@ A reconstrução específica por modelo fica suspensa. A inspeção de assets e 
 
 As quatro amostras estáticas da página Components servem exclusivamente para avaliar o acabamento visual do teclado universal. Cada instância usa uma das referências cromáticas do Surmount, vermelho, amarelo, verde ou azul. Os tons foram ajustados para legibilidade no tema escuro. A aplicação uniforme nas legendas e nas frestas é uma escolha visual, sem validação da distribuição luminosa, da animação ou do comportamento do efeito no hardware. [Especificação do VATA PRO](REDRAGON_VATA_PRO.md#especificação-dos-controles) · Prancha no Figma (referência interna)
 
-Nas telas de Iluminação, o Figma usa uma composição estática multicolorida para Spectrum. Ao selecionar Surmount, o seletor existente troca a emissão uniforme entre vermelho, amarelo, verde e azul, com vermelho como amostra inicial. O modo de cor do protótipo é visual e temporário, separado do estado do hardware. Para a implementação, manter a escrita da paleta indisponível até validar a semântica, as transações e o efeito observado. A demonstração sólida e as faixas de Spectrum servem ao acabamento visual, sem estabelecer ordem, distribuição, fase ou animação do firmware.
+Nas telas de Iluminação, o Figma usa uma composição estática multicolorida para Spectrum. Ao selecionar Surmount, o seletor existente troca a emissão uniforme entre vermelho, amarelo, verde e azul, com vermelho como amostra inicial. O modo de cor do protótipo é visual e temporário, separado do estado do hardware. No aplicativo, a paleta é lida e escrita desde a [conferência de 25/12/2026](TESTING.md#paleta-do-surmount). A demonstração sólida e as faixas de Spectrum servem ao acabamento visual, sem estabelecer ordem, distribuição, fase ou animação do firmware.
 
 ## Referências de produto
 
@@ -59,7 +59,7 @@ A prévia é um cálculo visual, não uma simulação de dispositivo. Por isso, 
 
 | Camada | Fonte | Limite para o VATA PRO |
 | --- | --- | --- |
-| **Configuração confirmada** | `03` identifica o slot. `05` devolve efeito e campos brutos, incluindo brilho, velocidade, direção, flag e RGB. `10` consulta a paleta personalizada. | Ler um campo comprova seu valor, enquanto o efeito decide se o usa. Em Surmount, `+0x11` é hipótese estática de seleção de paleta. No modo 20, os 378 bytes do slot 0 foram lidos e o Esc comprovado física e visualmente. Os demais índices continuam candidatos. |
+| **Configuração confirmada** | `03` identifica o slot. `05` devolve efeito e campos brutos, incluindo brilho, velocidade, direção, flag e RGB. `10` consulta a paleta personalizada. | Ler um campo comprova seu valor, enquanto o efeito decide se o usa. Em Surmount, `+0x11` é a posição da paleta. No modo 20, os 378 bytes do slot 0 foram lidos e o Esc comprovado física e visualmente. Os demais índices continuam candidatos. |
 | **Prévia visual** | TypeScript avalia um efeito em um relógio local e usa geometria, parâmetros confirmados ou um rascunho. | Trajetória, período, rampas, dispersão, relação com a flag de cor variável e comportamento de zonas exigem observação. Um modelo calibrado representa comportamento e ritmo aproximado. |
 | **Sincronização quadro a quadro** | Exigiria observação óptica externa ou telemetria de LEDs com referência temporal adequada. | Os comandos conhecidos devolvem configuração e paleta. Na revisão pesquisada, nenhum contador de fase, quadro do efeito nativo, cor instantânea por LED ou fluxo de eventos do motor foi demonstrado. Nem a hora de um readback nem uma reconexão têm semântica de início de fase validada. |
 
@@ -98,7 +98,7 @@ keyboard/
 
 ## Plano de representação dos 19 efeitos
 
-Os IDs e os campos continuam na [matriz de efeitos](diagnosticos/redragon/MATRIZ_EFEITOS.md#matriz-por-efeito). A tabela resume o desenho de cada um e o que o sustenta. "Animado" quer dizer que a prévia se move conforme a leitura do firmware, aprovada pelo usuário em 24/12/2026 na [prancha](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/?node-id=947-58873); nada disso foi comparado com o teclado. Surmount e Customizável continuam sem prévia.
+Os IDs e os campos continuam na [matriz de efeitos](diagnosticos/redragon/MATRIZ_EFEITOS.md#matriz-por-efeito). A tabela resume o desenho de cada um e o que o sustenta. "Animado" quer dizer que a prévia se move conforme a leitura do firmware, aprovada pelo usuário em 24/12/2026 na [prancha](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/?node-id=947-58873); nada disso foi comparado com o teclado. Só o Customizável continua sem prévia.
 
 | ID · efeito | Representação proposta | Evidência e condição para usar a animação |
 | --- | --- | --- |
@@ -118,7 +118,7 @@ Os IDs e os campos continuam na [matriz de efeitos](diagnosticos/redragon/MATRIZ
 | 14 · Recarregar | Sequência de rastros, giro, uma tecla e anel. | Animado. Forma lida no firmware e ritmo estimado. |
 | 15 · A Matrix | Pingos por coluna, em três ritmos, com sorteio local. | Animado. Forma lida no firmware e ritmo estimado. |
 | 16 · Passagem dupla | Faixa com rastro que vai e volta, no ritmo sem digitação. | Animado. Forma lida no firmware e ritmo estimado. |
-| 17 · Surmount | Selecionar amostra indexada e acoplar ao padrão visual capturado. | A UI oferece quatro posições. Validar semântica do campo candidato e aparência da paleta. Até lá, limitar a demonstração às amostras oficiais identificadas. |
+| 17 · Surmount | Cor única da posição escolhida, que muda com a digitação e volta sozinha. | Animado com as teclas apertadas na janela do Alloy. Cores de repouso e reforço vistos no teclado em 25/12/2026; caminho entre as cores e ritmo lidos no firmware. |
 | 18 · Vulto do Espectro | Anéis de matiz junto do O, no ritmo sem digitação. | Animado. Forma lida no firmware e ritmo estimado. Sentido conferido no teclado em 25/12/2026. |
 | 20 · Customizável | Cor RGB estática por índice aprovado, com a máscara do emissor correspondente. | Paleta lida. Esc confirmado em magenta e ciano. Pode estrear estático para Esc. Estender após confirmar o restante do mapa e as regras de intensidade. |
 

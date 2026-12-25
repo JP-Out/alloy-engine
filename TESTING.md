@@ -1721,7 +1721,7 @@ A prévia anima mais 15 efeitos, conforme a leitura do firmware 0105. O ritmo é
 
 | Situação | Resultado esperado |
 | --- | --- |
-| Escolher qualquer efeito, menos **Surmount** e **Customizável** | A prévia se move; os dois mostram **Sem prévia** com o teclado real. Na demonstração, o Surmount aparece parado, com a cor da paleta |
+| Escolher qualquer efeito, menos **Surmount** e **Customizável** | A prévia se move. O Customizável mostra **Sem prévia**; o Surmount só muda com a digitação |
 | Mudar cor, brilho, velocidade ou direção | A mudança aparece sem recomeçar o movimento |
 | Apertar uma tecla com **Reativo**, **Ondular** ou **Reativo (horizontal)** | O efeito parte da tecla apertada, mesmo com **Destacar teclas pressionadas** desligada |
 | Segurar a tecla ou digitar num campo de texto | Segurar conta uma vez; o campo de texto não aciona a prévia |
@@ -1744,6 +1744,28 @@ Conferido no teclado real em 25/12/2026 (UTC), com o roteiro `c5e603e` do PR #11
 O catálogo de 24/12/2026 tinha aprovado os rótulos antigos, mas a tela anunciava o sentido antes da resposta. O Alloy agora mostra o que se vê no teclado, e os botões continuam na mesma posição. Nenhum byte enviado ao teclado muda de significado: só o rótulo e a prévia.
 
 Na prévia de Lâmina Veloz, as três fileiras de cima vão para o lado escolhido e as três de baixo, para o outro, como no firmware executado no simulador. Falta ver no teclado se as fileiras de baixo fazem isso.
+
+### Paleta do Surmount
+
+Conferida no teclado real em 25/12/2026 (UTC), com o roteiro `c5e603e` do PR #114: posições 0 a 3 de `+0x11` escritas e relidas, e o teclado devolvido.
+
+| Posição | Visto no teclado parado | Nome no Alloy |
+| --- | --- | --- |
+| 0 | Vermelho, mais para o rosa | Vermelho |
+| 1 | Amarelo | Amarelo |
+| 2 | Verde | Verde |
+| 3 | Azul-claro, mais para o ciano | Azul |
+
+Ao digitar, a cor fica mais forte. As cores intermediárias e o tempo até voltar vêm do firmware e não foram conferidos.
+
+| Situação | Resultado esperado |
+| --- | --- |
+| Surmount ativo no teclado | A paleta mostra a posição lida e a prévia, a cor de repouso |
+| Escolher outra posição | Uma gravação; o teclado e a prévia mudam juntos |
+| Digitar rápido com a janela em foco | A prévia vai à cor forte e volta sozinha em uns 3 a 4,5 s |
+| Auxiliar anterior a esta versão | **Pedido inválido para o auxiliar de acesso.** Nada é enviado ao teclado |
+
+Falta usar a paleta pela tela do Alloy com o teclado real.
 
 ### Prévia com a janela fora de vista
 

@@ -32,7 +32,6 @@ import {
   levelsFor,
   keyboardView,
   lightingView,
-  paletteChoices,
   readStatus,
   readingView,
   selectEffect,
@@ -338,22 +337,32 @@ export function VataLighting({
           )}
           {shows.palette && (
             <div className="vata-field">
-              <span className="vata-field-head">
-                <FieldLabel id={ids.palette} text="Paleta predefinida" />
-                <Note>{t("Em validação")}</Note>
-              </span>
+              <FieldLabel id={ids.palette} text="Paleta predefinida" />
               <PaletteControl
-                choices={paletteChoices}
-                value={draft.palette}
-                disabled={locked}
+                value={
+                  pending?.kind === "palette"
+                    ? pending.position
+                    : reading?.raw.palette != null
+                      ? null
+                      : draft.palette
+                }
+                disabled={reading ? !write.palette || write.dark : locked}
                 labelId={ids.palette}
                 onChange={(index) =>
-                  update((previous) => ({
-                    ...previous,
-                    palette: clampPalette(index),
-                  }))
+                  reading
+                    ? index !== draft.palette &&
+                      physical.apply({ kind: "palette", position: index })
+                    : update((previous) => ({
+                        ...previous,
+                        palette: clampPalette(index),
+                      }))
                 }
               />
+              {reading?.raw.palette != null && (
+                <Note>
+                  {t("Valor bruto")} {reading.raw.palette}
+                </Note>
+              )}
             </div>
           )}
           {shows.perKeyEditor && (

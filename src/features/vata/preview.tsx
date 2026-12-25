@@ -35,6 +35,7 @@ import {
   type Pulse,
 } from "./motion";
 import { onKeyPress, usePressedKeys } from "./pressed-keys";
+import { SURMOUNT_STEP_MS, paletteColor, typingHeat } from "./surmount";
 
 const RADIUS = 6;
 
@@ -211,6 +212,7 @@ const statusLabel = {
   uniform: "Ligada",
   spectrum: "Ligada",
   motion: "Ligada",
+  palette: "Ligada",
 } as const satisfies Record<Emission["kind"], Text>;
 
 /**
@@ -241,6 +243,8 @@ interface Cycle {
   close?: (group: SVGGElement) => void;
   /** Nos efeitos que respondem às teclas: tecla apertada no passo atual. */
   press?: (id: string, step: number) => void;
+  /** Nada muda até a próxima tecla: o ciclo para e `press` o acorda. */
+  idle?: (step: number) => boolean;
 }
 
 /** O Spectrum em movimento: uma cor só, no grupo das teclas. */
@@ -251,6 +255,28 @@ function spectrumCycle(stepMs: number, reverse: boolean): Cycle {
     reverse,
     open: (group) => (step) =>
       setTones(group, tones(spectrumCycleColor(Math.floor(step)))),
+  };
+}
+
+/** Surmount: uma cor só, que a digitação reforça. */
+function paletteCycle(position: number, stepMs: number | null): Cycle {
+  const heat = typingHeat(position);
+  return {
+    stepMs,
+    still: 0,
+    reverse: false,
+    open: (group) => {
+      let drawn: string | undefined;
+      return (step) => {
+        const values = tones(paletteColor(position, heat.at(step)));
+        const next = Object.values(values).join();
+        if (next === drawn) return;
+        drawn = next;
+        setTones(group, values);
+      };
+    },
+    press: stepMs === null ? undefined : (_, step) => heat.press(step),
+    idle: (step) => heat.at(step) === 0,
   };
 }
 
@@ -344,7 +370,8 @@ function motionCycle(
 /**
  * Movimento da prévia: pinta cada passo no grupo das teclas, sem passar pelo
  * React. Espera a transição em curso, para e retoma do mesmo ponto e não
- * agenda nada fora da tela nem com `running` falso. Devolve o passo atual.
+ * agenda nada fora da tela nem com `running` falso. Devolve o passo atual e
+ * quem acorda um ciclo sem nada a mudar.
  */
 function useCycle(
   keys: RefObject<SVGGElement | null>,
@@ -356,10 +383,11 @@ function useCycle(
   }: { hold: number; running: boolean; rate: PreviewRate },
 ) {
   const step = useRef(0);
+  const wake = useRef<(() => void) | null>(null);
   useLayoutEffect(() => {
     const group = keys.current;
     if (!group || !cycle) return;
-    const { stepMs, still, reverse, open, close } = cycle;
+    const { stepMs, still, reverse, open, close, idle } = cycle;
     const paint = open(group);
     if (stepMs === null || !running) {
       paint(stepMs === null ? still : step.current);
@@ -372,6 +400,7 @@ function useCycle(
     let frame: number | undefined;
     let last: number | null = null;
     let onScreen = true;
+    let asleep = false;
     const draw = () => {
       const now = performance.now();
       group.dataset.moving = "true";
@@ -380,9 +409,16 @@ function useCycle(
       last = now;
       step.current += (reverse ? -elapsed : elapsed) / stepMs;
       paint(step.current);
+      if (idle?.(step.current)) {
+        delete group.dataset.moving;
+        last = null;
+        asleep = true;
+        return;
+      }
       next(interval);
     };
     const next = (delay: number) => {
+      asleep = false;
       timer = window.setTimeout(() => {
         frame = requestAnimationFrame(draw);
       }, delay);
@@ -402,14 +438,18 @@ function useCycle(
     // O WebKitGTK dá um `<g>` sempre como fora da tela; o `<svg>`, não.
     if (group.ownerSVGElement) observer.observe(group.ownerSVGElement);
     next(hold);
+    wake.current = () => {
+      if (asleep && onScreen) next(0);
+    };
     return () => {
+      wake.current = null;
       observer.disconnect();
       stop();
       delete group.dataset.moving;
       close?.(group);
     };
   }, [keys, cycle, hold, running, rate]);
-  return step;
+  return { step, wake };
 }
 
 export function KeyboardPreview({
@@ -444,6 +484,8 @@ export function KeyboardPreview({
   const gain = lit ? emission.gain : 1;
   const keys = useRef<SVGGElement>(null);
   const cycle = useMemo((): Cycle | null => {
+    if (emission.kind === "palette")
+      return paletteCycle(emission.position, animate ? SURMOUNT_STEP_MS : null);
     if (emission.kind === "spectrum")
       return animate && emission.stepMs !== null
         ? spectrumCycle(emission.stepMs, emission.reverse)
@@ -461,7 +503,7 @@ export function KeyboardPreview({
   const shown = useWindowShown(
     active && cycle !== null && cycle.stepMs !== null,
   );
-  const step = useCycle(keys, cycle, {
+  const { step, wake } = useCycle(keys, cycle, {
     hold: duration,
     running: active && shown,
     rate,
@@ -471,9 +513,11 @@ export function KeyboardPreview({
     () =>
       press &&
       onKeyPress(geometry, (id, event) => {
-        if (!event.repeat) press(id, step.current);
+        if (event.repeat) return;
+        press(id, step.current);
+        wake.current?.();
       }),
-    [press, geometry, step],
+    [press, geometry, step, wake],
   );
   const spectrumStill = emission.kind === "spectrum" && !cycle;
   const colors = useMemo(

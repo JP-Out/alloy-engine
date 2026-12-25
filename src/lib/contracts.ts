@@ -325,6 +325,11 @@ export type VataColorReading = { r: number, g: number, b: number,
  * Flag de cor variável em `+4`, preservada como lida.
  */
 flag: number, };
+export type VataPaletteReading = { raw: number, 
+/**
+ * `None` fora das quatro posições.
+ */
+position: number | null, };
 export type VataLitState = "on" | "off" | "unknown";
 export type VataField<T> = { value: T, read: ReadConfirmation, };
 export type VataLightingReading = { activeSlot: number, effect: VataEffectReading, brightness: VataField<VataLevelReading>, speed: VataField<VataLevelReading> | null, direction: VataField<VataDirectionReading> | null, 
@@ -342,7 +347,11 @@ motionReversed: boolean,
 /**
  * Presente só quando o efeito oferece cor e a leitura foi confirmada.
  */
-color: VataField<VataColorReading> | null, lit: VataLitState, 
+color: VataField<VataColorReading> | null, 
+/**
+ * Presente só no efeito que a oferece (Surmount).
+ */
+palette: VataField<VataPaletteReading> | null, lit: VataLitState, 
 /**
  * Bytes brutos (hex): bloco `03` e os três registros, para diagnóstico.
  */
@@ -350,10 +359,10 @@ rawInfo: string, rawRecords: Array<string>, };
 export type VataReadingOrigin = "device" | "bench_fixture";
 export type VataLightingSnapshot = { hidGeneration: number, revision: number, origin: VataReadingOrigin, reading: VataLightingReading, };
 export type VataReadState = { "kind": "disabled" } | { "kind": "blocked" } | { "kind": "safety_unavailable" } | { "kind": "idle" } | { "kind": "in_use", channel: ReleaseChannel | null, } | { "kind": "reading" } | { "kind": "confirmed", snapshot: VataLightingSnapshot, } | { "kind": "failed", reason: VataReadFailure, } | { "kind": "refused", reason: VataWriteRefusal, } | { "kind": "quarantined" };
-export type VataChange = { "kind": "effect", id: number, } | { "kind": "brightness", value: number, } | { "kind": "speed", value: number, } | { "kind": "direction", choice: VataDirectionChoice, } | { "kind": "color", r: number, g: number, b: number, };
+export type VataChange = { "kind": "effect", id: number, } | { "kind": "brightness", value: number, } | { "kind": "speed", value: number, } | { "kind": "direction", choice: VataDirectionChoice, } | { "kind": "color", r: number, g: number, b: number, } | { "kind": "palette", position: number, };
 export type VataWriteRefusal = "unreadable" | "stale" | "slot" | "unknown_effect" | "not_permitted" | "out_of_domain" | "no_change" | "color_flag" | "identity" | "unavailable" | "ambiguous" | "busy" | "rate_limited" | "no_session" | "environment" | "usage" | "no_restore" | "lighting_off" | "safety_unavailable" | "in_use" | "quarantined" | "record" | "helper_unavailable" | "pending";
 export type VataWriteFault = "transport" | "response" | "device_status" | "readback" | "mismatch" | "interrupted";
-export type VataIntent = { "kind": "effect", id: number, } | { "kind": "brightness", value: number, } | { "kind": "speed", value: number, } | { "kind": "direction", choice: VataDirectionChoice, } | { "kind": "color", r: number, g: number, b: number, } | { "kind": "lighting", on: boolean, };
+export type VataIntent = { "kind": "effect", id: number, } | { "kind": "brightness", value: number, } | { "kind": "speed", value: number, } | { "kind": "direction", choice: VataDirectionChoice, } | { "kind": "color", r: number, g: number, b: number, } | { "kind": "palette", position: number, } | { "kind": "lighting", on: boolean, };
 export type VataToggleAccess = { 
 /**
  * Brilho lido acima de zero.
@@ -378,13 +387,17 @@ brightness: Array<number>,
  */
 speed: Array<number>, 
 /**
- * Direção na Corrida das Sombras.
+ * Direção, onde o efeito a oferece.
  */
 direction: boolean, 
 /**
- * Cor global das teclas no Sólido.
+ * Cor global das teclas, onde o efeito a oferece.
  */
-color: boolean, toggle: VataToggleAccess | null, 
+color: boolean, 
+/**
+ * Paleta do Surmount.
+ */
+palette: boolean, toggle: VataToggleAccess | null, 
 /**
  * Apagada e religável: só o interruptor está liberado; os demais campos
  * ficam visíveis e desabilitados, com o brilho exibindo a referência.
@@ -446,7 +459,7 @@ export const VATA_EFFECTS: ReadonlyArray<EffectModel> = [
   {"id":14,"name":"Recarregar","preview":"motion","selection":"validated","fields":[{"kind":"brightness","domain":{"kind":"stepped","min":0,"max":25,"step":1},"levels":[1,2,3,4,5],"read":"confirmed","write":"validated"},{"kind":"speed","domain":{"kind":"stepped","min":0,"max":25,"step":1},"levels":[0,1,2,3,4,5],"read":"confirmed","write":"validated"},{"kind":"color","domain":{"kind":"rgb"},"levels":[],"read":"confirmed","write":"validated"}],"perKeyEditor":false,"zeroTurnsOff":true},
   {"id":15,"name":"A Matrix","preview":"motion","selection":"validated","fields":[{"kind":"brightness","domain":{"kind":"stepped","min":0,"max":25,"step":1},"levels":[1,2,3,4,5],"read":"confirmed","write":"validated"},{"kind":"speed","domain":{"kind":"stepped","min":0,"max":25,"step":1},"levels":[0,1,2,3,4,5],"read":"confirmed","write":"validated"},{"kind":"color","domain":{"kind":"rgb"},"levels":[],"read":"confirmed","write":"validated"}],"perKeyEditor":false,"zeroTurnsOff":true},
   {"id":16,"name":"Passagem Dupla","preview":"motion","selection":"validated","fields":[{"kind":"brightness","domain":{"kind":"stepped","min":0,"max":25,"step":1},"levels":[1,2,3,4,5],"read":"confirmed","write":"validated"},{"kind":"color","domain":{"kind":"rgb"},"levels":[],"read":"confirmed","write":"validated"}],"perKeyEditor":false,"zeroTurnsOff":true},
-  {"id":17,"name":"Surmount","preview":"palette","selection":"validated","fields":[{"kind":"brightness","domain":{"kind":"stepped","min":0,"max":25,"step":1},"levels":[1,2,3,4,5],"read":"confirmed","write":"validated"},{"kind":"palette","domain":{"kind":"palette","positions":4},"levels":[],"read":"unconfirmed","write":"not_validated"}],"perKeyEditor":false,"zeroTurnsOff":true},
+  {"id":17,"name":"Surmount","preview":"palette","selection":"validated","fields":[{"kind":"brightness","domain":{"kind":"stepped","min":0,"max":25,"step":1},"levels":[1,2,3,4,5],"read":"confirmed","write":"validated"},{"kind":"palette","domain":{"kind":"palette","positions":4},"levels":[],"read":"confirmed","write":"validated"}],"perKeyEditor":false,"zeroTurnsOff":true},
   {"id":18,"name":"Vulto do Espectro","preview":"motion","selection":"validated","fields":[{"kind":"brightness","domain":{"kind":"stepped","min":0,"max":25,"step":1},"levels":[1,2,3,4,5],"read":"confirmed","write":"validated"},{"kind":"direction","domain":{"kind":"direction","set":"gather_spread","first":255,"second":0},"levels":[],"read":"confirmed","write":"validated"}],"perKeyEditor":false,"zeroTurnsOff":true},
   {"id":20,"name":"Customizável","preview":"unavailable","selection":"validated","fields":[{"kind":"brightness","domain":{"kind":"stepped","min":0,"max":25,"step":1},"levels":[1,2,3,4,5],"read":"confirmed","write":"validated"}],"perKeyEditor":true,"zeroTurnsOff":true},
 ];
