@@ -660,12 +660,15 @@ for (const [first, second, from, away] of [
     await pointer("pointerup");
   });
 
-const wheel = async (deltaY, element = stage()) => {
+/** Um evento sintético não traz a hora do evento real: `at` a define. */
+let clock = 1e6;
+const wheel = async (deltaY, element = stage(), at = (clock += 1000)) => {
   const event = new window.WheelEvent("wheel", {
     deltaY,
     bubbles: true,
     cancelable: true,
   });
+  Object.defineProperty(event, "timeStamp", { value: at });
   await fire(element, event);
   return event;
 };
@@ -699,6 +702,13 @@ test("a roda sobre a foto muda a escala, sem rolar a janela nem perder a posiç�
       );
   });
   assert.equal(scale().value, "130%");
+  await act(async () => {
+    for (const deltaY of [100, -100])
+      stage().dispatchEvent(
+        new window.WheelEvent("wheel", { deltaY, cancelable: true }),
+      );
+  });
+  assert.equal(scale().value, "130%");
   for (let step = 0; step < 20; step += 1) await wheel(-100);
   assert.equal(scale().value, "200%");
   assert.ok((await wheel(-100)).defaultPrevented);
@@ -707,6 +717,17 @@ test("a roda sobre a foto muda a escala, sem rolar a janela nem perder a posiç�
   assert.equal(scale().value, "200%");
   await click(option("Alloy Core"));
   assert.equal((await wheel(100)).defaultPrevented, false);
+});
+
+test("rolar a janela não muda a foto que passa sob o ponteiro", async () => {
+  await framed();
+  const from = scale().value;
+  await wheel(100, scale(), 5000);
+  for (const at of [5200, 5400, 5600])
+    assert.equal((await wheel(100, stage(), at)).defaultPrevented, false);
+  assert.equal(scale().value, from);
+  assert.ok((await wheel(100, stage(), 5900)).defaultPrevented);
+  assert.notEqual(scale().value, from);
 });
 
 test("Redefinir só fica ativo quando há o que desfazer e leva o foco à foto", async () => {
