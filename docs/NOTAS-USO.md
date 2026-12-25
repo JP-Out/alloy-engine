@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Evitar textos explicativos sobre o funcionamento interno da interface (tooltips e notas do tipo "como isso funciona"): manter apenas mensagens curtas que informem um fato ou um estado úteis ao usuário. Manter tudo padronizado: usar somente as cores, os tamanhos e os espaçamentos já definidos no Design System (quadro Foundations do Figma: https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65), sem inventar valores novos; se faltar um valor, defini-lo primeiro no Figma a partir dos tokens existentes. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 13 referências pendentes — nenhuma de interface, 3 de lógica e 10 de prototipação.
+**Resumo:** 17 referências pendentes — 1 de interface, 4 de lógica e 12 de prototipação.
 
 ## Ordem de execução
 
@@ -142,14 +142,18 @@ Uma referência por PR, nesta ordem. Antes do código, o usuário aprova o prot�
 
 As REFs 066 e 067 chegam juntas ao usuário: sem o enquadramento, a tela de importação fica diferente do protótipo.
 
-### Onda 7 — Balanço invertido e animações da interface
+### Onda 7 — Balanço invertido, animações e botões de janela (v0.4.0)
 
 Fica no fim da fila. A REF-071 vem antes; a REF-070 começa só depois que as outras referências estiverem prontas.
+
+A REF-075 (pesquisa nas Configurações) está registrada, sem onda definida.
 
 | Ordem | REF     | O que é                                                                | Depende de                                     |
 | ----- | ------- | ---------------------------------------------------------------------- | ---------------------------------------------- |
 | 1     | REF-071 | Balanço com Chat à esquerda e Game à direita, como nos botões do fone  | Aprovação no Figma                             |
 | 2     | REF-070 | Animações mais ricas e, em seguida, a opção de reduzi-las e poupar CPU | Demais referências prontas; aprovação no Figma |
+| 3     | REF-074 | Botões de janela ao lado da engrenagem, fora do Hyprland               | Mover e redimensionar próprios                 |
+| 4     | REF-076 | Dados de **Sobre** lidos pelo leitor de tela                           | —                                              |
 
 ## Interface e consistência visual
 
@@ -638,7 +642,7 @@ Ajustes de regras, estados, navegação e interação. Inclui, futuramente, regr
 ### REF-023 — Investigar e implementar a opção "Sempre exibir" do controle de janela
 
 - **Data:** 13/12/2026
-- **Status:** Concluída (22/12/2026, PR #81). Versão final ensaiada no Hyprland 0.57.2 do computador do usuário, em simulação. Ver a [validação](../TESTING.md#ref-023--sempre-exibir).
+- **Status:** Concluída (22/12/2026, PR #81). Substituída pela REF-073, que tirou a opção e a barra. Versão final ensaiada no Hyprland 0.57.2 do computador do usuário, em simulação. Ver a [validação](../TESTING.md#ref-023--sempre-exibir).
 - **Causa comprovada:** A preferência era gravada e chegava à plataforma. O Hyprland responde aos dois protocolos de decoração do Wayland com “decoração do servidor”, mas não desenha barra de título. O GTK 3 acredita nessa resposta e deixa de desenhar a dele. Pedir a decoração nativa, portanto, não mostrava nada.
 - **Decisão:** No Hyprland, a janela nasce com uma barra GTK própria, escondida em Automático e Ocultar e mostrada na hora em Sempre exibir. Barra compacta, nas cores do tema do Alloy, só com Fechar. O Hyprland não anuncia Minimizar, e Maximizar não teve efeito no ensaio, porque a regra `suppress_event = maximize` o anula. Em sessões não reconhecidas não há barra própria, para não duplicar a do ambiente. Quando a opção não tem efeito, a tela informa o motivo.
 - **Área:** Configurações / Aparência / Controle de janela
@@ -1949,3 +1953,51 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 - **Limites:** Nada é enviado ao headset nem reaplicado na reconexão.
 - **Critérios de aceite:** Com o Alloy aberto, religar a base devolve os quatro controles sem reabrir o app, em todas as reconexões seguidas.
 - **Resultado:** [validação da REF-072](../TESTING.md#ref-072--áudio-ao-religar-a-base).
+
+### REF-073 — A janela segue o ambiente, sem a opção Controles de janela
+
+- **Data:** 25/12/2026
+- **Status:** Implementada, para a v0.3.0. Merge pendente da aprovação do usuário.
+- **Área:** Janela; Configurações / Aparência
+- **Categoria:** Interface
+- **Comportamento anterior:** No Hyprland, com **Sempre exibir** salvo, o Alloy desenhava uma barra com o título e um botão de fechar que funcionava, mas estava invisível no computador do usuário.
+- **Decisão do usuário (25/12/2026):** No Hyprland, aplicativo não tem botão de fechar. A opção **Controles de janela** sai, e o Alloy decide sozinho: no Hyprland, sem barra nem botão; onde há gerenciador de janelas, a barra do próprio sistema, como já era. Os botões no cabeçalho ficam para a REF-074.
+- **Figma:** sem mudança. As Configurações globais desenhadas ali (`317:5617` e `317:5977`) nunca tiveram a opção.
+- **Compatibilidade:** `windowControls` continua no banco e nos arquivos exportados, sem migração, no formato que a v0.2.0 lê. O valor salvo não tem efeito.
+- **Resultado:** [validação da REF-073](../TESTING.md#ref-073--janela-segue-o-ambiente).
+
+### REF-074 — Botões de janela ao lado da engrenagem
+
+- **Data:** 25/12/2026
+- **Status:** Pendente — só registrada, para a v0.4.0, por escolha do usuário.
+- **Área:** Cabeçalho, em todas as telas
+- **Categoria:** Prototipação e interface
+- **Comportamento atual:** Fora do Hyprland, minimizar, maximizar e fechar ficam na barra do sistema, acima do cabeçalho.
+- **Comportamento desejado:** Os três botões no próprio cabeçalho, à direita da engrenagem e depois de um separador, no lugar da barra do sistema. No Hyprland, nada muda: sem botões.
+- **Desenho:** componente [Header](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=2-1375) do Figma, nos dois temas. Faltam desenhar a janela maximizada e o cabeçalho na janela estreita.
+- **O que falta no app:**
+  - Tirar a barra do sistema só onde os botões do Alloy puderem substituí-la; em sessão desconhecida, manter a barra.
+  - Mover a janela pelo cabeçalho, com duplo clique para maximizar, sem pegar os botões.
+  - Redimensionar pelas bordas, que podem sumir junto com a barra.
+  - Permissões de minimizar, maximizar e fechar, respeitando **Ao fechar a janela**.
+- **Critérios de aceite:** ensaio em GNOME, KDE e Xfce, em Wayland e X11, nos dois temas; botões com nome acessível e uso pelo teclado; nunca duas barras nem janela sem modo de fechar.
+
+### REF-075 — Pesquisa inteligente nas Configurações
+
+- **Data:** 25/12/2026
+- **Status:** Pendente — só registrada, sem onda definida, por pedido do usuário.
+- **Área:** Configurações
+- **Categoria:** Prototipação e interface
+- **Comportamento desejado:** Uma barra de pesquisa que ajude a achar uma configuração, mesmo sem o nome exato dela.
+- **Diretrizes:** Desenhar primeiro no Figma e só programar depois da aprovação do usuário.
+- **A decidir no protótipo:** onde a barra fica; se filtra a página ou leva até a opção; se alcança também as Configurações de cada aparelho; que sinônimos reconhece, em português e em inglês.
+- **Evidência:** pedido do usuário por voz em 25/12/2026.
+
+### REF-076 — Dados de Sobre fora do leitor de tela
+
+- **Data:** 25/12/2026
+- **Status:** Pendente — só registrada, para a v0.4.0.
+- **Área:** Configurações / Sobre
+- **Categoria:** Lógica
+- **Comportamento atual:** No WebKit, versão, ambiente, licença, repositório e créditos não aparecem para o leitor de tela. Achado no teste do pacote 0.3.0-1; causa não investigada. O código escreve cada par com `span`, sem ligação entre rótulo e valor.
+- **Critérios de aceite:** O leitor de tela lê cada rótulo com o seu valor, no WebKitGTK real, sem mudança visual.

@@ -127,7 +127,7 @@ A PSS inicial da Home ficou 38,16 MiB acima da referência da Etapa 02. Nesta s�
 
 ## Decoração e ciclo de vida da janela
 
-- Validar **Automático**, **Sempre exibir** e **Ocultar** em Hyprland, em uma sessão Linux convencional e em sessão desconhecida ou aninhada. Incluir X11 e Wayland com perfis de janela diferentes, além de XWayland em sessão tiling. Simular identificadores XDG ausentes, herdados e contraditórios e confirmar o fallback sem depender de comandos do compositor. Em Windows e macOS, executar a matriz quando cada plataforma entrar no escopo de suporte.
+- Validar a decoração da janela em Hyprland, em uma sessão Linux convencional e em sessão desconhecida ou aninhada. Incluir X11 e Wayland com perfis de janela diferentes, além de XWayland em sessão tiling. Simular identificadores XDG ausentes, herdados e contraditórios e confirmar o fallback sem depender de comandos do compositor. Em Windows e macOS, executar a matriz quando cada plataforma entrar no escopo de suporte.
 - Simular e ensaiar decoração nativa presente, ausente, imposta pelo compositor e de estado desconhecido. Confirmar que há no máximo um conjunto de botões e que as ações exibidas funcionam. Testar alteração em tempo real, aplicação adiada para a próxima abertura, falha durante a mudança e recuperação da janela. Verificar arraste, redimensionamento, minimizar, maximizar/restaurar ou tela cheia conforme as convenções de cada plataforma suportada.
 - Capturar a Home, as telas dos dispositivos e as Configurações globais com os botões personalizados presentes e ausentes nos dois temas. Conferir altura de 60 px e o mesmo eixo da marca dentro da área cliente, região de controles nativos quando aplicável, disponibilidade de Tema e Configurações e ordem de foco sem alvos invisíveis.
 - Exercitar fechamento pelo botão nativo, atalho ou comando normal do compositor e botão Alloy. Para **Encerrar**, confirmar saída limpa. Para **Minimizar para a bandeja**, confirmar interceptação, janela ocultada e retorno por **Abrir** com bandeja funcional. Sem host, verificar encerramento com a preferência preservada. Simular falha de ocultação e perda do host com a janela oculta, garantindo uma janela recuperável. Verificar que **Sair** e o fim normal da sessão encerram de fato e que eventos repetidos não iniciam duas transições.
@@ -1983,6 +1983,8 @@ Executada em 22/12/2026 no computador do usuário, com o commit `76f64e7` e tecl
 
 ## REF-023 · Sempre exibir
 
+> Substituída pela [REF-073](#ref-073--janela-segue-o-ambiente): a opção e a barra própria saíram. O registro abaixo é histórico.
+
 **Automatizado.** O teste da política em `src-tauri/src/platform/mod.rs` cobre as nove combinações de sessão e preferência, além do Hyprland sem barra própria. `tests/dom/window-controls.test.mjs` cobre a aplicação imediata, a releitura ao mudar o tema e o texto de cada motivo.
 
 **Alloy Dev real, com dispositivos simulados (22/12/2026).** WebKitGTK 2.52.6 no Wayland, com `XDG_CURRENT_DESKTOP=Hyprland`. O Hyprland não rodou no contêiner. O Sway 1.9 sem bordas reproduziu o defeito, porque também promete a decoração e não a desenha; o labwc 0.7.1 serviu para maximizar.
@@ -2722,3 +2724,19 @@ O ensaio usa o observador de áudio real do Alloy, sem WirePlumber e sem a janel
 O tempo conta de quando as duas saídas reaparecem no PipeWire, com até cerca de 0,3 s de atraso na detecção. Depois de cada volta, os valores eram os mesmos: Game 100, Chat 100, balanço 0 e sensibilidade 83. Os volumes do sistema terminaram iguais aos do começo, e o balanço funcionou na conexão nova. No `283ad42`, sem a correção, a falha apareceu em 2 de 2 tentativas no A50, em 24/12/2026.
 
 **Sem teste:** religar em outra porta USB e religar com o headset desligado. A sensibilidade de antes do ensaio não foi anotada, então não há comparação com o valor inicial.
+
+## REF-073 · Janela segue o ambiente
+
+**Automatizado.** `src-tauri/src/platform/mod.rs` cobre a decoração por sessão. `crates/alloy-core/src/settings.rs` cobre a leitura e a gravação de `windowControls` com os três valores. `tests/dom/window-controls.test.mjs` cobre a ausência da opção em Aparência, com um valor salvo, e na prévia da importação.
+
+**Alloy Dev compilado, com dispositivos simulados (25/12/2026).** WebKitGTK 2.52.6, no contêiner, comparado com a main `b0e3156`. O valor antigo foi posto no banco antes de abrir.
+
+| Sessão e valor salvo | Antes | Depois |
+| --- | --- | --- |
+| Hyprland simulado (Sway sem bordas), Sempre exibir | Barra com título e botão de fechar | Sem barra; fechar pelo compositor encerra o Alloy |
+| Xfce (`xfwm4`, X11), Ocultar | Barra do sistema | A mesma barra, com os botões |
+| Wayland sem decoração do servidor (Weston, sessão anunciada como GNOME), Ocultar | Barra desenhada pelo GTK | A mesma barra, com o botão de fechar |
+
+Aparência sem **Controles de janela** no tema claro, e a janela sem barra nos dois temas. O botão invisível visto no computador do usuário não se repetiu no contêiner. Ele ficava na barra que saiu, com o CSS do Alloy; nas outras sessões, a barra é inteira do sistema.
+
+**Falta** o ensaio no Hyprland real. GNOME e KDE reais não foram ensaiados.
