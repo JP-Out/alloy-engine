@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Evitar textos explicativos sobre o funcionamento interno da interface (tooltips e notas do tipo "como isso funciona"): manter apenas mensagens curtas que informem um fato ou um estado úteis ao usuário. Manter tudo padronizado: usar somente as cores, os tamanhos e os espaçamentos já definidos no Design System (quadro Foundations do Figma: https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65), sem inventar valores novos; se faltar um valor, defini-lo primeiro no Figma a partir dos tokens existentes. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 11 referências pendentes — nenhuma de interface, 3 de lógica e 8 de prototipação.
+**Resumo:** 12 referências pendentes — nenhuma de interface, 3 de lógica e 9 de prototipação.
 
 ## Ordem de execução
 
@@ -141,6 +141,14 @@ Uma referência por PR, nesta ordem. Antes do código, o usuário aprova o prot�
 | 3     | REF-067 | Enquadramento da imagem: escala, rotação e posição               | REF-066                                         |
 
 As REFs 066 e 067 chegam juntas ao usuário: sem o enquadramento, a tela de importação fica diferente do protótipo.
+
+### Onda 7 — Animações da interface
+
+Fica no fim da fila: começa só depois que as outras referências estiverem prontas.
+
+| Ordem | REF     | O que é                                                                | Depende de                                     |
+| ----- | ------- | ---------------------------------------------------------------------- | ---------------------------------------------- |
+| 1     | REF-070 | Animações mais ricas e, em seguida, a opção de reduzi-las e poupar CPU | Demais referências prontas; aprovação no Figma |
 
 ## Interface e consistência visual
 
@@ -1870,3 +1878,34 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
   - Uma falha ao gravar mantém a opção desligada, mostra o motivo e permite tentar de novo.
   - **Restaurar preferências padrão** remove a entrada do Alloy.
 - **Evidência:** pedido do usuário em 24/12/2026. A sintaxe em Lua vem do [exemplo oficial do Hyprland](https://github.com/hyprwm/Hyprland/blob/main/example/hyprland.lua) e ainda não foi testada no computador do usuário.
+
+### REF-070 — Enriquecer as animações do Alloy e fazer a opção de reduzi-las poupar CPU
+
+- **Data:** 24/12/2026
+- **Status:** Pendente — só registrada. Fica no fim da fila, para depois das outras referências, por pedido do usuário.
+- **Área:** Toda a interface; Configurações → Aparência
+- **Categoria:** Prototipação, interface e desempenho
+- **Comportamento atual** (código conferido em 24/12/2026, `eab7c18`):
+  - Fora da prévia do teclado, a interface quase não se move: só as chaves de ligar e desligar deslizam (140 ms) e dois ícones giram durante uma espera. Cards, troca de tela, menus e diálogos aparecem de uma vez.
+  - A opção já existe: **Configurações → Aparência → Animações da interface**, ligada por padrão. Desligada, ou com o movimento reduzido do sistema, ela zera a duração das animações e transições em CSS, torna imediata a rolagem das Configurações e para a prévia do teclado num quadro fixo.
+  - A regra de CSS (`src/features/settings/settings.css`) alcança só o que está dentro de `.alloy-window`, sem `::after`. Menus e tooltips podem ser criados fora dali; hoje não têm animação, mas uma animação nova neles escaparia da opção.
+  - O gasto conhecido está na prévia do teclado: no computador do usuário, o Spectrum usou [27% de um núcleo à vista](../TESTING.md#prévia-com-a-janela-fora-de-vista) e uma versão anterior usou [cerca de 1% parada](../TESTING.md#ref-042--transições-da-prévia). O efeito da opção sobre a CPU no resto da interface não foi medido.
+- **Comportamento desejado, nesta ordem:**
+  1. **Animações mais ricas.** Deixar os cards e toda a tela mais dinâmicos e bem animados.
+  2. **Reduzir de verdade.** Depois, trabalhar a opção existente para que ela diminua o gasto de CPU, pensando em computadores mais lentos e em quem não quer gastar processamento com animação.
+- **Diretrizes:**
+  - Desenhar o movimento primeiro no Figma e só programar depois da aprovação do usuário. Definir ali durações e curvas, que ainda não existem no Foundations.
+  - Com a opção desligada, não basta zerar a duração: o trabalho por trás da animação (temporizadores, quadros, desfoques) também não deve rodar.
+  - Toda animação nova obedece à opção e ao movimento reduzido do sistema, inclusive em menus, tooltips e diálogos, e para com a janela fora de vista.
+  - A animação não atrasa cliques, teclado nem foco, e nenhuma informação depende só dela.
+- **A decidir no protótipo:**
+  - Se a opção continua uma chave ou ganha um nível intermediário, como "reduzidas".
+  - Se ela continua parando também a prévia do teclado, que tem a própria chave, **Animações da prévia RGB**.
+  - Se os tooltips passam a ter animação; o [Design System](../DESIGN_SYSTEM.md) hoje os define sem.
+- **Critérios de aceite:**
+  - Protótipo aprovado pelo usuário, nos temas claro e escuro.
+  - Com a opção desligada, nenhuma animação roda em nenhuma tela, menu ou diálogo.
+  - CPU medida no WebKitGTK real, antes e depois, com a opção ligada e desligada, nas mesmas telas e ações. Desligada, o gasto é comprovadamente menor durante o uso, e não passa do que era antes das animações novas.
+  - Com a interface parada ou a janela escondida, as animações novas não gastam CPU.
+- **Dependências:** as demais referências pendentes. **Relacionadas:** REF-042 (prévia do teclado) e [Aparência](../APP_SETTINGS.md#aparência).
+- **Evidência:** pedido do usuário por voz em 24/12/2026.
