@@ -1940,7 +1940,7 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 ### REF-072 — Recuperar o áudio do A50 ao religar a base com o Alloy aberto
 
 - **Data:** 25/12/2026
-- **Status:** Implementada — aguardando revisão e a reconexão da base real
+- **Status:** Implementada, revisada e validada no A50 em 25/12/2026 (`1318fcf`) — aguardando o merge do PR #124
 - **Área:** ASTRO A50 / Áudio
 - **Categoria:** Lógica
 - **Comportamento observado:** Com o Alloy aberto, tirar e religar o cabo da base deixava **Volume Game**, **Volume Chat**, **Balanço Game/Chat** e **Sensibilidade do microfone** em "—", desativados. Só reabrir o Alloy resolvia. Visto no A50 em 2 de 2 tentativas, no `283ad42`.
