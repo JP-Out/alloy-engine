@@ -2568,6 +2568,8 @@ Para refazer os desenhos a partir do Figma: `node scripts/alloy-core-drawings.mj
 
 **Roda do mouse, no aplicativo Dev compilado (X11, Xvfb).** Um passo da roda muda 5% em 1440 e em 360 px; os limites de 50 e 200% valem; reduzir e ampliar de volta devolve a posição de uma foto junto da borda; a janela estreita não rola com o ponteiro na foto e rola fora dela, sem mudar a foto que passa sob o ponteiro durante a rolagem. O touchpad só foi coberto por teste unitário. No Wayland do usuário, falta ver.
 
+**Recorte largo do teclado, no aplicativo Dev compilado (X11, Xvfb).** Uma foto 16:9 do teclado ocupa 380 × 214 px no cartão de 1440 px, no lugar de 214 × 120, com a altura da foto do mouse. Conferidos a grade, a lista, as Configurações e o editor, com arraste até a borda, em 1440, 1000 e 360 px; o ensaio achou o recorte saindo da área do editor a 360 px, corrigido. Os testes unitários repetem, no recorte largo, a garantia de que a imagem não some, e a de que uma foto alta alcança as duas laterais.
+
 **Falta no computador do usuário.** Enquadrar uma foto larga do teclado e uma alta do mouse e aprovar o aspecto na Home. Nada é gravado nos aparelhos.
 
 ## REF-069 · Iniciar com o sistema

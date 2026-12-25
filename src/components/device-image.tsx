@@ -17,7 +17,7 @@ import {
   devicePicture,
   deviceVisuals,
 } from "../lib/device-visuals";
-import { framingTransform } from "../lib/framing";
+import { cropAspect, framingTransform } from "../lib/framing";
 import { useText } from "../lib/i18n";
 import { reportDeviceImage } from "../lib/ipc";
 
@@ -154,7 +154,7 @@ function Photo({
   model: DeviceModel;
   source: string;
   fallback: ReactNode;
-  /** Só na imagem do usuário: a posição dela no recorte quadrado. */
+  /** Só na imagem do usuário: a posição dela no recorte. */
   framing?: PictureFraming;
 } & ImageProps) {
   const [version, setVersion] = useState(() => versions.get(source) ?? 0);
@@ -206,6 +206,7 @@ function Photo({
   }, [version, missing]);
 
   if (missing) return fallback;
+  const { width } = deviceVisuals[model];
   const photo = (
     <img
       {...props}
@@ -220,7 +221,7 @@ function Photo({
           blockSize: "100%",
           maxInlineSize: "none",
           objectFit: "contain",
-          transform: framingTransform(framing),
+          transform: framingTransform(framing, cropAspect[width]),
         }),
         ...(loaded !== version && { visibility: "hidden" }),
       }}
@@ -228,5 +229,10 @@ function Photo({
       onError={() => fail("load_failed")}
     />
   );
-  return framing ? <span className="device-picture">{photo}</span> : photo;
+  if (!framing) return photo;
+  return (
+    <span className="device-picture" data-size={width}>
+      {photo}
+    </span>
+  );
 }

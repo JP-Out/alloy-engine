@@ -305,16 +305,16 @@ pub struct DevicePicture {
     pub framing: PictureFraming,
 }
 
-/// Enquadramento da imagem no recorte quadrado (REF-067). São números, não uma
+/// Enquadramento da imagem no recorte (REF-067). São números, não uma
 /// imagem recortada: servem a qualquer tamanho e podem ser refeitos.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct PictureFraming {
-    /// Em porcentagem; em 100, a imagem inteira cabe no quadrado.
+    /// Em porcentagem; em 100, a imagem inteira cabe no recorte.
     pub scale: u16,
     /// Graus no sentido horário, em torno do centro da imagem.
     pub rotation: i16,
-    /// Distância entre os centros, em milésimos do lado do quadrado.
+    /// Distância entre os centros, em milésimos do lado maior do recorte.
     pub x: i16,
     pub y: i16,
 }

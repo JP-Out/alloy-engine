@@ -550,7 +550,9 @@ test("o enquadramento salvo vale na prévia, na Home e nas Configurações", asy
   await act(async () =>
     root.render(createElement(DeviceCard, { device: vata, picture })),
   );
-  assert.equal(transform(container), expected);
+  // O recorte do teclado tem o dobro da largura: a vertical é da altura.
+  assert.equal(transform(container), expected.replace("4%", "8%"));
+  assert.ok(container.querySelector('.device-picture[data-size="wide"]'));
 });
 
 test("campo, controle e prévia mudam juntos; texto incompleto mantém o último valor", async () => {
