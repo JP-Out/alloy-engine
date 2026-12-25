@@ -1743,7 +1743,7 @@ Conferido no teclado real em 25/12/2026 (UTC), com o roteiro `c5e603e` do PR #11
 
 O catálogo de 24/12/2026 tinha aprovado os rótulos antigos, mas a tela anunciava o sentido antes da resposta. O Alloy agora mostra o que se vê no teclado, e os botões continuam na mesma posição. Nenhum byte enviado ao teclado muda de significado: só o rótulo e a prévia.
 
-Na prévia de Lâmina Veloz, as três fileiras de cima vão para o lado escolhido e as três de baixo, para o outro, como no firmware executado no simulador. Falta ver no teclado se as fileiras de baixo fazem isso.
+Na prévia de Lâmina Veloz, as três fileiras de cima vão para o lado escolhido e as três de baixo, para o outro, como no firmware executado no simulador. Conferido no teclado em 25/12/2026 (UTC) com `00`: as de cima foram para a esquerda e as de baixo, para a direita. Com `ff`, as fileiras de baixo não foram vistas em separado.
 
 ### Paleta do Surmount
 
@@ -1765,11 +1765,21 @@ Ao digitar, a cor fica mais forte. As cores intermediárias e o tempo até volta
 | Digitar rápido com a janela em foco | A prévia vai à cor forte e volta sozinha em uns 3 a 4,5 s |
 | Auxiliar anterior a esta versão | **Pedido inválido para o auxiliar de acesso.** Nada é enviado ao teclado |
 
-Falta usar a paleta pela tela do Alloy com o teclado real. O PR que a libera espera esse teste.
+**Pela tela do Alloy, em 25/12/2026 (UTC), versão `4786401`:** passou no teclado real, com autorização do usuário e o roteiro abaixo. Foram sete gravações, todas confirmadas pela releitura e já com a devolução. Os três registros, relidos no fim, estavam iguais aos do começo.
 
-#### Roteiro pela tela, não executado
+| Pergunta | Resposta do usuário |
+| --- | --- |
+| A paleta marcada na tela é a do teclado? | Sim |
+| O teclado mudou para Azul junto com a tela? | Sim |
+| A prévia reagiu à digitação como o teclado? | Sim |
+| A cor voltou depois do Azul? E a de sempre, no fim? | Sim, nas duas |
+| Lâmina Veloz a 0%, direção `00` | Em cima para a esquerda, embaixo para a direita |
 
-Grava no teclado: exige autorização própria, com o número de gravações. São sete, já com a devolução: quatro da paleta (passos 1 a 3 e 7) e três das fileiras de Lâmina Veloz (passos 4 a 6), que podem ser pulados. Uns 3 minutos.
+Pela tela, só Vermelho e Azul foram usados; Amarelo e Verde foram vistos na bancada.
+
+#### Roteiro pela tela
+
+Grava no teclado: cada execução exige autorização própria, com o número de gravações. São sete, já com a devolução: quatro da paleta (passos 1 a 3 e 7) e três das fileiras de Lâmina Veloz (passos 4 a 6), que podem ser pulados. Uns 3 minutos.
 
 **Antes**
 

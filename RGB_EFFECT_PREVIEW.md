@@ -104,7 +104,7 @@ Os IDs e os campos continuam na [matriz de efeitos](diagnosticos/redragon/MATRIZ
 | --- | --- | --- |
 | 1 · Corredor | Onda larga ao longo das colunas, com piso acima de zero. | Animado. Forma lida no firmware e ritmo estimado. |
 | 2 · A Nuvem | Faixa que atravessa as colunas. | Animado. Forma lida no firmware e ritmo estimado. |
-| 3 · Lâmina Veloz | Ondas estreitas, para um lado nas três fileiras de cima e para o outro nas de baixo. | Animado. Forma lida no firmware e ritmo estimado. Sentido conferido no teclado em 25/12/2026, sem separar as fileiras. |
+| 3 · Lâmina Veloz | Ondas estreitas, para um lado nas três fileiras de cima e para o outro nas de baixo. | Animado. Forma lida no firmware e ritmo estimado. Sentido conferido no teclado em 25/12/2026; as fileiras em separado, só com `00`. |
 | 4 · Spectrum | Ciclo de matiz. Aplicar fase uniforme ou deslocamento espacial conforme a unidade. | Apagamento em brilho 0 observado. Velocidades 3 e 4 lidas após escrita. Fase uniforme e volta de 6,8 s a 100% conferidas no teclado; o sentido segue o byte de direção e as outras velocidades não foram medidas (análise). |
 | 5 · Respiração | Claridade única no teclado inteiro, sem pausa no escuro. | Animado. Forma lida no firmware e ritmo estimado. |
 | 6 · Sólido | Cor fixa nas máscaras das teclas, com ganho de brilho calibrável. | Seleção e RGB vermelho/azul visíveis. Incluir laterais só quando houver regra própria observada. Pode estrear estático. |
