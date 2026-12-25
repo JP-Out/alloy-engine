@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { after, before, test } from "node:test";
+import { after, before, beforeEach, test } from "node:test";
 import {
   act,
   clearMocks,
@@ -28,6 +28,7 @@ before(async () => {
   ));
   ({ LocaleContext } = await server.ssrLoadModule("/src/lib/i18n.ts"));
 });
+beforeEach(() => mockIPC(() => null));
 after(async () => {
   await server?.close();
   window.close();
@@ -399,6 +400,126 @@ test("REF-042 · o Spectrum percorre as cores, para fora de vista e retoma do po
   host.remove();
 });
 
+test("Surmount · a digitação reforça a cor, que volta sozinha e para", async () => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  const show = (props = {}) =>
+    act(async () =>
+      root.render(
+        createElement(KeyboardPreview, {
+          geometry: KEYBOARD_GEOMETRIES[0],
+          emission: { kind: "palette", position: 1, gain: 1 },
+          layoutName: "ABNT2",
+          rate: "high",
+          ...props,
+        }),
+      ),
+    );
+  const group = () => host.querySelector(".vata-key").parentElement;
+  const color = () => group().style.getPropertyValue("--glow-light");
+  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const type = () =>
+    document.body.dispatchEvent(
+      new window.KeyboardEvent("keydown", { code: "KeyH", bubbles: true }),
+    );
+  try {
+    await show();
+    await wait(300);
+    assert.equal(color(), "#FFFF28");
+    assert.equal(group().dataset.moving, undefined, "em repouso, nada roda");
+    for (let press = 0; press < 12; press++) type();
+    await wait(200);
+    assert.equal(color(), "#FF5000");
+    assert.equal(group().dataset.moving, "true");
+    await wait(3600);
+    assert.equal(color(), "#FFFF28");
+    assert.equal(group().dataset.moving, undefined);
+    // Sem animação, a digitação não muda a cor.
+    await show({ animate: false });
+    type();
+    await wait(100);
+    assert.equal(color(), "#FFFF28");
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+  }
+});
+
+/** Surmount lido na posição `position`, com o acesso que o núcleo publica. */
+function surmount(raw) {
+  const state = shadowRace();
+  const { reading } = state.read.snapshot;
+  reading.effect.id = 17;
+  reading.direction = null;
+  reading.speed = null;
+  reading.palette = {
+    value: { raw, position: raw < 4 ? raw : null },
+    read: "confirmed",
+  };
+  Object.assign(state.write.access, {
+    direction: false,
+    speed: [],
+    palette: raw < 4,
+  });
+  return state;
+}
+
+test("Surmount · a paleta lida aparece escolhida e um clique grava a outra", async () => {
+  const sent = [];
+  const show = async (state, check) => {
+    mockIPC((cmd, args) => {
+      if (cmd === "apply_vata") sent.push(args.intent);
+      return cmd === "watch_vata" ? state : null;
+    });
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    const props = { device: vata, heading: { current: null }, demo: false };
+    try {
+      await act(async () => root.render(createElement(VataLighting, props)));
+      await settle();
+      await check(host, [...host.querySelectorAll(".vata-palette button")]);
+    } finally {
+      await act(async () => root.unmount());
+      host.remove();
+      clearMocks();
+    }
+  };
+  await show(surmount(3), async (host, choices) => {
+    assert.deepEqual(
+      choices.map((choice) => choice.textContent),
+      ["Vermelho", "Amarelo", "Verde", "Azul"],
+    );
+    assert.deepEqual(
+      choices.map((choice) => choice.getAttribute("aria-checked")),
+      ["false", "false", "false", "true"],
+    );
+    assert.equal(
+      host.querySelector(".vata-preview").dataset.emission,
+      "palette",
+    );
+    await act(async () => choices[3].click());
+    assert.deepEqual(sent, [], "a opção atual não gera escrita");
+    await act(async () => choices[1].click());
+    assert.deepEqual(sent, [{ kind: "palette", position: 1 }]);
+  });
+  // Byte fora das quatro posições: em bruto, sem escolha e sem desenho.
+  await show(surmount(9), (host, choices) => {
+    assert.ok(
+      choices.every(
+        (choice) =>
+          choice.disabled && choice.getAttribute("aria-checked") === "false",
+      ),
+    );
+    assert.match(host.textContent, /Valor bruto 9/);
+    assert.equal(
+      host.querySelector(".vata-preview").dataset.emission,
+      "unknown",
+    );
+  });
+});
+
 test("REF-042 · os outros efeitos se movem tecla a tecla e devolvem as teclas ao sair", async () => {
   const host = document.createElement("div");
   document.body.append(host);
@@ -537,4 +658,82 @@ test("REF-042 · nos efeitos reativos, a tecla de exemplo e as apertadas acendem
   assert.deepEqual(lit(), ["key.letra_h"]);
   await act(async () => root.unmount());
   host.remove();
+});
+
+test("REF-042 · a prévia para com a janela fora de vista e segue quando ela volta", async () => {
+  const calls = [];
+  mockIPC((cmd, args) => {
+    if (cmd.endsWith("watch_window_shown")) calls.push([cmd, args]);
+    return null;
+  });
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  const show = (props = {}) =>
+    act(async () =>
+      root.render(
+        createElement(KeyboardPreview, {
+          geometry: KEYBOARD_GEOMETRIES[0],
+          emission: { kind: "spectrum", gain: 1, stepMs: 5, reverse: false },
+          layoutName: "ABNT2",
+          rate: "high",
+          ...props,
+        }),
+      ),
+    );
+  const moves = async () => {
+    const tone = () =>
+      host
+        .querySelector(".vata-key")
+        .parentElement.style.getPropertyValue("--glow-light");
+    const before = tone();
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    return tone() !== before;
+  };
+  let index = 0;
+  const report = (message) =>
+    act(async () =>
+      window.__TAURI_INTERNALS__.runCallback(calls.at(-1)[1].changes.id, {
+        message,
+        index: index++,
+      }),
+    );
+  const hide = (hidden) =>
+    act(async () => {
+      Object.defineProperty(document, "hidden", {
+        configurable: true,
+        value: hidden,
+      });
+      document.dispatchEvent(new window.Event("visibilitychange"));
+    });
+
+  await show();
+  assert.deepEqual(
+    calls.map(([cmd]) => cmd),
+    ["watch_window_shown"],
+  );
+  assert.equal(await moves(), true);
+  // Outra área de trabalho: só o sistema percebe.
+  await report(false);
+  assert.equal(await moves(), false);
+  await report(true);
+  assert.equal(await moves(), true);
+
+  // Bandeja: a página percebe e deixa de observar.
+  const { id } = calls[0][1].changes;
+  await hide(true);
+  assert.deepEqual(calls.at(-1), ["unwatch_window_shown", { id }]);
+  assert.equal(await moves(), false);
+  index = 0;
+  await hide(false);
+  assert.equal(calls.at(-1)[0], "watch_window_shown");
+  assert.equal(await moves(), true);
+
+  // Prévia parada não observa a janela.
+  await show({ animate: false });
+  assert.equal(calls.at(-1)[0], "unwatch_window_shown");
+  await act(async () => root.unmount());
+  delete document.hidden;
+  host.remove();
+  clearMocks();
 });

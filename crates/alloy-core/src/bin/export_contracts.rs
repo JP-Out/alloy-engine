@@ -156,6 +156,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         reading::DirectionChoice::decl(&config),
         reading::DirectionReading::decl(&config),
         reading::ColorReading::decl(&config),
+        reading::PaletteReading::decl(&config),
         reading::LitState::decl(&config),
         reading::Field::<()>::decl(&config),
         reading::LightingReading::decl(&config),

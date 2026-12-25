@@ -7,6 +7,7 @@
 //! alloy-hid-helper vata --protocol 2 apply --unit <token> --state <sha256> speed <nível>
 //! alloy-hid-helper vata --protocol 2 apply --unit <token> --state <sha256> direction <first|second>
 //! alloy-hid-helper vata --protocol 2 apply --unit <token> --state <sha256> color <RRGGBB>
+//! alloy-hid-helper vata --protocol 2 apply --unit <token> --state <sha256> palette <posição>
 //! ```
 //!
 //! Não há caminho, offset, comando HID nem bytes livres. A validação de
@@ -96,6 +97,9 @@ pub fn parse(arguments: &[OsString]) -> Option<Command> {
                     },
                 },
                 "color" => rgb(value)?,
+                "palette" => Change::Palette {
+                    position: level(value)?,
+                },
                 _ => return None,
             };
             Some(Command::Apply {
@@ -173,7 +177,9 @@ mod tests {
             "direction 255",
             "direction up",
             "direction First",
-            "palette 1",
+            "palette",
+            "palette 01",
+            "palette red",
             "raw 04010001",
             "effect 6 extra",
         ] {
@@ -238,6 +244,7 @@ mod tests {
                 choice: DirectionChoice::Second,
             },
             Change::Color { r: 1, g: 2, b: 255 },
+            Change::Palette { position: 3 },
         ] {
             let rendered: Vec<OsString> = alloy_core::vata::wire::arguments("u1", STATE, change)
                 .into_iter()

@@ -107,23 +107,23 @@ test("o ritmo segue a velocidade: a duração da volta em segundos", () => {
   );
 });
 
-test("os sentidos são os que os rótulos descrevem", () => {
+test("os sentidos são os vistos no teclado", () => {
   // "Para a esquerda": a faixa de A Nuvem perde coluna a cada passo.
   assert.ok(center(2, 150) < center(2, 130));
-  const crest = (step) => {
-    // Só a fileira das letras, longe das pontas.
-    const row = [4, 5, 6, 7, 8, 9, 10, 11].map((col) =>
-      MOTIONS[3].at({ col, row: 2 }, step, 0),
-    );
-    return row.indexOf(Math.max(...row));
-  };
-  assert.ok(crest(52) < crest(42), "Lâmina Veloz para a esquerda");
+  // Lâmina Veloz, "Para a direita": a claridade de uma coluna chega à seguinte
+  // nas fileiras de cima; nas de baixo, à anterior.
+  const blade = (col, row, step) => MOTIONS[3].at({ col, row }, step, 0);
+  for (const row of [0, 1, 2, 3, 4, 5]) {
+    const next = row < 3 ? 6 : 4;
+    assert.ok(Math.abs(blade(5, row, 7) - blade(next, row, 12)) < 1e-9);
+    assert.notEqual(blade(5, row, 7), blade(5, row, 12));
+  }
   // "Para cima": a cor de uma fileira chega à de cima.
   const race = (row, step) => MOTIONS[12].at({ col: 0, row }, step, 0);
   assert.equal(race(2, 0), race(1, 32));
-  // "Espalhar": a cor perto do centro chega mais longe depois.
+  // "Convergir": a cor mais longe do centro chega mais perto depois.
   const ghost = (col, step) => MOTIONS[18].at({ col, row: 2 }, step, 0);
-  assert.ok(Math.abs(ghost(12, 0) - ghost(13, (28 * 192) / 360)) < 1e-9);
+  assert.ok(Math.abs(ghost(13, 0) - ghost(12, (28 * 192) / 360)) < 1e-9);
 });
 
 test("a tecla apertada responde conforme o efeito", () => {

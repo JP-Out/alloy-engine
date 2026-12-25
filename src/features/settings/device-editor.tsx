@@ -38,11 +38,13 @@ import {
 } from "../../lib/device-visuals";
 import {
   clampFraming,
+  cropAspect,
   framingLimits,
   initialFraming,
   parseFraming,
   quarterTurn,
   showFraming,
+  wheelScale,
 } from "../../lib/framing";
 import { useText, type Text } from "../../lib/i18n";
 import {
@@ -182,7 +184,9 @@ export function DeviceEditor({
     const ratio = image?.naturalHeight
       ? image.naturalWidth / image.naturalHeight
       : 1;
-    setFraming(clampFraming(next, ratio));
+    setFraming(
+      clampFraming(next, ratio, cropAspect[deviceVisuals[model].width]),
+    );
   }
 
   function resetFraming() {
@@ -394,6 +398,10 @@ export function DeviceEditor({
                   labelledBy={`${id}-preview`}
                   describedBy={`${id}-drag`}
                   onChange={frame}
+                  onZoom={(next) => {
+                    setTyped((texts) => ({ ...texts, scale: undefined }));
+                    frame(next);
+                  }}
                 >
                   <DeviceImage
                     model={model}
@@ -805,9 +813,13 @@ const arrows: Record<string, readonly [number, number]> = {
   ArrowDown: [0, 1],
 };
 
+/** Sem rolar por este tempo, a próxima volta da roda é outra sequência. */
+const SCROLL_PAUSE_MS = 300;
+
 /**
  * Área da prévia. Com uma imagem para enquadrar, arrastar ou usar as setas (1%,
- * com Shift 10%) muda a posição; Esc durante o arraste volta ao começo dele.
+ * com Shift 10%) muda a posição; Esc durante o arraste volta ao começo dele. A
+ * roda do mouse muda a escala.
  */
 function Stage({
   ref,
@@ -818,6 +830,7 @@ function Stage({
   labelledBy,
   describedBy,
   onChange,
+  onZoom,
   children,
 }: {
   ref: RefObject<HTMLDivElement | null>;
@@ -828,6 +841,7 @@ function Stage({
   labelledBy: string;
   describedBy: string;
   onChange: (value: PictureFraming) => void;
+  onZoom: (value: PictureFraming) => void;
   children: ReactNode;
 }) {
   const t = useText();
@@ -839,6 +853,55 @@ function Stage({
     top: number;
     from: PictureFraming;
   } | null>(null);
+  // Escala pela roda. Como no controle deslizante, cada passo parte de onde a
+  // roda começou: reduzir e ampliar de volta devolve também a posição. `scale`
+  // guarda a fração que um touchpad ainda não completou.
+  const zoom = useRef<{
+    from: PictureFraming;
+    scale: number;
+    /** Última escala pedida: a tela pode ainda não ter chegado a ela. */
+    asked: number;
+  } | null>(null);
+  const zooming = useRef(false);
+  useEffect(() => {
+    // Qualquer outra mudança encerra a sequência.
+    if (!zooming.current) zoom.current = null;
+    zooming.current = false;
+  }, [framing]);
+  // Quem rola a janela estreita não muda a foto que passa sob o ponteiro: uma
+  // sequência que começou fora da área continua só rolando.
+  const scrolling = useRef(-Infinity);
+  useEffect(() => {
+    const scroll = (event: WheelEvent) => {
+      const inside = ref.current?.contains(event.target as Node);
+      if (!inside || event.timeStamp - scrolling.current < SCROLL_PAUSE_MS)
+        scrolling.current = event.timeStamp;
+    };
+    window.addEventListener("wheel", scroll, { capture: true, passive: true });
+    return () => window.removeEventListener("wheel", scroll, { capture: true });
+  }, [ref]);
+  useEffect(() => {
+    const area = ref.current;
+    if (!area || !framing || disabled) return;
+    const turn = (event: WheelEvent) => {
+      if (event.deltaY === 0 || scrolling.current === event.timeStamp) return;
+      // A janela não rola junto. O React registra a roda como passiva.
+      event.preventDefault();
+      zoom.current ??= {
+        from: framing,
+        scale: framing.scale,
+        asked: framing.scale,
+      };
+      zoom.current.scale = wheelScale(zoom.current.scale, event);
+      const scale = Math.round(zoom.current.scale);
+      if (scale === zoom.current.asked) return;
+      zoom.current.asked = scale;
+      zooming.current = true;
+      onZoom({ ...zoom.current.from, scale });
+    };
+    area.addEventListener("wheel", turn, { passive: false });
+    return () => area.removeEventListener("wheel", turn);
+  });
   const common = {
     ref,
     className: "device-editor-stage",

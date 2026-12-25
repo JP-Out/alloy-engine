@@ -17,7 +17,8 @@ use super::{
 /// antes de qualquer acesso. A versão 2 (07.6) separa o auxiliar corrigido
 /// (bloqueio pela conexão USB e desfecho registrado) dos binários da 07.5: um
 /// auxiliar antigo não entende `--protocol` e nunca executa uma escrita pedida
-/// por este aplicativo.
+/// por este aplicativo. Uma palavra nova na gramática, como `palette`, não muda
+/// a versão: um auxiliar anterior a recusa antes de abrir o teclado (`usage`).
 pub const VERSION: u32 = 2;
 
 /// Prefixo comum das linhas de comando do auxiliar.
@@ -216,6 +217,7 @@ pub fn arguments(unit: &str, state: &str, change: super::writing::Change) -> Vec
             .to_owned(),
         ),
         Change::Color { r, g, b } => ("color", format!("{r:02x}{g:02x}{b:02x}")),
+        Change::Palette { position } => ("palette", position.to_string()),
     };
     let mut arguments = command("apply");
     arguments.extend(["--unit", unit, "--state", state, kind, &value].map(str::to_owned));

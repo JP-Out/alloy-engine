@@ -16,9 +16,10 @@ A seção _Não publicado_ acumula o que já está na `main`. O PR _Prepara a re
 - ASTRO A50: um clique no cartão do slot o ativa no headset e abre suas bandas no editor, que também acompanha a troca pelo botão do headset. **Aplicar ao slot** usa o slot em uso.
 - ASTRO A50: menu em cada slot do headset, com **Ativar slot** e **Renomear slot** (o nome fica só no Alloy), e **Aplicar ao slot** no menu dos presets.
 - ASTRO A50: edição do slot em uso em tempo real, com os estados **Em uso**, **Não gravado**, **Gravando…** e **Gravado**. **Gravar slot** vale para o slot selecionado e só pede confirmação quando o headset também gravaria outros ajustes pendentes, listados no diálogo. Ajustes e outros slots aparecem numa lista única, que diz o que será gravado e o que pode ser gravado junto.
-- VATA PRO: a lista traz os 19 efeitos do teclado, cada um com seus controles de brilho, velocidade, direção e cor. A paleta do **Surmount** e a cor por tecla do **Customizável** continuam indisponíveis.
+- VATA PRO: a lista traz os 19 efeitos do teclado, cada um com seus controles de brilho, velocidade, direção e cor. A cor por tecla do **Customizável** continua indisponível.
+- VATA PRO: a paleta do **Surmount** pode ser escolhida. A amostra mostra a cor com o teclado parado e a cor ao digitar, e a prévia passa de uma à outra com as teclas apertadas na janela em foco. Precisa do auxiliar desta versão.
 - VATA PRO: na **Corrida das Sombras**, brilho, velocidade, direção e o interruptor da iluminação podem ser alterados.
-- VATA PRO: a prévia mostra o movimento de mais 15 efeitos, com a cor, o brilho, a velocidade e a direção escolhidos. **Reativo**, **Ondular** e **Reativo (horizontal)** respondem às teclas apertadas com a janela em foco. O ritmo é estimado. **Surmount** e **Customizável** continuam **Sem prévia**.
+- VATA PRO: a prévia mostra o movimento de mais 15 efeitos, com a cor, o brilho, a velocidade e a direção escolhidos. **Reativo**, **Ondular** e **Reativo (horizontal)** respondem às teclas apertadas com a janela em foco. O ritmo é estimado. **Customizável** continua **Sem prévia**.
 - VATA PRO: com o Spectrum, a prévia percorre as cores do efeito no ritmo da velocidade escolhida. Segue **Animações da prévia RGB** e **Fluidez da prévia** e para quando a tela não está à vista.
 - VATA PRO: a prévia do teclado esmaece ao ligar e apagar, passa de uma cor à outra sem salto e acompanha o brilho. Segue **Animações da prévia RGB** e o movimento reduzido.
 - Teclados: a prévia pode ser desenhada em ABNT2, ANSI ou ISO, nos formatos Full Size, TKL, 75%, 65% e 60%. A escolha muda só o desenho.
@@ -28,13 +29,14 @@ A seção _Não publicado_ acumula o que já está na `main`. O PR _Prepara a re
 - **Editar dispositivo**, nas Configurações do headset, do mouse e do teclado: o botão de paleta substitui o lápis e reúne o nome e a aparência, com prévia. São 70 desenhos Alloy Core, em sete acabamentos, com ou sem fio; o headset pode ter ou não microfone, e o teclado, bloco numérico. A escolha aparece na Home e nas Configurações e não muda nada no aparelho.
 - ASTRO A50: quando uma falha de comunicação bloqueia a base, o motivo fica em **Registros do aplicativo**, nas Configurações.
 - **Imagem personalizada**, em **Editar dispositivo**: usa uma imagem PNG, JPEG ou WebP, selecionada ou arrastada, no lugar do desenho. O Alloy guarda uma cópia própria, sem os dados de localização da foto, e não altera o arquivo original.
-- Enquadramento da **Imagem personalizada**: escala, rotação e posição, com prévia do recorte. O mesmo ajuste vale na Home e nas Configurações.
+- Enquadramento da **Imagem personalizada**: escala, rotação e posição, com prévia do recorte. A roda do mouse sobre a foto muda a escala. O mesmo ajuste vale na Home e nas Configurações.
 - Configurações: **Iniciar com o sistema** e **Iniciar minimizado** passam a funcionar no Alloy instalado. No Hyprland que não lê a pasta de início automático, **Copiar linha** entrega o comando para colar uma vez na configuração dele.
 
 ### Corrigido
 
 - ASTRO A50: trocar de slot logo depois de voltar à janela do Alloy não falha mais por uma leitura vencida. Se o slot tiver mudado pelo botão do headset, a tela diz isso.
 - ASTRO A50: tocar, encerrar ou aplicar um preset muda o som do headset no máximo duas vezes, em vez de até seis, e em menos tempo. Numa comparação às cegas no headset, essas trocas estalaram menos do que antes nas cinco rodadas. O estalo não some: o próprio headset estala ao trocar de slot pelo botão.
+- VATA PRO: em **Lâmina Veloz** e **Vulto do Espectro**, os botões de direção estavam trocados em relação ao teclado. Na prévia, Lâmina Veloz mostra as fileiras de baixo no sentido contrário ao das de cima.
 - VATA PRO: o bloco numérico da prévia segue o teclado real, com o **0** largo e só a tecla de ponto, que acende ao ser pressionada.
 - Configurações: no Hyprland, **Sempre exibir** passa a mostrar uma barra de título, com o botão Fechar, sem reiniciar o Alloy. Quando a opção não pode ser aplicada, a tela informa o motivo.
 - ASTRO A50: no Equalizador, Ctrl+Z funciona também com Home, End ou uma seta pressionada em um campo de texto.

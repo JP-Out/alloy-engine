@@ -86,19 +86,23 @@ export function effectName(mode: number, unknown: string) {
 
 export type DirectionChoice = "first" | "second";
 
-/** `0xff` é a primeira opção e `0x00` a segunda (MATRIZ_EFEITOS.md). */
+/** `0xff` é a primeira opção e `0x00` a segunda, como visto no teclado. */
 export const directionLabels = {
   up_down: ["Para cima", "Para baixo"],
-  spread_gather: ["Espalhar", "Convergir"],
+  gather_spread: ["Convergir", "Espalhar"],
   left_right: ["Para a esquerda", "Para a direita"],
+  right_left: ["Para a direita", "Para a esquerda"],
 } as const satisfies Record<DirectionSet, readonly [Text, Text]>;
 
-export const paletteChoices = [
-  { name: "Vermelho", color: { r: 255, g: 0, b: 0 } },
-  { name: "Amarelo", color: { r: 255, g: 255, b: 0 } },
-  { name: "Verde", color: { r: 0, g: 255, b: 0 } },
-  { name: "Azul", color: { r: 0, g: 0, b: 255 } },
-] as const satisfies ReadonlyArray<{ name: Text; color: Rgb }>;
+/**
+ * Ordem dos botões. A posição na tela não muda de um efeito para o outro, mesmo
+ * quando o byte de cada sentido é o contrário.
+ */
+export function directionOrder(set: DirectionSet): readonly DirectionChoice[] {
+  return set === "right_left" || set === "gather_spread"
+    ? ["second", "first"]
+    : ["first", "second"];
+}
 
 export interface LightingDraft {
   on: boolean;
@@ -207,6 +211,8 @@ export type Emission =
    * `reverse`: do vermelho para o magenta, em vez do amarelo.
    */
   | { kind: "spectrum"; gain: number; stepMs: number | null; reverse: boolean }
+  /** Surmount: a cor muda com a digitação (`surmount.ts`). */
+  | { kind: "palette"; position: number; gain: number }
   /** Movimento calculado tecla a tecla (`motion.ts`); `mode` é o efeito. */
   | {
       kind: "motion";
@@ -240,6 +246,7 @@ export function isEmitting(
   return (
     emission.kind === "uniform" ||
     emission.kind === "spectrum" ||
+    emission.kind === "palette" ||
     emission.kind === "motion"
   );
 }
@@ -278,6 +285,10 @@ export function transitionMs(from: Emission, to: Emission) {
 export function sameEmission(a: Emission, b: Emission) {
   if (a.kind === "spectrum" || a.kind === "motion")
     return b.kind === a.kind && sameLight(a, b) && sameRhythm(a, b);
+  if (a.kind === "palette")
+    return (
+      b.kind === "palette" && a.position === b.position && a.gain === b.gain
+    );
   if (a.kind !== b.kind) return false;
   return (
     a.kind !== "uniform" ||
@@ -323,11 +334,7 @@ export function emissionFor(draft: LightingDraft): Emission {
     case "solid":
       return { kind: "uniform", color: draft.color, gain };
     case "palette":
-      return {
-        kind: "uniform",
-        color: (paletteChoices[draft.palette] ?? paletteChoices[0]).color,
-        gain,
-      };
+      return { kind: "palette", position: draft.palette, gain };
     case "motion":
       return (
         motionFor(
@@ -518,6 +525,7 @@ export function readingView(snapshot: VataLightingSnapshot) {
   const speed = reading.speed ? level(reading.speed.value) : null;
   const direction = reading.direction?.value ?? null;
   const color = reading.color?.value ?? null;
+  const palette = reading.palette?.value ?? null;
   const draft: LightingDraft = {
     on: reading.lit !== "off",
     mode,
@@ -528,12 +536,12 @@ export function readingView(snapshot: VataLightingSnapshot) {
     color: color
       ? { r: color.r, g: color.g, b: color.b }
       : { r: 0, g: 0, b: 0 },
-    palette: 0,
+    palette: palette?.position ?? 0,
   };
   const fields = fieldsFor(mode);
   const preview = fields.kind === "known" ? fields.effect.preview : null;
   // A prévia só usa parâmetros lidos. Brilho zero sem equivalência validada,
-  // brilho fora do domínio, cor não lida ou paleta (não lida) não são desenhados.
+  // brilho fora do domínio e cor ou paleta não reconhecidas não são desenhados.
   let emission: Emission = { kind: "unknown" };
   if (reading.lit === "off") {
     emission = { kind: "off" };
@@ -565,6 +573,8 @@ export function readingView(snapshot: VataLightingSnapshot) {
       ) ?? { kind: "unavailable" };
     if (preview === "solid" && color)
       emission = { kind: "uniform", color: draft.color, gain };
+    if (preview === "palette" && palette && palette.position !== null)
+      emission = { kind: "palette", position: palette.position, gain };
   }
   return {
     draft,
@@ -577,7 +587,7 @@ export function readingView(snapshot: VataLightingSnapshot) {
       speed: reading.speed !== null && speed !== null,
       direction: direction !== null,
       color: color !== null,
-      palette: false,
+      palette: palette !== null,
       perKeyEditor:
         known && fields.kind === "known" && fields.effect.perKeyEditor,
     },
@@ -592,6 +602,7 @@ export function readingView(snapshot: VataLightingSnapshot) {
           ? reading.speed.value.raw
           : null,
       direction: direction && direction.choice === null ? direction.raw : null,
+      palette: palette && palette.position === null ? palette.raw : null,
     },
     /** Campos cuja leitura ainda não foi confirmada para este efeito. */
     unconfirmed: {
@@ -739,6 +750,7 @@ export type WriteView = {
   speed: readonly number[];
   direction: boolean;
   color: boolean;
+  palette: boolean;
   /** Intenção do interruptor; `null` quando indisponível. */
   toggle: VataIntent | null;
   /**
@@ -765,6 +777,7 @@ export function writeView(state: VataState | null): WriteView {
     speed: access?.speed ?? [],
     direction: !!access?.direction,
     color: !!access?.color,
+    palette: !!access?.palette,
     toggle: !toggle
       ? null
       : toggle.lit

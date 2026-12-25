@@ -70,6 +70,7 @@ test("só os controles liberados para o efeito lido ficam disponíveis", () => {
     assert.deepEqual(blocked.speed, []);
     assert.equal(blocked.direction, false);
     assert.equal(blocked.color, false);
+    assert.equal(blocked.palette, false);
     assert.equal(blocked.toggle, null);
   }
 });
@@ -253,6 +254,9 @@ test("as intenções saem só ao fim do gesto e por ação explícita", () => {
       client,
     ),
   );
-  // A paleta continua somente leitura.
-  assert.ok(!/kind: "palette"/.test(page));
+  // A paleta sai uma vez por clique, só numa posição diferente da atual.
+  assert.match(
+    page,
+    /index !== draft\.palette &&\s*physical\.apply\(\{ kind: "palette", position: index \}\)/s,
+  );
 });
