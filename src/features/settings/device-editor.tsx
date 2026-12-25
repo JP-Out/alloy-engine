@@ -43,6 +43,7 @@ import {
   parseFraming,
   quarterTurn,
   showFraming,
+  wheelScale,
 } from "../../lib/framing";
 import { useText, type Text } from "../../lib/i18n";
 import {
@@ -394,6 +395,10 @@ export function DeviceEditor({
                   labelledBy={`${id}-preview`}
                   describedBy={`${id}-drag`}
                   onChange={frame}
+                  onZoom={(next) => {
+                    setTyped((texts) => ({ ...texts, scale: undefined }));
+                    frame(next);
+                  }}
                 >
                   <DeviceImage
                     model={model}
@@ -807,7 +812,8 @@ const arrows: Record<string, readonly [number, number]> = {
 
 /**
  * Área da prévia. Com uma imagem para enquadrar, arrastar ou usar as setas (1%,
- * com Shift 10%) muda a posição; Esc durante o arraste volta ao começo dele.
+ * com Shift 10%) muda a posição; Esc durante o arraste volta ao começo dele. A
+ * roda do mouse muda a escala.
  */
 function Stage({
   ref,
@@ -818,6 +824,7 @@ function Stage({
   labelledBy,
   describedBy,
   onChange,
+  onZoom,
   children,
 }: {
   ref: RefObject<HTMLDivElement | null>;
@@ -828,6 +835,7 @@ function Stage({
   labelledBy: string;
   describedBy: string;
   onChange: (value: PictureFraming) => void;
+  onZoom: (value: PictureFraming) => void;
   children: ReactNode;
 }) {
   const t = useText();
@@ -839,6 +847,33 @@ function Stage({
     top: number;
     from: PictureFraming;
   } | null>(null);
+  // Escala pela roda. Como no controle deslizante, cada passo parte de onde a
+  // roda começou: reduzir e ampliar de volta devolve também a posição. `scale`
+  // guarda a fração que um touchpad ainda não completou.
+  const zoom = useRef<{ from: PictureFraming; scale: number } | null>(null);
+  const zooming = useRef(false);
+  useEffect(() => {
+    // Qualquer outra mudança encerra a sequência.
+    if (!zooming.current) zoom.current = null;
+    zooming.current = false;
+  }, [framing]);
+  useEffect(() => {
+    const area = ref.current;
+    if (!area || !framing || disabled) return;
+    const turn = (event: WheelEvent) => {
+      if (event.deltaY === 0) return;
+      // A janela não rola junto. O React registra a roda como passiva.
+      event.preventDefault();
+      zoom.current ??= { from: framing, scale: framing.scale };
+      zoom.current.scale = wheelScale(zoom.current.scale, event);
+      const scale = Math.round(zoom.current.scale);
+      if (scale === framing.scale) return;
+      zooming.current = true;
+      onZoom({ ...zoom.current.from, scale });
+    };
+    area.addEventListener("wheel", turn, { passive: false });
+    return () => area.removeEventListener("wheel", turn);
+  });
   const common = {
     ref,
     className: "device-editor-stage",

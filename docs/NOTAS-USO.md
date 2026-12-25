@@ -1766,7 +1766,7 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 ### REF-067 — Enquadrar a imagem personalizada: escala, rotação e posição
 
 - **Data:** 23/12/2026
-- **Status:** Implementada — aguardando revisão DuoForge. Protótipo aprovado pelo usuário em 24/12/2026.
+- **Status:** Concluída (24/12/2026, merge do PR #112, autorizado pelo usuário). Protótipo aprovado pelo usuário em 24/12/2026. Ajuste pedido no mesmo dia, no teste dele: a roda do mouse muda a escala.
 - **Área:** Janela **Editar dispositivo**, com uma imagem importada
 - **Categoria:** Prototipação e Design System, com implementação
 - **Comportamento anterior:** A imagem aparecia sempre inteira e centralizada.
@@ -1809,6 +1809,7 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 3. **Precisão.** Escala e rotação em números inteiros; posição em milésimos do recorte, para o arraste ser contínuo.
 4. **Fora do recorte.** A parte cortada não aparece, como no protótipo.
 5. **Painel revisto em 24/12/2026.** O usuário não gostou do botão **Girar 90°** nem de dois botões de restaurar com o mesmo ícone, e escolheu a alternativa A da [prancha](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=941-83005): rotação com controle deslizante igual ao da escala, giro para os dois lados e **Redefinir** junto da foto, no lugar de **Restaurar enquadramento**. A alternativa B, com as ferramentas sob a foto, foi recusada por deixar a coluna esquerda vazia. A escolha vale sobre os quadros da tabela.
+6. **Roda do mouse.** Pedida pelo usuário em 24/12/2026: sobre a área da foto, para cima amplia e para baixo reduz, 5% por passo, nos limites da escala. Ali ela não rola a janela. Num touchpad, a escala segue o deslize.
 
 **Critérios de aceite**
 
