@@ -30,10 +30,11 @@ Home e configurações aprovadas, inventário de A50/VATA, identificação e lei
 
 Liberado pelo usuário, por partes:
 
-- **Telas Controles e Configurações** (REFs 050 e 048), conforme os protótipos aprovados. O ajuste e a gravação existem só com mouse simulado.
+- **Telas Controles e Configurações** (REFs 050 e 048), conforme os protótipos aprovados. A gravação existe só com mouse simulado.
 - **Encontrar e ler o mouse real, só leitura** (23/12/2026): identificação, bateria e níveis de DPI, pelo cabo e pelo receptor. Só no canal Dev, com `ALLOY_DEX_READ=read-only`. A leitura [passou no aparelho](TESTING.md#resultado-no-aparelho--25122026) em 25/12/2026.
+- **Código do ajuste ao vivo** (25/12/2026, escopo da v0.4.0): DPI, LOD e taxa, sem tocar na memória do mouse. Só no Dev, desligado sem `ALLOY_DEX_ADJUST=enabled`. [Testado só com mouse simulado](TESTING.md#ajuste-ao-vivo-do-mouse-dex-pelo-app).
 
-Continuam bloqueados, cada um com autorização própria: instalar a regra de acesso ou testar no computador do usuário, ajustar o mouse real pelo app, gravar na memória dele e ligar a leitura no Stable. A gravação dos níveis depende também do [ensaio](diagnosticos/logitech-dex/PERFIL.md#ensaio-dos-níveis-de-dpi--ref-050).
+Continuam bloqueados, cada um com autorização própria: instalar a regra de acesso ou testar no computador do usuário, usar o ajuste no mouse real, gravar na memória dele e ligar a leitura no Stable. A gravação dos níveis depende também do [ensaio](diagnosticos/logitech-dex/PERFIL.md#ensaio-dos-níveis-de-dpi--ref-050).
 
 O suporte futuro deve reutilizar contratos comuns, sem pressupor capacidades do DEX.
 

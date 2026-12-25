@@ -293,7 +293,9 @@ impl Inventory {
             },
             vata_listener: None,
             dex,
-            dex_board: Default::default(),
+            dex_board: dex::board::Board::new(
+                mode.is_none() && crate::capabilities::process().dex_adjust,
+            ),
             dex_listener: None,
             #[cfg(target_os = "linux")]
             notices: None,
@@ -872,7 +874,8 @@ impl Inventory {
         self.with_dex(id, generation, dex::DemoDex::refresh)
     }
 
-    /// One finished gesture in Controls: live at once, never saved here.
+    /// One finished gesture in Controls: live at once, never saved here. On the
+    /// real mouse, waits until it answers.
     pub fn apply_dex(
         &self,
         id: DeviceId,
@@ -880,6 +883,23 @@ impl Inventory {
         revision: u32,
         intent: DexIntent,
     ) -> Option<DexSnapshot> {
+        #[cfg(target_os = "linux")]
+        {
+            let key = self
+                .state
+                .lock()
+                .unwrap()
+                .dex_board
+                .accepts(&id, generation, revision);
+            // The worker is free again before the wait.
+            let outcome = key.and_then(|key| {
+                let worker = self.worker.lock().unwrap();
+                worker.as_ref()?.adjust_dex(key, intent)
+            });
+            if let Some(outcome) = outcome {
+                let _ = outcome.recv();
+            }
+        }
         self.with_dex(id, generation, |mouse| {
             mouse.apply(revision, intent, std::time::Instant::now());
         })
@@ -893,8 +913,7 @@ impl Inventory {
         })
     }
 
-    /// Runs on the simulated mouse. The real one takes no request: it answers
-    /// with what was read.
+    /// Runs on the simulated mouse. For the real one, only gives what is known.
     fn with_dex(
         &self,
         id: DeviceId,
@@ -1367,6 +1386,17 @@ impl Published {
     pub fn dex_complete(&mut self, key: &vata::ReadKey, outcome: dex::board::Outcome, now_ms: f64) {
         if self.dex_board.complete(key, outcome, now_ms) {
             self.replace(self.snapshot.discovery, self.snapshot.devices.clone());
+            self.dex_notify();
+        }
+    }
+
+    /// The values that the mouse confirmed after a gesture, or none.
+    pub fn dex_adjusted(
+        &mut self,
+        key: &vata::ReadKey,
+        settings: Option<alloy_core::dex::DexSettings>,
+    ) {
+        if self.dex_board.adjusted(key, settings) {
             self.dex_notify();
         }
     }

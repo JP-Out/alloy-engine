@@ -1,6 +1,6 @@
 # Changelog
 
-Mudanças do Alloy Engine por release, conforme a [política de release](RELEASE*POLICY.md#6-versionamento). Versões seguem `MAJOR.MINOR.PATCH`, com tag `vX.Y.Z`. Cada release tem as seções _Adicionado_, _Corrigido_, _Incompatibilidades_, _Retorno para versões anteriores_ e _Limitações conhecidas_. Uma seção sem conteúdo diz isso explicitamente.
+Mudanças do Alloy Engine por release, conforme a [política de release](RELEASE_POLICY.md#6-versionamento). Versões seguem `MAJOR.MINOR.PATCH`, com tag `vX.Y.Z`. Cada release tem as seções _Adicionado_, _Corrigido_, _Incompatibilidades_, _Retorno para versões anteriores_ e _Limitações conhecidas_. Uma seção sem conteúdo diz isso explicitamente.
 
 A seção _Não publicado_ acumula o que já está na `main`. O PR _Prepara a release vX.Y.Z_ a renomeia para `## [X.Y.Z] - AAAA-MM-DD`, e o CI recusa a tag sem essa seção (`npm run version:check`).
 
@@ -9,6 +9,7 @@ A seção _Não publicado_ acumula o que já está na `main`. O PR _Prepara a re
 ### Adicionado
 
 - Logitech G PRO X SUPERLIGHT 2 DEX, **só no canal Dev**: o Alloy encontra o mouse real, pelo cabo ou pelo receptor, e lê identificação, bateria, níveis de DPI, LOD e taxa. Não ajusta nem grava nada nele. Exige `ALLOY_DEX_READ=read-only` e uma regra de acesso que o pacote não instala. Na Stable, o mouse continua fora.
+- DEX, **só no canal Dev e desligado por padrão**: ajuste ao vivo de DPI, LOD e taxa no mouse real, sem gravar na memória dele. Exige também `ALLOY_DEX_ADJUST=enabled`. Testado só com mouse simulado.
 
 ## [0.3.0] - 2026-12-25
 

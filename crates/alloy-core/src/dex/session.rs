@@ -42,6 +42,8 @@ pub trait Mouse {
 /// Which points the save may write.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SaveGate {
+    /// Nothing. The real mouse, until its save has its own authorization.
+    Closed,
     /// Only what was saved, reread and restored on the bench.
     Proven,
     /// Every point. Only for the simulated mouse, until the rehearsal of
@@ -202,7 +204,7 @@ impl Session {
     /// The memory after a save: what is pending and may be written. A level
     /// goes whole or not at all. `None` when nothing would change.
     fn savable(&self) -> Option<Profile> {
-        if self.save == DexSave::Unconfirmed {
+        if self.save == DexSave::Unconfirmed || self.gate == SaveGate::Closed {
             return None;
         }
         let mut next = self.stored;

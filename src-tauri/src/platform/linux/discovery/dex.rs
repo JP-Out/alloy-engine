@@ -1,19 +1,22 @@
-//! Reading of the Logitech DEX, by cable or through its receiver (REF-050).
+//! Reading and live adjustment of the Logitech DEX, by cable or through its
+//! receiver (REF-050).
 //!
-//! The node is opened only during one reading, after the same checks as the
+//! The node is opened only during one reading or one gesture, after the same checks as the
 //! other devices (USB IDs, revision, control interface, report descriptor and
 //! the inode of the `hidraw`). What is sent comes only from
-//! `alloy_core::dex::hidpp`, which has no request that changes the mouse.
+//! `alloy_core::dex::hidpp`, which has no request that writes the memory of the
+//! mouse.
 //! Movement and buttons travel on other interfaces, never opened here.
 
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, VecDeque},
     fs::File,
     io::{self, Read, Write},
     os::unix::net::UnixStream,
     sync::{
         Arc, Condvar, Mutex,
         atomic::{AtomicBool, Ordering},
+        mpsc,
     },
     thread::{self, JoinHandle},
     time::{Duration, Instant, SystemTime},
@@ -22,10 +25,10 @@ use std::{
 use alloy_core::{
     DeviceId,
     dex::{
-        self, DexLink,
+        self, DexIntent, DexLink,
         hidpp::{
-            Failure, LONG_SIZE, Reply, ReportIo, Request, paired_with_dex, read_mouse,
-            receiver_firmware,
+            Drafts, Failure, LONG_SIZE, Reply, ReportIo, Request, adjust_mouse, paired_with_dex,
+            read_mouse, receiver_firmware,
         },
     },
 };
@@ -85,8 +88,22 @@ pub(super) struct Target {
     pub usb_token: String,
 }
 
+/// A gesture accepted by the inventory. Dropping it tells who waits that
+/// its outcome was published, or that it will never be.
+struct Gesture {
+    key: ReadKey,
+    intent: DexIntent,
+    _done: mpsc::Sender<()>,
+}
+
+enum Job {
+    Read(Target, Instant),
+    Adjust(Target, Instant, Gesture),
+}
+
 #[derive(Default)]
 struct Queue {
+    gestures: VecDeque<Gesture>,
     /// Each target with the time of its next reading.
     targets: Vec<(Target, Instant)>,
     /// The mouse on the open screen, read more often.
@@ -164,6 +181,23 @@ impl Handle {
         self.shared.wake.notify_one();
     }
 
+    /// Applies one gesture before the next reading. The receiver ends when the
+    /// outcome is published.
+    pub(super) fn adjust(&self, key: ReadKey, intent: DexIntent) -> mpsc::Receiver<()> {
+        let (done, outcome) = mpsc::channel();
+        let mut queue = self.shared.queue.lock().unwrap();
+        // The worker looks at `stop` with the queue locked before it ends.
+        if !self.shared.stop.load(Ordering::Acquire) {
+            queue.gestures.push_back(Gesture {
+                key,
+                intent,
+                _done: done,
+            });
+            self.shared.wake.notify_one();
+        }
+        outcome
+    }
+
     /// Opens or closes the screen of a mouse. Opening reads it now.
     pub(super) fn watch(&self, id: Option<DeviceId>) {
         let mut queue = self.shared.queue.lock().unwrap();
@@ -188,6 +222,21 @@ impl Queue {
                 (target, due)
             })
             .collect();
+    }
+
+    /// What to do now. A gesture for a connection that ended is dropped.
+    fn next(&mut self, now: Instant) -> Option<Job> {
+        while let Some(gesture) = self.gestures.pop_front() {
+            let target = self
+                .targets
+                .iter()
+                .find(|(target, _)| target.key.as_ref() == Some(&gesture.key));
+            if let Some((target, due)) = target {
+                return Some(Job::Adjust(target.clone(), *due, gesture));
+            }
+        }
+        let (target, due) = self.targets.iter().min_by_key(|(_, due)| *due)?;
+        (*due <= now).then(|| Job::Read(target.clone(), *due))
     }
 
     fn refresh(&mut self, id: &DeviceId) {
@@ -234,25 +283,50 @@ fn run(
 ) {
     let shared = &handle.shared;
     let mut reported = None;
+    let mut drafts = Drafts::default();
     loop {
-        let (target, due) = {
+        let job = {
             let mut queue = shared.queue.lock().unwrap();
             loop {
                 if shared.stop.load(Ordering::Acquire) {
+                    // Nobody keeps waiting for a gesture that will not happen.
+                    queue.gestures.clear();
                     return;
                 }
-                let next = queue.targets.iter().min_by_key(|(_, due)| *due).cloned();
                 let now = Instant::now();
-                queue = match next {
-                    Some((target, due)) if due <= now => break (target, due),
-                    Some((_, due)) => shared.wake.wait_timeout(queue, due - now).unwrap().0,
+                if let Some(job) = queue.next(now) {
+                    break job;
+                }
+                queue = match queue.targets.iter().map(|(_, due)| *due).min() {
+                    Some(due) => {
+                        let wait = due.saturating_duration_since(now);
+                        shared.wake.wait_timeout(queue, wait).unwrap().0
+                    }
                     None => shared.wake.wait(queue).unwrap(),
                 };
             }
         };
-        let outcome = read(&target, safety, &shared.stop);
+        let (target, due, gesture) = match job {
+            Job::Read(target, due) => (target, due, None),
+            Job::Adjust(target, due, gesture) => {
+                let outcome = Hidraw::open(&target, safety, &shared.stop).and_then(|mut node| {
+                    adjust_mouse(&mut node, target.link, &mut drafts, gesture.intent)
+                });
+                match outcome {
+                    Ok(settings) => {
+                        let mut published = published.lock().unwrap();
+                        published.dex_adjusted(&gesture.key, Some(settings));
+                        continue;
+                    }
+                    Err(failure) => eprintln!("Ajuste do mouse DEX não aplicado: {failure:?}"),
+                }
+                // Only a reading says what is in use now.
+                (target, due, Some(gesture))
+            }
+        };
+        let outcome = read(&target, safety, &shared.stop, &mut drafts);
         if shared.stop.load(Ordering::Acquire) {
-            return;
+            continue;
         }
         let failure = match &outcome {
             Reading::Paired(_) => None,
@@ -290,6 +364,9 @@ fn run(
             ),
             (_, None) => {}
         }
+        if let Some(gesture) = gesture {
+            published.lock().unwrap().dex_adjusted(&gesture.key, None);
+        }
     }
 }
 
@@ -308,15 +385,25 @@ enum Reading {
     Failed(Failure),
 }
 
-fn read(target: &Target, safety: Option<&HardwareSafety>, stop: &AtomicBool) -> Reading {
+fn read(
+    target: &Target,
+    safety: Option<&HardwareSafety>,
+    stop: &AtomicBool,
+    drafts: &mut Drafts,
+) -> Reading {
     let mut node = match Hidraw::open(target, safety, stop) {
         Ok(node) => node,
         Err(failure) => return Reading::Failed(failure),
     };
-    read_unit(&mut node, target.link, target.key.is_some())
+    read_unit(&mut node, target.link, target.key.is_some(), drafts)
 }
 
-fn read_unit(io: &mut impl ReportIo, link: DexLink, recognized: bool) -> Reading {
+fn read_unit(
+    io: &mut impl ReportIo,
+    link: DexLink,
+    recognized: bool,
+    drafts: &mut Drafts,
+) -> Reading {
     let receiver = match link {
         DexLink::Cable => None,
         DexLink::Receiver => match paired_with_dex(io) {
@@ -329,14 +416,14 @@ fn read_unit(io: &mut impl ReportIo, link: DexLink, recognized: bool) -> Reading
         },
     };
     // One lost answer over the air is not a mouse that went to sleep.
-    let mouse = match read_mouse(io, link) {
-        Err(Failure::Unanswered) => read_mouse(io, link),
+    let mouse = match read_mouse(io, link, drafts) {
+        Err(Failure::Unanswered) => read_mouse(io, link, drafts),
         other => other,
     };
     Reading::Mouse(Outcome { receiver, mouse })
 }
 
-/// The verified control interface, open for one reading.
+/// The verified control interface, open for one reading or one gesture.
 struct Hidraw<'a> {
     node: VerifiedNode,
     file: File,
@@ -422,6 +509,10 @@ impl ReportIo for Hidraw<'_> {
         }
         exchange(&self.file, request, EXCHANGE_TIMEOUT, self.stop)
     }
+
+    fn pause(&mut self, time: Duration) {
+        thread::sleep(time);
+    }
 }
 
 /// Sends the request once and returns its answer. Any other report is ignored.
@@ -506,6 +597,8 @@ mod tests {
                 self.0 = Some(*request);
                 Err(Failure::Unanswered)
             }
+
+            fn pause(&mut self, _: Duration) {}
         }
         let mut capture = Capture(None);
         let _ = paired_with_dex(&mut capture);
@@ -580,6 +673,37 @@ mod tests {
         assert!(queue.targets[0].1 <= Instant::now());
     }
 
+    const FASTER: DexIntent = DexIntent::Dpi {
+        level: 0,
+        x: 850,
+        y: 850,
+    };
+
+    #[test]
+    fn a_gesture_comes_before_a_reading_and_ends_with_its_connection() {
+        let handle = Handle {
+            shared: Arc::default(),
+            pairings: Pairings::default(),
+        };
+        let mouse = target(Some(1));
+        let old = target(Some(0)).key.unwrap();
+        handle.replace(vec![mouse.clone()]);
+        let lost = handle.adjust(old, FASTER);
+        let waiting = handle.adjust(mouse.key.clone().unwrap(), FASTER);
+        let job = handle.shared.queue.lock().unwrap().next(Instant::now());
+        assert_eq!(lost.try_recv(), Err(mpsc::TryRecvError::Disconnected));
+        assert_eq!(waiting.try_recv(), Err(mpsc::TryRecvError::Empty));
+        assert!(matches!(&job, Some(Job::Adjust(to, ..)) if *to == mouse));
+        drop(job);
+        assert_eq!(waiting.try_recv(), Err(mpsc::TryRecvError::Disconnected));
+        let next = handle.shared.queue.lock().unwrap().next(Instant::now());
+        assert!(matches!(next, Some(Job::Read(..))));
+        // After the end, nobody waits.
+        handle.shared.stop.store(true, Ordering::Release);
+        let late = handle.adjust(mouse.key.unwrap(), FASTER);
+        assert_eq!(late.try_recv(), Err(mpsc::TryRecvError::Disconnected));
+    }
+
     #[test]
     fn a_receiver_is_only_asked_for_its_mouse_until_it_is_recognized() {
         struct Receiver([u8; 2], usize);
@@ -591,6 +715,10 @@ mod tests {
                 report[7..9].copy_from_slice(&self.0);
                 request.answer(&report).unwrap()
             }
+
+            fn pause(&mut self, _: Duration) {
+                panic!("nenhum modo muda numa leitura");
+            }
         }
         for (wireless_id, recognized, expected) in [
             ([0x40, 0xb8], false, true),
@@ -598,7 +726,8 @@ mod tests {
             ([0x40, 0xa9], true, false),
         ] {
             let mut receiver = Receiver(wireless_id, 0);
-            let reading = read_unit(&mut receiver, DexLink::Receiver, recognized);
+            let mut drafts = Drafts::default();
+            let reading = read_unit(&mut receiver, DexLink::Receiver, recognized, &mut drafts);
             assert!(matches!(reading, Reading::Paired(paired) if paired == expected));
             assert_eq!(receiver.1, 1);
         }
@@ -609,11 +738,15 @@ mod tests {
         use crate::platform::linux::safety::{STABLE_IDENTIFIER, test_safety};
         use alloy_core::safety::{PhysicalSafety, ReleaseChannel};
         let running = AtomicBool::new(false);
-        let failure =
-            |safety: Option<&HardwareSafety>| match read(&target(Some(1)), safety, &running) {
-                Reading::Failed(failure) => failure,
-                _ => panic!("leitura de um nó inexistente"),
-            };
+        let failure = |safety: Option<&HardwareSafety>| match read(
+            &target(Some(1)),
+            safety,
+            &running,
+            &mut Drafts::default(),
+        ) {
+            Reading::Failed(failure) => failure,
+            _ => panic!("leitura de um nó inexistente"),
+        };
         if rustix::process::geteuid().as_raw() == 0 {
             assert_eq!(failure(None), Failure::PermissionDenied);
             return;

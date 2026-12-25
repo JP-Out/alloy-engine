@@ -1,15 +1,18 @@
-//! Reading of the DEX over HID++ 2.0, by cable or through its receiver.
+//! Reading and live adjustment of the DEX over HID++ 2.0, by cable or through
+//! its receiver.
 //!
-//! Only the queries of [`Query`] and [`Register`] exist here, and every one of
-//! them is a GET confirmed on the bench (`diagnosticos/logitech-dex`). There is
-//! no request that changes the mode, an adjustment or the memory of the mouse.
+//! Every request here was confirmed on the bench (`diagnosticos/logitech-dex`).
+//! The queries of [`Query`] and [`Register`] are GETs. The ones of [`Setting`]
+//! are sent only by [`adjust_mouse`] and are lost when the mouse goes back to
+//! its memory. There is no request that writes that memory.
 
 use super::{
-    DexIdentity, DexLink, DexSettings, Level,
+    DexIdentity, DexIntent, DexLink, DexSettings, Level,
     profile::{SECTOR, Sector},
     session::{Fault, Mode, Mouse, SaveGate, Session},
 };
 use crate::astro::BatteryPower;
+use std::time::Duration;
 
 const SHORT: u8 = 0x10;
 const LONG: u8 = 0x11;
@@ -31,6 +34,8 @@ const LAYOUT: [u8; 9] = [1, 7, 1, 5, 1, 5, 0x10, 0, 0xff];
 /// Sector of the first profile, the only one read and written on the bench.
 const ACTIVE_PROFILE: u16 = 1;
 const BLOCK: usize = 16;
+/// What the bench waited after changing the mode, before the next query.
+const MODE_SETTLES: Duration = Duration::from_millis(300);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Failure {
@@ -99,6 +104,8 @@ impl Request {
 /// Sends one request and waits for its answer, for a finite time.
 pub trait ReportIo {
     fn exchange(&mut self, request: &Request) -> Result<Reply, Failure>;
+    /// Sends nothing for this long.
+    fn pause(&mut self, time: Duration);
 }
 
 /// Registers of the receiver, which answers even without the mouse.
@@ -179,6 +186,35 @@ impl Query {
     }
 }
 
+/// One value in use, never in the memory. Accepted only in host mode, except
+/// for the mode itself.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Setting {
+    Mode(Mode),
+    Sensor(Level),
+    /// Index of the rate on the current link.
+    Rate(u8),
+}
+
+impl Setting {
+    fn parts(self) -> (Feature, u8, [u8; 6]) {
+        match self {
+            Self::Mode(mode) => {
+                let mode = match mode {
+                    Mode::Onboard => 1,
+                    Mode::Host => 2,
+                };
+                (Feature::Onboard, 1, [mode, 0, 0, 0, 0, 0])
+            }
+            Self::Sensor(Level { x, y, lod }) => {
+                let ([x_high, x_low], [y_high, y_low]) = (x.to_be_bytes(), y.to_be_bytes());
+                (Feature::Sensor, 6, [0, x_high, x_low, y_high, y_low, lod])
+            }
+            Self::Rate(index) => (Feature::Rate, 3, [index, 0, 0, 0, 0, 0]),
+        }
+    }
+}
+
 /// Battery charge now, in percent.
 pub type Battery = (u8, BatteryPower);
 
@@ -209,18 +245,27 @@ pub fn receiver_firmware(io: &mut impl ReportIo) -> Result<String, Failure> {
     ))
 }
 
-/// Reads everything the screens show. Sends no change.
-pub fn read_mouse(io: &mut impl ReportIo, link: DexLink) -> Result<MouseReading, Failure> {
-    let mut device = Device {
-        io,
-        link,
-        indices: Vec::new(),
-        failure: None,
-    };
-    let identity = device.get(Query::Identity)?;
-    if identity[6] != TRANSPORTS || identity[7..13] != MODEL {
-        return Err(Failure::Unexpected);
+/// What was adjusted and is not in the memory, by the mouse that has it. It
+/// survives a sleep and the change between the cable and the receiver.
+#[derive(Default)]
+pub struct Drafts(Vec<(Reply, Session)>);
+
+impl Drafts {
+    fn of(&mut self, identity: &Reply) -> Option<&mut Session> {
+        self.0
+            .iter_mut()
+            .find_map(|(unit, session)| (unit == identity).then_some(session))
     }
+}
+
+/// Reads everything the screens show. Sends no change.
+pub fn read_mouse(
+    io: &mut impl ReportIo,
+    link: DexLink,
+    drafts: &mut Drafts,
+) -> Result<MouseReading, Failure> {
+    let mut device = Device::new(io, link, false);
+    let identity = device.identity()?;
     let (mut application, mut bootloader) = (None, None);
     for entity in 0..identity[0].min(4) {
         let firmware = device.get(Query::Firmware(entity))?;
@@ -236,7 +281,7 @@ pub fn read_mouse(io: &mut impl ReportIo, link: DexLink) -> Result<MouseReading,
         1..=3 => BatteryPower::Charging,
         _ => BatteryPower::Unknown,
     };
-    let settings = device.settings()?;
+    let settings = device.settings(drafts.of(&identity))?;
     if battery[0] > 100 || device.get(Query::Identity)? != identity {
         return Err(Failure::Unexpected);
     }
@@ -246,6 +291,39 @@ pub fn read_mouse(io: &mut impl ReportIo, link: DexLink) -> Result<MouseReading,
         battery: (battery[0], power),
         settings,
     })
+}
+
+/// Applies one finished gesture at once and confirms it by reading. The memory
+/// stays as it is. Nothing is repeated: after an error, only a new reading says
+/// what is in use.
+pub fn adjust_mouse(
+    io: &mut impl ReportIo,
+    link: DexLink,
+    drafts: &mut Drafts,
+    intent: DexIntent,
+) -> Result<DexSettings, Failure> {
+    let mut device = Device::new(io, link, true);
+    let identity = device.identity()?;
+    if !device.has_known_memory()? {
+        return Err(Failure::Unexpected);
+    }
+    let known = drafts.of(&identity);
+    let mut session = match &known {
+        Some(session) => (*session).clone(),
+        None => Session::open(&mut device, SaveGate::Closed).map_err(|_| device.reason())?,
+    };
+    if session.link() != link {
+        session.refresh(&mut device).map_err(|_| device.reason())?;
+    }
+    session
+        .change(&mut device, intent)
+        .map_err(|_| device.reason())?;
+    let settings = session.settings();
+    match known {
+        Some(known) => *known = session,
+        None => drafts.0.push((identity, session)),
+    }
+    Ok(settings)
 }
 
 /// "MPM 37.03.0007": three letters, then the version in hexadecimal digits.
@@ -261,19 +339,48 @@ fn version(firmware: &Reply) -> Option<String> {
         })
 }
 
-/// The mouse for one reading. Everything that would change it is refused
-/// before anything is sent.
+/// The mouse while its node is open. Its memory is never written, and without
+/// `adjusts` every other change is also refused before anything is sent.
 struct Device<'a, T> {
     io: &'a mut T,
     link: DexLink,
+    adjusts: bool,
     indices: Vec<(Feature, u8)>,
     /// Why the last query failed, which `Fault` does not say.
     failure: Option<Failure>,
 }
 
-impl<T: ReportIo> Device<'_, T> {
+impl<'a, T: ReportIo> Device<'a, T> {
+    fn new(io: &'a mut T, link: DexLink, adjusts: bool) -> Self {
+        Self {
+            io,
+            link,
+            adjusts,
+            indices: Vec::new(),
+            failure: None,
+        }
+    }
+
+    /// The identity of this unit, when it is a DEX.
+    fn identity(&mut self) -> Result<Reply, Failure> {
+        let identity = self.get(Query::Identity)?;
+        if identity[6] != TRANSPORTS || identity[7..13] != MODEL {
+            return Err(Failure::Unexpected);
+        }
+        Ok(identity)
+    }
+
     fn get(&mut self, query: Query) -> Result<Reply, Failure> {
         let (feature, function, parameters) = query.parts();
+        self.send(feature, function, &parameters)
+    }
+
+    fn send(
+        &mut self,
+        feature: Feature,
+        function: u8,
+        parameters: &[u8],
+    ) -> Result<Reply, Failure> {
         let index = self.index(feature)?;
         let mut bytes = [0; LONG_SIZE];
         let target = match self.link {
@@ -281,7 +388,7 @@ impl<T: ReportIo> Device<'_, T> {
             DexLink::Receiver => SLOT_TARGET,
         };
         bytes[..4].copy_from_slice(&[LONG, target, index, function << 4 | SOFTWARE]);
-        bytes[4..8].copy_from_slice(&parameters);
+        bytes[4..4 + parameters.len()].copy_from_slice(parameters);
         self.io.exchange(&Request {
             bytes,
             length: LONG_SIZE,
@@ -304,20 +411,49 @@ impl<T: ReportIo> Device<'_, T> {
         Ok(index)
     }
 
-    fn settings(&mut self) -> Result<Option<DexSettings>, Failure> {
+    /// The format decoded on the bench, with the first profile in use.
+    fn has_known_memory(&mut self) -> Result<bool, Failure> {
         let layout = self.get(Query::Layout)?;
         let active = self.get(Query::ActiveProfile)?;
-        if layout[..LAYOUT.len()] != LAYOUT || active[..2] != ACTIVE_PROFILE.to_be_bytes() {
+        Ok(layout[..LAYOUT.len()] == LAYOUT && active[..2] == ACTIVE_PROFILE.to_be_bytes())
+    }
+
+    /// With a draft, the values in the memory are renewed under it.
+    fn settings(&mut self, draft: Option<&mut Session>) -> Result<Option<DexSettings>, Failure> {
+        if !self.has_known_memory()? {
             return Ok(None);
         }
-        match Session::open(self, SaveGate::Proven) {
-            Ok(session) => Ok(Some(session.settings())),
+        let settings = match draft {
+            Some(session) => session.refresh(self).map(|()| session.settings()),
+            None => Session::open(self, SaveGate::Closed).map(|session| session.settings()),
+        };
+        match settings {
+            Ok(settings) => Ok(Some(settings)),
             Err(Fault) => self.failure.take().map_or(Ok(None), Err),
         }
     }
 
+    /// Why the session stopped.
+    fn reason(&mut self) -> Failure {
+        self.failure.take().unwrap_or(Failure::Unexpected)
+    }
+
+    fn set(&mut self, setting: Setting) -> Result<(), Fault> {
+        if !self.adjusts {
+            return Err(Fault);
+        }
+        let (feature, function, parameters) = setting.parts();
+        let sent = self.send(feature, function, &parameters);
+        self.noted(sent).map(|_| ())
+    }
+
     fn ask(&mut self, query: Query) -> Result<Reply, Fault> {
-        self.get(query).map_err(|failure| {
+        let answer = self.get(query);
+        self.noted(answer)
+    }
+
+    fn noted(&mut self, answer: Result<Reply, Failure>) -> Result<Reply, Fault> {
+        answer.map_err(|failure| {
             self.failure = Some(failure);
             Fault
         })
@@ -368,16 +504,18 @@ impl<T: ReportIo> Mouse for Device<'_, T> {
         Ok(sector)
     }
 
-    fn set_mode(&mut self, _: Mode) -> Result<(), Fault> {
-        Err(Fault)
+    fn set_mode(&mut self, mode: Mode) -> Result<(), Fault> {
+        self.set(Setting::Mode(mode))?;
+        self.io.pause(MODE_SETTLES);
+        Ok(())
     }
 
-    fn set_sensor(&mut self, _: Level) -> Result<(), Fault> {
-        Err(Fault)
+    fn set_sensor(&mut self, level: Level) -> Result<(), Fault> {
+        self.set(Setting::Sensor(level))
     }
 
-    fn set_rate(&mut self, _: u8) -> Result<(), Fault> {
-        Err(Fault)
+    fn set_rate(&mut self, index: u8) -> Result<(), Fault> {
+        self.set(Setting::Rate(index))
     }
 
     fn keep_backup(&mut self, _: &Sector) -> Result<(), Fault> {
@@ -422,6 +560,8 @@ mod tests {
         charge: [u8; 3],
         /// The code the receiver gives instead of the answer of the mouse.
         away: Option<u8>,
+        /// The mode changed and the wait for it is still due.
+        settling: bool,
         sent: Vec<Request>,
     }
 
@@ -443,13 +583,19 @@ mod tests {
                 profile: 1,
                 charge: [82, 8, 0],
                 away: None,
+                settling: false,
                 sent: Vec::new(),
             }
         }
 
-        fn feature(&mut self, index: u8, function: u8, data: [u8; 4]) -> Vec<u8> {
+        fn read(&mut self, link: DexLink) -> Result<MouseReading, Failure> {
+            read_mouse(self, link, &mut Drafts::default())
+        }
+
+        /// The answer, or the code the mouse gives when it refuses.
+        fn feature(&mut self, index: u8, function: u8, data: [u8; 6]) -> Result<Vec<u8>, u8> {
             let feature = TABLE.iter().find(|entry| entry.1 == index);
-            match (feature.map_or(0, |entry| entry.0), function) {
+            Ok(match (feature.map_or(0, |entry| entry.0), function) {
                 (0, 0) => {
                     let wanted = u16::from_be_bytes([data[0], data[1]]);
                     vec![TABLE.iter().find(|entry| entry.0 == wanted).unwrap().1]
@@ -470,22 +616,55 @@ mod tests {
                     reply.push(lod);
                     reply
                 }
+                // Refused by the mouse outside host mode (D05 to D08).
+                (0x2202, 6) => {
+                    let [0, x_high, x_low, y_high, y_low, lod] = data else {
+                        panic!("sensor {data:?}")
+                    };
+                    let level = Level {
+                        x: u16::from_be_bytes([x_high, x_low]),
+                        y: u16::from_be_bytes([y_high, y_low]),
+                        lod,
+                    };
+                    self.mouse.set_sensor(level).map_err(|_| 5)?;
+                    vec![]
+                }
+                (0x8061, 2) => {
+                    let radio = u8::from(self.mouse.link == DexLink::Receiver);
+                    assert_eq!(data[0], radio);
+                    vec![self.mouse.rate]
+                }
+                (0x8061, 3) => {
+                    self.mouse.set_rate(data[0]).map_err(|_| 2)?;
+                    vec![]
+                }
                 (0x8100, 0) => LAYOUT.to_vec(),
-                (0x8100, 2) => vec![1],
+                (0x8100, 1) => {
+                    let mode = match data {
+                        [1, 0, 0, 0, 0, 0] => Mode::Onboard,
+                        [2, 0, 0, 0, 0, 0] => Mode::Host,
+                        other => panic!("modo {other:?}"),
+                    };
+                    self.mouse.set_mode(mode).unwrap();
+                    self.settling = true;
+                    vec![]
+                }
+                (0x8100, 2) => vec![if self.mouse.mode == Mode::Host { 2 } else { 1 }],
                 (0x8100, 4) => vec![0, self.profile],
                 (0x8100, 5) => {
-                    let [0, 1, 0, offset] = data else {
+                    let [0, 1, 0, offset, 0, 0] = data else {
                         panic!("setor {data:?}")
                     };
                     self.mouse.sector[usize::from(offset)..][..BLOCK].to_vec()
                 }
                 other => panic!("pedido fora da lista: {other:04x?}"),
-            }
+            })
         }
     }
 
     impl ReportIo for Bench {
         fn exchange(&mut self, request: &Request) -> Result<Reply, Failure> {
+            assert!(!self.settling, "pedido sem a espera da troca de modo");
             self.sent.push(*request);
             let bytes = request.bytes();
             let report = if bytes[0] == SHORT {
@@ -511,7 +690,10 @@ mod tests {
                 } else {
                     let data = *bytes[4..].first_chunk().unwrap();
                     let mut report = bytes[..4].to_vec();
-                    report.extend(self.feature(bytes[2], bytes[3] >> 4, data));
+                    match self.feature(bytes[2], bytes[3] >> 4, data) {
+                        Ok(reply) => report.extend(reply),
+                        Err(code) => report = vec![LONG, bytes[1], 0xff, bytes[2], bytes[3], code],
+                    }
                     report.resize(LONG_SIZE, 0);
                     report
                 }
@@ -523,13 +705,18 @@ mod tests {
             assert_eq!(request.answer(&other), None);
             request.answer(&report).expect("resposta do pedido")
         }
+
+        fn pause(&mut self, time: Duration) {
+            assert_eq!(time, MODE_SETTLES);
+            self.settling = false;
+        }
     }
 
     #[test]
     fn both_links_give_the_identity_the_battery_and_the_levels() {
         for (link, target, rate) in [(DexLink::Cable, 0xff, 1_000), (DexLink::Receiver, 1, 8_000)] {
             let mut bench = Bench::new(link);
-            let reading = read_mouse(&mut bench, link).unwrap();
+            let reading = bench.read(link).unwrap();
             assert_eq!(reading.application, "MPM 37.03.0007");
             assert_eq!(reading.bootloader, "BL2 38.03.0007");
             assert_eq!(reading.battery, (82, BatteryPower::Discharging));
@@ -564,7 +751,7 @@ mod tests {
         ] {
             bench.away = Some(code);
             bench.sent.clear();
-            assert_eq!(read_mouse(&mut bench, DexLink::Receiver), Err(failure));
+            assert_eq!(bench.read(DexLink::Receiver), Err(failure));
             assert_eq!(bench.sent.len(), 1, "nada mais é enviado");
         }
     }
@@ -573,7 +760,7 @@ mod tests {
     fn another_model_gives_no_values() {
         let mut bench = Bench::new(DexLink::Cable);
         bench.model[3] = 0xa1;
-        let result = read_mouse(&mut bench, DexLink::Cable);
+        let result = bench.read(DexLink::Cable);
         assert_eq!(result, Err(Failure::Unexpected));
     }
 
@@ -585,7 +772,7 @@ mod tests {
         damaged.mouse.sector[100] ^= 1;
         assert!(Profile::read(&damaged.mouse.sector).is_none());
         for mut bench in [other_profile, damaged] {
-            let reading = read_mouse(&mut bench, DexLink::Cable).unwrap();
+            let reading = bench.read(DexLink::Cable).unwrap();
             assert_eq!(reading.settings, None);
             assert_eq!(reading.battery.0, 82);
         }
@@ -601,24 +788,19 @@ mod tests {
         ] {
             let mut bench = Bench::new(DexLink::Cable);
             bench.charge = [100, 8, status];
-            let reading = read_mouse(&mut bench, DexLink::Cable).unwrap();
+            let reading = bench.read(DexLink::Cable).unwrap();
             assert_eq!(reading.battery, (100, power));
         }
         let mut bench = Bench::new(DexLink::Cable);
         bench.charge[0] = 101;
-        let result = read_mouse(&mut bench, DexLink::Cable);
+        let result = bench.read(DexLink::Cable);
         assert_eq!(result, Err(Failure::Unexpected));
     }
 
     #[test]
-    fn a_change_is_refused_without_sending_anything() {
+    fn a_reading_refuses_changes_without_sending_anything() {
         let mut bench = Bench::new(DexLink::Cable);
-        let mut device = Device {
-            io: &mut bench,
-            link: DexLink::Cable,
-            indices: Vec::new(),
-            failure: None,
-        };
+        let mut device = Device::new(&mut bench, DexLink::Cable, false);
         let level = Level {
             x: 850,
             y: 850,
@@ -634,6 +816,133 @@ mod tests {
             assert_eq!(refused, Err(Fault));
         }
         assert!(bench.sent.is_empty());
+    }
+
+    /// What was sent besides queries, as (feature, function, first bytes).
+    fn changes(bench: &Bench) -> Vec<(u16, u8, [u8; 6])> {
+        let changing = [(0x8100, 1), (0x2202, 6), (0x8061, 3)];
+        bench
+            .sent
+            .iter()
+            .filter_map(|sent| {
+                let bytes = sent.bytes();
+                let feature = TABLE.iter().find(|entry| entry.1 == bytes[2])?.0;
+                let function = bytes[3] >> 4;
+                changing
+                    .contains(&(feature, function))
+                    .then(|| (feature, function, *bytes[4..].first_chunk().unwrap()))
+            })
+            .collect()
+    }
+
+    fn dpi(level: u8, value: u16) -> DexIntent {
+        DexIntent::Dpi {
+            level,
+            x: value,
+            y: value,
+        }
+    }
+
+    #[test]
+    fn a_gesture_is_live_on_both_links_and_never_reaches_the_memory() {
+        for (link, hz, index) in [(DexLink::Cable, 500, 2), (DexLink::Receiver, 4_000, 5)] {
+            let mut bench = Bench::new(link);
+            let mut drafts = Drafts::default();
+            let memory = bench.mouse.sector;
+            let mut settings = None;
+            for intent in [
+                DexIntent::Dpi {
+                    level: 0,
+                    x: 805,
+                    y: 900,
+                },
+                DexIntent::Lod { level: 0, lod: 1 },
+                DexIntent::Rate { hz },
+            ] {
+                settings = Some(adjust_mouse(&mut bench, link, &mut drafts, intent).unwrap());
+            }
+            assert_eq!(
+                changes(&bench),
+                [
+                    (0x8100, 1, [2, 0, 0, 0, 0, 0]),
+                    (0x2202, 6, [0, 3, 0x25, 3, 0x84, 2]),
+                    (0x2202, 6, [0, 3, 0x25, 3, 0x84, 1]),
+                    (0x8061, 3, [index, 0, 0, 0, 0, 0]),
+                ]
+            );
+            assert_eq!((bench.mouse.sector, bench.mouse.writes), (memory, 0));
+            let settings = settings.unwrap();
+            assert!(settings.levels[0].pending && settings.rate_pending);
+            assert!(!settings.savable, "gravar continua fechado");
+            // The next reading keeps it and sends no change.
+            bench.sent.clear();
+            let reading = read_mouse(&mut bench, link, &mut drafts).unwrap();
+            assert_eq!(reading.settings, Some(settings));
+            assert_eq!(changes(&bench), []);
+        }
+    }
+
+    #[test]
+    fn a_draft_survives_the_sleep_and_the_change_of_link() {
+        let mut bench = Bench::new(DexLink::Receiver);
+        let mut drafts = Drafts::default();
+        for intent in [DexIntent::SelectLevel { level: 2 }, dpi(2, 1_650)] {
+            adjust_mouse(&mut bench, DexLink::Receiver, &mut drafts, intent).unwrap();
+        }
+        bench.mouse.link = DexLink::Cable;
+        bench.mouse.fall_back();
+        bench.sent.clear();
+        let reading = read_mouse(&mut bench, DexLink::Cable, &mut drafts).unwrap();
+        let settings = reading.settings.unwrap();
+        assert_eq!((settings.selected, settings.rate), (0, 1_000));
+        assert!(settings.levels[2].pending);
+        assert_eq!((changes(&bench), bench.mouse.sensor.x), (vec![], 800));
+        let level = DexIntent::SelectLevel { level: 2 };
+        adjust_mouse(&mut bench, DexLink::Cable, &mut drafts, level).unwrap();
+        assert_eq!(bench.mouse.sensor.x, 1_650);
+        // Another unit of the same model starts from its own memory.
+        assert!(drafts.of(&[0; BLOCK]).is_none());
+    }
+
+    #[test]
+    fn a_gesture_that_was_not_confirmed_leaves_no_draft() {
+        let link = DexLink::Cable;
+        let adjust = |bench: &mut Bench, intent| {
+            let mut drafts = Drafts::default();
+            let result = adjust_mouse(bench, link, &mut drafts, intent);
+            assert!(drafts.0.is_empty());
+            result
+        };
+        let mut ignoring = Bench::new(link);
+        ignoring.mouse.ignores_changes = true;
+        let result = adjust(&mut ignoring, dpi(0, 850));
+        assert_eq!(result, Err(Failure::Unexpected));
+
+        // Nothing is sent for a level that is not in use, a value outside the
+        // domain, another model, another profile or an unknown memory.
+        let mut other_model = Bench::new(link);
+        other_model.model[3] = 0xa1;
+        let mut other_profile = Bench::new(link);
+        other_profile.profile = 2;
+        let mut damaged = Bench::new(link);
+        damaged.mouse.sector[100] ^= 1;
+        for (mut bench, intent) in [
+            (Bench::new(link), dpi(1, 1_210)),
+            (Bench::new(link), dpi(0, 801)),
+            (other_model, dpi(0, 850)),
+            (other_profile, dpi(0, 850)),
+            (damaged, dpi(0, 850)),
+        ] {
+            let result = adjust(&mut bench, intent);
+            assert_eq!(result, Err(Failure::Unexpected));
+            assert_eq!(changes(&bench), []);
+        }
+
+        let mut silent = Bench::new(link);
+        silent.mouse.answers = false;
+        let result = adjust(&mut silent, dpi(0, 850));
+        assert_eq!(result, Err(Failure::Unanswered));
+        assert_eq!(silent.sent.len(), 1);
     }
 
     #[test]

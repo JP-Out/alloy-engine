@@ -183,6 +183,16 @@ impl Worker {
         }
     }
 
+    /// Applies one gesture on the mouse. `None` without a reader; the receiver
+    /// ends when the outcome is published.
+    pub fn adjust_dex(
+        &self,
+        key: crate::inventory::vata::ReadKey,
+        intent: alloy_core::dex::DexIntent,
+    ) -> Option<std::sync::mpsc::Receiver<()>> {
+        Some(self.dex.as_ref()?.handle.adjust(key, intent))
+    }
+
     /// The mouse on the open screen, or none.
     pub fn watch_dex(&self, id: Option<alloy_core::DeviceId>) {
         if let Some(reader) = &self.dex {

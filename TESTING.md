@@ -2494,7 +2494,7 @@ Operações: `poll` (consulta periódica), `setting` (ajuste ao vivo), `memory_r
 
 ## REF-050 · Controles do mouse DEX
 
-**Ajuste e gravação só com mouse simulado.** O mouse real é só lido: [leitura do DEX](#leitura-do-mouse-dex-pelo-app).
+**Gravação só com mouse simulado.** No mouse real: [leitura do DEX](#leitura-do-mouse-dex-pelo-app) e [ajuste ao vivo](#ajuste-ao-vivo-do-mouse-dex-pelo-app), desligado por padrão.
 
 - **Núcleo** (`crates/alloy-core/src/dex/`): imagem do setor, CRC, faixas e passos do DPI, o que pode ser gravado por transporte e a sessão (ajuste, escolha de nível, gravação parcial, falha, falta de confirmação e volta ao onboard).
 - **Shell** (`src-tauri/src/inventory/dex.rs`): cenários, revisão, instância trocada e bloqueio.
@@ -2602,6 +2602,26 @@ Só leitura, sem ajuste nem gravação. Instalar a regra e abrir o app no comput
 5. Ligar o cabo com o receptor no lugar: um só mouse na Home, agora por USB e em carga. Tirar o cabo: volta para o receptor.
 6. Usar o mouse durante as leituras e notar se o ponteiro falha.
 7. Repetir a leitura da bancada e confirmar que modo, sensor, taxa e setor estão iguais. Retirar a regra se ela não for ficar.
+
+## Ajuste ao vivo do mouse DEX pelo app
+
+**Só com mouse simulado, em 25/12/2026. Nunca usado no aparelho.** [O que o app envia](LOGITECH_DEX.md#ajuste-ao-vivo-pelo-app--25122026).
+
+- **Protocolo** (`crates/alloy-core/src/dex/hidpp.rs`): bytes de cada pedido pelos dois transportes, memória intacta, espera depois da troca de modo, mouse que ignora o ajuste, outro modelo, outro perfil, memória danificada, sem resposta, e ajustes mantidos quando o mouse volta ao onboard ou troca de conexão.
+- **Fila e inventário** (`discovery/dex.rs`, `inventory/dex/board.rs`, `capabilities.rs`): gesto antes da leitura, conexão que acabou, encerramento sem ninguém esperando, tela desatualizada, falha à vista até a leitura seguinte e a variável própria do ajuste.
+- **Aplicativo Dev compilado, WebKitGTK**, com um mouse HID++ simulado num pseudoterminal no lugar do `hidraw`. O binário do teste trocava só a impressão digital do descritor, porque o descritor real não está no repositório.
+
+| Condição | Resultado |
+| --- | --- |
+| Nível 3, arrastar o DPI, LOD 1 e 500 Hz, pelo cabo | Um pedido por gesto, valor conferido e "Não gravado"; botão de gravar desabilitado |
+| Nível 3 e 4.000 Hz, pelo receptor | Um pedido por gesto, valores conferidos |
+| Mouse que ignora o ajuste | "A alteração não foi aplicada.", nível anterior mantido |
+| Volta sozinho ao onboard | Nível 1 em uso, nível 3 ainda "Não gravado", nada reenviado; escolher o nível 3 o aplica de novo |
+| Mouse que para de responder | Um pedido sem resposta, depois "Sem resposta" sem valores; ao voltar, os ajustes seguem na tela |
+| Sem `ALLOY_DEX_ADJUST` | Controles desabilitados, só leituras enviadas |
+| Memória do mouse simulado | Igual em todos os casos |
+
+**Falta no aparelho, com autorização própria:** escolher um nível, mudar DPI, LOD e taxa pelo cabo e pelo receptor, sentir a mudança no ponteiro, conferir com a sonda e devolver o mouse ao onboard. Nada disso grava na memória.
 
 ## REF-018 e REF-047 · Balanço e equalizador por canal
 
