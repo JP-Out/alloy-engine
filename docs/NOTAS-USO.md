@@ -144,7 +144,7 @@ As REFs 066 e 067 chegam juntas ao usuário: sem o enquadramento, a tela de impo
 
 ### Onda 7 — Balanço invertido e animações da interface
 
-Fica no fim da fila. A REF-071 entra aqui como proposta, ainda sem confirmação do usuário, e vem antes: a REF-070 começa só depois que as outras referências estiverem prontas.
+Fica no fim da fila. A REF-071 vem antes; a REF-070 começa só depois que as outras referências estiverem prontas.
 
 | Ordem | REF     | O que é                                                                | Depende de                                     |
 | ----- | ------- | ---------------------------------------------------------------------- | ---------------------------------------------- |
@@ -1916,7 +1916,7 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 ### REF-071 — Inverter os lados do balanço Game/Chat
 
 - **Data:** 24/12/2026
-- **Status:** Pendente — só registrada, para fazer depois, por pedido do usuário. A Onda 7 é uma proposta.
+- **Status:** Pendente — só registrada, para fazer depois, por pedido do usuário. Lugar na Onda 7 confirmado por ele em 25/12/2026 (UTC).
 - **Área:** ASTRO A50 / Áudio / Balanço Game/Chat
 - **Categoria:** Prototipação e interface
 - **Comportamento atual** (código conferido em 24/12/2026, `b7cd961`): Game fica à esquerda e Chat à direita, com o visor na mesma ordem (`Game / Chat`). Levar o controle para a esquerda abaixa o Chat; para a direita, abaixa o Game.
