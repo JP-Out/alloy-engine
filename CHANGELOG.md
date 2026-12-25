@@ -34,6 +34,7 @@ A seção _Não publicado_ acumula o que já está na `main`. O PR _Prepara a re
 
 ### Corrigido
 
+- ASTRO A50: **Volume Game**, **Volume Chat**, **Balanço Game/Chat** e **Sensibilidade do microfone** voltam sozinhos quando a base é conectada com o Alloy aberto. Antes ficavam em "—" até reabrir o Alloy, inclusive na v0.2.0.
 - ASTRO A50: trocar de slot logo depois de voltar à janela do Alloy não falha mais por uma leitura vencida. Se o slot tiver mudado pelo botão do headset, a tela diz isso.
 - ASTRO A50: tocar, encerrar ou aplicar um preset muda o som do headset no máximo duas vezes, em vez de até seis, e em menos tempo. Numa comparação às cegas no headset, essas trocas estalaram menos do que antes nas cinco rodadas. O estalo não some: o próprio headset estala ao trocar de slot pelo botão.
 - VATA PRO: em **Lâmina Veloz** e **Vulto do Espectro**, os botões de direção estavam trocados em relação ao teclado. Na prévia, Lâmina Veloz mostra as fileiras de baixo no sentido contrário ao das de cima.

@@ -2,6 +2,8 @@
 
 mod graph;
 pub(crate) mod meter;
+#[cfg(test)]
+mod reconnect_bench;
 mod recovery;
 #[cfg(test)]
 mod write_bench;
@@ -178,7 +180,7 @@ fn wait_before_retry(incoming: &UnixStream, stop: &AtomicBool, seconds: u64) {
 enum Proxy {
     Device {
         _listener: pw::device::DeviceListener,
-        _proxy: Rc<pw::device::Device>,
+        _proxy: pw::device::Device,
     },
     Node {
         _listener: pw::node::NodeListener,
@@ -284,8 +286,7 @@ fn bind(
     let graph = graph.clone();
     match global.type_ {
         ObjectType::Device if props.get("media.class") == Some("Audio/Device") => {
-            let proxy = Rc::new(registry.bind::<pw::device::Device, _>(global).ok()?);
-            let weak_route_proxy = Rc::downgrade(&proxy);
+            let proxy: pw::device::Device = registry.bind(global).ok()?;
             let listener = proxy
                 .add_listener_local()
                 .info({
@@ -299,6 +300,12 @@ fn bind(
                                 .borrow_mut()
                                 .update_card(id, info.props().and_then(card));
                         }
+                        if info
+                            .change_mask()
+                            .contains(pw::device::DeviceChangeMask::PARAMS)
+                        {
+                            graph.borrow_mut().request_routes(id);
+                        }
                     }
                 })
                 .param(move |_, kind, index, _, pod| {
@@ -307,11 +314,7 @@ fn bind(
                         return;
                     }
                     if kind == ParamType::Profile {
-                        if graph.observe_profile(id, pod.and_then(profile_index))
-                            && let Some(proxy) = weak_route_proxy.upgrade()
-                        {
-                            proxy.enum_params(0, Some(ParamType::Route), 0, 32);
-                        }
+                        graph.observe_profile(id, pod.and_then(profile_index));
                     } else if kind == ParamType::Route && index < 32 {
                         graph.update_route(id, pod.and_then(route));
                     }
@@ -527,10 +530,14 @@ fn observe(
             }
             let connections = targets.0.lock().unwrap().connections.clone();
             let (mut state, needs_recheck) = graph.borrow_mut().current_snapshot(&connections);
-            let subscriptions = graph.borrow_mut().take_route_subscriptions();
-            for id in subscriptions {
+            let requests = graph.borrow_mut().take_route_requests();
+            for id in requests {
                 if let Some(Proxy::Device { _proxy: proxy, .. }) = proxies.borrow().get(&id) {
-                    proxy.subscribe_params(&[ParamType::Profile, ParamType::Route]);
+                    // Never subscribe_params: the card belongs to WirePlumber, and the
+                    // server drops the params another process answers later. A change
+                    // arrives only as info, and each param needs its own request.
+                    proxy.enum_params(0, Some(ParamType::Profile), 0, 32);
+                    proxy.enum_params(0, Some(ParamType::Route), 0, 32);
                 }
             }
             let active: BTreeMap<_, _> = graph.borrow().active_level_instances().collect();

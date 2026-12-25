@@ -2699,3 +2699,26 @@ Para refazer os desenhos a partir do Figma: `node scripts/alloy-core-drawings.mj
 **Primeira tentativa no computador do usuário (24/12/2026).** A linha foi colada dentro do bloco `hl.on("hyprland.start", …)` existente, e o Alloy não abriu no login. Numa instância isolada do Hyprland dele, a linha aninhada foi ignorada e a mesma linha fora do bloco funcionou.
 
 **Falta no computador do usuário**, com o pacote instalado: colar a linha no fim de `modules/autostart.lua`, fora de qualquer bloco, sair e entrar na sessão com a chave ligada, com Iniciar minimizado e com a chave desligada. As sessões acima foram simuladas; nenhum GNOME ou KDE real foi usado.
+
+## REF-072 · Áudio ao religar a base
+
+**Ensaio isolado**, sem aparelho e sem tocar no som da sessão: `diagnosticos/astro-reconexao/ensaio.sh`, como usuário comum. Exige `cc`, `pkg-config`, o programa `pipewire` e os cabeçalhos dele, `python3` e namespaces de usuário liberados. O script sobe um PipeWire próprio em `/tmp` e um `/sys` descartável. A base de mentira (`base.c`) chega com o perfil desligado, ativa as três rotas 0,3 s depois e, ao sair, some do PipeWire e do USB. Cada volta usa endereço USB e identidade novos.
+
+| Código | Resultado em 25/12/2026, PipeWire 1.0.5 |
+| --- | --- |
+| v0.2.0 | Falha já na primeira conexão: as três rotas aparecem sem volume e sem escrita |
+| `b7cd961`, sem a correção | A mesma falha |
+| Com a correção | Três conexões seguidas, com os três volumes lidos e liberados em todas |
+
+O ensaio usa o observador de áudio real do Alloy, sem WirePlumber e sem a janela. O reconhecimento USB do modelo é fornecido pelo teste. O código do PipeWire que descarta os parâmetros foi lido em `src/pipewire/impl-device.c`.
+
+**A50 real, 25/12/2026, 13:32 (-03), `1318fcf`: passou.** O Alloy ficou aberto o tempo todo, e o cabo da base ficou uns 10 s fora em cada volta, sempre na mesma porta. Nada foi gravado no headset.
+
+| Volta | Balanço antes de tirar o cabo | Volume Game, Volume Chat, Balanço e Sensibilidade |
+| --- | --- | --- |
+| 1 | Todo no Chat | Ativos de novo em 0,3 s |
+| 2 | Todo no Game | Ativos de novo em 0,3 s |
+
+O tempo conta de quando as duas saídas reaparecem no PipeWire, com até cerca de 0,3 s de atraso na detecção. Depois de cada volta, os valores eram os mesmos: Game 100, Chat 100, balanço 0 e sensibilidade 83. Os volumes do sistema terminaram iguais aos do começo, e o balanço funcionou na conexão nova. No `283ad42`, sem a correção, a falha apareceu em 2 de 2 tentativas no A50, em 24/12/2026.
+
+**Sem teste:** religar em outra porta USB e religar com o headset desligado. A sensibilidade de antes do ensaio não foi anotada, então não há comparação com o valor inicial.

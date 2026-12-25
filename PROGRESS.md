@@ -230,3 +230,7 @@ Identificação, bateria e notificações com mouse simulado, conforme as imagen
 ## REF-069 · Iniciar o Alloy com o sistema · 24/12/2026
 
 Registro na sessão do usuário e, no Hyprland que não lê a pasta, uma linha para copiar. [Decisões](docs/NOTAS-USO.md#ref-069--iniciar-o-alloy-com-o-sistema). [Validação](TESTING.md#ref-069--iniciar-com-o-sistema) no WebKitGTK, com sessões simuladas. Falta o login real no computador do usuário.
+
+## REF-072 · Áudio do A50 ao religar a base · 25/12/2026
+
+Os controles de áudio voltam sozinhos quando a base é conectada com o Alloy aberto. [Causa e correção](docs/NOTAS-USO.md#ref-072--recuperar-o-áudio-do-a50-ao-religar-a-base-com-o-alloy-aberto). [Validação](TESTING.md#ref-072--áudio-ao-religar-a-base) com uma base de mentira e no A50 real, em duas reconexões.

@@ -1936,3 +1936,16 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
   - **Centralizar**, a devolução dos volumes ao fechar e a recuperação depois de uma queda continuam funcionando.
 - **Relacionadas:** REF-018 (balanço liberado) e REF-047 (canais de áudio).
 - **Evidência:** pedido do usuário por voz em 24/12/2026.
+
+### REF-072 — Recuperar o áudio do A50 ao religar a base com o Alloy aberto
+
+- **Data:** 25/12/2026
+- **Status:** Concluída (25/12/2026, merge do PR #124, autorizado pelo usuário). Revisada sem achados e validada no A50 no `1318fcf`.
+- **Área:** ASTRO A50 / Áudio
+- **Categoria:** Lógica
+- **Comportamento observado:** Com o Alloy aberto, tirar e religar o cabo da base deixava **Volume Game**, **Volume Chat**, **Balanço Game/Chat** e **Sensibilidade do microfone** em "—", desativados. Só reabrir o Alloy resolvia. Visto no A50 em 2 de 2 tentativas, no `283ad42`.
+- **Causa:** Quando a placa chega, o WirePlumber a publica no PipeWire com o perfil desligado e o ativa em seguida. O Alloy assinava as mudanças de perfil e rota (`subscribe_params`), mas o servidor descarta os parâmetros que outro processo responde depois; a mudança só chega como aviso no `info` do Device. Sem rota ativa, o Alloy não lê o volume. Ao reabrir, o perfil já está ligado. O defeito existe desde a v0.2.0 e vale também para uma base conectada pela primeira vez com o Alloy aberto.
+- **Correção:** O Alloy pede de novo o perfil e as rotas sempre que o Device avisa que mudaram, um pedido por parâmetro.
+- **Limites:** Nada é enviado ao headset nem reaplicado na reconexão.
+- **Critérios de aceite:** Com o Alloy aberto, religar a base devolve os quatro controles sem reabrir o app, em todas as reconexões seguidas.
+- **Resultado:** [validação da REF-072](../TESTING.md#ref-072--áudio-ao-religar-a-base).
