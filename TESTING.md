@@ -1730,7 +1730,7 @@ A prévia anima mais 15 efeitos, conforme a leitura do firmware 0105. O ritmo é
 
 Conferido em 24/12/2026 no WebKitGTK do contêiner, com IPC simulado, nos temas escuro e claro: os 15 efeitos, comparados com o firmware executado num simulador. Não conferido no teclado. A CPU ali, com a velocidade no máximo, ficou entre 101% e 170% de um núcleo, contra 106% a 127% do Spectrum; em outra medição, a 60%, os efeitos tecla a tecla usaram de 47% a 55%, contra 16% do Spectrum. No computador do usuário ainda não foi medida; medir a 60% e a 100%.
 
-Falta conferir no teclado o ritmo desses efeitos.
+Ritmo comparado com o teclado em 25/12/2026 (UTC), na velocidade mais lenta, com voltas marcadas à mão: Corredor, mediana de 3,21 s contra 3,24 s estimados (2,91 a 3,59 s, na segunda tentativa; a primeira foi descartada pelo usuário). Respiração, voltas de 6,06, 6,23, 8,14 e 7,38 s contra 7,38 s estimados; o usuário considerou as duas últimas marcações as mais certas, e o intervalo entre elas é o de 7,38 s. O ritmo da prévia não mudou. Os outros efeitos não foram cronometrados.
 
 ### Sentido de Lâmina Veloz e Vulto do Espectro
 
