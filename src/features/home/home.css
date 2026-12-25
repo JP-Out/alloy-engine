@@ -172,7 +172,7 @@
 
 .home-inventory[data-view="grid"]
   .device-card-media
-  :is(img, .device-image-missing) {
+  > :is(img, .device-image-missing) {
   block-size: clamp(172px, 17.09vw, 246px);
 }
 
@@ -180,16 +180,23 @@
   max-inline-size: 550px;
 }
 
-/* Imagem do usuário (REF-066): quadrada em qualquer cartão. */
+/* Imagem do usuário (REF-066): a mesma altura em qualquer cartão. A do teclado
+   é mais larga e cede à largura do cartão na janela estreita. */
 .home-inventory[data-view="grid"] .device-picture {
-  inline-size: auto;
-  block-size: clamp(172px, 14.86vw, 214px);
-  aspect-ratio: 1;
+  --side: clamp(172px, 14.86vw, 214px);
+  inline-size: var(--side);
+}
+
+.home-inventory[data-view="grid"] .device-picture[data-size="wide"] {
+  inline-size: min(100%, 2 * var(--side));
 }
 
 .home-inventory[data-view="list"] .device-picture {
   inline-size: 70px;
-  block-size: 70px;
+}
+
+.home-inventory[data-view="list"] .device-picture[data-size="wide"] {
+  inline-size: 100%;
 }
 
 .home-inventory[data-view="list"] .device-card-media {

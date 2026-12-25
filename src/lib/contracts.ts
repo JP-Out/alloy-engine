@@ -196,7 +196,7 @@ export type Finish = "teal" | "green" | "black" | "white" | "blue" | "red" | "ye
 export type DeviceAppearance = { "kind": "headset", finish: Finish, wireless: boolean, microphone: boolean, } | { "kind": "mouse", finish: Finish, wireless: boolean, } | { "kind": "keyboard", finish: Finish, wireless: boolean, numpad: boolean, };
 export type PictureFraming = { 
 /**
- * Em porcentagem; em 100, a imagem inteira cabe no quadrado.
+ * Em porcentagem; em 100, a imagem inteira cabe no recorte.
  */
 scale: number, 
 /**
@@ -204,7 +204,7 @@ scale: number,
  */
 rotation: number, 
 /**
- * Distância entre os centros, em milésimos do lado do quadrado.
+ * Distância entre os centros, em milésimos do lado maior do recorte.
  */
 x: number, y: number, };
 export type DevicePicture = { id: string, 

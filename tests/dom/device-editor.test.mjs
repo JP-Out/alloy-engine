@@ -550,7 +550,9 @@ test("o enquadramento salvo vale na prévia, na Home e nas Configurações", asy
   await act(async () =>
     root.render(createElement(DeviceCard, { device: vata, picture })),
   );
-  assert.equal(transform(container), expected);
+  // O recorte do teclado tem o dobro da largura: a vertical é da altura.
+  assert.equal(transform(container), expected.replace("4%", "8%"));
+  assert.ok(container.querySelector('.device-picture[data-size="wide"]'));
 });
 
 test("campo, controle e prévia mudam juntos; texto incompleto mantém o último valor", async () => {
@@ -659,6 +661,76 @@ for (const [first, second, from, away] of [
     assert.equal(transform(), initial);
     await pointer("pointerup");
   });
+
+/** Um evento sintético não traz a hora do evento real: `at` a define. */
+let clock = 1e6;
+const wheel = async (deltaY, element = stage(), at = (clock += 1000)) => {
+  const event = new window.WheelEvent("wheel", {
+    deltaY,
+    bubbles: true,
+    cancelable: true,
+  });
+  Object.defineProperty(event, "timeStamp", { value: at });
+  await fire(element, event);
+  return event;
+};
+
+test("a roda sobre a foto muda a escala, sem rolar a janela nem perder a posição", async () => {
+  await framed({ scale: 110, rotation: 0, x: 540, y: 0 });
+  const image = editor().querySelector("img");
+  for (const side of ["naturalWidth", "naturalHeight"])
+    Object.defineProperty(image, side, { value: 1000 });
+  const initial = transform();
+  await type("300", scale());
+  assert.ok((await wheel(100)).defaultPrevented);
+  assert.equal(scale().value, "105%");
+  assert.equal(slider().value, "105");
+  await wheel(100);
+  await wheel(100);
+  assert.match(transform(), /^translate\(47\.5%/);
+  for (let step = 0; step < 3; step += 1) await wheel(-100);
+  assert.equal(transform(), initial);
+  // Outra mudança encerra a sequência: a posição nova é a que vale.
+  await wheel(100);
+  await press("ArrowLeft");
+  const moved = /translate\([^)]*\)/.exec(transform())[0];
+  await wheel(-100);
+  assert.ok(transform().startsWith(moved));
+  // Vários eventos antes de a tela atualizar não se perdem.
+  await act(async () => {
+    for (let step = 0; step < 4; step += 1)
+      stage().dispatchEvent(
+        new window.WheelEvent("wheel", { deltaY: -100, cancelable: true }),
+      );
+  });
+  assert.equal(scale().value, "130%");
+  await act(async () => {
+    for (const deltaY of [100, -100])
+      stage().dispatchEvent(
+        new window.WheelEvent("wheel", { deltaY, cancelable: true }),
+      );
+  });
+  assert.equal(scale().value, "130%");
+  for (let step = 0; step < 20; step += 1) await wheel(-100);
+  assert.equal(scale().value, "200%");
+  assert.ok((await wheel(-100)).defaultPrevented);
+  assert.equal((await wheel(0)).defaultPrevented, false);
+  assert.equal((await wheel(100, scale())).defaultPrevented, false);
+  assert.equal(scale().value, "200%");
+  await click(option("Alloy Core"));
+  assert.equal((await wheel(100)).defaultPrevented, false);
+});
+
+test("rolar a janela não muda a foto que passa sob o ponteiro", async () => {
+  await framed();
+  const from = scale().value;
+  await wheel(100, scale(), 5000);
+  for (const at of [5200, 5400, 5600])
+    assert.equal((await wheel(100, stage(), at)).defaultPrevented, false);
+  assert.equal(scale().value, from);
+  assert.ok((await wheel(100, stage(), 5900)).defaultPrevented);
+  assert.notEqual(scale().value, from);
+});
 
 test("Redefinir só fica ativo quando há o que desfazer e leva o foco à foto", async () => {
   await framed();
