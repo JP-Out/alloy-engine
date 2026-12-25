@@ -1728,7 +1728,7 @@ A prévia anima mais 15 efeitos, conforme a leitura do firmware 0105. O ritmo é
 | Não digitar num efeito reativo | A tecla H acende a cada 2 s, como exemplo |
 | **Animações da prévia RGB** desligada ou movimento reduzido | Um quadro parado que representa o efeito |
 
-Conferido em 24/12/2026 no WebKitGTK do contêiner, com IPC simulado, nos temas escuro e claro: os 15 efeitos, comparados com o firmware executado num simulador. Não conferido no teclado. A CPU ali, com a velocidade no máximo, ficou entre 101% e 170% de um núcleo, contra 106% a 127% do Spectrum; em outra medição, a 60%, os efeitos tecla a tecla usaram de 47% a 55%, contra 16% do Spectrum. No computador do usuário ainda não foi medida; medir a 60% e a 100%.
+Conferido em 24/12/2026 no WebKitGTK do contêiner, com IPC simulado, nos temas escuro e claro: os 15 efeitos, comparados com o firmware executado num simulador. Não conferido no teclado. A CPU ali, com a velocidade no máximo, ficou entre 101% e 170% de um núcleo, contra 106% a 127% do Spectrum; em outra medição, a 60%, os efeitos tecla a tecla usaram de 47% a 55%, contra 16% do Spectrum. As medidas no computador do usuário estão [abaixo](#prévia-com-a-janela-fora-de-vista).
 
 Ritmo comparado com o teclado em 25/12/2026 (UTC), na velocidade mais lenta, com voltas marcadas à mão: Corredor, mediana de 3,21 s contra 3,24 s estimados (2,91 a 3,59 s, na segunda tentativa; a primeira foi descartada pelo usuário). Respiração, voltas de 6,06, 6,23, 8,14 e 7,38 s contra 7,38 s estimados; o usuário considerou as duas últimas marcações as mais certas, e o intervalo entre elas é o de 7,38 s. O ritmo da prévia não mudou. Os outros efeitos não foram cronometrados.
 
@@ -1786,7 +1786,18 @@ Para repetir sem placa de vídeo: sway em Xvfb, como na REF-023, e o app com `GD
 | Outra área de trabalho | 126% | 0% |
 | Bandeja | não medida | 0,2% |
 
-Ao esconder a janela, o WebKitGTK ainda pode desenhar por uns 3 s o sumiço da barra de rolagem, também em telas sem prévia. Falta conferir no Hyprland com a placa de vídeo. Janela marcada com `render_unfocused` no Hyprland continua a receber quadros e, por isso, a prévia não para.
+Ao esconder a janela, o WebKitGTK ainda pode desenhar por uns 3 s o sumiço da barra de rolagem, também em telas sem prévia. Janela marcada com `render_unfocused` no Hyprland continua a receber quadros e, por isso, a prévia não para.
+
+**Conferido na tela do usuário em 25/12/2026 (UTC)**, versão `49e716d`, Hyprland com a placa de vídeo, monitor de 165 Hz e janela de 1100 × 760, em porcentagem de um núcleo:
+
+| Efeito à vista | Velocidade 60% | Velocidade 100% |
+| --- | --- | --- |
+| Spectrum | 12,3% | 36,0% |
+| Lâmina Veloz | 43,4% | 55,4% |
+| Ondular | 19,0% | 23,0% |
+| Rainbow | 42,3% | 51,9% |
+
+Em outra área de trabalho, Spectrum e Lâmina Veloz caem para 0,1% e 0,2% e, na volta, retomam com 36,7% e 57,6%. Sem o foco por 30 s, a prévia não para (média de 56,2%, mínimo de 55,2%). Com as Configurações abertas, 0,8%. A 100%, o custo ficou acima do medido fora da tela, a 60 Hz; a taxa do monitor é a explicação provável, não comprovada.
 
 ## REF-055
 
