@@ -8,6 +8,7 @@ import {
   parseFraming,
   quarterTurn,
   showFraming,
+  wheelScale,
 } from "../src/lib/framing.ts";
 
 test("o valor digitado aceita a unidade e o sinal tipográfico, só dentro da faixa", () => {
@@ -49,6 +50,21 @@ test("quatro giros de 90° voltam ao começo, sempre na faixa", () => {
     }
     assert.equal(angle, start);
   }
+});
+
+test("a roda muda a escala em passos de 5%, até os limites, e soma o touchpad", () => {
+  const turn = (scale, deltaY, deltaMode = 0) =>
+    wheelScale(scale, { deltaY, deltaMode });
+  assert.equal(turn(100, -100), 105);
+  assert.equal(turn(100, 100), 95);
+  assert.equal(turn(100, -71), 105);
+  assert.equal(turn(100, -3, 1), 105);
+  assert.equal(turn(100, -900), 105);
+  assert.equal(turn(198, -100), 200);
+  assert.equal(turn(52, 100), 50);
+  let scale = 100;
+  for (let event = 0; event < 10; event += 1) scale = turn(scale, -6);
+  assert.equal(Math.round(scale), 105);
 });
 
 test("a transformação é relativa ao recorte", () => {

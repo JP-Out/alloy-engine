@@ -44,6 +44,26 @@ export function quarterTurn(rotation: number, direction: 1 | -1 = 1) {
 }
 
 /**
+ * Rolagem, em px, que vale um passo de 5%. No WebKitGTK, um clique da roda
+ * varia com a altura da janela (93 px em 900): aqui, sempre passa do passo.
+ */
+const NOTCH = 60;
+
+/**
+ * Escala depois de um evento da roda: para cima amplia. Um evento vale no
+ * máximo um passo; os pequenos, de touchpad, somam frações.
+ */
+export function wheelScale(
+  scale: number,
+  { deltaY, deltaMode }: Pick<WheelEvent, "deltaY" | "deltaMode">,
+) {
+  const notches = deltaMode === 0 ? deltaY / NOTCH : deltaY;
+  const { min, max } = framingLimits.scale;
+  const step = Math.min(1, Math.max(-1, notches)) * 5;
+  return Math.min(max, Math.max(min, scale - step));
+}
+
+/**
  * Menor alcance do deslocamento em cada eixo da imagem. Com o maior lado em
  * 50% do recorte, uma imagem deslocada até aqui nos dois eixos ainda o toca.
  */
