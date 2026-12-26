@@ -13,6 +13,13 @@ A seção _Não publicado_ acumula o que já está na `main`. O PR _Prepara a re
 ### Alterado
 
 - ASTRO A50: o balanço agora tem **Chat à esquerda e Game à direita**, e se chama **Balanço Chat/Game**. O número segue a mesma ordem: em **75 / 25**, 75 é o Chat. Só a tela muda; os volumes e o headset funcionam como antes.
+- O ícone do Alloy na bandeja do sistema passa de azul para branco. O ícone do aplicativo continua azul.
+
+### Corrigido
+
+- Encerrar a Waybar, ou outra barra, com o Alloy na bandeja não abre mais a janela dele. O ícone volta junto com a barra.
+- O ícone da bandeja aparece logo que **Minimizar para a bandeja** é escolhido. Depois de **Iniciar minimizado**, ele podia não aparecer até a barra ser reiniciada.
+- Configurações: o leitor de tela lê os dados de **Sobre**, cada rótulo com o seu valor.
 
 ## [0.3.0] - 2026-12-25
 

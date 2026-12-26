@@ -24,7 +24,7 @@ Manter o menu lateral visível e rolar apenas o painel de conteúdo. Cada item a
 | --- | --- | --- |
 | Idioma | Idioma do sistema | Usar Português, English ou Idioma do sistema. Em português, carregar pt-BR. Quando o idioma do ambiente estiver fora do catálogo, usar português. Traduzir imediatamente a interface, preservando rota e foco. |
 | Iniciar com o sistema | Desligado | Registrar na sessão do usuário, sem privilégios administrativos. Validar o mecanismo da distribuição e evitar duas instâncias. Falha de integração mantém a alteração disponível para nova tentativa e informa o estado efetivo. |
-| Iniciar minimizado | Desligado | Aplica-se ao início automático. Habilitar quando Iniciar com o sistema estiver ligado e houver bandeja funcional. Abrir normalmente pelo launcher. Se a bandeja desaparecer, abrir janela visível. |
+| Iniciar minimizado | Desligado | Aplica-se ao início automático. Habilitar quando Iniciar com o sistema estiver ligado e houver bandeja funcional. Abrir normalmente pelo launcher. Sem bandeja na abertura, mostrar a janela. Se ela desaparecer depois, a janela continua oculta (REF-079). |
 | Ao fechar a janela | Encerrar | Encerrar ou Minimizar para a bandeja, inclusive quando o pedido vier do gerenciador de janelas ou da decoração nativa. Exigir bandeja confirmada para ocultar a janela. Com a opção efetiva de bandeja, manter processo e oferecer Abrir e Sair. Sem bandeja, fechar encerra a sessão do aplicativo. |
 | Restaurar última visualização | Ligado | Restaurar rota funcional e contexto recente de uso, com fallback à Home se o dispositivo, categoria ou capacidade não estiver disponível. Nunca restaurar modais, diagnósticos abertos ou operações pendentes. Desligado inicia na Home pela visualização padrão. |
 
@@ -46,7 +46,7 @@ A linha para copiar é exclusiva do Hyprland que não lê a pasta de início aut
 - O registro e a linha do Hyprland chamam `alloy-engine --autostart`. Sem registro ativo, essa chamada sai sem abrir nada; com o Alloy já aberto, sai sem trazer a janela para a frente.
 - O Alloy não edita os arquivos do Hyprland. A linha sai em Lua ou, se só existir `hyprland.conf`, no formato antigo.
 - Colar a linha no fim da configuração do Hyprland, fora de qualquer bloco. Dentro de um `hl.on("hyprland.start", …)` já existente, o Hyprland a ignora. O texto da tela não muda (decisão do usuário em 24/12/2026).
-- **Iniciar minimizado** vale só para essa chamada. O Alloy espera a bandeja por 20 segundos; sem ela, ou se ela sumir, mostra a janela. O ícone fica na bandeja até a janela ser aberta, mesmo com **Ao fechar a janela** em Encerrar.
+- **Iniciar minimizado** vale só para essa chamada. O Alloy espera a bandeja por 20 segundos; sem ela, mostra a janela. Se a bandeja sumir depois, a janela continua oculta (REF-079). O ícone fica na bandeja até a janela ser aberta, mesmo com **Ao fechar a janela** em Encerrar.
 - Importar configurações muda o registro só depois da confirmação da prévia. Restaurar padrões o remove.
 
 ## Aparência
@@ -143,7 +143,7 @@ Configurações globais no Figma (referência interna) · Estados de personaliza
 ## Disponibilidade na Etapa 03
 
 - Português e English são os catálogos disponíveis.
-- No Linux, o fechamento na bandeja depende de host StatusNotifier confirmado e de registro do ícone do Alloy. O menu oferece Abrir e Sair. A janela volta a aparecer se o host desaparecer enquanto estiver oculta. Iniciar com o sistema e Iniciar minimizado seguem [a tabela por sessão](#o-que-cada-sistema-mostra-ref-069).
+- No Linux, o fechamento na bandeja depende de host StatusNotifier confirmado e de registro do ícone do Alloy. O menu oferece Abrir e Sair. Se o host desaparecer com a janela oculta, por exemplo ao encerrar a Waybar, a janela continua oculta: o ícone volta junto com a barra, e abrir o Alloy pelo lançador também a mostra (REF-079). Iniciar com o sistema e Iniciar minimizado seguem [a tabela por sessão](#o-que-cada-sistema-mostra-ref-069).
 - O inventário continua simulado. Exibir desconectados, ordenação e registro de acesso intencional têm efeito agora. Detecção automática desligada oferece busca simulada sob demanda. Inclusão física e candidatos ainda sem suporte dependem dos adaptadores futuros. A ordem personalizada usa arraste ou Alt + setas na Home.
 - O catálogo da representação oferece ABNT2, ANSI e ISO em Full Size, TKL, 75%, 65% e 60%, com desenho para todos os pares (REF-025). O JSON e o núcleo validam a precedência de exceções de teclado e bateria. A detecção usa a variante do catálogo de modelos. Os cenários simulados não notificam a sessão.
 - A seção Sobre mostra versão e ambiente da build. Projeto privado e licença ainda indefinida aparecem como informações, sem ação de atualização automática.

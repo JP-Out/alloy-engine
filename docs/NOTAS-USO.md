@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Evitar textos explicativos sobre o funcionamento interno da interface (tooltips e notas do tipo "como isso funciona"): manter apenas mensagens curtas que informem um fato ou um estado úteis ao usuário. Manter tudo padronizado: usar somente as cores, os tamanhos e os espaçamentos já definidos no Design System (quadro Foundations do Figma: https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65), sem inventar valores novos; se faltar um valor, defini-lo primeiro no Figma a partir dos tokens existentes. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 12 referências pendentes — 1 de interface, nenhuma de lógica e 11 de prototipação.
+**Resumo:** 9 referências pendentes — 1 de interface, nenhuma de lógica e 8 de prototipação.
 
 ## Ordem de execução
 
@@ -497,6 +497,21 @@ Ajustes de aparência, layout e padronização de componentes com referência vi
 - **Critérios de aceite:** telas iguais à prancha, nos dois temas e nos dois idiomas; nenhum texto muda no teclado.
 - **Relacionadas:** REF-048 e REF-055.
 - **Evidência:** pedido e aprovação do usuário por voz em 25/12/2026.
+
+### REF-080 — Ícone branco na bandeja do sistema
+
+- **Data:** 25/12/2026
+- **Status:** Concluída (25/12/2026, PR #135), fora da fila, por pedido do usuário. Falta ver o ícone na Waybar do computador dele.
+- **Área:** Bandeja do sistema / ícone do Alloy Engine
+- **Categoria:** Interface e consistência visual
+- **Comportamento anterior:** A bandeja mostrava o símbolo 03B em azul.
+- **Comportamento desejado:** O mesmo símbolo em branco, na versão que já existe no Figma. O ícone do aplicativo, da janela e do lançador continua azul.
+- **Figma:** componente [03B / Mono claro](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=404-243), com a mesma geometria do azul e preenchimento `#FFFFFF`.
+- **Implementação:** `src-tauri/icons/tray.png` gerado de novo a partir de `src/assets/alloy-03b.svg`, em branco. A silhueta, os 144 px e a margem da REF-021 não mudam. Vale para a Stable e o Dev.
+- **Limite conhecido:** Num painel claro, o branco perde contraste. A barra do usuário é escura.
+- **Critérios de aceite:** O ícone da bandeja é branco, do mesmo tamanho de antes; os outros ícones do Alloy continuam azuis.
+- **Relacionada:** REF-021.
+- **Evidência:** pedido do usuário por voz em 25/12/2026.
 
 ## Lógica e comportamento funcional
 
@@ -2021,8 +2036,27 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 ### REF-076 — Dados de Sobre fora do leitor de tela
 
 - **Data:** 25/12/2026
-- **Status:** Pendente — só registrada, para a v0.4.0.
+- **Status:** Concluída (25/12/2026, PR #128), para a v0.4.0.
 - **Área:** Configurações / Sobre
 - **Categoria:** Lógica
-- **Comportamento atual:** No WebKit, versão, ambiente, licença, repositório e créditos não aparecem para o leitor de tela. Achado no teste do pacote 0.3.0-1; causa não investigada. O código escreve cada par com `span`, sem ligação entre rótulo e valor.
+- **Comportamento atual:** No WebKit, versão, ambiente, licença, repositório e créditos não aparecem para o leitor de tela. Achado no teste do pacote 0.3.0-1; o código escrevia cada par com `span`, sem ligação entre rótulo e valor.
+- **Causa:** O WebKitGTK tira da árvore de acessibilidade a linha `display: flex` que só contém `span`, junto com o texto dela. A mesma linha com `div`, `p` ou `dt`/`dd` aparece.
+- **Correção:** Sobre passa a ser uma lista de descrição (`dl`), com um `dt` e um `dd` por linha e as mesmas classes.
 - **Critérios de aceite:** O leitor de tela lê cada rótulo com o seu valor, no WebKitGTK real, sem mudança visual.
+- **Resultado:** [validação da REF-076](../TESTING.md#ref-076--sobre-no-leitor-de-tela).
+
+### REF-079 — O Alloy abre sozinho ao encerrar a barra
+
+- **Data:** 26/12/2026
+- **Status:** Concluída (26/12/2026, PR #136).
+- **Área:** Bandeja e janela
+- **Categoria:** Lógica
+- **Comportamento observado:** Com o Alloy na bandeja, encerrar a Waybar abria a janela dele no meio da tela. Na mesma sessão, com **Iniciar minimizado**, o ícone não aparecia na bandeja depois de fechar a janela.
+- **Causa:** São dois defeitos.
+  - O Alloy conferia a bandeja a cada 2 segundos e, sem ela, mostrava a janela, para não ficar inacessível.
+  - O ícone era removido e criado de novo quando a opção de fechamento mudava. O registro antigo continuava na barra, e o ícone novo nunca era desenhado.
+- **Comportamento desejado:** Encerrar a barra não abre nada. O ícone volta com a barra, e abrir o Alloy pelo lançador mostra a janela.
+- **Mantido:** sem nenhuma bandeja nos 20 segundos depois de um início minimizado, a janela aparece; fechar a janela sem bandeja encerra o Alloy.
+- **Relacionadas:** REF-069.
+- **Resultado:** [validação da REF-079](../TESTING.md#ref-079--encerrar-a-barra-não-abre-o-alloy).
+- **Evidência:** relato do usuário por voz em 25 e 26/12/2026.
