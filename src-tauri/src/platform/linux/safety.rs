@@ -14,7 +14,7 @@ use std::{
     os::{fd::OwnedFd, unix::ffi::OsStrExt},
     path::{Path, PathBuf},
     sync::{Arc, Mutex, OnceLock, Weak},
-    time::{SystemTime, UNIX_EPOCH},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
 use alloy_core::safety::{PhysicalSafety, ReleaseChannel, SafetyFailure};
@@ -30,6 +30,8 @@ use rustix::{
     io::Errno,
 };
 
+/// How long a reading waits for the preparation before it is refused.
+pub(crate) const PREPARATION_WAIT: Duration = Duration::from_secs(10);
 pub(crate) const BLOCKED: &str = "astro-usb-blocked";
 pub(crate) const RECOVERY: &str = "astro-eq-recovery";
 /// Intents and outcomes of the VATA PRO lighting writes (07.5). A directory of
@@ -729,6 +731,15 @@ impl HardwareSafety {
         self.inner.lock().unwrap().status
     }
 
+    /// The preparation did not end yet. It is neither ready nor failed, so a
+    /// device that was not read meanwhile has no failure to report (REF-081).
+    pub(crate) fn starting(&self) -> bool {
+        matches!(
+            self.status(),
+            PhysicalSafety::NotRequired | PhysicalSafety::Preparing
+        )
+    }
+
     /// Publishes the preparation before it runs in the background.
     pub(crate) fn begin_preparation(&self) {
         self.inner.lock().unwrap().status = PhysicalSafety::Preparing;
@@ -978,6 +989,27 @@ impl HardwareSafety {
             return Err(Refusal::Quarantined);
         }
         Ok(guard)
+    }
+
+    /// Like [`Self::acquire`], but waits for a preparation in progress: opening
+    /// the application with the device connected is not a refusal (REF-081).
+    pub(crate) fn acquire_prepared(
+        &self,
+        usb_token: &str,
+        limit: Duration,
+        stopped: impl Fn() -> bool,
+    ) -> Result<DeviceGuard, Refusal> {
+        let started = Instant::now();
+        loop {
+            match self.acquire(usb_token) {
+                Err(Refusal::Unavailable(PhysicalSafety::Preparing))
+                    if started.elapsed() < limit && !stopped() =>
+                {
+                    std::thread::sleep(Duration::from_millis(50));
+                }
+                result => return result,
+            }
+        }
     }
 
     fn lock(&self, layout: &Layout, stem: &str) -> Result<Held, Refusal> {

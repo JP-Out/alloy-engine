@@ -220,6 +220,11 @@ impl ReadTargets {
         });
     }
 
+    /// The shared root is ready or failed: the worker judges the connections again.
+    pub(super) fn wake(&self) {
+        self.modify(|_| true);
+    }
+
     fn retry_epoch(&self) -> u64 {
         self.0.0.lock().unwrap().retry_epoch
     }
@@ -698,9 +703,11 @@ fn run(
     // The last physical write was refused because its block could not be armed.
     let mut arm_failed = false;
     loop {
+        // Before the root is read, so its preparation cannot end unnoticed.
+        let version = state.lock().unwrap().version;
         blocks.sync(&mut retired_usb, &interrupted_usb);
         release_idle(&mut sessions, &blocks, &retired_usb);
-        let (activity, monitoring, targets, version, edit, memory) = {
+        let (activity, monitoring, targets, edit, memory) = {
             let mut input = state.lock().unwrap();
             let now = Instant::now();
             if std::mem::take(&mut input.adjusting) {
@@ -725,7 +732,6 @@ fn run(
                 input.activity.clone(),
                 input.monitoring,
                 input.targets.clone(),
-                input.version,
                 edit,
                 memory,
             )
@@ -1084,9 +1090,17 @@ impl ReadSession {
         retired_usb: &mut BTreeSet<String>,
     ) -> Option<Instant> {
         let Link {
-            control, shared, ..
+            control,
+            shared,
+            safety,
         } = link;
         let now = Instant::now();
+        if retired_usb.contains(ALL_USB) && safety.is_some_and(HardwareSafety::starting) {
+            // REF-081: nothing was asked to the base yet, so nothing failed. The end
+            // of the preparation wakes the worker.
+            self.handle = None;
+            return None;
+        }
         if usb_quarantined(retired_usb, &target.usb_token) {
             self.handle = None;
             self.telemetry.invalidate();
@@ -1121,7 +1135,9 @@ impl ReadSession {
         }
         if let Some(at) = self.settling(now) {
             // REF-064: the page says that the headset is connecting. A blocked
-            // connection was answered above and never gets here.
+            // connection was answered above and never gets here. An earlier failure
+            // is over: republishing it would hide the wait.
+            self.status = None;
             shared
                 .lock()
                 .unwrap()
@@ -2045,6 +2061,7 @@ mod block_tests {
 mod shared_block_tests {
     use super::*;
     use crate::platform::linux::safety::{STABLE_IDENTIFIER, test_safety};
+    use alloy_core::notification::LinkState;
     use std::os::unix::fs::PermissionsExt;
 
     #[test]
@@ -2393,9 +2410,8 @@ mod shared_block_tests {
         assert!(session.backoff.is_some());
     }
 
-    /// REF-064: the page tells the wait from a headset that did not answer.
-    #[test]
-    fn the_wait_is_published_until_the_first_reading_and_never_when_blocked() {
+    /// A recognized base in the published inventory, and its target.
+    fn connected() -> (Target, Published) {
         let mut supervisor = alloy_core::inventory::Supervisor::new("test".into());
         let devices = supervisor.reconcile(
             alloy_core::inventory::Scan {
@@ -2420,6 +2436,13 @@ mod shared_block_tests {
         };
         let mut published = Published::for_tests();
         published.replace(alloy_core::DiscoveryState::Available, devices);
+        (target, published)
+    }
+
+    /// REF-064: the page tells the wait from a headset that did not answer.
+    #[test]
+    fn the_wait_is_published_until_the_first_reading_and_never_when_blocked() {
+        let (target, published) = connected();
         let shared = Mutex::new(published);
         // The Home and the open page say the same.
         let connecting = || {
@@ -2467,6 +2490,66 @@ mod shared_block_tests {
         };
         session.poll(&target, ReadScope::Home, link, gates, &mut retired);
         assert!(!connecting());
+    }
+
+    /// REF-081: at login the reader can start before the shared root is ready. That
+    /// is not a failure of the base, and the end of the preparation starts the reads.
+    #[test]
+    fn a_reader_started_before_the_root_reports_no_failure_and_wakes_when_it_ends() {
+        let dir = tempfile::tempdir().unwrap();
+        for (fails, monitoring) in [(false, true), (false, false), (true, true)] {
+            let base = dir.path().join(format!("{fails}-{monitoring}"));
+            std::fs::create_dir(&base).unwrap();
+            let safety = test_safety(&base, ReleaseChannel::Stable, STABLE_IDENTIFIER);
+            let safety = Arc::new(safety);
+            safety.begin_preparation();
+            let (target, published) = connected();
+            let shared = Arc::new(Mutex::new(published));
+            let state = || {
+                let view = shared.lock().unwrap().notice_view();
+                (view.headsets[0].link, view.devices[0].connecting)
+            };
+            let control = ReadTargets::default();
+            control.modify(|input| {
+                input.targets = vec![target.clone()];
+                input.monitoring = monitoring;
+                if !monitoring {
+                    input.activity = AstroActivity::Home;
+                }
+                true
+            });
+            let worker = {
+                let (control, shared, safety) = (control.clone(), shared.clone(), safety.clone());
+                thread::spawn(move || run(&control, &shared, Gates::READ_ONLY, Some(safety)))
+            };
+            thread::sleep(Duration::from_millis(200));
+            let before = state();
+            if fails {
+                let home = base.join("home");
+                std::fs::set_permissions(home, std::fs::Permissions::from_mode(0o777)).unwrap();
+            }
+            let prepared = safety.prepare();
+            control.wake();
+            // The base of the test has no enumeration time: its first state is the wait.
+            let expected = if fails {
+                (LinkState::Failing, false)
+            } else {
+                (LinkState::Unknown, true)
+            };
+            let limit = Instant::now() + Duration::from_secs(5);
+            while state() != expected && Instant::now() < limit {
+                thread::sleep(Duration::from_millis(5));
+            }
+            let after = state();
+            control.modify(|input| {
+                input.stop = true;
+                true
+            });
+            worker.join().unwrap();
+            assert_eq!(prepared == PhysicalSafety::Ready, !fails);
+            assert_eq!(before, (LinkState::Unknown, false));
+            assert_eq!(after, expected);
+        }
     }
 
     /// Dev in use must not leave Stable "in use" when its window comes back,

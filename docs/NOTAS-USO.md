@@ -2083,3 +2083,18 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 - **Relacionadas:** REF-069.
 - **Resultado:** [validação da REF-079](../TESTING.md#ref-079--encerrar-a-barra-não-abre-o-alloy).
 - **Evidência:** relato do usuário por voz em 25 e 26/12/2026.
+
+### REF-081 — Aviso falso do A50 ao ligar o computador
+
+- **Data:** 26/12/2026
+- **Status:** Implementada em 26/12/2026; conclui no merge do PR. Falta ver um login real no computador do usuário com a versão nova.
+- **Área:** Notificações, abertura do Alloy e leitura dos dispositivos
+- **Categoria:** Lógica
+- **Comportamento observado:** Ao ligar o computador, a primeira coisa na tela foi a notificação "ASTRO A50 não está respondendo. Reconecte a base.", com o headset funcionando.
+- **Registros do computador (só leitura):** computador ligado do zero, sem suspensão, e base conectada desde a partida, sem interrupção no USB. Nenhum bloqueio de segurança (REF-068). A comunicação voltou sem reconectar a base.
+- **Causa:** Ao abrir, o Alloy prepara a segurança física em segundo plano. Se o leitor do A50 começasse antes, tratava a preparação como falha de comunicação e parava, porque nada o acordava no fim. Dez segundos depois saía o aviso. Reproduzida em teste; a hora exata da notificação não ficou registrada.
+- **Comportamento desejado:** A preparação do Alloy nunca vira aviso de erro, em nenhum dispositivo, inclusive os que forem acrescentados depois. Uma falha real continua avisada.
+- **Mantido:** o bloqueio de segurança da REF-068 e os 10 segundos de falha antes do aviso.
+- **Relacionadas:** REF-026, REF-064, REF-068 e REF-069.
+- **Resultado:** [validação da REF-081](../TESTING.md#ref-081--aviso-falso-ao-ligar-o-computador).
+- **Evidência:** relato e imagem do usuário em 26/12/2026.

@@ -18,6 +18,7 @@ A seção _Não publicado_ acumula o que já está na `main`. O PR _Prepara a re
 
 ### Corrigido
 
+- ASTRO A50: ao ligar o computador, o Alloy não avisa mais que o headset **não está respondendo** antes de terminar de abrir. A leitura começa sozinha assim que ele fica pronto. O mouse DEX, no canal Dev, também espera, em vez de aparecer em uso por outro aplicativo.
 - Encerrar a Waybar, ou outra barra, com o Alloy na bandeja não abre mais a janela dele. O ícone volta junto com a barra.
 - O ícone da bandeja aparece logo que **Minimizar para a bandeja** é escolhido. Depois de **Iniciar minimizado**, ele podia não aparecer até a barra ser reiniciada.
 - Configurações: o leitor de tela lê os dados de **Sobre**, cada rótulo com o seu valor.
