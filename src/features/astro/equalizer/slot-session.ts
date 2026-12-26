@@ -132,6 +132,8 @@ export class SlotSession {
   private heard: { id: string; bands: EqBands } | null = null;
   /** Preset clicado durante outra operação, que toca quando ela terminar. */
   private asked: string | null = null;
+  /** A base estava bloqueada na última vez que a tela pediu a leitura. */
+  private blocked = false;
   private lastWrite = -Infinity;
   private lastRead = -Infinity;
   private live = false;
@@ -205,7 +207,10 @@ export class SlotSession {
    * headset não respondeu, lê de novo quando ela volta e, aberta, de tempos em
    * tempos. Só leituras, que não escrevem nem tocam nada no headset.
    */
-  load() {
+  load(blocked = false) {
+    // REF-068: liberada na mesma conexão, a base volta a responder.
+    let released = this.blocked && !blocked;
+    this.blocked = blocked;
     let timer: ReturnType<typeof setTimeout> | undefined;
     // Depois dos outros efeitos da tela: um deles informa ao backend que o
     // Equalizador está aberto, sem o que a leitura é recusada.
@@ -213,8 +218,9 @@ export class SlotSession {
       clearTimeout(timer);
       timer = setTimeout(() => {
         if (document.visibilityState !== "visible") return;
-        if (this.state.unread) void this.read();
+        if (this.state.unread || released) void this.read();
         else this.observe(true);
+        released = false;
       });
     };
     read();

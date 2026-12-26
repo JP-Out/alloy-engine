@@ -1,8 +1,27 @@
 import { invoke } from "@tauri-apps/api/core";
+import { CircleAlert } from "lucide-react";
 import { useState } from "react";
-import type { PhysicalSafety } from "../../lib/contracts";
+import type { DeviceSnapshot, PhysicalSafety } from "../../lib/contracts";
 import { useText } from "../../lib/i18n";
 import { canRetrySafety, physicalSafetyText } from "./safety-state";
+
+/** REF-068: a failed exchange closed this USB connection until it is replaced. */
+export const usbBlocked = (device: DeviceSnapshot | undefined) =>
+  device?.connection === "connected" && device.usbBlocked === true;
+
+export function UsbBlockedNotice() {
+  const t = useText();
+  return (
+    <p role="alert" className="astro-blocked">
+      <CircleAlert size={16} aria-hidden />
+      <span>
+        {t(
+          "Base bloqueada por segurança. Reconecte o cabo USB da base para liberar.",
+        )}
+      </span>
+    </p>
+  );
+}
 
 /** Shown while the shared safety refuses physical operations. Retrying is
  * always an explicit user action. */

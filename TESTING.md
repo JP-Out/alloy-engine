@@ -224,7 +224,7 @@ A primeira série do release em modo real usou três perfis XDG temporários, te
 
 ### Ensaios sem efeitos físicos
 
-O contrato ASTRO só recebe operações semânticas. A demonstração usa `ALLOY_SIMULATION_SCENARIO=present` e, opcionalmente, `ALLOY_ASTRO_DEMO`. Os casos são `on`, `off`, `disconnected`, `low_battery`, `charging`, `stale`, `permission_denied`, `no_game`, `no_chat`, `no_microphone`, `write_failure`, `external`, `conflict` e `timeout`, além de `connecting`, da [REF-064](#ref-064--aviso-de-espera-da-base), e dos cinco da [REF-058](#ref-058--gravar-os-ajustes-do-headset-sozinho). No modo normal, a escolha de uma fixture não modifica o inventário nem concede acesso. O núcleo testa decodificação, ecos, faixas, geração, falhas de acesso, silêncio, validade de amostra, escala linear e restauração simulada. O shell testa associação e revisão das instâncias, independência do mute, comportamento de falha e balanço simulado.
+O contrato ASTRO só recebe operações semânticas. A demonstração usa `ALLOY_SIMULATION_SCENARIO=present` e, opcionalmente, `ALLOY_ASTRO_DEMO`. Os casos são `on`, `off`, `disconnected`, `low_battery`, `charging`, `stale`, `permission_denied`, `no_game`, `no_chat`, `no_microphone`, `write_failure`, `external`, `conflict` e `timeout`, além de `connecting`, da [REF-064](#ref-064--aviso-de-espera-da-base), `blocked`, da [REF-068](#ref-068--aviso-de-base-bloqueada), e dos cinco da [REF-058](#ref-058--gravar-os-ajustes-do-headset-sozinho). No modo normal, a escolha de uma fixture não modifica o inventário nem concede acesso. O núcleo testa decodificação, ecos, faixas, geração, falhas de acesso, silêncio, validade de amostra, escala linear e restauração simulada. O shell testa associação e revisão das instâncias, independência do mute, comportamento de falha e balanço simulado.
 
 ```sh
 cargo test --locked -p alloy-engine passive_astro_node_props -- --ignored --nocapture
@@ -2511,6 +2511,18 @@ O tempo é o da abertura mais o limite de 1,2 s da consulta. Uma falha em qualqu
 - `the_block_left_by_the_other_channel_is_a_quarantine_once_its_lock_is_free` confirma que a escrita interrompida continua bloqueando.
 
 **Não verificado.** O A50 real e a escrita simultânea pelas duas janelas; esse caso só passou em teste automatizado.
+
+**Bloqueio retirado durante a leitura** (`safety.rs`): se o outro canal retirava o bloqueio entre a listagem e a leitura do arquivo, a leitura inteira falhava e esse canal recusava todos os aparelhos. A revisão reproduziu isso com dois processos. Um bloqueio que sumiu agora é ignorado; um registro de recuperação que some continua sendo falha (`a_block_lifted_after_the_listing_is_not_a_storage_failure`).
+
+## REF-068 · Aviso de base bloqueada
+
+Protótipo aprovado pelo usuário em 26/12/2026. Regra em [NOTAS-USO.md](docs/NOTAS-USO.md#ref-068--guardar-e-mostrar-o-motivo-do-bloqueio-de-segurança-do-a50).
+
+**Automático.** Os testes Rust cobrem a publicação do bloqueio, o fim dele, o bloqueio de outra conexão e os registros ilegíveis, que mantêm o aviso próprio. Os testes de DOM cobrem Controles, Configurações e o Equalizador, em português e em inglês, a base desconectada e a base liberada na mesma conexão.
+
+**Simulação.** `ALLOY_SIMULATION_SCENARIO=present ALLOY_ASTRO_DEMO=blocked` abre o Alloy com a base bloqueada. Em 26/12/2026, o aplicativo Dev compilado foi conferido no WebKitGTK, nos dois temas: Controles, Configurações e Equalizador. O mesmo aplicativo, com o A50 simulado sem responder ao abrir, criou o bloqueio de verdade e mostrou o aviso nas três telas, só no tema claro.
+
+**Não verificado.** O aviso com o A50 real, inclusive sumir ao reconectar a base. Não provocar o bloqueio de propósito: conferir quando ele acontecer.
 
 ## REF-050 · Controles do mouse DEX
 

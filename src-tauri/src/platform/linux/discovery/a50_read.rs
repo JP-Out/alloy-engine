@@ -485,6 +485,23 @@ struct ReadSession {
     status: Option<Availability>,
     /// Nothing is sent to a base that was just connected before this instant.
     settled_at: Option<Instant>,
+    /// REF-068: this connection is quarantined and the page says how to release it.
+    usb_blocked: bool,
+}
+
+/// Tells the page which connections only a USB reconnection releases. While the
+/// durable blocks cannot be read, the shared safety explains the closed controls.
+fn publish_blocks(
+    sessions: &mut [(Target, ReadSession)],
+    shared: &Mutex<Published>,
+    retired: &BTreeSet<String>,
+) {
+    for (target, session) in sessions {
+        let blocked = retired.contains(&target.usb_token) && !retired.contains(ALL_USB);
+        if std::mem::replace(&mut session.usb_blocked, blocked) != blocked {
+            session.republish(target, shared);
+        }
+    }
 }
 
 impl ReadSession {
@@ -765,6 +782,7 @@ fn run(
                 session.saver.dismiss();
             }
         }
+        publish_blocks(&mut sessions, shared, &retired_usb);
         let memory = memory.and_then(|job| {
             hold_while_settling(&mut state.lock().unwrap(), &sessions, &retired_usb, job)
         });
@@ -981,6 +999,7 @@ fn run(
             }
             blocks.sync(&mut retired_usb, &interrupted_usb);
             release_idle(&mut sessions, &blocks, &retired_usb);
+            publish_blocks(&mut sessions, shared, &retired_usb);
             let physical = sessions
                 .iter()
                 .find(|(target, _)| target.context == job.context)
@@ -1042,6 +1061,7 @@ fn run(
             .min();
         blocks.sync(&mut retired_usb, &interrupted_usb);
         release_idle(&mut sessions, &blocks, &retired_usb);
+        publish_blocks(&mut sessions, shared, &retired_usb);
         note_found(safety, &sessions, &retired_usb);
         let guard = state.lock().unwrap();
         let same = |current: &mut Input| current.version == version && !current.stop;
@@ -1366,6 +1386,7 @@ impl ReadSession {
         self.review_settings(now);
         HidReading::from_telemetry(&target.context, &self.telemetry, status, now)
             .with_settings_save(self.saver.view(), self.saver.locks_settings())
+            .with_usb_blocked(self.usb_blocked)
     }
 }
 
@@ -2556,6 +2577,62 @@ mod shared_block_tests {
         };
         session.poll(&target, ReadScope::Home, link, gates, &mut retired);
         assert!(!connecting());
+    }
+
+    /// REF-068: the Home inventory says which connection waits for a reconnection.
+    /// Unreadable blocks close every connection, with the notice of the safety.
+    #[test]
+    fn a_blocked_connection_is_published_until_its_block_is_gone() {
+        let (target, published) = connected();
+        let shared = Mutex::new(published);
+        let blocked = || {
+            let state = shared.lock().unwrap();
+            state.notice_view().devices[0].usb_blocked
+        };
+        let control = ReadTargets::default();
+        let link = Link {
+            control: &control,
+            shared: &shared,
+            safety: None,
+        };
+        let mut sessions = [(target.clone(), ReadSession::default())];
+        let own = BTreeSet::from([target.usb_token.clone()]);
+        let other = BTreeSet::from(["9:9:9:9".to_owned()]);
+        let unreadable = BTreeSet::from([ALL_USB.to_owned(), target.usb_token.clone()]);
+        for (mut retired, expected) in [
+            (other.clone(), false),
+            (own.clone(), true),
+            (unreadable, false),
+            (own, true),
+            (other, false),
+        ] {
+            publish_blocks(&mut sessions, &shared, &retired);
+            // The first pass has no earlier reading to publish again.
+            let session = &mut sessions[0].1;
+            session.poll(
+                &target,
+                ReadScope::Hidden,
+                link,
+                Gates::READ_ONLY,
+                &mut retired,
+            );
+            assert_eq!(blocked(), expected, "{retired:?}");
+        }
+        // The exchange that fails is published before its block exists.
+        let session = &mut sessions[0].1;
+        session.publish(
+            &target,
+            &shared,
+            Availability::CommunicationFailure,
+            Instant::now(),
+        );
+        assert!(!blocked());
+        publish_blocks(
+            &mut sessions,
+            &shared,
+            &BTreeSet::from([target.usb_token.clone()]),
+        );
+        assert!(blocked());
     }
 
     /// REF-081: at login the reader can start before the shared root is ready. That

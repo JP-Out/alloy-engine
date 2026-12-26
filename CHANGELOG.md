@@ -14,6 +14,7 @@ A seção _Não publicado_ acumula o que já está na `main`. O PR _Prepara a re
 
 ### Alterado
 
+- ASTRO A50: com a base bloqueada por segurança, Controles, Configurações e o Equalizador dizem isso e pedem para reconectar o cabo USB dela. Antes, só aparecia uma falha de leitura.
 - ASTRO A50: o balanço agora tem **Chat à esquerda e Game à direita**, e se chama **Balanço Chat/Game**. O número segue a mesma ordem: em **75 / 25**, 75 é o Chat. Só a tela muda; os volumes e o headset funcionam como antes.
 - O ícone do Alloy na bandeja do sistema passa de azul para branco. O ícone do aplicativo continua azul.
 

@@ -59,6 +59,19 @@
   color: var(--alloy-muted);
 }
 
+.astro-blocked {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.astro-blocked svg {
+  flex: none;
+  color: var(--alloy-error);
+}
+
 .astro-safety {
   display: grid;
   justify-items: start;

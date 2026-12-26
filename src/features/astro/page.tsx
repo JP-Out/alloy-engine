@@ -1,4 +1,4 @@
-import { useId, type ReactNode, type RefObject } from "react";
+import { useContext, useId, type ReactNode, type RefObject } from "react";
 import type {
   AstroAudioRoute,
   AstroSnapshot,
@@ -21,7 +21,7 @@ import { useAstro, useAstroMeter } from "./client";
 import { SettingsSaveHeader } from "./settings-save";
 import { lockedValue, saveLocks } from "./settings-save-state";
 import { AstroHeaderStatus, statuses } from "./header-status";
-import { PhysicalSafetyNotice } from "./safety";
+import { PhysicalSafetyNotice, UsbBlockedNotice, usbBlocked } from "./safety";
 import { physicalAllowed } from "./safety-state";
 import {
   AstroCard,
@@ -109,6 +109,7 @@ export function AstroPage(props: AstroProps) {
       {device.connection === "connected" && (
         <PhysicalSafetyNotice state={snapshot?.physicalSafety} />
       )}
+      {usbBlocked(device) && <UsbBlockedNotice />}
       <SafetyBlocked.Provider
         value={
           device.connection === "connected" &&
@@ -120,6 +121,7 @@ export function AstroPage(props: AstroProps) {
         ) : (
           <AstroControls
             controller={controller}
+            blocked={usbBlocked(device)}
             visible={visible}
             onOpenEqualizer={props.onOpenEqualizer}
           />
@@ -134,12 +136,30 @@ export function AstroPage(props: AstroProps) {
 
 type Controller = ReturnType<typeof useAstro>;
 
+/** Os ajustes que dependem da base. O áudio do sistema continua livre. */
+function HeadsetControls({
+  blocked,
+  children,
+}: {
+  blocked: boolean;
+  children: ReactNode;
+}) {
+  const outer = useContext(SafetyBlocked);
+  return (
+    <SafetyBlocked.Provider value={outer || blocked}>
+      {children}
+    </SafetyBlocked.Provider>
+  );
+}
+
 function AstroControls({
   controller,
+  blocked,
   visible,
   onOpenEqualizer,
 }: {
   controller: Controller;
+  blocked: boolean;
   visible: boolean;
   onOpenEqualizer: () => void;
 }) {
@@ -365,54 +385,56 @@ function AstroControls({
           visible={visible}
         />
         <hr />
-        <SettingsSaveHeader
-          title={<h3>{t("Ajustes do headset")}</h3>}
-          label="Ajustes do headset"
-          save={save}
-          connecting={snapshot?.connecting}
-          own={controlSettings}
-          onSave={(settings) => void controller.saveSettings(settings)}
-          onOpenEqualizer={onOpenEqualizer}
-        />
-        <SliderControl
-          interactionRevision={settingsRevision}
-          onAdjusting={setAdjusting}
-          connecting={snapshot?.connecting}
-          locked={locked}
-          onCancel={() => cancel("sidetone")}
-          label="Retorno de voz"
-          value={snapshot?.sidetone?.active ?? lockedValue(save, "sidetone")}
-          allowed={sidetone?.canWrite === true}
-          availability={sidetone?.availability ?? "unknown"}
-          firmwareUnvalidated={snapshot?.firmwareUnvalidated}
-          onCommit={(percent) =>
-            apply("sidetone", (confirmed) =>
-              confirmed.sidetoneAccess.canWrite &&
-              confirmed.hidGeneration === snapshot?.hidGeneration
-                ? { kind: "sidetone", percent }
-                : null,
-            )
-          }
-        />
-        <NoiseGateControl
-          visible={visible}
-          interactionRevision={settingsRevision}
-          onAdjusting={setAdjusting}
-          locked={locked}
-          connecting={snapshot?.connecting}
-          value={snapshot?.noiseGate?.active ?? null}
-          disabled={!noiseGate?.canWrite}
-          availability={noiseGate?.availability ?? "unknown"}
-          firmwareUnvalidated={snapshot?.firmwareUnvalidated}
-          onChange={(preset) => {
-            void apply("noise_gate", (confirmed) =>
-              confirmed.noiseGateAccess.canWrite &&
-              confirmed.hidGeneration === snapshot?.hidGeneration
-                ? { kind: "noise_gate", preset }
-                : null,
-            );
-          }}
-        />
+        <HeadsetControls blocked={blocked}>
+          <SettingsSaveHeader
+            title={<h3>{t("Ajustes do headset")}</h3>}
+            label="Ajustes do headset"
+            save={save}
+            connecting={snapshot?.connecting}
+            own={controlSettings}
+            onSave={(settings) => void controller.saveSettings(settings)}
+            onOpenEqualizer={onOpenEqualizer}
+          />
+          <SliderControl
+            interactionRevision={settingsRevision}
+            onAdjusting={setAdjusting}
+            connecting={snapshot?.connecting}
+            locked={locked}
+            onCancel={() => cancel("sidetone")}
+            label="Retorno de voz"
+            value={snapshot?.sidetone?.active ?? lockedValue(save, "sidetone")}
+            allowed={sidetone?.canWrite === true}
+            availability={sidetone?.availability ?? "unknown"}
+            firmwareUnvalidated={snapshot?.firmwareUnvalidated}
+            onCommit={(percent) =>
+              apply("sidetone", (confirmed) =>
+                confirmed.sidetoneAccess.canWrite &&
+                confirmed.hidGeneration === snapshot?.hidGeneration
+                  ? { kind: "sidetone", percent }
+                  : null,
+              )
+            }
+          />
+          <NoiseGateControl
+            visible={visible}
+            interactionRevision={settingsRevision}
+            onAdjusting={setAdjusting}
+            locked={locked}
+            connecting={snapshot?.connecting}
+            value={snapshot?.noiseGate?.active ?? null}
+            disabled={!noiseGate?.canWrite}
+            availability={noiseGate?.availability ?? "unknown"}
+            firmwareUnvalidated={snapshot?.firmwareUnvalidated}
+            onChange={(preset) => {
+              void apply("noise_gate", (confirmed) =>
+                confirmed.noiseGateAccess.canWrite &&
+                confirmed.hidGeneration === snapshot?.hidGeneration
+                  ? { kind: "noise_gate", preset }
+                  : null,
+              );
+            }}
+          />
+        </HeadsetControls>
       </AstroCard>
     </div>
   );
@@ -519,42 +541,44 @@ function AstroSettings({
               <Field title="ID USB">{snapshot?.usbId ?? unavailable}</Field>
             </DeviceInformation>
           </AstroCard>
-          <AstroCard
-            title="Preferências"
-            header={(heading) => (
-              <SettingsSaveHeader
-                title={heading}
-                label="Preferências"
-                save={save}
+          <HeadsetControls blocked={usbBlocked(device)}>
+            <AstroCard
+              title="Preferências"
+              header={(heading) => (
+                <SettingsSaveHeader
+                  title={heading}
+                  label="Preferências"
+                  save={save}
+                  connecting={snapshot?.connecting}
+                  own={preferenceSettings}
+                  onSave={(settings) => void controller.saveSettings(settings)}
+                  onOpenEqualizer={onOpenEqualizer}
+                />
+              )}
+            >
+              <SliderControl
+                interactionRevision={settingsRevision}
+                onAdjusting={setAdjusting}
                 connecting={snapshot?.connecting}
-                own={preferenceSettings}
-                onSave={(settings) => void controller.saveSettings(settings)}
-                onOpenEqualizer={onOpenEqualizer}
+                locked={locked}
+                onCancel={() => cancel("alerts")}
+                label="Volume dos alertas"
+                help="Ajusta os alertas nativos do headset."
+                value={snapshot?.alerts?.active ?? lockedValue(save, "alerts")}
+                allowed={alerts?.canWrite === true}
+                availability={alerts?.availability ?? "unknown"}
+                firmwareUnvalidated={snapshot?.firmwareUnvalidated}
+                onCommit={(percent) =>
+                  apply("alerts", (confirmed) =>
+                    confirmed.alertsAccess.canWrite &&
+                    confirmed.hidGeneration === snapshot?.hidGeneration
+                      ? { kind: "alerts", percent }
+                      : null,
+                  )
+                }
               />
-            )}
-          >
-            <SliderControl
-              interactionRevision={settingsRevision}
-              onAdjusting={setAdjusting}
-              connecting={snapshot?.connecting}
-              locked={locked}
-              onCancel={() => cancel("alerts")}
-              label="Volume dos alertas"
-              help="Ajusta os alertas nativos do headset."
-              value={snapshot?.alerts?.active ?? lockedValue(save, "alerts")}
-              allowed={alerts?.canWrite === true}
-              availability={alerts?.availability ?? "unknown"}
-              firmwareUnvalidated={snapshot?.firmwareUnvalidated}
-              onCommit={(percent) =>
-                apply("alerts", (confirmed) =>
-                  confirmed.alertsAccess.canWrite &&
-                  confirmed.hidGeneration === snapshot?.hidGeneration
-                    ? { kind: "alerts", percent }
-                    : null,
-                )
-              }
-            />
-          </AstroCard>
+            </AstroCard>
+          </HeadsetControls>
         </div>
         <AstroCard title="Bateria">
           <DeviceInformation>

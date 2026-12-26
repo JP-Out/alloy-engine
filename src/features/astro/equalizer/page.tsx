@@ -43,6 +43,7 @@ import {
 } from "../equalizer-ipc";
 import { AdvancedEditor, BasicEditor } from "./editor";
 import { SlotMemory } from "./memory";
+import { usbBlocked } from "../safety";
 import { SlotSession, type SlotApi } from "./slot-session";
 import { rangeKeys } from "../../../lib/range-gesture";
 import { undoField, undoShortcut } from "./undo-key";
@@ -140,7 +141,12 @@ export function EqualizerPage({
   // Durante a espera da base (REF-064) a leitura só ficaria parada na fila.
   const connecting = device?.connecting === true;
   const readable = active && !connecting && memoryReadable(device, demo);
-  useEffect(() => (readable ? session.load() : undefined), [session, readable]);
+  // REF-068: ao bloquear ou liberar a base, a leitura anterior deixa de valer.
+  const blocked = usbBlocked(device);
+  useEffect(
+    () => (readable ? session.load(blocked) : undefined),
+    [session, readable, blocked],
+  );
   const slots = useSyncExternalStore(session.subscribe, session.snapshot);
   const slotOpen = id !== undefined && isSlot(id);
   // Editar um slot escreve no headset: sem uma leitura atual que o permita, ou

@@ -21,6 +21,8 @@ const english = {
   "Operação em validação.": "Operation under review.",
   "Falha ao ler o dispositivo.": "Could not read the device.",
   "Operação bloqueada por segurança.": "Operation blocked for safety.",
+  "Base bloqueada por segurança. Reconecte o cabo USB da base para liberar.":
+    "Base blocked for safety. Reconnect its USB cable to unblock it.",
   "O medidor está usando o microfone.": "The meter is using the microphone.",
   "Ajuste externo de volume desativou o balanço.":
     "An external volume change disabled balance.",

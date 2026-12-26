@@ -2437,6 +2437,26 @@ mod tests {
     }
 
     #[test]
+    fn the_simulated_block_closes_the_headset_but_not_the_system_audio() {
+        let demo = Inventory::with_demo(
+            Some(SimulationScenario::Present),
+            true,
+            DemoScenario::Blocked,
+            #[cfg(target_os = "linux")]
+            None,
+            None,
+        );
+        assert_eq!(demo.simulated_memory().unwrap().memory, None);
+        let state = demo.state.lock().unwrap();
+        let device = &state.snapshot.devices[0];
+        assert!(device.usb_blocked && !device.connecting);
+        assert_eq!(device.headset, Some(alloy_core::ConnectionState::Unknown));
+        let page = state.astro_snapshot(&device.id, device.generation).unwrap();
+        assert!(page.battery.is_none() && !page.sidetone_access.can_write);
+        assert!(page.routes.iter().all(|route| route.access.can_write));
+    }
+
+    #[test]
     fn the_simulated_wait_ends_with_the_first_reading() {
         let demo = Inventory::with_demo(
             Some(SimulationScenario::Present),

@@ -1923,9 +1923,10 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 ### REF-068 — Guardar e mostrar o motivo do bloqueio de segurança do A50
 
 - **Data:** 23/12/2026
-- **Status:** Pendente — na Onda 8 (v0.5.0), por decisão do usuário em 26/12/2026. Causa provável, sem prova: uma consulta sem resposta ao abrir o Alloy (26/12/2026). O motivo do próximo bloqueio já fica guardado (24/12/2026). A tela não mudou.
+- **Status:** Pendente — na Onda 8 (v0.5.0), por decisão do usuário em 26/12/2026. Causa provável, sem prova: uma consulta sem resposta ao abrir o Alloy (26/12/2026). O motivo do próximo bloqueio já fica guardado (24/12/2026). Aviso na tela implementado, à espera do merge.
 - **Solução parcial:** O primeiro motivo de cada bloqueio entra uma vez em **Configurações → Registros do aplicativo**, como `a50_usb_block`, com a hora, a operação e o tipo de falha. Uma base já bloqueada ao abrir o Alloy aparece como `already_blocked`. [Códigos e validação](../TESTING.md#ref-068--motivo-do-bloqueio-de-segurança-do-a50).
-- **Falta:** Confirmar a causa pelo registro quando o bloqueio se repetir e decidir se a tela deve avisar.
+- **Aviso na tela:** [prancha REF-068](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/?node-id=982-98257), aprovada pelo usuário em 26/12/2026. Uma linha abaixo do título em Controles e em Configurações, e acima dos slots no Equalizador: “Base bloqueada por segurança. Reconecte o cabo USB da base para liberar.” **Ler memória** não aparece nesse estado, porque não solta a base. A Home e o cabeçalho continuam com “Sem resposta”, sem notificação nova. [Validação](../TESTING.md#ref-068--aviso-de-base-bloqueada).
+- **Falta:** Confirmar a causa pelo registro quando o bloqueio se repetir e ver o aviso no A50 real.
 - **Área:** ASTRO A50 / Conexão / Segurança
 - **Categoria:** Investigação de falha
 - **Comportamento observado:** No ensaio das REFs 012 e 016, os slots não apareceram ao abrir o Equalizador nem ao religar o headset, e o painel mostrou "Leitura da memória indisponível". A base tinha um bloqueio de segurança criado às 12h02 daquele dia, horas antes do ensaio. Ele só saiu ao reconectar o USB da base; depois, a leitura funcionou.
