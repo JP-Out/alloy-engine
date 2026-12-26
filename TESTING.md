@@ -2967,7 +2967,9 @@ Revisão independente do commit `12aff03` sem defeitos. O usuário autorizou o m
 
 - **A50** (`a50_read.rs`), com a thread real do leitor, em segundo plano e com a Home aberta: durante a preparação não há falha; no fim dela, o leitor acorda sozinho e segue para a leitura. Se a preparação falhar, a falha aparece.
 - **Notificações** (`inventory/mod.rs`): a mesma falha só conta depois de o Alloy estar pronto. A regra vale para qualquer modelo.
-- **DEX** (`dex.rs`): a leitura espera a preparação em vez de responder que o mouse está em uso. O VATA já esperava; os dois agora usam a mesma função.
+- **DEX** (`dex.rs`): a leitura espera a preparação, também quando ela ainda nem começou, em vez de responder que o mouse está em uso. O VATA já esperava; os dois agora usam a mesma função.
 - Suítes de Rust: 555 testes passaram, 22 ignorados. Clippy sem avisos.
 
 **Não ensaiado:** o login real no computador do usuário com a base conectada.
+
+**Revisão (26/12/2026).** A revisão independente do `213bacf` achou que o VATA e o DEX ainda eram recusados se lessem antes de a preparação começar, e reproduziu no app compilado com DEX simulado. Corrigido. Se a preparação não puder ser iniciada, o Alloy agora mostra falha em vez de esperar sem fim.

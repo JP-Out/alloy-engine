@@ -745,6 +745,13 @@ impl HardwareSafety {
         self.inner.lock().unwrap().status = PhysicalSafety::Preparing;
     }
 
+    /// The preparation could not run: a failure to show, not an endless wait.
+    pub(crate) fn abandon_preparation(&self) {
+        self.inner.lock().unwrap().status = PhysicalSafety::Failed {
+            reason: SafetyFailure::Storage,
+        };
+    }
+
     /// Validates the root, imports the legacy records and rereads the root. Runs
     /// on opening and on an explicit retry, never in a loop.
     pub(crate) fn prepare(&self) -> PhysicalSafety {
@@ -991,8 +998,9 @@ impl HardwareSafety {
         Ok(guard)
     }
 
-    /// Like [`Self::acquire`], but waits for a preparation in progress: opening
-    /// the application with the device connected is not a refusal (REF-081).
+    /// Like [`Self::acquire`], but waits for a preparation that did not end, or
+    /// did not begin yet: opening the application with the device connected is not
+    /// a refusal (REF-081).
     pub(crate) fn acquire_prepared(
         &self,
         usb_token: &str,
@@ -1002,9 +1010,9 @@ impl HardwareSafety {
         let started = Instant::now();
         loop {
             match self.acquire(usb_token) {
-                Err(Refusal::Unavailable(PhysicalSafety::Preparing))
-                    if started.elapsed() < limit && !stopped() =>
-                {
+                Err(Refusal::Unavailable(
+                    PhysicalSafety::NotRequired | PhysicalSafety::Preparing,
+                )) if started.elapsed() < limit && !stopped() => {
                     std::thread::sleep(Duration::from_millis(50));
                 }
                 result => return result,

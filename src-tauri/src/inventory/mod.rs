@@ -328,17 +328,20 @@ impl Inventory {
                         || gates != AudioGates::default())
                 {
                     safety.begin_preparation();
-                    let (safety, state) = (safety.clone(), state.clone());
+                    let (preparing, published) = (safety.clone(), state.clone());
                     let prepared_reader = worker.on_prepared();
                     let prepared = std::thread::Builder::new()
                         .name("alloy-safety".into())
                         .spawn(move || {
-                            safety.prepare();
+                            preparing.prepare();
                             prepared_reader();
-                            state.lock().unwrap().astro_changed(None);
+                            published.lock().unwrap().astro_changed(None);
                         });
                     if let Err(error) = prepared {
                         eprintln!("Preparação da segurança física não iniciada: {error}");
+                        safety.abandon_preparation();
+                        worker.on_prepared()();
+                        state.lock().unwrap().astro_changed(None);
                     }
                 }
             }
@@ -2204,6 +2207,8 @@ mod tests {
             ),
         );
         assert_eq!(state.notice_view().headsets[0].link, LinkState::Unknown);
+        safety.abandon_preparation();
+        assert_eq!(state.notice_view().headsets[0].link, LinkState::Failing);
         safety.prepare();
         assert_eq!(state.notice_view().headsets[0].link, LinkState::Failing);
 

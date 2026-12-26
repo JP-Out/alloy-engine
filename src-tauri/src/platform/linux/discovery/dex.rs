@@ -629,14 +629,16 @@ mod tests {
             ReleaseChannel::Development,
             "com.alloyengine.desktop.dev",
         );
-        assert_eq!(failure(Some(&dev)), Failure::Busy, "ainda não preparada");
         assert_eq!(stable.prepare(), PhysicalSafety::Ready);
-        // REF-081: a preparation in progress is waited for, not reported.
-        dev.begin_preparation();
+        // REF-081: a preparation still to begin or in progress is waited for, not
+        // reported.
         thread::scope(|scope| {
             let reading = scope.spawn(|| failure(Some(&dev)));
             thread::sleep(Duration::from_millis(100));
-            assert!(!reading.is_finished());
+            assert!(!reading.is_finished(), "antes de começar");
+            dev.begin_preparation();
+            thread::sleep(Duration::from_millis(100));
+            assert!(!reading.is_finished(), "durante");
             assert_eq!(dev.prepare(), PhysicalSafety::Ready);
             assert_eq!(reading.join().unwrap(), Failure::Disconnected);
         });
