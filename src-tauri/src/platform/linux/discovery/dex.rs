@@ -284,6 +284,7 @@ fn run(
     let shared = &handle.shared;
     let mut reported = None;
     let mut drafts = Drafts::default();
+    let mut noted = String::new();
     loop {
         let job = {
             let mut queue = shared.queue.lock().unwrap();
@@ -309,9 +310,10 @@ fn run(
         let (target, due, gesture) = match job {
             Job::Read(target, due) => (target, due, None),
             Job::Adjust(target, due, gesture) => {
-                let outcome = Hidraw::open(&target, safety, &shared.stop).and_then(|mut node| {
-                    adjust_mouse(&mut node, target.link, &mut drafts, gesture.intent)
-                });
+                let outcome =
+                    Hidraw::open(&target, safety, &shared.stop, &mut noted).and_then(|mut node| {
+                        adjust_mouse(&mut node, target.link, &mut drafts, gesture.intent)
+                    });
                 match outcome {
                     Ok(settings) => {
                         let mut published = published.lock().unwrap();
@@ -324,7 +326,7 @@ fn run(
                 (target, due, Some(gesture))
             }
         };
-        let outcome = read(&target, safety, &shared.stop, &mut drafts);
+        let outcome = read(&target, safety, &shared.stop, &mut noted, &mut drafts);
         if shared.stop.load(Ordering::Acquire) {
             continue;
         }
@@ -389,9 +391,10 @@ fn read(
     target: &Target,
     safety: Option<&HardwareSafety>,
     stop: &AtomicBool,
+    noted: &mut String,
     drafts: &mut Drafts,
 ) -> Reading {
-    let mut node = match Hidraw::open(target, safety, stop) {
+    let mut node = match Hidraw::open(target, safety, stop, noted) {
         Ok(node) => node,
         Err(failure) => return Reading::Failed(failure),
     };
@@ -428,6 +431,9 @@ struct Hidraw<'a> {
     node: VerifiedNode,
     file: File,
     stop: &'a AtomicBool,
+    /// The last unexpected answers reported, so that a repeated reading does
+    /// not say the same again.
+    noted: &'a mut String,
     _guard: DeviceGuard,
 }
 
@@ -452,6 +458,7 @@ impl<'a> Hidraw<'a> {
         target: &Target,
         safety: Option<&HardwareSafety>,
         stop: &'a AtomicBool,
+        noted: &'a mut String,
     ) -> Result<Self, Failure> {
         // Never as root: the access comes from the rule of the package.
         if rustix::process::geteuid().as_raw() == 0 {
@@ -497,6 +504,7 @@ impl<'a> Hidraw<'a> {
             node,
             file,
             stop,
+            noted,
             _guard: guard,
         })
     }
@@ -512,6 +520,13 @@ impl ReportIo for Hidraw<'_> {
 
     fn pause(&mut self, time: Duration) {
         thread::sleep(time);
+    }
+
+    fn note(&mut self, answers: String) {
+        if *self.noted != answers {
+            eprintln!("Resposta inesperada do mouse DEX: {answers}");
+            *self.noted = answers;
+        }
     }
 }
 
@@ -742,6 +757,7 @@ mod tests {
             &target(Some(1)),
             safety,
             &running,
+            &mut String::new(),
             &mut Drafts::default(),
         ) {
             Reading::Failed(failure) => failure,

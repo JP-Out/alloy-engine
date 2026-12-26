@@ -31,9 +31,15 @@ const MODEL: [u8; 6] = [0x40, 0xb8, 0xc0, 0xa0, 0, 0];
 const TRANSPORTS: u8 = 0x0c;
 /// Memory layout whose profile format the bench decoded (format 7).
 const LAYOUT: [u8; 9] = [1, 7, 1, 5, 1, 5, 0x10, 0, 0xff];
+/// Sector that lists the profiles, four bytes for each one.
+const DIRECTORY: u16 = 0;
 /// Sector of the first profile, the only one read and written on the bench.
 const ACTIVE_PROFILE: u16 = 1;
+const PROFILES: u8 = 5;
 const BLOCK: usize = 16;
+/// The two modes, as the mouse has them.
+const ONBOARD: u8 = 1;
+const HOST: u8 = 2;
 /// What the bench waited after changing the mode, before the next query.
 const MODE_SETTLES: Duration = Duration::from_millis(300);
 
@@ -106,6 +112,9 @@ pub trait ReportIo {
     fn exchange(&mut self, request: &Request) -> Result<Reply, Failure>;
     /// Sends nothing for this long.
     fn pause(&mut self, time: Duration);
+    /// What the mouse answered when it was not what Alloy expected, for a
+    /// bench report. It never has the identity or the content of a profile.
+    fn note(&mut self, _answers: String) {}
 }
 
 /// Registers of the receiver, which answers even without the mouse.
@@ -146,6 +155,7 @@ enum Query {
     Mode,
     ActiveProfile,
     Memory {
+        sector: u16,
         offset: u8,
     },
 }
@@ -161,6 +171,15 @@ enum Feature {
 }
 
 impl Query {
+    /// Whether the answer says how the mouse is, without identifying it.
+    fn is_state(self) -> bool {
+        match self {
+            Self::Sensor | Self::Rate(_) | Self::Layout | Self::Mode | Self::ActiveProfile => true,
+            Self::Memory { sector, .. } => sector == DIRECTORY,
+            Self::Index(_) | Self::Identity | Self::Firmware(_) | Self::Battery => false,
+        }
+    }
+
     fn parts(self) -> (Feature, u8, [u8; 4]) {
         match self {
             Self::Index(feature) => {
@@ -178,8 +197,8 @@ impl Query {
             Self::Layout => (Feature::Onboard, 0, [0; 4]),
             Self::Mode => (Feature::Onboard, 2, [0; 4]),
             Self::ActiveProfile => (Feature::Onboard, 4, [0; 4]),
-            Self::Memory { offset } => {
-                let [high, low] = ACTIVE_PROFILE.to_be_bytes();
+            Self::Memory { sector, offset } => {
+                let [high, low] = sector.to_be_bytes();
                 (Feature::Onboard, 5, [high, low, 0, offset])
             }
         }
@@ -201,8 +220,8 @@ impl Setting {
         match self {
             Self::Mode(mode) => {
                 let mode = match mode {
-                    Mode::Onboard => 1,
-                    Mode::Host => 2,
+                    Mode::Onboard => ONBOARD,
+                    Mode::Host => HOST,
                 };
                 (Feature::Onboard, 1, [mode, 0, 0, 0, 0, 0])
             }
@@ -265,6 +284,14 @@ pub fn read_mouse(
     drafts: &mut Drafts,
 ) -> Result<MouseReading, Failure> {
     let mut device = Device::new(io, link, false);
+    let reading = read(&mut device, drafts);
+    device.explained(reading)
+}
+
+fn read(
+    device: &mut Device<'_, impl ReportIo>,
+    drafts: &mut Drafts,
+) -> Result<MouseReading, Failure> {
     let identity = device.identity()?;
     let (mut application, mut bootloader) = (None, None);
     for entity in 0..identity[0].min(4) {
@@ -303,6 +330,16 @@ pub fn adjust_mouse(
     intent: DexIntent,
 ) -> Result<DexSettings, Failure> {
     let mut device = Device::new(io, link, true);
+    let settings = adjust(&mut device, drafts, intent);
+    device.explained(settings)
+}
+
+fn adjust(
+    device: &mut Device<'_, impl ReportIo>,
+    drafts: &mut Drafts,
+    intent: DexIntent,
+) -> Result<DexSettings, Failure> {
+    let link = device.link;
     let identity = device.identity()?;
     if !device.has_known_memory()? {
         return Err(Failure::Unexpected);
@@ -310,12 +347,12 @@ pub fn adjust_mouse(
     let known = drafts.of(&identity);
     let mut session = match &known {
         Some(session) => (*session).clone(),
-        None => Session::open(&mut device, SaveGate::Closed).map_err(|_| device.reason())?,
+        None => Session::open(device, SaveGate::Closed).map_err(|_| device.reason())?,
     };
     if session.link() != link {
-        session.refresh(&mut device).map_err(|_| device.reason())?;
+        session.refresh(device).map_err(|_| device.reason())?;
     }
-    let changed = session.change(&mut device, intent);
+    let changed = session.change(device, intent);
     let settings = session.settings();
     // Without a confirmation the session is as before. It stays, so that the
     // next reading knows which level the gesture was for.
@@ -351,6 +388,10 @@ struct Device<'a, T> {
     indices: Vec<(Feature, u8)>,
     /// Why the last query failed, which `Fault` does not say.
     failure: Option<Failure>,
+    /// The last answer to each query that says how the mouse is.
+    seen: Vec<(Query, Reply)>,
+    /// The request without a valid answer.
+    failed: Option<String>,
 }
 
 impl<'a, T: ReportIo> Device<'a, T> {
@@ -361,6 +402,8 @@ impl<'a, T: ReportIo> Device<'a, T> {
             adjusts,
             indices: Vec::new(),
             failure: None,
+            seen: Vec::new(),
+            failed: None,
         }
     }
 
@@ -375,7 +418,40 @@ impl<'a, T: ReportIo> Device<'a, T> {
 
     fn get(&mut self, query: Query) -> Result<Reply, Failure> {
         let (feature, function, parameters) = query.parts();
-        self.send(feature, function, &parameters)
+        let answer = self.send(feature, function, &parameters);
+        match answer {
+            Ok(reply) if query.is_state() => {
+                self.seen.retain(|(known, _)| *known != query);
+                self.seen.push((query, reply));
+            }
+            Ok(_) => {}
+            // The index of a feature is asked inside another query.
+            Err(_) => {
+                self.failed.get_or_insert_with(|| format!("{query:?}"));
+            }
+        }
+        answer
+    }
+
+    /// Notes the answers behind an outcome that they alone can explain.
+    fn explained<V>(&mut self, outcome: Result<V, Failure>) -> Result<V, Failure> {
+        if let Err(Failure::Unexpected | Failure::Refused(_)) = outcome {
+            self.explain();
+        }
+        outcome
+    }
+
+    fn explain(&mut self) {
+        let mut answers: Vec<String> = self
+            .failed
+            .iter()
+            .map(|it| format!("falhou {it}"))
+            .collect();
+        answers.extend(self.seen.iter().map(|(query, reply)| {
+            let bytes: String = reply.iter().map(|byte| format!("{byte:02x}")).collect();
+            format!("{query:?} {bytes}")
+        }));
+        self.io.note(answers.join(", "));
     }
 
     fn send(
@@ -415,15 +491,39 @@ impl<'a, T: ReportIo> Device<'a, T> {
     }
 
     /// The format decoded on the bench, with the first profile in use.
+    ///
+    /// Only in onboard mode does the mouse say which profile that is. In host
+    /// mode other Logitech mice answer zero, and the bench never asked this
+    /// one. So the first profile must be the only one enabled, in any mode.
     fn has_known_memory(&mut self) -> Result<bool, Failure> {
         let layout = self.get(Query::Layout)?;
+        if layout[..LAYOUT.len()] != LAYOUT || !self.only_first_profile()? {
+            return Ok(false);
+        }
+        if self.get(Query::Mode)?[0] == HOST {
+            return Ok(true);
+        }
         let active = self.get(Query::ActiveProfile)?;
-        Ok(layout[..LAYOUT.len()] == LAYOUT && active[..2] == ACTIVE_PROFILE.to_be_bytes())
+        Ok(active[..2] == ACTIVE_PROFILE.to_be_bytes())
+    }
+
+    /// Whether the directory has the known profiles, with only the first one
+    /// enabled.
+    fn only_first_profile(&mut self) -> Result<bool, Failure> {
+        let mut directory = Vec::new();
+        for offset in [0, BLOCK as u8] {
+            let sector = DIRECTORY;
+            directory.extend(self.get(Query::Memory { sector, offset })?);
+        }
+        let expected = (1..=PROFILES).map(|profile| [0, profile, u8::from(profile == 1)]);
+        Ok(std::iter::zip(directory.as_chunks::<4>().0, expected)
+            .all(|(entry, expected)| entry[..3] == expected))
     }
 
     /// With a draft, the values in the memory are renewed under it.
     fn settings(&mut self, draft: Option<&mut Session>) -> Result<Option<DexSettings>, Failure> {
         if !self.has_known_memory()? {
+            self.explain();
             return Ok(None);
         }
         let settings = match draft {
@@ -432,7 +532,13 @@ impl<'a, T: ReportIo> Device<'a, T> {
         };
         match settings {
             Ok(settings) => Ok(Some(settings)),
-            Err(Fault) => self.failure.take().map_or(Ok(None), Err),
+            Err(Fault) => match self.failure.take() {
+                Some(failure) => Err(failure),
+                None => {
+                    self.explain();
+                    Ok(None)
+                }
+            },
         }
     }
 
@@ -447,6 +553,9 @@ impl<'a, T: ReportIo> Device<'a, T> {
         }
         let (feature, function, parameters) = setting.parts();
         let sent = self.send(feature, function, &parameters);
+        if sent.is_err() {
+            self.failed = Some(format!("{setting:?}"));
+        }
         self.noted(sent).map(|_| ())
     }
 
@@ -470,8 +579,8 @@ impl<T: ReportIo> Mouse for Device<'_, T> {
 
     fn mode(&mut self) -> Result<Mode, Fault> {
         match self.ask(Query::Mode)?[0] {
-            1 => Ok(Mode::Onboard),
-            2 => Ok(Mode::Host),
+            ONBOARD => Ok(Mode::Onboard),
+            HOST => Ok(Mode::Host),
             _ => Err(Fault),
         }
     }
@@ -497,6 +606,7 @@ impl<T: ReportIo> Mouse for Device<'_, T> {
         let last = SECTOR - BLOCK;
         for offset in (0..last).step_by(BLOCK).chain([last]) {
             let block = self.ask(Query::Memory {
+                sector: ACTIVE_PROFILE,
                 offset: offset as u8,
             })?;
             if offset == last && sector[last] != block[0] {
@@ -560,6 +670,10 @@ mod tests {
         wireless_id: [u8; 2],
         model: [u8; 6],
         profile: u8,
+        /// The answer about the profile in use while in host mode.
+        host_profile: [u8; 2],
+        directory: [u8; 32],
+        notes: Vec<String>,
         charge: [u8; 3],
         /// The code the receiver gives instead of the answer of the mouse.
         away: Option<u8>,
@@ -579,6 +693,17 @@ mod tests {
         (0x8100, 13),
     ];
 
+    /// The list of profiles, as far as Alloy reads it (D41).
+    fn directory(enabled: [u8; 5]) -> [u8; 32] {
+        let mut sector = [0xff; 32];
+        for (index, (entry, enabled)) in
+            std::iter::zip(sector.as_chunks_mut::<4>().0, enabled).enumerate()
+        {
+            entry[..3].copy_from_slice(&[0, index as u8 + 1, enabled]);
+        }
+        sector
+    }
+
     impl Bench {
         fn new(link: DexLink) -> Self {
             Self {
@@ -586,6 +711,9 @@ mod tests {
                 wireless_id: WIRELESS_ID,
                 model: MODEL,
                 profile: 1,
+                host_profile: [0, 0],
+                directory: directory([1, 0, 0, 0, 0]),
+                notes: Vec::new(),
                 charge: [82, 8, 0],
                 away: None,
                 loses_answer: false,
@@ -656,12 +784,15 @@ mod tests {
                     vec![]
                 }
                 (0x8100, 2) => vec![if self.mouse.mode == Mode::Host { 2 } else { 1 }],
+                (0x8100, 4) if self.mouse.mode == Mode::Host => self.host_profile.to_vec(),
                 (0x8100, 4) => vec![0, self.profile],
                 (0x8100, 5) => {
-                    let [0, 1, 0, offset, 0, 0] = data else {
-                        panic!("setor {data:?}")
+                    let (sector, offset) = match data {
+                        [0, 0, 0, offset, 0, 0] => (&self.directory[..], offset),
+                        [0, 1, 0, offset, 0, 0] => (&self.mouse.sector[..], offset),
+                        other => panic!("setor {other:?}"),
                     };
-                    self.mouse.sector[usize::from(offset)..][..BLOCK].to_vec()
+                    sector[usize::from(offset)..][..BLOCK].to_vec()
                 }
                 other => panic!("pedido fora da lista: {other:04x?}"),
             })
@@ -719,6 +850,10 @@ mod tests {
         fn pause(&mut self, time: Duration) {
             assert_eq!(time, MODE_SETTLES);
             self.settling = false;
+        }
+
+        fn note(&mut self, answers: String) {
+            self.notes.push(answers);
         }
     }
 
@@ -778,10 +913,12 @@ mod tests {
     fn a_memory_outside_the_known_format_only_hides_the_levels() {
         let mut other_profile = Bench::new(DexLink::Cable);
         other_profile.profile = 2;
+        let mut two_profiles = Bench::new(DexLink::Cable);
+        two_profiles.directory = directory([1, 1, 0, 0, 0]);
         let mut damaged = Bench::new(DexLink::Cable);
         damaged.mouse.sector[100] ^= 1;
         assert!(Profile::read(&damaged.mouse.sector).is_none());
-        for mut bench in [other_profile, damaged] {
+        for mut bench in [other_profile, two_profiles, damaged] {
             let reading = bench.read(DexLink::Cable).unwrap();
             assert_eq!(reading.settings, None);
             assert_eq!(reading.battery.0, 82);
@@ -890,6 +1027,75 @@ mod tests {
             assert_eq!(reading.settings, Some(settings));
             assert_eq!(changes(&bench), []);
         }
+    }
+
+    #[test]
+    fn the_profile_in_use_does_not_matter_in_host_mode() {
+        let link = DexLink::Receiver;
+        for host_profile in [[0, 0], [0, 1], [0xff, 0xff]] {
+            let mut bench = Bench::new(link);
+            bench.host_profile = host_profile;
+            let mut drafts = Drafts::default();
+            for intent in [DexIntent::SelectLevel { level: 2 }, dpi(2, 4_000)] {
+                adjust_mouse(&mut bench, link, &mut drafts, intent).unwrap();
+            }
+            assert_eq!(bench.mouse.sensor.x, 4_000);
+            // Also without what this Alloy adjusted before.
+            let settings = bench.read(link).unwrap().settings.unwrap();
+            assert!(settings.levels.iter().any(|level| level.x == 4_000));
+            assert!(bench.notes.is_empty());
+        }
+    }
+
+    #[test]
+    fn a_second_enabled_profile_ends_the_adjustments_before_and_in_host_mode() {
+        let link = DexLink::Cable;
+        for host in [false, true] {
+            let mut bench = Bench::new(link);
+            let mut drafts = Drafts::default();
+            if host {
+                adjust_mouse(&mut bench, link, &mut drafts, dpi(0, 850)).unwrap();
+            }
+            bench.directory = directory([1, 0, 0, 1, 0]);
+            bench.sent.clear();
+            let result = adjust_mouse(&mut bench, link, &mut drafts, dpi(0, 900));
+            assert_eq!(result, Err(Failure::Unexpected));
+            assert_eq!(changes(&bench), []);
+        }
+    }
+
+    #[test]
+    fn an_unexpected_answer_is_noted_without_what_identifies_the_mouse() {
+        let link = DexLink::Receiver;
+        let mut bench = Bench::new(link);
+        bench.profile = 2;
+        let result = adjust_mouse(&mut bench, link, &mut Drafts::default(), dpi(0, 850));
+        assert_eq!(result, Err(Failure::Unexpected));
+        let [note] = &bench.notes[..] else {
+            panic!("{:?}", bench.notes)
+        };
+        assert!(note.contains("ActiveProfile 0002"), "{note}");
+        assert!(note.contains("Mode 01"), "{note}");
+        assert!(
+            !note.contains("Identity") && !note.contains("09090909"),
+            "{note}"
+        );
+
+        // The values that were not confirmed, and the request that was refused.
+        let mut ignoring = Bench::new(link);
+        ignoring.mouse.ignores_changes = true;
+        let intent = DexIntent::Rate { hz: 4_000 };
+        assert!(adjust_mouse(&mut ignoring, link, &mut Drafts::default(), intent).is_err());
+        assert!(
+            ignoring.notes[0].contains("Rate(Receiver) 06"),
+            "{:?}",
+            ignoring.notes
+        );
+
+        let mut asleep = Bench::new(link);
+        asleep.mouse.answers = false;
+        assert!(asleep.read(link).is_err());
+        assert!(asleep.notes.is_empty(), "dormir não é inesperado");
     }
 
     #[test]

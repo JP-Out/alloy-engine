@@ -104,17 +104,19 @@ O protocolo fica em `crates/alloy-core/src/dex/hidpp.rs` e a abertura do nó em 
 
 - **Só consultas.** Os pedidos são os GET da tabela de `sonda.py` e `receptor.py`. A leitura não envia pedido de modo ou ajuste: o que a sessão tentar mudar é recusado antes do envio. Não existe no app um pedido de gravação.
 - **Identidade.** Interface 02, revisões 3703 (cabo) e 1404 (receptor), o descritor conhecido e o modelo `40b8c0a00000`. O receptor só é reconhecido depois de informar o WPID `40b8`: o mesmo c54d acompanha outros mouses. Sem permissão de acesso ele não pode informar, e aparece como dispositivo USB não identificado.
-- **O que é lido.** Versões, carga e, com o perfil 1 ativo e a memória no formato conhecido, os cinco níveis e a taxa. O setor é lido duas vezes e o CRC conferido. Fora disso, os níveis ficam indisponíveis. O número único da unidade não é guardado nem mostrado.
+- **O que é lido.** Versões, carga e, com o perfil 1 em uso, o único habilitado, e a memória no formato conhecido, os cinco níveis e a taxa. O setor é lido duas vezes e o CRC conferido. Fora disso, os níveis ficam indisponíveis. O número único da unidade não é guardado nem mostrado.
 - **Quando.** Ao conectar, ao abrir a tela e ao voltar o foco. Com a tela aberta, a cada 30 s, ou 5 s enquanto o mouse não responde; fora dela ou com a janela oculta, a cada 5 min, ou 1 min sem resposta. O nó fica aberto só durante cada leitura, com a mesma trava de segurança do A50.
 - **Sem resposta** é o mouse dormindo, desligado ou fora de alcance. Os últimos valores não ficam na tela.
 - **Acesso.** [Regra udev](packaging/logitech-dex/72-alloy-engine-dex.rules) só para o nó da interface 02, sem o nó que o kernel pode criar para o mouse pareado, fora do pacote e não instalada.
 
 ### Ajuste ao vivo pelo app · 25/12/2026
 
-**Testado só com mouse simulado.** Desligado sem `ALLOY_DEX_ADJUST=enabled`, só no canal Dev e junto com `ALLOY_DEX_READ=read-only`. Usar no mouse real exige autorização.
+**No aparelho, em 25/12/2026, só o primeiro ajuste valeu** ([registro](TESTING.md#ajuste-ao-vivo-do-mouse-dex-pelo-app)). A correção foi testada só com mouse simulado. Desligado sem `ALLOY_DEX_ADJUST=enabled`, só no canal Dev e junto com `ALLOY_DEX_READ=read-only`. Usar no mouse real exige autorização.
 
 - **Pedidos.** Só os três confirmados na bancada: 8100.1 (modo host), 2202.6 (X, Y e LOD juntos) e 8061.3 (taxa da conexão em uso). Cada um é enviado uma vez, só se o valor for diferente, e conferido por leitura. Depois da troca de modo, o app espera 300 ms, como na bancada.
-- **Antes de cada gesto.** O nó e o modelo são conferidos, com o perfil 1 ativo e a memória no formato conhecido. Um valor fora das faixas, um nível que não é o mostrado ou uma tela desatualizada não envia nada ao sensor.
+- **Antes de cada gesto.** O nó e o modelo são conferidos, com o perfil 1 como único habilitado no diretório e a memória no formato conhecido. Um valor fora das faixas, um nível que não é o mostrado ou uma tela desatualizada não envia nada ao sensor.
+- **Perfil em uso.** 8100.4 só é consultado em onboard. Em host, a resposta do DEX não foi medida, e dois outros mouses Logitech respondem 0000 ([G502 X LIGHTSPEED](https://github.com/AprilNEA/OpenLogi/pull/459), [G403](https://github.com/AprilNEA/OpenLogi/pull/1892)). Exigir 0001 ali fazia o segundo ajuste falhar. A prova passa a ser o diretório (setor 0), lido nos dois modos.
+- **Resposta inesperada.** Vai para a saída de erro do Alloy com os bytes de formato, diretório, modo, perfil, sensor e taxa, sem a identidade nem o conteúdo do perfil.
 - **Falha.** "A alteração não foi aplicada.", e a leitura feita em seguida mostra o que está em uso. Nada é repetido nem desfeito sozinho.
 - **O que a tela mostra.** Em modo host, o sensor e a taxa lidos do mouse valem sobre o que estava pendente e aparecem como "Não gravado" quando diferem da memória. O mouse não informa o nível: se os valores não são os de nenhum nível, são do nível mostrado; com o Alloy recém-aberto, são do nível de DPI mais próximo. Um valor que o Alloy não oferece, posto por outro programa, deixa os ajustes indisponíveis até o mouse voltar ao onboard. A leitura nunca envia uma mudança.
 - **Volta ao onboard.** O mouse sai do modo host sozinho, depois de minutos parado, ao religar ou ao trocar de conexão. Os ajustes ficam na tela como "Não gravado" enquanto o Alloy estiver aberto, e só voltam a valer com o próximo gesto. Fechar o Alloy não devolve o mouse ao onboard: o ajuste vale até ele voltar sozinho.

@@ -2637,6 +2637,19 @@ Só leitura, sem ajuste nem gravação. Instalar a regra e abrir o app no comput
 | Sem `ALLOY_DEX_ADJUST` | Controles desabilitados, só leituras enviadas |
 | Memória do mouse simulado | Igual em todos os casos |
 
+**Revisão independente, em 26/12/2026.** No `ef3c38e`, a leitura em modo host podia mostrar os valores da memória, e não os em uso, depois de uma resposta perdida ou ao reabrir o Alloy. Corrigido no `0ccc985` e conferido no aplicativo compilado, pelo receptor simulado:
+
+- Com a resposta do 2202.6 perdida depois de aplicada, aparece "A alteração não foi aplicada." e a tela mostra os 2.520 DPI em uso.
+- Reaberto, o Alloy mostra 2.520 DPI e 500 Hz, e mudar só a taxa não mexe no DPI. O nível 02 editado para 2.520 volta como 04, o de DPI mais próximo.
+- O roteiro do aparelho passou com o mouse simulado em 24 situações, com cortes e falhas no meio.
+
+**No aparelho, em 25/12/2026, 23:27 (America/Sao_Paulo): parou no segundo ajuste.** Alloy do `0ccc985`, pelo receptor, com autorização. A leitura coincidiu com o backup D41 e escolher o nível 03 (1.600 DPI) valeu. Mudar para 4.000 DPI saiu como não aplicado, com `Unexpected` no registro. Nenhuma gravação, mouse devolvido ao onboard e regra retirada. A memória não foi relida depois da parada, e os bytes não ficaram registrados.
+
+- **Causa mais provável, ainda sem os bytes do DEX.** O Alloy exigia que 8100.4 respondesse perfil 1 também em host. O primeiro ajuste encontra o mouse em onboard; o segundo já o encontra em host, onde a bancada nunca fez essa consulta. Outros mouses Logitech respondem 0000 ali. Com o simulado respondendo 0000, o mesmo binário para no mesmo ponto, com a mesma mensagem.
+- **Por que o simulado não pegou.** Ele respondia 0001 nos dois modos.
+- **Correção.** O perfil 1 precisa ser o único habilitado no diretório, e 8100.4 só é consultado em onboard. O simulado passa a responder 0000 em host, e os testes cobrem também 0001 e ffff.
+- **Próximo teste.** Antes de abrir o Alloy, o roteiro põe o mouse em host e guarda o que ele responde, sem ajustar. Se parar, guarda as respostas de novo e relê a memória. Com o mouse simulado, 25 situações passaram duas vezes seguidas.
+
 **Falta no aparelho, com autorização própria:** escolher um nível, mudar DPI, LOD e taxa pelo cabo e pelo receptor, sentir a mudança no ponteiro, conferir com a sonda e devolver o mouse ao onboard. Nada disso grava na memória.
 
 ## REF-018 e REF-047 · Balanço e equalizador por canal
