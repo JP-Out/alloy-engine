@@ -2607,7 +2607,7 @@ Só leitura, sem ajuste nem gravação. Instalar a regra e abrir o app no comput
 
 **Só com mouse simulado, em 25/12/2026. Nunca usado no aparelho.** [O que o app envia](LOGITECH_DEX.md#ajuste-ao-vivo-pelo-app--25122026).
 
-- **Protocolo** (`crates/alloy-core/src/dex/hidpp.rs`): bytes de cada pedido pelos dois transportes, memória intacta, espera depois da troca de modo, mouse que ignora o ajuste, outro modelo, outro perfil, memória danificada, sem resposta, e ajustes mantidos quando o mouse volta ao onboard ou troca de conexão.
+- **Protocolo** (`crates/alloy-core/src/dex/hidpp.rs`): bytes de cada pedido pelos dois transportes, memória intacta, espera depois da troca de modo, mouse que ignora o ajuste, resposta perdida depois do ajuste, Alloy reaberto com o mouse ajustado, outro modelo, outro perfil, memória danificada, sem resposta, e ajustes mantidos quando o mouse volta ao onboard ou troca de conexão.
 - **Fila e inventário** (`discovery/dex.rs`, `inventory/dex/board.rs`, `capabilities.rs`): gesto antes da leitura, conexão que acabou, encerramento sem ninguém esperando, tela desatualizada, falha à vista até a leitura seguinte e a variável própria do ajuste.
 - **Aplicativo Dev compilado, WebKitGTK**, com um mouse HID++ simulado num pseudoterminal no lugar do `hidraw`. O binário do teste trocava só a impressão digital do descritor, porque o descritor real não está no repositório.
 

@@ -95,16 +95,17 @@ impl Session {
     pub fn open(mouse: &mut impl Mouse, gate: SaveGate) -> Result<Self, Fault> {
         let link = mouse.link()?;
         let (sector, stored) = stable_profile(mouse)?;
-        let selected = level_in_use(&stored, mouse.sensor()?);
-        Ok(Self {
+        let mut session = Self {
             gate,
             link,
             sector,
             stored,
             draft: stored,
-            selected,
+            selected: 0,
             save: DexSave::Idle,
-        })
+        };
+        session.follow(mouse, closest_level)?;
+        Ok(session)
     }
 
     pub fn link(&self) -> DexLink {
@@ -134,7 +135,36 @@ impl Session {
         }
     }
 
-    /// Reads the mouse again. Sends no change and keeps what is pending.
+    /// Shows what is in use. Outside the memory, in host mode, the values come
+    /// only from the mouse: they enter the draft, over what was pending there.
+    /// `owner` says whose values they are when no level has them.
+    fn follow(
+        &mut self,
+        mouse: &mut impl Mouse,
+        owner: impl FnOnce(&Self, Level) -> usize,
+    ) -> Result<(), Fault> {
+        let Some((level, rate)) = adjusted(mouse)? else {
+            self.selected = level_in_use(&self.stored, mouse.sensor()?);
+            return Ok(());
+        };
+        let known = dpi_allowed(level.x)
+            && dpi_allowed(level.y)
+            && LODS.contains(&level.lod)
+            && self.link.rate_index(rate_hz(rate)).is_some();
+        if !known {
+            return Err(Fault);
+        }
+        if self.draft.levels[self.selected] != level {
+            let same = self.draft.levels.iter().position(|other| *other == level);
+            self.selected = same.unwrap_or_else(|| owner(self, level));
+            self.draft.levels[self.selected] = level;
+        }
+        self.draft.set_rate(self.link, rate);
+        Ok(())
+    }
+
+    /// Reads the mouse again. Sends no change and keeps what is pending, except
+    /// where the mouse uses something else.
     pub fn refresh(&mut self, mouse: &mut impl Mouse) -> Result<(), Fault> {
         let link = mouse.link()?;
         if self.save == DexSave::Unconfirmed {
@@ -142,8 +172,6 @@ impl Session {
             return Ok(());
         }
         let (sector, stored) = stable_profile(mouse)?;
-        let onboard = mouse.mode()? == Mode::Onboard;
-        let in_use = level_in_use(&stored, mouse.sensor()?);
         for index in 0..LEVELS {
             if self.draft.levels[index] == self.stored.levels[index] {
                 self.draft.levels[index] = stored.levels[index];
@@ -155,10 +183,8 @@ impl Session {
             }
         }
         (self.link, self.sector, self.stored) = (link, sector, stored);
-        if onboard {
-            self.selected = in_use;
-        }
-        Ok(())
+        // A gesture that was not confirmed can only have changed this level.
+        self.follow(mouse, |session, _| session.selected)
     }
 
     /// Applies one finished gesture at once, without touching the memory.
@@ -294,6 +320,26 @@ fn stable_sector(mouse: &mut impl Mouse) -> Result<Sector, Fault> {
 fn stable_profile(mouse: &mut impl Mouse) -> Result<(Sector, Profile), Fault> {
     let sector = stable_sector(mouse)?;
     Ok((sector, Profile::read(&sector).ok_or(Fault)?))
+}
+
+/// The sensor and the rate in host mode, or `None` in onboard mode. The mouse
+/// may leave host mode by itself between two answers.
+fn adjusted(mouse: &mut impl Mouse) -> Result<Option<(Level, u8)>, Fault> {
+    if mouse.mode()? != Mode::Host {
+        return Ok(None);
+    }
+    let live = (mouse.sensor()?, mouse.rate()?);
+    Ok((mouse.mode()? == Mode::Host).then_some(live))
+}
+
+/// The level with the nearest DPI, the first one in a tie. The mouse does not
+/// say which level was adjusted before Alloy opened.
+fn closest_level(session: &Session, level: Level) -> usize {
+    let distance =
+        |other: &Level| u32::from(other.x.abs_diff(level.x)) + u32::from(other.y.abs_diff(level.y));
+    (0..LEVELS)
+        .min_by_key(|index| distance(&session.stored.levels[*index]))
+        .unwrap_or(0)
 }
 
 /// The level with the values of the sensor; the first one, used when the mouse
@@ -547,6 +593,80 @@ mod tests {
             .change(&mut mouse, DexIntent::SelectLevel { level: 2 })
             .unwrap();
         assert_eq!((mouse.mode, mouse.sensor.x), (Mode::Host, 1_650));
+    }
+
+    #[test]
+    fn a_reading_shows_what_is_in_use_in_host_mode() {
+        let edited = Level {
+            x: 1_650,
+            y: 1_700,
+            lod: 1,
+        };
+        for link in [DexLink::Cable, DexLink::Receiver] {
+            // Applied, without a confirmation: it belongs to the shown level.
+            let (mut mouse, mut session) = start(link, SaveGate::Proven);
+            session.change(&mut mouse, dpi(0, 900)).unwrap();
+            (mouse.sensor, mouse.rate) = (edited, 2);
+            session.refresh(&mut mouse).unwrap();
+            let settings = session.settings();
+            assert_eq!((settings.selected, settings.rate), (0, 500));
+            assert_eq!((settings.levels[0].x, settings.levels[0].lod), (1_650, 1));
+            assert!(settings.levels[0].pending && settings.rate_pending);
+            // The values of another level mean that it is the one in use.
+            mouse.sensor = session.stored.levels[3];
+            session.refresh(&mut mouse).unwrap();
+            assert_eq!(session.settings().selected, 3);
+            assert!(!session.settings().levels[3].pending);
+
+            // Adjusted before Alloy opened: the level with the nearest DPI.
+            mouse.sensor = edited;
+            let mut session = Session::open(&mut mouse, SaveGate::Proven).unwrap();
+            let settings = session.settings();
+            assert_eq!((settings.selected, settings.rate), (2, 500));
+            let pending: Vec<_> = settings.levels.iter().map(|level| level.pending).collect();
+            assert_eq!(pending, [false, false, true, false, false]);
+            assert!(settings.rate_pending);
+            // A gesture on the rate leaves the DPI alone.
+            session
+                .change(&mut mouse, DexIntent::Rate { hz: 250 })
+                .unwrap();
+            assert_eq!((mouse.sensor, mouse.rate, mouse.writes), (edited, 1, 0));
+        }
+    }
+
+    #[test]
+    fn a_value_alloy_does_not_offer_is_not_shown_as_another() {
+        for (level, rate) in [
+            (
+                Level {
+                    x: 801,
+                    y: 800,
+                    lod: 2,
+                },
+                3,
+            ),
+            (
+                Level {
+                    x: 800,
+                    y: 800,
+                    lod: 0,
+                },
+                3,
+            ),
+            (
+                Level {
+                    x: 800,
+                    y: 800,
+                    lod: 2,
+                },
+                4,
+            ),
+        ] {
+            let (mut mouse, mut session) = start(DexLink::Cable, SaveGate::Proven);
+            (mouse.mode, mouse.sensor, mouse.rate) = (Mode::Host, level, rate);
+            assert_eq!(session.refresh(&mut mouse), Err(Fault));
+            assert!(Session::open(&mut mouse, SaveGate::Proven).is_err());
+        }
     }
 
     #[test]

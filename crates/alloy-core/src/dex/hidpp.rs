@@ -9,7 +9,7 @@
 use super::{
     DexIdentity, DexIntent, DexLink, DexSettings, Level,
     profile::{SECTOR, Sector},
-    session::{Fault, Mode, Mouse, SaveGate, Session},
+    session::{ChangeError, Fault, Mode, Mouse, SaveGate, Session},
 };
 use crate::astro::BatteryPower;
 use std::time::Duration;
@@ -315,14 +315,17 @@ pub fn adjust_mouse(
     if session.link() != link {
         session.refresh(&mut device).map_err(|_| device.reason())?;
     }
-    session
-        .change(&mut device, intent)
-        .map_err(|_| device.reason())?;
+    let changed = session.change(&mut device, intent);
     let settings = session.settings();
-    match known {
-        Some(known) => *known = session,
-        None => drafts.0.push((identity, session)),
+    // Without a confirmation the session is as before. It stays, so that the
+    // next reading knows which level the gesture was for.
+    if changed != Err(ChangeError::Rejected) {
+        match known {
+            Some(known) => *known = session,
+            None => drafts.0.push((identity, session)),
+        }
     }
+    changed.map_err(|_| device.reason())?;
     Ok(settings)
 }
 
@@ -560,6 +563,8 @@ mod tests {
         charge: [u8; 3],
         /// The code the receiver gives instead of the answer of the mouse.
         away: Option<u8>,
+        /// The next change is applied and its answer is lost.
+        loses_answer: bool,
         /// The mode changed and the wait for it is still due.
         settling: bool,
         sent: Vec<Request>,
@@ -583,6 +588,7 @@ mod tests {
                 profile: 1,
                 charge: [82, 8, 0],
                 away: None,
+                loses_answer: false,
                 settling: false,
                 sent: Vec::new(),
             }
@@ -695,6 +701,10 @@ mod tests {
                         Err(code) => report = vec![LONG, bytes[1], 0xff, bytes[2], bytes[3], code],
                     }
                     report.resize(LONG_SIZE, 0);
+                    let change = matches!((bytes[2], bytes[3] >> 4), (9, 6) | (12, 3));
+                    if change && std::mem::take(&mut self.loses_answer) {
+                        return Err(Failure::Unanswered);
+                    }
                     report
                 }
             };
@@ -910,7 +920,11 @@ mod tests {
         let adjust = |bench: &mut Bench, intent| {
             let mut drafts = Drafts::default();
             let result = adjust_mouse(bench, link, &mut drafts, intent);
-            assert!(drafts.0.is_empty());
+            for (_, session) in &drafts.0 {
+                let settings = session.settings();
+                assert!(!settings.rate_pending);
+                assert!(settings.levels.iter().all(|level| !level.pending));
+            }
             result
         };
         let mut ignoring = Bench::new(link);
@@ -943,6 +957,52 @@ mod tests {
         let result = adjust(&mut silent, dpi(0, 850));
         assert_eq!(result, Err(Failure::Unanswered));
         assert_eq!(silent.sent.len(), 1);
+    }
+
+    #[test]
+    fn a_gesture_whose_answer_was_lost_is_shown_by_the_next_reading() {
+        let link = DexLink::Receiver;
+        for before in [None, Some(dpi(0, 900))] {
+            let mut bench = Bench::new(link);
+            let mut drafts = Drafts::default();
+            if let Some(intent) = before {
+                adjust_mouse(&mut bench, link, &mut drafts, intent).unwrap();
+            }
+            bench.loses_answer = true;
+            let result = adjust_mouse(&mut bench, link, &mut drafts, dpi(0, 1_650));
+            assert_eq!(result, Err(Failure::Unanswered));
+            assert_eq!(bench.mouse.sensor.x, 1_650);
+            bench.sent.clear();
+            let reading = read_mouse(&mut bench, link, &mut drafts).unwrap();
+            let settings = reading.settings.unwrap();
+            assert_eq!((settings.selected, settings.levels[0].x), (0, 1_650));
+            assert!(settings.levels[0].pending);
+            assert_eq!(changes(&bench), []);
+        }
+    }
+
+    #[test]
+    fn what_was_adjusted_before_alloy_opened_is_shown_and_kept() {
+        let link = DexLink::Cable;
+        let mut bench = Bench::new(link);
+        let mut drafts = Drafts::default();
+        for intent in [
+            DexIntent::SelectLevel { level: 2 },
+            dpi(2, 1_650),
+            DexIntent::Rate { hz: 500 },
+        ] {
+            adjust_mouse(&mut bench, link, &mut drafts, intent).unwrap();
+        }
+        bench.sent.clear();
+        let settings = bench.read(link).unwrap().settings.unwrap();
+        assert_eq!((settings.selected, settings.rate), (2, 500));
+        assert_eq!(settings.levels[2].x, 1_650);
+        assert!(settings.levels[2].pending && settings.rate_pending);
+        assert_eq!(changes(&bench), []);
+        let rate = DexIntent::Rate { hz: 250 };
+        adjust_mouse(&mut bench, link, &mut Drafts::default(), rate).unwrap();
+        assert_eq!(changes(&bench), [(0x8061, 3, [1, 0, 0, 0, 0, 0])]);
+        assert_eq!(bench.mouse.sensor.x, 1_650);
     }
 
     #[test]
