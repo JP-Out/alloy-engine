@@ -203,8 +203,9 @@ fn item_registered() -> bool {
         })
 }
 
-/// Tray icon: the 03B symbol (`src/assets/alloy-03b.svg`, unchanged) with a
-/// transparent margin of 1/18 on each side (viewBox `-1.5 -1.5 27 27`,
+/// Tray icon: the white 03B symbol (Figma "03B / Mono claro": the geometry of
+/// `src/assets/alloy-03b.svg` filled with `#FFFFFF`, REF-080) with a transparent
+/// margin of 1/18 on each side (viewBox `-1.5 -1.5 27 27`,
 /// rendered at 144 px). The window icon fills its whole canvas, so the tray
 /// host drew it 1–2 px larger than its neighbours (REF-021); at the 18 px of
 /// the reference Waybar the symbol now takes 16 px.
@@ -498,6 +499,19 @@ mod tests {
         }
         // 1/18 of the canvas on each side: 1 px at the 18 px reference size.
         assert_eq!((left, top, right, bottom), (8, 8, 136, 136));
+    }
+
+    #[test]
+    fn tray_icon_is_the_white_symbol() {
+        let icon = tray_icon();
+        assert!(
+            icon.rgba()
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .filter(|pixel| pixel[3] > 0)
+                .all(|pixel| pixel[..3] == [255, 255, 255])
+        );
     }
 
     #[test]

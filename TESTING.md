@@ -2868,3 +2868,5 @@ O responsável aprovou o merge do PR #122 e a tag. Compilado no computador do us
 | **Iniciar minimizado** sem nenhuma barra | Não ensaiado | A janela abre depois de 20 s |
 
 **Automatizado.** `platform::linux` cobre a espera da bandeja no início automático. **Não ensaiado:** o Hyprland e a Waybar do computador do usuário, GNOME, KDE e X11.
+
+**Revisão (26/12/2026).** A revisão independente do commit `f1c0e09` não achou defeitos e repetiu os casos principais no app compilado, em sway com bandeja simulada. Depois da junção com o ícone branco (PR #135), as suítes de Rust passaram: 554 testes, 22 ignorados. O usuário autorizou o merge no mesmo dia.

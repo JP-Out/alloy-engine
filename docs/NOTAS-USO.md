@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Evitar textos explicativos sobre o funcionamento interno da interface (tooltips e notas do tipo "como isso funciona"): manter apenas mensagens curtas que informem um fato ou um estado úteis ao usuário. Manter tudo padronizado: usar somente as cores, os tamanhos e os espaçamentos já definidos no Design System (quadro Foundations do Figma: https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65), sem inventar valores novos; se faltar um valor, defini-lo primeiro no Figma a partir dos tokens existentes. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 13 referências pendentes — 1 de interface, 1 de lógica e 11 de prototipação.
+**Resumo:** 12 referências pendentes — 1 de interface, nenhuma de lógica e 11 de prototipação.
 
 ## Ordem de execução
 
@@ -497,6 +497,21 @@ Ajustes de aparência, layout e padronização de componentes com referência vi
 - **Critérios de aceite:** telas iguais à prancha, nos dois temas e nos dois idiomas; nenhum texto muda no teclado.
 - **Relacionadas:** REF-048 e REF-055.
 - **Evidência:** pedido e aprovação do usuário por voz em 25/12/2026.
+
+### REF-080 — Ícone branco na bandeja do sistema
+
+- **Data:** 25/12/2026
+- **Status:** Concluída (25/12/2026, PR #135), fora da fila, por pedido do usuário. Falta ver o ícone na Waybar do computador dele.
+- **Área:** Bandeja do sistema / ícone do Alloy Engine
+- **Categoria:** Interface e consistência visual
+- **Comportamento anterior:** A bandeja mostrava o símbolo 03B em azul.
+- **Comportamento desejado:** O mesmo símbolo em branco, na versão que já existe no Figma. O ícone do aplicativo, da janela e do lançador continua azul.
+- **Figma:** componente [03B / Mono claro](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=404-243), com a mesma geometria do azul e preenchimento `#FFFFFF`.
+- **Implementação:** `src-tauri/icons/tray.png` gerado de novo a partir de `src/assets/alloy-03b.svg`, em branco. A silhueta, os 144 px e a margem da REF-021 não mudam. Vale para a Stable e o Dev.
+- **Limite conhecido:** Num painel claro, o branco perde contraste. A barra do usuário é escura.
+- **Critérios de aceite:** O ícone da bandeja é branco, do mesmo tamanho de antes; os outros ícones do Alloy continuam azuis.
+- **Relacionada:** REF-021.
+- **Evidência:** pedido do usuário por voz em 25/12/2026.
 
 ## Lógica e comportamento funcional
 
@@ -2031,7 +2046,7 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 ### REF-079 — O Alloy abre sozinho ao encerrar a barra
 
 - **Data:** 26/12/2026
-- **Status:** Implementada, aguardando revisão.
+- **Status:** Concluída (26/12/2026, PR #136).
 - **Área:** Bandeja e janela
 - **Categoria:** Lógica
 - **Comportamento observado:** Com o Alloy na bandeja, encerrar a Waybar abria a janela dele no meio da tela. Na mesma sessão, com **Iniciar minimizado**, o ícone não aparecia na bandeja depois de fechar a janela.
