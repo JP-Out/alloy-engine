@@ -82,11 +82,20 @@ export function wheelScale(
 const REACH = 0.45;
 
 /**
+ * Arredondar a posição a desloca menos que isto, em milésimos (√2/2). Sem a
+ * folga, limitar uma posição já limitada a moveria de novo.
+ */
+const ROUNDING = 0.75;
+
+type Side = { x: number; y: number; length: number };
+
+/**
  * Traz a posição para onde a imagem ainda aparece no recorte. O limite fica nos
  * eixos da própria imagem: qualquer ponto dela alcança o centro do recorte, e
  * uma imagem estreita chega perto da borda. `ratio` é largura sobre altura da
  * imagem, e `aspect`, do recorte. Um recorte largo vale por um quadrado que
- * desliza nele: o limite é o do quadrado mais próximo da imagem.
+ * desliza nele: a área permitida soma o trajeto do quadrado aos dois lados da
+ * imagem, e uma posição fora dela vai para o ponto mais próximo (REF-084).
  */
 export function clampFraming(
   framing: PictureFraming,
@@ -97,27 +106,46 @@ export function clampFraming(
   const angle = (framing.rotation * Math.PI) / 180;
   const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
   const height = 1 / aspect;
-  const limit = (side: number, value: number) => {
-    const reach = Math.max(side, REACH * height) * 1000;
-    return Math.min(reach, Math.max(-reach, value));
-  };
-  const slack = (1 - height) * 500;
-  const slide = Math.min(slack, Math.max(-slack, framing.x));
-  const x = framing.x - slide;
-  const along = x * cos + framing.y * sin;
-  const across = framing.y * cos - x * sin;
-  const a = limit(half * Math.min(1, ratio * height), along);
-  const b = limit(half * Math.min(height, 1 / ratio), across);
-  // `+ 0`: sem −0, que o JSON e as comparações tratariam como outro valor.
-  if (a === along && b === across)
-    return {
-      ...framing,
-      x: Math.round(framing.x) + 0,
-      y: Math.round(framing.y) + 0,
-    };
-  return {
+  const reach = (side: number) => Math.max(side, REACH * height) * 1000;
+  // Direção e meio comprimento de cada par de lados da área permitida.
+  const sides: readonly Side[] = [
+    { x: 1, y: 0, length: (1 - height) * 500 },
+    { x: cos, y: sin, length: reach(half * Math.min(1, ratio * height)) },
+    { x: -sin, y: cos, length: reach(half * Math.min(height, 1 / ratio)) },
+  ];
+  const placed = (x: number, y: number): PictureFraming => ({
     ...framing,
-    x: Math.round(slide + a * cos - b * sin) + 0,
-    y: Math.round(a * sin + b * cos) + 0,
-  };
+    // `+ 0`: sem −0, que o JSON e as comparações tratariam como outro valor.
+    x: Math.round(x) + 0,
+    y: Math.round(y) + 0,
+  });
+
+  let nearest = { x: framing.x, y: framing.y, distance: Infinity };
+  let inside = true;
+  sides.forEach((side, index) => {
+    // Distância do centro até a posição, na perpendicular a este lado.
+    const offset = framing.y * side.x - framing.x * side.y;
+    const facing = offset < 0 ? -1 : 1;
+    // Os outros dois pares somados dão o meio do lado voltado para a posição.
+    const middle = { x: 0, y: 0 };
+    let limit = 0;
+    sides.forEach((other, position) => {
+      if (position === index) return;
+      const across = side.x * other.y - side.y * other.x;
+      limit += Math.abs(across) * other.length;
+      // Lados paralelos se emendam: cada um fica com uma metade.
+      const sign = facing * (Math.sign(across) || (index < position ? 1 : -1));
+      middle.x += sign * other.x * other.length;
+      middle.y += sign * other.y * other.length;
+    });
+    if (Math.abs(offset) > limit + ROUNDING) inside = false;
+    const along =
+      (framing.x - middle.x) * side.x + (framing.y - middle.y) * side.y;
+    const at = Math.min(side.length, Math.max(-side.length, along));
+    const x = middle.x + at * side.x;
+    const y = middle.y + at * side.y;
+    const distance = Math.hypot(framing.x - x, framing.y - y);
+    if (distance < nearest.distance) nearest = { x, y, distance };
+  });
+  return inside ? placed(framing.x, framing.y) : placed(nearest.x, nearest.y);
 }
