@@ -3034,12 +3034,16 @@ Revisão independente do commit `12aff03` sem defeitos. O usuário autorizou o m
 
 ### Roteiro no teclado real
 
-Exige autorização própria: são **até 5 gravações**, contando as duas da devolução. Cada gravação de cores escreve até 7 blocos na flash. Requer o auxiliar desta versão, Alloy Dev com `ALLOY_VATA_READ=helper ALLOY_VATA_WRITE=enabled` e o perfil 1 ativo. Anotar antes o efeito, o brilho e as cores.
+Exige autorização própria: são **5 gravações**, contando as duas da devolução (3 se o Customizável já estiver ativo). Só quando o teclado não confirma uma das duas últimas, a devolução é refeita depois de reconectar, com até 7 ao todo. Cada gravação de cores escreve até 7 blocos na flash. Requer o auxiliar desta versão, Alloy Dev com `ALLOY_VATA_READ=helper ALLOY_VATA_WRITE=enabled`, perfil 1 ativo e a iluminação acesa.
 
-1. Escolher **Customizável** (gravação 1, dispensada se já estiver ativo). A prévia mostra as cores que o teclado tem.
-2. Dar uma cor a cada grupo e às teclas restantes, conferir na prévia e gravar (gravação 2). Comparar tecla por tecla com a prévia, inclusive a segunda **Super** do desenho, que é provavelmente Fn.
-3. Pintar cada fileira de uma cor e gravar (gravação 3). As duas gravações juntas dizem a fileira e o grupo de cada tecla.
-4. Tirar o cabo, esperar 5 s e religar. As cores continuam no teclado e na prévia.
-5. **Restaurar cores originais** e gravar (gravação 4). Voltar ao efeito anterior (gravação 5).
+Um roteiro automatizado, mantido fora do repositório, aciona a tela pela acessibilidade, relê o teclado e compara byte a byte depois de cada gravação. Guarda a iluminação em disco antes da primeira e as cores, que só podem ser lidas no Customizável, antes de mudá-las.
+
+1. Pelo Alloy, escolher **Customizável** (gravação 1).
+2. Pelo auxiliar, dar a cada tecla uma cor diferente da vizinha de fileira, com a segunda **Super** do desenho, provavelmente Fn, como a única branca (gravação 2). Comparar com a prévia do Alloy.
+3. Tirar o cabo, esperar 5 s e religar. As cores continuam.
+4. Pelo Alloy, dar uma cor a cada grupo e gravar (gravação 3).
+5. Pelo Alloy, **Restaurar cores originais** e gravar (gravação 4). Voltar ao efeito anterior (gravação 5).
 
 Se uma gravação não for confirmada, reconectar o teclado. A escolha continua na prévia, e as cores originais, em `vata-keys-original.json`.
+
+**Ensaio (26/12/2026):** Alloy e auxiliar compilados em modo release, com um teclado simulado no lugar do nó `hidraw`: 32 situações, limpas duas vezes seguidas. Incluem trocar o auxiliar anterior pelo novo, cada gravação ignorada ou sem resposta, cabo solto, Ctrl + C, janela fechada e processos mortos. Como o desenho é gravado fora do Alloy, o roteiro entrega a ele as cores originais, e esse arquivo só é exercitado na leitura.
