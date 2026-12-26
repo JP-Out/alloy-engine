@@ -151,7 +151,7 @@ Os itens 1 e 2 andam em sequência; os itens 3, 4 e 5 são independentes e podem
 | 1     | REF-048, REF-050 | Mouse DEX no app: ler, ajustar e gravar                                | PR #102 e a ordem abaixo |
 | 2     | REF-077          | Textos de desconexão iguais no headset e no mouse                      | PR #102, que mexe na mesma tela                                             |
 | 3     | REF-071          | Balanço com Chat à esquerda e Game à direita, como nos botões do fone  | Lados conferidos no fone; aprovação no Figma                                |
-| 4     | REF-074          | Botões de janela ao lado da engrenagem, fora do Hyprland               | Aprovação no Figma; mover e redimensionar próprios                          |
+| 4     | REF-074          | Botões de janela ao lado da engrenagem, fora do Hyprland               | Em revisão                                                                  |
 | 5     | REF-076          | Dados de **Sobre** lidos pelo leitor de tela                           | —                                                                           |
 | 6     | REF-070          | Animações mais ricas e, em seguida, a opção de reduzi-las e poupar CPU | Itens 1 a 5; aprovação no Figma                                             |
 
@@ -1995,18 +1995,21 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 ### REF-074 — Botões de janela ao lado da engrenagem
 
 - **Data:** 25/12/2026
-- **Status:** Pendente — só registrada, para a v0.4.0, por escolha do usuário.
+- **Status:** Em revisão — desenho aprovado pelo usuário em 25/12/2026, com **Fechar** vermelho; código pronto, à espera do merge.
 - **Área:** Cabeçalho, em todas as telas
 - **Categoria:** Prototipação e interface
-- **Comportamento atual:** Fora do Hyprland, minimizar, maximizar e fechar ficam na barra do sistema, acima do cabeçalho.
+- **Comportamento antes:** Fora do Hyprland, minimizar, maximizar e fechar ficam na barra do sistema, acima do cabeçalho.
 - **Comportamento desejado:** Os três botões no próprio cabeçalho, à direita da engrenagem e depois de um separador, no lugar da barra do sistema. No Hyprland, nada muda: sem botões.
-- **Desenho:** componente [Header](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=2-1375) do Figma, nos dois temas. Faltam desenhar a janela maximizada e o cabeçalho na janela estreita.
-- **O que falta no app:**
-  - Tirar a barra do sistema só onde os botões do Alloy puderem substituí-la; em sessão desconhecida, manter a barra.
-  - Mover a janela pelo cabeçalho, com duplo clique para maximizar, sem pegar os botões.
-  - Redimensionar pelas bordas, que podem sumir junto com a barra.
-  - Permissões de minimizar, maximizar e fechar, respeitando **Ao fechar a janela**.
+- **Desenho:** [prancha aprovada](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=964-169392), nos dois temas.
+  - Com a janela maximizada, o botão do meio vira **Restaurar**, com outro ícone.
+  - Abaixo de 520 px, o nome some e ficam o símbolo e os cinco botões.
+  - **Fechar** fica vermelho sob o cursor.
+  - A parte vazia do cabeçalho move a janela; dois cliques maximizam ou restauram.
+  - A janela solta tem contorno de 1 px.
+- **Regra:** os botões só existem onde o Alloy reconhece um ambiente com gerenciador de janelas. Em sessão desconhecida ou com nomes misturados, a barra do sistema continua.
+- **Limite:** com um diálogo aberto, o cabeçalho inteiro fica inativo, inclusive estes botões. O atalho do sistema continua fechando a janela.
 - **Critérios de aceite:** ensaio em GNOME, KDE e Xfce, em Wayland e X11, nos dois temas; botões com nome acessível e uso pelo teclado; nunca duas barras nem janela sem modo de fechar.
+- **Validação:** [TESTING.md](../TESTING.md#ref-074--botões-da-janela-no-cabeçalho).
 
 ### REF-075 — Pesquisa inteligente nas Configurações
 

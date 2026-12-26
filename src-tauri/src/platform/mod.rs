@@ -6,6 +6,7 @@ use std::sync::Mutex;
 use alloy_core::{
     CommandError, ErrorCode,
     settings::{AutostartSupport, CloseAction, DesktopInfo, GlobalSettings, Language},
+    window::WindowAction,
 };
 use tauri::{Manager, WebviewWindow};
 
@@ -44,17 +45,43 @@ enum SessionProfile {
     Unknown,
 }
 
+/// Who draws the window controls.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ControlsOwner {
+    /// The bar of the system or of the toolkit.
+    System,
+    /// Nobody: the compositor closes the window.
+    Compositor,
+    /// The header of the application, in place of the system bar (REF-074).
+    Alloy,
+}
+
 /// Hyprland draws no controls and the window manager closes the window, so the
-/// application asks for none there. Every other session keeps its own controls,
-/// because there may be no other way to close the window. The saved
-/// `window_controls` no longer takes part: the field stays only so that
-/// existing databases and exported files remain readable.
-fn decorated(profile: SessionProfile) -> bool {
-    profile != SessionProfile::Tiling
+/// application asks for none there. In a recognized desktop the header has the
+/// controls. An unknown session keeps the system bar, because there may be no
+/// other way to close the window. The saved `window_controls` no longer takes
+/// part: the field stays only so that existing databases and exported files
+/// remain readable.
+fn controls_owner(profile: SessionProfile) -> ControlsOwner {
+    match profile {
+        SessionProfile::Tiling => ControlsOwner::Compositor,
+        SessionProfile::Conventional => ControlsOwner::Alloy,
+        SessionProfile::Unknown => ControlsOwner::System,
+    }
+}
+
+/// Resolved once, before the window is first shown.
+struct WindowControls(ControlsOwner);
+
+/// Whether the header has the window controls.
+fn owns_controls(window: &WebviewWindow) -> bool {
+    window
+        .try_state::<WindowControls>()
+        .is_some_and(|controls| controls.0 == ControlsOwner::Alloy)
 }
 
 pub fn prepare_window(window: &WebviewWindow, settings: &GlobalSettings) {
-    decorate(window);
+    window.manage(WindowControls(decorate(window)));
     #[cfg(target_os = "linux")]
     linux::allow_clipboard(window);
     #[cfg(target_os = "linux")]
@@ -63,18 +90,44 @@ pub fn prepare_window(window: &WebviewWindow, settings: &GlobalSettings) {
     }
 }
 
-fn decorate(window: &WebviewWindow) {
+fn decorate(window: &WebviewWindow) -> ControlsOwner {
     #[cfg(target_os = "linux")]
     let profile = linux::session_profile(window);
     #[cfg(not(target_os = "linux"))]
     let profile = SessionProfile::Unknown;
 
-    let decorated = decorated(profile);
+    let owner = controls_owner(profile);
+    let decorated = owner == ControlsOwner::System;
     if !matches!(window.is_decorated(), Ok(current) if current == decorated)
         && window.set_decorations(decorated).is_err()
     {
         let _ = window.set_decorations(true);
+        return ControlsOwner::System;
     }
+    #[cfg(target_os = "linux")]
+    if owner == ControlsOwner::Alloy {
+        linux::frame::refuse_server_decoration(window);
+    }
+    owner
+}
+
+/// Runs an action of the header. Closing takes the same path as the system bar,
+/// so **Ao fechar a janela** still decides between quitting and the tray.
+pub fn control_window(window: &WebviewWindow, action: WindowAction) -> Result<(), CommandError> {
+    if !owns_controls(window) {
+        return Err(ErrorCode::PlatformUnavailable.into());
+    }
+    match action {
+        WindowAction::Minimize => window.minimize(),
+        WindowAction::ToggleMaximize => match window.is_maximized() {
+            Ok(true) => window.unmaximize(),
+            Ok(false) => window.maximize(),
+            Err(error) => Err(error),
+        },
+        WindowAction::Close => window.close(),
+        WindowAction::Move => window.start_dragging(),
+    }
+    .map_err(|_| ErrorCode::PlatformUnavailable.into())
 }
 
 /// The commit embedded by `build.rs`, if the build knew it.
@@ -315,9 +368,18 @@ mod tests {
     }
 
     #[test]
-    fn only_hyprland_goes_without_window_controls() {
-        assert!(!decorated(SessionProfile::Tiling));
-        assert!(decorated(SessionProfile::Conventional));
-        assert!(decorated(SessionProfile::Unknown));
+    fn the_header_has_the_controls_only_in_a_recognized_desktop() {
+        assert_eq!(
+            controls_owner(SessionProfile::Tiling),
+            ControlsOwner::Compositor
+        );
+        assert_eq!(
+            controls_owner(SessionProfile::Conventional),
+            ControlsOwner::Alloy
+        );
+        assert_eq!(
+            controls_owner(SessionProfile::Unknown),
+            ControlsOwner::System
+        );
     }
 }

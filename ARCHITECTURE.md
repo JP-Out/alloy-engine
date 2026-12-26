@@ -76,16 +76,18 @@ Um adaptador de plataforma do núcleo Rust resolve a política por janela a part
 | Sessão | Resolução efetiva |
 | --- | --- |
 | Hyprland reconhecido | O compositor gerencia a janela. Sem barra de título nem botão de fechar. |
-| Convencional | Controles nativos do sistema. Os do Alloy, no cabeçalho, só existem no Figma (REF-074). |
+| Convencional | Botões do Alloy no cabeçalho, no lugar da barra do sistema (REF-074). No Wayland, o Alloy também recusa a barra do servidor, que o KWin desenharia acima do cabeçalho. |
 | Desconhecida | Decoração padrão da plataforma, porque pode não haver outro modo de fechar a janela. |
 
 Respeitar as convenções do SO, como posição dos controles no macOS e comportamento nativo de restaurar ou tela cheia. A disponibilidade de cada ação depende das capacidades efetivas da janela. Resolver o estado antes da primeira exibição quando possível. O renderer não configura decorações por rota. [Padrão visual](DESIGN_SYSTEM.md#controles-de-janela-no-cabeçalho)
+
+**Comandos.** A WebView não recebe permissão de janela do Tauri. Ela usa `watch_window_frame`, que informa se há controles e se a janela está maximizada, e `control_window`, com minimizar, maximizar ou restaurar, mover e fechar. O backend recusa `control_window` quando os controles não são do Alloy.
 
 **Fechamento.** Encaminhar o pedido normal de fechamento da janela principal, feito pelo compositor, decoração nativa, atalho do sistema ou botão Alloy, ao mesmo fluxo no backend (por exemplo, `WindowEvent::CloseRequested` no Tauri). Em **Encerrar**, seguir a rotina de desligamento do aplicativo uma vez. Em **Minimizar para a bandeja**, interceptar o pedido e ocultar somente com bandeja funcional e caminho de retorno confirmado. Se a bandeja já estiver indisponível, seguir o fallback de encerramento. Se a operação de ocultar falhar, manter a janela acessível e indicar a falha. Se o host desaparecer enquanto a janela estiver oculta, recuperar a janela. A ação explícita **Sair** e a finalização solicitada pela sessão do SO encerram de fato. Uma terminação forçada pode impedir a aplicação da política. Minimizar normalmente é uma ação de janela separada. [Evento de fechamento do Tauri](https://docs.rs/tauri/latest/tauri/enum.WindowEvent.html#variant.CloseRequested) · [XDG Desktop Entry](https://specifications.freedesktop.org/desktop-entry/latest-single/) · [Negociação xdg-decoration](https://wayland.app/protocols/xdg-decoration-unstable-v1)
 
 ### Implementação da fundação
 
-A janela nasce invisível e solicita decoração de acordo com a sessão antes de ser apresentada. O Linux combina o backend GTK efetivo com os identificadores XDG da sessão. Hyprland reconhecido em GTK Wayland delega o gerenciamento ao compositor. Sessões convencionais, contraditórias ou desconhecidas conservam a decoração padrão. A fundação não expõe comandos de janela à WebView. O compositor pode impor sua própria decoração e o Tauri não fornece, por essa chamada, confirmação dos controles externos efetivos.
+A janela nasce invisível e solicita decoração de acordo com a sessão antes de ser apresentada. O Linux combina o backend GTK efetivo com os identificadores XDG da sessão. Hyprland reconhecido em GTK Wayland delega o gerenciamento ao compositor. Sessões convencionais trocam a decoração pelos botões do cabeçalho. Sessões contraditórias ou desconhecidas conservam a decoração padrão. O compositor pode impor sua própria decoração e o Tauri não fornece, por essa chamada, confirmação dos controles externos efetivos.
 
 Em Hyprland reconhecido, a janela não pede decoração. A barra GTK própria da REF-023 saiu na REF-073, junto com a opção que a mostrava. A decoração é resolvida uma vez, antes da primeira exibição. O fechamento normal encerra a janela principal. Bandeja e interceptação para ocultação pertencem à integração de sessão futura.
 

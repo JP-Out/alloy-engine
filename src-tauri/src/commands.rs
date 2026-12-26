@@ -35,6 +35,37 @@ pub fn unwatch_window_shown(window: tauri::WebviewWindow, id: u32) {
     let _ = (window, id);
 }
 
+/// Reports who controls the window and whether it is maximized, now and at each
+/// change. Silent where the system keeps the controls (REF-074).
+#[tauri::command]
+pub fn watch_window_frame(
+    window: tauri::WebviewWindow,
+    changes: tauri::ipc::Channel<alloy_core::window::WindowFrame>,
+) {
+    #[cfg(target_os = "linux")]
+    crate::platform::linux::frame::watch(&window, changes);
+    #[cfg(not(target_os = "linux"))]
+    let _ = (window, changes);
+}
+
+#[tauri::command]
+pub fn unwatch_window_frame(window: tauri::WebviewWindow, id: u32) {
+    #[cfg(target_os = "linux")]
+    crate::platform::linux::frame::unwatch(&window, id);
+    #[cfg(not(target_os = "linux"))]
+    let _ = (window, id);
+}
+
+/// Window controls of the header. Refused where the application does not own
+/// them.
+#[tauri::command]
+pub fn control_window(
+    window: tauri::WebviewWindow,
+    action: alloy_core::window::WindowAction,
+) -> Result<(), CommandError> {
+    crate::platform::control_window(&window, action)
+}
+
 pub struct Preferences {
     directory: Result<PathBuf, CommandError>,
     store: Mutex<Option<PreferenceStore>>,

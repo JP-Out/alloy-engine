@@ -22,6 +22,8 @@ import {
   type InventorySnapshot,
   type DeviceSnapshot,
   type SessionServices,
+  type WindowAction,
+  type WindowFrame,
 } from "./contracts";
 
 function verifyInventory(snapshot: InventorySnapshot) {
@@ -83,6 +85,28 @@ export function watchWindowShown(onChange: (shown: boolean) => void) {
       );
     },
   };
+}
+
+/**
+ * Avisa se os botões da janela são do Alloy e se ela está maximizada. Fica em
+ * silêncio onde o sistema ou o compositor cuida da janela.
+ */
+export function watchWindowFrame(onChange: (frame: WindowFrame) => void) {
+  const changes = new Channel<WindowFrame>(onChange);
+  void invoke("watch_window_frame", { changes }).catch(() => undefined);
+  return {
+    close() {
+      changes.onmessage = () => {};
+      void invoke("unwatch_window_frame", { id: changes.id }).catch(
+        () => undefined,
+      );
+    },
+  };
+}
+
+/** Uma recusa não muda nada: a janela continua como está. */
+export function controlWindow(action: WindowAction) {
+  void invoke("control_window", { action }).catch(() => undefined);
 }
 
 export const loadDeviceSnapshot = (id: DeviceId, generation: number) =>
