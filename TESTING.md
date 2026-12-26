@@ -2492,6 +2492,26 @@ Operações: `poll` (consulta periódica), `setting` (ajuste ao vivo), `memory_r
 
 **Não verificado.** Um bloqueio real no A50 e a entrada correspondente na tela. Provocar a falha no aparelho não faz parte desta entrega. Se o Alloy for encerrado no instante da falha, o motivo pode se perder, e a próxima abertura mostra `already_blocked`.
 
+## REF-068 · Stable e Dev juntos e consulta sem resposta
+
+Validação de 26/12/2026, só com A50 simulado: um pseudoterminal no lugar do `/dev/hidraw0`, um `/sys` de umockdev e os aplicativos compilados, na mesma conta e com a mesma raiz de segurança. Só nesta compilação, o fingerprint do descritor foi trocado pelo do simulador. Nenhum aparelho foi usado.
+
+| Situação | Resultado |
+| --- | --- |
+| Stable e Dev abertos com menos de 1 s de diferença, oito vezes (quatro com a 0.2.0, quatro com a `dcbccd5`), encerrados com SIGTERM ou SIGKILL | Nenhum bloqueio; todas as consultas respondidas |
+| Headset desligado ao abrir a 0.2.0 | Só a consulta de estado; nenhum bloqueio |
+| A base diz que o headset está ligado, mas ele não responde, 0.2.0 | Bloqueio 1,84 s depois de abrir |
+| O mesmo, `dcbccd5` | Bloqueio 1,35 s depois de abrir, `HeadsetMajor` sem resposta |
+
+O tempo é o da abertura mais o limite de 1,2 s da consulta. Uma falha em qualquer consulta da abertura daria um tempo parecido, então a medida não diz qual falhou em 23/12/2026. Os tempos são de uma medida cada, em compilação de depuração.
+
+**Bloqueio preventivo de outro canal** (`a50_read.rs`, `safety.rs`):
+
+- `the_armed_block_of_the_other_channel_is_not_read_as_a_quarantine` falha sem a correção: abrir o Alloy, ou usar outro aparelho, durante uma escrita do outro canal deixava o A50 bloqueado até reabrir.
+- `the_block_left_by_the_other_channel_is_a_quarantine_once_its_lock_is_free` confirma que a escrita interrompida continua bloqueando.
+
+**Não verificado.** O A50 real e a escrita simultânea pelas duas janelas; esse caso só passou em teste automatizado.
+
 ## REF-050 · Controles do mouse DEX
 
 **Ajuste e gravação só com mouse simulado.** O mouse real é só lido: [leitura do DEX](#leitura-do-mouse-dex-pelo-app).

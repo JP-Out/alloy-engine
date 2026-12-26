@@ -1910,15 +1910,18 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 ### REF-068 — Guardar e mostrar o motivo do bloqueio de segurança do A50
 
 - **Data:** 23/12/2026
-- **Status:** Pendente — causa desconhecida. O motivo do próximo bloqueio já fica guardado (24/12/2026), sem mudança na tela nem na regra do bloqueio; validado só em testes automatizados.
+- **Status:** Pendente — causa provável, sem prova: uma consulta sem resposta ao abrir o Alloy (26/12/2026). O motivo do próximo bloqueio já fica guardado (24/12/2026). A tela não mudou.
 - **Solução parcial:** O primeiro motivo de cada bloqueio entra uma vez em **Configurações → Registros do aplicativo**, como `a50_usb_block`, com a hora, a operação e o tipo de falha. Uma base já bloqueada ao abrir o Alloy aparece como `already_blocked`. [Códigos e validação](../TESTING.md#ref-068--motivo-do-bloqueio-de-segurança-do-a50).
-- **Falta:** Identificar a causa quando o bloqueio se repetir e decidir se a tela deve avisar.
+- **Falta:** Confirmar a causa pelo registro quando o bloqueio se repetir e decidir se a tela deve avisar.
 - **Área:** ASTRO A50 / Conexão / Segurança
 - **Categoria:** Investigação de falha
 - **Comportamento observado:** No ensaio das REFs 012 e 016, os slots não apareceram ao abrir o Equalizador nem ao religar o headset, e o painel mostrou "Leitura da memória indisponível". A base tinha um bloqueio de segurança criado às 12h02 daquele dia, horas antes do ensaio. Ele só saiu ao reconectar o USB da base; depois, a leitura funcionou.
 - **O que não se sabe:** Que falha criou o bloqueio e em que operação. O registro do sistema sugere que o Alloy foi aberto dois segundos antes, sem prova. O Alloy escreve o motivo só no terminal, e o registro em disco não o guarda.
 - **Comportamento desejado:** Descobrir a causa. Para isso, guardar nos registros do aplicativo o motivo, a hora e a operação que criaram o bloqueio, sem dados privados. Avaliar se a tela deve dizer que a base está bloqueada e que reconectar o USB a libera.
-- **A investigar (só leitura do código, 24/12/2026):** Qualquer uso de um aparelho, inclusive do VATA, relê todos os bloqueios. Se a outra versão do Alloy (Stable ou Dev) estiver no meio de uma escrita no A50, o bloqueio preventivo dela pode ser lido como definitivo até reabrir o Alloy. Não explica o arquivo das 12h02.
+- **Investigação de 26/12/2026, com A50 simulado** ([roteiro e medidas](../TESTING.md#ref-068--stable-e-dev-juntos-e-consulta-sem-resposta)):
+  - **Stable e Dev abertos juntos não criaram o bloqueio** em oito aberturas simultâneas. A trava do dispositivo separa as leituras dos dois.
+  - **Uma consulta sem resposta logo ao abrir cria.** Na 0.2.0, o arquivo surgiu 1,8 s depois de abrir, sem nenhum ajuste. Em 23/12, foram 2 s entre o programa aberto e o bloqueio. É a causa mais provável, sem prova: não se sabe qual consulta falhou nem por que o A50 não respondeu.
+  - **Defeito à parte, corrigido:** se um canal abrisse, ou usasse outro aparelho, durante uma escrita do outro canal no A50, lia o bloqueio preventivo como definitivo até ser reaberto. Isso não cria o arquivo e não explica as 12h02. Agora o bloqueio só conta quando a trava do dispositivo está livre; o de uma escrita interrompida continua valendo.
 - **Limites:** Não remover nem encurtar o bloqueio por causa desta ocorrência. Uma mudança visual pede protótipo aprovado.
 - **Critérios de aceite:** Um novo bloqueio deixa motivo, hora e operação consultáveis depois de fechar o Alloy; a causa desta ocorrência é identificada ou registrada como não reproduzida.
 - **Evidência:** [Ensaio no A50](../TESTING.md#resultado-no-a50--23122026-1).

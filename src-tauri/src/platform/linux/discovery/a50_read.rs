@@ -43,7 +43,7 @@ use crate::{
 };
 use alloy_core::{
     astro::equalizer::save_preflight::SaveBlock,
-    safety::{PhysicalSafety, ReleaseChannel},
+    safety::{PhysicalSafety, ReleaseChannel, SafetyFailure},
 };
 
 /// Next background read after another process held the device.
@@ -1716,7 +1716,18 @@ impl<'a> UsbBlocks<'a> {
         };
         let mut error = None;
         if retired.contains(ALL_USB) {
-            match a50_backup::blocked_usb(&dir) {
+            let listed = a50_backup::blocked_usb(&dir).map_err(|cause| cause.to_string());
+            let listed = match &self.source {
+                BlockSource::Shared(safety) => listed.and_then(|tokens| {
+                    safety
+                        .settled_blocks(tokens, |_| {
+                            a50_backup::blocked_usb(&dir).map_err(|_| SafetyFailure::Storage)
+                        })
+                        .map_err(|reason| format!("{reason:?}"))
+                }),
+                _ => listed,
+            };
+            match listed {
                 Ok(tokens) => {
                     retired.remove(ALL_USB);
                     self.persisted.extend(tokens.iter().cloned());
@@ -2248,6 +2259,61 @@ mod shared_block_tests {
         assert!(stable.acquire(TOKEN).is_ok());
         drop(_session);
         assert!(dev.acquire(TOKEN).is_ok());
+    }
+
+    /// REF-068: the preventive block of the other channel belongs to a write in
+    /// progress while that channel holds the device lock. Opening the application
+    /// or using another device at that moment does not read it as a quarantine.
+    #[test]
+    fn the_armed_block_of_the_other_channel_is_not_read_as_a_quarantine() {
+        const OTHER_DEVICE: &str = "5:6:7:8";
+        let dir = tempfile::tempdir().unwrap();
+        let (stable, dev) = pair(dir.path());
+        let mut dev_retired = BTreeSet::new();
+        let dev_blocks = UsbBlocks::shared(Some(&dev), &mut dev_retired);
+        let mut retired = BTreeSet::new();
+        let mut blocks = UsbBlocks::shared(Some(&stable), &mut retired);
+        let writing = dev.acquire(TOKEN).unwrap();
+        assert!(dev_blocks.arm(TOKEN));
+
+        // The Stable reads its keyboard, and a second one opens, during the write.
+        drop(stable.acquire(OTHER_DEVICE).unwrap());
+        blocks.sync(&mut retired, &BTreeSet::new());
+        let opened = test_safety(dir.path(), ReleaseChannel::Stable, STABLE_IDENTIFIER);
+        assert_eq!(opened.prepare(), PhysicalSafety::Ready);
+        let mut opened_retired = BTreeSet::new();
+        let _opened_blocks = UsbBlocks::shared(Some(&opened), &mut opened_retired);
+        // The device itself stays refused while the other channel owns it.
+        assert_eq!(
+            stable.acquire(TOKEN).err(),
+            Some(Refusal::InUse(Some(ReleaseChannel::Development)))
+        );
+
+        dev_blocks.disarm(TOKEN, &dev_retired, &BTreeSet::new());
+        drop(writing);
+        assert!(!usb_quarantined(&retired, TOKEN));
+        assert!(!usb_quarantined(&opened_retired, TOKEN));
+        assert!(stable.acquire(TOKEN).is_ok());
+    }
+
+    /// The same write cut by the end of its process, or without a clean end, still
+    /// quarantines: nobody holds the device lock and the block is there.
+    #[test]
+    fn the_block_left_by_the_other_channel_is_a_quarantine_once_its_lock_is_free() {
+        let dir = tempfile::tempdir().unwrap();
+        let (stable, dev) = pair(dir.path());
+        let mut dev_retired = BTreeSet::new();
+        let dev_blocks = UsbBlocks::shared(Some(&dev), &mut dev_retired);
+        let mut retired = BTreeSet::new();
+        let mut blocks = UsbBlocks::shared(Some(&stable), &mut retired);
+        let writing = dev.acquire(TOKEN).unwrap();
+        assert!(dev_blocks.arm(TOKEN));
+        drop(stable.acquire("5:6:7:8").unwrap());
+        drop(writing);
+        assert_eq!(stable.acquire(TOKEN).err(), Some(Refusal::Quarantined));
+        drop(stable.acquire("5:6:7:8").unwrap());
+        blocks.sync(&mut retired, &BTreeSet::new());
+        assert!(usb_quarantined(&retired, TOKEN));
     }
 
     /// The same flow with an inconclusive end keeps the block: the PipeWire
