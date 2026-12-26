@@ -11,6 +11,19 @@ A seção _Não publicado_ acumula o que já está na `main`. O PR _Prepara a re
 - Logitech G PRO X SUPERLIGHT 2 DEX, **só no canal Dev**: o Alloy encontra o mouse real, pelo cabo ou pelo receptor, e lê identificação, bateria, níveis de DPI, LOD e taxa. Não ajusta nem grava nada nele. Exige `ALLOY_DEX_READ=read-only` e uma regra de acesso que o pacote não instala. Na Stable, o mouse continua fora.
 - Botões de minimizar, maximizar e fechar no próprio cabeçalho, no lugar da barra do sistema, em ambientes com gerenciador de janelas. O cabeçalho move a janela, e dois cliques maximizam ou restauram. No Hyprland nada muda, e em ambiente não reconhecido a barra do sistema continua.
 
+### Alterado
+
+- ASTRO A50: o balanço agora tem **Chat à esquerda e Game à direita**, e se chama **Balanço Chat/Game**. O número segue a mesma ordem: em **75 / 25**, 75 é o Chat. Só a tela muda; os volumes e o headset funcionam como antes.
+- O ícone do Alloy na bandeja do sistema passa de azul para branco. O ícone do aplicativo continua azul.
+
+### Corrigido
+
+- Encerrar a Waybar, ou outra barra, com o Alloy na bandeja não abre mais a janela dele. O ícone volta junto com a barra.
+- O ícone da bandeja aparece logo que **Minimizar para a bandeja** é escolhido. Depois de **Iniciar minimizado**, ele podia não aparecer até a barra ser reiniciada.
+- Configurações: o leitor de tela lê os dados de **Sobre**, cada rótulo com o seu valor.
+- O contorno de foco só aparece ao navegar com Tab ou Shift+Tab. Antes, surgia também com o mouse, como ao cancelar **Editar dispositivo**, e ao apertar outras teclas.
+- ASTRO A50: sem o USB da base, Controles e Equalizador mostram o ícone de desconexão ao lado de **Desconectado**, e a linha **Headset** das Configurações mostra **Desconectado** em vez de **Sem resposta**. O mouse DEX, no canal Dev, usa os mesmos textos e o mesmo aviso.
+
 ## [0.3.0] - 2026-12-25
 
 Terceira Stable, de uso pessoal (_não redistribuir_). Dispositivos suportados: **ASTRO A50 Gen 4** e **Redragon VATA PRO K580RGB-PRO ABNT2**, revisão `0105`.

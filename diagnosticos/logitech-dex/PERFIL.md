@@ -141,26 +141,29 @@ A retenção é aferida em um ciclo pelo interruptor por lote. No A, a taxa do c
 
 ## Ensaio dos níveis de DPI · REF-050
 
-Preparado em 23/12/2026 e **não executado**. Prova a gravação dos níveis 2 a 5 (contados como na tela) e a escolha de um nível ao vivo. [Executor](niveis.py) e [simulações](test_niveis.py). Exige autorização específica para **quatro gravações do setor 1**, já contando a restauração.
+Preparado em 23/12/2026, revisto em 25/12/2026 e **não executado no aparelho**. Prova a gravação dos níveis 2 a 5 (contados como na tela) e a escolha de um nível ao vivo. [Executor](niveis.py) e [simulações](test_niveis.py). Exige autorização específica para **quatro gravações do setor 1**, já contando a restauração.
 
 ```
+python3 niveis.py <pasta do backup D41> --conferir
 python3 niveis.py <pasta do backup D41> --confirmacao niveis-4-gravacoes
 ```
+
+O primeiro comando só confere o backup, os programas e a situação do ensaio, sem abrir o mouse.
 
 | Fase | O que faz | Gravações |
 | --- | --- | --- |
 | cabo | Compara com o backup e grava X, Y e LOD dos níveis 2 a 5, com LODs alternados. A segunda gravação inverte os LODs | 2 |
 | ao-vivo | Depois de religar, confere a memória, escolhe os cinco níveis e um valor editado e alterna entre os níveis 1 e 5 | 0 |
 | receptor | Grava outros valores dos mesmos níveis e a taxa do rádio | 1 |
-| retencao | Desliga e liga pelo interruptor e confere pelo receptor | 0 |
+| retencao | Desliga e liga pelo interruptor, com 10 s de silêncio comprovado, e confere pelo receptor | 0 |
 | volta | Pelo cabo, devolve os 1530 bytes originais | 1 |
 | final | Depois de religar, confere os 1530 bytes | 0 |
 
-O script avisa cada ação física (cabo, receptor e interruptor), percebe quando ela foi feita e segue. Só há uma pergunta: se a velocidade do ponteiro mudou. A permissão temporária de acesso é pedida a cada conexão. Antes de cada gravação ele confere unidade, firmware, seis setores, carga e ausência de outro programa no mouse, e depois lê a memória duas vezes.
+O script avisa cada ação física (cabo, receptor e interruptor), percebe quando ela foi feita e segue. Só há uma pergunta: se a velocidade do ponteiro mudou. A permissão temporária de acesso pede a senha para dar e para retirar, em cada uma das seis conexões, se a conta ainda não tiver acesso à interface 02. O ensaio só começa com 50% de carga, o mínimo para gravar pelo receptor. Antes de cada gravação ele confere unidade, firmware, seis setores, carga e ausência de outro programa no mouse, e depois lê a memória duas vezes. Uma leitura sem resposta se repete, depois de 5 s descartando respostas atrasadas; um envio, nunca. Ctrl+C ou fechar a janela só vale depois do envio e da conferência. No cabo, o script percebe a reconexão, mas não comprova que o mouse foi desligado.
 
 **Aprovado se** cada imagem for relida igual, continuar igual depois de religar, os níveis escolhidos aparecerem no estado do sensor e a memória terminar igual ao backup. O deslocamento em DPI e a altura do LOD não são medidos.
 
-**Se parar no meio.** As fases concluídas são puladas ao rodar de novo.
+**Se parar no meio.** O script diz o motivo e se ficou gravação pela metade; o rastro fica em `erros.log`, na pasta privada. As fases concluídas são puladas ao rodar de novo.
 
 - **Antes de qualquer envio** (carga baixa, outro programa aberto, mouse em modo temporário): resolver a causa e repetir o mesmo comando. O diário da tentativa fica guardado.
 - **Depois de um envio:** o ensaio fica bloqueado, sem reenvio. A recuperação é um comando à parte, só pelo cabo e com autorização própria. Só o envio gasta a tentativa: se ela parar antes, pode ser repetida. Ela não grava se a memória já for a original nem se outro setor tiver mudado.
@@ -168,5 +171,7 @@ O script avisa cada ação física (cabo, receptor e interruptor), percebe quand
 ```
 python3 niveis.py <pasta do backup D41> --restaurar --confirmacao niveis-restaurar
 ```
+
+**Ensaio simulado em 25/12/2026.** O executor inteiro rodou com um mouse simulado, com nós, permissões, trava e terminal reais do Linux: percurso completo, cortes em cada gravação e na escolha ao vivo, carga baixa, enlace lento, leituras perdidas e ciclo curto do interruptor. A simulação não prova o comportamento do firmware, principalmente o estado da memória após um envio interrompido.
 
 **Se a restauração cair durante o envio,** o script não envia de novo. Manter o mouse no cabo, não abrir outro programa de mouse e guardar a pasta privada do ensaio. O próximo passo é só leitura: duas leituras dos seis setores, para comparar com o backup D41. Memória igual ao backup encerra o caso. Se só o setor 1 estiver diferente, com leituras iguais entre si, uma nova gravação do backup pede análise do diário e outra autorização. Leituras instáveis, CRC inválido persistente ou outro setor alterado impedem gravar. O backup não garante recuperação se o mouse deixar de responder.

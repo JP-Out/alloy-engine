@@ -261,11 +261,13 @@ h1[tabindex="-1"]:focus {
 }
 
 /*
- * Foco restaurado após Esc, ou deixado pelo ponteiro antes de Esc: sem contorno
- * até a próxima tecla de navegação (REF-004 e REF-008).
+ * O contorno de foco só aparece na navegação por Tab (REF-078): a marca da raiz
+ * vem de `src/lib/focus-ring.ts`. Vale para todo contorno, inclusive o de quem
+ * envolve o campo focado e o nativo do navegador. Outro destaque de foco que não
+ * use `outline` precisa começar por `:root[data-focus-ring]`.
  */
-[data-quiet-focus][data-quiet-focus]:focus-visible {
-  outline: 0;
+:root:not([data-focus-ring]) :focus-within {
+  outline: 0 !important;
 }
 
 .alloy-button:disabled {
@@ -495,6 +497,11 @@ h1[tabindex="-1"]:focus {
 /* Especificidade baixa de propósito: o hover vence, como no Noise Gate. */
 .alloy-select-list [aria-selected="true"] {
   background: var(--alloy-selected);
+}
+
+/* A opção alcançada pelas setas usa o destaque do hover (REF-078). */
+.alloy-select-list[data-arrows] [role="option"]:focus {
+  background: var(--alloy-hover);
 }
 
 .alloy-select-list [role="option"][aria-disabled="true"] {

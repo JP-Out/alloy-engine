@@ -330,9 +330,9 @@ export function SliderControl({
         />
       </div>
       <div className="astro-scale" aria-hidden>
-        <span>{balance ? "Game" : "0%"}</span>
+        <span>{balance ? "Chat" : "0%"}</span>
         {balance && <span>{t("Equilíbrio")}</span>}
-        <span>{balance ? "Chat" : "100%"}</span>
+        <span>{balance ? "Game" : "100%"}</span>
       </div>
       {value !== null && !balance && value > 100 && (
         <p className="astro-capability">{t("Ganho externo acima de 100%.")}</p>
@@ -348,9 +348,23 @@ export function SliderControl({
   );
 }
 
-export const BalanceControl = (
-  props: Omit<SliderProps, "balance" | "continuous">,
-) => <SliderControl {...props} balance continuous />;
+/**
+ * Chat à esquerda e Game à direita (REF-071). A posição do backend tem o sentido
+ * oposto (−100 é só Game); a troca de sinal acontece só aqui.
+ */
+export const BalanceControl = ({
+  value,
+  onCommit,
+  ...props
+}: Omit<SliderProps, "balance" | "continuous">) => (
+  <SliderControl
+    {...props}
+    value={value === null ? null : 0 - value}
+    onCommit={(position) => onCommit(0 - position)}
+    balance
+    continuous
+  />
+);
 
 export function LevelMeter({
   frame,
