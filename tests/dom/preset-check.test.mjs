@@ -85,7 +85,7 @@ test("ao sair da prévia, o foco do clique não mantém as opções visíveis", 
     /opacity: 1;/,
   );
   for (const selector of [
-    ".eq-preset-row:has(:focus-visible) .eq-menu-trigger",
+    ":root[data-focus-ring] .eq-preset-row:has(:focus-visible) .eq-menu-trigger",
     '.eq-preset-row .eq-menu-trigger[data-state="open"]',
   ]) {
     assert.match(body(selector), /opacity: 1;/);

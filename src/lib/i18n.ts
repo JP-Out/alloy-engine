@@ -602,7 +602,7 @@ const english = {
   Desligado: "Off",
   Carregando: "Charging",
   Descarregando: "Discharging",
-  "Balanço Game/Chat": "Game/Chat balance",
+  "Balanço Chat/Game": "Chat/Game balance",
   Áudio: "Audio",
   "Áudio do sistema": "System audio",
   "Volume Game": "Game volume",

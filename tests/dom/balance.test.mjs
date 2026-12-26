@@ -1,4 +1,4 @@
-// REF-018: o Balanço Game/Chat na tela Controles. Bloqueado com motivo quando o
+// REF-018 e REF-071: o Balanço Chat/Game na tela Controles. Bloqueado com motivo quando o
 // backend não publica posição; com posição, cada gesto vira uma intenção para as
 // duas saídas exibidas, e "Centralizar" pede o centro.
 // Roda em processo próprio (veja o script `test`): registra globais de DOM.
@@ -115,7 +115,7 @@ async function controls(balance, { routes = both, reset = false } = {}, run) {
   );
   await settle();
   const label = [...container.querySelectorAll("label")].find(
-    (item) => item.textContent === "Balanço Game/Chat",
+    (item) => item.textContent === "Balanço Chat/Game",
   );
   const slider = document.getElementById(label.htmlFor);
   const block = slider.closest(".astro-slider");
@@ -125,6 +125,10 @@ async function controls(balance, { routes = both, reset = false } = {}, run) {
       slider,
       value: block.querySelector("output").textContent,
       reason: block.querySelector(".astro-capability")?.textContent ?? null,
+      ends: [...block.querySelectorAll(".astro-scale span")].map(
+        (item) => item.textContent,
+      ),
+      fill: block.querySelector(".astro-slider-track").style,
       center: [...container.querySelectorAll("button")].find(
         (item) => item.textContent === "Centralizar",
       ),
@@ -152,34 +156,52 @@ test("without a published position the balance is closed and says why", async ()
   });
 });
 
-test("with a position, a gesture asks for it on the two routes shown", async () => {
-  await controls(
-    0,
-    {},
-    async ({ slider, value, reason, center, intents, text }) => {
-      assert.equal(slider.disabled, false);
-      assert.equal(value, "50 / 50");
-      assert.equal(reason, null);
-      assert.ok(!text.includes("Experimental"));
-      assert.equal(center, undefined);
-      await act(async () => {
-        Object.getOwnPropertyDescriptor(
-          window.HTMLInputElement.prototype,
-          "value",
-        ).set.call(slider, "100");
-        slider.dispatchEvent(new window.Event("input", { bubbles: true }));
-      });
-      await settle();
-      assert.deepEqual(intents, [
-        { kind: "balance", gameInstance: 4, chatInstance: 7, position: 100 },
-      ]);
-    },
-  );
+// Chat à esquerda, Game à direita. No backend, 100 é só Chat e −100, só Game.
+for (const [side, handle, position] of [
+  ["left", "-100", 100],
+  ["right", "100", -100],
+])
+  test(`with a position, the ${side} end asks for it on the two routes shown`, async () => {
+    await controls(
+      0,
+      {},
+      async ({ slider, value, reason, center, ends, intents, text }) => {
+        assert.equal(slider.disabled, false);
+        assert.equal(slider.value, "0");
+        assert.equal(value, "50 / 50");
+        assert.deepEqual(ends, ["Chat", "Equilíbrio", "Game"]);
+        assert.equal(reason, null);
+        assert.ok(!text.includes("Experimental"));
+        assert.equal(center, undefined);
+        await act(async () => {
+          Object.getOwnPropertyDescriptor(
+            window.HTMLInputElement.prototype,
+            "value",
+          ).set.call(slider, handle);
+          slider.dispatchEvent(new window.Event("input", { bubbles: true }));
+        });
+        await settle();
+        assert.deepEqual(intents, [
+          { kind: "balance", gameInstance: 4, chatInstance: 7, position },
+        ]);
+      },
+    );
+  });
+
+test("the handle, the fill and the spoken value lean to the louder side", async () => {
+  // 25 no backend abaixa o Game: a alça vai para o Chat, à esquerda.
+  await controls(25, {}, ({ slider, value, fill }) => {
+    assert.equal(slider.value, "-25");
+    assert.equal(value, "62,5 / 37,5");
+    assert.equal(slider.getAttribute("aria-valuetext"), value);
+    assert.equal(fill.getPropertyValue("--fill-start"), "37.5%");
+    assert.equal(fill.getPropertyValue("--fill-width"), "12.5%");
+  });
 });
 
 test("away from the centre, Centralizar asks for it back", async () => {
   await controls(-25, {}, async ({ value, center, intents }) => {
-    assert.equal(value, "62,5 / 37,5");
+    assert.equal(value, "37,5 / 62,5");
     await act(async () => center.click());
     await settle();
     assert.deepEqual(intents, [

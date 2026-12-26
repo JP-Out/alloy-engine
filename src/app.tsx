@@ -55,7 +55,7 @@ import {
   type Appearance,
   type ReloadState,
 } from "./features/navigation/reload";
-import { guardSilentKeys, quietFocus } from "./lib/quiet-focus";
+import { quietFocus, trackFocusRing } from "./lib/focus-ring";
 import { DeviceSettingsTop } from "./features/settings/device-name";
 import {
   effectiveDevices,
@@ -584,7 +584,7 @@ function AppContent({
     reloadRefreshed.current = true;
     refreshAfterReload();
   }, [reloaded]);
-  useEffect(() => guardSilentKeys(window), []);
+  useEffect(() => trackFocusRing(window), []);
 
   return (
     <div className="alloy-window bg-background text-foreground">

@@ -117,7 +117,7 @@
   margin-block-end: 8px;
 }
 
-.settings-card h2:focus-visible {
+:root[data-focus-ring] .settings-card h2:focus-visible {
   text-decoration: underline;
   text-underline-offset: 4px;
 }
@@ -786,7 +786,8 @@
 }
 
 /* :focus, não :focus-visible: no WebKitGTK, o rádio alcançado pelas setas não
-   responde a :focus-visible e o contorno sumiria. */
+   responde a :focus-visible e o contorno sumiria. No clique, quem o esconde é a
+   regra global da REF-078. */
 .device-editor-field [type="radio"]:focus {
   outline: 2px solid var(--alloy-accent);
   outline-offset: 3px;

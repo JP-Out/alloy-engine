@@ -5,7 +5,7 @@ escolhe níveis ao vivo e devolve a memória original. O script avisa cada açã
 física, espera por ela e segue sozinho. São quatro gravações do setor 1, já
 contando a restauração. Uma falha interrompe tudo. Antes de qualquer envio, basta
 repetir o comando; depois, sem reenvio, só `--restaurar`, com autorização
-própria, volta a gravar.
+própria, volta a gravar. `--conferir` só lê arquivos locais, sem abrir o mouse.
 """
 import argparse
 import binascii
@@ -13,8 +13,13 @@ from contextlib import contextmanager
 import fcntl
 import os
 from pathlib import Path
+import select
+import shutil
+import signal
 import struct
+import sys
 import time
+import traceback
 
 from acesso import acesso_hid
 import backup_perfil as b
@@ -27,6 +32,13 @@ from setor_radio import carga
 from sonda import Consulta, exigir, hid, localizar_cabo
 
 GRAVACOES = 4
+# Pelo receptor a bancada exige 50%. O ensaio só começa se puder chegar até lá.
+CARGA_INICIAL = 50
+SILENCIO = 10  # Segundos com o mouse desligado, para provar o ciclo de energia.
+ATRASO = 5  # Segundos à espera de uma resposta atrasada antes de seguir.
+SINAIS = {signal.SIGINT, signal.SIGTERM, signal.SIGHUP}
+# Minutos até o fim, contando esta fase. Estimativa para mostrar na tela.
+FALTAM = {"cabo": 5, "ao-vivo": 4, "receptor": 3, "retencao": 2, "volta": 2, "final": 1}
 FASES = ("cabo", "ao-vivo", "receptor", "retencao", "volta", "final")
 ORIGINAL = ((800, 800, 2), (1200, 1200, 2), (1600, 1600, 2), (2400, 2400, 2), (3200, 3200, 2))
 # Taxa do receptor, taxa do cabo e os níveis 2 a 5. O nível 1 não muda. Entre
@@ -68,14 +80,24 @@ def montar(base):
 
 def esperar(texto, pronto, limite=900):
     """Mostra uma ação física e segue assim que ela aparece."""
-    print("\n>>> " + texto, flush=True)
+    print(f"\n>>> {texto}\n    Esperando você. O teste segue sozinho quando perceber.", flush=True)
     fim = time.monotonic() + limite
     while time.monotonic() < fim:
         if pronto():
-            print("Certo, seguindo.", flush=True)
+            print("Certo. Agora é com o programa: não mexa em nada até o próximo aviso.", flush=True)
             return
         time.sleep(0.5)
-    raise RuntimeError("A ação não foi vista a tempo. Nada foi enviado")
+    raise RuntimeError("A ação não foi vista a tempo")
+
+
+@contextmanager
+def sem_interrupcao():
+    """Fechar a janela ou apertar Ctrl+C só vale depois do envio e da conferência."""
+    antes = signal.pthread_sigmask(signal.SIG_BLOCK, SINAIS)
+    try:
+        yield
+    finally:
+        signal.pthread_sigmask(signal.SIG_SETMASK, antes)
 
 
 def presente(radio):
@@ -93,38 +115,76 @@ def trocar(texto, radio, instancia=None):
         alvo = presente(radio)
         return alvo and f"{alvo[1]}:{alvo[2]}:" != (instancia or "").rsplit(":", 1)[0] + ":"
 
-    if instancia or not pronto():
+    if not pronto():
         esperar(texto, pronto)
     time.sleep(1)
+
+
+def descartar_atrasadas(fd):
+    """Uma resposta atrasada valeria para o pedido seguinte ou cairia no meio de um envio."""
+    fim = time.monotonic() + ATRASO
+    while (resta := fim - time.monotonic()) > 0:
+        if select.select([fd], [], [], resta)[0]:
+            exigir(os.read(fd, 64), "Interface HID desconectada")
+
+
+class Leitor(Consulta):
+    """Repete uma leitura sem resposta. Os envios do ensaio não passam por aqui."""
+
+    def get(self, recurso, fn=0, dados=b""):
+        for _ in range(4):
+            try:
+                return super().get(recurso, fn, dados)
+            except TimeoutError:
+                descartar_atrasadas(self.fd)
+        return super().get(recurso, fn, dados)
 
 
 class Conexao:
     def __init__(self, fd, alvo, no, radio):
         self.fd, self.alvo, self.no, self.radio = fd, alvo, no, radio
         self.instancia = f"{alvo[1]}:{alvo[2]}:{os.fstat(fd).st_ino}"
-        self.q = Consulta(fd, 1 if radio else 255)
+        self.q = Leitor(fd, 1 if radio else 255)
 
     def conferir(self):
         localizar = localizar_receptor if self.radio else localizar_cabo
         exigir(localizar() == self.alvo and os.path.samestat(os.fstat(self.fd), self.no.stat()),
                "Instância ou acesso mudou")
 
+    def responde(self):
+        self.conferir()
+        try:
+            Consulta(self.fd, self.q.alvo).get(0, 0, b"\0\3")
+            return True
+        except (RuntimeError, OSError):
+            return False
+
     def preparar(self, unidade):
         self.conferir()
         e.livre(self.no, aberto=True)
         if self.radio:
             vinculo(self.fd)
+        # Ao trocar de transporte, o mouse leva alguns segundos para responder.
+        if not self.responde():
+            if not any(self.responde() for _ in range(5)):
+                esperar("Ligue o mouse e mexa nele.", self.responde)
+            descartar_atrasadas(self.fd)
         exigir(b.sha(self.q.identidade()) == unidade, "Unidade divergente")
         for recurso in (0x8100, 0x2202, 0x8061, 0x1004):
             self.q.descobrir(recurso)
         exigir(self.q.indices[0x8100] == 13, "Índice divergente")
 
-    def bateria(self, log):
+    def bateria(self, log, minimo=30):
         if self.radio:
             log("carga", percentual=carga(self.q))
             return
-        lida = self.q.get(0x1004, 1)
-        exigir(30 <= lida[0] <= 100 and lida[2] in (1, 2, 3), "Carga USB insuficiente ou incerta")
+        for _ in range(10):
+            lida = self.q.get(0x1004, 1)
+            if lida[2] in (1, 2, 3):
+                break
+            time.sleep(1)  # Logo depois de ligar o cabo, o mouse ainda não indica a carga.
+        exigir(minimo <= lida[0] <= 100 and lida[2] in (1, 2, 3),
+               f"Carga USB insuficiente ou incerta: {lida[0]}%, mínimo {minimo}%")
         log("carga", percentual=lida[0])
 
 
@@ -192,8 +252,14 @@ class Ensaio:
 
     def ler(self, conexao, imagem, log, etapa):
         """Duas leituras integrais iguais à imagem, guardadas na pasta privada."""
-        dupla(conexao.q, self.unidade, imagem, conexao.radio, conexao.conferir, self.raiz, log,
-              etapa)
+        for tentativa in range(3):
+            try:
+                return dupla(conexao.q, self.unidade, imagem, conexao.radio, conexao.conferir,
+                             self.raiz, log, etapa)
+            except TimeoutError:  # As consultas ao receptor não passam pelo `Leitor`.
+                if tentativa == 2:
+                    raise
+                descartar_atrasadas(conexao.fd)
 
     def gravar(self, conexao, de, para, log, etapa):
         exigir(e.referencia(self.d41)[::2] == (self.base, self.unidade), "Backup mudou")
@@ -201,15 +267,17 @@ class Ensaio:
         conexao.bateria(log)
         contexto(conexao.q, de, conexao.radio)
         exigir(b.sha(conexao.q.get(3)) == self.unidade, "Identidade mudou")
-        log("transacao", etapa=etapa, origem=b.sha(de), destino=b.sha(para))
-        e.transmitir(conexao.fd, 13, para, conexao.conferir, log, ativo=True,
-                     radio=conexao.radio, autorizadas=self.autorizadas)
-        self.ler(conexao, para, log, etapa)
+        with sem_interrupcao():
+            log("transacao", etapa=etapa, origem=b.sha(de), destino=b.sha(para))
+            e.transmitir(conexao.fd, 13, para, conexao.conferir, log, ativo=True,
+                         radio=conexao.radio, autorizadas=self.autorizadas)
+            self.ler(conexao, para, log, etapa)
 
     def cabo(self):
         trocar("Tire o receptor e ligue o mouse pelo cabo.", radio=False)
         with conectar(False) as c, self.fase(c, "cabo") as log:
             self.ler(c, self.base, log, "backup")
+            c.bateria(log, CARGA_INICIAL)
             self.gravar(c, self.base, self.imagens["cabo-1"], log, "cabo-1")
             self.gravar(c, self.imagens["cabo-1"], self.imagens["cabo-2"], log, "cabo-2")
 
@@ -224,16 +292,18 @@ class Ensaio:
                 for numero, valores in (*enumerate(niveis, 1), (3, EDITADO)):
                     self.escolher(c, valores)
                     log("nivel", numero=numero, valores=valores)
-                print("\nMexa o mouse. O DPI vai alternar entre 800 e 3.220 a cada 3 segundos.",
-                      flush=True)
-                for numero in (1, 5, 1, 5):
+                print("\nMexa o mouse por 15 segundos. O DPI vai alternar entre 800 e 3.220.", flush=True)
+                # Termina no nível 1, que é o que a memória aplica fora do modo temporário.
+                for numero in (1, 5, 1, 5, 1):
                     self.escolher(c, niveis[numero - 1])
                     print("nível", numero, flush=True)
                     time.sleep(3)
             finally:
                 self.enviar(c, "modo", 1)
             self.ler(c, imagem, log, "memoria-intacta")
-            log("ponteiro", mudou=perguntar("O ponteiro acelerou e desacelerou junto? [s/n] "))
+            log("ponteiro", mudou=perguntar(
+                "\nEsperando você: digite s ou n e aperte Enter.\n"
+                "O ponteiro acelerou e desacelerou junto? [s/n] "))
 
     @staticmethod
     def enviar(conexao, campo, valores):
@@ -261,19 +331,19 @@ class Ensaio:
 
     @staticmethod
     def religar_pelo_interruptor(conexao):
-        """O receptor continua ligado: o ciclo aparece como silêncio e volta."""
-        def responde():
-            try:
-                Consulta(conexao.fd, 1).get(0, 0, b"\0\3")
-                return True
-            except (RuntimeError, OSError):
-                return False
-
-        esperar("Desligue o mouse pelo interruptor e espere o próximo aviso.",
-                lambda: not any(responde() for _ in range(3)))
-        time.sleep(10)
-        esperar("Ligue o mouse e mexa nele.", responde)
-        time.sleep(1)
+        """O receptor continua ligado: o ciclo aparece como 10 s de silêncio e volta."""
+        while True:
+            esperar("Desligue o mouse pelo interruptor e espere o próximo aviso.",
+                    lambda: not any(conexao.responde() for _ in range(3)))
+            print(f"Contando {SILENCIO} segundos com o mouse desligado.", flush=True)
+            fim = time.monotonic() + SILENCIO
+            while time.monotonic() < fim and not conexao.responde():
+                time.sleep(0.2)
+            if time.monotonic() >= fim:
+                break
+            print(f"O mouse voltou antes dos {SILENCIO} segundos.", flush=True)
+        esperar("Ligue o mouse e mexa nele.", conexao.responde)
+        descartar_atrasadas(conexao.fd)
 
     def volta(self):
         trocar("Tire o receptor e ligue o mouse pelo cabo.", radio=False)
@@ -295,9 +365,44 @@ class Ensaio:
             if self.feita(fase):
                 print(f"[{numero}/{len(FASES)}] {fase}: já concluída", flush=True)
                 continue
-            print(f"\n[{numero}/{len(FASES)}] {fase}", flush=True)
+            print(f"\n[{numero}/{len(FASES)}] {fase} · falta cerca de {FALTAM[fase]} min", flush=True)
             passos[fase]()
         print("\nPronto. Os 1.530 bytes do mouse são iguais aos do começo.", flush=True)
+
+    def conferir(self):
+        """Tudo o que dá para saber sem abrir o mouse: backup, programas e situação."""
+        faltam = [nome for nome in ("fuser", "pgrep", "getfacl", "setfacl", "lxsudo")
+                  if not shutil.which(nome)]
+        exigir(not faltam, "Programas ausentes: " + ", ".join(faltam))
+        print("Backup D41 íntegro e três imagens montadas.")
+        exigir(not (self.raiz / "restaurar").exists(), "Ensaio encerrado pela restauração")
+        feitas = [fase for fase in FASES if self.feita(fase)]
+        print("Fases concluídas:", ", ".join(feitas) or "nenhuma")
+
+    def pendente(self):
+        """Uma gravação foi enviada e a fase dela não terminou."""
+        return any(self.eventos(fase, "transacao") and not self.eventos(fase, "confirmada")
+                   for fase in FASES)
+
+    def explicar(self, erro):
+        """O motivo da parada e o que fazer. O rastro completo fica na pasta privada."""
+        if self.raiz.exists():
+            fd = os.open(self.raiz / "erros.log", os.O_WRONLY | os.O_CREAT | os.O_APPEND
+                         | os.O_NOFOLLOW, 0o600)
+            with os.fdopen(fd, "a") as arq:
+                traceback.print_exception(erro, file=arq)
+        if self.eventos("restaurar", "confirmada"):
+            saida = "A restauração já devolveu a memória original. Não há o que repetir."
+        elif self.eventos("restaurar", "transacao"):
+            saida = "A restauração foi enviada e não terminou. Não repita. Deixe o mouse no cabo."
+        elif self.pendente():
+            saida = ("Uma gravação começou e a fase não terminou. O ensaio não continua sozinho.\n"
+                     "Deixe o mouse ligado e chame o responsável pelo ensaio.")
+        else:
+            saida = ("Nenhuma gravação ficou pela metade. Resolva o motivo acima, desligue e ligue "
+                     "o mouse\ne repita o comando.")
+        motivo = str(erro) or "interrompido"
+        print(f"\nPAROU: {motivo}\n{saida}", flush=True)
 
     def restaurar(self):
         """Devolve o setor 1 depois de uma falha, com um envio só e pelo cabo."""
@@ -325,8 +430,11 @@ class Ensaio:
                 exigir(e.referencia(self.d41)[::2] == (self.base, self.unidade), "Backup mudou")
                 e.livre(c.no, aberto=True)
                 c.bateria(log)
-                log("transacao", etapa="restaurar", origem=b.sha(atual), destino=b.sha(self.base))
-                e.transmitir(c.fd, 13, self.base, c.conferir, log, ativo=True)
+                with sem_interrupcao():
+                    log("transacao", etapa="restaurar", origem=b.sha(atual),
+                        destino=b.sha(self.base))
+                    e.transmitir(c.fd, 13, self.base, c.conferir, log, ativo=True)
+                    self.ler(c, self.base, log, "original")
             self.ler(c, self.base, log, "original")
         print("\nMemória original de volta.", flush=True)
 
@@ -338,16 +446,38 @@ def perguntar(texto):
             return resposta == "s"
 
 
-if __name__ == "__main__":
+def encerrar(*_):
+    """Fechar a janela passa pelo mesmo caminho do Ctrl+C e devolve o modo do mouse."""
+    raise KeyboardInterrupt
+
+
+def principal():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("d41", type=Path, help="pasta do backup de referência")
-    parser.add_argument("--restaurar", action="store_true")
-    parser.add_argument("--confirmacao", required=True,
+    acao = parser.add_mutually_exclusive_group()
+    acao.add_argument("--restaurar", action="store_true")
+    acao.add_argument("--conferir", action="store_true")
+    parser.add_argument("--confirmacao",
                         help="niveis-4-gravacoes, ou niveis-restaurar com --restaurar")
     args = parser.parse_args()
+    if args.conferir:
+        Ensaio(args.d41).conferir()
+        return 0
     esperada = "niveis-restaurar" if args.restaurar else f"niveis-{GRAVACOES}-gravacoes"
     exigir(args.confirmacao == esperada, "Confirmação divergente")
-    if args.restaurar:
-        Ensaio(args.d41).restaurar()
-    else:
-        Ensaio(args.d41).executar(perguntar)
+    for sinal in SINAIS:
+        signal.signal(sinal, encerrar)
+    ensaio_niveis = Ensaio(args.d41)
+    try:
+        if args.restaurar:
+            ensaio_niveis.restaurar()
+        else:
+            ensaio_niveis.executar(perguntar)
+        return 0
+    except (Exception, KeyboardInterrupt) as erro:
+        ensaio_niveis.explicar(erro)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(principal())

@@ -94,12 +94,14 @@ const fire = (element, type, init = {}, Type = window.PointerEvent) =>
   });
 const over = (element, pointerType = "mouse") =>
   fire(element, "pointerover", { pointerType });
-/** Foco como o do teclado: happy-dom não calcula `:focus-visible`. */
+/** Foco como o do Tab: happy-dom não calcula `:focus-visible`. */
 async function keyboardFocus(element) {
   const matches = element.matches.bind(element);
   element.matches = (selector) =>
     selector === ":focus-visible" || matches(selector);
+  document.documentElement.setAttribute("data-focus-ring", "");
   await act(async () => element.focus());
+  document.documentElement.removeAttribute("data-focus-ring");
   delete element.matches;
 }
 async function escape() {
@@ -149,6 +151,18 @@ test("foco de teclado mostra na hora; perder o foco esconde", async () => {
   assert.deepEqual(tips(), ["Equalizador"]);
   await act(async () => get("#a").blur());
   assert.deepEqual(tips(), []);
+});
+
+test("o foco devolvido depois do mouse não abre a dica (REF-078)", async () => {
+  const target = get("#a");
+  const matches = target.matches.bind(target);
+  // O WebKit pode responder `:focus-visible` também aqui.
+  target.matches = (selector) =>
+    selector === ":focus-visible" || matches(selector);
+  await act(async () => target.focus());
+  delete target.matches;
+  assert.deepEqual(tips(), []);
+  await act(async () => target.blur());
 });
 
 test("o ponteiro sobre o alvo com foco não pisca nem reinicia a dica", async () => {

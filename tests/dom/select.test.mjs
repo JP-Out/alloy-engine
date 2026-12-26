@@ -115,7 +115,7 @@ const options = () =>
     option.textContent.trim(),
   );
 const focused = () => document.activeElement?.textContent.trim() ?? null;
-const quiet = (element) => element.hasAttribute("data-quiet-focus");
+const ring = () => document.documentElement.hasAttribute("data-focus-ring");
 const named = (element) =>
   element
     .getAttribute("aria-labelledby")
@@ -192,8 +192,10 @@ test("teclado: setas abrem e percorrem; Esc e Tab fecham no gatilho", async () =
     await press("ArrowDown", language);
     assert.ok(list(), "aberta pela seta");
     assert.equal(focused(), "Português");
+    assert.equal(list().hasAttribute("data-arrows"), false);
     await press("ArrowDown");
     assert.equal(focused(), "English");
+    assert.equal(list().hasAttribute("data-arrows"), true, "destaque próprio");
     await press("ArrowDown");
     assert.equal(focused(), "Idioma do sistema", "volta ao início");
     await press("End");
@@ -209,7 +211,7 @@ test("teclado: setas abrem e percorrem; Esc e Tab fecham no gatilho", async () =
     assert.equal(list(), null);
     assert.ok(document.querySelector(".settings-page"), "rota mantida");
     assert.equal(document.activeElement === language, true);
-    assert.equal(quiet(language), false, "aberta pelo teclado, foco visível");
+    assert.equal(ring(), false, "setas e Esc não mostram o contorno");
     assert.deepEqual(updates, [], "nada foi gravado");
 
     // Tab dentro da lista fecha e o foco volta ao gatilho.
@@ -218,6 +220,7 @@ test("teclado: setas abrem e percorrem; Esc e Tab fecham no gatilho", async () =
     await press("Tab");
     assert.equal(list(), null);
     assert.equal(document.activeElement === language, true);
+    assert.equal(ring(), true, "Tab mostra o contorno");
 
     // Pelo ponteiro, Esc devolve o foco sem o contorno de teclado (REF-008).
     await tap(language);
@@ -225,7 +228,7 @@ test("teclado: setas abrem e percorrem; Esc e Tab fecham no gatilho", async () =
     await press("Escape");
     assert.equal(list(), null);
     assert.equal(document.activeElement === language, true);
-    assert.equal(quiet(language), true, "sem contorno após o mouse");
+    assert.equal(ring(), false, "sem contorno após o mouse");
   } finally {
     await unmount();
   }

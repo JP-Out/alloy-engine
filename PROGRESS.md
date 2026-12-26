@@ -243,6 +243,10 @@ Os controles de áudio voltam sozinhos quando a base é conectada com o Alloy ab
 
 Sem barra nem botão de fechar no Hyprland; a opção **Controles de janela** saiu. [Decisão](docs/NOTAS-USO.md#ref-073--a-janela-segue-o-ambiente-sem-a-opção-controles-de-janela). [Validação](TESTING.md#ref-073--janela-segue-o-ambiente).
 
+## REF-076 · Sobre no leitor de tela · 25/12/2026
+
+Os dados de **Sobre** voltam à árvore de acessibilidade, sem mudança visual. [Causa](docs/NOTAS-USO.md#ref-076--dados-de-sobre-fora-do-leitor-de-tela). [Validação](TESTING.md#ref-076--sobre-no-leitor-de-tela).
+
 ## Release v0.3.0 · publicada · 25/12/2026
 
 Tag anotada `v0.3.0` no merge `623aebb` (PR #122). Pacote `alloy-engine-0.3.0-1-x86_64.pkg.tar.zst` compilado da tag, com duas compilações comparadas, instalado e publicado. [Registro](TESTING.md#pacote-da-release-v030-25122026). As verificações do CI [rodaram fora do GitHub](TESTING.md#release-v030), exceção só desta versão. A paleta do Surmount (REF-041, PR #119) e a janela sem barra no Hyprland (REF-073, PR #125) entraram. O mouse DEX fica para a `v0.4.0`, por decisão do responsável.

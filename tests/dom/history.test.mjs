@@ -145,7 +145,10 @@ test("Voltar retorna à Home e Avançar restaura o periférico", async () => {
     assert.deepEqual(back, { reached: 0, prevented: true });
     assert.equal(onDevice(), false, "a Home voltou");
     assert.equal(document.activeElement === card(), true, "foco no cartão");
-    assert.equal(card().hasAttribute("data-quiet-focus"), true);
+    assert.equal(
+      document.documentElement.hasAttribute("data-focus-ring"),
+      false,
+    );
 
     await mouse("forward");
     assert.equal(heading(), "Iluminação", "o periférico voltou");
