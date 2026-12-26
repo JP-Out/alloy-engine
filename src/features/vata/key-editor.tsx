@@ -59,6 +59,7 @@ export function useKeyEditor({
 }) {
   const [stored, set] = useKeysDraft(id);
   const [chosen, choose] = useState(none);
+  const preview = useRef<SVGSVGElement>(null);
   // Uma releitura só continua a edição que estava na tela.
   const [had, setHad] = useState(false);
   if (!rereading && had !== (read !== null)) setHad(read !== null);
@@ -92,6 +93,9 @@ export function useKeyEditor({
     if (!listening || !draft) return;
     if (selected.size > 0 && escapeReturns(event, document)) {
       event.preventDefault();
+      // Sem teclas escolhidas, as cores se desabilitam com o foco nelas.
+      if (document.activeElement?.closest(".vata-key-colors"))
+        preview.current?.focus({ preventScroll: true });
       choose(none);
     } else if (changed > 0 && undoShortcut(event, document)) {
       event.preventDefault();
@@ -109,6 +113,7 @@ export function useKeyEditor({
     set((previous) => previous && withColors(previous, colors));
   return {
     draft,
+    preview,
     selected,
     choose,
     changed,

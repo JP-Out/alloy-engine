@@ -496,6 +496,8 @@ export interface KeySelection {
   ids: ReadonlySet<string>;
   /** Ausente: a escolha está parada (gravando ou apagado). */
   onChange?: (ids: ReadonlySet<string>) => void;
+  /** A prévia, para receber o foco. */
+  target: RefObject<SVGSVGElement | null>;
 }
 
 /** Deslocamento, em px da tela, que separa o arraste do clique. */
@@ -545,6 +547,9 @@ function useKeySelection(
       onPointerDown: (event: ReactPointerEvent<SVGSVGElement>) => {
         if (event.button !== 0 || !change) return;
         const additive = event.ctrlKey || event.metaKey;
+        // Já no aperto: solto fora da prévia, o botão ainda encerra o gesto.
+        if (event.pointerType !== "touch")
+          event.currentTarget.setPointerCapture(event.pointerId);
         drag.current = {
           from: pointOf(event),
           screen: [event.clientX, event.clientY],
@@ -556,10 +561,14 @@ function useKeySelection(
         const current = drag.current;
         // No toque, arrastar rola o teclado.
         if (!current || !change || event.pointerType === "touch") return;
+        // A soltura se perdeu: sem o botão apertado, não há arraste.
+        if ((event.buttons & 1) === 0) {
+          end();
+          return;
+        }
         const [x, y] = current.screen;
         if (!area && Math.hypot(event.clientX - x, event.clientY - y) < DRAG_PX)
           return;
-        if (!area) event.currentTarget.setPointerCapture(event.pointerId);
         const to = pointOf(event);
         const next = {
           x: Math.min(current.from[0], to[0]),
@@ -705,6 +714,7 @@ export function KeyboardPreview({
     >
       <div className="vata-preview-scroll">
         <svg
+          ref={selection?.target}
           role={picking ? "group" : "img"}
           aria-label={t(
             picking ? "Teclas do teclado" : "Prévia calculada do teclado",

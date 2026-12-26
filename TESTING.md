@@ -3030,6 +3030,8 @@ Revisão independente do commit `12aff03` sem defeitos. O usuário autorizou o m
 
 **App compilado** (canal Dev, WebKitGTK 2.52.6 em X11, teclado de bancada em memória, mouse e teclado do sistema): escolher WASD por Ctrl + clique, trocar a cor pelo seletor, arrastar, descartar, gravar e abrir o menu, nos dois temas e em 360 px. Em 360 px, o teclado mantém o tamanho e rola para os lados.
 
+**Revisão (26/12/2026).** A revisão independente do `37c0cd7` não achou defeitos na gravação, com falhas em cada um dos sete blocos, e achou dois na tela, corrigidos e repetidos no app compilado: soltar o botão fora da prévia deixava o arraste preso, e o Esc numa amostra de cor perdia o foco, que agora vai à prévia.
+
 ### Roteiro no teclado real
 
 Exige autorização própria: são **até 5 gravações**, contando as duas da devolução. Cada gravação de cores escreve até 7 blocos na flash. Requer o auxiliar desta versão, Alloy Dev com `ALLOY_VATA_READ=helper ALLOY_VATA_WRITE=enabled` e o perfil 1 ativo. Anotar antes o efeito, o brilho e as cores.

@@ -50,9 +50,10 @@ const custom = (colors = sample) => {
   return state;
 };
 
-let host, root, push, applied, demo;
+let host, root, push, applied, demo, captured;
 beforeEach(() => {
   applied = [];
+  captured = [];
   demo = false;
 });
 afterEach(async () => {
@@ -117,12 +118,13 @@ const center = (id) => {
 const pointer = (kind, [clientX, clientY], more = {}) =>
   act(async () => {
     const svg = preview();
-    svg.setPointerCapture = () => {};
+    svg.setPointerCapture = (id) => captured.push(id);
     svg.dispatchEvent(
       new window.PointerEvent(kind, {
         bubbles: true,
         pointerId: 1,
         button: 0,
+        buttons: kind === "pointerup" ? 0 : 1,
         clientX,
         clientY,
         ...more,
@@ -183,6 +185,26 @@ test("clique escolhe uma, Ctrl soma e tira, arraste escolhe várias, Esc limpa",
   assert.deepEqual(chosen(), []);
   assert.equal((await key("Escape")).defaultPrevented, false);
   assert.deepEqual(applied, []);
+});
+
+test("uma soltura fora da prévia não deixa o arraste preso", async () => {
+  await open();
+  await pointer("pointerdown", [2, 2]);
+  assert.deepEqual(captured, [1]);
+  // Mesmo que a soltura se perca, voltar sem o botão apertado não escolhe nada.
+  await pointer("pointermove", [400, 200], { buttons: 0 });
+  await pointer("pointermove", [500, 220]);
+  assert.deepEqual(chosen(), []);
+  assert.equal(host.querySelector(".vata-key-area"), null);
+});
+
+test("o Esc numa amostra leva o foco à prévia", async () => {
+  await open();
+  await press("WASD");
+  await act(async () => button("#FF2D55").focus());
+  await key("Escape", button("#FF2D55"));
+  assert.deepEqual(chosen(), []);
+  assert.equal(document.activeElement, preview());
 });
 
 test("pelo teclado: setas andam e espaço escolhe", async () => {

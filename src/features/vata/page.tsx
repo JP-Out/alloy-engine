@@ -148,6 +148,7 @@ export function VataLighting({
     editor.draft && (demo || physical.state?.write.enabled)
       ? {
           ids: editor.selected,
+          target: editor.preview,
           onChange:
             pending || (!rereading && keysLocked) ? undefined : editor.choose,
         }
