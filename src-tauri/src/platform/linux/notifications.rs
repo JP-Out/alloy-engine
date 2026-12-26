@@ -494,7 +494,10 @@ mod tests {
 
     use alloy_core::{
         DeviceModel, DeviceSnapshot, DiscoveryState, Recognition, TransportAccess,
-        astro::{AstroBattery, BatteryPower, HeadsetState},
+        astro::{
+            AstroBattery, BatteryPower, HeadsetState,
+            notification::{CONFIRM_AFTER, CONFIRM_READINGS},
+        },
         inventory::{Observation, Scan, Supervisor},
         notification::{CONNECTION_SETTLE, FAILURE_PERSISTS, LinkState},
         settings::{BatteryPreference, GlobalSettings, Language, ModelPreference},
@@ -632,20 +635,32 @@ mod tests {
 
     const LOW: &str = "Bateria baixa";
 
+    /// Times of the readings that confirm a charge, after `now`.
+    fn confirming(now: &mut Instant) -> Vec<Instant> {
+        let start = *now;
+        *now += CONFIRM_AFTER * 2;
+        (0..u32::from(CONFIRM_READINGS))
+            .map(|step| start + CONFIRM_AFTER * step / (u32::from(CONFIRM_READINGS) - 1))
+            .collect()
+    }
+
     #[test]
     fn a_low_battery_is_announced_once_per_episode_even_after_a_restart() {
         use BatteryPower::{Charging, Discharging};
-        let now = Instant::now();
+        let mut now = Instant::now();
         let ledger = Memory::new(|_| {});
         let mut outbox = Outbox::default();
         let mut engine = Engine::default();
         let devices = scan(&mut Supervisor::new("a".into()), &["1-4"]);
         let mut feed = |engine: &mut Engine, devices: &[DeviceSnapshot], percent, power, at| {
-            let view = view(
-                devices.to_vec(),
-                vec![headset(&devices[0], percent, power, at)],
-            );
-            engine.step(&view, &ledger, &mut outbox, true, now);
+            for (index, now) in confirming(&mut now).into_iter().enumerate() {
+                let at = at + index as f64 / 10.0;
+                let view = view(
+                    devices.to_vec(),
+                    vec![headset(&devices[0], percent, power, at)],
+                );
+                engine.step(&view, &ledger, &mut outbox, true, now);
+            }
             outbox.take()
         };
         assert!(feed(&mut engine, &devices, 21, Discharging, 1.0).is_empty());
@@ -665,8 +680,28 @@ mod tests {
     }
 
     #[test]
+    fn publishing_the_same_reading_again_does_not_confirm_a_low_battery() {
+        let start = Instant::now();
+        let ledger = Memory::new(|_| {});
+        let mut outbox = Outbox::default();
+        let mut engine = Engine::default();
+        let devices = scan(&mut Supervisor::new("a".into()), &["1-4"]);
+        let mut feed = |at: f64, after: Duration| {
+            let unit = headset(&devices[0], 5, BatteryPower::Discharging, at);
+            let view = view(devices.clone(), vec![unit]);
+            engine.step(&view, &ledger, &mut outbox, false, start + after);
+            outbox.take().len()
+        };
+        for times in 0..6 {
+            assert_eq!(feed(1.0, CONFIRM_AFTER * times), 0);
+        }
+        assert_eq!(feed(2.0, CONFIRM_AFTER * 6), 0);
+        assert_eq!(feed(3.0, CONFIRM_AFTER * 7), 1);
+    }
+
+    #[test]
     fn the_battery_policy_of_the_model_and_the_global_switch_are_respected() {
-        let now = Instant::now();
+        let mut now = Instant::now();
         let ledger = Memory::new(|settings| settings.alert_battery = false);
         let model = |battery| ModelPreference {
             model: DeviceModel::AstroA50Gen4PcXbox,
@@ -681,9 +716,12 @@ mod tests {
         let mut engine = Engine::default();
         let devices = scan(&mut Supervisor::new("a".into()), &["1-4"]);
         let mut feed = |percent, at| {
-            let unit = headset(&devices[0], percent, BatteryPower::Discharging, at);
-            let view = view(devices.clone(), vec![unit]);
-            engine.step(&view, &ledger, &mut outbox, false, now);
+            for (index, now) in confirming(&mut now).into_iter().enumerate() {
+                let at = at + index as f64 / 10.0;
+                let unit = headset(&devices[0], percent, BatteryPower::Discharging, at);
+                let view = view(devices.clone(), vec![unit]);
+                engine.step(&view, &ledger, &mut outbox, false, now);
+            }
             outbox.take()
         };
         assert!(feed(5, 1.0).is_empty());
@@ -693,8 +731,6 @@ mod tests {
         });
         assert!(feed(5, 2.0).is_empty());
         ledger.change(|snapshot| snapshot.models = vec![model(BatteryPreference::Custom(10))]);
-        // Only the next sample is judged with the new policy.
-        assert!(feed(5, 2.0).is_empty());
         assert!(feed(11, 3.0).is_empty());
         assert_eq!(
             feed(10, 4.0),
@@ -726,12 +762,14 @@ mod tests {
             outbox.take().len()
         };
         assert_eq!(feed(&mut outbox, 0), 0);
+        assert_eq!(feed(&mut outbox, 150), 0);
+        assert_eq!(feed(&mut outbox, 300), 0);
         outbox.refuse = false;
-        assert_eq!(feed(&mut outbox, 45), 0);
-        assert_eq!(feed(&mut outbox, 90), 1);
+        assert_eq!(feed(&mut outbox, 345), 0);
+        assert_eq!(feed(&mut outbox, 390), 1);
         assert!(ledger.episodes.borrow().is_empty());
         ledger.writable.set(true);
-        assert_eq!(feed(&mut outbox, 135), 0);
+        assert_eq!(feed(&mut outbox, 435), 0);
         assert_eq!(ledger.episodes.borrow().len(), 1);
     }
 
@@ -753,7 +791,7 @@ mod tests {
                 &ledger,
                 &mut outbox,
                 false,
-                now,
+                now + CONFIRM_AFTER * at as u32,
             );
         }
         assert_eq!(outbox.take().len(), 1);

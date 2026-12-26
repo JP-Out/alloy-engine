@@ -1,5 +1,5 @@
-//! What is known about the real Logitech DEX. Nothing is saved in it, it takes
-//! adjustments only with the grant of the process, and the last values are not
+//! What is known about the real Logitech DEX. It takes adjustments only with
+//! the grant of the process, one save at a time, and the last values are not
 //! kept when it stops answering.
 
 use alloy_core::{
@@ -31,6 +31,8 @@ struct Unit {
     read_at_ms: f64,
     /// The last gesture did not reach the mouse, until the next reading.
     change_failed: bool,
+    /// After `Unconfirmed`, only another connection opens the mouse again.
+    save: DexSave,
     revision: u32,
 }
 
@@ -67,8 +69,45 @@ impl Board {
             .iter()
             .find(|unit| unit.key.id == *id && unit.key.generation == generation)?;
         let settings = unit.mouse.as_ref()?.settings.as_ref();
-        (self.adjustable && settings.is_some() && unit.revision == revision)
+        let free = !matches!(unit.save, DexSave::Saving | DexSave::Unconfirmed);
+        (self.adjustable && free && settings.is_some() && unit.revision == revision)
             .then(|| unit.key.clone())
+    }
+
+    /// The connection that starts a save asked on this revision, when the mouse
+    /// has something pending that may be saved.
+    pub fn begin_save(&mut self, id: &DeviceId, generation: u32, revision: u32) -> Option<ReadKey> {
+        let key = self.accepts(id, generation, revision)?;
+        let unit = self.units.iter_mut().find(|unit| unit.key == key)?;
+        if !unit.mouse.as_ref()?.settings.as_ref()?.savable {
+            return None;
+        }
+        unit.save = DexSave::Saving;
+        unit.revision += 1;
+        Some(key)
+    }
+
+    /// How a save ended, with the values in use when they are known. Whether
+    /// something changed.
+    pub fn saved(&mut self, key: &ReadKey, save: DexSave, settings: Option<DexSettings>) -> bool {
+        let Some(unit) = self.units.iter_mut().find(|unit| unit.key == *key) else {
+            return false;
+        };
+        unit.save = save;
+        if let (Some(mouse), Some(settings)) = (&mut unit.mouse, settings) {
+            mouse.settings = Some(settings);
+        }
+        unit.revision += 1;
+        true
+    }
+
+    /// Ends a save that never reached the mouse. Whether it was still open.
+    pub fn abandon(&mut self, key: &ReadKey) -> bool {
+        let open = self
+            .units
+            .iter()
+            .any(|unit| unit.key == *key && unit.save == DexSave::Saving);
+        open && self.saved(key, DexSave::Failed, None)
     }
 
     /// The outcome of one gesture: the values confirmed by the mouse, or none
@@ -80,6 +119,9 @@ impl Board {
         unit.change_failed = settings.is_none();
         if let (Some(mouse), Some(settings)) = (&mut unit.mouse, settings) {
             mouse.settings = Some(settings);
+            if unit.save == DexSave::Failed {
+                unit.save = DexSave::Idle;
+            }
         }
         unit.revision += 1;
         true
@@ -114,6 +156,7 @@ impl Board {
                     mouse: None,
                     read_at_ms: 0.0,
                     change_failed: false,
+                    save: DexSave::Idle,
                     revision,
                 }
             })
@@ -126,6 +169,10 @@ impl Board {
         let Some(unit) = self.units.iter_mut().find(|unit| unit.key == *key) else {
             return false;
         };
+        // Its connection is closed: no answer does not say that it went away.
+        if unit.save == DexSave::Unconfirmed {
+            return false;
+        }
         let mouse = outcome.mouse.ok();
         // Without an answer now, the version read on this connection stays.
         let receiver = outcome.receiver.or_else(|| unit.receiver.clone());
@@ -156,7 +203,7 @@ impl Board {
             dpi: DPI.to_vec(),
             lods: LODS.to_vec(),
             settings: mouse.and_then(|mouse| mouse.settings.clone()),
-            save: DexSave::Idle,
+            save: unit.save,
             adjustable: self.adjustable,
             change_failed: unit.change_failed,
         })
@@ -402,5 +449,85 @@ mod tests {
             ..key.clone()
         };
         assert!(!board.adjusted(&older, None));
+    }
+
+    /// A mouse with a pending adjustment that may be saved.
+    fn pending() -> (ReadKey, Board, Outcome) {
+        let (_, key, mut board) = connected();
+        board.adjustable = true;
+        let answered = Outcome {
+            receiver: None,
+            mouse: Ok(MouseReading {
+                settings: Some(DexSettings {
+                    savable: true,
+                    ..settings()
+                }),
+                ..reading(64)
+            }),
+        };
+        board.complete(&key, answered.clone(), 1.0);
+        (key, board, answered)
+    }
+
+    #[test]
+    fn one_save_at_a_time_and_only_of_what_may_be_saved() {
+        let (key, mut board, _) = pending();
+        let snapshot = |board: &Board| board.snapshot(&key.id, key.generation).unwrap();
+        let begin = |board: &mut Board| {
+            let revision = snapshot(board).revision;
+            board.begin_save(&key.id, key.generation, revision)
+        };
+        let old = snapshot(&board).revision - 1;
+        assert_eq!(board.begin_save(&key.id, key.generation, old), None);
+        assert_eq!(begin(&mut board), Some(key.clone()));
+        assert_eq!(snapshot(&board).save, DexSave::Saving);
+        assert_eq!(begin(&mut board), None);
+        let now = snapshot(&board).revision;
+        assert_eq!(board.accepts(&key.id, key.generation, now), None);
+        // A reading already under way does not end it.
+        let silent = Outcome {
+            receiver: None,
+            mouse: Ok(reading(63)),
+        };
+        assert!(board.complete(&key, silent, 2.0));
+        assert_eq!(snapshot(&board).save, DexSave::Saving);
+        assert!(board.saved(&key, DexSave::Idle, None));
+        assert!(!board.abandon(&key), "já terminou");
+        // Nothing pending, nothing to save.
+        let (key, mut board, _) = pending();
+        assert!(board.adjusted(&key, Some(settings())));
+        let revision = board.snapshot(&key.id, key.generation).unwrap().revision;
+        assert_eq!(board.begin_save(&key.id, key.generation, revision), None);
+    }
+
+    #[test]
+    fn a_failure_goes_with_the_next_adjustment_and_a_doubt_with_the_connection() {
+        let (key, mut board, answered) = pending();
+        let snapshot = |board: &Board| board.snapshot(&key.id, key.generation).unwrap();
+        let revision = snapshot(&board).revision;
+        board.begin_save(&key.id, key.generation, revision);
+        assert!(board.abandon(&key), "o pedido se perdeu");
+        board.complete(&key, answered.clone(), 2.0);
+        assert_eq!(snapshot(&board).save, DexSave::Failed);
+        board.adjusted(&key, None);
+        assert_eq!(snapshot(&board).save, DexSave::Failed);
+        board.adjusted(&key, Some(settings()));
+        assert_eq!(snapshot(&board).save, DexSave::Idle);
+
+        board.saved(&key, DexSave::Unconfirmed, None);
+        let doubt = snapshot(&board);
+        assert_eq!(board.accepts(&key.id, key.generation, doubt.revision), None);
+        let closed = Outcome {
+            receiver: None,
+            mouse: Err(Failure::Blocked),
+        };
+        assert!(!board.complete(&key, closed, 3.0));
+        assert_eq!(snapshot(&board), doubt);
+        let next = ReadKey {
+            hid_generation: key.hid_generation + 1,
+            ..key.clone()
+        };
+        board.observe(vec![(next, DexLink::Cable)]);
+        assert_eq!(snapshot(&board).save, DexSave::Idle);
     }
 }

@@ -186,7 +186,7 @@ lxsudo /usr/bin/python3 -I -B "$PWD/diagnosticos/hid_probe.py" status
 
 ### Escopo das telas individuais e gates de liberação
 
-Decisão de produto posterior à investigação: no DEX real, o app encontra e lê o mouse. O ajuste ao vivo passou no aparelho em 26/12/2026 e fica desligado por padrão; a gravação segue suspensa. A matriz acima registra evidência histórica, não autorização para desenvolver ou escrever no mouse. O [plano de implementação](IMPLEMENTATION_PLAN.md) rege o escopo corrente. Os demais periféricos conservam seus gates específicos.
+Decisão de produto posterior à investigação: no DEX real, o app encontra e lê o mouse. O ajuste ao vivo passou no aparelho em 26/12/2026 e fica desligado por padrão; a gravação existe no código, desligada e sem teste no aparelho. A matriz acima registra evidência histórica, não autorização para desenvolver ou escrever no mouse. O [plano de implementação](IMPLEMENTATION_PLAN.md) rege o escopo corrente. Os demais periféricos conservam seus gates específicos.
 
 | Prototipar agora | Depende de validação extra | Manter fora por enquanto |
 | --- | --- | --- |

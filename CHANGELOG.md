@@ -10,6 +10,7 @@ A seção _Não publicado_ acumula o que já está na `main`. O PR _Prepara a re
 
 - Logitech G PRO X SUPERLIGHT 2 DEX, **só no canal Dev**: o Alloy encontra o mouse real, pelo cabo ou pelo receptor, e lê identificação, bateria, níveis de DPI, LOD e taxa. Não ajusta nem grava nada nele. Exige `ALLOY_DEX_READ=read-only` e uma regra de acesso que o pacote não instala. Na Stable, o mouse continua fora.
 - DEX, **só no canal Dev e desligado por padrão**: ajuste ao vivo de DPI, LOD e taxa no mouse real, sem gravar na memória dele. Exige também `ALLOY_DEX_ADJUST=enabled`.
+- DEX, **só no canal Dev e desligado por padrão**: **Gravar no mouse** grava os cinco níveis de DPI, os LODs e a taxa na memória do mouse real, com backup antes e releitura depois. Exige também `ALLOY_DEX_SAVE=enabled`. Testado só com mouse simulado.
 - Botões de minimizar, maximizar e fechar no próprio cabeçalho, no lugar da barra do sistema, em ambientes com gerenciador de janelas. O cabeçalho move a janela, e dois cliques maximizam ou restauram. No Hyprland nada muda, e em ambiente não reconhecido a barra do sistema continua.
 
 ### Alterado
@@ -19,6 +20,7 @@ A seção _Não publicado_ acumula o que já está na `main`. O PR _Prepara a re
 
 ### Corrigido
 
+- O aviso de **bateria baixa**, em todos os aparelhos, só aparece depois de três leituras baixas ao longo de pelo menos cinco minutos. Antes, uma única leitura bastava, e uma oscilação da carga informada podia gerar um aviso falso ou repetido.
 - ASTRO A50: ao ligar o computador, o Alloy não avisa mais que o headset **não está respondendo** antes de terminar de abrir. A leitura começa sozinha assim que ele fica pronto. O mouse DEX, no canal Dev, também espera, em vez de aparecer em uso por outro aplicativo.
 - Encerrar a Waybar, ou outra barra, com o Alloy na bandeja não abre mais a janela dele. O ícone volta junto com a barra.
 - O ícone da bandeja aparece logo que **Minimizar para a bandeja** é escolhido. Depois de **Iniciar minimizado**, ele podia não aparecer até a barra ser reiniciada.
