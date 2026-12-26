@@ -219,8 +219,13 @@ impl Supervisor {
             }
         }
 
-        self.disconnected
-            .retain(|(key, _)| !self.sessions.contains_key(key));
+        // The DEX comes back on another USB path when it changes between the
+        // cable and the receiver: it is the same mouse, not a missing one.
+        let dex = |device: &DeviceSnapshot| device.model == DeviceModel::LogitechSuperlight2Dex;
+        let dex_present = self.sessions.values().any(|session| dex(&session.snapshot));
+        self.disconnected.retain(|(key, device)| {
+            !self.sessions.contains_key(key) && !(dex_present && dex(device))
+        });
         self.devices()
     }
 
@@ -410,6 +415,44 @@ mod tests {
                 "{model:?}"
             );
         }
+    }
+
+    #[test]
+    fn the_mouse_that_changes_between_cable_and_receiver_is_one_device() {
+        let dex = |key: &str| Observation {
+            model: DeviceModel::LogitechSuperlight2Dex,
+            ..device(key, key)
+        };
+        let mut supervisor = Supervisor::new("test".into());
+        let removed = BTreeSet::new();
+        let headset = device("a50", "1");
+        supervisor.reconcile(scan(vec![dex("receiver"), headset.clone()]), &removed, true);
+        let devices = supervisor.reconcile(scan(vec![dex("cable")]), &removed, true);
+        let states: Vec<_> = devices
+            .iter()
+            .map(|device| (device.model, device.connection))
+            .collect();
+        // Another model that left is still remembered.
+        assert_eq!(
+            states,
+            [
+                (
+                    DeviceModel::LogitechSuperlight2Dex,
+                    ConnectionState::Connected
+                ),
+                (
+                    DeviceModel::AstroA50Gen4PcXbox,
+                    ConnectionState::Disconnected
+                ),
+            ]
+        );
+        let devices = supervisor.reconcile(scan(Vec::new()), &removed, true);
+        assert_eq!(devices.len(), 2);
+        assert!(
+            devices
+                .iter()
+                .all(|device| device.connection == ConnectionState::Disconnected)
+        );
     }
 
     #[test]

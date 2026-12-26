@@ -181,6 +181,9 @@ pub struct Grants {
     /// Lighting writes of the VATA PRO (07.5), only through the setgid helper
     /// or, in Development, the labelled bench fixture.
     pub vata_write: bool,
+    /// Finding and reading the Logitech DEX, which has no adjustment on the
+    /// real mouse. Development only, until the reading passes on the device.
+    pub dex_read: bool,
     /// Development variables that this Stable process ignored, by name only.
     pub ignored: Vec<&'static str>,
 }
@@ -199,6 +202,7 @@ pub const DEVELOPMENT_VARIABLES: &[&str] = &[
     "ALLOY_SIMULATION_SCENARIO",
     "ALLOY_VATA_READ",
     "ALLOY_VATA_WRITE",
+    "ALLOY_DEX_READ",
 ];
 
 /// Released in Stable for the catalog models of its entry. Each capability
@@ -260,6 +264,7 @@ impl Grants {
                 crate::inventory::vata::ReadMode::Disabled
             },
             vata_write: released(Capability::VataLightingWrite),
+            dex_read: false,
             ignored: DEVELOPMENT_VARIABLES
                 .iter()
                 .copied()
@@ -298,6 +303,7 @@ impl Grants {
                 crate::inventory::vata::ReadMode::Helper
                     | crate::inventory::vata::ReadMode::BenchFixture
             ) && is("ALLOY_VATA_WRITE", "enabled"),
+            dex_read: is("ALLOY_DEX_READ", "read-only"),
             ignored: Vec::new(),
         }
     }
@@ -427,6 +433,7 @@ mod tests {
         ("ALLOY_SIMULATION_SCENARIO", "\"populated\""),
         ("ALLOY_VATA_READ", "read-only"),
         ("ALLOY_VATA_WRITE", "enabled"),
+        ("ALLOY_DEX_READ", "read-only"),
     ];
 
     #[test]
@@ -497,6 +504,21 @@ mod tests {
             Grants::resolve(ReleaseChannel::Development, |_| None).vata_read,
             ReadMode::Disabled
         );
+    }
+
+    #[test]
+    fn the_dex_is_read_only_in_development_and_on_request() {
+        let grants = |channel, value: &'static str| {
+            Grants::resolve(channel, move |name| {
+                (name == "ALLOY_DEX_READ").then(|| value.to_owned())
+            })
+            .dex_read
+        };
+        assert!(grants(ReleaseChannel::Development, "read-only"));
+        for other in ["", "enabled", "write", "READ-ONLY"] {
+            assert!(!grants(ReleaseChannel::Development, other), "{other}");
+        }
+        assert!(!grants(ReleaseChannel::Stable, "read-only"));
     }
 
     #[test]

@@ -13,6 +13,8 @@ const SAVED_TIME = 4000;
 export function useDex(id: DeviceId, generation: number, enabled: boolean) {
   const [snapshot, setSnapshot] = useState<DexSnapshot | null>(null);
   const [saved, setSaved] = useState(false);
+  // Com a janela oculta, o mouse não é consultado no ritmo da tela aberta.
+  const [hidden, setHidden] = useState(() => document.hidden);
   const latest = useRef<DexSnapshot | null>(null);
   // Um pedido por vez: cada gesto parte da revisão que o anterior deixou.
   const queue = useRef(Promise.resolve());
@@ -33,7 +35,13 @@ export function useDex(id: DeviceId, generation: number, enabled: boolean) {
   }, [saved]);
 
   useEffect(() => {
-    if (!enabled) return;
+    const sync = () => setHidden(document.hidden);
+    document.addEventListener("visibilitychange", sync);
+    return () => document.removeEventListener("visibilitychange", sync);
+  }, []);
+
+  useEffect(() => {
+    if (!enabled || hidden) return;
     const observation = { active: true };
     const accept = (next: DexSnapshot | null) => {
       if (observation.active) receive(next);
@@ -59,7 +67,7 @@ export function useDex(id: DeviceId, generation: number, enabled: boolean) {
         .then(() => invoke("unwatch_dex", { id: changes.id }))
         .catch(() => {});
     };
-  }, [id, generation, enabled, receive]);
+  }, [id, generation, enabled, hidden, receive]);
 
   const send = useCallback(
     (command: "apply_dex" | "save_dex", request: { intent?: DexIntent }) => {

@@ -5,6 +5,7 @@
 //! request, and only at the points proven on the bench (`LOGITECH_DEX.md`).
 
 pub mod fixture;
+pub mod hidpp;
 pub mod profile;
 pub mod session;
 
@@ -26,7 +27,37 @@ pub enum DexLink {
     Receiver,
 }
 
+/// USB identity of each end that the bench validated.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct UsbIdentity {
+    pub vendor: u16,
+    pub product: u16,
+    pub revision: u16,
+}
+
+/// Control interface, the same on the mouse and on the receiver. Movement and
+/// buttons travel on the others, which are never opened.
+pub const CONTROL_INTERFACE: u8 = 2;
+
+/// SHA-256 of the report descriptor of the control interface, on both ends.
+pub const DESCRIPTOR_SHA256: [u8; 32] = [
+    0xd0, 0xee, 0xed, 0x76, 0xea, 0x11, 0xef, 0x95, 0x8a, 0x19, 0x92, 0x63, 0xe9, 0xbe, 0x1a, 0x53,
+    0x99, 0xe7, 0x36, 0x5c, 0x45, 0xd5, 0xc2, 0x72, 0x6d, 0x1e, 0x67, 0x78, 0x14, 0x09, 0x12, 0xee,
+];
+
 impl DexLink {
+    pub const fn usb(self) -> UsbIdentity {
+        let (product, revision) = match self {
+            Self::Cable => (0xc0a0, 0x3703),
+            Self::Receiver => (0xc54d, 0x1404),
+        };
+        UsbIdentity {
+            vendor: 0x046d,
+            product,
+            revision,
+        }
+    }
+
     /// Indices of the report rates announced on this link.
     fn rate_count(self) -> u8 {
         match self {
@@ -154,6 +185,8 @@ pub struct DexSnapshot {
     /// Only from the current reading, never the last known values.
     pub settings: Option<DexSettings>,
     pub save: DexSave,
+    /// Whether this mouse takes adjustments. The real one is only read.
+    pub adjustable: bool,
     /// The last adjustment was not confirmed by the mouse.
     pub change_failed: bool,
 }

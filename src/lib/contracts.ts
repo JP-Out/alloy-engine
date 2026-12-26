@@ -166,6 +166,10 @@ identity: DexIdentity | null, dpi: Array<DpiRange>, lods: Array<number>,
  */
 settings: DexSettings | null, save: DexSave, 
 /**
+ * Whether this mouse takes adjustments. The real one is only read.
+ */
+adjustable: boolean, 
+/**
  * The last adjustment was not confirmed by the mouse.
  */
 changeFailed: boolean, };

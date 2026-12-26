@@ -217,11 +217,15 @@ PR #92. Menos mudanças audíveis e menos leituras por troca de preset. [Decisõ
 
 ## REF-050 · Controles do mouse DEX · 23/12/2026
 
-PR #97. Tela Controles com mouse simulado, conforme o protótipo aprovado. [Decisões](docs/NOTAS-USO.md#ref-050--tela-de-controles-do-mouse-em-dois-cards-sem-card-de-perfis). [Validação](TESTING.md#ref-050--controles-do-mouse-dex) no WebKitGTK. [Roteiro do ensaio dos níveis](diagnosticos/logitech-dex/PERFIL.md#ensaio-dos-níveis-de-dpi--ref-050) pronto e não executado. O app ainda não acessa o mouse real.
+PR #97. Tela Controles com mouse simulado, conforme o protótipo aprovado. [Decisões](docs/NOTAS-USO.md#ref-050--tela-de-controles-do-mouse-em-dois-cards-sem-card-de-perfis). [Validação](TESTING.md#ref-050--controles-do-mouse-dex) no WebKitGTK. [Roteiro do ensaio dos níveis](diagnosticos/logitech-dex/PERFIL.md#ensaio-dos-níveis-de-dpi--ref-050) pronto e não executado.
 
 ## REF-048 · Configurações do mouse DEX · 23/12/2026
 
 Identificação, bateria e notificações com mouse simulado, conforme as imagens aprovadas. [Decisões](docs/NOTAS-USO.md#ref-048--prototipar-a-tela-do-mouse-logitech-dex-com-apenas-os-controles-efetivos-sem-expor-o-modo-host). [Validação](TESTING.md#ref-048--configurações-do-mouse-dex) no WebKitGTK.
+
+## Leitura do mouse DEX pelo app · 23/12/2026
+
+O app encontra o DEX pelo cabo ou pelo receptor e lê identificação, bateria e níveis de DPI, sem ajustar nem gravar. Só no Dev, com `ALLOY_DEX_READ=read-only`. [Escopo liberado](IMPLEMENTATION_PLAN.md#mouse-dex--escopo-liberado). A leitura [passou no aparelho](TESTING.md#resultado-no-aparelho--25122026) em 25/12/2026.
 
 ## REF-018 e REF-047 · Balanço e equalizador por canal · 23/12/2026
 
@@ -239,6 +243,6 @@ Os controles de áudio voltam sozinhos quando a base é conectada com o Alloy ab
 
 Sem barra nem botão de fechar no Hyprland; a opção **Controles de janela** saiu. [Decisão](docs/NOTAS-USO.md#ref-073--a-janela-segue-o-ambiente-sem-a-opção-controles-de-janela). [Validação](TESTING.md#ref-073--janela-segue-o-ambiente).
 
-## Release v0.3.0 · em preparação · 25/12/2026
+## Release v0.3.0 · publicada · 25/12/2026
 
-Versão e [CHANGELOG](CHANGELOG.md) preparados. O mouse DEX fica para a `v0.4.0`, por decisão do responsável. A paleta do Surmount (REF-041, PR #119) e a janela sem barra no Hyprland (REF-073, PR #125) entraram. As verificações do CI [passaram fora do GitHub](TESTING.md#release-v030). O pacote candidato, anterior à REF-073, a volta para a 0.2.0, os três logins do início automático (REF-069) e o aceite no sistema real passaram. Depois da tag, falta o pacote final, com duas compilações comparadas. O responsável aprovou o merge e a tag em 25/12/2026. A publicação só depois do pacote final e da conferência dele.
+Tag anotada `v0.3.0` no merge `623aebb` (PR #122). Pacote `alloy-engine-0.3.0-1-x86_64.pkg.tar.zst` compilado da tag, com duas compilações comparadas, instalado e publicado. [Registro](TESTING.md#pacote-da-release-v030-25122026). As verificações do CI [rodaram fora do GitHub](TESTING.md#release-v030), exceção só desta versão. A paleta do Surmount (REF-041, PR #119) e a janela sem barra no Hyprland (REF-073, PR #125) entraram. O mouse DEX fica para a `v0.4.0`, por decisão do responsável.

@@ -119,8 +119,10 @@ pub struct Published {
         bool,
         Channel<Option<alloy_core::vata::reading::VataState>>,
     )>,
-    /// Only the simulated mouse, for now (REF-050).
+    /// The simulated mouse, which also shows adjustments and saves (REF-050).
     dex: Option<dex::DemoDex>,
+    /// The real mouse, only read.
+    dex_board: dex::board::Board,
     dex_listener: Option<(DeviceId, u32, Channel<Option<DexSnapshot>>)>,
     /// Wakes the desktop notifications (REF-026). One slot: the listener reads
     /// the current state, so repeated wakes coalesce.
@@ -291,6 +293,7 @@ impl Inventory {
             },
             vata_listener: None,
             dex,
+            dex_board: Default::default(),
             dex_listener: None,
             #[cfg(target_os = "linux")]
             notices: None,
@@ -320,6 +323,7 @@ impl Inventory {
                 if let Some(safety) = &safety
                     && (worker.reads_astro()
                         || worker.reads_vata()
+                        || worker.reads_dex()
                         || meter
                         || gates != AudioGates::default())
                 {
@@ -822,9 +826,24 @@ impl Inventory {
         listener: Channel<Option<DexSnapshot>>,
     ) -> Option<DexSnapshot> {
         let mut state = self.state.lock().unwrap();
-        state.dex_at(&id, generation)?.refresh();
+        if let Some(mouse) = state.dex_at(&id, generation) {
+            mouse.refresh();
+        }
+        // Without a reading yet, the screen still waits for the first one.
+        if !state.snapshot.devices.iter().any(|device| {
+            device.id == id
+                && device.generation == generation
+                && device.model == DeviceModel::LogitechSuperlight2Dex
+        }) {
+            return None;
+        }
         let snapshot = state.dex_snapshot(&id, generation);
-        state.dex_listener = Some((id, generation, listener));
+        state.dex_listener = Some((id.clone(), generation, listener));
+        drop(state);
+        #[cfg(target_os = "linux")]
+        if let Some(worker) = self.worker.lock().unwrap().as_ref() {
+            worker.watch_dex(Some(id));
+        }
         snapshot
     }
 
@@ -836,11 +855,20 @@ impl Inventory {
             .is_some_and(|entry| entry.2.id() == channel)
         {
             state.dex_listener = None;
+            drop(state);
+            #[cfg(target_os = "linux")]
+            if let Some(worker) = self.worker.lock().unwrap().as_ref() {
+                worker.watch_dex(None);
+            }
         }
     }
 
     /// Reads the mouse again, when the window gets the focus back.
     pub fn refresh_dex(&self, id: DeviceId, generation: u32) -> Option<DexSnapshot> {
+        #[cfg(target_os = "linux")]
+        if let Some(worker) = self.worker.lock().unwrap().as_ref() {
+            worker.refresh_dex(&id);
+        }
         self.with_dex(id, generation, dex::DemoDex::refresh)
     }
 
@@ -865,6 +893,8 @@ impl Inventory {
         })
     }
 
+    /// Runs on the simulated mouse. The real one takes no request: it answers
+    /// with what was read.
     fn with_dex(
         &self,
         id: DeviceId,
@@ -872,8 +902,10 @@ impl Inventory {
         run: impl FnOnce(&mut dex::DemoDex),
     ) -> Option<DexSnapshot> {
         let mut state = self.state.lock().unwrap();
-        run(state.dex_at(&id, generation)?);
-        state.dex_notify();
+        if let Some(mouse) = state.dex_at(&id, generation) {
+            run(mouse);
+            state.dex_notify();
+        }
         state.dex_snapshot(&id, generation)
     }
 
@@ -1169,27 +1201,33 @@ impl Published {
                 .snapshot
                 .devices
                 .iter()
-                .filter(|device| {
+                .filter_map(|device| {
+                    if device.connection == alloy_core::ConnectionState::Disconnected {
+                        return None;
+                    }
                     // An inconclusive unit stays, without a reading: leaving the
                     // view would end its episode as a disconnection does.
-                    device.model == DeviceModel::AstroA50Gen4PcXbox
-                        && device.connection != alloy_core::ConnectionState::Disconnected
-                })
-                .map(|device| {
-                    let (headset, battery, link) = self.hid_reading(device).map_or(
-                        (
-                            alloy_core::astro::HeadsetState::Unknown,
-                            None,
-                            alloy_core::notification::LinkState::Unknown,
-                        ),
-                        HidReading::notice,
-                    );
-                    HeadsetView {
+                    use alloy_core::{astro::HeadsetState, notification::LinkState};
+                    let unread = (HeadsetState::Unknown, None, LinkState::Unknown);
+                    let (headset, battery, link) = match device.model {
+                        DeviceModel::AstroA50Gen4PcXbox => {
+                            self.hid_reading(device).map_or(unread, HidReading::notice)
+                        }
+                        // A mouse without an answer may only be asleep: it is
+                        // never announced as a communication failure.
+                        DeviceModel::LogitechSuperlight2Dex => {
+                            self.dex_board.battery(device).map_or(unread, |battery| {
+                                (HeadsetState::On, Some(battery), LinkState::Unknown)
+                            })
+                        }
+                        _ => return None,
+                    };
+                    Some(HeadsetView {
                         device: device.id.clone(),
                         headset,
                         battery,
                         link,
-                    }
+                    })
                 })
                 .collect(),
         }
@@ -1211,6 +1249,7 @@ impl Published {
                 if device.model == DeviceModel::AstroA50Gen4PcXbox {
                     HidReading::reflect_inventory(self.hid_reading(device), device);
                 }
+                self.dex_board.reflect(device);
             }
         }
         if self.snapshot.discovery == discovery && self.snapshot.devices == devices {
@@ -1312,8 +1351,24 @@ impl Published {
     }
 
     fn dex_snapshot(&mut self, id: &DeviceId, generation: u32) -> Option<DexSnapshot> {
-        self.dex_at(id, generation)
-            .map(|mouse| mouse.snapshot().clone())
+        match self.dex_at(id, generation) {
+            Some(mouse) => Some(mouse.snapshot().clone()),
+            None => self.dex_board.snapshot(id, generation),
+        }
+    }
+
+    /// The mice of the last scan, before the inventory that shows them.
+    pub fn dex_observe(&mut self, mice: Vec<(vata::ReadKey, alloy_core::dex::DexLink)>) {
+        if self.dex_board.observe(mice) {
+            self.dex_notify();
+        }
+    }
+
+    pub fn dex_complete(&mut self, key: &vata::ReadKey, outcome: dex::board::Outcome, now_ms: f64) {
+        if self.dex_board.complete(key, outcome, now_ms) {
+            self.replace(self.snapshot.discovery, self.snapshot.devices.clone());
+            self.dex_notify();
+        }
     }
 
     fn dex_notify(&mut self) {
@@ -1750,6 +1805,7 @@ impl Published {
             vata: Default::default(),
             vata_listener: None,
             dex: None,
+            dex_board: Default::default(),
             dex_listener: None,
             #[cfg(target_os = "linux")]
             notices: None,
@@ -1841,6 +1897,7 @@ mod tests {
             vata: Default::default(),
             vata_listener: None,
             dex: None,
+            dex_board: Default::default(),
             dex_listener: None,
             #[cfg(target_os = "linux")]
             notices: None,
@@ -1918,6 +1975,7 @@ mod tests {
             vata: Default::default(),
             vata_listener: None,
             dex: None,
+            dex_board: Default::default(),
             dex_listener: None,
             #[cfg(target_os = "linux")]
             notices: None,
@@ -1993,6 +2051,74 @@ mod tests {
         state.publish_hid(&context, read(now));
         assert_eq!(battery_capability(&state).value, None);
         assert!(state.hid_readings.is_empty());
+    }
+
+    #[test]
+    #[cfg(target_os = "linux")]
+    fn the_mouse_that_was_read_reaches_the_home_and_the_battery_notice() {
+        use alloy_core::{
+            Recognition, TransportAccess,
+            astro::{BatteryPower, HeadsetState},
+            dex::{
+                DexLink,
+                hidpp::{Failure, MouseReading},
+            },
+            inventory::{Observation, Scan, Supervisor},
+            notification::LinkState,
+        };
+
+        let devices = Supervisor::new("test".into()).reconcile(
+            Scan {
+                present: ["1-2".into()].into(),
+                observed: vec![Observation {
+                    key: "1-2".into(),
+                    incarnation: Some("1".into()),
+                    hid_incarnation: Some("hid".into()),
+                    model: DeviceModel::LogitechSuperlight2Dex,
+                    recognition: Recognition::Recognized,
+                    access: TransportAccess::PermittedByMetadata,
+                }],
+            },
+            &Default::default(),
+            true,
+        );
+        let key = vata::ReadKey {
+            id: devices[0].id.clone(),
+            generation: devices[0].generation,
+            hid_generation: devices[0].hid_generation.unwrap(),
+        };
+        let mut state = Published::for_tests();
+        state.dex_observe(vec![(key.clone(), DexLink::Receiver)]);
+        state.replace(DiscoveryState::Available, devices);
+        assert_eq!(
+            state.snapshot.devices[0].headset,
+            Some(alloy_core::ConnectionState::Unknown)
+        );
+        let outcome = |mouse| dex::board::Outcome {
+            receiver: Some("07.02.B0011".into()),
+            mouse,
+        };
+        let answered = MouseReading {
+            application: "MPM 37.03.0007".into(),
+            bootloader: "BL2 38.03.0007".into(),
+            battery: (15, BatteryPower::Discharging),
+            settings: None,
+        };
+        state.dex_complete(&key, outcome(Ok(answered)), 1.0);
+        assert_eq!(
+            state.snapshot.devices[0].battery_power,
+            Some(BatteryPower::Discharging)
+        );
+        let view = state.notice_view();
+        assert_eq!(view.headsets[0].headset, HeadsetState::On);
+        assert_eq!(view.headsets[0].battery.unwrap().percent, 15);
+
+        // Asleep: no old charge and no communication failure to announce.
+        state.dex_complete(&key, outcome(Err(Failure::Unanswered)), 2.0);
+        assert_eq!(state.snapshot.devices[0].battery_power, None);
+        let view = state.notice_view();
+        assert_eq!(view.headsets[0].battery, None);
+        assert_eq!(view.headsets[0].link, LinkState::Unknown);
     }
 
     #[test]
@@ -2134,6 +2260,7 @@ mod tests {
             vata: Default::default(),
             vata_listener: None,
             dex: None,
+            dex_board: Default::default(),
             dex_listener: None,
             #[cfg(target_os = "linux")]
             notices: None,
@@ -2368,6 +2495,7 @@ mod tests {
             vata: Default::default(),
             vata_listener: None,
             dex: None,
+            dex_board: Default::default(),
             dex_listener: None,
             #[cfg(target_os = "linux")]
             notices: None,

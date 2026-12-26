@@ -378,7 +378,7 @@ Toda mudança incompatível de dados ou comportamento aparece na seção *Incomp
 | `v0.1.x` | Correções da primeira Stable |
 | `v0.2.0` | Integração consolidada do Redragon VATA PRO (Etapa 07) |
 | `v0.3.0` | Refinamentos das Ondas 1 a 6 do [NOTAS-USO](docs/NOTAS-USO.md#ordem-de-execução), sem o mouse DEX |
-| `v0.4.0` | Onda 7 (balanço invertido e animações) e mouse DEX, conforme os gates |
+| `v0.4.0` | [Onda 7](docs/NOTAS-USO.md#ordem-de-execução): mouse DEX, balanço invertido, botões de janela e animações, conforme os gates |
 | Posteriores | Conforme o [plano](IMPLEMENTATION_PLAN.md#sequência-das-próximas-etapas), inclusive a Etapa 08 de integração e qualidade |
 
 **Decisão.** Etapas de desenvolvimento não estão vinculadas a releases. Uma etapa pode terminar sem release, e uma release pode reunir várias etapas.
@@ -498,7 +498,7 @@ Cada release traz, quando aplicável:
 | I4 | XDG Autostart com o pacote instalado na sessão Hyprland | Resolvido na REF-069: [três logins reais](TESTING.md#ref-069--iniciar-com-o-sistema) com o pacote instalado, em 25/12/2026. Antes disso: Limitação registrada na 06.6.8: o autostart não está implementado (`ServiceStatus::NotImplemented`), o pacote não instala entrada XDG e `xdg-desktop-autostart.target` está inativo na sessão. Nenhum mecanismo novo. Iniciar com o sistema e minimizado seguem indisponíveis |
 | I5 | Ícones derivados da 03B e autorização dos recursos gráficos | Aprovado pelo responsável: uso da marca 03B original e dos recursos gráficos existentes autorizado na release pessoal; redistribuição pública não autorizada; identidade visual preservada integralmente |
 | I6 | Exclusão entre duas instâncias com hardware real | Ensaio autorizado opcional, depois de passar com transporte falso |
-| I7 | Reprodutibilidade de duas compilações da mesma tag | Medido na 06.6.6 com a origem candidata: binário e arquivos instalados idênticos; só `.PKGINFO` (`builddate`), `.BUILDINFO` e `.MTREE` diferem. Reconfirmar a partir da tag na release |
+| I7 | Reprodutibilidade de duas compilações da mesma tag | Medido na 06.6.6 com a origem candidata: binário e arquivos instalados idênticos; só `.PKGINFO` (`builddate`), `.BUILDINFO` e `.MTREE` diferem. Repetido com a tag em cada release; na `v0.3.0`, o `.MTREE` não foi comparado ([registro](TESTING.md#pacote-da-release-v030-25122026)) |
 | I8 | Origem de `~/.local/share/alloy-stable/` | Identificada na 06.6.8 e preservado intacto: `XDG_DATA_HOME` alternativo de execuções manuais de 07/12/2026 de um binário release copiado para `~/.local/opt/alloy-engine/` (histórico do shell, três execuções, 11:11, 13:27 e 13:42). Sem registros de recuperação nem quarentenas. Não migrado nem importado ([TESTING.md](TESTING.md#aceite-da-release-stable--etapa-066)) |
 | I9 | Lista final de fontes da importação dos registros de segurança | Inventário da 06.6.8 em [TESTING.md](TESTING.md#aceite-da-release-stable--etapa-066), aguardando confirmação do responsável antes da importação |
 | I10 | Apresentação de versão, commit e canal em **Sobre** (linha existente *Versão do Alloy Engine*, 06.6.5) sem referência aprovada no Figma | Aprovada pelo responsável na 06.6.8, sem alterar layout, controles nem Figma |
