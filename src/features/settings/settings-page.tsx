@@ -253,15 +253,19 @@ export function SettingsPage({
     field.current?.select();
   }
 
+  function showAll() {
+    setQuery("");
+    setSearchOpen(false);
+  }
+
   function clearSearch() {
-    flushSync(() => {
-      setQuery("");
-      setSearchOpen(false);
-    });
-    // Na janela estreita o campo some, e o foco vai para a lupa.
-    if (field.current) quietFocus(field.current);
-    if (opener.current && document.activeElement !== field.current)
-      quietFocus(opener.current);
+    flushSync(showAll);
+    // Na janela estreita o campo some, e o foco vai para a lupa. Decide o
+    // estilo: no WebKitGTK, o campo recém-escondido ainda é o activeElement.
+    const box = field.current?.parentElement;
+    const target =
+      box && getComputedStyle(box).display === "none" ? opener : field;
+    if (target.current) quietFocus(target.current);
   }
 
   const onSearchKey = useEffectEvent((event: KeyboardEvent) => {
@@ -626,6 +630,7 @@ export function SettingsPage({
                     store={store}
                     devices={devices}
                     inventorySource={inventorySource}
+                    onReveal={showAll}
                   />,
                 )}
                 {card(

@@ -205,6 +205,75 @@ test("Ctrl+F goes to the field, except under a dialog", async () => {
   assert.equal(field().value, "log", "Esc do diálogo não limpa a pesquisa");
 });
 
+test("in a narrow window, clearing returns the focus to the magnifier", async () => {
+  // Como a regra de settings.css até 580 px. O happy-dom, como o WebKitGTK,
+  // mantém o campo escondido como activeElement.
+  const style = document.createElement("style");
+  style.textContent =
+    ".settings-heading:not([data-search-open]) .settings-search { display: none; }";
+  document.head.append(style);
+  try {
+    const opener = () => container.querySelector(".settings-search-open");
+    for (const clear of [
+      () => press("Escape", field()),
+      () => click(byLabel("Limpar pesquisa")),
+    ]) {
+      await click(opener());
+      assert.equal(document.activeElement === field(), true);
+      await type("layout");
+      await clear();
+      assert.equal(field().value, "");
+      assert.equal(document.activeElement === opener(), true);
+    }
+  } finally {
+    style.remove();
+  }
+});
+
+for (const outcome of ["preview", "failure"])
+  test(`an import ${outcome} is never left inside a hidden card`, async () => {
+    let finish;
+    responses.preview_settings_import = () =>
+      new Promise((resolve, reject) => {
+        finish = () =>
+          outcome === "preview"
+            ? resolve({
+                token: 1,
+                revision: 1,
+                preview: { patch: {}, ignoredFields: [], exceptions: [] },
+              })
+            : reject("Falha de teste.");
+      });
+    try {
+      const button = visible(".settings-row button").find(
+        (item) => item.textContent === "Importar",
+      );
+      await click(button);
+      await type("tema");
+      assert.ok(button.closest("[hidden]"));
+      await act(async () => finish());
+      await settle();
+      assert.equal(field().value, "");
+      const shown = container.querySelector(
+        outcome === "preview"
+          ? "dialog[open]"
+          : '.settings-card [role="alert"]',
+      );
+      assert.ok(shown);
+      assert.equal(shown.closest("[hidden]"), null);
+      if (outcome === "preview") {
+        await click(
+          [...shown.querySelectorAll("button")].find(
+            (item) => item.textContent === "Cancelar",
+          ),
+        );
+      }
+      assert.equal(document.activeElement === button, true);
+    } finally {
+      delete responses.preview_settings_import;
+    }
+  });
+
 test("a device result opens its settings", async () => {
   await type("layout");
   const [result] = visible(".settings-device-row");
