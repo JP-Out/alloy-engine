@@ -2576,6 +2576,8 @@ Os slots carregados foram vistos pelo usuário em outra reconexão: ele acompanh
 | Headset `off` e mouse `no_response`, no Claro | **Desligado** e **Sem resposta**, sem o aviso |
 | Headset `on` e mouse `receiver`, no Escuro | **Conectado** nos dois |
 
+**Revisão de `4f47b1a`, em 26/12/2026, sem defeitos:** suítes de interface e formato aprovados. No aplicativo compilado (WebKitGTK em X11, simulado, Claro), a tabela se confirmou, e o ícone `unlink` apareceu também no Equalizador.
+
 **Falta no aparelho:** retirar o USB da base e o receptor com a tela Controles aberta.
 
 ## Leitura do mouse DEX pelo app

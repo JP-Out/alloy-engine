@@ -485,7 +485,7 @@ Ajustes de aparência, layout e padronização de componentes com referência vi
 ### REF-077 — Textos de desconexão iguais no headset e no mouse
 
 - **Data:** 25/12/2026
-- **Status:** Protótipo aprovado e código feito em 25/12/2026, para a v0.4.0. Falta o merge.
+- **Status:** Concluída (26/12/2026, PR #132). Protótipo aprovado e código feito em 25/12/2026. Revisão de `4f47b1a` em 26/12/2026, sem defeitos. Falta conferir nos aparelhos reais, sem gravar.
 - **Área:** ASTRO A50 e mouse DEX / Controles e Configurações
 - **Categoria:** Interface
 - **Comportamento desejado:**
