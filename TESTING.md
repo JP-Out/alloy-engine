@@ -2810,7 +2810,11 @@ Em 25/12/2026, no WebKitGTK 2.52.6 em Xvfb, com mouse e teclado do X (`xdotool`)
 | Tab e Shift+Tab | Contorno | Contorno |
 | Enter abre e Esc fecha, depois do Tab | Contorno | Contorno |
 
-A coluna "Depois" foi igual nos temas escuro e claro. "Antes" foi medido só no escuro. O menu de opções do Equalizador não foi aberto nesse ensaio. Falta o uso no computador do usuário. As regras estão em `tests/dom/escape.test.mjs`, `select.test.mjs` e `tooltip.test.mjs`.
+A coluna "Depois" foi igual nos temas escuro e claro. "Antes" foi medido só no escuro. Falta o uso no computador do usuário.
+
+A revisão do `7b7b6a4`, em 26/12/2026, repetiu o ensaio no app compilado (WebKitGTK em X11, mouse e teclado do sistema, A50 simulado, temas claro e escuro), sem defeitos. Cobriu também os rádios por clique e setas, Tab dentro do diálogo, Alt+Tab, a roda do mouse, a volta à Home com Esc e o menu de opções do preset: abre no mouse sem contorno, as setas dão o fundo do hover e Esc devolve o foco sem contorno.
+
+As regras estão em `tests/dom/escape.test.mjs`, `select.test.mjs` e `tooltip.test.mjs`.
 
 ## Release v0.3.0
 

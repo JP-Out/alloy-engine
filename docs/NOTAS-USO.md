@@ -502,7 +502,7 @@ Ajustes de aparência, layout e padronização de componentes com referência vi
 ### REF-078 — Contorno de foco só na navegação por Tab
 
 - **Data:** 25/12/2026
-- **Status:** Implementada, aguardando revisão. Para a v0.4.0.
+- **Status:** Concluída (26/12/2026, merge do PR #131, autorizado pelo usuário), para a v0.4.0. Revisada sem defeitos no `7b7b6a4`.
 - **Área:** Toda a interface / foco e teclado
 - **Categoria:** Interface
 - **Comportamento observado:** O contorno de foco aparecia usando só o mouse ou ao apertar uma tecla que não é o Tab. Exemplo: abrir **Editar dispositivo** e clicar em **Cancelar** deixava o contorno, e a dica, no botão de editar.
