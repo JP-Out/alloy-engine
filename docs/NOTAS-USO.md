@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Evitar textos explicativos sobre o funcionamento interno da interface (tooltips e notas do tipo "como isso funciona"): manter apenas mensagens curtas que informem um fato ou um estado úteis ao usuário. Manter tudo padronizado: usar somente as cores, os tamanhos e os espaçamentos já definidos no Design System (quadro Foundations do Figma: https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65), sem inventar valores novos; se faltar um valor, defini-lo primeiro no Figma a partir dos tokens existentes. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 7 referências pendentes — nenhuma de interface, nenhuma de lógica e 7 de prototipação.
+**Resumo:** 10 referências pendentes — nenhuma de interface, 2 de lógica e 8 de prototipação.
 
 ## Ordem de execução
 
@@ -164,7 +164,20 @@ Os itens 1 e 2 andam em sequência; os itens 3 a 6 são independentes e podem an
 4. **Gravar no mouse** no aparelho, depois dos passos 2 e 3.
 5. Liberação na Stable, com a regra udev no pacote.
 
-**Fora da v0.4.0:** a REF-075 (pesquisa nas Configurações) segue sem onda definida, a REF-051 segue guardada como ideia e a REF-068 espera uma nova ocorrência.
+**Fora da v0.4.0:** as REFs 068 e 075 passaram para a Onda 8, e a REF-051 segue guardada como ideia.
+
+### Onda 8 — Pesquisa, cor por tecla, bloqueio do A50 e acertos pequenos (v0.5.0)
+
+Escopo aprovado pelo usuário em 26/12/2026. Os itens são independentes e podem andar em paralelo. Desenho, investigação e código em branch podem começar já; o merge de código espera a publicação da v0.4.0.
+
+| Ordem | REF              | O que é                                                                  | Depende de                                                           |
+| ----- | ---------------- | ------------------------------------------------------------------------ | -------------------------------------------------------------------- |
+| 1     | REF-083, REF-084 | Setas do teclado nos grupos de opções do VATA; foto inclinada sem saltos | —                                                                    |
+| 2     | REF-075          | Pesquisa nas Configurações                                               | Aprovação no Figma                                                   |
+| 3     | REF-082, REF-042 | Cor por tecla no Customizável, com a prévia dele                         | Aprovação no Figma; ensaio no teclado, com autorização para gravar   |
+| 4     | REF-068          | Causa do bloqueio de segurança do A50 e, se for o caso, aviso na tela    | Investigação no código; aprovação no Figma só se houver mudança visual |
+
+A autorização do escopo não cobre gravações no teclado nem no headset: cada ensaio pede a sua.
 
 ## Interface e consistência visual
 
@@ -1910,7 +1923,7 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 ### REF-068 — Guardar e mostrar o motivo do bloqueio de segurança do A50
 
 - **Data:** 23/12/2026
-- **Status:** Pendente — causa desconhecida. O motivo do próximo bloqueio já fica guardado (24/12/2026), sem mudança na tela nem na regra do bloqueio; validado só em testes automatizados.
+- **Status:** Pendente — na Onda 8 (v0.5.0), por decisão do usuário em 26/12/2026. Causa desconhecida. O motivo do próximo bloqueio já fica guardado (24/12/2026), sem mudança na tela nem na regra do bloqueio; validado só em testes automatizados.
 - **Solução parcial:** O primeiro motivo de cada bloqueio entra uma vez em **Configurações → Registros do aplicativo**, como `a50_usb_block`, com a hora, a operação e o tipo de falha. Uma base já bloqueada ao abrir o Alloy aparece como `already_blocked`. [Códigos e validação](../TESTING.md#ref-068--motivo-do-bloqueio-de-segurança-do-a50).
 - **Falta:** Identificar a causa quando o bloqueio se repetir e decidir se a tela deve avisar.
 - **Área:** ASTRO A50 / Conexão / Segurança
@@ -2048,7 +2061,7 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 ### REF-075 — Pesquisa inteligente nas Configurações
 
 - **Data:** 25/12/2026
-- **Status:** Pendente — só registrada, sem onda definida, por pedido do usuário.
+- **Status:** Pendente — na Onda 8 (v0.5.0), por decisão do usuário em 26/12/2026. Protótipo no Figma antes do código.
 - **Área:** Configurações
 - **Categoria:** Prototipação e interface
 - **Comportamento desejado:** Uma barra de pesquisa que ajude a achar uma configuração, mesmo sem o nome exato dela.
@@ -2098,3 +2111,48 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 - **Relacionadas:** REF-026, REF-064, REF-068 e REF-069.
 - **Resultado:** [validação da REF-081](../TESTING.md#ref-081--aviso-falso-ao-ligar-o-computador).
 - **Evidência:** relato e imagem do usuário em 26/12/2026.
+
+### REF-082 — Cor por tecla no efeito Customizável
+
+- **Data:** 26/12/2026
+- **Status:** Pendente — na Onda 8 (v0.5.0), por decisão do usuário em 26/12/2026.
+- **Área:** Teclado / Iluminação
+- **Categoria:** Prototipação e lógica
+- **Comportamento atual:** O Customizável pode ser escolhido, mas não tem editor nem prévia. O Alloy não lê nem grava as cores de cada tecla. Ficou fora da REF-041.
+- **Comportamento desejado:** Escolher a cor de cada tecla no Alloy e ver o resultado na prévia, que completa a REF-042.
+- **O que já foi provado no teclado:** leitura dos 378 bytes de cor do slot 0 e troca reversível da cor do Esc, índice 0 ([capacidades](../DEVICE_CAPABILITIES.md)).
+- **O que falta provar:** a posição das outras teclas, tirada só da análise do configurador oficial, e a permanência das cores ao reconectar.
+- **Diretrizes:**
+  - Desenhar primeiro no Figma, nos dois temas, e só programar depois da aprovação do usuário.
+  - Guardar as cores originais antes da primeira gravação, reler depois e poder devolvê-las.
+  - O auxiliar do teclado não aceita bytes livres; a operação nova segue essa regra.
+- **A decidir no protótipo:** como selecionar uma ou várias teclas, quando a cor vai para o teclado, e como desfazer.
+- **Critérios de aceite:** protótipo aprovado; cada tecla oferecida conferida no teclado real; cores originais recuperáveis; prévia igual às cores lidas.
+- **Relacionadas:** REF-041 e REF-042.
+- **Evidência:** escopo da Onda 8 aprovado pelo usuário em 26/12/2026.
+
+### REF-083 — Setas do teclado nos grupos de opções do VATA
+
+- **Data:** 26/12/2026
+- **Status:** Pendente — na Onda 8 (v0.5.0), por decisão do usuário em 26/12/2026.
+- **Área:** Teclado / Iluminação / Direção e paleta
+- **Categoria:** Lógica
+- **Comportamento atual:** Os botões de direção e de paleta se declaram como grupo de opções (`radiogroup`), mas as setas não trocam a opção; só Tab com Espaço ou Enter.
+- **Comportamento desejado:** Tab entra no grupo pela opção marcada, e as setas passam de uma opção a outra.
+- **A decidir na implementação:** se a seta já aplica a opção ou só move o foco. Aplicar grava no teclado a cada passo.
+- **Critérios de aceite:** direção e paleta funcionam só com o teclado, com teste, e respeitam o contorno da REF-078.
+- **Relacionadas:** REF-041 e REF-078.
+- **Evidência:** revisão do código, `src/features/vata/controls.tsx`.
+
+### REF-084 — Foto inclinada salta no enquadramento largo
+
+- **Data:** 26/12/2026
+- **Status:** Pendente — na Onda 8 (v0.5.0), por decisão do usuário em 26/12/2026.
+- **Área:** Editar dispositivo / Enquadramento
+- **Categoria:** Lógica
+- **Comportamento atual:** No recorte largo do teclado, com a foto inclinada e empurrada na diagonal, o ajuste seguinte move a foto de novo. A imagem não some.
+- **Causa:** Em `clampFraming`, com `aspect` 2, limitar uma posição já limitada dá outro resultado. Com foto 16:9, escala 84 e rotação −38, a posição (244, 592) vira (95, 402) e, limitada de novo, (38, 330).
+- **Comportamento desejado:** Limitar duas vezes dá o mesmo que limitar uma.
+- **Critérios de aceite:** teste dessa regra em várias proporções, escalas e rotações; o recorte quadrado não muda.
+- **Relacionada:** REF-067.
+- **Evidência:** cálculo repetido em 26/12/2026 com o código da `main`.
