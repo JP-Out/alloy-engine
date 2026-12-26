@@ -3061,3 +3061,23 @@ Revisão independente do commit `12aff03` sem defeitos. O usuário autorizou o m
 **Não ensaiado:** o login real no computador do usuário com a base conectada.
 
 **Revisão (26/12/2026).** A revisão independente do `213bacf` achou que o VATA e o DEX ainda eram recusados se lessem antes de a preparação começar, e reproduziu no app compilado com DEX simulado. Corrigido. Se a preparação não puder ser iniciada, o Alloy agora mostra falha em vez de esperar sem fim.
+
+## REF-070 — Animações da interface
+
+26/12/2026, sem aparelho real, com a interface compilada e IPC simulado (A50, DEX e VATA conectados).
+
+**CPU no WebKitGTK 2.52.6**, janela de 1280 × 800 em Xvfb, sem placa de vídeo: todo o desenho recai na CPU, então os números servem para comparar, não para prever o gasto num computador com aceleração. Cada rodada repete nove ações: lista, grade, abrir o VATA, trocar de tela, voltar, abrir as Configurações, abrir e fechar uma lista e voltar. Soma de todos os processos do WebKit, com a prévia RGB desligada.
+
+| Situação                      | Antes da REF-070 | Com a REF-070        |
+| ----------------------------- | ---------------- | -------------------- |
+| Opção desligada, por ação     | 106 a 117 ms     | 119 a 130 ms         |
+| Opção ligada, por ação        | 105 a 148 ms     | 607 a 723 ms         |
+| Interface parada, por 5 s     | 0,2% a 0,8%      | 0,2% a 0,6%          |
+
+Com a opção desligada, a página não criou animação nem transição, e o gasto ficou uns 7 ms por ação acima do anterior (mediana de quatro rodadas intercaladas, 119 contra 113 ms), menos que a variação entre rodadas iguais. Desligar economiza cerca de 80% do gasto por ação.
+
+**Automatizado.** `tests/motion.test.mjs` recusa animação fora de `src/styles/motion.css` e `src/lib/motion.ts`. `tests/dom/motion.test.mjs` cobre entrada, aparelho novo, grade e lista, troca de telas, saída da janela e a opção desligada. Suítes de frontend: 227 e 289 testes.
+
+**Tela.** Percurso inteiro no Chromium, quadro a quadro, nos temas claro e escuro, sem erro e sem sobra de cópias ou animações no fim; o mesmo percurso no WebKitGTK, no tema escuro. Com o cursor na borda de baixo do card, ele sobe sem tremer, a 1280 e a 360 px. Nenhuma rolagem horizontal surge ao trocar de tela.
+
+**Não ensaiado:** o computador do usuário (Hyprland, WebKitGTK 2.54, aceleração por placa de vídeo) e as telas do A50 e do DEX com aparelhos reais.

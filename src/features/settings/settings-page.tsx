@@ -25,6 +25,7 @@ import type {
 } from "../../lib/contracts";
 import { buildVersionText } from "../../lib/build-info";
 import type { ChannelState } from "../../lib/channel";
+import { rise, slide, soften, stopMotion } from "../../lib/motion";
 import { useText, type Text } from "../../lib/i18n";
 import { Select } from "../../components/ui/select";
 import { Choice, SettingsRow, Switch } from "./controls";
@@ -123,7 +124,15 @@ export function SettingsPage({
 
   useLayoutEffect(() => {
     heading.current?.focus({ preventScroll: true });
-  }, []);
+    soften(panel.current);
+  }, [panel]);
+
+  // REF-070: os primeiros cards sobem em sequência; os demais estão abaixo.
+  useLayoutEffect(() => {
+    if (!ready || !cards.current) return;
+    rise([...cards.current.children].slice(0, 3));
+    slide(cards.current.previousElementSibling, -16);
+  }, [ready]);
 
   useLayoutEffect(() => {
     const scroller = panel.current;
@@ -172,6 +181,8 @@ export function SettingsPage({
     const target = titles.current[index];
     const scroller = panel.current;
     if (!target || !scroller) return;
+    // A entrada desloca os cards; o destino usa a posição final deles.
+    stopMotion(scroller);
     const { sections, view } = layout(scroller, pinned.current, titles.current);
     const top = sectionTarget(sections, index, view);
     setSelected(index);

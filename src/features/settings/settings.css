@@ -205,7 +205,6 @@
   border-radius: 50%;
   background: var(--alloy-muted);
   margin-inline: 4px;
-  transition: transform 140ms ease;
 }
 
 .settings-switch[aria-checked="true"] {
@@ -313,13 +312,6 @@
   display: grid;
   gap: 4px;
   margin-block-start: 8px;
-}
-
-:root[data-motion="off"] .alloy-window *,
-:root[data-motion="off"] .alloy-window *::before {
-  animation-duration: 0ms !important;
-  transition-duration: 0ms !important;
-  scroll-behavior: auto !important;
 }
 
 @media (max-width: 940px) {
