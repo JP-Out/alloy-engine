@@ -3046,4 +3046,4 @@ Um roteiro automatizado, mantido fora do repositório, aciona a tela pela acessi
 
 Se uma gravação não for confirmada, reconectar o teclado. A escolha continua na prévia, e as cores originais, em `vata-keys-original.json`.
 
-**Ensaio (26/12/2026):** Alloy e auxiliar compilados em modo release, com um teclado simulado no lugar do nó `hidraw`: 49 situações, limpas duas vezes seguidas. Incluem trocar o auxiliar anterior pelo novo, cada gravação ignorada ou sem resposta, cabo solto, e Ctrl + C, janela fechada ou processo morto no meio de cada gravação. Como o desenho é gravado fora do Alloy, o roteiro entrega a ele as cores originais, e esse arquivo só é exercitado na leitura.
+**Ensaio (26/12/2026):** Alloy e auxiliar compilados em modo release, com um teclado simulado no lugar do nó `hidraw`: 50 situações, limpas duas vezes seguidas. Incluem trocar o auxiliar anterior pelo novo, cada gravação ignorada ou sem resposta, cabo solto, e Ctrl + C, janela fechada ou processo morto no meio de cada gravação. Como o desenho é gravado fora do Alloy, o roteiro entrega a ele as cores originais, e esse arquivo só é exercitado na leitura.
