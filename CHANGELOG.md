@@ -14,6 +14,11 @@ A seção _Não publicado_ acumula o que já está na `main`. O PR _Prepara a re
 
 - O ícone do Alloy na bandeja do sistema passa de azul para branco. O ícone do aplicativo continua azul.
 
+### Corrigido
+
+- Encerrar a Waybar, ou outra barra, com o Alloy na bandeja não abre mais a janela dele. O ícone volta junto com a barra.
+- O ícone da bandeja aparece logo que **Minimizar para a bandeja** é escolhido. Depois de **Iniciar minimizado**, ele podia não aparecer até a barra ser reiniciada.
+
 ## [0.3.0] - 2026-12-25
 
 Terceira Stable, de uso pessoal (_não redistribuir_). Dispositivos suportados: **ASTRO A50 Gen 4** e **Redragon VATA PRO K580RGB-PRO ABNT2**, revisão `0105`.
