@@ -2087,7 +2087,7 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 ### REF-081 — Aviso falso do A50 ao ligar o computador
 
 - **Data:** 26/12/2026
-- **Status:** Implementada em 26/12/2026; conclui no merge do PR #137. Falta ver um login real no computador do usuário com a versão nova.
+- **Status:** Concluída (26/12/2026, PR #137). Falta ver um login real no computador do usuário com a versão nova.
 - **Área:** Notificações, abertura do Alloy e leitura dos dispositivos
 - **Categoria:** Lógica
 - **Comportamento observado:** Ao ligar o computador, a primeira coisa na tela foi a notificação "ASTRO A50 não está respondendo. Reconecte a base.", com o headset funcionando.
