@@ -361,7 +361,8 @@ pub fn keyboard_geometries() -> Vec<KeyboardGeometry> {
 }
 
 /// Desenho do VATA PRO: o ABNT2 Full Size com o bloco numérico do ANSI, de "0"
-/// largo e só a tecla ".". Esse teclado não tem a "," do ABNT2 genérico.
+/// largo e só a tecla ".". Esse teclado não tem a "," do ABNT2 genérico, e a
+/// tecla depois do AltGr é a Fn, não uma segunda Super (vista no teclado).
 pub fn vata_keyboard_geometry() -> KeyboardGeometry {
     let numpad = |key: &KeyGeometry| key.block == KeyBlock::Numpad;
     let mut geometry = keyboard_geometry(KeyboardLayout::Abnt2, KeyboardFormat::FullSize);
@@ -369,6 +370,14 @@ pub fn vata_keyboard_geometry() -> KeyboardGeometry {
     geometry.id.push_str("-vata");
     geometry.keys.retain(|key| !numpad(key));
     geometry.keys.extend(ansi.keys.into_iter().filter(numpad));
+    for key in &mut geometry.keys {
+        if key.id == "key.super_right" {
+            let (id, name, legend, _) = FN;
+            key.id = format!("key.{id}");
+            key.name = name.into();
+            key.legend = legend.into();
+        }
+    }
     geometry
 }
 
@@ -641,9 +650,18 @@ mod tests {
             rect(&generic, "key.num_comma")
         );
         assert_eq!(rect(&vata, "key.num_0").unwrap().w, 2 * KEY_PITCH - KEY_GAP);
+        // Depois do AltGr vem a Fn, no lugar da segunda Super.
+        assert_eq!(rect(&vata, "key.super_right"), None);
+        assert_eq!(rect(&vata, "key.fn"), rect(&generic, "key.super_right"));
         // As demais teclas são as do ABNT2 genérico.
+        let own = [
+            "key.num_0",
+            "key.num_period",
+            "key.num_comma",
+            "key.super_right",
+        ];
         for key in &generic.keys {
-            if !["key.num_0", "key.num_period", "key.num_comma"].contains(&key.id.as_str()) {
+            if !own.contains(&key.id.as_str()) {
                 assert!(vata.keys.contains(key), "{}", key.id);
             }
         }

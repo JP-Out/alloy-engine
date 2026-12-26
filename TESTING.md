@@ -3020,7 +3020,7 @@ Revisão independente do commit `12aff03` sem defeitos. O usuário autorizou o m
 
 ## REF-082 — Cor por tecla no Customizável
 
-26/12/2026, só com teclado simulado. **Nada foi gravado no teclado real.**
+26/12/2026. Passou no teclado simulado e, no mesmo dia, no teclado real.
 
 **Automatizado.**
 
@@ -3039,7 +3039,7 @@ Exige autorização própria: são **5 gravações**, contando as duas da devolu
 Um roteiro automatizado, mantido fora do repositório, aciona a tela pela acessibilidade, relê o teclado e compara byte a byte depois de cada gravação. Guarda a iluminação em disco antes da primeira e as cores, que só podem ser lidas no Customizável, antes de mudá-las.
 
 1. Pelo Alloy, escolher **Customizável** (gravação 1).
-2. Pelo auxiliar, dar a cada tecla uma cor diferente da vizinha de fileira, com a segunda **Super** do desenho, provavelmente Fn, como a única branca (gravação 2). Comparar com a prévia do Alloy.
+2. Pelo auxiliar, dar a cada tecla uma cor diferente da vizinha de fileira, com a tecla depois do AltGr como a única branca (gravação 2). Comparar com a prévia do Alloy.
 3. Tirar o cabo, esperar 5 s e religar. As cores continuam.
 4. Pelo Alloy, dar uma cor a cada grupo e gravar (gravação 3).
 5. Pelo Alloy, **Restaurar cores originais** e gravar (gravação 4). Voltar ao efeito anterior (gravação 5).
@@ -3047,3 +3047,11 @@ Um roteiro automatizado, mantido fora do repositório, aciona a tela pela acessi
 Se uma gravação não for confirmada, reconectar o teclado. A escolha continua na prévia, e as cores originais, em `vata-keys-original.json`.
 
 **Ensaio (26/12/2026):** Alloy e auxiliar compilados em modo release, com um teclado simulado no lugar do nó `hidraw`: 50 situações, limpas duas vezes seguidas. Incluem trocar o auxiliar anterior pelo novo, cada gravação ignorada ou sem resposta, cabo solto, e Ctrl + C, janela fechada ou processo morto no meio de cada gravação. Como o desenho é gravado fora do Alloy, o roteiro entrega a ele as cores originais, e esse arquivo só é exercitado na leitura.
+
+**Resultado no teclado real (26/12/2026, 18:55 a 18:59, `b919293`): passou**, com autorização do usuário e exatamente 5 gravações: quatro pelo Alloy e a 2 pelo auxiliar.
+
+- Cada gravação foi relida e bateu com o esperado. Depois de reconectar, registros e paleta voltaram iguais byte a byte.
+- O usuário confirmou o desenho comparado com a prévia, as cores depois de reconectar, as cores por grupo e a iluminação final, no efeito Corredor. No fim, os registros eram os do começo.
+- A tecla branca, depois do AltGr, é a **Fn**. A prévia a mostrava como uma segunda **Super**; o desenho do VATA foi corrigido depois do teste, sem mudar índices nem gravação.
+- **Não exercitado no teclado real:** teste cortado no meio, gravação sem confirmação e o Alloy criar sozinho `vata-keys-original.json`.
+- **Depois da correção da Fn:** 206 e 349 testes Rust e 232 e 296 da interface passaram. No app compilado, com teclado de bancada, a prévia mostra Fn. O auxiliar já instalado continua valendo.

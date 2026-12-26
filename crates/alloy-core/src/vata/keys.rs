@@ -7,8 +7,8 @@
 //!
 //! Os índices vêm do configurador oficial
 //! (`diagnosticos/redragon/analise-estatica/LED_INDICES.csv`) e da lista que o
-//! firmware 0105 percorre neste efeito. Só o Esc
-//! foi visto no teclado; os outros esperam o ensaio (TESTING.md).
+//! firmware 0105 percorre neste efeito, e foram
+//! conferidos no teclado em 26/12/2026 (TESTING.md).
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de::Error};
 
@@ -97,7 +97,7 @@ pub const KEY_LEDS: [(&str, u8); KEY_COUNT] = [
     ("key.alt_left", 107),
     ("key.space", 111),
     ("key.alt_gr", 115),
-    ("key.super_right", 116),
+    ("key.fn", 116),
     ("key.menu", 117),
     ("key.control_right", 118),
     ("key.print_screen", 14),

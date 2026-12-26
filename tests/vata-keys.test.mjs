@@ -39,7 +39,7 @@ test("cada tecla do desenho tem a sua cor, na ordem do contrato", () => {
   assert.equal(sample.length, geometry.keys.length * 6);
   assert.equal(keyColor(sample, "key.escape"), sample.slice(0, 6));
   assert.equal(keyColor(sample, "key.num_period"), sample.slice(-6));
-  assert.equal(keyColor(sample, "key.fn"), null);
+  assert.equal(keyColor(sample, "key.super_right"), null);
   for (const id of wasd) assert.equal(keyColor(orange, id), "ff8a00");
   assert.equal(
     keyColor(orange, "key.letra_q"),
@@ -47,7 +47,10 @@ test("cada tecla do desenho tem a sua cor, na ordem do contrato", () => {
   );
   assert.equal(changedKeys(sample, orange), 4);
   // Uma tecla que o VATA não tem não altera nada.
-  assert.equal(paintKeys(sample, new Set(["key.fn"]), "ff8a00"), sample);
+  assert.equal(
+    paintKeys(sample, new Set(["key.super_right"]), "ff8a00"),
+    sample,
+  );
 });
 
 test("os grupos cobrem as teclas pedidas em cada layout", () => {

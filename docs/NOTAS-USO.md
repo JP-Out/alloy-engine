@@ -2115,13 +2115,13 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 ### REF-082 — Cor por tecla no efeito Customizável
 
 - **Data:** 26/12/2026
-- **Status:** Pendente — desenho aprovado pelo usuário em 26/12/2026 (Figma `977-96272`). Código no PR #141, ensaiado só com teclado simulado ([TESTING.md](../TESTING.md#ref-082--cor-por-tecla-no-customizável)). Entra depois da v0.4.0. Falta o ensaio no teclado, com autorização para gravar.
+- **Status:** Pendente — desenho aprovado pelo usuário em 26/12/2026 (Figma `977-96272`). Código no PR #141, conferido no teclado real em 26/12/2026 ([TESTING.md](../TESTING.md#ref-082--cor-por-tecla-no-customizável)). Entra depois da v0.4.0.
 - **Área:** Teclado / Iluminação
 - **Categoria:** Prototipação e lógica
 - **Comportamento atual:** O Customizável pode ser escolhido, mas não tem editor nem prévia. O Alloy não lê nem grava as cores de cada tecla. Ficou fora da REF-041.
 - **Comportamento desejado:** Escolher a cor de cada tecla no Alloy e ver o resultado na prévia, que completa a REF-042.
 - **O que já foi provado no teclado:** leitura dos 378 bytes de cor do slot 0 e troca reversível da cor do Esc, índice 0 ([capacidades](../DEVICE_CAPABILITIES.md)).
-- **O que falta provar:** a posição das outras teclas, tirada só da análise do configurador oficial, e a permanência das cores ao reconectar.
+- **Provado em 26/12/2026:** a posição das 106 teclas, a gravação em bloco e a permanência das cores ao reconectar. A tecla depois do AltGr é a Fn.
 - **Diretrizes:**
   - Desenhar primeiro no Figma, nos dois temas, e só programar depois da aprovação do usuário.
   - Guardar as cores originais antes da primeira gravação, reler depois e poder devolvê-las.
