@@ -2973,3 +2973,9 @@ Revisão independente do commit `12aff03` sem defeitos. O usuário autorizou o m
 **Não ensaiado:** o login real no computador do usuário com a base conectada.
 
 **Revisão (26/12/2026).** A revisão independente do `213bacf` achou que o VATA e o DEX ainda eram recusados se lessem antes de a preparação começar, e reproduziu no app compilado com DEX simulado. Corrigido. Se a preparação não puder ser iniciada, o Alloy agora mostra falha em vez de esperar sem fim.
+
+## REF-075 · Pesquisa nas Configurações
+
+- **Automático:** `tests/settings-search.test.mjs` confere os exemplos aprovados, as outras palavras nos dois idiomas e o catálogo. `tests/dom/settings-search.test.mjs` monta o App: filtro, contagem por categoria, ajuste no resultado, rolagem devolvida, Esc em três passos, Ctrl+F, diálogo sem filtro e abertura do aparelho. Também acha cada linha da página pelo próprio nome.
+- **WebKitGTK real, com IPC simulado (26/12/2026):** teclado e ponteiro por `xdotool`, nos dois temas, em 1104 × 720 e 360 × 640. Pesquisas "anima", "modo noturno", "layout", "bluetooth" e "notifica". A rolagem de 700 px voltou ao limpar por Esc e pelo X. Sem rolagem horizontal.
+- **Falta:** ver no aplicativo instalado, no Hyprland, e ouvir com leitor de tela.

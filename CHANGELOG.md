@@ -9,6 +9,7 @@ A seção _Não publicado_ acumula o que já está na `main`. O PR _Prepara a re
 ### Adicionado
 
 - Logitech G PRO X SUPERLIGHT 2 DEX, **só no canal Dev**: o Alloy encontra o mouse real, pelo cabo ou pelo receptor, e lê identificação, bateria, níveis de DPI, LOD e taxa. Não ajusta nem grava nada nele. Exige `ALLOY_DEX_READ=read-only` e uma regra de acesso que o pacote não instala. Na Stable, o mouse continua fora.
+- Pesquisa nas Configurações: ao digitar, a página mostra só o que combina, já com o controle para mudar. Reconhece outras palavras para a mesma coisa, em português e em inglês, e alcança as Configurações de cada aparelho. **Ctrl+F** leva ao campo.
 - Botões de minimizar, maximizar e fechar no próprio cabeçalho, no lugar da barra do sistema, em ambientes com gerenciador de janelas. O cabeçalho move a janela, e dois cliques maximizam ou restauram. No Hyprland nada muda, e em ambiente não reconhecido a barra do sistema continua.
 
 ### Alterado

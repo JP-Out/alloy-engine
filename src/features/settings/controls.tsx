@@ -1,7 +1,23 @@
-import { useId, useLayoutEffect, useRef, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useId,
+  useLayoutEffect,
+  useRef,
+  type ReactNode,
+} from "react";
 import { Select } from "../../components/ui/select";
 import type { Text } from "../../lib/i18n";
 import { useText } from "../../lib/i18n";
+
+/** Rótulos achados pela pesquisa; nulo mostra todas as linhas (REF-075). */
+export const FoundRows = createContext<ReadonlySet<Text> | null>(null);
+
+/** A pesquisa em curso não achou esta linha. */
+export function useRowHidden(label: Text) {
+  const found = useContext(FoundRows);
+  return found !== null && !found.has(label);
+}
 
 export function SettingsRow({
   label,
@@ -26,8 +42,10 @@ export function SettingsRow({
   const labelId = `${id}-label`;
   const t = useText();
   const describedBy = detail ? `${id}-help` : undefined;
+  // Escondida, e não desmontada: um diálogo ou uma mudança em curso continua.
+  const hidden = useRowHidden(label);
   return (
-    <div className="settings-row">
+    <div className="settings-row" hidden={hidden}>
       <div className="settings-label">
         <label htmlFor={id} id={labelId}>
           {t(label)}
@@ -199,7 +217,7 @@ export function SettingsDialog({
       <h2 id={id} className="text-section font-semibold">
         {t(label)}
       </h2>
-      {children}
+      <FoundRows value={null}>{children}</FoundRows>
     </dialog>
   );
 }

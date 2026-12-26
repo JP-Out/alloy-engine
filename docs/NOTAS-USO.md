@@ -2048,12 +2048,14 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 ### REF-075 — Pesquisa inteligente nas Configurações
 
 - **Data:** 25/12/2026
-- **Status:** Pendente — só registrada, sem onda definida, por pedido do usuário.
+- **Status:** Implementada em 26/12/2026 — aguardando revisão. O usuário aprovou o [protótipo](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=972-94904) em 26/12/2026. O merge espera a publicação da v0.4.0 e autorização própria.
 - **Área:** Configurações
 - **Categoria:** Prototipação e interface
 - **Comportamento desejado:** Uma barra de pesquisa que ajude a achar uma configuração, mesmo sem o nome exato dela.
 - **Diretrizes:** Desenhar primeiro no Figma e só programar depois da aprovação do usuário.
-- **A decidir no protótipo:** onde a barra fica; se filtra a página ou leva até a opção; se alcança também as Configurações de cada aparelho; que sinônimos reconhece, em português e em inglês.
+- **Decidido no protótipo:** campo compacto na linha do título, com só a lupa na janela estreita; filtra a página e mantém os controles; alcança as Configurações de cada aparelho, abrindo a tela dele; reconhece outras palavras nos dois idiomas. Regra em [APP_SETTINGS.md](../APP_SETTINGS.md#pesquisa).
+- **Critérios de aceite:** achar cada linha pelo nome e pelas palavras da prancha, sem exigir acento; mudar o ajuste no próprio resultado; limpar ou Esc devolver a página onde estava; funcionar nos dois temas, nos dois idiomas e em 360 px.
+- **Resultado:** [validação da REF-075](../TESTING.md#ref-075--pesquisa-nas-configurações).
 - **Evidência:** pedido do usuário por voz em 25/12/2026.
 
 ### REF-076 — Dados de Sobre fora do leitor de tela

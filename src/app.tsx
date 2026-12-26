@@ -66,6 +66,7 @@ import { DexPage } from "./features/dex/page";
 import { isDemoInventory } from "./features/vata/model";
 import { VataLighting } from "./features/vata/page";
 import { VataSettings } from "./features/vata/settings";
+import { visibleDevices } from "./features/home/model";
 import { SettingsPage } from "./features/settings/settings-page";
 import { useSettings } from "./features/settings/use-settings";
 import type { DeviceId, DeviceSnapshot, SessionRoute } from "./lib/contracts";
@@ -207,6 +208,11 @@ function AppContent({
   const devices = useMemo(
     () => effectiveDevices(original, preferences),
     [original, preferences],
+  );
+  // Os mesmos aparelhos que a Home mostra (REF-075).
+  const searchDevices = useMemo(
+    () => visibleDevices(devices, prefs?.showDisconnected),
+    [devices, prefs?.showDisconnected],
   );
   // REF-020: a reconexão, a troca de porta ou uma descoberta tardia geram
   // outro ID de sessão. Quando mudam as unidades reconhecidas sem identidade
@@ -491,6 +497,13 @@ function AppContent({
     if (next) go({ route: next, settings: false });
   }
 
+  /** Resultado da pesquisa nas Configurações (REF-075). */
+  function openDeviceSettings(id: DeviceId) {
+    const target = devices.find((item) => item.id === id);
+    const next = target && deviceRoute(target);
+    if (next) go({ route: { ...next, view: "settings" }, settings: false });
+  }
+
   function chooseDeviceView(view: DeviceView) {
     // À espera do inventário, a tela restaurada fica indicada, mas só muda
     // depois de o periférico ser confirmado; voltar à Home continua valendo.
@@ -616,12 +629,14 @@ function AppContent({
           devices={devices.filter(
             ({ persistentIdentity }) => persistentIdentity,
           )}
+          searchDevices={searchDevices}
           reducedMotion={reducedMotion}
           inventorySource={inventory.snapshot?.source}
           channel={channel}
           panelRef={settingsPanel}
           initialScroll={panelScroll}
           onRestored={() => setPanelScroll(0)}
+          onOpenDevice={openDeviceSettings}
           onBack={toggleSettings}
         />
       )}

@@ -43,6 +43,75 @@
   outline: 0;
 }
 
+.settings-heading h1 {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+/* Pesquisa (REF-075): campo na linha do título, sem ocupar altura. A borda azul
+   marca o campo em uso ou com texto, também com o mouse, como no desenho. */
+.settings-search {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  inline-size: 280px;
+  block-size: 40px;
+  padding-inline: 12px 4px;
+  border: 1px solid var(--alloy-outline-high);
+  border-radius: 8px;
+  background: var(--alloy-surface);
+  color: var(--alloy-muted);
+}
+
+.settings-search:hover {
+  border-color: var(--alloy-muted);
+}
+
+.settings-search:focus-within,
+.settings-search[data-filled] {
+  border-color: var(--alloy-accent);
+  box-shadow: inset 0 0 0 1px var(--alloy-accent);
+}
+
+.settings-search > svg {
+  flex: none;
+}
+
+.settings-search input {
+  flex: 1;
+  min-inline-size: 0;
+  outline: 0;
+  color: var(--alloy-text);
+  font-size: 14px;
+  line-height: 20px;
+  text-overflow: ellipsis;
+}
+
+.settings-search input::placeholder {
+  color: var(--alloy-muted);
+  opacity: 1;
+}
+
+.settings-search kbd {
+  flex: none;
+  margin-inline-end: 4px;
+  padding: 1px 6px;
+  border: 1px solid var(--alloy-outline);
+  border-radius: 4px;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 16px;
+}
+
+.settings-search:focus-within kbd,
+.settings-search[data-filled] kbd,
+.settings-search:not([data-filled]) button,
+.settings-search-open {
+  display: none;
+}
+
 .settings-body {
   display: grid;
   grid-template-columns: 208px minmax(0, 1fr);
@@ -78,6 +147,17 @@
   color: var(--alloy-muted);
 }
 
+.settings-categories button:disabled {
+  opacity: 0.38;
+}
+
+.settings-categories .settings-count {
+  margin-inline: auto 6px;
+  color: var(--alloy-muted);
+  font-size: 13px;
+  line-height: 18px;
+}
+
 .settings-categories button[aria-current="location"] {
   background: var(--alloy-selected);
 }
@@ -98,6 +178,7 @@
 
 .settings-cards {
   display: grid;
+  align-content: start;
   gap: 24px;
   padding-block-end: var(--settings-end, 32px);
 }
@@ -137,6 +218,73 @@
 
 .settings-row + .settings-row {
   border-block-start: 1px solid var(--alloy-outline);
+}
+
+/* Linhas e cards fora da pesquisa. O divisor fica só entre as que sobram, e as
+   notas da seção saem; mensagens de estado continuam. */
+.settings-card[hidden],
+.settings-row[hidden],
+.settings-cards[data-searching] .settings-section-note:not([role]) {
+  display: none;
+}
+
+.settings-cards[data-searching] .settings-row {
+  border-block-start: 0;
+}
+
+.settings-cards[data-searching]
+  .settings-row:not([hidden])
+  ~ .settings-row:not([hidden]) {
+  border-block-start: 1px solid var(--alloy-outline);
+}
+
+.settings-device-row {
+  inline-size: 100%;
+  cursor: pointer;
+  text-align: start;
+}
+
+.settings-device-row small {
+  display: block;
+  margin-block-start: 4px;
+  color: var(--alloy-muted);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 18px;
+}
+
+.settings-device-link {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  color: var(--alloy-muted);
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.settings-device-row:hover .settings-device-link {
+  color: var(--alloy-accent);
+}
+
+.settings-device-row:focus-visible {
+  outline: 2px solid var(--alloy-accent);
+  outline-offset: 2px;
+}
+
+.settings-no-results {
+  padding-block-start: 12px;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 22px;
+}
+
+.settings-no-results p + p {
+  margin-block-start: 4px;
+  color: var(--alloy-muted);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 20px;
 }
 
 .settings-label {
@@ -354,6 +502,37 @@
   }
   .settings-card {
     padding-inline: 14px;
+  }
+  /* Só a lupa; aberta, o campo toma o lugar do título, que continua no leitor
+     de tela. */
+  .settings-search-open {
+    display: inline-flex;
+  }
+  .settings-search,
+  .settings-heading[data-search-open] .settings-search-open {
+    display: none;
+  }
+  .settings-heading[data-search-open] {
+    gap: 4px;
+  }
+  .settings-heading[data-search-open] h1 {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .settings-heading[data-search-open] .settings-search {
+    display: flex;
+    flex: 1;
+    min-inline-size: 0;
+  }
+  .settings-search:not([data-filled]) button {
+    display: inline-flex;
+  }
+  .settings-search kbd,
+  .settings-device-link span {
+    display: none;
   }
   .settings-row {
     flex-wrap: wrap;
