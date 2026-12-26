@@ -1,16 +1,17 @@
 //! Escritas semânticas da iluminação do VATA PRO (Etapa 07.5).
 //!
-//! Só existem seis mudanças ([`Change`]): seleção de efeito, brilho,
-//! velocidade, direção, cor global das teclas e paleta do Surmount. Cada uma é validada contra o estado
+//! Só existem sete mudanças ([`Change`]): seleção de efeito, brilho,
+//! velocidade, direção, cor global das teclas, paleta do Surmount e
+//! cor de cada tecla no Customizável. Cada uma é validada contra o estado
 //! **lido** do teclado e contra a evidência de bancada do modo, do campo e do
 //! valor ([`plan`]). Não há construtor de relatório a partir de bytes livres:
 //! o único caminho de escrita é a transação documentada `01 → 06 → 02`, com o
-//! intervalo de 10 ms antes de `02`, restrita ao slot 0 (o único ensaiado).
+//! intervalo de 10 ms antes de `02` (`11` no lugar de `06` para as teclas), restrita ao slot 0 (o único ensaiado).
 //!
 //! [`apply`] lê o estado, confere a expectativa do chamador, monta o plano,
 //! executa a transação uma única vez (sem repetição automática), relê e
 //! compara: os campos planejados precisam ter mudado e todos os demais bytes
-//! dos três registros e o slot ativo precisam continuar iguais. Toda escrita
+//! dos três registros, da paleta por tecla e o slot ativo precisam continuar iguais. Toda escrita
 //! é tratada como potencialmente persistente.
 //!
 //! Domínios: somente valores com evidência nesta unidade
@@ -26,6 +27,7 @@ use ts_rs::TS;
 use super::{
     FieldKind, ModeFields, PALETTE_OFFSET, PALETTE_POSITIONS, fields_for,
     identity::REPORT_ID,
+    keys::{self, KeyColors},
     protocol::{RECORD_LENGTH, REPORT_SIZE},
     reading::{DirectionChoice, PaletteReading, RawLighting, ReportTransport, read_raw},
 };
@@ -41,6 +43,7 @@ pub const CLOSE_DELAY: Duration = Duration::from_millis(10);
 const OPEN: u8 = 0x01;
 const CLOSE: u8 = 0x02;
 const SET: u8 = 0x06;
+const SET_KEYS: u8 = 0x11;
 
 const EFFECT: u8 = 0;
 const BRIGHTNESS: u8 = 1;
@@ -50,16 +53,38 @@ const COLOR_FLAG: u8 = 4;
 const COLOR: u8 = 5;
 
 /// Mudança semântica pedida. Nenhuma outra existe.
+// `Copy` vale mais que os 300 bytes: há uma mudança por vez.
+#[allow(clippy::large_enum_variant)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 #[ts(rename = "VataChange")]
 pub enum Change {
-    Effect { id: u8 },
-    Brightness { value: u8 },
-    Speed { value: u8 },
-    Direction { choice: DirectionChoice },
-    Color { r: u8, g: u8, b: u8 },
-    Palette { position: u8 },
+    Effect {
+        id: u8,
+    },
+    Brightness {
+        value: u8,
+    },
+    Speed {
+        value: u8,
+    },
+    Direction {
+        choice: DirectionChoice,
+    },
+    Color {
+        r: u8,
+        g: u8,
+        b: u8,
+    },
+    Palette {
+        position: u8,
+    },
+    /// Todas as teclas de uma vez: o firmware grava na flash a cada relatório,
+    /// então só vão os blocos que mudam.
+    Keys {
+        #[ts(type = "string")]
+        colors: KeyColors,
+    },
 }
 
 /// Níveis com escrita e releitura confirmadas, por modo e campo.
@@ -100,6 +125,12 @@ pub fn direction_writable(mode: u8, raw: u8) -> bool {
 /// (TESTING.md). Como na direção, um byte lido fora delas não é substituído.
 pub fn palette_writable(mode: u8, raw: u8) -> bool {
     super::controls(mode).palette && PaletteReading::of(raw).position.is_some()
+}
+
+/// Cor por tecla, só no Customizável e com a paleta atual lida. A troca do Esc
+/// foi escrita, relida e vista; as outras teclas esperam o ensaio (TESTING.md).
+pub fn keys_writable(raw: &RawLighting) -> bool {
+    raw.records[usize::from(WRITE_SLOT)][usize::from(EFFECT)] == keys::EFFECT && raw.keys.is_some()
 }
 
 pub use super::zero_turns_off;
@@ -199,10 +230,13 @@ pub enum Outcome {
     },
 }
 
-/// Bytes do registro do slot 0 a gravar, em ordem.
+/// Bytes do slot 0 a gravar, em ordem.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Plan {
+    /// No registro de iluminação.
     writes: Vec<(u8, Vec<u8>)>,
+    /// Blocos da paleta por tecla.
+    keys: Vec<(usize, Vec<u8>)>,
 }
 
 impl Plan {
@@ -214,10 +248,15 @@ impl Plan {
             let start = usize::from(*offset);
             record[start..start + data.len()].copy_from_slice(data);
         }
+        if let Some(palette) = &mut expected.keys {
+            for (start, data) in &self.keys {
+                palette[*start..start + data.len()].copy_from_slice(data);
+            }
+        }
         expected
     }
 
-    /// Relatórios `06` do plano, para auditoria e testes.
+    /// Relatórios `06` e `11` do plano, para auditoria e testes.
     pub fn reports(&self) -> Vec<[u8; REPORT_SIZE]> {
         self.writes
             .iter()
@@ -228,6 +267,11 @@ impl Plan {
                     data,
                 )
             })
+            .chain(
+                self.keys
+                    .iter()
+                    .map(|(offset, data)| report(SET_KEYS, *offset as u16, data)),
+            )
             .collect()
     }
 }
@@ -257,6 +301,7 @@ pub fn plan(change: Change, before: &RawLighting) -> Result<Plan, Refusal> {
             Ok(vec![(offset, vec![value])])
         }
     };
+    let mut blocks = Vec::new();
     let writes = match change {
         Change::Effect { id } => {
             if !SELECTABLE_EFFECTS.contains(&id) {
@@ -306,13 +351,33 @@ pub fn plan(change: Change, before: &RawLighting) -> Result<Plan, Refusal> {
             }
             vec![(PALETTE_OFFSET, vec![position])]
         }
+        Change::Keys { colors } => {
+            let Some(palette) = before.keys.as_ref().filter(|_| keys_writable(before)) else {
+                return Err(Refusal::NotPermitted);
+            };
+            let next = colors.over(palette);
+            blocks = next
+                .chunks(keys::BLOCK_BYTES)
+                .zip(palette.chunks(keys::BLOCK_BYTES))
+                .enumerate()
+                .filter(|(_, (next, now))| next != now)
+                .map(|(index, (next, _))| (index * keys::BLOCK_BYTES, next.to_vec()))
+                .collect();
+            if blocks.is_empty() {
+                return Err(Refusal::NoChange);
+            }
+            Vec::new()
+        }
     };
-    Ok(Plan { writes })
+    Ok(Plan {
+        writes,
+        keys: blocks,
+    })
 }
 
-/// Relatório de 64 bytes de um dos três comandos da transação.
+/// Relatório de 64 bytes de um dos comandos da transação.
 fn report(command: u8, offset: u16, data: &[u8]) -> [u8; REPORT_SIZE] {
-    debug_assert!(matches!(command, OPEN | CLOSE | SET) && data.len() <= 56);
+    debug_assert!(matches!(command, OPEN | CLOSE | SET | SET_KEYS) && data.len() <= 56);
     let mut report = [0u8; REPORT_SIZE];
     report[0] = REPORT_ID;
     report[3] = command;
@@ -341,19 +406,27 @@ fn send<T: ReportTransport + ?Sized>(
     Ok(())
 }
 
-/// Slot ativo e os três registros iguais. O bloco `03` não entra: só o slot
-/// ativo tem semântica conhecida nele.
+/// Slot ativo, os três registros e a paleta por tecla iguais. O bloco `03` não
+/// entra: só o slot ativo tem semântica conhecida nele. A paleta só é lida no
+/// Customizável: entrar nele ou sair dele não a compara.
 pub fn same_state(a: &RawLighting, b: &RawLighting) -> bool {
-    a.active_slot == b.active_slot && a.records == b.records
+    let keys = match (&a.keys, &b.keys) {
+        (Some(a), Some(b)) => a == b,
+        _ => true,
+    };
+    a.active_slot == b.active_slot && a.records == b.records && keys
 }
 
-/// SHA-256 do slot ativo e dos três registros, em hexadecimal. Identifica o
+/// SHA-256 do slot ativo, dos três registros e da paleta lida, em hexadecimal. Identifica o
 /// estado em que uma intenção se baseou; não é uma credencial.
 pub fn state_digest(raw: &RawLighting) -> String {
     let mut hash = Sha256::new();
     hash.update([raw.active_slot.index()]);
     for record in &raw.records {
         hash.update(record);
+    }
+    if let Some(keys) = &raw.keys {
+        hash.update(keys);
     }
     hash.finalize()
         .iter()
@@ -384,9 +457,9 @@ pub fn apply<T: ReportTransport + ?Sized>(
     }
 }
 
-/// Transação `01 → 06… → 02`, sem repetição. Se `01` falhar, nada mais é
+/// Transação `01 → 06 ou 11… → 02`, sem repetição. Se `01` falhar, nada mais é
 /// enviado; depois de um `01` aceito, `02` é sempre enviado (como no
-/// configurador e nas sondas de bancada), mesmo que um `06` falhe.
+/// configurador e nas sondas de bancada), mesmo que um relatório falhe.
 pub fn execute<T: ReportTransport + ?Sized>(
     transport: &mut T,
     before: RawLighting,
@@ -676,6 +749,138 @@ mod tests {
         }
         raw.records[0][0x11] = 4;
         assert_eq!(refused(&raw, 1), Some(Refusal::NotPermitted));
+    }
+
+    fn custom() -> BenchDevice {
+        let mut device = BenchDevice::spectrum();
+        device.records[0][0] = keys::EFFECT;
+        device
+    }
+
+    /// As cores atuais com a tecla `index` trocada.
+    fn painted(raw: &RawLighting, index: usize, color: &str) -> Change {
+        let mut text = KeyColors::of(raw.keys.as_ref().unwrap()).unwrap().text();
+        text.replace_range(index * 6..index * 6 + 6, color);
+        Change::Keys {
+            colors: KeyColors::parse(&text).unwrap(),
+        }
+    }
+
+    #[test]
+    fn key_colors_go_in_one_transaction_with_only_the_changed_blocks() {
+        let mut device = custom();
+        // Índice sem tecla: precisa sair como entrou.
+        device.keys[3..6].copy_from_slice(&[1, 2, 3]);
+        let (before, digest) = state(&mut device);
+        device.log.clear();
+        // Esc: índice 0, como no ensaio de bancada, mas em bloco inteiro.
+        let change = painted(&before, 0, "ff00ff");
+        let outcome = apply(&mut device, &digest, change, &mut no_pause());
+        let Outcome::Confirmed { after, .. } = outcome else {
+            panic!("{outcome:?}");
+        };
+        let mut expected = before.keys.clone().unwrap();
+        expected[..3].copy_from_slice(&[0xff, 0, 0xff]);
+        assert_eq!(after.keys, Some(expected));
+        assert_eq!(after.records, before.records);
+        let sent: Vec<&[u8; REPORT_SIZE]> = device
+            .log
+            .iter()
+            .filter(|request| matches!(request[3], 1 | 2 | 6 | 0x11))
+            .collect();
+        assert_eq!(sent.iter().map(|r| r[3]).collect::<Vec<_>>(), [1, 0x11, 2]);
+        assert_eq!(sent[1][4..14], [54, 0, 0, 0, 0xff, 0, 0xff, 1, 2, 3]);
+        for request in &device.log {
+            assert!(crate::vata::link::permitted(request));
+        }
+
+        // Todas as teclas: sete blocos, uma transação.
+        let (raw, digest) = state(&mut device);
+        device.log.clear();
+        let all = Change::Keys {
+            colors: KeyColors::parse(&"0a0b0c".repeat(keys::KEY_COUNT)).unwrap(),
+        };
+        assert!(matches!(
+            apply(&mut device, &digest, all, &mut no_pause()),
+            Outcome::Confirmed { .. }
+        ));
+        let count = |command| device.log.iter().filter(|r| r[3] == command).count();
+        assert_eq!((count(1), count(0x11), count(2)), (1, 7, 1));
+        // De volta às cores lidas antes, byte a byte.
+        let back = Change::Keys {
+            colors: KeyColors::of(raw.keys.as_ref().unwrap()).unwrap(),
+        };
+        let (_, digest) = state(&mut device);
+        apply(&mut device, &digest, back, &mut no_pause());
+        assert_eq!(Some(device.keys), raw.keys);
+    }
+
+    #[test]
+    fn key_colors_need_the_custom_effect_and_the_palette_just_read() {
+        let (raw, _) = state(&mut custom());
+        let change = painted(&raw, 5, "123456");
+        let (spectrum, _) = state(&mut BenchDevice::spectrum());
+        assert_eq!(spectrum.keys, None);
+        assert_eq!(plan(change, &spectrum), Err(Refusal::NotPermitted));
+        let unread = RawLighting {
+            keys: None,
+            ..raw.clone()
+        };
+        assert_eq!(plan(change, &unread), Err(Refusal::NotPermitted));
+        let same = Change::Keys {
+            colors: KeyColors::of(raw.keys.as_ref().unwrap()).unwrap(),
+        };
+        assert_eq!(plan(same, &raw), Err(Refusal::NoChange));
+
+        // Cor mudada no próprio teclado depois da leitura: nada é enviado.
+        let mut device = custom();
+        let (_, digest) = state(&mut device);
+        device.keys[9] ^= 1;
+        device.log.clear();
+        assert_eq!(
+            apply(&mut device, &digest, change, &mut no_pause()),
+            Outcome::Refused {
+                reason: Refusal::Stale
+            }
+        );
+        assert!(device.log.iter().all(|r| matches!(r[3], 3 | 5 | 0x10)));
+    }
+
+    #[test]
+    fn a_failed_or_divergent_key_write_is_never_confirmed() {
+        for (inject, fault) in [
+            (Inject::Timeout, Fault::Transport),
+            (Inject::Status(0xff), Fault::DeviceStatus),
+            (Inject::BadEcho, Fault::Response),
+            (Inject::Ignore, Fault::Mismatch),
+            (Inject::Clobber, Fault::Mismatch),
+        ] {
+            let mut device = custom();
+            let (raw, digest) = state(&mut device);
+            device.log.clear();
+            device.inject(0x11, 0, inject);
+            let change = painted(&raw, 40, "ff8a00");
+            let outcome = apply(&mut device, &digest, change, &mut no_pause());
+            assert!(
+                matches!(&outcome, Outcome::Unconfirmed { fault: got, .. } if *got == fault),
+                "{inject:?}: {outcome:?}"
+            );
+            let count = |command| device.log.iter().filter(|r| r[3] == command).count();
+            assert_eq!((count(1), count(0x11), count(2)), (1, 1, 1), "{inject:?}");
+        }
+    }
+
+    #[test]
+    fn entering_and_leaving_the_custom_effect_is_confirmed() {
+        let mut device = BenchDevice::spectrum();
+        for id in [keys::EFFECT, 4] {
+            let (_, digest) = state(&mut device);
+            let outcome = apply(&mut device, &digest, Change::Effect { id }, &mut no_pause());
+            let Outcome::Confirmed { after, .. } = outcome else {
+                panic!("{id}: {outcome:?}");
+            };
+            assert_eq!(after.keys.is_some(), id == keys::EFFECT);
+        }
     }
 
     #[test]

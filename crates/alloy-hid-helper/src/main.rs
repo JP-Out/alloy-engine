@@ -34,6 +34,7 @@ use alloy_core::vata::{
 };
 
 use args::Command;
+use sha2::{Digest, Sha256};
 use store::{Admission, Expect, History, Kind, Store, StoreError};
 
 /// Prazo total de uma invocação.
@@ -82,6 +83,12 @@ fn describe(change: Change) -> String {
         Change::Direction { choice } => format!("direction={:02x}", choice.raw()),
         Change::Color { r, g, b } => format!("color={r:02x}{g:02x}{b:02x}"),
         Change::Palette { position } => format!("palette={position}"),
+        // Só o resumo: as cores estão no registro do aplicativo.
+        Change::Keys { colors } => {
+            let digest = Sha256::digest(colors.text());
+            let short: String = digest[..8].iter().map(|b| format!("{b:02x}")).collect();
+            format!("keys={short}")
+        }
     }
 }
 

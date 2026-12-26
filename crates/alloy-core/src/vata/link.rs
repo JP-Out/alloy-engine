@@ -6,30 +6,36 @@
 //! `04`. Qualquer outro relatório (digitação) é zerado e descartado sem ser
 //! examinado, contado por conteúdo, armazenado ou encaminhado.
 //!
-//! Só os comandos semânticos do núcleo passam: leitura (`03`, `05`) e a
-//! transação de escrita (`01`, `06`, `02`). Remapeamento, macros, paleta por
-//! tecla, firmware e qualquer outro comando são recusados antes do envio.
+//! Só os comandos semânticos do núcleo passam: leitura (`03`, `05`, `10`) e a
+//! transação de escrita (`01`, `06` ou `11`, `02`). A paleta por tecla (`10`,
+//! `11`) só passa em blocos inteiros do slot 0. Remapeamento, macros, firmware
+//! e qualquer outro comando são recusados antes do envio.
 
 use std::time::{Duration, Instant};
 
-use super::{identity::REPORT_ID, protocol::REPORT_SIZE, reading::TransportError};
+use super::{identity::REPORT_ID, keys, protocol::REPORT_SIZE, reading::TransportError};
 
 /// Prazo de cada troca `pedido → resposta`.
 pub const EXCHANGE_TIMEOUT: Duration = Duration::from_millis(500);
 /// Relatórios alheios tolerados numa troca (digitação durante a consulta).
 pub const MAX_FOREIGN_REPORTS: usize = 512;
 /// Comandos que o núcleo codifica. Nenhum outro chega ao nó.
-pub const PERMITTED_COMMANDS: [u8; 5] = [0x01, 0x02, 0x03, 0x05, 0x06];
+pub const PERMITTED_COMMANDS: [u8; 7] = [0x01, 0x02, 0x03, 0x05, 0x06, 0x10, 0x11];
 
 /// O pedido tem report `04`, um comando permitido, tamanho até 56 bytes e a
-/// soma correta. Defesa em profundidade para os transportes.
+/// soma correta; `10` e `11`, um bloco da paleta do slot 0. Defesa em profundidade para os transportes.
 pub fn permitted(request: &[u8; REPORT_SIZE]) -> bool {
     let sum = request[3..]
         .iter()
         .fold(0u16, |sum, byte| sum.wrapping_add(u16::from(*byte)));
+    let offset = usize::from(u16::from_le_bytes([request[5], request[6]]));
+    let block = usize::from(request[4]) == keys::BLOCK_BYTES
+        && offset.is_multiple_of(keys::BLOCK_BYTES)
+        && offset < keys::PALETTE_BYTES;
     request[0] == REPORT_ID
         && PERMITTED_COMMANDS.contains(&request[3])
         && request[4] <= 56
+        && (block || !matches!(request[3], 0x10 | 0x11))
         && request[1..3] == sum.to_le_bytes()
         && request[7] == 0
 }
@@ -202,6 +208,26 @@ mod tests {
         let mut request = Query::Info.encode();
         request[0] = 0x01;
         assert!(!permitted(&request));
+        // Paleta por tecla: só blocos inteiros do slot 0.
+        for (length, offset, allowed) in [
+            (54u8, 0u16, true),
+            (54, 324, true),
+            (54, 378, false),
+            (54, 512, false),
+            (54, 3, false),
+            (3, 0, false),
+        ] {
+            for command in [0x10, 0x11] {
+                let mut request = [0u8; REPORT_SIZE];
+                request[0] = REPORT_ID;
+                request[3] = command;
+                request[4] = length;
+                request[5..7].copy_from_slice(&offset.to_le_bytes());
+                let sum: u16 = request[3..].iter().map(|byte| u16::from(*byte)).sum();
+                request[1..3].copy_from_slice(&sum.to_le_bytes());
+                assert_eq!(permitted(&request), allowed, "{length} {offset}");
+            }
+        }
         assert!(port.sent.is_empty());
         assert!(permitted(&Query::Info.encode()));
     }

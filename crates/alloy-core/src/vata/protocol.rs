@@ -1,12 +1,13 @@
 //! Consultas EVision de leitura do VATA PRO (Etapa 07.4).
 //!
-//! Só existem duas consultas: `03` (bloco de informações, slot ativo) e `05`
-//! (registro de iluminação de um slot). O tipo [`Query`] não representa nenhum
+//! Só existem três consultas: `03` (bloco de informações, slot ativo), `05`
+//! (registro de iluminação de um slot) e `10` (um bloco da paleta por tecla do
+//! slot 0, [`super::keys`]). O tipo [`Query`] não representa nenhum
 //! outro comando, e não há construtor de relatório a partir de bytes livres:
 //! comandos modificadores (`01`, `02`, `04`, `06`, `11`…) não podem ser
 //! codificados por este módulo. Fonte: `diagnosticos/redragon/PROTOCOL.md`.
 
-use super::identity::REPORT_ID;
+use super::{identity::REPORT_ID, keys};
 
 /// Relatório de 64 bytes, contando o report ID.
 pub const REPORT_SIZE: usize = 64;
@@ -21,12 +22,24 @@ const HEADER: usize = 8;
 
 const READ_INFO: u8 = 0x03;
 const READ_CONFIG: u8 = 0x05;
+const READ_KEYS: u8 = 0x10;
 
 /// Consulta de leitura permitida.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Query {
     Info,
     Lighting(Slot),
+    Keys(KeyBlock),
+}
+
+/// Bloco `0..BLOCKS` da paleta por tecla do slot 0.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct KeyBlock(u8);
+
+impl KeyBlock {
+    pub fn all() -> impl Iterator<Item = Self> {
+        (0..keys::BLOCKS).map(Self)
+    }
 }
 
 /// Slot de iluminação `0..SLOTS`.
@@ -52,6 +65,7 @@ impl Query {
         match self {
             Self::Info => READ_INFO,
             Self::Lighting(_) => READ_CONFIG,
+            Self::Keys(_) => READ_KEYS,
         }
     }
 
@@ -59,6 +73,7 @@ impl Query {
         match self {
             Self::Info => INFO_LENGTH,
             Self::Lighting(_) => RECORD_LENGTH,
+            Self::Keys(_) => keys::BLOCK_BYTES as u8,
         }
     }
 
@@ -66,6 +81,7 @@ impl Query {
         match self {
             Self::Info => 0,
             Self::Lighting(slot) => u16::from(RECORD_LENGTH) * u16::from(slot.0),
+            Self::Keys(block) => keys::BLOCK_BYTES as u16 * u16::from(block.0),
         }
     }
 
@@ -149,13 +165,23 @@ mod tests {
 
     #[test]
     fn only_read_commands_can_be_encoded() {
-        let queries = std::iter::once(Query::Info).chain(Slot::all().map(Query::Lighting));
+        let queries = std::iter::once(Query::Info)
+            .chain(Slot::all().map(Query::Lighting))
+            .chain(KeyBlock::all().map(Query::Keys));
         for query in queries {
-            assert!(matches!(query.encode()[3], 0x03 | 0x05), "{query:?}");
+            assert!(matches!(query.encode()[3], 0x03 | 0x05 | 0x10), "{query:?}");
         }
         assert_eq!(Slot::new(3), None);
         assert_eq!(Slot::new(255), None);
         assert_eq!(Slot::all().count(), 3);
+        // A paleta inteira do slot 0, sem sobra nem repetição.
+        let blocks: Vec<_> = KeyBlock::all()
+            .map(|block| (Query::Keys(block).offset(), Query::Keys(block).length()))
+            .collect();
+        assert_eq!(
+            blocks,
+            [0, 54, 108, 162, 216, 270, 324].map(|offset| (offset, 54))
+        );
     }
 
     fn response(query: Query, payload: &[u8]) -> Vec<u8> {

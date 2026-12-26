@@ -30,15 +30,18 @@ use ts_rs::TS;
 
 use super::{
     FieldKind, PALETTE_OFFSET,
+    keys::KeyColors,
     reading::{DirectionChoice, RawLighting},
     speed_level, speed_raw,
     writing::{
         self, Change, Fault, Refusal, SELECTABLE_EFFECTS, WRITE_SLOT, color_writable,
-        direction_writable, level_domain, palette_writable, zero_turns_off,
+        direction_writable, keys_writable, level_domain, palette_writable, zero_turns_off,
     },
 };
 
 /// Intenção de um gesto concluído na interface.
+// `Copy` vale mais que os 300 bytes: há uma intenção por vez.
+#[allow(clippy::large_enum_variant)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 #[ts(rename = "VataIntent")]
@@ -65,6 +68,11 @@ pub enum Intent {
     /// Posição da paleta do Surmount.
     Palette {
         position: u8,
+    },
+    /// Cor de todas as teclas, do botão "Gravar no teclado".
+    Keys {
+        #[ts(type = "string")]
+        colors: KeyColors,
     },
     /// Interruptor: desligar grava brilho 0, religar restaura o último
     /// brilho positivo confirmado (só onde zero equivale a apagado).
@@ -101,6 +109,8 @@ pub struct WriteAccess {
     pub color: bool,
     /// Paleta do Surmount.
     pub palette: bool,
+    /// Cor de cada tecla, no Customizável.
+    pub keys: bool,
     pub toggle: Option<ToggleAccess>,
     /// Apagada e religável: só o interruptor está liberado; os demais campos
     /// ficam visíveis e desabilitados, com o brilho exibindo a referência.
@@ -140,6 +150,9 @@ pub struct WriteState {
     pub access: Option<WriteAccess>,
     pub pending: Option<Intent>,
     pub last: Option<WriteResult>,
+    /// Cores das teclas de antes da primeira gravação pelo Alloy.
+    #[ts(type = "string | null")]
+    pub original_keys: Option<KeyColors>,
 }
 
 fn record(raw: &RawLighting) -> Option<&[u8]> {
@@ -210,6 +223,7 @@ pub fn access(raw: &RawLighting, restore: Option<u8>) -> Option<WriteAccess> {
         direction: direction_writable(mode, record[3]),
         color: color_writable(mode) && record[4] == 0,
         palette: palette_writable(mode, record[usize::from(PALETTE_OFFSET)]),
+        keys: keys_writable(raw),
         toggle,
         locked: locked(toggle),
     })
@@ -241,6 +255,7 @@ pub fn resolve(intent: Intent, raw: &RawLighting, restore: Option<u8>) -> Result
         Intent::Direction { choice } => Change::Direction { choice },
         Intent::Color { r, g, b } => Change::Color { r, g, b },
         Intent::Palette { position } => Change::Palette { position },
+        Intent::Keys { colors } => Change::Keys { colors },
     };
     writing::plan(change, raw)?;
     Ok(change)
