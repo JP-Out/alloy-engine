@@ -55,7 +55,7 @@ A linha para copiar é exclusiva do Hyprland que não lê a pasta de início aut
 | --- | --- | --- |
 | Tema | Acompanhar o sistema | Claro, Escuro ou Acompanhar o sistema. Aplicar pelo Design System. Durante o acompanhamento, reagir ao sinal de aparência da sessão quando disponível. Usar Escuro como fallback estável e reavaliar ao recuperar o sinal. O atalho do cabeçalho alterna entre aparências efetivas e registra a opção explícita na mesma preferência. |
 | Visualização padrão da Home | Grade | Grade ou Lista. Usar na primeira abertura, sem sessão anterior ou com restauração desligada. Alternar na Home altera a sessão; o seletor em Configurações define o padrão e vale para o próximo contexto inicial. Voltar de uma tela conserva a apresentação e a rolagem correntes. |
-| Animações da interface | Ligadas | Governa transições da interface. Movimento reduzido do ambiente prevalece, mesmo com a preferência ligada. Suspender trabalho visual com janela oculta. A prévia RGB tem controle próprio, respeitando também movimento reduzido. |
+| Animações da interface | Ligadas | Governa todo o movimento da interface ([catálogo](docs/ANIMACOES.md)). Desligada, nada anima nem mantém temporizador de animação. Movimento reduzido do ambiente prevalece, mesmo com a preferência ligada. Suspender trabalho visual com janela oculta. A prévia RGB tem controle próprio, respeitando também movimento reduzido. |
 
 A janela não tem preferência: segue o ambiente ([política](ARCHITECTURE.md#decoração-e-controles-de-janela)). A opção **Controles de janela** saiu na REF-073. O campo `windowControls` continua no banco e nos arquivos exportados, com o valor que tinha, só para que outras versões os leiam. Ele não tem efeito nem aparece na tela, e a importação não o anuncia.
 

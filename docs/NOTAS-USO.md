@@ -1963,7 +1963,7 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 ### REF-070 — Enriquecer as animações do Alloy e fazer a opção de reduzi-las poupar CPU
 
 - **Data:** 24/12/2026
-- **Status:** Pendente — só registrada. Fica no fim da fila, para depois das outras referências, por pedido do usuário.
+- **Status:** Implementada em 26/12/2026 — aguardando revisão e merge. [Desenho](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/?node-id=985-98948) aprovado pelo usuário no mesmo dia. O [catálogo de animações](ANIMACOES.md) e a regra no AGENTS.md, pedidos por ele, fazem a função nova já nascer animada. [Validação e CPU](../TESTING.md#ref-070--animações-da-interface). Falta ver no computador do usuário.
 - **Área:** Toda a interface; Configurações → Aparência
 - **Categoria:** Prototipação, interface e desempenho
 - **Comportamento atual** (código conferido em 24/12/2026, `eab7c18`):
@@ -1979,10 +1979,7 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
   - Com a opção desligada, não basta zerar a duração: o trabalho por trás da animação (temporizadores, quadros, desfoques) também não deve rodar.
   - Toda animação nova obedece à opção e ao movimento reduzido do sistema, inclusive em menus, tooltips e diálogos, e para com a janela fora de vista.
   - A animação não atrasa cliques, teclado nem foco, e nenhuma informação depende só dela.
-- **A decidir no protótipo:**
-  - Se a opção continua uma chave ou ganha um nível intermediário, como "reduzidas".
-  - Se ela continua parando também a prévia do teclado, que tem a própria chave, **Animações da prévia RGB**.
-  - Se os tooltips passam a ter animação; o [Design System](../DESIGN_SYSTEM.md) hoje os define sem.
+- **Decidido no protótipo:** a opção continua uma chave só e continua parando também a prévia do teclado. Os tooltips seguem sem animação.
 - **Critérios de aceite:**
   - Protótipo aprovado pelo usuário, nos temas claro e escuro.
   - Com a opção desligada, nenhuma animação roda em nenhuma tela, menu ou diálogo.

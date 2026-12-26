@@ -8,6 +8,7 @@
 @import "../features/astro/equalizer/equalizer.css";
 @import "../features/vata/vata.css";
 @import "../features/dex/dex.css";
+@import "./motion.css";
 
 :root {
   color-scheme: dark;

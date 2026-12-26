@@ -15,6 +15,7 @@ A seção _Não publicado_ acumula o que já está na `main`. O PR _Prepara a re
 
 ### Alterado
 
+- A interface ganhou movimento: cards que entram, reagem ao cursor e deslizam entre grade e lista, telas que avançam e recuam, listas, chaves e janelas animadas. **Animações da interface**, em Configurações → Aparência, desliga tudo, e desligada nada é animado, para poupar o processador.
 - ASTRO A50: o balanço agora tem **Chat à esquerda e Game à direita**, e se chama **Balanço Chat/Game**. O número segue a mesma ordem: em **75 / 25**, 75 é o Chat. Só a tela muda; os volumes e o headset funcionam como antes.
 - O ícone do Alloy na bandeja do sistema passa de azul para branco. O ícone do aplicativo continua azul.
 

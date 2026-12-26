@@ -262,3 +262,7 @@ Os dados de **Sobre** voltam à árvore de acessibilidade, sem mudança visual. 
 ## Release v0.3.0 · publicada · 25/12/2026
 
 Tag anotada `v0.3.0` no merge `623aebb` (PR #122). Pacote `alloy-engine-0.3.0-1-x86_64.pkg.tar.zst` compilado da tag, com duas compilações comparadas, instalado e publicado. [Registro](TESTING.md#pacote-da-release-v030-25122026). As verificações do CI [rodaram fora do GitHub](TESTING.md#release-v030), exceção só desta versão. A paleta do Surmount (REF-041, PR #119) e a janela sem barra no Hyprland (REF-073, PR #125) entraram. O mouse DEX fica para a `v0.4.0`, por decisão do responsável.
+
+## REF-070 · Animações da interface · 26/12/2026
+
+Cards, telas, listas, chaves e janelas com movimento curto; desligada, a opção não deixa nada rodar. [Catálogo e regra para função nova](docs/ANIMACOES.md). [Decisões](docs/NOTAS-USO.md#ref-070--enriquecer-as-animações-do-alloy-e-fazer-a-opção-de-reduzi-las-poupar-cpu). [Validação e CPU](TESTING.md#ref-070--animações-da-interface). Falta ver no computador do usuário.
