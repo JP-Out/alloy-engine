@@ -186,6 +186,9 @@ pub struct Grants {
     /// Live adjustment of the real DEX, never its memory. Development only, and
     /// using it on the device needs its own authorization.
     pub dex_adjust: bool,
+    /// "Gravar no mouse" on the real DEX. Development only, and each save on the
+    /// device needs its own authorization.
+    pub dex_save: bool,
     /// Development variables that this Stable process ignored, by name only.
     pub ignored: Vec<&'static str>,
 }
@@ -206,6 +209,7 @@ pub const DEVELOPMENT_VARIABLES: &[&str] = &[
     "ALLOY_VATA_WRITE",
     "ALLOY_DEX_READ",
     "ALLOY_DEX_ADJUST",
+    "ALLOY_DEX_SAVE",
 ];
 
 /// Released in Stable for the catalog models of its entry. Each capability
@@ -269,6 +273,7 @@ impl Grants {
             vata_write: released(Capability::VataLightingWrite),
             dex_read: false,
             dex_adjust: false,
+            dex_save: false,
             ignored: DEVELOPMENT_VARIABLES
                 .iter()
                 .copied()
@@ -285,6 +290,7 @@ impl Grants {
         let eq_read = hid_read && is("ALLOY_ASTRO_EQ_READ", "validation");
         let eq_write = eq_read && is("ALLOY_ASTRO_EQ_WRITE", "enabled");
         let dex_read = is("ALLOY_DEX_READ", "read-only");
+        let dex_adjust = dex_read && is("ALLOY_DEX_ADJUST", "enabled");
         Self {
             channel: Some(ReleaseChannel::Development),
             hid_read,
@@ -309,7 +315,8 @@ impl Grants {
                     | crate::inventory::vata::ReadMode::BenchFixture
             ) && is("ALLOY_VATA_WRITE", "enabled"),
             dex_read,
-            dex_adjust: dex_read && is("ALLOY_DEX_ADJUST", "enabled"),
+            dex_adjust,
+            dex_save: dex_adjust && is("ALLOY_DEX_SAVE", "enabled"),
             ignored: Vec::new(),
         }
     }
@@ -441,6 +448,7 @@ mod tests {
         ("ALLOY_VATA_WRITE", "enabled"),
         ("ALLOY_DEX_READ", "read-only"),
         ("ALLOY_DEX_ADJUST", "enabled"),
+        ("ALLOY_DEX_SAVE", "enabled"),
     ];
 
     #[test]
@@ -539,6 +547,22 @@ mod tests {
         assert!(!adjusts(dev, &[ADJUST]));
         assert!(!adjusts(dev, &[READ, ("ALLOY_DEX_ADJUST", "1")]));
         assert!(!adjusts(ReleaseChannel::Stable, &[READ, ADJUST]));
+    }
+
+    #[test]
+    fn saving_on_the_dex_needs_its_own_opt_in_over_the_adjustment() {
+        let saves = |channel, variables| Grants::resolve(channel, env(variables)).dex_save;
+        const ALL: &[(&str, &str)] = &[
+            ("ALLOY_DEX_READ", "read-only"),
+            ("ALLOY_DEX_ADJUST", "enabled"),
+            ("ALLOY_DEX_SAVE", "enabled"),
+        ];
+        let dev = ReleaseChannel::Development;
+        assert!(saves(dev, ALL));
+        assert!(!saves(dev, &ALL[..2]) && !saves(dev, &ALL[1..]));
+        const WITHOUT_ADJUST: &[(&str, &str)] = &[ALL[0], ALL[2]];
+        assert!(!saves(dev, WITHOUT_ADJUST));
+        assert!(!saves(ReleaseChannel::Stable, ALL));
     }
 
     #[test]

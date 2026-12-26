@@ -34,26 +34,36 @@ pub trait Mouse {
     fn set_rate(&mut self, index: u8) -> Result<(), Fault>;
     /// The sector of the active profile.
     fn sector(&mut self) -> Result<Sector, Fault>;
-    /// Keeps the image durably. Without it the sector is not written.
-    fn keep_backup(&mut self, sector: &Sector) -> Result<(), Fault>;
-    fn write_sector(&mut self, sector: &Sector) -> Result<(), Fault>;
+    /// Keeps the image and the one that will replace it durably. Without it the
+    /// sector is not written.
+    fn keep_backup(&mut self, sector: &Sector, next: &Sector) -> Result<(), Fault>;
+    fn write_sector(&mut self, sector: &Sector) -> Result<(), WriteStop>;
+}
+
+/// Where a write that was not confirmed stopped.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WriteStop {
+    /// Before the mouse accepted anything.
+    Refused,
+    /// After the mouse may have started it. It may still wait for the rest.
+    Interrupted,
 }
 
 /// Which points the save may write.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SaveGate {
-    /// Nothing. The real mouse, until its save has its own authorization.
+    /// Nothing. The real mouse without the grant of the process.
     Closed,
-    /// Only what was saved, reread and restored on the bench.
+    /// Only what the bench had covered before the rehearsal of the levels. The
+    /// demonstration still shows the levels it blocks.
     Proven,
-    /// Every point. Only for the simulated mouse, until the rehearsal of
-    /// `diagnosticos/logitech-dex/niveis.py` passes on the real one.
+    /// Every point, as in the rehearsal of the levels on the real mouse (D96).
     Released,
 }
 
 impl SaveGate {
-    /// Whether a level can be saved with these fields changed. The bench
-    /// covered X, Y and LOD of the first level on both links, and X of the
+    /// Whether a level can be saved with these fields changed. `Proven`
+    /// covers X, Y and LOD of the first level on both links, and X of the
     /// second one by cable (D59 to D95).
     fn allows(self, index: usize, stored: Level, next: Level, link: DexLink) -> bool {
         self == Self::Released
@@ -258,19 +268,23 @@ impl Session {
         if mouse.link()? != self.link || stable_sector(mouse)? != self.sector {
             return Err(Fault);
         }
-        mouse.keep_backup(&self.sector)?;
+        mouse.keep_backup(&self.sector, &candidate)?;
         // The bench wrote the sector only in onboard mode.
         if host {
             mouse.set_mode(Mode::Onboard)?;
         }
-        // The answer alone proves nothing: the memory decides.
-        let _ = mouse.write_sector(&candidate);
+        if mouse.mode()? != Mode::Onboard {
+            return Err(Fault);
+        }
+        // The answer alone proves nothing: the memory decides. An interrupted
+        // write is over only if the memory already has the new image.
+        let written = mouse.write_sector(&candidate);
         match stable_sector(mouse) {
             Ok(sector) if sector == candidate => {
                 (self.sector, self.stored) = (candidate, next);
                 self.save = DexSave::Idle;
             }
-            Ok(sector) if sector == self.sector => {}
+            Ok(sector) if sector == self.sector && written != Err(WriteStop::Interrupted) => {}
             _ => {
                 self.save = DexSave::Unconfirmed;
                 return Err(Fault);
@@ -541,6 +555,7 @@ mod tests {
             (WriteFault::Refused, DexSave::Failed, true),
             (WriteFault::Unanswered, DexSave::Idle, false),
             (WriteFault::Torn, DexSave::Unconfirmed, false),
+            (WriteFault::Open, DexSave::Unconfirmed, false),
         ] {
             let (mut mouse, mut session) = start(DexLink::Cable, SaveGate::Proven);
             session.change(&mut mouse, dpi(0, 850)).unwrap();

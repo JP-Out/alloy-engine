@@ -5,7 +5,7 @@
 use super::{
     DexLink, Level,
     profile::{Profile, SECTOR, Sector},
-    session::{Fault, Mode, Mouse},
+    session::{Fault, Mode, Mouse, WriteStop},
 };
 
 /// The factory values, with a recognizable pattern in the bytes that Alloy
@@ -39,6 +39,8 @@ pub enum WriteFault {
     Unanswered,
     /// Interrupted halfway: neither the old nor the new image.
     Torn,
+    /// Interrupted before the memory changed, with the write still open.
+    Open,
 }
 
 #[derive(Debug, Clone)]
@@ -144,17 +146,18 @@ impl Mouse for SimulatedMouse {
         self.answer(self.sector)
     }
 
-    fn keep_backup(&mut self, sector: &Sector) -> Result<(), Fault> {
+    fn keep_backup(&mut self, sector: &Sector, _: &Sector) -> Result<(), Fault> {
         self.backups.push(*sector);
         Ok(())
     }
 
-    fn write_sector(&mut self, sector: &Sector) -> Result<(), Fault> {
-        self.answer(())?;
+    fn write_sector(&mut self, sector: &Sector) -> Result<(), WriteStop> {
+        self.answer(()).map_err(|_| WriteStop::Interrupted)?;
         self.writes += 1;
         let fault = self.write_fault.take();
         match fault {
-            Some(WriteFault::Refused) => return Err(Fault),
+            Some(WriteFault::Refused) => return Err(WriteStop::Refused),
+            Some(WriteFault::Open) => return Err(WriteStop::Interrupted),
             Some(WriteFault::Torn) => {
                 self.sector[..32].copy_from_slice(&sector[..32]);
                 self.sector[SECTOR - 1] ^= 0xff;
@@ -164,6 +167,10 @@ impl Mouse for SimulatedMouse {
         if self.mode == Mode::Onboard {
             self.load_onboard();
         }
-        if fault.is_some() { Err(Fault) } else { Ok(()) }
+        if fault.is_some() {
+            Err(WriteStop::Interrupted)
+        } else {
+            Ok(())
+        }
     }
 }

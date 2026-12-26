@@ -2663,6 +2663,30 @@ Alloy do `0acbe29`, entre 11:32 e 11:37 (horário de Brasília), na mesma sessã
 
 Gravar pelo Alloy não fez parte deste teste.
 
+## Gravação no mouse DEX pelo app
+
+**Só com mouse simulado, em 26/12/2026. Nunca usada no aparelho.** [O que o app envia](LOGITECH_DEX.md#gravação-pelo-app--26122026).
+
+- **Protocolo** (`crates/alloy-core/src/dex/hidpp.rs`): bytes da transação pelos dois transportes, parada em cada uma das 18 partes (recusada, perdida ou aplicada sem resposta) sem nenhum envio depois, e recusa por carga, versão, modelo, perfis, memória mudada, falta de resposta ou falta de backup.
+- **Registros** (`discovery/dex_save.rs`): backup e bloqueio no disco antes da gravação, bloqueio retirado só com desfecho conhecido e registrado, disco sem permissão.
+- **Inventário** (`inventory/dex/board.rs`, `capabilities.rs`): uma gravação por vez, tela desatualizada, falha até o próximo ajuste, dúvida até a próxima conexão e a variável própria.
+- **Aplicativo Dev compilado, WebKitGTK**, sem trocar nada no binário, acionado pela árvore de acessibilidade, com o mouse HID++ simulado. 18 situações, duas vezes seguidas:
+
+| Condição | Resultado |
+| --- | --- |
+| Nível 1, LOD e taxa, pelo cabo e pelo receptor | "Gravado", só os campos pedidos e o CRC mudam, vale ao religar o mouse e ao reabrir o Alloy; uma segunda gravação também passa |
+| Quatro níveis de uma vez, pelo cabo e pelo receptor | Uma gravação, os quatro na memória, o nível escolhido continua em uso |
+| Sem `ALLOY_DEX_SAVE` | Botão desabilitado |
+| Carga baixa, mouse que recusa, disco sem lugar para o backup | "Falha na gravação", nada escrito, ajuste mantido; tentar de novo grava |
+| Última resposta perdida | A releitura prova o resultado: "Gravado" |
+| Resposta perdida na abertura ou num bloco, mouse desligado no meio | "Gravação não confirmada"; nada mais é enviado, nem com o Alloy reaberto, até reconectar |
+| Cabo ou receptor retirado no meio | A conexão nova é lida, nada é refeito |
+| Blocos aplicados aos poucos e cortados | Depois de reconectar, níveis indisponíveis |
+| Fechar a janela no meio | A gravação termina antes de o Alloy fechar |
+| Matar o Alloy no meio | Conexão bloqueada ao reabrir |
+
+**Falta no aparelho, com autorização própria:** gravar pelo botão nas duas conexões, conferir com a sonda, religar o mouse e devolver o original.
+
 ## REF-018 e REF-047 · Balanço e equalizador por canal
 
 **Automatizado, sem headset.** `audio_control.rs` cobre a posição publicada, o volume ajustado com o balanço numa ponta, a mudança externa de volume, a troca e a falta de uma saída e o bloqueio sem a concessão. `tests/dom/balance.test.mjs` cobre a tela: motivo do bloqueio, gesto, **Centralizar** e aviso de ajuste externo. Os testes `closing_*` cobrem a devolução ao fechar, com saídas simuladas e a mesma fila do app: as duas pontas, uma posição intermediária, o centro, a tela já oculta, um volume escolhido no Alloy, um volume mudado por outro programa antes e durante o fechamento, e a falta das saídas. `a_balance_that_failed_*` cobre um balanço sem conclusão, seguido de um volume escolhido no Alloy ou em outro programa. `opening_after_a_crash_*` e `a_crash_in_the_middle_*` cobrem a devolução ao abrir depois de uma queda, inclusive no meio de uma escrita, com outro volume e com outra saída. `a_gesture_right_after_*` cobre um balanço pedido assim que as saídas aparecem, e `a_refused_headset_*`, a trava com outra instância, sem mexer na tela. As duas bancadas do ensaio abaixo rodam inteiras com saídas e headset simulados, inclusive com escrita sem confirmação e com outro programa mudando o volume no meio.
