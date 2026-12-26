@@ -442,3 +442,11 @@ O diário e as imagens privadas das duas sequências foram auditados. Foram quat
 ## D95 · 20/12/2026 · conferência final após ciclo
 
 Retomada no Claude Code após a interrupção da sessão anterior. Novo `conferencia_final.py`, somente GET pelas funções de consulta com lista fechada, sem caminho de envio ao setor. Cabo mantido no mouse e sem alimentação, receptor c54d conectado ao computador. O responsável confirmou um ciclo de 10 s pelo interruptor. ACL temporária apenas na interface 02 do receptor. Vínculo 1 WPID 40b8, modelo, unidade e firmware confirmados. Dupla integral idêntica aos 1530 bytes originais, SHA-256 `af75893fd1258bc9e3795d3384106ad38f9c6bebabeb50ddc6f6d746d0afcd97`. X/Y atuais e padrões 800, LOD 2, 8061.2 seletor 01 em 6 (8000 Hz) e bateria 100%. A restauração do lote B foi retida e aplicada. ACL removida e permissões das três interfaces conferidas. Sem pendência de ciclo para os lotes.
+
+## D96 · 26/12/2026 · ensaio dos níveis pelos dois transportes
+
+`niveis.py` do `f438dda`, entre 11:32 e 11:37 (horário de Brasília), logo depois do [ajuste ao vivo pelo Alloy](../../TESTING.md#ajuste-ao-vivo-no-aparelho--26122026), com autorização específica. [Roteiro](PERFIL.md#ensaio-dos-níveis-de-dpi--ref-050) completo, até a última fase. Quatro gravações do setor 1: duas pelo cabo, uma pelo receptor e a última, pelo cabo, devolvendo o original. 72 respostas correlacionadas, sem reenvio.
+
+X, Y e LOD dos níveis 2 a 5 (contados como na tela) foram relidos iguais e mantidos depois de religar, inclusive os gravados pelo receptor. Escolher os cinco níveis ao vivo não alterou a memória. Leitura final com SHA-256 `af75893fd1258bc9e3795d3384106ad38f9c6bebabeb50ddc6f6d746d0afcd97`, igual ao D41. Regra temporária retirada.
+
+A carga indicada foi de 65%, 50% e 36% em cerca de dois minutos e meio, em conexões diferentes. O número é o que o mouse responde em 1004.1. A mesma oscilação apareceu em D44–D48, e a causa segue desconhecida.
