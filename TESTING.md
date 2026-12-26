@@ -2811,6 +2811,8 @@ Aparência sem **Controles de janela** no tema claro, e a janela sem barra nos d
 - **Ao fechar a janela, no `xfwm4`:** com **Encerrar**, o Alloy sai. Com **Minimizar para a bandeja** e uma bandeja simulada, a janela some, o processo continua e abrir o Alloy de novo a traz de volta.
 - **Defeito achado e corrigido:** no KWin em Wayland apareciam duas barras. O Alloy agora recusa a do servidor a cada vez que a janela é mostrada.
 
+**Revisão do PR #133 (26/12/2026).** Feita por outra sessão do Claude, no `4e04aef`, sem defeitos. Repetiu os roteiros em `xfwm4`, KWin (X11 e Wayland) e Mutter, além de uma sessão desconhecida em `openbox`, onde a barra do sistema continua. As suítes passaram de novo.
+
 **Limites.** O Hyprland simulado foi ensaiado antes dessa correção, que só age onde os botões são do Alloy. GNOME em X11 e os ambientes GNOME, KDE e Xfce completos não foram ensaiados.
 
 ## Release v0.3.0

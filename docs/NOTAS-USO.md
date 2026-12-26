@@ -151,7 +151,7 @@ Os itens 1 e 2 andam em sequência; os itens 3, 4 e 5 são independentes e podem
 | 1     | REF-048, REF-050 | Mouse DEX no app: ler, ajustar e gravar                                | PR #102 e a ordem abaixo |
 | 2     | REF-077          | Textos de desconexão iguais no headset e no mouse                      | PR #102, que mexe na mesma tela                                             |
 | 3     | REF-071          | Balanço com Chat à esquerda e Game à direita, como nos botões do fone  | Lados conferidos no fone; aprovação no Figma                                |
-| 4     | REF-074          | Botões de janela ao lado da engrenagem, fora do Hyprland               | Em revisão                                                                  |
+| 4     | REF-074          | Botões de janela ao lado da engrenagem, fora do Hyprland               | Concluída, PR #133       |
 | 5     | REF-076          | Dados de **Sobre** lidos pelo leitor de tela                           | —                                                                           |
 | 6     | REF-070          | Animações mais ricas e, em seguida, a opção de reduzi-las e poupar CPU | Itens 1 a 5; aprovação no Figma                                             |
 
@@ -1995,7 +1995,7 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 ### REF-074 — Botões de janela ao lado da engrenagem
 
 - **Data:** 25/12/2026
-- **Status:** Em revisão — desenho aprovado pelo usuário em 25/12/2026, com **Fechar** vermelho; código pronto, à espera do merge.
+- **Status:** Concluída no PR #133 — desenho aprovado pelo usuário em 25/12/2026, com **Fechar** vermelho.
 - **Área:** Cabeçalho, em todas as telas
 - **Categoria:** Prototipação e interface
 - **Comportamento antes:** Fora do Hyprland, minimizar, maximizar e fechar ficam na barra do sistema, acima do cabeçalho.

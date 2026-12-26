@@ -245,7 +245,7 @@ Sem barra nem botão de fechar no Hyprland; a opção **Controles de janela** sa
 
 ## REF-074 · Botões da janela no cabeçalho · 26/12/2026
 
-Minimizar, maximizar e fechar no cabeçalho, no lugar da barra do sistema, onde há gerenciador de janelas. Em revisão. [Decisão](docs/NOTAS-USO.md#ref-074--botões-de-janela-ao-lado-da-engrenagem). [Validação](TESTING.md#ref-074--botões-da-janela-no-cabeçalho).
+Minimizar, maximizar e fechar no cabeçalho, no lugar da barra do sistema, onde há gerenciador de janelas (PR #133). [Decisão](docs/NOTAS-USO.md#ref-074--botões-de-janela-ao-lado-da-engrenagem). [Validação](TESTING.md#ref-074--botões-da-janela-no-cabeçalho).
 
 ## Release v0.3.0 · publicada · 25/12/2026
 
