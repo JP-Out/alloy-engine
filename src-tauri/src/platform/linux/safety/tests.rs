@@ -101,6 +101,22 @@ fn a_quarantine_of_one_channel_blocks_the_other() {
     assert!(bench.root().join(BLOCKED).join("old-boot_9-9-9-9").exists());
 }
 
+/// REF-068: the other channel lifts its block between the listing and the read.
+#[test]
+fn a_block_lifted_after_the_listing_is_not_a_storage_failure() {
+    let bench = Bench::new();
+    assert_eq!(bench.stable().prepare(), PhysicalSafety::Ready);
+    let root = RecordDir::open(&bench.root(), rustix::process::getuid().as_raw()).unwrap();
+    for (kind, expected) in [
+        (Kind::Blocked, Ok(None)),
+        (Kind::Recovery, Err(SafetyFailure::Storage)),
+        (Kind::VataRecovery, Err(SafetyFailure::Storage)),
+    ] {
+        let directory = root.private_child(kind.directory()).unwrap();
+        assert_eq!(read_listed(&directory, kind, "gone"), expected);
+    }
+}
+
 #[test]
 fn a_pending_save_of_one_channel_blocks_saving_in_the_other() {
     let bench = Bench::new();

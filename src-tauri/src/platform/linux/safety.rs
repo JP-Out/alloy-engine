@@ -340,6 +340,21 @@ struct Scope<'a> {
     boot_time_ms: u64,
 }
 
+/// Reads a record that was just listed. The other channel lifts the block of a
+/// finished write at any moment, and a lifted block closes nothing. Recovery
+/// records are never removed, so a missing one is still a failure.
+fn read_listed(
+    directory: &RecordDir,
+    kind: Kind,
+    name: &str,
+) -> Result<Option<Vec<u8>>, SafetyFailure> {
+    match directory.read(name, MAX_RECORD) {
+        Ok(bytes) => Ok(Some(bytes)),
+        Err(error) if kind == Kind::Blocked && error.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(io_failure(error)),
+    }
+}
+
 /// Reads every record of the root. Runs under the records lock, so a block
 /// armed by this process is either still armed (skipped) or settled.
 fn scan(
@@ -362,7 +377,9 @@ fn scan(
             if !kind.valid_name(base) {
                 return Err(SafetyFailure::UnreadableRecord);
             }
-            let bytes = directory.read(&name, MAX_RECORD).map_err(io_failure)?;
+            let Some(bytes) = read_listed(&directory, kind, &name)? else {
+                continue;
+            };
             let value = kind
                 .interpret(&bytes)
                 .ok_or(SafetyFailure::UnreadableRecord)?;
