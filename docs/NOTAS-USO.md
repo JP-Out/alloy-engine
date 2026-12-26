@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Evitar textos explicativos sobre o funcionamento interno da interface (tooltips e notas do tipo "como isso funciona"): manter apenas mensagens curtas que informem um fato ou um estado úteis ao usuário. Manter tudo padronizado: usar somente as cores, os tamanhos e os espaçamentos já definidos no Design System (quadro Foundations do Figma: https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65), sem inventar valores novos; se faltar um valor, defini-lo primeiro no Figma a partir dos tokens existentes. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 10 referências pendentes — nenhuma de interface, 2 de lógica e 8 de prototipação.
+**Resumo:** 9 referências pendentes — nenhuma de interface, 2 de lógica e 7 de prototipação.
 
 ## Ordem de execução
 
@@ -1963,7 +1963,7 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 ### REF-070 — Enriquecer as animações do Alloy e fazer a opção de reduzi-las poupar CPU
 
 - **Data:** 24/12/2026
-- **Status:** Implementada em 26/12/2026 — aguardando revisão e merge. [Desenho](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/?node-id=985-98948) aprovado pelo usuário no mesmo dia. O [catálogo de animações](ANIMACOES.md) e a regra no AGENTS.md, pedidos por ele, fazem a função nova já nascer animada. [Validação e CPU](../TESTING.md#ref-070--animações-da-interface). Falta ver no computador do usuário.
+- **Status:** Concluída (26/12/2026, PR #145), para a v0.4.0. Merge autorizado pelo usuário. Revisada sem defeitos no `d78b35b`. [Desenho](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/?node-id=985-98948) aprovado pelo usuário no mesmo dia. O [catálogo de animações](ANIMACOES.md) e a regra no AGENTS.md, pedidos por ele, fazem a função nova já nascer animada. [Validação e CPU](../TESTING.md#ref-070--animações-da-interface). Falta ver no computador do usuário.
 - **Área:** Toda a interface; Configurações → Aparência
 - **Categoria:** Prototipação, interface e desempenho
 - **Comportamento atual** (código conferido em 24/12/2026, `eab7c18`):
