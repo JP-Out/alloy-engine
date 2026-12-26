@@ -2973,3 +2973,12 @@ Revisão independente do commit `12aff03` sem defeitos. O usuário autorizou o m
 **Não ensaiado:** o login real no computador do usuário com a base conectada.
 
 **Revisão (26/12/2026).** A revisão independente do `213bacf` achou que o VATA e o DEX ainda eram recusados se lessem antes de a preparação começar, e reproduziu no app compilado com DEX simulado. Corrigido. Se a preparação não puder ser iniciada, o Alloy agora mostra falha em vez de esperar sem fim.
+
+## REF-083 · Setas na direção e na paleta do VATA
+
+26/12/2026, sem teclado real. Tab entra pela opção marcada, e cada toque de seta aplica a opção vizinha, como já acontece com as setas de Brilho e Velocidade. Segurar a seta vale um passo, para não encadear alterações no teclado.
+
+- **Automatizado** (`tests/dom/vata-choices.test.mjs`): entrada do Tab, com e sem valor reconhecido; volta nas pontas; ordem da tela diferente da ordem dos valores; seta segurada; Alt, Ctrl e Super com seta ignorados; foco devolvido à opção depois da alteração pendente.
+- **Tela** (WebKitGTK em X11, IPC simulado com 250 ms por alteração, temas claro e escuro, mouse e teclado do sistema), com A Nuvem e Surmount: Tab, as quatro setas, Espaço na opção marcada (nada é enviado), seta segurada por 1,5 s (uma alteração), Tab e Shift+Tab saindo e voltando, e seta depois de um clique. O contorno só aparece depois de Tab.
+- **Corrigido no ensaio:** a borda do grupo de direção cortava o contorno de foco, que agora fica por dentro.
+- **Não ensaiado:** o teclado real e o aplicativo compilado.

@@ -433,6 +433,11 @@
   box-shadow: inset 0 0 0 1px var(--alloy-accent);
 }
 
+/* Por dentro: a borda arredondada do grupo cortaria o contorno de fora. */
+.vata-segmented button:focus-visible {
+  outline-offset: -4px;
+}
+
 /* Cor e paleta */
 .vata-swatch {
   display: block;
