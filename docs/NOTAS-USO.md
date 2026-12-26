@@ -498,6 +498,21 @@ Ajustes de aparência, layout e padronização de componentes com referência vi
 - **Relacionadas:** REF-048 e REF-055.
 - **Evidência:** pedido e aprovação do usuário por voz em 25/12/2026.
 
+### REF-080 — Ícone branco na bandeja do sistema
+
+- **Data:** 25/12/2026
+- **Status:** Concluída (25/12/2026, PR #135), fora da fila, por pedido do usuário. Falta ver o ícone na Waybar do computador dele.
+- **Área:** Bandeja do sistema / ícone do Alloy Engine
+- **Categoria:** Interface e consistência visual
+- **Comportamento anterior:** A bandeja mostrava o símbolo 03B em azul.
+- **Comportamento desejado:** O mesmo símbolo em branco, na versão que já existe no Figma. O ícone do aplicativo, da janela e do lançador continua azul.
+- **Figma:** componente [03B / Mono claro](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=404-243), com a mesma geometria do azul e preenchimento `#FFFFFF`.
+- **Implementação:** `src-tauri/icons/tray.png` gerado de novo a partir de `src/assets/alloy-03b.svg`, em branco. A silhueta, os 144 px e a margem da REF-021 não mudam. Vale para a Stable e o Dev.
+- **Limite conhecido:** Num painel claro, o branco perde contraste. A barra do usuário é escura.
+- **Critérios de aceite:** O ícone da bandeja é branco, do mesmo tamanho de antes; os outros ícones do Alloy continuam azuis.
+- **Relacionada:** REF-021.
+- **Evidência:** pedido do usuário por voz em 25/12/2026.
+
 ## Lógica e comportamento funcional
 
 Ajustes de regras, estados, navegação e interação. Inclui, futuramente, regras de funcionamento de controles, reset, volume e outros componentes; esses exemplos não são novas pendências.
