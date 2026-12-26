@@ -243,6 +243,10 @@ Os controles de áudio voltam sozinhos quando a base é conectada com o Alloy ab
 
 Sem barra nem botão de fechar no Hyprland; a opção **Controles de janela** saiu. [Decisão](docs/NOTAS-USO.md#ref-073--a-janela-segue-o-ambiente-sem-a-opção-controles-de-janela). [Validação](TESTING.md#ref-073--janela-segue-o-ambiente).
 
+## REF-074 · Botões da janela no cabeçalho · 26/12/2026
+
+Minimizar, maximizar e fechar no cabeçalho, no lugar da barra do sistema, onde há gerenciador de janelas (PR #133). [Decisão](docs/NOTAS-USO.md#ref-074--botões-de-janela-ao-lado-da-engrenagem). [Validação](TESTING.md#ref-074--botões-da-janela-no-cabeçalho).
+
 ## REF-076 · Sobre no leitor de tela · 25/12/2026
 
 Os dados de **Sobre** voltam à árvore de acessibilidade, sem mudança visual. [Causa](docs/NOTAS-USO.md#ref-076--dados-de-sobre-fora-do-leitor-de-tela). [Validação](TESTING.md#ref-076--sobre-no-leitor-de-tela).

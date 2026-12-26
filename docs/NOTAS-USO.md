@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Evitar textos explicativos sobre o funcionamento interno da interface (tooltips e notas do tipo "como isso funciona"): manter apenas mensagens curtas que informem um fato ou um estado úteis ao usuário. Manter tudo padronizado: usar somente as cores, os tamanhos e os espaçamentos já definidos no Design System (quadro Foundations do Figma: https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65), sem inventar valores novos; se faltar um valor, defini-lo primeiro no Figma a partir dos tokens existentes. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 8 referências pendentes — nenhuma de interface, nenhuma de lógica e 8 de prototipação.
+**Resumo:** 7 referências pendentes — nenhuma de interface, nenhuma de lógica e 7 de prototipação.
 
 ## Ordem de execução
 
@@ -2029,18 +2029,21 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 ### REF-074 — Botões de janela ao lado da engrenagem
 
 - **Data:** 25/12/2026
-- **Status:** Pendente — só registrada, para a v0.4.0, por escolha do usuário.
+- **Status:** Concluída (26/12/2026, merge do PR #133, autorizado pelo usuário). Revisada sem achados no `4e04aef`. Desenho aprovado pelo usuário em 25/12/2026, com **Fechar** vermelho.
 - **Área:** Cabeçalho, em todas as telas
 - **Categoria:** Prototipação e interface
-- **Comportamento atual:** Fora do Hyprland, minimizar, maximizar e fechar ficam na barra do sistema, acima do cabeçalho.
+- **Comportamento antes:** Fora do Hyprland, minimizar, maximizar e fechar ficam na barra do sistema, acima do cabeçalho.
 - **Comportamento desejado:** Os três botões no próprio cabeçalho, à direita da engrenagem e depois de um separador, no lugar da barra do sistema. No Hyprland, nada muda: sem botões.
-- **Desenho:** componente [Header](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=2-1375) do Figma, nos dois temas. Faltam desenhar a janela maximizada e o cabeçalho na janela estreita.
-- **O que falta no app:**
-  - Tirar a barra do sistema só onde os botões do Alloy puderem substituí-la; em sessão desconhecida, manter a barra.
-  - Mover a janela pelo cabeçalho, com duplo clique para maximizar, sem pegar os botões.
-  - Redimensionar pelas bordas, que podem sumir junto com a barra.
-  - Permissões de minimizar, maximizar e fechar, respeitando **Ao fechar a janela**.
+- **Desenho:** [prancha aprovada](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=964-169392), nos dois temas.
+  - Com a janela maximizada, o botão do meio vira **Restaurar**, com outro ícone.
+  - Abaixo de 520 px, o nome some e ficam o símbolo e os cinco botões.
+  - **Fechar** fica vermelho sob o cursor.
+  - A parte vazia do cabeçalho move a janela; dois cliques maximizam ou restauram.
+  - A janela solta tem contorno de 1 px.
+- **Regra:** os botões só existem onde o Alloy reconhece um ambiente com gerenciador de janelas. Em sessão desconhecida ou com nomes misturados, a barra do sistema continua.
+- **Limite:** com um diálogo aberto, o cabeçalho inteiro fica inativo, inclusive estes botões. O atalho do sistema continua fechando a janela.
 - **Critérios de aceite:** ensaio em GNOME, KDE e Xfce, em Wayland e X11, nos dois temas; botões com nome acessível e uso pelo teclado; nunca duas barras nem janela sem modo de fechar.
+- **Validação:** [TESTING.md](../TESTING.md#ref-074--botões-da-janela-no-cabeçalho).
 
 ### REF-075 — Pesquisa inteligente nas Configurações
 

@@ -1,6 +1,7 @@
 pub(crate) mod audio;
 pub(crate) mod autostart;
 pub(crate) mod discovery;
+pub(crate) mod frame;
 pub(crate) mod instance;
 pub(crate) mod notifications;
 pub(crate) mod safety;

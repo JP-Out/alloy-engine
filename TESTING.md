@@ -2811,6 +2811,28 @@ Aparência sem **Controles de janela** no tema claro, e a janela sem barra nos d
 
 **Limites.** O atalho do ensaio foi F12 ligado ao fechamento da janela, não o do usuário. Aparência foi fotografada só no tema claro. GNOME e KDE reais não foram ensaiados.
 
+## REF-074 · Botões da janela no cabeçalho
+
+**Automatizado.** `src-tauri/src/platform/mod.rs` cobre quem controla a janela em cada sessão. `tests/dom/header-window.test.mjs` cobre os botões, os nomes acessíveis, o arraste, os dois cliques e a ausência deles no Hyprland.
+
+**Alloy Dev compilado, com dispositivos simulados (25 e 26/12/2026).** WebKitGTK 2.52.6, no contêiner, só com o gerenciador de janelas de cada ambiente, sem o ambiente completo.
+
+| Sessão | Resultado |
+| --- | --- |
+| Xfce (`xfwm4`, X11), KDE (KWin, X11 e Wayland) e GNOME (Mutter, Wayland) | Uma barra só. Maximizar, restaurar, dois cliques, arrastar, redimensionar pela borda, 360 px de largura, minimizar, voltar e fechar, com saída 0 |
+| Hyprland simulado (Sway sem bordas) | Cabeçalho igual ao de antes, sem botões nem contorno |
+| Sessão sem nome (`xfwm4`, X11) | Barra do sistema, sem botões no cabeçalho |
+
+- **Teclado, no `xfwm4`:** Tab chega aos botões com o contorno de foco; Enter maximiza e restaura; Espaço em **Fechar** encerra.
+- **Ao fechar a janela, no `xfwm4`:** com **Encerrar**, o Alloy sai. Com **Minimizar para a bandeja** e uma bandeja simulada, a janela some, o processo continua e abrir o Alloy de novo a traz de volta.
+- **Defeito achado e corrigido:** no KWin em Wayland apareciam duas barras. O Alloy agora recusa a do servidor a cada vez que a janela é mostrada.
+
+**Revisão do PR #133 (26/12/2026).** Feita por outra sessão do Claude, no `4e04aef`, sem defeitos. Repetiu os roteiros em `xfwm4`, KWin (X11 e Wayland) e Mutter, além de uma sessão desconhecida em `openbox`, onde a barra do sistema continua. As suítes passaram de novo.
+
+**Junção com a main `842688d` (26/12/2026).** 223 + 285 testes de interface e 554 do workspace Rust, sem falha; Clippy, formatação, tipos e contratos também. No app recompilado, repetidos os ensaios em `xfwm4`, KWin (X11 e Wayland) e Mutter, o teclado e a bandeja simulada, sem falha. Com a REF-078, o contorno aparece nos botões da janela pelo Tab e não aparece no clique.
+
+**Limites.** O Hyprland simulado foi ensaiado antes dessa correção, que só age onde os botões são do Alloy. GNOME em X11 e os ambientes GNOME, KDE e Xfce completos não foram ensaiados.
+
 ## REF-076 · Sobre no leitor de tela
 
 **Automatizado.** `tests/dom/about.test.mjs` cobre os cinco pares de rótulo e valor em `dl`; falha com os `span` de antes.

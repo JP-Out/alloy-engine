@@ -10,6 +10,7 @@ import {
 } from "react";
 import { Header } from "./components/header";
 import { useReleaseChannel } from "./lib/channel";
+import { useWindowFrame } from "./lib/window-frame";
 import { EqualizerPage } from "./features/astro/equalizer/page";
 import { DeviceHeader } from "./features/navigation/device-header";
 import { EqualizerLibrary } from "./features/astro/equalizer/model";
@@ -138,6 +139,7 @@ function AppContent({
 }) {
   const t = useText();
   const channel = useReleaseChannel();
+  const frame = useWindowFrame();
   const [equalizer] = useState(
     () =>
       new EqualizerLibrary(
@@ -587,11 +589,15 @@ function AppContent({
   useEffect(() => trackFocusRing(window), []);
 
   return (
-    <div className="alloy-window bg-background text-foreground">
+    <div
+      className="alloy-window bg-background text-foreground"
+      data-outlined={(frame.controls && !frame.maximized) || undefined}
+    >
       <TooltipLayer />
       <ContextMenu back={back} />
       <Header
         channel={channel}
+        frame={frame}
         effectiveTheme={effectiveTheme}
         pending={store.pending || !store.snapshot}
         onTheme={(next) => void store.change({ theme: next })}

@@ -7,6 +7,7 @@ pub mod operations;
 pub mod safety;
 pub mod settings;
 pub mod vata;
+pub mod window;
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
