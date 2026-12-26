@@ -2515,7 +2515,7 @@ A demonstração usa `ALLOY_SIMULATION_SCENARIO=present` e, opcionalmente, `ALLO
 | Cabo e sem resposta | Cabeçalho e controles conforme o estado |
 | Desconectado | O mouse não aparece na Home |
 
-**Falta no aparelho:** o [ensaio dos níveis](diagnosticos/logitech-dex/PERFIL.md#ensaio-dos-níveis-de-dpi--ref-050), com autorização própria, e depois o ajuste pelo app no mouse real.
+**No aparelho:** o [ensaio dos níveis](diagnosticos/logitech-dex/PERFIL.md#ensaio-dos-níveis-de-dpi--ref-050) e o [ajuste pelo app](#ajuste-ao-vivo-no-aparelho--26122026) passaram em 26/12/2026.
 
 ## REF-064 · Aviso de espera da base
 
@@ -2621,7 +2621,7 @@ Só leitura, sem ajuste nem gravação. Instalar a regra e abrir o app no comput
 
 ## Ajuste ao vivo do mouse DEX pelo app
 
-**Só com mouse simulado, em 25/12/2026. Nunca usado no aparelho.** [O que o app envia](LOGITECH_DEX.md#ajuste-ao-vivo-pelo-app--25122026).
+**Passou no aparelho em 26/12/2026**, no `0acbe29`, pelo receptor e pelo cabo ([resultado](#ajuste-ao-vivo-no-aparelho--26122026)). A tabela abaixo é do mouse simulado, em 25/12/2026. [O que o app envia](LOGITECH_DEX.md#ajuste-ao-vivo-pelo-app--25122026).
 
 - **Protocolo** (`crates/alloy-core/src/dex/hidpp.rs`): bytes de cada pedido pelos dois transportes, memória intacta, espera depois da troca de modo, mouse que ignora o ajuste, resposta perdida depois do ajuste, Alloy reaberto com o mouse ajustado, outro modelo, outro perfil, memória danificada, sem resposta, e ajustes mantidos quando o mouse volta ao onboard ou troca de conexão.
 - **Fila e inventário** (`discovery/dex.rs`, `inventory/dex/board.rs`, `capabilities.rs`): gesto antes da leitura, conexão que acabou, encerramento sem ninguém esperando, tela desatualizada, falha à vista até a leitura seguinte e a variável própria do ajuste.
@@ -2645,12 +2645,23 @@ Só leitura, sem ajuste nem gravação. Instalar a regra e abrir o app no comput
 
 **No aparelho, em 25/12/2026, 23:27 (America/Sao_Paulo): parou no segundo ajuste.** Alloy do `0ccc985`, pelo receptor, com autorização. A leitura coincidiu com o backup D41 e escolher o nível 03 (1.600 DPI) valeu. Mudar para 4.000 DPI saiu como não aplicado, com `Unexpected` no registro. Nenhuma gravação, mouse devolvido ao onboard e regra retirada. A memória não foi relida depois da parada, e os bytes não ficaram registrados.
 
-- **Causa mais provável, ainda sem os bytes do DEX.** O Alloy exigia que 8100.4 respondesse perfil 1 também em host. O primeiro ajuste encontra o mouse em onboard; o segundo já o encontra em host, onde a bancada nunca fez essa consulta. Outros mouses Logitech respondem 0000 ali. Com o simulado respondendo 0000, o mesmo binário para no mesmo ponto, com a mesma mensagem.
+- **Causa, confirmada no aparelho em 26/12/2026.** O Alloy exigia que 8100.4 respondesse perfil 1 também em host. O primeiro ajuste encontra o mouse em onboard; o segundo já o encontra em host, onde a bancada nunca tinha feito essa consulta. Ali o DEX responde perfil 0, como outros mouses Logitech. Com o simulado respondendo 0000, o mesmo binário para no mesmo ponto, com a mesma mensagem.
 - **Por que o simulado não pegou.** Ele respondia 0001 nos dois modos.
 - **Correção.** O perfil 1 precisa ser o único habilitado no diretório, e 8100.4 só é consultado em onboard. O simulado passa a responder 0000 em host, e os testes cobrem também 0001 e ffff.
-- **Próximo teste.** Antes de abrir o Alloy, o roteiro põe o mouse em host e guarda o que ele responde, sem ajustar. Se parar, guarda as respostas de novo e relê a memória. Com o mouse simulado, 25 situações passaram duas vezes seguidas.
+- **Roteiro.** Antes de abrir o Alloy, põe o mouse em host e guarda o que ele responde, sem ajustar. Se parar, guarda as respostas de novo e relê a memória. Com o mouse simulado, 25 situações passaram duas vezes seguidas.
 
-**Falta no aparelho, com autorização própria:** escolher um nível, mudar DPI, LOD e taxa pelo cabo e pelo receptor, sentir a mudança no ponteiro, conferir com a sonda e devolver o mouse ao onboard. Nada disso grava na memória.
+### Ajuste ao vivo no aparelho · 26/12/2026
+
+Alloy do `0acbe29`, entre 11:32 e 11:37 (horário de Brasília), na mesma sessão do [ensaio dos níveis](diagnosticos/logitech-dex/RESULTADOS.md#d96--26122026--ensaio-dos-níveis-pelos-dois-transportes), com autorização de João Pedro. **Passou.** O ajuste não gravou nada, e a regra temporária foi retirada.
+
+| Condição | Resultado |
+| --- | --- |
+| Nível 3 em 4.000 DPI, LOD 1 e outra taxa, pelo receptor e pelo cabo | Lidos no mouse com o Alloy fechado: 4.000 DPI, LOD 1 e código de taxa 5 no receptor e 2 no cabo |
+| Ponteiro | João Pedro confirmou a mudança de velocidade nas duas conexões |
+| Consultas em modo host | 8100.4 responde perfil 0 (na memória, 1). 8100.0 e o diretório não mudam |
+| Memória depois de cada conexão | Igual ao original |
+
+Gravar pelo Alloy não fez parte deste teste.
 
 ## REF-018 e REF-047 · Balanço e equalizador por canal
 

@@ -4,7 +4,7 @@ Aplicativo desktop para centralizar a identificação, a leitura e os ajustes de
 
 ## Escopo corrente
 
-Home (grade/lista), configurações globais, ASTRO A50 Gen 4 PC/Xbox e Redragon VATA PRO K580RGB-PRO ABNT2. Identidade visual 03B. Priorizar integração simulada e leitura; habilitar escrita somente por gate de evidência. **Logitech G PRO X SUPERLIGHT 2 DEX: telas Controles e Configurações. O mouse real só aparece no canal Dev, com `ALLOY_DEX_READ=read-only`. O ajuste ao vivo fica desligado sem `ALLOY_DEX_ADJUST=enabled` e ainda não foi testado no aparelho; a gravação existe apenas com mouse simulado.** Sem perfis globais, atualização de firmware, macros ou serviços em segundo plano independentes neste MVP.
+Home (grade/lista), configurações globais, ASTRO A50 Gen 4 PC/Xbox e Redragon VATA PRO K580RGB-PRO ABNT2. Identidade visual 03B. Priorizar integração simulada e leitura; habilitar escrita somente por gate de evidência. **Logitech G PRO X SUPERLIGHT 2 DEX: telas Controles e Configurações. O mouse real só aparece no canal Dev, com `ALLOY_DEX_READ=read-only`. O ajuste ao vivo fica desligado sem `ALLOY_DEX_ADJUST=enabled`; a gravação existe apenas com mouse simulado.** Sem perfis globais, atualização de firmware, macros ou serviços em segundo plano independentes neste MVP.
 
 ## Desenvolvimento local
 
