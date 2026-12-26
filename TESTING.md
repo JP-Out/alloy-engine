@@ -2958,3 +2958,18 @@ O responsável aprovou o merge do PR #122 e a tag. Compilado no computador do us
 - **Não ensaiado:** o som de cada ponta no A50 depois da inversão.
 
 Revisão independente do commit `12aff03` sem defeitos. O usuário autorizou o merge do PR #129 em 26/12/2026.
+
+## REF-081 · Aviso falso ao ligar o computador
+
+26/12/2026, sem aparelho real. A falha foi reproduzida antes da correção com o leitor do A50 iniciado antes da preparação da segurança: ele publicava falha de comunicação e continuava nela depois da preparação.
+
+**Automatizado.**
+
+- **A50** (`a50_read.rs`), com a thread real do leitor, em segundo plano e com a Home aberta: durante a preparação não há falha; no fim dela, o leitor acorda sozinho e segue para a leitura. Se a preparação falhar, a falha aparece.
+- **Notificações** (`inventory/mod.rs`): a mesma falha só conta depois de o Alloy estar pronto. A regra vale para qualquer modelo.
+- **DEX** (`dex.rs`): a leitura espera a preparação, também quando ela ainda nem começou, em vez de responder que o mouse está em uso. O VATA já esperava; os dois agora usam a mesma função.
+- Suítes de Rust: 555 testes passaram, 22 ignorados. Clippy sem avisos.
+
+**Não ensaiado:** o login real no computador do usuário com a base conectada.
+
+**Revisão (26/12/2026).** A revisão independente do `213bacf` achou que o VATA e o DEX ainda eram recusados se lessem antes de a preparação começar, e reproduziu no app compilado com DEX simulado. Corrigido. Se a preparação não puder ser iniciada, o Alloy agora mostra falha em vez de esperar sem fim.

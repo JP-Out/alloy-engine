@@ -151,6 +151,17 @@ impl Worker {
         }
     }
 
+    /// To call when the physical safety ends its preparation: a reader that found
+    /// it unfinished reads now (REF-081). The other readers wait by themselves.
+    pub fn on_prepared(&self) -> impl FnOnce() + Send + 'static {
+        let astro = self.astro.as_ref().map(|reader| reader.targets.clone());
+        move || {
+            if let Some(targets) = astro {
+                targets.wake();
+            }
+        }
+    }
+
     /// Explicit retry after the device was found in use by another process.
     pub fn retry_astro(&self) {
         if let Some(reader) = self.astro.as_ref() {
