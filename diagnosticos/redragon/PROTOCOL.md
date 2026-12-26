@@ -68,6 +68,8 @@ Cada ensaio preservou o efeito ativo do slot 0 e reduziu o brilho de 5 para 4 ou
 
 No slot 0, `esc_vata.py` leu a paleta por `10` em sete blocos de 54 bytes e escreveu a tripla RGB do Esc (índice 0, offset 0) em uma transação `01 → 11 → 02`. A leitura dos 378 bytes confirmou a mudança restrita a essa tripla e a restauração integral. O efeito ativo usa o campo `+0` do registro de iluminação, separado da paleta. Em Customizável (20, `0x14`), a observação visual confirmou a cor do Esc após a transação. O ensaio manteve o USB conectado. [Resultados de bancada](testes/RESULTADOS.md#cor-individual-do-esc-em-customizável--2-de-dezembro-de-2026)
 
+A leitura do firmware 0105 indica que `11` grava na flash a cada relatório, sem esperar o `02`, e que o efeito 20 não acende G1 a G5 nem as laterais. O editor deve gravar tudo de uma vez, por pedido do usuário, e reler a paleta antes. Leitura do firmware
+
 ## Limites e decisão de produto
 
 - **Aplicação e persistência.** A leitura posterior a `02` confirmou os valores testados sem confirmação ou salvamento adicional no host. O teste Linux de Spectrum → Sólido confirmou retenção do efeito após desconectar e reconectar, antes de reaplicar qualquer valor. A retenção de brilho após o controle físico foi observada em um teste anterior. Falta isolar a retenção de brilho, velocidade, direção e cor escritos via Linux e o papel de `02` na gravação. Tratar as operações como potencialmente persistentes e consolidar ajustes.
