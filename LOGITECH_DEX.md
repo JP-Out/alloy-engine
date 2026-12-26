@@ -87,16 +87,15 @@ Cada coluna identifica o transporte usado para gravar o setor 1 ativo. “Aplica
 | LOD do nível 0, 2 → 1 | Grava, persiste e aplica | Grava, persiste e aplica |
 | Taxa cabeada, 1000 → 500 Hz | Grava, persiste e aplica | Grava, persiste e aplica no cabo |
 | Taxa do rádio, 8000 → 4000 Hz | Não testado | Grava, persiste e aplica |
-| X do nível 1, 1200 → 1210 DPI | Grava e persiste. Aplicação não testada com o nível selecionado | Não testado |
+| Níveis 1–4, X, Y e LOD ([D96](diagnosticos/logitech-dex/RESULTADOS.md#d96--26122026--ensaio-dos-níveis-pelos-dois-transportes)) | Grava e persiste, com os dois LODs | Grava e persiste |
 | Índice padrão 0 → 1 | Grava e persiste, sem aplicar 1200 como DPI atual | Não testado |
-| Níveis 2–4 | Apenas leitura | Apenas leitura |
 | Firmware, macros, remapeamento, pareamento e reset de memória | Proibido | Proibido |
 
 O setor 2 desabilitado reteve X, Y, LOD e taxa cabeada em ensaios separados pelo cabo. A alteração de X em host é temporária e deixou de valer em D63. Uma leitura bem-sucedida via LIGHTSPEED não demonstra escrita por esse transporte. D83–D84 demonstraram escrita de X pelo rádio. D87–D90 demonstraram Y, LOD e taxa cabeada, com retenção em um ciclo conjunto. D91–D93 confirmaram a taxa sem fio em ciclo separado. D94 confirmou o retorno dos 1530 bytes originais pelo cabo, com 8000 Hz armazenados. D95 confirmou, por GET pelo receptor após novo ciclo do interruptor, os 1530 bytes originais e 8000 Hz ativos. Cada resultado vale para o perfil e o passo testados.
 
 ### O que a tela libera · 23/12/2026
 
-A tela Controles (REF-050) grava só no mouse simulado. O mouse real é [lido](#leitura-pelo-app--23122026), e aceita o [ajuste ao vivo](#ajuste-ao-vivo-pelo-app--25122026). A regra de gravação vem da tabela acima: nível 0 (X, Y e LOD) pelos dois transportes, X do nível 1 pelo cabo e a taxa do transporte em uso. O resto vale ao vivo e fica bloqueado para gravar até o [ensaio dos níveis](diagnosticos/logitech-dex/PERFIL.md#ensaio-dos-níveis-de-dpi--ref-050), ainda não executado. Na tela, os níveis são contados de 1 a 5.
+A tela Controles (REF-050) grava só no mouse simulado. O mouse real é [lido](#leitura-pelo-app--23122026), e aceita o [ajuste ao vivo](#ajuste-ao-vivo-pelo-app--25122026). A regra de gravação vem da tabela acima: nível 0 (X, Y e LOD) pelos dois transportes, X do nível 1 pelo cabo e a taxa do transporte em uso. O resto vale ao vivo e fica bloqueado para gravar até o [ensaio dos níveis](diagnosticos/logitech-dex/PERFIL.md#ensaio-dos-níveis-de-dpi--ref-050), que passou no aparelho em 26/12/2026; abrir esses campos para gravação no app fica para o PR da gravação. Na tela, os níveis são contados de 1 a 5.
 
 ### Leitura pelo app · 23/12/2026
 
@@ -112,11 +111,11 @@ O protocolo fica em `crates/alloy-core/src/dex/hidpp.rs` e a abertura do nó em 
 
 ### Ajuste ao vivo pelo app · 25/12/2026
 
-**No aparelho, em 25/12/2026, só o primeiro ajuste valeu** ([registro](TESTING.md#ajuste-ao-vivo-do-mouse-dex-pelo-app)). A correção foi testada só com mouse simulado. Liberado na Stable. No Dev, desligado sem `ALLOY_DEX_ADJUST=enabled` junto com `ALLOY_DEX_READ=read-only`.
+**[Passou no aparelho](TESTING.md#ajuste-ao-vivo-no-aparelho--26122026) em 26/12/2026, pelos dois transportes.** Liberado na Stable. No Dev, desligado sem `ALLOY_DEX_ADJUST=enabled` junto com `ALLOY_DEX_READ=read-only`.
 
 - **Pedidos.** Só os três confirmados na bancada: 8100.1 (modo host), 2202.6 (X, Y e LOD juntos) e 8061.3 (taxa da conexão em uso). Cada um é enviado uma vez, só se o valor for diferente, e conferido por leitura. Depois da troca de modo, o app espera 300 ms, como na bancada.
 - **Antes de cada gesto.** O nó e o modelo são conferidos, com o perfil 1 como único habilitado no diretório e a memória no formato conhecido. Um valor fora das faixas, um nível que não é o mostrado ou uma tela desatualizada não envia nada ao sensor.
-- **Perfil em uso.** 8100.4 só é consultado em onboard. Em host, a resposta do DEX não foi medida, e dois outros mouses Logitech respondem 0000 ([G502 X LIGHTSPEED](https://github.com/AprilNEA/OpenLogi/pull/459), [G403](https://github.com/AprilNEA/OpenLogi/pull/1892)). Exigir 0001 ali fazia o segundo ajuste falhar. A prova passa a ser o diretório (setor 0), lido nos dois modos.
+- **Perfil em uso.** 8100.4 só é consultado em onboard. Em host, o DEX responde perfil 0, medido em 26/12/2026, como outros dois mouses Logitech ([G502 X LIGHTSPEED](https://github.com/AprilNEA/OpenLogi/pull/459), [G403](https://github.com/AprilNEA/OpenLogi/pull/1892)). Exigir 0001 ali fazia o segundo ajuste falhar. A prova passa a ser o diretório (setor 0), lido nos dois modos.
 - **Resposta inesperada.** Vai para a saída de erro do Alloy com os bytes de formato, diretório, modo, perfil, sensor e taxa, sem a identidade nem o conteúdo do perfil.
 - **Falha.** "A alteração não foi aplicada.", e a leitura feita em seguida mostra o que está em uso. Nada é repetido nem desfeito sozinho.
 - **O que a tela mostra.** Em modo host, o sensor e a taxa lidos do mouse valem sobre o que estava pendente e aparecem como "Não gravado" quando diferem da memória. O mouse não informa o nível: se os valores não são os de nenhum nível, são do nível mostrado; com o Alloy recém-aberto, são do nível de DPI mais próximo. Um valor que o Alloy não oferece, posto por outro programa, deixa os ajustes indisponíveis até o mouse voltar ao onboard. A leitura nunca envia uma mudança.
@@ -131,5 +130,5 @@ A evidência sustenta prototipar “Gravar no mouse” no perfil 1 ativo, pelo c
 | --- | --- | --- |
 | Identidade, transporte (cabo ou receptor), bateria, carga, firmware e estado sem acesso | Distinguir receptor conectado, mouse respondendo e última leitura. Confirmar sono e despertar | Tratar presença do receptor como presença do DEX |
 | “Gravar no mouse” para DPI X e Y independentes, LOD e taxa por transporte (cabo e rádio), pelos dois transportes. O valor salvo é aplicado na hora e mantido ao religar (D60–D95) | Valores além do passo ensaiado em cada campo (805 DPI, LOD 1, 500 Hz e 4000 Hz). Taxa do rádio gravada pelo cabo. Recuperação de falha durante a gravação. Efeito físico do ajuste ao vivo, aplicado pelo app sem expor o modo ao usuário | Edição direta em onboard por 2202.6, troca implícita de modo, fallback para flash e edição de perfis 2–5 |
-| Separar DPI atual de DPI padrão e taxa configurada de movimento medido | Ativar o nível 1 editado. Níveis 2–4 seguem só em leitura | Controle de DPI padrão como DPI de partida (D78–D81: o índice persistiu sem aplicar; o DPI ao ligar é o do nível 0). Prometer que mudar o padrão muda o DPI ao ligar |
+| Separar DPI atual de DPI padrão e taxa configurada de movimento medido | Efeito físico dos níveis 1–4 gravados, sem medição de deslocamento | Controle de DPI padrão como DPI de partida (D78–D81: o índice persistiu sem aplicar; o DPI ao ligar é o do nível 0). Prometer que mudar o padrão muda o DPI ao ligar |
 | — | Validar demais taxas, código 0 e rótulos de LOD. Medir deslocamento físico e altura de corte | Promessa de 8 kHz sustentados, controle de LED sem evidência, firmware, macros, remapeamento e pareamento |

@@ -330,15 +330,20 @@ impl Inventory {
                         || gates != AudioGates::default())
                 {
                     safety.begin_preparation();
-                    let (safety, state) = (safety.clone(), state.clone());
+                    let (preparing, published) = (safety.clone(), state.clone());
+                    let prepared_reader = worker.on_prepared();
                     let prepared = std::thread::Builder::new()
                         .name("alloy-safety".into())
                         .spawn(move || {
-                            safety.prepare();
-                            state.lock().unwrap().astro_changed(None);
+                            preparing.prepare();
+                            prepared_reader();
+                            published.lock().unwrap().astro_changed(None);
                         });
                     if let Err(error) = prepared {
                         eprintln!("Preparação da segurança física não iniciada: {error}");
+                        safety.abandon_preparation();
+                        worker.on_prepared()();
+                        state.lock().unwrap().astro_changed(None);
                     }
                 }
             }
@@ -1228,7 +1233,7 @@ impl Published {
                     // view would end its episode as a disconnection does.
                     use alloy_core::{astro::HeadsetState, notification::LinkState};
                     let unread = (HeadsetState::Unknown, None, LinkState::Unknown);
-                    let (headset, battery, link) = match device.model {
+                    let (headset, battery, mut link) = match device.model {
                         DeviceModel::AstroA50Gen4PcXbox => {
                             self.hid_reading(device).map_or(unread, HidReading::notice)
                         }
@@ -1241,6 +1246,13 @@ impl Published {
                         }
                         _ => return None,
                     };
+                    // REF-081: before the application is ready, no device of any
+                    // model has failed.
+                    if link == LinkState::Failing
+                        && self.safety.as_ref().is_some_and(|safety| safety.starting())
+                    {
+                        link = LinkState::Unknown;
+                    }
                     Some(HeadsetView {
                         device: device.id.clone(),
                         headset,
@@ -2205,6 +2217,30 @@ mod tests {
             assert_eq!(wakes.try_recv(), Ok(()));
             assert_eq!(state.notice_view().headsets[0].link, link);
         }
+
+        // REF-081: the same failure says nothing until the application is ready.
+        let dir = tempfile::tempdir().unwrap();
+        let safety = std::sync::Arc::new(platform::linux::safety::test_safety(
+            dir.path(),
+            alloy_core::safety::ReleaseChannel::Stable,
+            platform::linux::safety::STABLE_IDENTIFIER,
+        ));
+        safety.begin_preparation();
+        state.safety = Some(safety.clone());
+        state.publish_hid(
+            &context,
+            HidReading::from_telemetry(
+                &context,
+                &Telemetry::default(),
+                Availability::CommunicationFailure,
+                std::time::Instant::now(),
+            ),
+        );
+        assert_eq!(state.notice_view().headsets[0].link, LinkState::Unknown);
+        safety.abandon_preparation();
+        assert_eq!(state.notice_view().headsets[0].link, LinkState::Failing);
+        safety.prepare();
+        assert_eq!(state.notice_view().headsets[0].link, LinkState::Failing);
 
         supervisor.suspend();
         state.replace(DiscoveryState::Degraded, supervisor.devices());

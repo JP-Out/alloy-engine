@@ -130,6 +130,8 @@ A publicação inclui o identificador da intenção confirmada quando a revisão
 
 O leitor Linux tem um dono por contexto HID e roda fora do observador PipeWire e do mutex de publicação. Ele abre apenas a interface 06, após opt-in de leitura do processo e revalidação de ACL, descritor, geração e inode. A Home consulta estado e bateria com cadência esparsa. As duas telas ASTRO compartilham a agenda ativa. Ocultação fecha o descritor e a expiração da bateria continua por um único prazo monotônico. Uma resposta que possa pertencer a uma transação anterior bloqueia outra troca na mesma instância USB.
 
+Todo leitor de dispositivo espera a preparação da segurança física. Um leitor novo usa `HardwareSafety::acquire_prepared` ou é acordado por `Worker::on_prepared`, e nunca publica essa espera como falha (REF-081).
+
 A autorização da interface indica somente demanda de visibilidade. Ela não habilita comandos ou substitui a autorização de lançamento, a revisão da unidade ou a permissão do sistema. O inventário aplica resultados apenas a uma geração HID e USB compatível. O PipeWire conserva os próprios proxies e faz novas tentativas limitadas quando falta a leitura inicial.
 
 O escritor PipeWire processa intenções tipadas por meio do mesmo loop que observa as instâncias dos nós. A fila em Rust combina a última intenção por controle e serializa o par do balanço. A confirmação vem de um proxy dedicado à operação. Mudança de instância, conflito ou prazo esgotado exigem observação nova antes de outra escrita. O dono do HID coordena leituras e mudanças nativas no mesmo transporte, confirma por releitura e mantém a escrita condicionada a cada capacidade. Nenhuma fila de efeitos fica no SQLite.

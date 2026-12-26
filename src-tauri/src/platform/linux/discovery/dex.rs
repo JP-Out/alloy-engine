@@ -41,7 +41,7 @@ use rustix::{
 use super::a50_hid::{NodePath, NodeSpec, VerifiedNode};
 use crate::{
     inventory::{Published, dex::board::Outcome, vata::ReadKey},
-    platform::linux::safety::{DeviceGuard, HardwareSafety, Refusal},
+    platform::linux::safety::{DeviceGuard, HardwareSafety, PREPARATION_WAIT, Refusal},
 };
 
 /// Limit of each exchange, the one used on the bench.
@@ -464,10 +464,13 @@ impl<'a> Hidraw<'a> {
         if rustix::process::geteuid().as_raw() == 0 {
             return Err(Failure::PermissionDenied);
         }
-        // Shared by Stable and Development. Still being prepared counts as busy.
+        // Shared by Stable and Development. Opened with the session, the
+        // application waits for the preparation instead of calling it busy.
         let guard = safety
             .ok_or(Failure::Busy)?
-            .acquire(&target.usb_token)
+            .acquire_prepared(&target.usb_token, PREPARATION_WAIT, || {
+                stop.load(Ordering::Acquire)
+            })
             .map_err(|refusal| match refusal {
                 Refusal::InUse(_) | Refusal::Quarantined | Refusal::Unavailable(_) => Failure::Busy,
             })?;
@@ -775,9 +778,19 @@ mod tests {
             ReleaseChannel::Development,
             "com.alloyengine.desktop.dev",
         );
-        assert_eq!(failure(Some(&dev)), Failure::Busy, "ainda não preparada");
         assert_eq!(stable.prepare(), PhysicalSafety::Ready);
-        assert_eq!(dev.prepare(), PhysicalSafety::Ready);
+        // REF-081: a preparation still to begin or in progress is waited for, not
+        // reported.
+        thread::scope(|scope| {
+            let reading = scope.spawn(|| failure(Some(&dev)));
+            thread::sleep(Duration::from_millis(100));
+            assert!(!reading.is_finished(), "antes de começar");
+            dev.begin_preparation();
+            thread::sleep(Duration::from_millis(100));
+            assert!(!reading.is_finished(), "durante");
+            assert_eq!(dev.prepare(), PhysicalSafety::Ready);
+            assert_eq!(reading.join().unwrap(), Failure::Disconnected);
+        });
         let held = stable.acquire("3:5:21:4242").unwrap();
         assert_eq!(failure(Some(&dev)), Failure::Busy);
         drop(held);

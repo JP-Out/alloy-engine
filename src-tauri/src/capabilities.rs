@@ -158,7 +158,7 @@ pub const STABLE_PROFILE: &[Release] = &[
         models: DEX,
         firmware: FirmwareScope::DexKnownModel,
         requires: &[Capability::DexRead],
-        evidence: "Bancada D01 a D37; ajuste pelo app ainda sem aceite no aparelho",
+        evidence: "Ajuste pelo app no aparelho, receptor e cabo (26/12/2026)",
     },
 ];
 

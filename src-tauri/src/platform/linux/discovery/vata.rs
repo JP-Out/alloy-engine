@@ -38,15 +38,13 @@ use crate::{
         Published,
         vata::{ApplyJob, Outcome, ReadKey, ReadMode},
     },
-    platform::linux::safety::{DeviceGuard, HardwareSafety, Refusal},
+    platform::linux::safety::{DeviceGuard, HardwareSafety, PREPARATION_WAIT, Refusal},
 };
 
 /// Prazo de cada troca `pedido → resposta`.
 const EXCHANGE_TIMEOUT: Duration = Duration::from_millis(500);
 /// Relatórios alheios tolerados numa troca (digitação durante a consulta).
 const MAX_FOREIGN_REPORTS: usize = 512;
-/// Espera pela preparação da segurança física antes de recusar.
-const SAFETY_WAIT: Duration = Duration::from_secs(10);
 
 const VATA_NODE: NodeSpec = NodeSpec {
     vendor: "0c45",
@@ -436,20 +434,15 @@ fn run(
 }
 
 fn acquire(safety: &HardwareSafety, usb_token: &str) -> Result<DeviceGuard, Box<Outcome>> {
-    let started = Instant::now();
-    loop {
-        match safety.acquire(usb_token) {
-            Ok(guard) => return Ok(guard),
-            Err(Refusal::InUse(channel)) => return Err(Box::new(Outcome::InUse(channel))),
-            Err(Refusal::Quarantined) => return Err(Box::new(Outcome::Quarantined)),
-            Err(Refusal::Unavailable(alloy_core::safety::PhysicalSafety::Preparing))
-                if started.elapsed() < SAFETY_WAIT =>
-            {
-                thread::sleep(Duration::from_millis(100));
-            }
-            Err(_) => return Err(Box::new(Outcome::SafetyUnavailable)),
-        }
-    }
+    safety
+        .acquire_prepared(usb_token, PREPARATION_WAIT, || false)
+        .map_err(|refusal| {
+            Box::new(match refusal {
+                Refusal::InUse(channel) => Outcome::InUse(channel),
+                Refusal::Quarantined => Outcome::Quarantined,
+                Refusal::Unavailable(_) => Outcome::SafetyUnavailable,
+            })
+        })
 }
 
 fn read(
