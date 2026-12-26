@@ -6,6 +6,8 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
   type RefObject,
 } from "react";
 import type {
@@ -16,7 +18,17 @@ import type {
 } from "../../lib/contracts";
 import { useText, type Text } from "../../lib/i18n";
 import { useWindowShown } from "../../lib/window-shown";
-import { emissionTones, hsvToRgb, type Rgb } from "./color";
+import { emissionTones, hsvToRgb, parseHex, type Rgb } from "./color";
+import {
+  NO_LIGHT,
+  hasColor,
+  keyAt,
+  keyColor,
+  keysInArea,
+  neighborKey,
+  toggleKey,
+  type Area,
+} from "./keys";
 import {
   isEmitting,
   previewFps,
@@ -42,7 +54,7 @@ const RADIUS = 6;
 type Point = readonly [number, number];
 
 /** Contorno de uma tecla: retângulo, ou o L formado por retângulos empilhados de mesma borda direita. */
-export function keyPath(rects: readonly KeyRect[]) {
+export function keyPath(rects: readonly KeyRect[], radius = RADIUS) {
   const first = rects[0];
   const last = rects[rects.length - 1];
   if (!first || !last) return "";
@@ -62,7 +74,20 @@ export function keyPath(rects: readonly KeyRect[]) {
           [last.x, first.y + first.h],
           [first.x, first.y + first.h],
         ];
-  return roundedPolygon(points, RADIUS);
+  return roundedPolygon(points, radius);
+}
+
+/** Contorno `gap` px para fora da tecla. */
+function outsidePath(rects: readonly KeyRect[], gap: number) {
+  return keyPath(
+    rects.map(({ x, y, w, h }) => ({
+      x: x - gap,
+      y: y - gap,
+      w: w + 2 * gap,
+      h: h + 2 * gap,
+    })),
+    RADIUS + gap,
+  );
 }
 
 function roundedPolygon(points: readonly Point[], radius: number) {
@@ -128,6 +153,7 @@ function Key({
   geometry,
   lit,
   color,
+  option,
 }: {
   geometry: KeyGeometry;
   lit: boolean;
@@ -136,7 +162,10 @@ function Key({
    * é a que o movimento pinta por fora do React.
    */
   color: Rgb | "painted" | null;
+  /** A tecla pode ser escolhida para receber cor. */
+  option?: { id: string; chosen: boolean };
 }) {
+  const t = useText();
   const rects = geometry.rects;
   // A legenda fica no último retângulo: a base do Enter em L, como no protótipo.
   const label = rects[rects.length - 1] ?? { x: 0, y: 0, w: 0, h: 0 };
@@ -148,6 +177,15 @@ function Key({
     <g
       className="vata-key"
       data-lit={lit}
+      {...(option && {
+        id: option.id,
+        role: "checkbox",
+        "aria-checked": option.chosen,
+        "aria-label":
+          [geometry.legend, geometry.legendSecondary]
+            .filter(Boolean)
+            .join(" ") || t("Espaço"),
+      })}
       style={
         color
           ? ((color === "painted" ? PAINTED : tones(color)) as CSSProperties)
@@ -213,6 +251,7 @@ const statusLabel = {
   spectrum: "Ligada",
   motion: "Ligada",
   palette: "Ligada",
+  keys: "Ligada",
 } as const satisfies Record<Emission["kind"], Text>;
 
 /**
@@ -452,6 +491,113 @@ function useCycle(
   return { step, wake };
 }
 
+/** Escolha de teclas na prévia (REF-082). */
+export interface KeySelection {
+  ids: ReadonlySet<string>;
+  /** Ausente: só mostra as escolhidas. */
+  onChange?: (ids: ReadonlySet<string>) => void;
+}
+
+/** Deslocamento, em px da tela, que separa o arraste do clique. */
+const DRAG_PX = 4;
+
+interface Drag {
+  from: Point;
+  screen: Point;
+  /** Com Ctrl, o que já estava escolhido continua. */
+  kept: ReadonlySet<string>;
+  additive: boolean;
+}
+
+/**
+ * Clique, Ctrl + clique e arraste na prévia, e o mesmo pelo teclado: setas
+ * andam, espaço ou Enter soma ou tira. Esc limpa, na tela inteira.
+ */
+function useKeySelection(
+  geometry: KeyboardGeometry,
+  selection: KeySelection | null,
+) {
+  const drag = useRef<Drag | null>(null);
+  const [area, setArea] = useState<Area | null>(null);
+  const [cursor, setCursor] = useState<string | null>(null);
+  const change = selection?.onChange;
+  if (!selection || !change) return null;
+  const pointOf = (event: ReactPointerEvent<SVGSVGElement>): Point => {
+    const box = event.currentTarget.getBoundingClientRect();
+    const scale =
+      box.width > 0 ? (geometry.width + 2 * geometry.paddingX) / box.width : 1;
+    return [
+      (event.clientX - box.left) * scale - geometry.paddingX,
+      (event.clientY - box.top) * scale - geometry.paddingY,
+    ];
+  };
+  const end = () => {
+    drag.current = null;
+    setArea(null);
+  };
+  return {
+    area,
+    cursor:
+      cursor !== null && geometry.keys.some((key) => key.id === cursor)
+        ? cursor
+        : null,
+    handlers: {
+      onPointerDown: (event: ReactPointerEvent<SVGSVGElement>) => {
+        if (event.button !== 0) return;
+        const additive = event.ctrlKey || event.metaKey;
+        drag.current = {
+          from: pointOf(event),
+          screen: [event.clientX, event.clientY],
+          kept: additive ? selection.ids : new Set(),
+          additive,
+        };
+      },
+      onPointerMove: (event: ReactPointerEvent<SVGSVGElement>) => {
+        const current = drag.current;
+        // No toque, arrastar rola o teclado.
+        if (!current || event.pointerType === "touch") return;
+        const [x, y] = current.screen;
+        if (!area && Math.hypot(event.clientX - x, event.clientY - y) < DRAG_PX)
+          return;
+        if (!area) event.currentTarget.setPointerCapture(event.pointerId);
+        const to = pointOf(event);
+        const next = {
+          x: Math.min(current.from[0], to[0]),
+          y: Math.min(current.from[1], to[1]),
+          w: Math.abs(to[0] - current.from[0]),
+          h: Math.abs(to[1] - current.from[1]),
+        };
+        setArea(next);
+        change(new Set([...current.kept, ...keysInArea(geometry, next)]));
+      },
+      onPointerUp: () => {
+        const current = drag.current;
+        const dragged = area !== null;
+        end();
+        if (!current || dragged) return;
+        const id = keyAt(geometry, ...current.from);
+        if (id) setCursor(id);
+        if (current.additive) {
+          if (id) change(toggleKey(selection.ids, id));
+        } else change(new Set(id ? [id] : []));
+      },
+      onPointerCancel: end,
+      onKeyDown: (event: ReactKeyboardEvent<SVGSVGElement>) => {
+        if (event.ctrlKey || event.altKey || event.metaKey) return;
+        if (event.key === " " || event.key === "Enter") {
+          event.preventDefault();
+          if (cursor && !event.repeat) change(toggleKey(selection.ids, cursor));
+          return;
+        }
+        const next = neighborKey(geometry, cursor, event.key);
+        if (next === null) return;
+        event.preventDefault();
+        setCursor(next);
+      },
+    },
+  };
+}
+
 export function KeyboardPreview({
   geometry,
   emission: requested,
@@ -461,6 +607,7 @@ export function KeyboardPreview({
   active = true,
   rate = "balanced",
   highlight = false,
+  selection = null,
 }: {
   geometry: KeyboardGeometry;
   emission: Emission;
@@ -475,6 +622,8 @@ export function KeyboardPreview({
   rate?: PreviewRate;
   /** Destacar as teclas pressionadas com a janela em foco (REF-043). */
   highlight?: boolean;
+  /** Teclas escolhidas para receber cor; `null` fora da cor por tecla. */
+  selection?: KeySelection | null;
 }) {
   const t = useText();
   const { emission, duration } = useShownEmission(requested, reading);
@@ -528,6 +677,10 @@ export function KeyboardPreview({
           return MOTIONS[emission.mode]?.kind === "hue"
             ? "painted"
             : emission.color;
+        if (emission.kind === "keys") {
+          const color = keyColor(emission.colors, key.id);
+          return color === null || color === NO_LIGHT ? null : parseHex(color);
+        }
         if (!spectrumStill) return null;
         const xs = key.rects.map((rect) => rect.x + rect.w / 2);
         const center = (Math.min(...xs) + Math.max(...xs)) / 2;
@@ -536,10 +689,13 @@ export function KeyboardPreview({
     [geometry, emission, spectrumStill],
   );
   const descriptionId = useId();
+  const keyId = useId();
+  const picking = useKeySelection(geometry, selection);
   return (
     <figure
       className="vata-preview"
       data-emission={emission.kind}
+      data-picking={picking ? "" : undefined}
       style={
         {
           "--vata-transition": `${animate ? duration : 0}ms`,
@@ -547,40 +703,92 @@ export function KeyboardPreview({
         } as CSSProperties
       }
     >
-      <svg
-        role="img"
-        aria-label={t("Prévia calculada do teclado")}
-        aria-describedby={descriptionId}
-        viewBox={`0 0 ${width} ${height}`}
-        width={width}
-        height={height}
-      >
-        <desc id={descriptionId}>
-          {layoutName}, {t(statusLabel[emission.kind])}
-        </desc>
-        <rect
-          className="vata-frame"
-          x={0.5}
-          y={0.5}
-          width={width - 1}
-          height={height - 1}
-          rx={12}
-        />
-        <g
-          ref={keys}
-          transform={`translate(${geometry.paddingX} ${geometry.paddingY})`}
+      <div className="vata-preview-scroll">
+        <svg
+          role={picking ? "group" : "img"}
+          aria-label={t(
+            picking ? "Teclas do teclado" : "Prévia calculada do teclado",
+          )}
+          aria-describedby={descriptionId}
+          tabIndex={picking ? 0 : undefined}
+          aria-activedescendant={
+            picking?.cursor ? `${keyId}-${picking.cursor}` : undefined
+          }
+          {...picking?.handlers}
+          viewBox={`0 0 ${width} ${height}`}
+          width={width}
+          height={height}
         >
-          {geometry.keys.map((key, index) => (
-            <Key
-              key={key.id}
-              geometry={key}
-              lit={lit}
-              color={colors[index] ?? null}
-            />
-          ))}
-          {highlight && <PressedKeys key={geometry.id} geometry={geometry} />}
-        </g>
-      </svg>
+          <desc id={descriptionId}>
+            {layoutName}, {t(statusLabel[emission.kind])}
+          </desc>
+          <rect
+            className="vata-frame"
+            x={0.5}
+            y={0.5}
+            width={width - 1}
+            height={height - 1}
+            rx={12}
+          />
+          <g
+            ref={keys}
+            transform={`translate(${geometry.paddingX} ${geometry.paddingY})`}
+          >
+            {geometry.keys.map((key, index) => (
+              <Key
+                key={key.id}
+                geometry={key}
+                lit={
+                  lit && (emission.kind !== "keys" || colors[index] !== null)
+                }
+                color={colors[index] ?? null}
+                option={
+                  picking && hasColor(key.id)
+                    ? {
+                        id: `${keyId}-${key.id}`,
+                        chosen: selection?.ids.has(key.id) ?? false,
+                      }
+                    : undefined
+                }
+              />
+            ))}
+            {highlight && <PressedKeys key={geometry.id} geometry={geometry} />}
+            {selection &&
+              geometry.keys.map(
+                (key) =>
+                  selection.ids.has(key.id) && (
+                    <path
+                      key={key.id}
+                      className="vata-key-chosen"
+                      data-key={key.id}
+                      d={outsidePath(key.rects, 1.25)}
+                    />
+                  ),
+              )}
+            {picking &&
+              geometry.keys.map(
+                (key) =>
+                  key.id === picking.cursor && (
+                    <path
+                      key={key.id}
+                      className="vata-key-cursor"
+                      d={outsidePath(key.rects, 3)}
+                    />
+                  ),
+              )}
+            {picking?.area && (
+              <rect
+                className="vata-key-area"
+                x={picking.area.x}
+                y={picking.area.y}
+                width={picking.area.w}
+                height={picking.area.h}
+                rx={4}
+              />
+            )}
+          </g>
+        </svg>
+      </div>
       <figcaption className="vata-preview-caption">
         {layoutName}
         {emission.kind === "unavailable" && (

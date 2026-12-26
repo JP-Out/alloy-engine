@@ -693,3 +693,175 @@
   :is(.astro-value, .vata-segmented, .vata-palette, .vata-color-field) {
   opacity: 0.55;
 }
+
+/* Cor por tecla (REF-082) */
+.vata-preview-scroll {
+  max-inline-size: 100%;
+}
+
+/* A tecla do Customizável também é tingida, para as cores se compararem. */
+[data-emission="keys"] .vata-key[data-lit="true"] .vata-key-cap {
+  fill: color-mix(
+    in srgb,
+    var(--glow-dark) calc(var(--vata-light) * 20%),
+    var(--vata-key)
+  );
+}
+
+:root[data-theme="light"]
+  [data-emission="keys"]
+  .vata-key[data-lit="true"]
+  .vata-key-cap {
+  fill: color-mix(
+    in srgb,
+    var(--glow-light) calc(var(--vata-light) * 14%),
+    var(--vata-key)
+  );
+}
+
+/* Escolhendo teclas, o teclado não encolhe: rola para os lados. */
+.vata-preview[data-picking] .vata-preview-scroll {
+  overflow-x: auto;
+}
+
+.vata-preview[data-picking] svg {
+  max-inline-size: none;
+  cursor: pointer;
+  outline: none;
+}
+
+.vata-key-chosen,
+.vata-key-cursor,
+.vata-key-area {
+  fill: none;
+  pointer-events: none;
+}
+
+.vata-key-chosen {
+  stroke: var(--alloy-text);
+  stroke-width: 1.5;
+}
+
+/* Tecla em que as setas estão, só com o foco vindo do teclado (REF-078). */
+.vata-key-cursor {
+  stroke: transparent;
+  stroke-width: 2;
+}
+
+:root[data-focus-ring] svg:focus > g > .vata-key-cursor {
+  stroke: var(--alloy-accent);
+}
+
+:root[data-focus-ring] .vata-preview[data-picking] svg:focus > .vata-frame {
+  stroke: var(--alloy-accent);
+}
+
+.vata-key-area {
+  stroke: var(--alloy-accent);
+  stroke-dasharray: 4 3;
+}
+
+.vata-key-count {
+  color: var(--alloy-muted);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.vata-key-count[data-failed] {
+  color: var(--alloy-error);
+}
+
+.vata-key-colors,
+.vata-used-colors,
+.vata-key-bar,
+.vata-key-groups,
+.vata-key-actions,
+.vata-key-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.vata-key-colors {
+  gap: 12px;
+}
+
+.vata-key-colors .vata-color-field {
+  min-block-size: 48px;
+}
+
+.vata-key-colors .vata-color-field:disabled .vata-hex {
+  color: inherit;
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.vata-used-color {
+  inline-size: 28px;
+  block-size: 28px;
+  border: 1px solid var(--vata-outline-high);
+  border-radius: 50%;
+  background: var(--color);
+  cursor: pointer;
+}
+
+.vata-used-color:hover {
+  box-shadow:
+    0 0 0 2px var(--alloy-surface),
+    0 0 0 3px var(--alloy-muted);
+}
+
+.vata-used-color[aria-pressed="true"] {
+  box-shadow:
+    0 0 0 2px var(--alloy-surface),
+    0 0 0 3.5px var(--alloy-text);
+}
+
+.vata-used-color:disabled {
+  opacity: 0.45;
+  cursor: default;
+  box-shadow: none;
+}
+
+.vata-key-bar {
+  justify-content: space-between;
+  row-gap: 12px;
+}
+
+.vata-key-actions {
+  margin-inline-start: auto;
+}
+
+.vata-key-groups > button,
+.vata-key-actions > button {
+  block-size: 36px;
+  padding-inline: 12px;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+  background: var(--alloy-background);
+  border: 1px solid var(--alloy-outline);
+  border-radius: 8px;
+}
+
+.vata-key-groups > button[aria-pressed="true"],
+.vata-key-actions > .vata-key-save:not(:disabled) {
+  color: var(--astro-value);
+  background: var(--alloy-selected);
+  border-color: var(--alloy-accent);
+}
+
+.vata-key-actions > .vata-key-save:hover:not(:disabled) {
+  color: var(--alloy-accent);
+}
+
+@media (max-width: 480px) {
+  .vata-key-groups > .vata-key-count {
+    inline-size: 100%;
+  }
+
+  .vata-key-actions {
+    margin-inline-start: 0;
+  }
+}
