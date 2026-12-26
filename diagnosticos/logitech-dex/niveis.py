@@ -35,6 +35,8 @@ GRAVACOES = 4
 CARGA_INICIAL = 50
 SILENCIO = 10  # Segundos com o mouse desligado, para provar o ciclo de energia.
 SINAIS = {signal.SIGINT, signal.SIGTERM, signal.SIGHUP}
+# Minutos até o fim, contando esta fase. Estimativa para mostrar na tela.
+FALTAM = {"cabo": 5, "ao-vivo": 4, "receptor": 3, "retencao": 2, "volta": 2, "final": 1}
 FASES = ("cabo", "ao-vivo", "receptor", "retencao", "volta", "final")
 ORIGINAL = ((800, 800, 2), (1200, 1200, 2), (1600, 1600, 2), (2400, 2400, 2), (3200, 3200, 2))
 # Taxa do receptor, taxa do cabo e os níveis 2 a 5. O nível 1 não muda. Entre
@@ -76,11 +78,11 @@ def montar(base):
 
 def esperar(texto, pronto, limite=900):
     """Mostra uma ação física e segue assim que ela aparece."""
-    print("\n>>> " + texto, flush=True)
+    print(f"\n>>> {texto}\n    Esperando você. O teste segue sozinho quando perceber.", flush=True)
     fim = time.monotonic() + limite
     while time.monotonic() < fim:
         if pronto():
-            print("Certo, seguindo.", flush=True)
+            print("Certo. Agora é com o programa: não mexa em nada até o próximo aviso.", flush=True)
             return
         time.sleep(0.5)
     raise RuntimeError("A ação não foi vista a tempo")
@@ -272,8 +274,7 @@ class Ensaio:
                 for numero, valores in (*enumerate(niveis, 1), (3, EDITADO)):
                     self.escolher(c, valores)
                     log("nivel", numero=numero, valores=valores)
-                print("\nMexa o mouse. O DPI vai alternar entre 800 e 3.220 a cada 3 segundos.",
-                      flush=True)
+                print("\nMexa o mouse por 15 segundos. O DPI vai alternar entre 800 e 3.220.", flush=True)
                 # Termina no nível 1, que é o que a memória aplica fora do modo temporário.
                 for numero in (1, 5, 1, 5, 1):
                     self.escolher(c, niveis[numero - 1])
@@ -282,7 +283,9 @@ class Ensaio:
             finally:
                 self.enviar(c, "modo", 1)
             self.ler(c, imagem, log, "memoria-intacta")
-            log("ponteiro", mudou=perguntar("O ponteiro acelerou e desacelerou junto? [s/n] "))
+            log("ponteiro", mudou=perguntar(
+                "\nEsperando você: digite s ou n e aperte Enter.\n"
+                "O ponteiro acelerou e desacelerou junto? [s/n] "))
 
     @staticmethod
     def enviar(conexao, campo, valores):
@@ -314,6 +317,7 @@ class Ensaio:
         while True:
             esperar("Desligue o mouse pelo interruptor e espere o próximo aviso.",
                     lambda: not any(conexao.responde() for _ in range(3)))
+            print(f"Contando {SILENCIO} segundos com o mouse desligado.", flush=True)
             fim = time.monotonic() + SILENCIO
             while time.monotonic() < fim and not conexao.responde():
                 time.sleep(0.2)
@@ -343,7 +347,7 @@ class Ensaio:
             if self.feita(fase):
                 print(f"[{numero}/{len(FASES)}] {fase}: já concluída", flush=True)
                 continue
-            print(f"\n[{numero}/{len(FASES)}] {fase}", flush=True)
+            print(f"\n[{numero}/{len(FASES)}] {fase} · falta cerca de {FALTAM[fase]} min", flush=True)
             passos[fase]()
         print("\nPronto. Os 1.530 bytes do mouse são iguais aos do começo.", flush=True)
 
