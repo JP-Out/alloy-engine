@@ -139,6 +139,41 @@ test("Controles usa o cabeçalho global, com estado e sem o nome", () =>
     },
   ));
 
+test("REF-077: sem o USB da base, Controles mostra Desconectado, o ícone e o aviso", async () => {
+  const controls = (device) =>
+    createElement(AstroPage, {
+      settings: false,
+      visible: false,
+      device,
+      originalName: astro.displayName,
+      heading: { current: null },
+      preferencesBusy: false,
+      preferencesError: null,
+      onPersonalize: async () => true,
+      onBattery: async () => true,
+    });
+  const unlinked = (container) =>
+    !!container.querySelector(".device-header-status .lucide-unlink");
+  await mount(
+    controls({ ...astro, connection: "disconnected", headset: null }),
+    (container) => {
+      assert.deepEqual(header(container).status, [
+        { text: "Desconectado", icon: true },
+      ]);
+      assert.ok(unlinked(container));
+      assert.match(container.textContent, /Dispositivo indisponível\./);
+    },
+  );
+  // O headset desligado, com a base no USB, não muda.
+  await mount(controls({ ...astro, headset: "disconnected" }), (container) => {
+    assert.deepEqual(header(container).status, [
+      { text: "Desligado", icon: true },
+    ]);
+    assert.equal(unlinked(container), false);
+    assert.doesNotMatch(container.textContent, /Dispositivo indisponível/);
+  });
+});
+
 /**
  * Monta o Equalizador com a leitura publicada `battery`, confere que os únicos
  * comandos IPC do ASTRO foram `watch_astro` e `unwatch_astro` e devolve o

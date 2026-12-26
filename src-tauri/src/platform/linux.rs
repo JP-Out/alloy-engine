@@ -1,6 +1,7 @@
 pub(crate) mod audio;
 pub(crate) mod autostart;
 pub(crate) mod discovery;
+pub(crate) mod frame;
 pub(crate) mod instance;
 pub(crate) mod notifications;
 pub(crate) mod safety;
@@ -102,6 +103,8 @@ const WATCHER: &str = "org.kde.StatusNotifierWatcher";
 
 thread_local! {
     static TRAY_ENGLISH: Cell<Option<bool>> = const { Cell::new(None) };
+    /// The icon exists and is not hidden by [`disable_tray`].
+    static TRAY_SHOWN: Cell<bool> = const { Cell::new(false) };
 }
 
 fn watcher(name: &str) -> Option<glib::Variant> {
@@ -201,8 +204,9 @@ fn item_registered() -> bool {
         })
 }
 
-/// Tray icon: the 03B symbol (`src/assets/alloy-03b.svg`, unchanged) with a
-/// transparent margin of 1/18 on each side (viewBox `-1.5 -1.5 27 27`,
+/// Tray icon: the white 03B symbol (Figma "03B / Mono claro": the geometry of
+/// `src/assets/alloy-03b.svg` filled with `#FFFFFF`, REF-080) with a transparent
+/// margin of 1/18 on each side (viewBox `-1.5 -1.5 27 27`,
 /// rendered at 144 px). The window icon fills its whole canvas, so the tray
 /// host drew it 1–2 px larger than its neighbours (REF-021); at the 18 px of
 /// the reference Waybar the symbol now takes 16 px.
@@ -217,6 +221,12 @@ fn enable_tray(window: &WebviewWindow, use_english: bool) -> tauri::Result<()> {
     };
 
     let existing = window.app_handle().tray_by_id(tray_id());
+    if let Some(tray) = &existing
+        && !TRAY_SHOWN.get()
+    {
+        tray.set_visible(true)?;
+        TRAY_SHOWN.set(true);
+    }
     if existing.is_some() && TRAY_ENGLISH.get() == Some(use_english) {
         return Ok(());
     }
@@ -251,7 +261,19 @@ fn enable_tray(window: &WebviewWindow, use_english: bool) -> tauri::Result<()> {
         });
     builder.icon(tray_icon()).build(window)?;
     TRAY_ENGLISH.set(Some(use_english));
+    TRAY_SHOWN.set(true);
     Ok(())
+}
+
+/// Hides the icon and keeps it for the next [`enable_tray`]. Removing it left
+/// the old item registered with the host, so a new icon with the same ID was
+/// never drawn and the window could close into an invisible tray (REF-079).
+fn disable_tray(window: &WebviewWindow) {
+    if let Some(tray) = window.app_handle().tray_by_id(tray_id())
+        && tray.set_visible(false).is_ok()
+    {
+        TRAY_SHOWN.set(false);
+    }
 }
 
 /// Shows, restores and focuses the main window, also when it is hidden in the
@@ -285,29 +307,29 @@ const TRAY_PATIENCE: Duration = Duration::from_secs(20);
 #[derive(Debug, PartialEq, Eq)]
 enum TrayStart {
     Wait,
-    /// The icon is there; keep watching the host.
+    /// The icon is there. From here on the window only opens on request.
     Settled,
     Reveal,
 }
 
-fn tray_start(registered: bool, settled: bool, waited: Duration) -> TrayStart {
+fn tray_start(registered: bool, waited: Duration) -> TrayStart {
     if registered {
         TrayStart::Settled
-    } else if settled || waited >= TRAY_PATIENCE {
+    } else if waited >= TRAY_PATIENCE {
         TrayStart::Reveal
     } else {
         TrayStart::Wait
     }
 }
 
-/// Opens only the tray icon (REF-069). Without a tray, or if it goes away, the
-/// window appears.
+/// Opens only the tray icon (REF-069). If no tray shows up in time, the window
+/// appears. A tray that goes away later never opens it (REF-079).
 pub(crate) fn start_in_tray(window: &WebviewWindow) {
     STARTED_IN_TRAY.store(true, Ordering::Release);
-    watch_tray_start(window.clone(), false, Instant::now());
+    watch_tray_start(window.clone(), Instant::now());
 }
 
-fn watch_tray_start(window: WebviewWindow, settled: bool, since: Instant) {
+fn watch_tray_start(window: WebviewWindow, since: Instant) {
     if !STARTED_IN_TRAY.load(Ordering::Acquire) {
         return;
     }
@@ -315,14 +337,15 @@ fn watch_tray_start(window: WebviewWindow, settled: bool, since: Instant) {
         session_info(&window);
     }
     let registered = host_present() && item_registered();
-    let interval = match tray_start(registered, settled, since.elapsed()) {
-        TrayStart::Reveal => return reveal_main_window(window.app_handle(), ""),
-        TrayStart::Settled => Duration::from_secs(2),
-        TrayStart::Wait => Duration::from_millis(500),
-    };
-    glib::timeout_add_local_once(interval, move || {
-        watch_tray_start(window, settled || registered, since);
-    });
+    match tray_start(registered, since.elapsed()) {
+        TrayStart::Reveal => reveal_main_window(window.app_handle(), ""),
+        TrayStart::Settled => {}
+        TrayStart::Wait => {
+            glib::timeout_add_local_once(Duration::from_millis(500), move || {
+                watch_tray_start(window, since);
+            });
+        }
+    }
 }
 
 pub(super) fn session_info(window: &WebviewWindow) -> (String, bool, bool) {
@@ -334,16 +357,17 @@ pub(super) fn session_info(window: &WebviewWindow) -> (String, bool, bool) {
     let host = host_present();
     let (action, language) = window.state::<ClosePolicy>().current();
     let wanted = action == CloseAction::Tray || STARTED_IN_TRAY.load(Ordering::Acquire);
-    let effective = if wanted && host {
-        enable_tray(window, super::language_is_english(language)).is_ok()
+    // Without a host the icon stays: it registers by itself when the host comes
+    // (back), for example after the bar restarts.
+    let effective = if wanted {
+        enable_tray(window, super::language_is_english(language)).is_ok() && host
     } else {
-        if window.app_handle().tray_by_id(tray_id()).is_some() {
+        if TRAY_SHOWN.get() {
             // Retirar o ícone somente com a janela principal recuperável.
             if matches!(window.is_visible(), Ok(false)) {
-                STARTED_IN_TRAY.store(false, Ordering::Release);
                 let _ = window.show();
             }
-            let _ = window.app_handle().remove_tray_by_id(tray_id());
+            disable_tray(window);
         }
         false
     };
@@ -371,9 +395,10 @@ pub(super) fn report_tray(
 }
 
 pub(super) fn close_requested(window: &tauri::Window, api: &tauri::CloseRequestApi) {
-    if !window.state::<ClosePolicy>().allows_hide(|| {
-        window.app_handle().tray_by_id(tray_id()).is_some() && host_present() && item_registered()
-    }) {
+    if !window
+        .state::<ClosePolicy>()
+        .allows_hide(|| TRAY_SHOWN.get() && host_present() && item_registered())
+    {
         return;
     }
     api.prevent_close();
@@ -384,21 +409,9 @@ pub(super) fn close_requested(window: &tauri::Window, api: &tauri::CloseRequestA
     window
         .state::<crate::inventory::Inventory>()
         .set_astro_activity(alloy_core::astro::AstroActivity::Hidden);
-    let window = window.clone();
-    glib::timeout_add_local(Duration::from_secs(2), move || {
-        if !matches!(window.is_visible(), Ok(false)) {
-            return glib::ControlFlow::Break;
-        }
-        if !window
-            .state::<ClosePolicy>()
-            .allows_hide(|| host_present() && item_registered())
-        {
-            let _ = window.show();
-            let _ = window.set_focus();
-            return glib::ControlFlow::Break;
-        }
-        glib::ControlFlow::Continue
-    });
+    // The window stays hidden even if the tray goes away: closing the bar must
+    // not open it (REF-079). The icon returns with the bar, and launching the
+    // application again also opens the window.
 }
 
 pub(super) async fn choose_file(
@@ -490,18 +503,26 @@ mod tests {
     }
 
     #[test]
-    fn a_start_in_the_tray_never_leaves_the_app_unreachable() {
-        let soon = Duration::from_secs(1);
-        assert_eq!(tray_start(false, false, soon), TrayStart::Wait);
-        assert_eq!(tray_start(true, false, soon), TrayStart::Settled);
-        // No tray in time, or the host went away.
-        assert_eq!(tray_start(false, false, TRAY_PATIENCE), TrayStart::Reveal);
-        assert_eq!(tray_start(false, true, soon), TrayStart::Reveal);
-        // An icon that is still there keeps the window closed for as long as needed.
-        assert_eq!(
-            tray_start(true, true, TRAY_PATIENCE * 9),
-            TrayStart::Settled
+    fn tray_icon_is_the_white_symbol() {
+        let icon = tray_icon();
+        assert!(
+            icon.rgba()
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .filter(|pixel| pixel[3] > 0)
+                .all(|pixel| pixel[..3] == [255, 255, 255])
         );
+    }
+
+    #[test]
+    fn a_start_in_the_tray_opens_the_window_only_if_no_tray_shows_up() {
+        let soon = Duration::from_secs(1);
+        assert_eq!(tray_start(false, soon), TrayStart::Wait);
+        assert_eq!(tray_start(false, TRAY_PATIENCE), TrayStart::Reveal);
+        // Found: nothing watches the host any more, so closing it opens nothing.
+        assert_eq!(tray_start(true, soon), TrayStart::Settled);
+        assert_eq!(tray_start(true, TRAY_PATIENCE * 9), TrayStart::Settled);
     }
 
     #[test]

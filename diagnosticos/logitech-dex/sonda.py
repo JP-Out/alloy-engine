@@ -98,8 +98,9 @@ def localizar(pid, revisao, produto, *, requer_acesso=True):
     usb = candidatos[0]
     exigir(hid.usb_id(usb) == ("046d", pid) and hid.attr(usb, "bcdDevice") == revisao
            and hid.attr(usb, "product") == produto, "USB divergente")
+    # Só o nó da própria interface. O kernel pode criar outro, abaixo dele, por mouse pareado.
     raw, = [r for i in hid.interfaces(usb) if hid.attr(i, "bInterfaceNumber") == "02"
-            for r in hid.hid_interfaces(i)]
+            for r in hid.hid_interfaces(i) if (r / "device").resolve().parent == i.resolve()]
     info = hid.raw_info(raw)
     exigir(info["descriptor_sha256"] ==
            "d0eeed76ea11ef958a199263e9be1a5399e7365c45d5c2726d1e6778140912ee", "Descritor divergente")

@@ -44,7 +44,7 @@ export function ItemMenu<Action extends string>({
     keepFocus.current = true;
     setOpen(true);
   }
-  function move(event: KeyboardEvent) {
+  function move(event: KeyboardEvent<HTMLDivElement>) {
     const enabled = Array.from(
       menu.current?.querySelectorAll<HTMLButtonElement>(
         "[role=menuitem]:not(:disabled)",
@@ -54,6 +54,8 @@ export function ItemMenu<Action extends string>({
     const offset = event.key === "ArrowDown" ? 1 : -1;
     if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
     event.preventDefault();
+    // Destaque próprio das setas: o contorno de foco é só do Tab (REF-078).
+    event.currentTarget.dataset.arrows = "";
     enabled[
       event.key === "Home"
         ? 0

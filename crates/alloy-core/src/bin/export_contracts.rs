@@ -132,6 +132,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         ImportAssociation::decl(&config),
         AutostartSupport::decl(&config),
         DesktopInfo::decl(&config),
+        window::WindowFrame::decl(&config),
+        window::WindowAction::decl(&config),
         DiagnosticEntry::decl(&config),
         DeviceImageOutcome::decl(&config),
         PendingImport::decl(&config),

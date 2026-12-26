@@ -119,6 +119,8 @@ export function Select<V extends string>({
     }[event.key];
     if (next !== undefined) {
       event.preventDefault();
+      // Destaque próprio das setas: o contorno de foco é só do Tab (REF-078).
+      event.currentTarget.parentElement?.setAttribute("data-arrows", "");
       itemRefs.current[next]?.focus();
     }
   }

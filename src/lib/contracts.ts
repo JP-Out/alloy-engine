@@ -258,6 +258,12 @@ commit: string | null, system: string, architecture: string, session: string, tr
  * Whether the application is registered to start with the session.
  */
 autostartEnabled: boolean, };
+export type WindowFrame = { 
+/**
+ * The application draws the window controls, in place of the system bar.
+ */
+controls: boolean, maximized: boolean, };
+export type WindowAction = "minimize" | "toggle_maximize" | "close" | "move";
 export type DiagnosticEntry = { occurredAt: number, level: string, component: string, code: string, };
 export type DeviceImageOutcome = "load_failed" | "decode_failed" | "frame_incomplete" | "timed_out" | "recovered" | "unavailable";
 export type PendingImport = { token: number, revision: number, preview: ImportPreview, };

@@ -31,6 +31,8 @@
   --alloy-card-outline-hover: rgb(255 255 255 / 22%);
   --alloy-text-disabled: rgb(255 255 255 / 30%);
   --alloy-tooltip-size: 280px;
+  /* Error do Foundations: Fechar sob o cursor, igual nos dois temas (REF-074). */
+  --alloy-close: #ff4564;
   /* Amostras dos acabamentos Alloy Core (REF-065): cor do desenho, igual nos
      dois temas; não são cores de interface. */
   --alloy-finish-teal: #0e444b;
@@ -114,9 +116,28 @@ html {
 /* O selo do Dev não cabia no topo na largura mínima (360 px) e criava rolagem
    horizontal. A Stable, sem selo, mantém os recuos. */
 @media (max-width: 400px) {
-  .alloy-header:has(.alloy-channel-badge) {
+  .alloy-header:not([data-controls]):has(.alloy-channel-badge) {
     gap: 8px;
     padding-inline: 10px;
+  }
+}
+
+/*
+ * Cabeçalho com os botões da janela (REF-074): move a janela, então o texto não
+ * é selecionável. Abaixo de 520 px, o nome não cabe ao lado dos cinco botões e
+ * só o símbolo aparece; o leitor de tela continua a lê-lo.
+ */
+.alloy-header[data-controls] {
+  user-select: none;
+}
+
+@media (max-width: 519.98px) {
+  .alloy-header[data-controls] .alloy-wordmark {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 }
 
@@ -214,6 +235,18 @@ html {
     var(--alloy-error);
 }
 
+/* Fechar a janela (REF-074): vermelho só sob o cursor e no clique. */
+.alloy-button.alloy-window-close:hover:not(:disabled) {
+  background: var(--alloy-close);
+  color: #ffffff;
+}
+
+.alloy-button.alloy-window-close:active:not(:disabled) {
+  background:
+    linear-gradient(rgb(0 0 0 / 20%), rgb(0 0 0 / 20%)), var(--alloy-close);
+  color: #ffffff;
+}
+
 .alloy-button:focus-visible {
   outline: 2px solid var(--alloy-accent);
   outline-offset: 2px;
@@ -228,11 +261,13 @@ h1[tabindex="-1"]:focus {
 }
 
 /*
- * Foco restaurado após Esc, ou deixado pelo ponteiro antes de Esc: sem contorno
- * até a próxima tecla de navegação (REF-004 e REF-008).
+ * O contorno de foco só aparece na navegação por Tab (REF-078): a marca da raiz
+ * vem de `src/lib/focus-ring.ts`. Vale para todo contorno, inclusive o de quem
+ * envolve o campo focado e o nativo do navegador. Outro destaque de foco que não
+ * use `outline` precisa começar por `:root[data-focus-ring]`.
  */
-[data-quiet-focus][data-quiet-focus]:focus-visible {
-  outline: 0;
+:root:not([data-focus-ring]) :focus-within {
+  outline: 0 !important;
 }
 
 .alloy-button:disabled {
@@ -464,6 +499,11 @@ h1[tabindex="-1"]:focus {
   background: var(--alloy-selected);
 }
 
+/* A opção alcançada pelas setas usa o destaque do hover (REF-078). */
+.alloy-select-list[data-arrows] [role="option"]:focus {
+  background: var(--alloy-hover);
+}
+
 .alloy-select-list [role="option"][aria-disabled="true"] {
   cursor: not-allowed;
   opacity: 0.6;
@@ -477,6 +517,17 @@ h1[tabindex="-1"]:focus {
   display: flex;
   flex-direction: column;
   block-size: 100dvh;
+}
+
+/* Janela solta sem a barra do sistema: um contorno a separa do que está atrás
+ * (REF-074). Fica por cima de tudo e não recebe o ponteiro. */
+.alloy-window[data-outlined]::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  border: 1px solid var(--alloy-outline-high);
+  pointer-events: none;
 }
 
 .device-layout {
