@@ -165,7 +165,7 @@ function AstroControls({
   const audio = snapshot?.audioAvailability ?? "unknown";
   const sidetone = snapshot?.sidetoneAccess;
   const noiseGate = snapshot?.noiseGateAccess;
-  const name = "Balanço Game/Chat";
+  const name = "Balanço Chat/Game";
   const balanceAllowed = !!(
     game?.access.canWrite &&
     chat?.access.canWrite &&

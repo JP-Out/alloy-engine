@@ -426,7 +426,9 @@ export function SettingsPage({
               )}
               {card(
                 6,
-                <>
+                // No WebKitGTK, uma linha flex só com `span` some da árvore de
+                // acessibilidade; `dl` expõe cada rótulo e o seu valor (REF-076).
+                <dl>
                   {(
                     [
                       [
@@ -453,11 +455,11 @@ export function SettingsPage({
                     ] as const
                   ).map(([label, content]) => (
                     <div className="settings-row" key={label}>
-                      <span>{t(label)}</span>
-                      <span className="settings-readonly">{content}</span>
+                      <dt>{t(label)}</dt>
+                      <dd className="settings-readonly">{content}</dd>
                     </div>
                   ))}
-                </>,
+                </dl>,
               )}
             </div>
           </div>

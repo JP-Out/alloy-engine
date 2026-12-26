@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Evitar textos explicativos sobre o funcionamento interno da interface (tooltips e notas do tipo "como isso funciona"): manter apenas mensagens curtas que informem um fato ou um estado úteis ao usuário. Manter tudo padronizado: usar somente as cores, os tamanhos e os espaçamentos já definidos no Design System (quadro Foundations do Figma: https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65), sem inventar valores novos; se faltar um valor, defini-lo primeiro no Figma a partir dos tokens existentes. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 13 referências pendentes — 2 de interface, nenhuma de lógica e 11 de prototipação.
+**Resumo:** 9 referências pendentes — 1 de interface, nenhuma de lógica e 8 de prototipação.
 
 ## Ordem de execução
 
@@ -150,7 +150,7 @@ Os itens 1 e 2 andam em sequência; os itens 3 a 6 são independentes e podem an
 | ----- | ---------------- | ---------------------------------------------------------------------- | --------------------------------------------------------------------------- |
 | 1     | REF-048, REF-050 | Mouse DEX no app: ler, ajustar e gravar                                | PR #102 e a ordem abaixo |
 | 2     | REF-077          | Textos de desconexão iguais no headset e no mouse                      | PR #102, que mexe na mesma tela                                             |
-| 3     | REF-071          | Balanço com Chat à esquerda e Game à direita, como nos botões do fone  | Lados conferidos no fone; aprovação no Figma                                |
+| 3     | REF-071          | Balanço com Chat à esquerda e Game à direita                           | Lados conferidos no fone; aprovação no Figma                                |
 | 4     | REF-074          | Botões de janela ao lado da engrenagem, fora do Hyprland               | Aprovação no Figma; mover e redimensionar próprios                          |
 | 5     | REF-076          | Dados de **Sobre** lidos pelo leitor de tela                           | —                                                                           |
 | 6     | REF-078          | Contorno de foco só na navegação por Tab                               | —                                                                           |
@@ -516,6 +516,21 @@ Ajustes de aparência, layout e padronização de componentes com referência vi
 - **Critérios de aceite:** com o mouse, Esc, setas, Enter ou letras, nenhum contorno surge; com Tab e Shift+Tab, ele aparece em todos os controles, nos dois temas.
 - **Relacionadas:** REF-004 e REF-008.
 - **Resultado:** [validação da REF-078](../TESTING.md#ref-078--contorno-de-foco-só-no-tab).
+- **Evidência:** pedido do usuário por voz em 25/12/2026.
+
+### REF-080 — Ícone branco na bandeja do sistema
+
+- **Data:** 25/12/2026
+- **Status:** Concluída (25/12/2026, PR #135), fora da fila, por pedido do usuário. Falta ver o ícone na Waybar do computador dele.
+- **Área:** Bandeja do sistema / ícone do Alloy Engine
+- **Categoria:** Interface e consistência visual
+- **Comportamento anterior:** A bandeja mostrava o símbolo 03B em azul.
+- **Comportamento desejado:** O mesmo símbolo em branco, na versão que já existe no Figma. O ícone do aplicativo, da janela e do lançador continua azul.
+- **Figma:** componente [03B / Mono claro](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=404-243), com a mesma geometria do azul e preenchimento `#FFFFFF`.
+- **Implementação:** `src-tauri/icons/tray.png` gerado de novo a partir de `src/assets/alloy-03b.svg`, em branco. A silhueta, os 144 px e a margem da REF-021 não mudam. Vale para a Stable e o Dev.
+- **Limite conhecido:** Num painel claro, o branco perde contraste. A barra do usuário é escura.
+- **Critérios de aceite:** O ícone da bandeja é branco, do mesmo tamanho de antes; os outros ícones do Alloy continuam azuis.
+- **Relacionada:** REF-021.
 - **Evidência:** pedido do usuário por voz em 25/12/2026.
 
 ## Lógica e comportamento funcional
@@ -1966,21 +1981,20 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 ### REF-071 — Inverter os lados do balanço Game/Chat
 
 - **Data:** 24/12/2026
-- **Status:** Pendente — só registrada, para fazer depois, por pedido do usuário. Lugar na Onda 7 confirmado por ele em 25/12/2026 (UTC).
+- **Status:** Concluída (25/12/2026, PR #129). Desenho e nome aprovados pelo usuário em 25/12/2026. Código revisado sem defeitos no `12aff03`. Falta ouvir cada ponta no A50.
 - **Área:** ASTRO A50 / Áudio / Balanço Game/Chat
 - **Categoria:** Prototipação e interface
-- **Comportamento atual** (código conferido em 24/12/2026, `b7cd961`): Game fica à esquerda e Chat à direita, com o visor na mesma ordem (`Game / Chat`). Levar o controle para a esquerda abaixa o Chat; para a direita, abaixa o Game.
-- **Comportamento desejado:** Chat à esquerda e Game à direita, na mesma posição dos botões do fone. Levar o controle para um lado favorece a saída escrita naquele lado.
+- **Comportamento anterior** (código conferido em 24/12/2026, `b7cd961`): Game fica à esquerda e Chat à direita, com o visor na mesma ordem (`Game / Chat`). Levar o controle para a esquerda abaixa o Chat; para a direita, abaixa o Game.
+- **Comportamento desejado:** Chat à esquerda e Game à direita, por pedido do usuário. No fone, os botões Game e Chat ficam os dois no lado direito (informado por ele em 25/12/2026), então o aparelho não define um lado esquerdo e um direito. Levar o controle para um lado favorece a saída escrita naquele lado.
 - **Diretrizes:**
   - Desenhar primeiro no Figma e só programar depois da aprovação do usuário.
   - Inverter juntos os rótulos, o sentido do controle, o preenchimento, as setas do teclado e a ordem do visor. Trocar só os rótulos deixaria o controle ao contrário.
-  - Decidir na implementação se a inversão fica só na tela ou muda também o sentido da posição (`x`) no backend. Só na tela, a fórmula e a recuperação dos volumes depois de uma queda não mudam.
+  - A inversão fica só na tela, no `BalanceControl`. O sentido da posição (`x`) no backend, a fórmula e a recuperação dos volumes depois de uma queda não mudam.
   - Continua sendo um balanço por software: nada é escrito no headset, e o balanço físico não muda.
-  - Atualizar a [definição do balanço](../ASTRO_A50.md#controles--balanço-gamechat-do-sistema), que hoje fixa Game à esquerda, e os testes.
-- **A decidir no protótipo:** se o nome **Balanço Game/Chat** e a ordem dos cursores **Volume Game** e **Volume Chat** continuam como estão.
+  - Atualizar a [definição do balanço](../ASTRO_A50.md#controles--balanço-gamechat-do-sistema) e os testes.
+- **Protótipo:** [prancha REF-071](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/?node-id=964-167473), aprovada em 25/12/2026, com o nome **Balanço Chat/Game** e o visor na mesma ordem; **Volume Game** continua acima de **Volume Chat**.
 - **Critérios de aceite:**
   - Protótipo aprovado pelo usuário, nos temas claro e escuro.
-  - A posição dos lados é conferida com o fone na mão antes do código: o repositório não registra de que lado fica cada botão.
   - Na ponta esquerda só o Chat toca; na ponta direita, só o Game. No centro, os dois ficam no volume de referência.
   - Mouse, setas, Home e End seguem o novo sentido, e o visor e o texto lido por leitores de tela mostram os valores na nova ordem.
   - **Centralizar**, a devolução dos volumes ao fechar e a recuperação depois de uma queda continuam funcionando.
@@ -2042,8 +2056,27 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 ### REF-076 — Dados de Sobre fora do leitor de tela
 
 - **Data:** 25/12/2026
-- **Status:** Pendente — só registrada, para a v0.4.0.
+- **Status:** Concluída (25/12/2026, PR #128), para a v0.4.0.
 - **Área:** Configurações / Sobre
 - **Categoria:** Lógica
-- **Comportamento atual:** No WebKit, versão, ambiente, licença, repositório e créditos não aparecem para o leitor de tela. Achado no teste do pacote 0.3.0-1; causa não investigada. O código escreve cada par com `span`, sem ligação entre rótulo e valor.
+- **Comportamento atual:** No WebKit, versão, ambiente, licença, repositório e créditos não aparecem para o leitor de tela. Achado no teste do pacote 0.3.0-1; o código escrevia cada par com `span`, sem ligação entre rótulo e valor.
+- **Causa:** O WebKitGTK tira da árvore de acessibilidade a linha `display: flex` que só contém `span`, junto com o texto dela. A mesma linha com `div`, `p` ou `dt`/`dd` aparece.
+- **Correção:** Sobre passa a ser uma lista de descrição (`dl`), com um `dt` e um `dd` por linha e as mesmas classes.
 - **Critérios de aceite:** O leitor de tela lê cada rótulo com o seu valor, no WebKitGTK real, sem mudança visual.
+- **Resultado:** [validação da REF-076](../TESTING.md#ref-076--sobre-no-leitor-de-tela).
+
+### REF-079 — O Alloy abre sozinho ao encerrar a barra
+
+- **Data:** 26/12/2026
+- **Status:** Concluída (26/12/2026, PR #136).
+- **Área:** Bandeja e janela
+- **Categoria:** Lógica
+- **Comportamento observado:** Com o Alloy na bandeja, encerrar a Waybar abria a janela dele no meio da tela. Na mesma sessão, com **Iniciar minimizado**, o ícone não aparecia na bandeja depois de fechar a janela.
+- **Causa:** São dois defeitos.
+  - O Alloy conferia a bandeja a cada 2 segundos e, sem ela, mostrava a janela, para não ficar inacessível.
+  - O ícone era removido e criado de novo quando a opção de fechamento mudava. O registro antigo continuava na barra, e o ícone novo nunca era desenhado.
+- **Comportamento desejado:** Encerrar a barra não abre nada. O ícone volta com a barra, e abrir o Alloy pelo lançador mostra a janela.
+- **Mantido:** sem nenhuma bandeja nos 20 segundos depois de um início minimizado, a janela aparece; fechar a janela sem bandeja encerra o Alloy.
+- **Relacionadas:** REF-069.
+- **Resultado:** [validação da REF-079](../TESTING.md#ref-079--encerrar-a-barra-não-abre-o-alloy).
+- **Evidência:** relato do usuário por voz em 25 e 26/12/2026.
