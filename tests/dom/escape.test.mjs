@@ -64,8 +64,13 @@ async function unmount() {
   clearMocks();
 }
 
-async function press(key, target = document.activeElement ?? document.body) {
+async function press(
+  key,
+  target = document.activeElement ?? document.body,
+  modifiers = {},
+) {
   const event = new window.KeyboardEvent("keydown", {
+    ...modifiers,
     key,
     bubbles: true,
     cancelable: true,
@@ -92,8 +97,8 @@ const byLabel = (label) => document.querySelector(`[aria-label="${label}"]`);
 const shows = (selector) => document.querySelector(selector) !== null;
 const onDevice = () => shows(".device-layout");
 const cardFocused = () => card() !== null && document.activeElement === card();
-const quiet = (element) =>
-  element !== null && element.hasAttribute("data-quiet-focus");
+// O contorno é uma regra da raiz (REF-078): só existe durante o Tab.
+const ring = () => document.documentElement.hasAttribute("data-focus-ring");
 
 async function openDevice() {
   assert.equal(card() !== null, true, "o cartão do periférico aparece na Home");
@@ -109,19 +114,20 @@ test("Esc na tela do periférico equivale à seta Voltar à Home", async () => {
     assert.equal(event.defaultPrevented, true);
     assert.equal(onDevice(), false, "a Home voltou");
     assert.equal(cardFocused(), true, "o foco volta ao cartão");
-    assert.equal(quiet(card()), true, "sem o contorno de teclado");
-    // A próxima tecla de navegação revela o foco normalmente.
+    assert.equal(ring(), false, "sem o contorno de teclado");
+    // Só o Tab revela o foco.
     await press("Shift", card());
-    assert.equal(quiet(card()), true, "modificador sozinho não revela");
+    assert.equal(ring(), false, "modificador sozinho não revela");
     await press("Tab", card());
-    assert.equal(quiet(card()), false);
+    assert.equal(ring(), true);
+    await press("Escape", card());
+    assert.equal(ring(), true, "Esc sem retorno não muda nada");
 
     // Mesmo resultado que a seta.
     await openDevice();
     await click(byLabel("Voltar à Home"));
     assert.equal(onDevice(), false);
     assert.equal(cardFocused(), true);
-    assert.equal(quiet(card()), false, "a seta não marca o foco");
 
     // Na Home, Esc não tem nível anterior e não é consumido.
     const idle = await press("Escape");
@@ -141,11 +147,7 @@ test("Esc nas Configurações equivale à seta e volta à tela anterior", async 
     await press("Escape");
     assert.equal(shows(".settings-page"), false);
     assert.equal(heading(), "Iluminação", "volta ao periférico, como a seta");
-    assert.equal(
-      quiet(document.activeElement),
-      true,
-      "o foco restaurado vem sem contorno",
-    );
+    assert.equal(ring(), false, "o foco restaurado vem sem contorno");
 
     await click(byLabel("Configurações"));
     await click(document.querySelector(".settings-page button[aria-label]"));
@@ -565,7 +567,7 @@ test("títulos focados por código e o foco restaurado por Esc não têm contorn
   assert.match(css, /h1\[tabindex="-1"\]:focus\s*\{\s*outline: 0;/);
   assert.match(
     css,
-    /\[data-quiet-focus\]\[data-quiet-focus\]:focus-visible\s*\{\s*outline: 0;/,
+    /:root:not\(\[data-focus-ring\]\) :focus-within\s*\{\s*outline: 0 !important;/,
   );
 });
 
@@ -579,38 +581,32 @@ async function tap(element) {
   });
 }
 
-test("Esc após um clique não revela o foco; a navegação por teclado revela", async () => {
+test("depois do mouse, só Tab e Shift+Tab mostram o contorno de foco", async () => {
   await mount();
   try {
     await tap(card());
     const idle = await press("Escape");
     assert.equal(idle.defaultPrevented, false, "na Home, Esc segue livre");
     assert.equal(cardFocused(), true, "o foco continua no controle");
-    assert.equal(quiet(card()), true, "sem o contorno de teclado");
-    await press("Shift");
-    assert.equal(quiet(card()), true, "modificador sozinho não revela");
-    await press("Tab");
-    assert.equal(quiet(card()), false, "Tab revela o foco");
-
-    // Foco obtido pelo teclado mantém o contorno ao pressionar Esc.
-    await act(async () => card().blur());
-    await act(async () => card().focus());
-    await press("Escape");
-    assert.equal(quiet(card()), false, "foco do teclado preservado");
-
-    // Campos de texto já mostram o foco ao clique; Esc não o esconde.
-    const field = document.createElement("input");
-    document.body.append(field);
-    try {
-      await tap(field);
-      await press("Escape");
-      assert.equal(quiet(field), false, "campo de texto inalterado");
-    } finally {
-      field.remove();
+    for (const key of ["Escape", "Shift", "ArrowRight", "Enter", "a"]) {
+      await press(key, document.body);
+      assert.equal(ring(), false, `${key} não revela`);
     }
+    // Alt+Tab troca de janela.
+    await press("Tab", document.body, { altKey: true });
+    assert.equal(ring(), false, "Alt+Tab não revela");
+    await press("Tab");
+    assert.equal(ring(), true, "Tab revela o foco");
+    await press("ArrowRight", document.body);
+    assert.equal(ring(), true, "outra tecla não esconde");
+    await tap(card());
+    assert.equal(ring(), false, "o mouse esconde");
+    await press("Tab", undefined, { shiftKey: true });
+    assert.equal(ring(), true, "Shift+Tab também revela");
   } finally {
     await unmount();
   }
+  assert.equal(ring(), false, "a marca sai com o aplicativo");
 });
 
 test("a lista aberta pelo ponteiro e fechada por Esc devolve o foco sem contorno", async () => {
@@ -624,15 +620,16 @@ test("a lista aberta pelo ponteiro e fechada por Esc devolve o foco sem contorno
     await press("Escape", document.querySelector("[role=listbox]"));
     assert.equal(shows("[role=listbox]"), false);
     assert.equal(document.activeElement === picker, true, "foco restaurado");
-    assert.equal(quiet(picker), true, "sem o contorno de teclado");
+    assert.equal(ring(), false, "sem o contorno de teclado");
 
-    // Aberta pelo teclado, a restauração mantém o contorno.
+    // Para quem navega por Tab, a restauração mantém o contorno.
+    await press("Tab", picker);
     await press("ArrowDown", picker);
     assert.equal(shows("[role=listbox]"), true, "lista aberta pelo teclado");
     await press("Escape", document.querySelector("[role=listbox]"));
     assert.equal(shows("[role=listbox]"), false);
     assert.equal(document.activeElement === picker, true);
-    assert.equal(quiet(picker), false, "foco do teclado preservado");
+    assert.equal(ring(), true, "foco do teclado preservado");
   } finally {
     await unmount();
   }

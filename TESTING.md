@@ -2811,6 +2811,29 @@ Aparência sem **Controles de janela** no tema claro, e a janela sem barra nos d
 
 **Junção com a main `73e2848` (26/12/2026).** `npm test`, `lint`, `typecheck` e `format:check` repetidos na interface, sem falha.
 
+## REF-078 · Contorno de foco só no Tab
+
+Em 25/12/2026, no WebKitGTK 2.52.6 em Xvfb, com mouse e teclado do X (`xdotool`), IPC simulado e um VATA PRO. A cada passo, uma consulta lista todos os elementos com `outline` visível.
+
+| Passo | Antes | Depois |
+| --- | --- | --- |
+| Editar dispositivo → **Cancelar** com o mouse | Contorno e dica no botão de editar | Nenhum |
+| Fechar com Esc, aberto pelo mouse | Só a dica | Nenhum |
+| Seta ou letra depois do mouse | Contorno | Nenhum |
+| Clique num campo de texto | Contorno | Nenhum |
+| Lista de efeitos: abrir com o mouse e usar a seta | Contorno na lista | Nenhum; a opção tem o fundo do hover |
+| Seletor: abrir com o mouse e usar a seta | Opção sem destaque | Fundo do hover na opção |
+| Tab e Shift+Tab | Contorno | Contorno |
+| Enter abre e Esc fecha, depois do Tab | Contorno | Contorno |
+
+A coluna "Depois" foi igual nos temas escuro e claro. "Antes" foi medido só no escuro. Falta o uso no computador do usuário.
+
+A revisão do `7b7b6a4`, em 26/12/2026, repetiu o ensaio no app compilado (WebKitGTK em X11, mouse e teclado do sistema, A50 simulado, temas claro e escuro), sem defeitos. Cobriu também os rádios por clique e setas, Tab dentro do diálogo, Alt+Tab, a roda do mouse, a volta à Home com Esc e o menu de opções do preset: abre no mouse sem contorno, as setas dão o fundo do hover e Esc devolve o foco sem contorno.
+
+As regras estão em `tests/dom/escape.test.mjs`, `select.test.mjs` e `tooltip.test.mjs`.
+
+**Junção com a main `311de2c` (26/12/2026).** `npm test`, `lint`, `typecheck` e `format:check` repetidos na interface, sem falha.
+
 ## Release v0.3.0
 
 ### Verificações do CI fora do GitHub (25/12/2026)

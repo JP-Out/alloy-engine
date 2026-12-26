@@ -20,6 +20,7 @@ A seção _Não publicado_ acumula o que já está na `main`. O PR _Prepara a re
 - Encerrar a Waybar, ou outra barra, com o Alloy na bandeja não abre mais a janela dele. O ícone volta junto com a barra.
 - O ícone da bandeja aparece logo que **Minimizar para a bandeja** é escolhido. Depois de **Iniciar minimizado**, ele podia não aparecer até a barra ser reiniciada.
 - Configurações: o leitor de tela lê os dados de **Sobre**, cada rótulo com o seu valor.
+- O contorno de foco só aparece ao navegar com Tab ou Shift+Tab. Antes, surgia também com o mouse, como ao cancelar **Editar dispositivo**, e ao apertar outras teclas.
 
 ## [0.3.0] - 2026-12-25
 

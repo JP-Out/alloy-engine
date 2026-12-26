@@ -7,6 +7,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { escapeReturns } from "../features/navigation/escape.ts";
+import { focusRingShown } from "../lib/focus-ring.ts";
 
 /**
  * Tooltip do Alloy Engine (REF-002), no lugar do tooltip nativo do WebKitGTK.
@@ -141,7 +142,11 @@ export function TooltipLayer() {
   });
   const focus = useEffectEvent((event: FocusEvent) => {
     const target = tipOf(event.target);
-    if (target?.matches(":focus-visible")) show(target);
+    if (
+      target?.matches(":focus-visible") &&
+      focusRingShown(document.documentElement)
+    )
+      show(target);
     // O clique do mouse também foca: aí quem decide é `press` ou `click`.
     else if (!target || target !== hovered.current) hide();
   });
