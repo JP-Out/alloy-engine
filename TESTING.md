@@ -2886,3 +2886,14 @@ O responsável aprovou o merge do PR #122 e a tag. Compilado no computador do us
 **Automatizado.** `platform::linux` cobre a espera da bandeja no início automático. **Não ensaiado:** o Hyprland e a Waybar do computador do usuário, GNOME, KDE e X11.
 
 **Revisão (26/12/2026).** A revisão independente do commit `f1c0e09` não achou defeitos e repetiu os casos principais no app compilado, em sway com bandeja simulada. Depois da junção com o ícone branco (PR #135), as suítes de Rust passaram: 554 testes, 22 ignorados. O usuário autorizou o merge no mesmo dia.
+
+## REF-071 — Balanço com Chat à esquerda e Game à direita
+
+25/12/2026, sem headset real. A inversão fica no `BalanceControl`; o backend não mudou.
+
+- **Automatizado** (`tests/dom/balance.test.mjs`): a ponta esquerda pede a posição 100 (só Chat) e a direita, −100 (só Game). Alça, preenchimento, número, texto do leitor de tela, rótulos das pontas e **Centralizar** seguem a nova ordem. As suítes de frontend passaram: 223 e 274 testes.
+- **Tela** (Chromium, IPC simulado, temas claro e escuro, 1040 e 360 px): seta para a esquerda, Home, End e clique no trilho levam ao lado escrito naquela ponta.
+- **App compilado, na revisão** (12aff03, canal Dev, WebKitGTK em X11, A50 simulado, mouse e teclado do sistema): clique na ponta esquerda dá 99,5 / 0,5; Home, 100 / 0; End, 0 / 100; cada seta anda 0,5 para o seu lado. No arrasto, alça, preenchimento, número e texto do leitor de tela andam juntos. Esc encerra o gesto e mantém o último valor aplicado, como antes. **Centralizar** volta a 50 / 50 e some. Em inglês, no tema escuro, nenhum texto é cortado.
+- **Não ensaiado:** o som de cada ponta no A50 depois da inversão.
+
+Revisão independente do commit `12aff03` sem defeitos. O usuário autorizou o merge do PR #129 em 26/12/2026.

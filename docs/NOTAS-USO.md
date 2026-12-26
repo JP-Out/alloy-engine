@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Evitar textos explicativos sobre o funcionamento interno da interface (tooltips e notas do tipo "como isso funciona"): manter apenas mensagens curtas que informem um fato ou um estado úteis ao usuário. Manter tudo padronizado: usar somente as cores, os tamanhos e os espaçamentos já definidos no Design System (quadro Foundations do Figma: https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65), sem inventar valores novos; se faltar um valor, defini-lo primeiro no Figma a partir dos tokens existentes. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 10 referências pendentes — 1 de interface, nenhuma de lógica e 9 de prototipação.
+**Resumo:** 9 referências pendentes — 1 de interface, nenhuma de lógica e 8 de prototipação.
 
 ## Ordem de execução
 
@@ -150,7 +150,7 @@ Os itens 1 e 2 andam em sequência; os itens 3, 4 e 5 são independentes e podem
 | ----- | ---------------- | ---------------------------------------------------------------------- | --------------------------------------------------------------------------- |
 | 1     | REF-048, REF-050 | Mouse DEX no app: ler, ajustar e gravar                                | PR #102 e a ordem abaixo |
 | 2     | REF-077          | Textos de desconexão iguais no headset e no mouse                      | PR #102, que mexe na mesma tela                                             |
-| 3     | REF-071          | Balanço com Chat à esquerda e Game à direita, como nos botões do fone  | Lados conferidos no fone; aprovação no Figma                                |
+| 3     | REF-071          | Balanço com Chat à esquerda e Game à direita                           | Lados conferidos no fone; aprovação no Figma                                |
 | 4     | REF-074          | Botões de janela ao lado da engrenagem, fora do Hyprland               | Aprovação no Figma; mover e redimensionar próprios                          |
 | 5     | REF-076          | Dados de **Sobre** lidos pelo leitor de tela                           | —                                                                           |
 | 6     | REF-070          | Animações mais ricas e, em seguida, a opção de reduzi-las e poupar CPU | Itens 1 a 5; aprovação no Figma                                             |
@@ -1961,21 +1961,20 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 ### REF-071 — Inverter os lados do balanço Game/Chat
 
 - **Data:** 24/12/2026
-- **Status:** Pendente — só registrada, para fazer depois, por pedido do usuário. Lugar na Onda 7 confirmado por ele em 25/12/2026 (UTC).
+- **Status:** Concluída (25/12/2026, PR #129). Desenho e nome aprovados pelo usuário em 25/12/2026. Código revisado sem defeitos no `12aff03`. Falta ouvir cada ponta no A50.
 - **Área:** ASTRO A50 / Áudio / Balanço Game/Chat
 - **Categoria:** Prototipação e interface
-- **Comportamento atual** (código conferido em 24/12/2026, `b7cd961`): Game fica à esquerda e Chat à direita, com o visor na mesma ordem (`Game / Chat`). Levar o controle para a esquerda abaixa o Chat; para a direita, abaixa o Game.
-- **Comportamento desejado:** Chat à esquerda e Game à direita, na mesma posição dos botões do fone. Levar o controle para um lado favorece a saída escrita naquele lado.
+- **Comportamento anterior** (código conferido em 24/12/2026, `b7cd961`): Game fica à esquerda e Chat à direita, com o visor na mesma ordem (`Game / Chat`). Levar o controle para a esquerda abaixa o Chat; para a direita, abaixa o Game.
+- **Comportamento desejado:** Chat à esquerda e Game à direita, por pedido do usuário. No fone, os botões Game e Chat ficam os dois no lado direito (informado por ele em 25/12/2026), então o aparelho não define um lado esquerdo e um direito. Levar o controle para um lado favorece a saída escrita naquele lado.
 - **Diretrizes:**
   - Desenhar primeiro no Figma e só programar depois da aprovação do usuário.
   - Inverter juntos os rótulos, o sentido do controle, o preenchimento, as setas do teclado e a ordem do visor. Trocar só os rótulos deixaria o controle ao contrário.
-  - Decidir na implementação se a inversão fica só na tela ou muda também o sentido da posição (`x`) no backend. Só na tela, a fórmula e a recuperação dos volumes depois de uma queda não mudam.
+  - A inversão fica só na tela, no `BalanceControl`. O sentido da posição (`x`) no backend, a fórmula e a recuperação dos volumes depois de uma queda não mudam.
   - Continua sendo um balanço por software: nada é escrito no headset, e o balanço físico não muda.
-  - Atualizar a [definição do balanço](../ASTRO_A50.md#controles--balanço-gamechat-do-sistema), que hoje fixa Game à esquerda, e os testes.
-- **A decidir no protótipo:** se o nome **Balanço Game/Chat** e a ordem dos cursores **Volume Game** e **Volume Chat** continuam como estão.
+  - Atualizar a [definição do balanço](../ASTRO_A50.md#controles--balanço-gamechat-do-sistema) e os testes.
+- **Protótipo:** [prancha REF-071](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/?node-id=964-167473), aprovada em 25/12/2026, com o nome **Balanço Chat/Game** e o visor na mesma ordem; **Volume Game** continua acima de **Volume Chat**.
 - **Critérios de aceite:**
   - Protótipo aprovado pelo usuário, nos temas claro e escuro.
-  - A posição dos lados é conferida com o fone na mão antes do código: o repositório não registra de que lado fica cada botão.
   - Na ponta esquerda só o Chat toca; na ponta direita, só o Game. No centro, os dois ficam no volume de referência.
   - Mouse, setas, Home e End seguem o novo sentido, e o visor e o texto lido por leitores de tela mostram os valores na nova ordem.
   - **Centralizar**, a devolução dos volumes ao fechar e a recuperação depois de uma queda continuam funcionando.
