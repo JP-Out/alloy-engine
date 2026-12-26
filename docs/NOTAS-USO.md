@@ -501,7 +501,7 @@ Ajustes de aparência, layout e padronização de componentes com referência vi
 ### REF-080 — Ícone branco na bandeja do sistema
 
 - **Data:** 25/12/2026
-- **Status:** Implementada fora da fila, por pedido do usuário. Aguarda o merge.
+- **Status:** Concluída (25/12/2026, PR #135), fora da fila, por pedido do usuário. Falta ver o ícone na Waybar do computador dele.
 - **Área:** Bandeja do sistema / ícone do Alloy Engine
 - **Categoria:** Interface e consistência visual
 - **Comportamento anterior:** A bandeja mostrava o símbolo 03B em azul.
