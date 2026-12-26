@@ -1,12 +1,13 @@
-//! What is known about the real Logitech DEX. It is only read: no adjustment
-//! or save reaches it, and the last values are not kept when it stops answering.
+//! What is known about the real Logitech DEX. Nothing is saved in it, it takes
+//! adjustments only with the grant of the process, and the last values are not
+//! kept when it stops answering.
 
 use alloy_core::{
     Availability, CapabilityId, CapabilityValue, ConnectionState, DeviceId, DeviceModel,
     DeviceSnapshot, DeviceTransport, InventorySource, ValueFreshness,
     astro::AstroBattery,
     dex::{
-        DPI, DexLink, DexSave, DexSnapshot, LODS,
+        DPI, DexLink, DexSave, DexSettings, DexSnapshot, LODS,
         hidpp::{Battery, Failure, MouseReading, identity},
     },
 };
@@ -28,6 +29,8 @@ struct Unit {
     mouse: Option<MouseReading>,
     /// When the values in `mouse` were first read.
     read_at_ms: f64,
+    /// The last gesture did not reach the mouse, until the next reading.
+    change_failed: bool,
     revision: u32,
 }
 
@@ -44,21 +47,56 @@ impl Unit {
 }
 
 #[derive(Default)]
-pub struct Board(Vec<Unit>);
+pub struct Board {
+    units: Vec<Unit>,
+    adjustable: bool,
+}
 
 impl Board {
+    pub fn new(adjustable: bool) -> Self {
+        Self {
+            units: Vec::new(),
+            adjustable,
+        }
+    }
+
+    /// The connection that takes a gesture made on this revision.
+    pub fn accepts(&self, id: &DeviceId, generation: u32, revision: u32) -> Option<ReadKey> {
+        let unit = self
+            .units
+            .iter()
+            .find(|unit| unit.key.id == *id && unit.key.generation == generation)?;
+        let settings = unit.mouse.as_ref()?.settings.as_ref();
+        (self.adjustable && settings.is_some() && unit.revision == revision)
+            .then(|| unit.key.clone())
+    }
+
+    /// The outcome of one gesture: the values confirmed by the mouse, or none
+    /// when it was not applied. Whether something changed.
+    pub fn adjusted(&mut self, key: &ReadKey, settings: Option<DexSettings>) -> bool {
+        let Some(unit) = self.units.iter_mut().find(|unit| unit.key == *key) else {
+            return false;
+        };
+        unit.change_failed = settings.is_none();
+        if let (Some(mouse), Some(settings)) = (&mut unit.mouse, settings) {
+            mouse.settings = Some(settings);
+        }
+        unit.revision += 1;
+        true
+    }
+
     /// The units of the last scan. A new connection starts without a reading.
     /// Whether any unit came or went.
     pub fn observe(&mut self, units: Vec<(ReadKey, DexLink)>) -> bool {
         if units
             .iter()
             .map(|(key, _)| key)
-            .eq(self.0.iter().map(|unit| &unit.key))
+            .eq(self.units.iter().map(|unit| &unit.key))
         {
             return false;
         }
-        let mut known = std::mem::take(&mut self.0);
-        self.0 = units
+        let mut known = std::mem::take(&mut self.units);
+        self.units = units
             .into_iter()
             .map(|(key, link)| {
                 if let Some(index) = known.iter().position(|unit| unit.key == key) {
@@ -75,6 +113,7 @@ impl Board {
                     receiver: None,
                     mouse: None,
                     read_at_ms: 0.0,
+                    change_failed: false,
                     revision,
                 }
             })
@@ -84,13 +123,14 @@ impl Board {
 
     /// Whether something changed. A reading of an older connection is dropped.
     pub fn complete(&mut self, key: &ReadKey, outcome: Outcome, now_ms: f64) -> bool {
-        let Some(unit) = self.0.iter_mut().find(|unit| unit.key == *key) else {
+        let Some(unit) = self.units.iter_mut().find(|unit| unit.key == *key) else {
             return false;
         };
         let mouse = outcome.mouse.ok();
         // Without an answer now, the version read on this connection stays.
         let receiver = outcome.receiver.or_else(|| unit.receiver.clone());
-        if (&mouse, &receiver) == (&unit.mouse, &unit.receiver) {
+        let failed = std::mem::take(&mut unit.change_failed);
+        if !failed && (&mouse, &receiver) == (&unit.mouse, &unit.receiver) {
             return false;
         }
         (unit.mouse, unit.receiver) = (mouse, receiver);
@@ -101,7 +141,7 @@ impl Board {
 
     pub fn snapshot(&self, id: &DeviceId, generation: u32) -> Option<DexSnapshot> {
         let unit = self
-            .0
+            .units
             .iter()
             .find(|unit| unit.key.id == *id && unit.key.generation == generation)?;
         let mouse = unit.mouse.as_ref();
@@ -117,8 +157,8 @@ impl Board {
             lods: LODS.to_vec(),
             settings: mouse.and_then(|mouse| mouse.settings.clone()),
             save: DexSave::Idle,
-            adjustable: false,
-            change_failed: false,
+            adjustable: self.adjustable,
+            change_failed: unit.change_failed,
         })
     }
 
@@ -128,7 +168,7 @@ impl Board {
     }
 
     fn unit(&self, device: &DeviceSnapshot) -> Option<&Unit> {
-        self.0.iter().find(|unit| {
+        self.units.iter().find(|unit| {
             unit.key.id == device.id
                 && unit.key.generation == device.generation
                 && Some(unit.key.hid_generation) == device.hid_generation
@@ -184,6 +224,10 @@ mod tests {
     use alloy_core::{
         Recognition, TransportAccess,
         astro::BatteryPower,
+        dex::{
+            fixture::SimulatedMouse,
+            session::{SaveGate, Session},
+        },
         inventory::{Observation, Scan, Supervisor},
     };
 
@@ -293,5 +337,70 @@ mod tests {
         assert!(!board.complete(&key, answered, 2.0));
         let after = board.snapshot(&key.id, key.generation).unwrap();
         assert!(after.battery.is_none() && after.revision > before.revision);
+    }
+
+    fn settings() -> DexSettings {
+        let mut mouse = SimulatedMouse::new(DexLink::Receiver);
+        Session::open(&mut mouse, SaveGate::Closed)
+            .unwrap()
+            .settings()
+    }
+
+    #[test]
+    fn a_gesture_needs_the_grant_the_values_and_the_revision_on_screen() {
+        let (_, key, mut board) = connected();
+        let accepts = |board: &Board, revision| board.accepts(&key.id, key.generation, revision);
+        let revision = |board: &Board| {
+            let snapshot = board.snapshot(&key.id, key.generation);
+            snapshot.unwrap().revision
+        };
+        board.adjustable = true;
+        assert_eq!(accepts(&board, revision(&board)), None, "sem leitura");
+        let mouse = MouseReading {
+            settings: Some(settings()),
+            ..reading(64)
+        };
+        let answered = Outcome {
+            receiver: None,
+            mouse: Ok(mouse),
+        };
+        board.complete(&key, answered, 1.0);
+        let now = revision(&board);
+        assert_eq!(accepts(&board, now), Some(key.clone()));
+        assert_eq!(accepts(&board, now - 1), None);
+        board.adjustable = false;
+        assert_eq!(accepts(&board, now), None);
+    }
+
+    #[test]
+    fn a_gesture_shows_what_the_mouse_confirmed_or_the_failure_until_the_next_reading() {
+        let (_, key, mut board) = connected();
+        let answered = Outcome {
+            receiver: None,
+            mouse: Ok(MouseReading {
+                settings: Some(settings()),
+                ..reading(64)
+            }),
+        };
+        board.complete(&key, answered.clone(), 1.0);
+        let snapshot = |board: &Board| board.snapshot(&key.id, key.generation).unwrap();
+        assert!(board.adjusted(&key, None));
+        assert!(snapshot(&board).change_failed);
+        assert_eq!(snapshot(&board).settings, Some(settings()));
+        assert!(board.complete(&key, answered, 2.0), "o aviso sai");
+        let read = snapshot(&board);
+        assert!(!read.change_failed);
+
+        let mut faster = settings();
+        faster.levels[0].x = 850;
+        assert!(board.adjusted(&key, Some(faster.clone())));
+        let adjusted = snapshot(&board);
+        assert_eq!(adjusted.settings, Some(faster));
+        assert!(adjusted.revision > read.revision && !adjusted.change_failed);
+        let older = ReadKey {
+            hid_generation: key.hid_generation + 1,
+            ..key.clone()
+        };
+        assert!(!board.adjusted(&older, None));
     }
 }

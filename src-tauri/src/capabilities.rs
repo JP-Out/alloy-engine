@@ -181,9 +181,11 @@ pub struct Grants {
     /// Lighting writes of the VATA PRO (07.5), only through the setgid helper
     /// or, in Development, the labelled bench fixture.
     pub vata_write: bool,
-    /// Finding and reading the Logitech DEX, which has no adjustment on the
-    /// real mouse. Development only, until the reading passes on the device.
+    /// Finding and reading the Logitech DEX. Development only.
     pub dex_read: bool,
+    /// Live adjustment of the real DEX, never its memory. Development only, and
+    /// using it on the device needs its own authorization.
+    pub dex_adjust: bool,
     /// Development variables that this Stable process ignored, by name only.
     pub ignored: Vec<&'static str>,
 }
@@ -203,6 +205,7 @@ pub const DEVELOPMENT_VARIABLES: &[&str] = &[
     "ALLOY_VATA_READ",
     "ALLOY_VATA_WRITE",
     "ALLOY_DEX_READ",
+    "ALLOY_DEX_ADJUST",
 ];
 
 /// Released in Stable for the catalog models of its entry. Each capability
@@ -265,6 +268,7 @@ impl Grants {
             },
             vata_write: released(Capability::VataLightingWrite),
             dex_read: false,
+            dex_adjust: false,
             ignored: DEVELOPMENT_VARIABLES
                 .iter()
                 .copied()
@@ -280,6 +284,7 @@ impl Grants {
         let hid_read = is("ALLOY_ASTRO_HID_READ", "read-only");
         let eq_read = hid_read && is("ALLOY_ASTRO_EQ_READ", "validation");
         let eq_write = eq_read && is("ALLOY_ASTRO_EQ_WRITE", "enabled");
+        let dex_read = is("ALLOY_DEX_READ", "read-only");
         Self {
             channel: Some(ReleaseChannel::Development),
             hid_read,
@@ -303,7 +308,8 @@ impl Grants {
                 crate::inventory::vata::ReadMode::Helper
                     | crate::inventory::vata::ReadMode::BenchFixture
             ) && is("ALLOY_VATA_WRITE", "enabled"),
-            dex_read: is("ALLOY_DEX_READ", "read-only"),
+            dex_read,
+            dex_adjust: dex_read && is("ALLOY_DEX_ADJUST", "enabled"),
             ignored: Vec::new(),
         }
     }
@@ -434,6 +440,7 @@ mod tests {
         ("ALLOY_VATA_READ", "read-only"),
         ("ALLOY_VATA_WRITE", "enabled"),
         ("ALLOY_DEX_READ", "read-only"),
+        ("ALLOY_DEX_ADJUST", "enabled"),
     ];
 
     #[test]
@@ -519,6 +526,19 @@ mod tests {
             assert!(!grants(ReleaseChannel::Development, other), "{other}");
         }
         assert!(!grants(ReleaseChannel::Stable, "read-only"));
+    }
+
+    #[test]
+    fn adjusting_the_dex_needs_its_own_opt_in_over_the_reading() {
+        let adjusts = |channel, variables| Grants::resolve(channel, env(variables)).dex_adjust;
+        const READ: (&str, &str) = ("ALLOY_DEX_READ", "read-only");
+        const ADJUST: (&str, &str) = ("ALLOY_DEX_ADJUST", "enabled");
+        let dev = ReleaseChannel::Development;
+        assert!(adjusts(dev, &[READ, ADJUST]));
+        assert!(!adjusts(dev, &[READ]));
+        assert!(!adjusts(dev, &[ADJUST]));
+        assert!(!adjusts(dev, &[READ, ("ALLOY_DEX_ADJUST", "1")]));
+        assert!(!adjusts(ReleaseChannel::Stable, &[READ, ADJUST]));
     }
 
     #[test]
