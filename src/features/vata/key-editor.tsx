@@ -177,7 +177,11 @@ export function KeyColorField({
               }}
             />
           )}
-          <span id={valueId} className="vata-hex">
+          <span
+            id={valueId}
+            className="vata-hex"
+            data-empty={first === undefined || undefined}
+          >
             {first === undefined
               ? t("Selecione teclas")
               : second === undefined

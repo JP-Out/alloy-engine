@@ -2115,7 +2115,7 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 ### REF-082 — Cor por tecla no efeito Customizável
 
 - **Data:** 26/12/2026
-- **Status:** Pendente — na Onda 8 (v0.5.0), por decisão do usuário em 26/12/2026.
+- **Status:** Pendente — desenho aprovado pelo usuário em 26/12/2026 (Figma `977-96272`). Código no PR #141, ensaiado só com teclado simulado ([TESTING.md](../TESTING.md#ref-082--cor-por-tecla-no-customizável)). Entra depois da v0.4.0. Falta o ensaio no teclado, com autorização para gravar.
 - **Área:** Teclado / Iluminação
 - **Categoria:** Prototipação e lógica
 - **Comportamento atual:** O Customizável pode ser escolhido, mas não tem editor nem prévia. O Alloy não lê nem grava as cores de cada tecla. Ficou fora da REF-041.
@@ -2126,7 +2126,7 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
   - Desenhar primeiro no Figma, nos dois temas, e só programar depois da aprovação do usuário.
   - Guardar as cores originais antes da primeira gravação, reler depois e poder devolvê-las.
   - O auxiliar do teclado não aceita bytes livres; a operação nova segue essa regra.
-- **A decidir no protótipo:** como selecionar uma ou várias teclas, quando a cor vai para o teclado, e como desfazer.
+- **Decidido no protótipo:** as teclas são escolhidas na própria prévia, por clique, Ctrl + clique, arraste ou grupo. As cores ficam só na prévia até **Gravar no teclado**, que grava tudo de uma vez. Há **Desfazer**, **Descartar** e **Restaurar cores originais**.
 - **Critérios de aceite:** protótipo aprovado; cada tecla oferecida conferida no teclado real; cores originais recuperáveis; prévia igual às cores lidas.
 - **Relacionadas:** REF-041 e REF-042.
 - **Evidência:** escopo da Onda 8 aprovado pelo usuário em 26/12/2026.

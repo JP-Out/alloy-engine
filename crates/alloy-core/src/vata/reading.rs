@@ -394,6 +394,8 @@ pub struct LightingSnapshot {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 #[ts(rename = "VataReadState")]
+// Há um por teclado conectado: a caixa não pouparia memória que importe.
+#[allow(clippy::large_enum_variant)]
 pub enum ReadState {
     /// Este processo não tem a capacidade de leitura do VATA (Stable, ou Dev
     /// sem `ALLOY_VATA_READ`).

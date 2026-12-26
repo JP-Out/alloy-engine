@@ -758,6 +758,7 @@
 
 .vata-key-area {
   stroke: var(--alloy-accent);
+  stroke-width: 1.5;
   stroke-dasharray: 4 3;
 }
 
@@ -791,7 +792,7 @@
   min-block-size: 48px;
 }
 
-.vata-key-colors .vata-color-field:disabled .vata-hex {
+.vata-key-colors .vata-hex[data-empty] {
   color: inherit;
   font-size: 14px;
   font-weight: 400;

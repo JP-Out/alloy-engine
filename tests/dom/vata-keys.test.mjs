@@ -232,6 +232,9 @@ test("as cores ficam só na prévia até uma única gravação", async () => {
     assert.ok(button(name).disabled, name);
   await click("key.letra_q");
   assert.equal(chosen().length, 4);
+  // Parada, mas ainda a mesma prévia: não perde o foco nem encolhe.
+  assert.equal(preview().getAttribute("role"), "group");
+  assert.equal(preview().getAttribute("aria-disabled"), "true");
 
   const saved = custom(orange());
   saved.write.last = { kind: "confirmed", intent: applied[0] };
@@ -335,5 +338,8 @@ test("na demonstração, gravar não envia nada ao teclado", async () => {
   assert.match(bar().textContent, /4 por gravar/);
   await press("Gravar no teclado");
   assert.equal(button("Gravar no teclado"), undefined);
+  await act(async () => host.querySelector('[role="switch"]').click());
+  assert.ok(button("Setas").disabled);
+  assert.doesNotMatch(host.textContent, /Iluminação por tecla/);
   assert.deepEqual(applied, []);
 });

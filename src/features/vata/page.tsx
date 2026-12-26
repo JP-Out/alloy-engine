@@ -132,7 +132,7 @@ export function VataLighting({
     id: device.id,
     geometry: keyboard.geometry,
     read: demo
-      ? connected && view.emission.kind === "keys"
+      ? connected && shows.perKeyEditor
         ? VATA_SAMPLE_KEYS
         : null
       : (reading?.keys ?? null),
@@ -149,7 +149,7 @@ export function VataLighting({
       ? {
           ids: editor.selected,
           onChange:
-            pending || (reading && keysLocked) ? undefined : editor.choose,
+            pending || (!rereading && keysLocked) ? undefined : editor.choose,
         }
       : null;
 

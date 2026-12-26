@@ -3017,3 +3017,27 @@ Revisão independente do commit `12aff03` sem defeitos. O usuário autorizou o m
 **Não ensaiado:** o login real no computador do usuário com a base conectada.
 
 **Revisão (26/12/2026).** A revisão independente do `213bacf` achou que o VATA e o DEX ainda eram recusados se lessem antes de a preparação começar, e reproduziu no app compilado com DEX simulado. Corrigido. Se a preparação não puder ser iniciada, o Alloy agora mostra falha em vez de esperar sem fim.
+
+## REF-082 — Cor por tecla no Customizável
+
+26/12/2026, só com teclado simulado. **Nada foi gravado no teclado real.**
+
+**Automatizado.**
+
+- **Núcleo e auxiliar:** leitura da paleta só no slot 0 e no efeito 20; gravação só dos blocos que mudaram, numa transação; índices sem tecla preservados; falha em cada relatório; recusa de `10` e `11` fora dos blocos inteiros do slot 0; argumento do auxiliar limitado às 106 cores.
+- **Cores originais** (`inventory/vata.rs`): guardadas antes da primeira gravação, nunca substituídas, e gravação recusada se o arquivo não puder ser lido.
+- **Tela** (`tests/vata-keys.test.mjs` e `tests/dom/vata-keys.test.mjs`): clique, Ctrl + clique, arraste, Esc, setas e espaço; uma gravação por botão; **Desfazer**, **Descartar** e Ctrl + Z; releitura sem perder o que falta gravar; falta de confirmação e nova tentativa depois de reconectar; leitura sem cores e modo só leitura.
+
+**App compilado** (canal Dev, WebKitGTK 2.52.6 em X11, teclado de bancada em memória, mouse e teclado do sistema): escolher WASD por Ctrl + clique, trocar a cor pelo seletor, arrastar, descartar, gravar e abrir o menu, nos dois temas e em 360 px. Em 360 px, o teclado mantém o tamanho e rola para os lados.
+
+### Roteiro no teclado real
+
+Exige autorização própria: são **até 5 gravações**, contando as duas da devolução. Cada gravação de cores escreve até 7 blocos na flash. Requer o auxiliar desta versão, Alloy Dev com `ALLOY_VATA_READ=helper ALLOY_VATA_WRITE=enabled` e o perfil 1 ativo. Anotar antes o efeito, o brilho e as cores.
+
+1. Escolher **Customizável** (gravação 1, dispensada se já estiver ativo). A prévia mostra as cores que o teclado tem.
+2. Dar uma cor a cada grupo e às teclas restantes, conferir na prévia e gravar (gravação 2). Comparar tecla por tecla com a prévia, inclusive a segunda **Super** do desenho, que é provavelmente Fn.
+3. Pintar cada fileira de uma cor e gravar (gravação 3). As duas gravações juntas dizem a fileira e o grupo de cada tecla.
+4. Tirar o cabo, esperar 5 s e religar. As cores continuam no teclado e na prévia.
+5. **Restaurar cores originais** e gravar (gravação 4). Voltar ao efeito anterior (gravação 5).
+
+Se uma gravação não for confirmada, reconectar o teclado. A escolha continua na prévia, e as cores originais, em `vata-keys-original.json`.

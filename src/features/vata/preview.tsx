@@ -494,7 +494,7 @@ function useCycle(
 /** Escolha de teclas na prévia (REF-082). */
 export interface KeySelection {
   ids: ReadonlySet<string>;
-  /** Ausente: só mostra as escolhidas. */
+  /** Ausente: a escolha está parada (gravando ou apagado). */
   onChange?: (ids: ReadonlySet<string>) => void;
 }
 
@@ -521,7 +521,7 @@ function useKeySelection(
   const [area, setArea] = useState<Area | null>(null);
   const [cursor, setCursor] = useState<string | null>(null);
   const change = selection?.onChange;
-  if (!selection || !change) return null;
+  if (!selection) return null;
   const pointOf = (event: ReactPointerEvent<SVGSVGElement>): Point => {
     const box = event.currentTarget.getBoundingClientRect();
     const scale =
@@ -543,7 +543,7 @@ function useKeySelection(
         : null,
     handlers: {
       onPointerDown: (event: ReactPointerEvent<SVGSVGElement>) => {
-        if (event.button !== 0) return;
+        if (event.button !== 0 || !change) return;
         const additive = event.ctrlKey || event.metaKey;
         drag.current = {
           from: pointOf(event),
@@ -555,7 +555,7 @@ function useKeySelection(
       onPointerMove: (event: ReactPointerEvent<SVGSVGElement>) => {
         const current = drag.current;
         // No toque, arrastar rola o teclado.
-        if (!current || event.pointerType === "touch") return;
+        if (!current || !change || event.pointerType === "touch") return;
         const [x, y] = current.screen;
         if (!area && Math.hypot(event.clientX - x, event.clientY - y) < DRAG_PX)
           return;
@@ -574,7 +574,7 @@ function useKeySelection(
         const current = drag.current;
         const dragged = area !== null;
         end();
-        if (!current || dragged) return;
+        if (!current || !change || dragged) return;
         const id = keyAt(geometry, ...current.from);
         if (id) setCursor(id);
         if (current.additive) {
@@ -583,7 +583,7 @@ function useKeySelection(
       },
       onPointerCancel: end,
       onKeyDown: (event: ReactKeyboardEvent<SVGSVGElement>) => {
-        if (event.ctrlKey || event.altKey || event.metaKey) return;
+        if (!change || event.ctrlKey || event.altKey || event.metaKey) return;
         if (event.key === " " || event.key === "Enter") {
           event.preventDefault();
           if (cursor && !event.repeat) change(toggleKey(selection.ids, cursor));
@@ -711,6 +711,7 @@ export function KeyboardPreview({
           )}
           aria-describedby={descriptionId}
           tabIndex={picking ? 0 : undefined}
+          aria-disabled={picking ? !selection?.onChange : undefined}
           aria-activedescendant={
             picking?.cursor ? `${keyId}-${picking.cursor}` : undefined
           }
