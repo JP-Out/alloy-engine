@@ -518,7 +518,7 @@ function PictureSource({
         <div className="device-editor-drop" data-over={over || undefined}>
           {importing ? (
             <>
-              <LoaderCircle size={24} className="animate-spin" aria-hidden />
+              <LoaderCircle size={24} className="eq-saving" aria-hidden />
               <strong role="status">{t("Importando…")}</strong>
             </>
           ) : over ? (

@@ -118,6 +118,7 @@ O [workflow do GitHub Actions](.github/workflows/ci.yml) executa em Ubuntu 24.04
 | [REDRAGON_VATA_PRO.md](REDRAGON_VATA_PRO.md) | Contratos específicos do teclado |
 | [RGB_EFFECT_PREVIEW.md](RGB_EFFECT_PREVIEW.md) | Renderer e simulação RGB |
 | [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) | Identidade, componentes e estados |
+| [docs/ANIMACOES.md](docs/ANIMACOES.md) | Animações: catálogo, durações e regra para função nova |
 | [TESTING.md](TESTING.md) | Testes, gates e critérios de aceite |
 | [RELEASE_POLICY.md](RELEASE_POLICY.md) | Canais Stable e Development, versionamento, pacote e releases |
 | [DOCUMENTATION_REVIEW.md](DOCUMENTATION_REVIEW.md) | Registro de revisão e lacunas |

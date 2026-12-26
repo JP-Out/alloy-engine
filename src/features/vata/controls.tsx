@@ -21,6 +21,7 @@ import {
   type ReactNode,
 } from "react";
 import type { DirectionSet, EffectModel } from "../../lib/contracts";
+import { useLeaveRef } from "../../lib/motion";
 import { useText, type Text } from "../../lib/i18n";
 import { SettingsDialog } from "../settings/controls";
 import {
@@ -279,6 +280,7 @@ export function EffectPicker({
   const valueId = useId();
   const trigger = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLUListElement>(null);
+  const listRef = useLeaveRef(list);
   const [open, setOpen] = useState(false);
   const [placement, setPlacement] = useState<"below" | "above">("below");
   const [fit, setFit] = useState(1);
@@ -386,7 +388,7 @@ export function EffectPicker({
       </button>
       {open && (
         <ul
-          ref={list}
+          ref={listRef}
           id={listId}
           role="listbox"
           tabIndex={-1}

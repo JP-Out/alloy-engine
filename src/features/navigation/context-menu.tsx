@@ -16,6 +16,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { editsText } from "../../lib/escape-key.ts";
+import { useLeaveRef } from "../../lib/motion";
 import { useText, type Text } from "../../lib/i18n";
 
 /**
@@ -262,6 +263,7 @@ export function ContextMenu({ back }: { back: (() => void) | null }) {
   /** Item destacado pelo hover ou pelas setas; o foco não sai do lugar. */
   const [active, setActive] = useState<string | null>(null);
   const menu = useRef<HTMLDivElement>(null);
+  const menuRef = useLeaveRef(menu);
 
   const open = useEffectEvent((event: MouseEvent) => {
     // Menus próprios de um controle já trataram o evento.
@@ -402,11 +404,12 @@ export function ContextMenu({ back }: { back: (() => void) | null }) {
 
   const element = (
     <div
-      ref={menu}
+      ref={menuRef}
       role="menu"
       aria-label={t("Menu de contexto")}
       className="context-menu"
       data-kind={opened.kind}
+      data-placed={position ? "" : undefined}
       style={
         position
           ? { left: position.left, top: position.top }

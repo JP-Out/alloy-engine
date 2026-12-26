@@ -1,6 +1,7 @@
 import { useId, useLayoutEffect, useRef, type ReactNode } from "react";
 import { Select } from "../../components/ui/select";
 import type { Text } from "../../lib/i18n";
+import { leave } from "../../lib/motion";
 import { useText } from "../../lib/i18n";
 
 export function SettingsRow({
@@ -168,6 +169,8 @@ export function SettingsDialog({
         element.focus({ preventScroll: true });
     }
     return () => {
+      // Antes do `close`: fechado, o diálogo já não tem tamanho nem posição.
+      if (element) leave(element);
       element?.close();
       if (previousFocus instanceof HTMLElement) {
         queueMicrotask(() => {
