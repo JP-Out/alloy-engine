@@ -13,6 +13,7 @@ from contextlib import contextmanager
 import fcntl
 import os
 from pathlib import Path
+import select
 import shutil
 import signal
 import struct
@@ -34,6 +35,7 @@ GRAVACOES = 4
 # Pelo receptor a bancada exige 50%. O ensaio só começa se puder chegar até lá.
 CARGA_INICIAL = 50
 SILENCIO = 10  # Segundos com o mouse desligado, para provar o ciclo de energia.
+ATRASO = 5  # Segundos à espera de uma resposta atrasada antes de seguir.
 SINAIS = {signal.SIGINT, signal.SIGTERM, signal.SIGHUP}
 # Minutos até o fim, contando esta fase. Estimativa para mostrar na tela.
 FALTAM = {"cabo": 5, "ao-vivo": 4, "receptor": 3, "retencao": 2, "volta": 2, "final": 1}
@@ -118,6 +120,14 @@ def trocar(texto, radio, instancia=None):
     time.sleep(1)
 
 
+def descartar_atrasadas(fd):
+    """Uma resposta atrasada valeria para o pedido seguinte ou cairia no meio de um envio."""
+    fim = time.monotonic() + ATRASO
+    while (resta := fim - time.monotonic()) > 0:
+        if select.select([fd], [], [], resta)[0]:
+            exigir(os.read(fd, 64), "Interface HID desconectada")
+
+
 class Leitor(Consulta):
     """Repete uma leitura sem resposta. Os envios do ensaio não passam por aqui."""
 
@@ -126,7 +136,7 @@ class Leitor(Consulta):
             try:
                 return super().get(recurso, fn, dados)
             except TimeoutError:
-                time.sleep(1)
+                descartar_atrasadas(self.fd)
         return super().get(recurso, fn, dados)
 
 
@@ -155,8 +165,10 @@ class Conexao:
         if self.radio:
             vinculo(self.fd)
         # Ao trocar de transporte, o mouse leva alguns segundos para responder.
-        if not any(self.responde() for _ in range(5)):
-            esperar("Ligue o mouse e mexa nele.", self.responde)
+        if not self.responde():
+            if not any(self.responde() for _ in range(5)):
+                esperar("Ligue o mouse e mexa nele.", self.responde)
+            descartar_atrasadas(self.fd)
         exigir(b.sha(self.q.identidade()) == unidade, "Unidade divergente")
         for recurso in (0x8100, 0x2202, 0x8061, 0x1004):
             self.q.descobrir(recurso)
@@ -240,8 +252,14 @@ class Ensaio:
 
     def ler(self, conexao, imagem, log, etapa):
         """Duas leituras integrais iguais à imagem, guardadas na pasta privada."""
-        dupla(conexao.q, self.unidade, imagem, conexao.radio, conexao.conferir, self.raiz, log,
-              etapa)
+        for tentativa in range(3):
+            try:
+                return dupla(conexao.q, self.unidade, imagem, conexao.radio, conexao.conferir,
+                             self.raiz, log, etapa)
+            except TimeoutError:  # As consultas ao receptor não passam pelo `Leitor`.
+                if tentativa == 2:
+                    raise
+                descartar_atrasadas(conexao.fd)
 
     def gravar(self, conexao, de, para, log, etapa):
         exigir(e.referencia(self.d41)[::2] == (self.base, self.unidade), "Backup mudou")
@@ -325,7 +343,7 @@ class Ensaio:
                 break
             print(f"O mouse voltou antes dos {SILENCIO} segundos.", flush=True)
         esperar("Ligue o mouse e mexa nele.", conexao.responde)
-        time.sleep(1)
+        descartar_atrasadas(conexao.fd)
 
     def volta(self):
         trocar("Tire o receptor e ligue o mouse pelo cabo.", radio=False)

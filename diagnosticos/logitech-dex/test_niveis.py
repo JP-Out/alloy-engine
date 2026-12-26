@@ -5,7 +5,9 @@ import io
 import json
 import os
 from pathlib import Path
+import select
 import signal
+import socket
 import struct
 import sys
 import tempfile
@@ -157,7 +159,7 @@ class Niveis(unittest.TestCase):
                 (n, "localizar_cabo", self.dex.localizar(False)),
                 (n, "localizar_receptor", self.dex.localizar(True)),
                 (n, "esperar", self.dex.obedecer), (n.time, "sleep", Mock()),
-                (n, "SILENCIO", 0),
+                (n, "SILENCIO", 0), (n, "ATRASO", 0),
                 (n.hid, "exchange", self.dex.exchange),
                 (n.hid, "open_hid", lambda _: abrir("/dev/null", n.os.O_RDONLY)),
                 (sys, "stdout", io.StringIO())):
@@ -290,6 +292,38 @@ class Niveis(unittest.TestCase):
             self.executar()
         self.assertEqual((bytes(self.dex.imagem), self.dex.gravacoes), (self.base, n.GRAVACOES))
 
+    def test_receptor_sem_resposta_depois_de_gravar_repete_a_conferencia(self):
+        registro, falhas = n.vinculo, []
+
+        def calar(fd):
+            if self.dex.gravacoes == 3 and not falhas:
+                falhas.append(fd)
+                raise TimeoutError
+            registro(fd)
+
+        with patch("lote_radio.vinculo", calar):
+            self.executar()
+        self.assertEqual((len(falhas), self.dex.gravacoes), (1, n.GRAVACOES))
+        self.assertEqual(bytes(self.dex.imagem), self.base)
+
+    def test_resposta_atrasada_nao_vale_para_o_pedido_seguinte_nem_sobra(self):
+        nosso, dele = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
+        self.addCleanup(nosso.close)
+        self.addCleanup(dele.close)
+        pedidos = []
+
+        def trocar(fd, pacote, aceita, **_):
+            pedidos.append(pacote)
+            if len(pedidos) == 1:
+                dele.send(pacote[:4] + b"atrasada".ljust(16, b"\0"))
+                raise TimeoutError
+            self.assertFalse(select.select([fd], [], [], 0)[0])
+            return pacote[:4] + b"certa".ljust(16, b"\0")
+
+        with patch.object(n, "ATRASO", 0.05), patch.object(n.hid, "exchange", trocar):
+            lida = n.Leitor(nosso.fileno(), 255).get(0)
+        self.assertEqual((lida[:5], len(pedidos)), (b"certa", 2))
+
     def test_interrupcao_so_vale_depois_do_envio_e_da_conferencia(self):
         troca = self.dex.troca
 
@@ -306,7 +340,7 @@ class Niveis(unittest.TestCase):
 
     def test_ciclo_curto_do_interruptor_pede_outro(self):
         respostas = iter([False, False, False, True, False, False, False, True])
-        conexao = Mock(responde=lambda: next(respostas))
+        conexao = Mock(responde=lambda: next(respostas), fd=-1)
         avisos = []
 
         def esperar(texto, pronto):
@@ -314,6 +348,7 @@ class Niveis(unittest.TestCase):
             self.assertTrue(pronto())
 
         with patch.object(n, "esperar", esperar), patch.object(n, "SILENCIO", 10), \
+                patch.object(n, "descartar_atrasadas"), \
                 patch.object(n.time, "monotonic", Mock(side_effect=[0, 1, 2, 20, 31, 32])):
             n.Ensaio.religar_pelo_interruptor(conexao)
         self.assertEqual(len([a for a in avisos if "interruptor" in a]), 2)
