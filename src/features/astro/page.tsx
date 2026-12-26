@@ -578,7 +578,13 @@ function AstroSettings({
           <DeviceInformation>
             <Field title="Base">{base}</Field>
             <Field title="Headset">
-              {t(snapshot?.connecting ? "Conectando…" : statuses[state])}
+              {t(
+                device.connection === "disconnected"
+                  ? "Desconectado"
+                  : snapshot?.connecting
+                    ? "Conectando…"
+                    : statuses[state],
+              )}
             </Field>
           </DeviceInformation>
           <hr />

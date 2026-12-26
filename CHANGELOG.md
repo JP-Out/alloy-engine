@@ -21,6 +21,7 @@ A seção _Não publicado_ acumula o que já está na `main`. O PR _Prepara a re
 - O ícone da bandeja aparece logo que **Minimizar para a bandeja** é escolhido. Depois de **Iniciar minimizado**, ele podia não aparecer até a barra ser reiniciada.
 - Configurações: o leitor de tela lê os dados de **Sobre**, cada rótulo com o seu valor.
 - O contorno de foco só aparece ao navegar com Tab ou Shift+Tab. Antes, surgia também com o mouse, como ao cancelar **Editar dispositivo**, e ao apertar outras teclas.
+- ASTRO A50: sem o USB da base, Controles e Equalizador mostram o ícone de desconexão ao lado de **Desconectado**, e a linha **Headset** das Configurações mostra **Desconectado** em vez de **Sem resposta**. O mouse DEX, no canal Dev, usa os mesmos textos e o mesmo aviso.
 
 ## [0.3.0] - 2026-12-25
 
