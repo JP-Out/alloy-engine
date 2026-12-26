@@ -121,7 +121,7 @@ A PSS inicial da Home ficou 38,16 MiB acima da referência da Etapa 02. Nesta s�
 - Inventário inicial e vazio, inclusão automática desligada, busca manual, duas unidades iguais, remoção durante edição e permissão revogada; nenhum comando enviado ao alvo errado.
 - Evento externo durante gesto, geração antiga, fila cheia, timeout antes/depois do envio, confirmação divergente e escrita parcial. Nunca reenviar intenção antiga; leitura posterior é autoridade.
 - Fechar/reabrir, minimizar, bandeja ausente, restauração de rota inválida, preferência local sem conexão e importação/reset. Zero escrita física não solicitada.
-- Bateria: percentual válido/antigo, fone off, carga desconhecida, limiar global e individual, master off, rearme +5 pontos, reinício e falha de serviço. Sem duplicação de episódio.
+- Bateria: percentual válido/antigo, fone off, carga desconhecida, limiar global e individual, master off, rearme +5 pontos, reinício e falha de serviço. Sem duplicação de episódio. Aviso só com três leituras baixas em cinco minutos: a oscilação medida no DEX não avisa, uma carga baixa que oscila avisa uma vez, e a mesma leitura publicada de novo não conta.
 - UI: testar controle por ponteiro e teclado, feedback durante o clique, hover em seleção ativa, foco contrastante, disabled sem ação, Escape e retorno de foco, nomes longos e componentes sem deslocamento. Capturar telas principais, não só biblioteca.
 - RGB: geometria ABNT2 Full Size, moldura adaptada sem cortar teclas, iluminação ligada/apagada, tema, fallback para efeito sem modelo, layout incompatível, suspensão em janela oculta, movimento reduzido e zero IPC/HID por quadro. Comparar tetos de 24/30/60 e redução adaptativa, registrar taxa efetiva.
 
@@ -2663,17 +2663,41 @@ Alloy do `0acbe29`, entre 11:32 e 11:37 (horário de Brasília), na mesma sessã
 
 Gravar pelo Alloy não fez parte deste teste.
 
+## Gravação no mouse DEX pelo app
+
+**Só com mouse simulado, em 26/12/2026. Nunca usada no aparelho.** [O que o app envia](LOGITECH_DEX.md#gravação-pelo-app--26122026).
+
+- **Protocolo** (`crates/alloy-core/src/dex/hidpp.rs`): bytes da transação pelos dois transportes, parada em cada uma das 18 partes (recusada, perdida ou aplicada sem resposta) sem reenvio, e recusa por carga, versão, modelo, perfis, memória mudada, falta de resposta ou falta de backup. Com a gravação aberta, da abertura sem resposta ao último bloco (partes 1 a 17), nada mais é enviado, nem leituras. Só a parte 18, o fechamento, é seguida da releitura que decide o resultado. Uma abertura recusada pelo mouse não deixa gravação aberta e também é seguida de releitura.
+- **Registros** (`discovery/dex_save.rs`): backup e bloqueio no disco antes da gravação, bloqueio retirado só com desfecho conhecido e registrado, disco sem permissão.
+- **Inventário** (`inventory/dex/board.rs`, `capabilities.rs`): uma gravação por vez, tela desatualizada, falha até o próximo ajuste, dúvida até a próxima conexão e a variável própria.
+- **Aplicativo Dev compilado, WebKitGTK**, sem trocar nada no binário, acionado pela árvore de acessibilidade, com o mouse HID++ simulado. 18 situações, duas vezes seguidas:
+
+| Condição | Resultado |
+| --- | --- |
+| Nível 1, LOD e taxa, pelo cabo e pelo receptor | "Gravado", só os campos pedidos e o CRC mudam, vale ao religar o mouse e ao reabrir o Alloy; uma segunda gravação também passa |
+| Quatro níveis de uma vez, pelo cabo e pelo receptor | Uma gravação, os quatro na memória, o nível escolhido continua em uso |
+| Sem `ALLOY_DEX_SAVE` | Botão desabilitado |
+| Carga baixa, mouse que recusa, disco sem lugar para o backup | "Falha na gravação", nada escrito, ajuste mantido; tentar de novo grava |
+| Última resposta perdida | A releitura prova o resultado: "Gravado" |
+| Resposta perdida na abertura ou num bloco, mouse desligado no meio | "Gravação não confirmada"; nada mais é enviado desde a resposta perdida, nem leituras, nem com o Alloy reaberto, até reconectar |
+| Cabo ou receptor retirado no meio | A conexão nova é lida, nada é refeito |
+| Blocos aplicados aos poucos e cortados | Depois de reconectar, níveis indisponíveis |
+| Fechar a janela no meio | A gravação termina antes de o Alloy fechar |
+| Matar o Alloy no meio | Conexão bloqueada ao reabrir |
+
+**Falta no aparelho, com autorização própria:** gravar pelo botão nas duas conexões, conferir com a sonda, religar o mouse e devolver o original.
+
 ## Mouse DEX na Stable e no pacote
 
 **Só com mouse simulado, em 26/12/2026.** Nada instalado no computador do usuário nem enviado ao aparelho.
 
-- **Automatizado** (`capabilities.rs`, `tests/packaging.test.mjs`): a Stable lê e ajusta sem variável, e nenhuma variável muda isso; o Dev mantém as duas; o pacote instala as três regras; a regra do DEX cobre os mesmos produtos e revisões que o app abre.
+- **Automatizado** (`capabilities.rs`, `tests/packaging.test.mjs`): a Stable lê e ajusta sem variável, e nenhuma variável muda isso; o Dev mantém as variáveis; a gravação fica fora da Stable; o pacote instala as três regras; a regra do DEX cobre os mesmos produtos e revisões que o app abre.
 - **Aplicativo Stable compilado, WebKitGTK**, sem nenhuma troca no binário, com um mouse HID++ simulado num pseudoterminal no lugar do `hidraw`:
 
 | Condição | Resultado |
 | --- | --- |
 | Cabo e receptor | Níveis lidos; nível 3, 4.000 DPI, LOD 1 e taxa ajustados e conferidos; **Gravar no mouse** desabilitado; nenhuma gravação e memória igual |
-| `ALLOY_DEX_READ=off` e `ALLOY_DEX_ADJUST=off` | Igual: a Stable ignora as variáveis |
+| `ALLOY_DEX_READ=off`, `ALLOY_DEX_ADJUST=off` e `ALLOY_DEX_SAVE=enabled` | Igual, com o botão de gravar desabilitado: a Stable ignora as variáveis |
 | Sem acesso, pelo cabo | O mouse aparece com "Sem resposta" e nada ajustável |
 | Sem acesso, pelo receptor | O mouse não aparece |
 | Sem mouse | Home sem dispositivos |

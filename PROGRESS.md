@@ -229,7 +229,11 @@ O app encontra o DEX pelo cabo ou pelo receptor e lê identificação, bateria e
 
 ## Ajuste ao vivo do mouse DEX · 25/12/2026
 
-DPI, LOD, taxa e escolha de nível valem na hora, sem gravar na memória. No Dev, desligado sem `ALLOY_DEX_ADJUST=enabled`. [Passou no aparelho](TESTING.md#ajuste-ao-vivo-no-aparelho--26122026) em 26/12/2026, pelo cabo e pelo receptor. **Gravar no mouse** segue bloqueado no mouse real.
+DPI, LOD, taxa e escolha de nível valem na hora, sem gravar na memória. No Dev, desligado sem `ALLOY_DEX_ADJUST=enabled`. [Passou no aparelho](TESTING.md#ajuste-ao-vivo-no-aparelho--26122026) em 26/12/2026, pelo cabo e pelo receptor.
+
+## Gravação no mouse DEX pelo app · 26/12/2026
+
+**Gravar no mouse** grava os níveis, os LODs e a taxa, com backup antes e releitura depois. Só no Dev, desligado sem `ALLOY_DEX_SAVE=enabled`. [Testado só com mouse simulado](TESTING.md#gravação-no-mouse-dex-pelo-app); o uso no aparelho pede autorização.
 
 ## Mouse DEX na Stable e no pacote · 26/12/2026
 

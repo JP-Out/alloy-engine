@@ -1,11 +1,11 @@
-//! Reading and live adjustment of the Logitech DEX, by cable or through its
-//! receiver (REF-050).
+//! Reading, live adjustment and save of the Logitech DEX, by cable or through
+//! its receiver (REF-050).
 //!
 //! The node is opened only during one reading or one gesture, after the same checks as the
 //! other devices (USB IDs, revision, control interface, report descriptor and
 //! the inode of the `hidraw`). What is sent comes only from
-//! `alloy_core::dex::hidpp`, which has no request that writes the memory of the
-//! mouse.
+//! `alloy_core::dex::hidpp`. The memory of the mouse changes only in a save
+//! asked by the person, inside the transaction of [`super::dex_save`].
 //! Movement and buttons travel on other interfaces, never opened here.
 
 use std::{
@@ -25,11 +25,12 @@ use std::{
 use alloy_core::{
     DeviceId,
     dex::{
-        self, DexIntent, DexLink,
+        self, DexIntent, DexLink, DexSave, DexSettings,
         hidpp::{
-            Drafts, Failure, LONG_SIZE, Reply, ReportIo, Request, adjust_mouse, paired_with_dex,
-            read_mouse, receiver_firmware,
+            Drafts, Failure, LONG_SIZE, Reply, ReportIo, Request, Saved, adjust_mouse,
+            paired_with_dex, read_mouse, receiver_firmware,
         },
+        session::SaveGate,
     },
 };
 use rustix::{
@@ -46,6 +47,10 @@ use crate::{
 
 /// Limit of each exchange, the one used on the bench.
 const EXCHANGE_TIMEOUT: Duration = Duration::from_millis(1_200);
+/// The same for each part of a write, which must not be left halfway.
+const WRITE_TIMEOUT: Duration = Duration::from_secs(5);
+/// The end of the process waits for a save that already started.
+static NEVER: AtomicBool = AtomicBool::new(false);
 /// How often a wait looks for the end of the process.
 const STOP_CHECK: Duration = Duration::from_millis(100);
 /// Reports of other origins tolerated in one exchange.
@@ -92,13 +97,20 @@ pub(super) struct Target {
 /// its outcome was published, or that it will never be.
 struct Gesture {
     key: ReadKey,
-    intent: DexIntent,
+    action: Action,
     _done: mpsc::Sender<()>,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub(super) enum Action {
+    Adjust(DexIntent),
+    /// Only from "Gravar no mouse".
+    Save,
 }
 
 enum Job {
     Read(Target, Instant),
-    Adjust(Target, Instant, Gesture),
+    Act(Target, Instant, Gesture),
 }
 
 #[derive(Default)]
@@ -134,6 +146,7 @@ impl Reader {
         published: Arc<Mutex<Published>>,
         safety: Option<Arc<HardwareSafety>>,
         rescan: UnixStream,
+        gate: SaveGate,
     ) -> Option<Self> {
         let handle = Handle {
             shared: Arc::default(),
@@ -142,7 +155,7 @@ impl Reader {
         let worker = handle.clone();
         let thread = thread::Builder::new()
             .name("alloy-dex-read".into())
-            .spawn(move || run(&worker, &published, safety.as_deref(), &rescan))
+            .spawn(move || run(&worker, &published, safety.as_deref(), &rescan, gate))
             .ok()?;
         Some(Self {
             handle,
@@ -183,14 +196,14 @@ impl Handle {
 
     /// Applies one gesture before the next reading. The receiver ends when the
     /// outcome is published.
-    pub(super) fn adjust(&self, key: ReadKey, intent: DexIntent) -> mpsc::Receiver<()> {
+    pub(super) fn act(&self, key: ReadKey, action: Action) -> mpsc::Receiver<()> {
         let (done, outcome) = mpsc::channel();
         let mut queue = self.shared.queue.lock().unwrap();
         // The worker looks at `stop` with the queue locked before it ends.
         if !self.shared.stop.load(Ordering::Acquire) {
             queue.gestures.push_back(Gesture {
                 key,
-                intent,
+                action,
                 _done: done,
             });
             self.shared.wake.notify_one();
@@ -232,7 +245,7 @@ impl Queue {
                 .iter()
                 .find(|(target, _)| target.key.as_ref() == Some(&gesture.key));
             if let Some((target, due)) = target {
-                return Some(Job::Adjust(target.clone(), *due, gesture));
+                return Some(Job::Act(target.clone(), *due, gesture));
             }
         }
         let (target, due) = self.targets.iter().min_by_key(|(_, due)| *due)?;
@@ -268,6 +281,8 @@ impl Queue {
 fn pause(watched: bool, failure: Option<Failure>) -> Duration {
     Duration::from_secs(match (watched, failure) {
         (_, Some(Failure::Busy)) => 2,
+        // Only plugging it in again helps, and that is another target.
+        (_, Some(Failure::Blocked)) => 300,
         (true, Some(_)) => 5,
         (true, None) => 30,
         (false, Some(_)) => 60,
@@ -280,10 +295,11 @@ fn run(
     published: &Mutex<Published>,
     safety: Option<&HardwareSafety>,
     rescan: &UnixStream,
+    gate: SaveGate,
 ) {
     let shared = &handle.shared;
     let mut reported = None;
-    let mut drafts = Drafts::default();
+    let mut drafts = Drafts::new(gate);
     let mut noted = String::new();
     loop {
         let job = {
@@ -309,21 +325,39 @@ fn run(
         };
         let (target, due, gesture) = match job {
             Job::Read(target, due) => (target, due, None),
-            Job::Adjust(target, due, gesture) => {
-                let outcome =
-                    Hidraw::open(&target, safety, &shared.stop, &mut noted).and_then(|mut node| {
-                        adjust_mouse(&mut node, target.link, &mut drafts, gesture.intent)
-                    });
-                match outcome {
-                    Ok(settings) => {
-                        let mut published = published.lock().unwrap();
-                        published.dex_adjusted(&gesture.key, Some(settings));
-                        continue;
+            Job::Act(target, due, gesture) => {
+                let ended = match gesture.action {
+                    Action::Adjust(intent) => Ended::Adjusted(
+                        Hidraw::open(&target, safety, &shared.stop, &mut noted)
+                            .and_then(|mut node| {
+                                adjust_mouse(&mut node, target.link, &mut drafts, intent)
+                            })
+                            .inspect_err(|failure| {
+                                eprintln!("Ajuste do mouse DEX não aplicado: {failure:?}");
+                            })
+                            .ok(),
+                    ),
+                    Action::Save => Ended::Saved(
+                        save(&target, safety, &mut noted, &mut drafts).unwrap_or_else(|failure| {
+                            eprintln!("Gravação no mouse DEX não feita: {failure:?}");
+                            Saved {
+                                save: DexSave::Failed,
+                                settings: None,
+                            }
+                        }),
+                    ),
+                };
+                if ended.is_final() {
+                    if ended.unconfirmed() {
+                        // Nothing else is sent to it until it is plugged in again.
+                        let mut queue = shared.queue.lock().unwrap();
+                        queue.finished(&target, due, Some(Failure::Blocked));
                     }
-                    Err(failure) => eprintln!("Ajuste do mouse DEX não aplicado: {failure:?}"),
+                    ended.publish(published, &gesture.key);
+                    continue;
                 }
                 // Only a reading says what is in use now.
-                (target, due, Some(gesture))
+                (target, due, Some((gesture, ended)))
             }
         };
         let outcome = read(&target, safety, &shared.stop, &mut noted, &mut drafts);
@@ -366,10 +400,49 @@ fn run(
             ),
             (_, None) => {}
         }
-        if let Some(gesture) = gesture {
-            published.lock().unwrap().dex_adjusted(&gesture.key, None);
+        if let Some((gesture, ended)) = gesture {
+            ended.publish(published, &gesture.key);
         }
     }
+}
+
+/// How a gesture ended.
+enum Ended {
+    /// With the values that the mouse confirmed, or not applied.
+    Adjusted(Option<DexSettings>),
+    Saved(Saved),
+}
+
+impl Ended {
+    fn unconfirmed(&self) -> bool {
+        matches!(self, Self::Saved(saved) if saved.save == DexSave::Unconfirmed)
+    }
+
+    /// Nothing is left to read before showing it.
+    fn is_final(&self) -> bool {
+        let (Self::Adjusted(settings) | Self::Saved(Saved { settings, .. })) = self;
+        settings.is_some() || self.unconfirmed()
+    }
+
+    fn publish(self, published: &Mutex<Published>, key: &ReadKey) {
+        let mut published = published.lock().unwrap();
+        match self {
+            Self::Adjusted(settings) => published.dex_adjusted(key, settings),
+            Self::Saved(saved) => published.dex_saved(key, saved.save, saved.settings),
+        }
+    }
+}
+
+/// Once started, the save goes on even if the process is ending.
+fn save(
+    target: &Target,
+    safety: Option<&HardwareSafety>,
+    noted: &mut String,
+    drafts: &mut Drafts,
+) -> Result<Saved, Failure> {
+    let node = Hidraw::open(target, safety, &NEVER, noted)?;
+    let safety = safety.ok_or(Failure::Busy)?;
+    super::dex_save::save(node, target.link, drafts, safety, &target.usb_token)
 }
 
 fn publish(published: &Mutex<Published>, key: &ReadKey, outcome: Outcome) {
@@ -472,7 +545,8 @@ impl<'a> Hidraw<'a> {
                 stop.load(Ordering::Acquire)
             })
             .map_err(|refusal| match refusal {
-                Refusal::InUse(_) | Refusal::Quarantined | Refusal::Unavailable(_) => Failure::Busy,
+                Refusal::Quarantined => Failure::Blocked,
+                Refusal::InUse(_) | Refusal::Unavailable(_) => Failure::Busy,
             })?;
         let node = VerifiedNode::pin(
             target.path.clone(),
@@ -518,7 +592,12 @@ impl ReportIo for Hidraw<'_> {
         if !self.node.matches_fd(&self.file) {
             return Err(Failure::Disconnected);
         }
-        exchange(&self.file, request, EXCHANGE_TIMEOUT, self.stop)
+        let timeout = if request.writes_memory() {
+            WRITE_TIMEOUT
+        } else {
+            EXCHANGE_TIMEOUT
+        };
+        exchange(&self.file, request, timeout, self.stop)
     }
 
     fn pause(&mut self, time: Duration) {
@@ -691,11 +770,11 @@ mod tests {
         assert!(queue.targets[0].1 <= Instant::now());
     }
 
-    const FASTER: DexIntent = DexIntent::Dpi {
+    const FASTER: Action = Action::Adjust(DexIntent::Dpi {
         level: 0,
         x: 850,
         y: 850,
-    };
+    });
 
     #[test]
     fn a_gesture_comes_before_a_reading_and_ends_with_its_connection() {
@@ -706,19 +785,19 @@ mod tests {
         let mouse = target(Some(1));
         let old = target(Some(0)).key.unwrap();
         handle.replace(vec![mouse.clone()]);
-        let lost = handle.adjust(old, FASTER);
-        let waiting = handle.adjust(mouse.key.clone().unwrap(), FASTER);
+        let lost = handle.act(old, FASTER);
+        let waiting = handle.act(mouse.key.clone().unwrap(), Action::Save);
         let job = handle.shared.queue.lock().unwrap().next(Instant::now());
         assert_eq!(lost.try_recv(), Err(mpsc::TryRecvError::Disconnected));
         assert_eq!(waiting.try_recv(), Err(mpsc::TryRecvError::Empty));
-        assert!(matches!(&job, Some(Job::Adjust(to, ..)) if *to == mouse));
+        assert!(matches!(&job, Some(Job::Act(to, ..)) if *to == mouse));
         drop(job);
         assert_eq!(waiting.try_recv(), Err(mpsc::TryRecvError::Disconnected));
         let next = handle.shared.queue.lock().unwrap().next(Instant::now());
         assert!(matches!(next, Some(Job::Read(..))));
         // After the end, nobody waits.
         handle.shared.stop.store(true, Ordering::Release);
-        let late = handle.adjust(mouse.key.unwrap(), FASTER);
+        let late = handle.act(mouse.key.unwrap(), FASTER);
         assert_eq!(late.try_recv(), Err(mpsc::TryRecvError::Disconnected));
     }
 
