@@ -24,7 +24,7 @@ A etapa entrega grade, lista, inventário simulado, persistência da apresentaç
 
 ## MVP mínimo e exclusões
 
-Home e configurações aprovadas, inventário de A50/VATA, identificação e leituras seguras, biblioteca EQ local, representação RGB universal e integração de controles apenas conforme os gates. Estados pendentes de Figma não são automaticamente aceitos. Escrita nativa, animações não calibradas e persistência do hardware podem ser entregas posteriores; não simular sucesso. Fora: ajuste e gravação no DEX real, firmware, macros/remapeamento, editor por tecla, perfis globais, serviços independentes e atualização automática. Recursos globais não ganham controle físico implícito.
+Home e configurações aprovadas, inventário de A50/VATA, identificação e leituras seguras, biblioteca EQ local, representação RGB universal e integração de controles apenas conforme os gates. Estados pendentes de Figma não são automaticamente aceitos. Escrita nativa, animações não calibradas e persistência do hardware podem ser entregas posteriores; não simular sucesso. Fora: firmware, macros/remapeamento, editor por tecla, perfis globais, serviços independentes e atualização automática. Recursos globais não ganham controle físico implícito.
 
 ## Mouse DEX · escopo liberado
 
@@ -33,10 +33,10 @@ Liberado pelo usuário, por partes:
 - **Telas Controles e Configurações** (REFs 050 e 048), conforme os protótipos aprovados.
 - **Encontrar e ler o mouse real, só leitura** (23/12/2026): identificação, bateria e níveis de DPI, pelo cabo e pelo receptor. No Dev, com `ALLOY_DEX_READ=read-only`. A leitura [passou no aparelho](TESTING.md#resultado-no-aparelho--25122026) em 25/12/2026.
 - **Código do ajuste ao vivo** (25/12/2026, escopo da v0.4.0): DPI, LOD e taxa, sem tocar na memória do mouse. No Dev, desligado sem `ALLOY_DEX_ADJUST=enabled`. [Passou no aparelho](TESTING.md#ajuste-ao-vivo-no-aparelho--26122026) em 26/12/2026.
-- **Código da gravação** (26/12/2026, escopo da v0.4.0): os cinco níveis e a taxa, só pelo botão **Gravar no mouse**, nunca automática. Só no Dev, desligado sem `ALLOY_DEX_SAVE=enabled`. [Testado só com mouse simulado](TESTING.md#gravação-no-mouse-dex-pelo-app).
-- **Leitura e ajuste na Stable, com a regra udev no pacote** (último passo da Onda 7): sem variável de ambiente. Só entra depois do aceite da gravação no aparelho. [Validação](TESTING.md#mouse-dex-na-stable-e-no-pacote).
+- **Código da gravação** (26/12/2026, escopo da v0.4.0): os cinco níveis e a taxa, só pelo botão **Gravar no mouse**, nunca automática. No Dev, desligado sem `ALLOY_DEX_SAVE=enabled`. [Passou no aparelho](TESTING.md#gravação-no-aparelho--26122026) em 26/12/2026.
+- **Leitura, ajuste e gravação na Stable, com a regra udev no pacote** (último passo da Onda 7): sem variável de ambiente. [Validação](TESTING.md#mouse-dex-na-stable-e-no-pacote).
 
-Continuam bloqueados, cada um com autorização própria: instalar a regra de acesso ou testar no computador do usuário, usar o ajuste no mouse real de novo, gravar pelo app na memória dele e ligar a gravação na Stable. O [ensaio dos níveis](diagnosticos/logitech-dex/PERFIL.md#ensaio-dos-níveis-de-dpi--ref-050), de que a gravação pelo app depende, passou em 26/12/2026.
+Continuam bloqueados, cada um com autorização própria: instalar a regra de acesso ou testar no computador do usuário, e o agente usar de novo o ajuste ou a gravação no mouse real.
 
 O suporte futuro deve reutilizar contratos comuns, sem pressupor capacidades do DEX.
 

@@ -225,7 +225,7 @@ Identificação, bateria e notificações com mouse simulado, conforme as imagen
 
 ## Leitura do mouse DEX pelo app · 23/12/2026
 
-O app encontra o DEX pelo cabo ou pelo receptor e lê identificação, bateria e níveis de DPI, sem ajustar nem gravar. Só no Dev, com `ALLOY_DEX_READ=read-only`. [Escopo liberado](IMPLEMENTATION_PLAN.md#mouse-dex--escopo-liberado). A leitura [passou no aparelho](TESTING.md#resultado-no-aparelho--25122026) em 25/12/2026.
+O app encontra o DEX pelo cabo ou pelo receptor e lê identificação, bateria e níveis de DPI, sem ajustar nem gravar. No Dev, com `ALLOY_DEX_READ=read-only`. [Escopo liberado](IMPLEMENTATION_PLAN.md#mouse-dex--escopo-liberado). A leitura [passou no aparelho](TESTING.md#resultado-no-aparelho--25122026) em 25/12/2026.
 
 ## Ajuste ao vivo do mouse DEX · 25/12/2026
 
@@ -233,11 +233,11 @@ DPI, LOD, taxa e escolha de nível valem na hora, sem gravar na memória. No Dev
 
 ## Gravação no mouse DEX pelo app · 26/12/2026
 
-**Gravar no mouse** grava os níveis, os LODs e a taxa, com backup antes e releitura depois. Só no Dev, desligado sem `ALLOY_DEX_SAVE=enabled`. [Testado só com mouse simulado](TESTING.md#gravação-no-mouse-dex-pelo-app); o uso no aparelho pede autorização.
+**Gravar no mouse** grava os níveis, os LODs e a taxa, com backup antes e releitura depois. No Dev, desligado sem `ALLOY_DEX_SAVE=enabled`. [Passou no aparelho](TESTING.md#gravação-no-aparelho--26122026) em 26/12/2026, pelo cabo e pelo receptor, com quatro gravações e o original devolvido.
 
 ## Mouse DEX na Stable e no pacote · 26/12/2026
 
-A Stable passa a ler e ajustar o mouse sem variável, e o pacote instala a regra udev. [Testado só com mouse simulado](TESTING.md#mouse-dex-na-stable-e-no-pacote). Espera a gravação no aparelho, conforme a [Onda 7](docs/NOTAS-USO.md#ordem-de-execução).
+A Stable passa a ler, ajustar e gravar no mouse sem variável, e o pacote instala a regra udev. A Stable e o pacote foram [testados só com mouse simulado](TESTING.md#mouse-dex-na-stable-e-no-pacote); os testes no aparelho usaram o Dev.
 
 ## REF-018 e REF-047 · Balanço e equalizador por canal · 23/12/2026
 

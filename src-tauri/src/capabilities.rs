@@ -44,6 +44,9 @@ pub enum Capability {
     DexRead,
     /// Live adjustment of DPI, LOD and report rate, never the mouse memory.
     DexAdjust,
+    /// Saving DPI levels, LOD and report rate in the mouse memory, only through
+    /// "Gravar no mouse".
+    DexSave,
 }
 
 /// Firmware combinations under which an operation was verified.
@@ -59,8 +62,9 @@ pub enum FirmwareScope {
     /// the udev rule. No other revision reaches the helper.
     VataRevision0105,
     /// Logitech DEX with the USB revisions, report descriptor and Model ID of
-    /// the bench. Adjusting also needs the known format of its memory, checked
-    /// by the core before each gesture.
+    /// the bench. Adjusting and saving also need the known format of its memory,
+    /// and saving the firmware versions of the bench, checked by the core before
+    /// each gesture.
     DexKnownModel,
 }
 
@@ -160,6 +164,13 @@ pub const STABLE_PROFILE: &[Release] = &[
         requires: &[Capability::DexRead],
         evidence: "Ajuste pelo app no aparelho, receptor e cabo (26/12/2026)",
     },
+    Release {
+        capability: Capability::DexSave,
+        models: DEX,
+        firmware: FirmwareScope::DexKnownModel,
+        requires: &[Capability::DexAdjust],
+        evidence: "Gravação pelo app no aparelho, receptor e cabo (26/12/2026)",
+    },
 ];
 
 /// Origin of a capability that has modes.
@@ -208,8 +219,7 @@ pub struct Grants {
     pub dex_read: bool,
     /// Live adjustment of the real DEX, never its memory.
     pub dex_adjust: bool,
-    /// "Gravar no mouse" on the real DEX. Development only, and each save on the
-    /// device needs its own authorization.
+    /// "Gravar no mouse" on the real DEX, never automatic.
     pub dex_save: bool,
     /// Development variables that this Stable process ignored, by name only.
     pub ignored: Vec<&'static str>,
@@ -296,7 +306,7 @@ impl Grants {
             vata_write: released(Capability::VataLightingWrite),
             dex_read: released(Capability::DexRead),
             dex_adjust: released(Capability::DexAdjust),
-            dex_save: false,
+            dex_save: released(Capability::DexSave),
             ignored: DEVELOPMENT_VARIABLES
                 .iter()
                 .copied()
@@ -487,9 +497,7 @@ mod tests {
         // or the bench fixture.
         assert_eq!(grants.vata_read, crate::inventory::vata::ReadMode::Helper);
         assert!(grants.vata_write);
-        assert!(grants.dex_read && grants.dex_adjust);
-        // The save waits for its acceptance on the device.
-        assert!(!grants.dex_save);
+        assert!(grants.dex_read && grants.dex_adjust && grants.dex_save);
     }
 
     #[test]
@@ -595,7 +603,9 @@ mod tests {
         assert!(!saves(dev, &ALL[..2]) && !saves(dev, &ALL[1..]));
         const WITHOUT_ADJUST: &[(&str, &str)] = &[ALL[0], ALL[2]];
         assert!(!saves(dev, WITHOUT_ADJUST));
-        assert!(!saves(ReleaseChannel::Stable, ALL));
+        let stable = ReleaseChannel::Stable;
+        assert!(saves(stable, &[]) && saves(stable, ALL));
+        assert!(saves(stable, &[("ALLOY_DEX_SAVE", "off")]));
     }
 
     #[test]

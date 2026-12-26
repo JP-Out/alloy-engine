@@ -120,11 +120,11 @@ O protocolo fica em `crates/alloy-core/src/dex/hidpp.rs` e a abertura do nó em 
 - **Falha.** "A alteração não foi aplicada.", e a leitura feita em seguida mostra o que está em uso. Nada é repetido nem desfeito sozinho.
 - **O que a tela mostra.** Em modo host, o sensor e a taxa lidos do mouse valem sobre o que estava pendente e aparecem como "Não gravado" quando diferem da memória. O mouse não informa o nível: se os valores não são os de nenhum nível, são do nível mostrado; com o Alloy recém-aberto, são do nível de DPI mais próximo. Um valor que o Alloy não oferece, posto por outro programa, deixa os ajustes indisponíveis até o mouse voltar ao onboard. A leitura nunca envia uma mudança.
 - **Volta ao onboard.** O mouse sai do modo host sozinho, depois de minutos parado, ao religar ou ao trocar de conexão. Os ajustes ficam na tela como "Não gravado" enquanto o Alloy estiver aberto, e só voltam a valer com o próximo gesto. Fechar o Alloy não devolve o mouse ao onboard: o ajuste vale até ele voltar sozinho.
-- **Gravar no mouse** fica desabilitado sem `ALLOY_DEX_SAVE=enabled`, com a dica "Operação em validação.".
+- **Gravar no mouse**, no Dev, fica desabilitado sem `ALLOY_DEX_SAVE=enabled`, com a dica "Operação em validação.".
 
 ### Gravação pelo app · 26/12/2026
 
-**Testada só com mouse simulado** ([registro](TESTING.md#gravação-no-mouse-dex-pelo-app)). Desligada sem `ALLOY_DEX_SAVE=enabled`, só no canal Dev e junto com as variáveis da leitura e do ajuste. Gravar no mouse real exige autorização.
+**[Passou no aparelho](TESTING.md#gravação-no-aparelho--26122026) em 26/12/2026, pelos dois transportes.** Liberada na Stable. No Dev, desligada sem `ALLOY_DEX_SAVE=enabled` junto com as variáveis da leitura e do ajuste. Um ensaio no mouse real exige autorização.
 
 - **Quando.** Só pelo botão **Gravar no mouse**, uma vez por clique. Nada é gravado sozinho, repetido nem restaurado.
 - **Antes.** O mouse volta ao onboard e o setor é lido duas vezes. São conferidos a unidade, as versões da bancada (mouse e receptor), o perfil 1 como único habilitado, o CRC, a memória igual à da última leitura e a carga: 30% com o cabo carregando, 50% pelo receptor, em duas leituras. O que faltar recusa a gravação, com "Falha na gravação", e nada é escrito.
@@ -132,7 +132,7 @@ O protocolo fica em `crates/alloy-core/src/dex/hidpp.rs` e a abertura do nó em 
 - **Envio.** O setor 1 inteiro, com a transação dos ensaios (8100.6, 16 × 8100.7 e 8100.8). Um pedido por vez, até 5 s por resposta. Fechar o Alloy espera a gravação terminar.
 - **Depois.** Duas leituras iguais ao que foi pedido. Só então aparece "Gravado", o bloqueio sai e o nível escolhido volta a valer ao vivo.
 - **Interrupção.** Se faltar a resposta da abertura ou de um bloco, o Alloy para sem enviar nem leituras, porque o mouse pode estar com a gravação aberta. Só a resposta do fechamento, perdida ou recusada, leva à releitura. Sem prova do resultado, a tela mostra "Gravação não confirmada" e o Alloy não envia mais nada ao mouse, nem depois de reaberto, até o cabo ou o receptor ser reconectado. Matar o processo no meio deixa a conexão bloqueada do mesmo jeito.
-- **Sem prova no aparelho.** O estado da memória depois de um envio cortado, e se uma gravação nova logo depois dele é segura. Se o mouse aplicasse os blocos aos poucos, o setor ficaria com CRC inválido: o Alloy deixaria os níveis indisponíveis e não teria como recuperar sozinho. O caminho seria o de `niveis.py --restaurar`, a partir do backup, com autorização própria.
+- **Sem prova no aparelho.** A recusa por carga baixa, o estado da memória depois de um envio cortado, e se uma gravação nova logo depois dele é segura. Se o mouse aplicasse os blocos aos poucos, o setor ficaria com CRC inválido: o Alloy deixaria os níveis indisponíveis e não teria como recuperar sozinho. O caminho seria o de `niveis.py --restaurar`, a partir do backup, com autorização própria.
 
 ## Recorte para o Figma
 
