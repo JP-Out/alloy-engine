@@ -8,8 +8,7 @@ A seção _Não publicado_ acumula o que já está na `main`. O PR _Prepara a re
 
 ### Adicionado
 
-- Logitech G PRO X SUPERLIGHT 2 DEX, **só no canal Dev**: o Alloy encontra o mouse real, pelo cabo ou pelo receptor, e lê identificação, bateria, níveis de DPI, LOD e taxa. Não ajusta nem grava nada nele. Exige `ALLOY_DEX_READ=read-only` e uma regra de acesso que o pacote não instala. Na Stable, o mouse continua fora.
-- DEX, **só no canal Dev e desligado por padrão**: ajuste ao vivo de DPI, LOD e taxa no mouse real, sem gravar na memória dele. Exige também `ALLOY_DEX_ADJUST=enabled`. Testado só com mouse simulado.
+- **Logitech G PRO X SUPERLIGHT 2 DEX**, pelo cabo ou pelo receptor: identificação, bateria, níveis de DPI, LOD e taxa, com ajuste ao vivo sem gravar na memória dele. O pacote instala a regra de acesso, restrita à interface de controle: depois de instalar, reconecte o receptor e o cabo do mouse. No canal Dev, exige `ALLOY_DEX_READ=read-only` e `ALLOY_DEX_ADJUST=enabled`.
 - Botões de minimizar, maximizar e fechar no próprio cabeçalho, no lugar da barra do sistema, em ambientes com gerenciador de janelas. O cabeçalho move a janela, e dois cliques maximizam ou restauram. No Hyprland nada muda, e em ambiente não reconhecido a barra do sistema continua.
 
 ### Alterado
@@ -23,7 +22,7 @@ A seção _Não publicado_ acumula o que já está na `main`. O PR _Prepara a re
 - O ícone da bandeja aparece logo que **Minimizar para a bandeja** é escolhido. Depois de **Iniciar minimizado**, ele podia não aparecer até a barra ser reiniciada.
 - Configurações: o leitor de tela lê os dados de **Sobre**, cada rótulo com o seu valor.
 - O contorno de foco só aparece ao navegar com Tab ou Shift+Tab. Antes, surgia também com o mouse, como ao cancelar **Editar dispositivo**, e ao apertar outras teclas.
-- ASTRO A50: sem o USB da base, Controles e Equalizador mostram o ícone de desconexão ao lado de **Desconectado**, e a linha **Headset** das Configurações mostra **Desconectado** em vez de **Sem resposta**. O mouse DEX, no canal Dev, usa os mesmos textos e o mesmo aviso.
+- ASTRO A50: sem o USB da base, Controles e Equalizador mostram o ícone de desconexão ao lado de **Desconectado**, e a linha **Headset** das Configurações mostra **Desconectado** em vez de **Sem resposta**. O mouse DEX usa os mesmos textos e o mesmo aviso.
 
 ## [0.3.0] - 2026-12-25
 

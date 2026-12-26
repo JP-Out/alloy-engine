@@ -162,7 +162,7 @@ Os itens 1 e 2 andam em sequência; os itens 3 a 6 são independentes e podem an
 2. Ajuste ao vivo de DPI, LOD e taxa.
 3. [Ensaio dos níveis](../diagnosticos/logitech-dex/PERFIL.md#ensaio-dos-níveis-de-dpi--ref-050), com quatro gravações. Não depende do passo 2.
 4. **Gravar no mouse** no aparelho, depois dos passos 2 e 3.
-5. Liberação na Stable, com a regra udev no pacote.
+5. Liberação na Stable, com a regra udev no pacote. Código preparado em 26/12/2026 e [testado só com mouse simulado](../TESTING.md#mouse-dex-na-stable-e-no-pacote); entra depois do passo 4.
 
 **Fora da v0.4.0:** a REF-075 (pesquisa nas Configurações) segue sem onda definida, a REF-051 segue guardada como ideia e a REF-068 espera uma nova ocorrência.
 

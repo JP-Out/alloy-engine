@@ -2652,6 +2652,26 @@ Só leitura, sem ajuste nem gravação. Instalar a regra e abrir o app no comput
 
 **Falta no aparelho, com autorização própria:** escolher um nível, mudar DPI, LOD e taxa pelo cabo e pelo receptor, sentir a mudança no ponteiro, conferir com a sonda e devolver o mouse ao onboard. Nada disso grava na memória.
 
+## Mouse DEX na Stable e no pacote
+
+**Só com mouse simulado, em 26/12/2026.** Nada instalado no computador do usuário nem enviado ao aparelho.
+
+- **Automatizado** (`capabilities.rs`, `tests/packaging.test.mjs`): a Stable lê e ajusta sem variável, e nenhuma variável muda isso; o Dev mantém as duas; o pacote instala as três regras; a regra do DEX cobre os mesmos produtos e revisões que o app abre.
+- **Aplicativo Stable compilado, WebKitGTK**, sem nenhuma troca no binário, com um mouse HID++ simulado num pseudoterminal no lugar do `hidraw`:
+
+| Condição | Resultado |
+| --- | --- |
+| Cabo e receptor | Níveis lidos; nível 3, 4.000 DPI, LOD 1 e taxa ajustados e conferidos; **Gravar no mouse** desabilitado; nenhuma gravação e memória igual |
+| `ALLOY_DEX_READ=off` e `ALLOY_DEX_ADJUST=off` | Igual: a Stable ignora as variáveis |
+| Sem acesso, pelo cabo | O mouse aparece com "Sem resposta" e nada ajustável |
+| Sem acesso, pelo receptor | O mouse não aparece |
+| Sem mouse | Home sem dispositivos |
+
+- **Regra** (`udevadm test` do systemd 255, com `/sys` simulado): `uaccess` só na interface 02 de `046d:c0a0` `3703` e de `046d:c54d` `1404`. Sem acesso: interfaces 00 e 01, nó do mouse pareado, outras revisões, outro mouse Logitech, VATA PRO e as demais interfaces do A50.
+- **Receita:** a função `package()` do `PKGBUILD`, executada fora do `makepkg`, gera a árvore com a regra e a documentação do mouse, e as mensagens do `.install` saem na instalação e na atualização da 0.3.0.
+
+**Falta:** compilar o pacote em chroot limpo, com `namcap`; instalar no computador do usuário e conferir as ACLs; o aceite do ajuste e da gravação no aparelho.
+
 ## REF-018 e REF-047 · Balanço e equalizador por canal
 
 **Automatizado, sem headset.** `audio_control.rs` cobre a posição publicada, o volume ajustado com o balanço numa ponta, a mudança externa de volume, a troca e a falta de uma saída e o bloqueio sem a concessão. `tests/dom/balance.test.mjs` cobre a tela: motivo do bloqueio, gesto, **Centralizar** e aviso de ajuste externo. Os testes `closing_*` cobrem a devolução ao fechar, com saídas simuladas e a mesma fila do app: as duas pontas, uma posição intermediária, o centro, a tela já oculta, um volume escolhido no Alloy, um volume mudado por outro programa antes e durante o fechamento, e a falta das saídas. `a_balance_that_failed_*` cobre um balanço sem conclusão, seguido de um volume escolhido no Alloy ou em outro programa. `opening_after_a_crash_*` e `a_crash_in_the_middle_*` cobrem a devolução ao abrir depois de uma queda, inclusive no meio de uma escrita, com outro volume e com outra saída. `a_gesture_right_after_*` cobre um balanço pedido assim que as saídas aparecem, e `a_refused_headset_*`, a trava com outra instância, sem mexer na tela. As duas bancadas do ensaio abaixo rodam inteiras com saídas e headset simulados, inclusive com escrita sem confirmação e com outro programa mudando o volume no meio.

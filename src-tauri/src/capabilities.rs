@@ -40,6 +40,10 @@ pub enum Capability {
     VataLightingRead,
     /// VATA PRO lighting writes released in 07.5, only through the helper.
     VataLightingWrite,
+    /// Finding the Logitech DEX, by cable or receiver, and reading it.
+    DexRead,
+    /// Live adjustment of DPI, LOD and report rate, never the mouse memory.
+    DexAdjust,
 }
 
 /// Firmware combinations under which an operation was verified.
@@ -54,6 +58,10 @@ pub enum FirmwareScope {
     /// the core in the application and again in the helper, and matched by
     /// the udev rule. No other revision reaches the helper.
     VataRevision0105,
+    /// Logitech DEX with the USB revisions, report descriptor and Model ID of
+    /// the bench. Adjusting also needs the known format of its memory, checked
+    /// by the core before each gesture.
+    DexKnownModel,
 }
 
 /// One capability released for product use, with its provenance.
@@ -71,6 +79,7 @@ pub struct Release {
 
 const A50: &[DeviceModel] = &[DeviceModel::AstroA50Gen4PcXbox];
 const VATA: &[DeviceModel] = &[DeviceModel::RedragonVataProAbnt2];
+const DEX: &[DeviceModel] = &[DeviceModel::LogitechSuperlight2Dex];
 
 /// Capabilities of the Stable release. Anything absent stays unavailable.
 pub const STABLE_PROFILE: &[Release] = &[
@@ -137,6 +146,20 @@ pub const STABLE_PROFILE: &[Release] = &[
         requires: &[Capability::VataLightingRead],
         evidence: "Gates 1 a 6 da 07.5 e bancada da velocidade 0-5 do Spectrum",
     },
+    Release {
+        capability: Capability::DexRead,
+        models: DEX,
+        firmware: FirmwareScope::DexKnownModel,
+        requires: &[],
+        evidence: "Leitura pelo app no aparelho, receptor e cabo (25/12/2026)",
+    },
+    Release {
+        capability: Capability::DexAdjust,
+        models: DEX,
+        firmware: FirmwareScope::DexKnownModel,
+        requires: &[Capability::DexRead],
+        evidence: "Bancada D01 a D37; ajuste pelo app ainda sem aceite no aparelho",
+    },
 ];
 
 /// Origin of a capability that has modes.
@@ -181,10 +204,9 @@ pub struct Grants {
     /// Lighting writes of the VATA PRO (07.5), only through the setgid helper
     /// or, in Development, the labelled bench fixture.
     pub vata_write: bool,
-    /// Finding and reading the Logitech DEX. Development only.
+    /// Finding and reading the Logitech DEX.
     pub dex_read: bool,
-    /// Live adjustment of the real DEX, never its memory. Development only, and
-    /// using it on the device needs its own authorization.
+    /// Live adjustment of the real DEX, never its memory.
     pub dex_adjust: bool,
     /// Development variables that this Stable process ignored, by name only.
     pub ignored: Vec<&'static str>,
@@ -209,7 +231,8 @@ pub const DEVELOPMENT_VARIABLES: &[&str] = &[
 ];
 
 /// Released in Stable for the catalog models of its entry. Each capability
-/// belongs to the protocol of one model: the ASTRO A50 Gen 4 or the VATA PRO.
+/// belongs to the protocol of one model: the ASTRO A50 Gen 4, the VATA PRO or
+/// the Logitech DEX.
 fn released(capability: Capability) -> bool {
     let Some(entry) = STABLE_PROFILE
         .iter()
@@ -267,8 +290,8 @@ impl Grants {
                 crate::inventory::vata::ReadMode::Disabled
             },
             vata_write: released(Capability::VataLightingWrite),
-            dex_read: false,
-            dex_adjust: false,
+            dex_read: released(Capability::DexRead),
+            dex_adjust: released(Capability::DexAdjust),
             ignored: DEVELOPMENT_VARIABLES
                 .iter()
                 .copied()
@@ -456,6 +479,7 @@ mod tests {
         // or the bench fixture.
         assert_eq!(grants.vata_read, crate::inventory::vata::ReadMode::Helper);
         assert!(grants.vata_write);
+        assert!(grants.dex_read && grants.dex_adjust);
     }
 
     #[test]
@@ -514,7 +538,7 @@ mod tests {
     }
 
     #[test]
-    fn the_dex_is_read_only_in_development_and_on_request() {
+    fn the_dex_needs_an_opt_in_in_development_and_none_in_stable() {
         let grants = |channel, value: &'static str| {
             Grants::resolve(channel, move |name| {
                 (name == "ALLOY_DEX_READ").then(|| value.to_owned())
@@ -525,7 +549,10 @@ mod tests {
         for other in ["", "enabled", "write", "READ-ONLY"] {
             assert!(!grants(ReleaseChannel::Development, other), "{other}");
         }
-        assert!(!grants(ReleaseChannel::Stable, "read-only"));
+        // The Stable profile grants it, and no value of the variable narrows it.
+        for value in ["read-only", "", "off"] {
+            assert!(grants(ReleaseChannel::Stable, value), "{value}");
+        }
     }
 
     #[test]
@@ -538,7 +565,11 @@ mod tests {
         assert!(!adjusts(dev, &[READ]));
         assert!(!adjusts(dev, &[ADJUST]));
         assert!(!adjusts(dev, &[READ, ("ALLOY_DEX_ADJUST", "1")]));
-        assert!(!adjusts(ReleaseChannel::Stable, &[READ, ADJUST]));
+        assert!(adjusts(ReleaseChannel::Stable, &[]));
+        assert!(adjusts(
+            ReleaseChannel::Stable,
+            &[("ALLOY_DEX_ADJUST", "off")]
+        ));
     }
 
     #[test]
@@ -581,15 +612,20 @@ mod tests {
     #[test]
     fn the_profile_is_closed_under_its_dependencies() {
         for entry in STABLE_PROFILE {
-            assert!(entry.models == A50 || entry.models == VATA);
-            // The VATA PRO entries only cover its own revision, and the A50
-            // entries never use it.
-            assert_eq!(
-                entry.models == VATA,
-                entry.firmware == FirmwareScope::VataRevision0105,
-                "{:?}",
-                entry.capability
-            );
+            assert!([A50, VATA, DEX].contains(&entry.models));
+            // The VATA PRO and DEX entries only cover their own verified
+            // identity, and the A50 entries never use them.
+            for (models, scope) in [
+                (VATA, FirmwareScope::VataRevision0105),
+                (DEX, FirmwareScope::DexKnownModel),
+            ] {
+                assert_eq!(
+                    entry.models == models,
+                    entry.firmware == scope,
+                    "{:?}",
+                    entry.capability
+                );
+            }
             assert!(!entry.evidence.is_empty());
             for required in entry.requires {
                 assert!(
