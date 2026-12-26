@@ -2499,7 +2499,7 @@ Operações: `poll` (consulta periódica), `setting` (ajuste ao vivo), `memory_r
 - **Núcleo** (`crates/alloy-core/src/dex/`): imagem do setor, CRC, faixas e passos do DPI, o que pode ser gravado por transporte e a sessão (ajuste, escolha de nível, gravação parcial, falha, falta de confirmação e volta ao onboard).
 - **Shell** (`src-tauri/src/inventory/dex.rs`): cenários, revisão, instância trocada e bloqueio.
 - **Tela** (`tests/dex.test.mjs`, `tests/dom/dex.test.mjs`): níveis, eixos, LOD, taxa, estados do botão, teclado e inglês.
-- **Roteiro da bancada** (`diagnosticos/logitech-dex/test_niveis.py`): sequência inteira, retomada, falha e restauração com um mouse em memória.
+- **Roteiro da bancada** (`diagnosticos/logitech-dex/test_niveis.py`): sequência inteira, retomada, falha, interrupção e restauração com um mouse em memória. Em 25/12/2026 o executor também rodou inteiro contra um mouse simulado no Linux, com nós, permissões e terminal reais; nada rodou no aparelho.
 
 A demonstração usa `ALLOY_SIMULATION_SCENARIO=present` e, opcionalmente, `ALLOY_DEX_DEMO`: `receiver` (padrão), `cable`, `disconnected`, `no_response`, `change_failure`, `save_failure`, `save_unconfirmed`, `idle`, `released` e `read_only`.
 
