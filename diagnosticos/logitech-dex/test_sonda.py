@@ -1,8 +1,36 @@
 """Simulação offline. Nunca abre hidraw."""
+from pathlib import Path
+import tempfile
 import unittest
 from unittest.mock import patch
 
 import sonda
+
+
+class TestLocalizar(unittest.TestCase):
+    def test_ignora_o_no_do_mouse_pareado_abaixo_da_interface(self):
+        with tempfile.TemporaryDirectory() as raiz:
+            usb, classe = Path(raiz) / "usb", Path(raiz) / "hidraw"
+            interface = usb / "1-2:1.2"
+            receptor = interface / "0003:046D:C54D.0005"
+            classe.mkdir()
+            for nome, pai in (("hidraw4", receptor), ("hidraw5", receptor / "0003:046D:40B8.0006")):
+                no = pai / "hidraw" / nome
+                no.mkdir(parents=True)
+                (no / "device").symlink_to(pai)
+                (classe / nome).symlink_to(no)
+            for pasta, campos in ((usb / "1-2", dict(idVendor="046d", idProduct="c54d",
+                                                     bcdDevice="1404", product="USB Receiver")),
+                                  (interface, dict(bInterfaceNumber="02"))):
+                pasta.mkdir(exist_ok=True)
+                for nome, valor in campos.items():
+                    (pasta / nome).write_text(valor)
+            info = dict(rw_for_process=True, descriptor_sha256=(
+                "d0eeed76ea11ef958a199263e9be1a5399e7365c45d5c2726d1e6778140912ee"))
+            with patch("sonda.hid.USB", usb), patch("sonda.hid.HIDRAW", classe), \
+                    patch("sonda.hid.raw_info", return_value=info):
+                achado = sonda.localizar("c54d", "1404", "USB Receiver")
+            self.assertEqual(achado[0].name, "hidraw4")
 
 
 class TestConsulta(unittest.TestCase):

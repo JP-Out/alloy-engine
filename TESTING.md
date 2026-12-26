@@ -130,7 +130,7 @@ A PSS inicial da Home ficou 38,16 MiB acima da referência da Etapa 02. Nesta s�
 - Validar a decoração da janela em Hyprland, em uma sessão Linux convencional e em sessão desconhecida ou aninhada. Incluir X11 e Wayland com perfis de janela diferentes, além de XWayland em sessão tiling. Simular identificadores XDG ausentes, herdados e contraditórios e confirmar o fallback sem depender de comandos do compositor. Em Windows e macOS, executar a matriz quando cada plataforma entrar no escopo de suporte.
 - Simular e ensaiar decoração nativa presente, ausente, imposta pelo compositor e de estado desconhecido. Confirmar que há no máximo um conjunto de botões e que as ações exibidas funcionam. Testar alteração em tempo real, aplicação adiada para a próxima abertura, falha durante a mudança e recuperação da janela. Verificar arraste, redimensionamento, minimizar, maximizar/restaurar ou tela cheia conforme as convenções de cada plataforma suportada.
 - Capturar a Home, as telas dos dispositivos e as Configurações globais com os botões personalizados presentes e ausentes nos dois temas. Conferir altura de 60 px e o mesmo eixo da marca dentro da área cliente, região de controles nativos quando aplicável, disponibilidade de Tema e Configurações e ordem de foco sem alvos invisíveis.
-- Exercitar fechamento pelo botão nativo, atalho ou comando normal do compositor e botão Alloy. Para **Encerrar**, confirmar saída limpa. Para **Minimizar para a bandeja**, confirmar interceptação, janela ocultada e retorno por **Abrir** com bandeja funcional. Sem host, verificar encerramento com a preferência preservada. Simular falha de ocultação e perda do host com a janela oculta, garantindo uma janela recuperável. Verificar que **Sair** e o fim normal da sessão encerram de fato e que eventos repetidos não iniciam duas transições.
+- Exercitar fechamento pelo botão nativo, atalho ou comando normal do compositor e botão Alloy. Para **Encerrar**, confirmar saída limpa. Para **Minimizar para a bandeja**, confirmar interceptação, janela ocultada e retorno por **Abrir** com bandeja funcional. Sem host, verificar encerramento com a preferência preservada. Simular falha de ocultação. Na perda do host com a janela oculta, conferir que ela continua oculta, que o ícone volta com a barra e que o lançador a abre. Verificar que **Sair** e o fim normal da sessão encerram de fato e que eventos repetidos não iniciam duas transições.
 - Confirmar persistência da escolha solicitada, reavaliação ao mudar de sessão, exportação/importação para outro ambiente, importação parcial sem o campo e restauração para **Automático**. Registrar versão do SO, compositor, backend, decoração efetiva e qualquer limitação de aplicação. [Política de janelas](ARCHITECTURE.md#decoração-e-controles-de-janela) · [Configuração de Aparência](APP_SETTINGS.md#aparência)
 
 ## REF-026 · Notificações com a janela oculta
@@ -2499,7 +2499,7 @@ Operações: `poll` (consulta periódica), `setting` (ajuste ao vivo), `memory_r
 - **Núcleo** (`crates/alloy-core/src/dex/`): imagem do setor, CRC, faixas e passos do DPI, o que pode ser gravado por transporte e a sessão (ajuste, escolha de nível, gravação parcial, falha, falta de confirmação e volta ao onboard).
 - **Shell** (`src-tauri/src/inventory/dex.rs`): cenários, revisão, instância trocada e bloqueio.
 - **Tela** (`tests/dex.test.mjs`, `tests/dom/dex.test.mjs`): níveis, eixos, LOD, taxa, estados do botão, teclado e inglês.
-- **Roteiro da bancada** (`diagnosticos/logitech-dex/test_niveis.py`): sequência inteira, retomada, falha e restauração com um mouse em memória.
+- **Roteiro da bancada** (`diagnosticos/logitech-dex/test_niveis.py`): sequência inteira, retomada, falha, interrupção e restauração com um mouse em memória. Em 25/12/2026 o executor também rodou inteiro contra um mouse simulado no Linux, com nós, permissões e terminal reais; nada rodou no aparelho.
 
 A demonstração usa `ALLOY_SIMULATION_SCENARIO=present` e, opcionalmente, `ALLOY_DEX_DEMO`: `receiver` (padrão), `cable`, `disconnected`, `no_response`, `change_failure`, `save_failure`, `save_unconfirmed`, `idle`, `released` e `read_only`.
 
@@ -2733,7 +2733,7 @@ Para refazer os desenhos a partir do Figma: `node scripts/alloy-core-drawings.mj
 | Primeira abertura por `--autostart` no Hyprland | O texto e o botão somem |
 | `--autostart` com o Alloy aberto | Sai em 2 s, sem segunda instância |
 | Iniciar minimizado | Só o ícone na bandeja; abrir pelo lançador mostra a janela |
-| Bandeja que some, ou ausente por 20 s | A janela aparece |
+| Bandeja que some, ou ausente por 20 s | A janela aparece. Desde a [REF-079](#ref-079--encerrar-a-barra-não-abre-o-alloy), só na bandeja ausente por 20 s |
 | Pasta de início automático impossível de gravar | A chave continua desligada, com o motivo na linha |
 | Restaurar padrões (conferido na revisão) | A entrada é removida |
 
@@ -2809,6 +2809,8 @@ Aparência sem **Controles de janela** no tema claro, e a janela sem barra nos d
 
 **Limites.** O Orca não foi ouvido. Falta conferir no WebKitGTK do computador do usuário.
 
+**Junção com a main `73e2848` (26/12/2026).** `npm test`, `lint`, `typecheck` e `format:check` repetidos na interface, sem falha.
+
 ## Release v0.3.0
 
 ### Verificações do CI fora do GitHub (25/12/2026)
@@ -2863,3 +2865,24 @@ O responsável aprovou o merge do PR #122 e a tag. Compilado no computador do us
 | Atualização e volta, em chroot | A partir da 0.2.0-1 e da 0.2.0-1.1, com volta idêntica, e por cima do candidato |
 | Sistema real | Instalado às 17:51 (horário de Brasília). O programa é idêntico ao do pacote, e o auxiliar ficou `2755 root:alloy-hid`. **Sobre** mostra `0.3.0 · 623aebb`. No Hyprland, não há barra, botão de fechar nem **Controles de janela**, com **Sempre exibir** salvo antes no perfil. As preferências ficaram iguais |
 | Publicação | GitHub Releases `v0.3.0`, às 17:53, com o ok do responsável, o pacote e o `SHA256SUMS`. O pacote baixado da release é idêntico ao local |
+
+## REF-079 · Encerrar a barra não abre o Alloy
+
+**App compilado, 26/12/2026.** Build Stable de depuração em `/usr/bin`, no contêiner, com sway, Waybar 0.9.24 real e capturas da tela. Os dois defeitos foram reproduzidos antes da correção.
+
+| Caso | Antes | Depois |
+| --- | --- | --- |
+| Fechar para a bandeja e encerrar a Waybar | A janela abria | Continua oculta |
+| **Iniciar minimizado** e encerrar a Waybar | A janela abria, como registrado na REF-069 | Continua oculta |
+| Abrir a Waybar de novo | A janela já estava aberta | O ícone volta, com a janela oculta |
+| **Iniciar minimizado**, abrir, entrar em Configurações e trocar **Encerrar** por **Minimizar para a bandeja** | O ícone não aparecia, e fechar deixava o Alloy sem ícone | O ícone aparece na hora |
+| Trocar para **Encerrar** e de volta para a bandeja | Não ensaiado | O ícone some e reaparece |
+| Alloy aberto antes da Waybar | Não ensaiado | O ícone aparece quando a barra chega |
+| **Abrir** no menu do ícone, depois de a barra voltar | Não ensaiado | A janela abre |
+| Waybar encerrada e Alloy aberto pelo lançador | Não ensaiado | A janela abre |
+| Fechar a janela sem nenhuma barra | Não ensaiado | O Alloy encerra, como já previsto |
+| **Iniciar minimizado** sem nenhuma barra | Não ensaiado | A janela abre depois de 20 s |
+
+**Automatizado.** `platform::linux` cobre a espera da bandeja no início automático. **Não ensaiado:** o Hyprland e a Waybar do computador do usuário, GNOME, KDE e X11.
+
+**Revisão (26/12/2026).** A revisão independente do commit `f1c0e09` não achou defeitos e repetiu os casos principais no app compilado, em sway com bandeja simulada. Depois da junção com o ícone branco (PR #135), as suítes de Rust passaram: 554 testes, 22 ignorados. O usuário autorizou o merge no mesmo dia.
