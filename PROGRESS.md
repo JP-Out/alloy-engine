@@ -227,6 +227,10 @@ Identificação, bateria e notificações com mouse simulado, conforme as imagen
 
 O app encontra o DEX pelo cabo ou pelo receptor e lê identificação, bateria e níveis de DPI, sem ajustar nem gravar. Só no Dev, com `ALLOY_DEX_READ=read-only`. [Escopo liberado](IMPLEMENTATION_PLAN.md#mouse-dex--escopo-liberado). A leitura [passou no aparelho](TESTING.md#resultado-no-aparelho--25122026) em 25/12/2026.
 
+## Ajuste ao vivo do mouse DEX · 25/12/2026
+
+DPI, LOD, taxa e escolha de nível valem na hora, sem gravar na memória. Só no Dev, desligado sem `ALLOY_DEX_ADJUST=enabled`. [Passou no aparelho](TESTING.md#ajuste-ao-vivo-no-aparelho--26122026) em 26/12/2026, pelo cabo e pelo receptor. **Gravar no mouse** segue bloqueado no mouse real.
+
 ## REF-018 e REF-047 · Balanço e equalizador por canal · 23/12/2026
 
 [Causa do bloqueio](docs/NOTAS-USO.md#ref-018--investigar-e-validar-o-controle-de-balanço-gamechat-do-headset) identificada: o balanço existe e ficou fora da Stable por falta de ensaio em toda a faixa. [Roteiro único](TESTING.md#ref-018-e-ref-047--balanço-e-equalizador-por-canal) executado no A50 em 23/12/2026: o balanço funciona em toda a faixa e o equalizador atua só no canal Game. Balanço liberado na Stable, sem o selo **Experimental**. Ao fechar, o Alloy [devolve o volume](ASTRO_A50.md#ao-fechar-o-alloy-e-depois-de-uma-queda) que o balanço baixou; depois de uma queda, devolve ao abrir. A devolução ao fechar [passou no A50](TESTING.md#devolução-ao-fechar-no-a50--24122026) em 24/12/2026. PR #94.
