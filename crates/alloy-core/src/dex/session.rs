@@ -45,8 +45,10 @@ pub trait Mouse {
 pub enum WriteStop {
     /// Before the mouse accepted anything.
     Refused,
-    /// After the mouse may have started it. It may still wait for the rest.
-    Interrupted,
+    /// After the mouse may have started it, with the write still open.
+    Open,
+    /// At the last part: the mouse had everything and may have stored it.
+    Closing,
 }
 
 /// Which points the save may write.
@@ -276,15 +278,21 @@ impl Session {
         if mouse.mode()? != Mode::Onboard {
             return Err(Fault);
         }
-        // The answer alone proves nothing: the memory decides. An interrupted
-        // write is over only if the memory already has the new image.
         let written = mouse.write_sector(&candidate);
+        // Nothing else is sent while the write may be open, not even a reading:
+        // the bench never read this mouse in that state.
+        if written == Err(WriteStop::Open) {
+            self.save = DexSave::Unconfirmed;
+            return Err(Fault);
+        }
+        // The answer alone proves nothing: the memory decides. A write that did
+        // not confirm its end is over only if the memory has the new image.
         match stable_sector(mouse) {
             Ok(sector) if sector == candidate => {
                 (self.sector, self.stored) = (candidate, next);
                 self.save = DexSave::Idle;
             }
-            Ok(sector) if sector == self.sector && written != Err(WriteStop::Interrupted) => {}
+            Ok(sector) if sector == self.sector && written != Err(WriteStop::Closing) => {}
             _ => {
                 self.save = DexSave::Unconfirmed;
                 return Err(Fault);

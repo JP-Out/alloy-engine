@@ -130,7 +130,7 @@ O protocolo fica em `crates/alloy-core/src/dex/hidpp.rs` e a abertura do nó em 
 - **Backup.** O setor original e o novo vão para o disco, e a conexão USB fica bloqueada, antes do primeiro byte ([registros](DATA_MODEL.md)).
 - **Envio.** O setor 1 inteiro, com a transação dos ensaios (8100.6, 16 × 8100.7 e 8100.8). Um pedido por vez, até 5 s por resposta. Fechar o Alloy espera a gravação terminar.
 - **Depois.** Duas leituras iguais ao que foi pedido. Só então aparece "Gravado", o bloqueio sai e o nível escolhido volta a valer ao vivo.
-- **Interrupção.** Sem prova do resultado, a tela mostra "Gravação não confirmada" e o Alloy não envia mais nada ao mouse, nem depois de reaberto, até o cabo ou o receptor ser reconectado. Matar o processo no meio deixa a conexão bloqueada do mesmo jeito.
+- **Interrupção.** Se faltar a resposta da abertura ou de um bloco, o Alloy para sem enviar nem leituras, porque o mouse pode estar com a gravação aberta. Só a resposta do fechamento, perdida ou recusada, leva à releitura. Sem prova do resultado, a tela mostra "Gravação não confirmada" e o Alloy não envia mais nada ao mouse, nem depois de reaberto, até o cabo ou o receptor ser reconectado. Matar o processo no meio deixa a conexão bloqueada do mesmo jeito.
 - **Sem prova no aparelho.** O estado da memória depois de um envio cortado, e se uma gravação nova logo depois dele é segura. Se o mouse aplicasse os blocos aos poucos, o setor ficaria com CRC inválido: o Alloy deixaria os níveis indisponíveis e não teria como recuperar sozinho. O caminho seria o de `niveis.py --restaurar`, a partir do backup, com autorização própria.
 
 ## Recorte para o Figma

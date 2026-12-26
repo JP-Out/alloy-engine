@@ -860,15 +860,15 @@ impl<T: ReportIo> Mouse for Device<'_, T> {
         }
         self.write(Write::Open).map_err(|failure| match failure {
             Failure::Refused(_) => WriteStop::Refused,
-            _ => WriteStop::Interrupted,
+            _ => WriteStop::Open,
         })?;
         for bytes in sector.chunks(BLOCK) {
             let mut block = [0; BLOCK];
             block[..bytes.len()].copy_from_slice(bytes);
             self.write(Write::Block(block))
-                .map_err(|_| WriteStop::Interrupted)?;
+                .map_err(|_| WriteStop::Open)?;
         }
-        self.write(Write::Close).map_err(|_| WriteStop::Interrupted)
+        self.write(Write::Close).map_err(|_| WriteStop::Closing)
     }
 }
 
@@ -1567,6 +1567,12 @@ mod tests {
                 bench.stop = Some((part, stop));
                 let saved = save_mouse(&mut bench, link, &mut drafts).unwrap();
                 assert_eq!(writes(&bench), part, "nada depois da parada");
+                // With the write open, not even a reading. A refused opening
+                // left nothing open, and the last part is proved by reading.
+                let last = bench.sent.iter().rposition(Request::writes_memory).unwrap();
+                let after = bench.sent.len() - last - 1;
+                let reads = part == 18 || (part, stop) == (1, Stop::Refused);
+                assert_eq!(after > 0, reads, "{part} {stop:?}: {after} depois");
                 let expected = match (part, stop) {
                     // The mouse did not accept the write.
                     (1, Stop::Refused) => DexSave::Failed,

@@ -2667,7 +2667,7 @@ Gravar pelo Alloy não fez parte deste teste.
 
 **Só com mouse simulado, em 26/12/2026. Nunca usada no aparelho.** [O que o app envia](LOGITECH_DEX.md#gravação-pelo-app--26122026).
 
-- **Protocolo** (`crates/alloy-core/src/dex/hidpp.rs`): bytes da transação pelos dois transportes, parada em cada uma das 18 partes (recusada, perdida ou aplicada sem resposta) sem nenhum envio depois, e recusa por carga, versão, modelo, perfis, memória mudada, falta de resposta ou falta de backup.
+- **Protocolo** (`crates/alloy-core/src/dex/hidpp.rs`): bytes da transação pelos dois transportes, parada em cada uma das 18 partes (recusada, perdida ou aplicada sem resposta) sem reenvio, e recusa por carga, versão, modelo, perfis, memória mudada, falta de resposta ou falta de backup. Com a gravação aberta, da abertura sem resposta ao último bloco (partes 1 a 17), nada mais é enviado, nem leituras. Só a parte 18, o fechamento, é seguida da releitura que decide o resultado. Uma abertura recusada pelo mouse não deixa gravação aberta e também é seguida de releitura.
 - **Registros** (`discovery/dex_save.rs`): backup e bloqueio no disco antes da gravação, bloqueio retirado só com desfecho conhecido e registrado, disco sem permissão.
 - **Inventário** (`inventory/dex/board.rs`, `capabilities.rs`): uma gravação por vez, tela desatualizada, falha até o próximo ajuste, dúvida até a próxima conexão e a variável própria.
 - **Aplicativo Dev compilado, WebKitGTK**, sem trocar nada no binário, acionado pela árvore de acessibilidade, com o mouse HID++ simulado. 18 situações, duas vezes seguidas:
@@ -2679,7 +2679,7 @@ Gravar pelo Alloy não fez parte deste teste.
 | Sem `ALLOY_DEX_SAVE` | Botão desabilitado |
 | Carga baixa, mouse que recusa, disco sem lugar para o backup | "Falha na gravação", nada escrito, ajuste mantido; tentar de novo grava |
 | Última resposta perdida | A releitura prova o resultado: "Gravado" |
-| Resposta perdida na abertura ou num bloco, mouse desligado no meio | "Gravação não confirmada"; nada mais é enviado, nem com o Alloy reaberto, até reconectar |
+| Resposta perdida na abertura ou num bloco, mouse desligado no meio | "Gravação não confirmada"; nada mais é enviado desde a resposta perdida, nem leituras, nem com o Alloy reaberto, até reconectar |
 | Cabo ou receptor retirado no meio | A conexão nova é lida, nada é refeito |
 | Blocos aplicados aos poucos e cortados | Depois de reconectar, níveis indisponíveis |
 | Fechar a janela no meio | A gravação termina antes de o Alloy fechar |

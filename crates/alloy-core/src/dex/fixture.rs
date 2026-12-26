@@ -152,12 +152,12 @@ impl Mouse for SimulatedMouse {
     }
 
     fn write_sector(&mut self, sector: &Sector) -> Result<(), WriteStop> {
-        self.answer(()).map_err(|_| WriteStop::Interrupted)?;
+        self.answer(()).map_err(|_| WriteStop::Open)?;
         self.writes += 1;
         let fault = self.write_fault.take();
         match fault {
             Some(WriteFault::Refused) => return Err(WriteStop::Refused),
-            Some(WriteFault::Open) => return Err(WriteStop::Interrupted),
+            Some(WriteFault::Open) => return Err(WriteStop::Open),
             Some(WriteFault::Torn) => {
                 self.sector[..32].copy_from_slice(&sector[..32]);
                 self.sector[SECTOR - 1] ^= 0xff;
@@ -168,7 +168,7 @@ impl Mouse for SimulatedMouse {
             self.load_onboard();
         }
         if fault.is_some() {
-            Err(WriteStop::Interrupted)
+            Err(WriteStop::Closing)
         } else {
             Ok(())
         }
