@@ -53,6 +53,15 @@
   min-inline-size: 0;
 }
 
+/* REF-086: a espera fica junto do título; o campo de pesquisa não se move. */
+.settings-heading:has(> .wait-notice) h1 {
+  flex: none;
+}
+
+.settings-heading > .wait-notice {
+  margin-inline-end: auto;
+}
+
 /* Pesquisa (REF-075): campo na linha do título, sem ocupar altura. A borda azul
    marca o campo em uso ou com texto, também com o mouse, como no desenho. */
 .settings-search {
@@ -507,6 +516,14 @@
   }
   .settings-search,
   .settings-heading[data-search-open] .settings-search-open {
+    display: none;
+  }
+  /* Sem largura para o texto: só a roda. O leitor de tela segue lendo. */
+  .settings-heading > .wait-notice {
+    gap: 0;
+    font-size: 0;
+  }
+  .settings-heading[data-search-open] > .wait-notice {
     display: none;
   }
   .settings-heading[data-search-open] {

@@ -1,4 +1,10 @@
-import { useContext, useId, type ReactNode, type RefObject } from "react";
+import {
+  useContext,
+  useId,
+  useRef,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import type {
   AstroAudioRoute,
   AstroSnapshot,
@@ -11,6 +17,7 @@ import type {
 } from "../../lib/contracts";
 import type { Personalization } from "../../lib/ipc";
 import { useText, type Text } from "../../lib/i18n";
+import { PageMotion, WaitNotice } from "../../lib/wait";
 import { modelEntry } from "../../lib/device-catalog";
 import { Select } from "../../components/ui/select";
 import { Choice, Switch } from "../settings/controls";
@@ -22,7 +29,7 @@ import { SettingsSaveHeader } from "./settings-save";
 import { lockedValue, saveLocks } from "./settings-save-state";
 import { AstroHeaderStatus, statuses } from "./header-status";
 import { PhysicalSafetyNotice, UsbBlockedNotice, usbBlocked } from "./safety";
-import { physicalAllowed } from "./safety-state";
+import { physicalAllowed, physicalSafetyText } from "./safety-state";
 import {
   AstroCard,
   BalanceControl,
@@ -72,9 +79,18 @@ export function AstroPage(props: AstroProps) {
     device.generation,
     visible ? (settings ? "settings" : "controls") : null,
   );
-  const snapshot = controller.snapshot;
+  const { snapshot, loading: waiting } = controller;
+  const root = useRef<HTMLDivElement>(null);
   return (
-    <div className={settings ? "astro-page device-settings" : "astro-page"}>
+    <div
+      ref={root}
+      className={settings ? "astro-page device-settings" : "astro-page"}
+    >
+      <PageMotion
+        root={root}
+        waiting={waiting}
+        notices={`${device.connection}|${controller.error}|${waiting || `${usbBlocked(device)}|${physicalSafetyText(snapshot?.physicalSafety).join()}`}`}
+      />
       {settings ? (
         <DeviceSettingsTop
           heading={heading}
@@ -88,6 +104,7 @@ export function AstroPage(props: AstroProps) {
         />
       ) : (
         <DeviceHeader heading={heading} title="Controles">
+          <WaitNotice waiting={waiting} />
           <AstroHeaderStatus device={device} snapshot={snapshot} />
         </DeviceHeader>
       )}
@@ -96,20 +113,16 @@ export function AstroPage(props: AstroProps) {
           {t("Dispositivo indisponível.")}
         </p>
       )}
-      {controller.loading && (
-        <p role="status" className="astro-feedback">
-          {t("Carregando dados…")}
-        </p>
-      )}
+      {settings && <WaitNotice waiting={waiting} corner />}
       {controller.error && (
         <p role="status" className="astro-feedback">
           {t(controller.error)}
         </p>
       )}
-      {device.connection === "connected" && (
+      {device.connection === "connected" && !waiting && (
         <PhysicalSafetyNotice state={snapshot?.physicalSafety} />
       )}
-      {usbBlocked(device) && <UsbBlockedNotice />}
+      {usbBlocked(device) && !waiting && <UsbBlockedNotice />}
       <SafetyBlocked.Provider
         value={
           device.connection === "connected" &&
@@ -168,6 +181,7 @@ function AstroControls({
   const micHelp = useId();
   const {
     snapshot,
+    loading: waiting,
     apply,
     cancel,
     interactionRevision,
@@ -228,6 +242,7 @@ function AstroControls({
   ) {
     return (
       <SliderControl
+        waiting={waiting}
         key={role}
         interactionRevision={interactionRevision}
         onCancel={() => cancel(role)}
@@ -293,6 +308,7 @@ function AstroControls({
           )}
         <hr />
         <BalanceControl
+          waiting={waiting}
           interactionRevision={interactionRevision}
           onCancel={() => cancel("balance")}
           label={name}
@@ -379,6 +395,7 @@ function AstroControls({
         </span>
         <hr />
         <AstroMeter
+          waiting={waiting}
           key={`${snapshot?.id}:${snapshot?.generation}:${mic?.instance}:${visible}`}
           snapshot={snapshot}
           instance={mic?.instance}
@@ -396,6 +413,7 @@ function AstroControls({
             onOpenEqualizer={onOpenEqualizer}
           />
           <SliderControl
+            waiting={waiting}
             interactionRevision={settingsRevision}
             onAdjusting={setAdjusting}
             connecting={snapshot?.connecting}
@@ -416,6 +434,7 @@ function AstroControls({
             }
           />
           <NoiseGateControl
+            waiting={waiting}
             visible={visible}
             interactionRevision={settingsRevision}
             onAdjusting={setAdjusting}
@@ -448,7 +467,9 @@ function AstroMeter({
   snapshot,
   instance,
   visible,
+  waiting,
 }: {
+  waiting: boolean;
   snapshot: AstroSnapshot | null;
   instance: number | undefined;
   visible: boolean;
@@ -458,6 +479,7 @@ function AstroMeter({
     <LevelMeter
       frame={meter.frame}
       available={meter.available}
+      waiting={waiting}
       onToggle={() => void meter.toggle()}
     />
   );
@@ -489,15 +511,22 @@ function AstroSettings({
   onOpenEqualizer,
 }: AstroProps & { controller: Controller }) {
   const t = useText();
-  const { snapshot, apply, cancel, settingsRevision, setAdjusting } =
-    controller;
+  const {
+    snapshot,
+    loading: waiting,
+    apply,
+    cancel,
+    settingsRevision,
+    setAdjusting,
+  } = controller;
   const save = snapshot?.settingsSave;
   // O motivo do ajuste travado já está ao lado do título do grupo.
   const locked = snapshot?.connecting || saveLocks(save);
   const preference = preferences?.battery ?? { mode: "global" as const };
   const allowed = personalizable(device, preferences);
   const state = snapshot?.headset ?? "unknown";
-  const unavailable = t("Indisponível");
+  const unavailable = waiting ? "—" : t("Indisponível");
+  const unread = waiting ? "—" : t("Sem leitura");
   // Do modelo, pelo catálogo; o que muda por unidade vem do estado lido.
   const connection = modelEntry(device.model)?.connection;
   const alerts = snapshot?.alertsAccess;
@@ -557,6 +586,7 @@ function AstroSettings({
               )}
             >
               <SliderControl
+                waiting={waiting}
                 interactionRevision={settingsRevision}
                 onAdjusting={setAdjusting}
                 connecting={snapshot?.connecting}
@@ -583,32 +613,34 @@ function AstroSettings({
         <AstroCard title="Bateria">
           <DeviceInformation>
             <Field title="Carga">
-              <BatteryIndicator sample={battery ?? null} />
+              <BatteryIndicator sample={battery ?? null} waiting={waiting} />
             </Field>
             <Field title="Carregamento">
               {battery?.freshness === "current"
                 ? t(power[battery.power])
-                : t("Sem leitura")}
+                : unread}
             </Field>
             <Field title="Leitura da bateria">
               {battery?.freshness === "current"
                 ? t("Disponível")
                 : battery
                   ? t("Último valor")
-                  : t("Sem leitura")}
+                  : unread}
             </Field>
           </DeviceInformation>
           <hr />
           <DeviceInformation>
             <Field title="Base">{base}</Field>
             <Field title="Headset">
-              {t(
-                device.connection === "disconnected"
-                  ? "Desconectado"
-                  : snapshot?.connecting
-                    ? "Conectando…"
-                    : statuses[state],
-              )}
+              {waiting && device.connection !== "disconnected"
+                ? "—"
+                : t(
+                    device.connection === "disconnected"
+                      ? "Desconectado"
+                      : snapshot?.connecting
+                        ? "Conectando…"
+                        : statuses[state],
+                  )}
             </Field>
           </DeviceInformation>
           <hr />

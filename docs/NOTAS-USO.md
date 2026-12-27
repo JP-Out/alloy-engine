@@ -180,6 +180,7 @@ Escopo aprovado pelo usuário em 26/12/2026. Os itens são independentes e podem
 | 4     | REF-068          | Causa do bloqueio de segurança do A50 e, se for o caso, aviso na tela    | Investigação no código; aprovação no Figma só se houver mudança visual |
 | 5     | REF-087          | Painéis das Configurações no centro da janela                            | —                                                                      |
 | 6     | REF-085          | Home sem o botão de buscar dispositivos                                  | —                                                                      |
+| 7     | REF-086          | Painéis parados e valores suaves durante a leitura                       | —                                                                    |
 
 A autorização do escopo não cobre gravações no teclado nem no headset: cada ensaio pede a sua.
 
@@ -2181,6 +2182,35 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 - **Relacionada:** REF-067.
 - **Resultado:** [validação da REF-084](../TESTING.md#ref-084--foto-inclinada-no-recorte-largo).
 - **Evidência:** cálculo repetido em 26/12/2026 com o código da `main`.
+
+### REF-086 — Painéis pulam e texto pisca durante a leitura
+
+- **Data:** 27/12/2026
+- **Status:** Concluída (27/12/2026, merge do PR #149, depois da publicação da v0.4.0). O usuário aprovou o merge em 27/12/2026, com os vídeos do app. Na Onda 8 (v0.5.0). Falta ver no app instalado, com os aparelhos reais. Desenho aprovado pelo usuário em 27/12/2026, com dois acertos dele: roda junto do texto e sinal imediato ao recarregar.
+- **Área:** Home, Controles, Equalizador, Iluminação e Configurações dos aparelhos
+- **Categoria:** Prototipação e interface
+- **Comportamento anterior:** A cada leitura, uma linha de texto entra acima dos painéis, empurra o conteúdo e some. Medido com aparelhos simulados, em janela de 1280 × 800:
+
+  | Onde                | Texto                       | O que pula                                                       |
+  | ------------------- | --------------------------- | ---------------------------------------------------------------- |
+  | Home                | "Carregando dispositivos…"  | Os cards descem 124 px e voltam                                  |
+  | Controles do A50    | "Carregando dados…"         | Os painéis sobem 42 px e encolhem 106 px                         |
+  | Configurações do A50 | "Carregando dados…"         | Os painéis sobem 42 px                                           |
+  | Iluminação do VATA  | "Lendo…"                    | O painel desce 34 px e muda de altura, a cada volta à janela     |
+  | Equalizador         | "Lendo a memória…"          | Nada pula; só o texto pisca                                      |
+  | Mouse DEX           | "Sem resposta" no cabeçalho | Nada pula; os valores surgem de repente                          |
+
+- **Comportamento desejado:** Os painéis ficam parados e só os valores mudam.
+  - Releitura: os últimos valores continuam à vista até o novo chegar.
+  - Primeira leitura: o painel já aparece no tamanho final, com "—", e os valores clareiam em 200 ms.
+  - Recarga pedida pelo usuário (F5, **Recarregar**, **Ler memória**, **Ler novamente**, ou **Buscar dispositivos** no aviso de falha da Home): roda e "Lendo…" ou "Buscando dispositivos…" na hora, por ao menos 0,6 s, no topo, sem empurrar nada.
+  - Leitura automática: o mesmo aviso, só depois de 0,4 s.
+  - Aviso real, como falha: o painel desliza até o novo lugar em 320 ms.
+  - Com as animações desligadas, nada anima, mas a leitura também não faz pular nem piscar.
+- **Diretrizes:** seguir [ANIMACOES.md](ANIMACOES.md) e acrescentar ali o movimento novo.
+- **Critérios de aceite:** nenhum bloco muda de lugar durante uma leitura sem falha, nas telas acima, nos dois temas e com a opção ligada e desligada; valor antigo nunca é gravado como se fosse atual; teste para cada tela.
+- **Relacionada:** REF-070.
+- **Evidência:** pedido do usuário por voz em 27/12/2026; [prancha no Figma](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/?node-id=991-140013); [validação](../TESTING.md#ref-086--painéis-parados-durante-a-leitura).
 
 ### REF-087 — Painéis das Configurações fora do centro
 

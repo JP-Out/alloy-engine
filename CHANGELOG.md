@@ -14,6 +14,7 @@ A seção _Não publicado_ acumula o que já está na `main`. O PR _Prepara a re
 
 ### Alterado
 
+- Os painéis não pulam mais e nenhum texto pisca enquanto o Alloy lê os aparelhos: os últimos valores ficam à vista, e os novos clareiam no lugar. Ao recarregar, uma roda com o texto aparece na hora; nas leituras automáticas, só se passarem de 0,4 s. Com **Animações da interface** desligada, nada anima, e também nada pula.
 - A Home não tem mais o botão de buscar dispositivos ao lado de grade e lista: os aparelhos aparecem sozinhos. Com **Detecção automática** desligada, use F5 ou **Recarregar**, no botão direito. Se a descoberta falhar, o aviso continua oferecendo a busca.
 - ASTRO A50: com a base bloqueada por segurança, Controles, Configurações e o Equalizador dizem isso e pedem para reconectar o cabo USB dela. Antes, só aparecia uma falha de leitura.
 

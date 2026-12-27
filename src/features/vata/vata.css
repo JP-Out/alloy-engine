@@ -667,6 +667,16 @@
   }
 }
 
+/* REF-086: o que a releitura travou espera sem se apagar e acender. O que já
+   estava desabilitado não recebe a marca e continua atenuado. */
+[data-rereading] :is(.alloy-button, .settings-switch):disabled,
+[data-rereading] .astro-slider-track[data-value="true"] .astro-rail > span,
+[data-rereading]
+  .astro-slider-track[data-value="true"]
+  input:disabled::-webkit-slider-thumb {
+  opacity: 1;
+}
+
 /* Bloqueado (toggle desligado ou sem dados): valores e seleções ficam atenuados. */
 .vata-grid[data-locked="true"]
   :is(.astro-value, .vata-segmented, .vata-palette, .vata-color-field) {

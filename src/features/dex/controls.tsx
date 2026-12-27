@@ -148,8 +148,8 @@ export function DpiSlider({
         />
       </div>
       <div className="astro-scale" aria-hidden>
-        <span>{format.format(values[0] ?? 0)}</span>
-        <span>{format.format(values.at(-1) ?? 0)}</span>
+        <span>{values.length ? format.format(values[0]!) : "—"}</span>
+        <span>{values.length ? format.format(values.at(-1)!) : "—"}</span>
       </div>
     </div>
   );

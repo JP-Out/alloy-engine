@@ -16,6 +16,7 @@ import type {
   LocalDevicePreference,
 } from "../../lib/contracts";
 import { LocaleContext, useText, type Text } from "../../lib/i18n";
+import { PageMotion, signalReload, WaitNotice } from "../../lib/wait";
 import { CardMotion } from "./card-motion";
 import { DeviceCard } from "./device-card";
 import { moveDevice, visibleDevices } from "./model";
@@ -62,6 +63,7 @@ export function Home({
 }: HomeProps) {
   const t = useText();
   const locale = useContext(LocaleContext);
+  const root = useRef<HTMLElement>(null);
   const list = useRef<HTMLUListElement>(null);
   const focusedCard = useRef<DeviceId | null>(null);
   const [reorderMessage, setReorderMessage] = useState(false);
@@ -128,8 +130,18 @@ export function Home({
     }
   }
 
+  const refresh = () => {
+    signalReload();
+    onRefresh();
+  };
+
   return (
-    <section className="home-overview" aria-labelledby="home-heading">
+    <section
+      ref={root}
+      className="home-overview"
+      aria-labelledby="home-heading"
+    >
+      <PageMotion root={root} notices={`${failure}|${viewError}`} />
       <div className="home-overview-heading">
         <div className="min-w-0">
           <h1
@@ -149,6 +161,7 @@ export function Home({
             )}
             {summary}
             {snapshot && simulated && <span>{t("Demonstração")}</span>}
+            <WaitNotice waiting={loading} text="Buscando dispositivos…" />
           </p>
         </div>
         <div
@@ -184,13 +197,8 @@ export function Home({
           role={discovery === "degraded" ? "status" : "alert"}
         >
           <p>{t(failure)}</p>
-          <Button onClick={onRefresh}>{t("Buscar dispositivos")}</Button>
+          <Button onClick={refresh}>{t("Buscar dispositivos")}</Button>
         </div>
-      )}
-      {loading && (
-        <p className="home-message" role="status">
-          {t("Carregando dispositivos…")}
-        </p>
       )}
       {!loading && !failure && snapshot && devices.length === 0 && (
         <p className="home-message" role="status">

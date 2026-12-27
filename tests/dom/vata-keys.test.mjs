@@ -271,11 +271,47 @@ test("uma releitura não perde a escolha nem as cores por gravar", async () => {
   await press("#FF2D55");
   const rereading = custom();
   rereading.read = { kind: "reading" };
+  const painted = preview().innerHTML;
   await push(rereading);
   assert.equal(chosen().length, 4);
+  // REF-086: tudo continua à vista e editável; só a gravação espera.
+  assert.equal(preview().innerHTML, painted);
+  assert.match(bar().textContent, /4 por gravar/);
+  assert.equal(
+    button("Gravar no teclado").getAttribute("aria-disabled"),
+    "true",
+  );
+  await press("Gravar no teclado");
+  await press("Todas");
+  await press("WASD");
+  assert.equal(button("Gravar no teclado").disabled, false);
+  assert.deepEqual(applied, []);
   await push(custom());
   assert.equal(chosen().length, 4);
   assert.match(bar().textContent, /4 por gravar/);
+  await press("Gravar no teclado");
+  assert.deepEqual(applied, [{ kind: "keys", colors: orange() }]);
+});
+
+test("na primeira leitura, a cor por tecla espera com — e sem cor alguma", async () => {
+  await open();
+  const shape = host.querySelector(".vata-grid").children.length;
+  await act(async () => root.unmount());
+  host.remove();
+  const waiting = custom();
+  waiting.read = { kind: "reading" };
+  waiting.write.access = null;
+  await open(waiting);
+  assert.equal(host.querySelector(".vata-grid").children.length, shape);
+  assert.equal(host.querySelector(".vata-hex").textContent, "—");
+  assert.equal(host.querySelector(".vata-used-color"), null);
+  assert.doesNotMatch(host.textContent, /Indisponível|Selecione teclas/);
+  assert.equal(preview().getAttribute("role"), "img");
+  for (const control of bar().querySelectorAll("button"))
+    assert.ok(control.disabled);
+  await push(custom());
+  assert.match(host.textContent, /Selecione teclas/);
+  assert.equal(button("WASD").disabled, false);
 });
 
 test("sem confirmação, a escolha volta depois de reconectar", async () => {

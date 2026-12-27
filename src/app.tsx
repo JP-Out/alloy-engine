@@ -72,6 +72,7 @@ import { SettingsPage } from "./features/settings/settings-page";
 import { useSettings } from "./features/settings/use-settings";
 import type { DeviceId, DeviceSnapshot, SessionRoute } from "./lib/contracts";
 import { errorText, LocaleContext, useText, type Text } from "./lib/i18n";
+import { WaitNotice } from "./lib/wait";
 import {
   personalizeDevice,
   saveDeviceBattery,
@@ -654,11 +655,11 @@ function AppContent({
             onView={chooseDeviceView}
             waiting
           >
-            <main
-              ref={routeContent}
-              className="device-scroll"
-              aria-busy="true"
-            />
+            <main ref={routeContent} className="device-scroll" aria-busy="true">
+              <div className="astro-page">
+                <WaitNotice waiting corner />
+              </div>
+            </main>
           </DeviceLayout>
         ) : route.kind === "home" ? (
           <main ref={routeContent} className="home-scroll">

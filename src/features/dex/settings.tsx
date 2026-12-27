@@ -1,4 +1,4 @@
-import type { RefObject } from "react";
+import { useRef, type RefObject } from "react";
 import type {
   BatteryPreference,
   DeviceSnapshot,
@@ -8,6 +8,7 @@ import type {
 } from "../../lib/contracts";
 import type { Personalization } from "../../lib/ipc";
 import { useText, type Text } from "../../lib/i18n";
+import { PageMotion, WaitNotice } from "../../lib/wait";
 import { AstroCard, BatteryIndicator } from "../astro/controls";
 import { BatteryPolicy, DeviceInformation, Field } from "../astro/page";
 import { DeviceSettingsTop } from "../settings/device-name";
@@ -46,6 +47,7 @@ export function DexSettingsView({
   heading,
   snapshot,
   state,
+  waiting,
   originalName,
   preferences,
   global,
@@ -58,14 +60,22 @@ export function DexSettingsView({
   heading: RefObject<HTMLHeadingElement | null>;
   snapshot: DexSnapshot | null;
   state: MouseState;
+  waiting: boolean;
 }) {
   const t = useText();
   const identity = snapshot?.identity;
   const battery = snapshot?.battery ?? null;
   const allowed = personalizable(device, preferences);
-  const unavailable = t("Indisponível");
+  const unavailable = waiting ? "—" : t("Indisponível");
+  const root = useRef<HTMLDivElement>(null);
   return (
-    <div className="astro-page device-settings">
+    <div ref={root} className="astro-page device-settings">
+      <PageMotion
+        root={root}
+        waiting={waiting}
+        notices={String(state === "disconnected")}
+      />
+      <WaitNotice waiting={waiting} corner />
       <DeviceSettingsTop
         heading={heading}
         model="logitech_superlight2_dex"
@@ -106,10 +116,12 @@ export function DexSettingsView({
         <AstroCard title="Bateria">
           <DeviceInformation>
             <Field title="Carga">
-              <BatteryIndicator sample={battery} />
+              <BatteryIndicator sample={battery} waiting={waiting} />
             </Field>
             <Field title="Carregamento">
-              {t(battery ? power[battery.power] : "Sem leitura")}
+              {waiting && !battery
+                ? "—"
+                : t(battery ? power[battery.power] : "Sem leitura")}
             </Field>
           </DeviceInformation>
           <hr />

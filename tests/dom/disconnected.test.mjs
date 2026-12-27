@@ -187,7 +187,14 @@ test("foto esmaecida só no desconectado, na grade e na lista, até reconectar",
         connecting === true,
       );
       if (connecting) assert.equal(battery, undefined, "sem bateria");
-      assert.equal(document.querySelector(".home-summary").textContent, count);
+      // O aviso da busca (REF-086) fica ao lado, num elemento próprio.
+      assert.equal(
+        [...document.querySelector(".home-summary").childNodes]
+          .filter((node) => node.nodeType === 3)
+          .map((node) => node.textContent)
+          .join(""),
+        count,
+      );
     }
   } finally {
     await act(async () => root.unmount());

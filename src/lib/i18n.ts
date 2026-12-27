@@ -16,7 +16,6 @@ const english = {
   "Sem suporte": "Unsupported",
   "Imagem indisponível": "Image unavailable",
   Demonstração: "Demo data",
-  "Carregando dados…": "Loading data…",
   "Conexão não identificada.": "Unidentified connection.",
   "Operação em validação.": "Operation under review.",
   "Falha ao ler o dispositivo.": "Could not read the device.",
@@ -454,7 +453,6 @@ const english = {
   "Licença não definida": "License not yet defined",
   "Repositório privado": "Private repository",
   "Bai Jamjuree e ícones Lucide": "Bai Jamjuree and Lucide icons",
-  "Carregando configurações…": "Loading settings…",
   "Tentar novamente": "Try again",
   "Não foi possível acessar as preferências locais.":
     "Could not access local preferences.",
@@ -494,7 +492,8 @@ const english = {
   "Dispositivo USB": "USB device",
   "Nome e preferências indisponíveis: a unidade não foi reconhecida.":
     "Name and preferences unavailable: the unit was not recognized.",
-  "Carregando dispositivos…": "Loading devices…",
+  "Carregando…": "Loading…",
+  "Buscando dispositivos…": "Searching for devices…",
   "Dispositivos desconectados estão ocultos.":
     "Disconnected devices are hidden.",
   "Nenhum dispositivo neste cenário.": "No devices in this scenario.",

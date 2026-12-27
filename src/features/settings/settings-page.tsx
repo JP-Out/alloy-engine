@@ -34,6 +34,7 @@ import { buildVersionText } from "../../lib/build-info";
 import type { ChannelState } from "../../lib/channel";
 import { rise, slide, soften, stopMotion } from "../../lib/motion";
 import { useText, type Text } from "../../lib/i18n";
+import { WaitNotice } from "../../lib/wait";
 import { Select } from "../../components/ui/select";
 import {
   Choice,
@@ -455,6 +456,7 @@ export function SettingsPage({
             <h1 className="text-view font-semibold" tabIndex={-1} ref={heading}>
               {t("Configurações")}
             </h1>
+            <WaitNotice waiting={!value && pending} text="Carregando…" />
             {ready && (
               <>
                 <Button
@@ -520,9 +522,7 @@ export function SettingsPage({
           )}
         </div>
         {!value ? (
-          pending ? (
-            <p role="status">{t("Carregando configurações…")}</p>
-          ) : (
+          !pending && (
             <Button onClick={store.reload}>{t("Tentar novamente")}</Button>
           )
         ) : (

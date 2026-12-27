@@ -95,14 +95,18 @@ export function SteppedSlider({
   value,
   levels,
   disabled,
+  paused = false,
   choosing = false,
   onChange,
   onCommit,
 }: {
   label: Text;
-  value: number;
+  /** `null` à espera da leitura. */
+  value: number | null;
   levels: Levels;
   disabled: boolean;
+  /** Relendo: espera sem se apagar. */
+  paused?: boolean;
   /**
    * O valor atual não é um nível do controle, mas um nível pode ser escolhido
    * (iluminação apagada sem referência para religar). Sem isso, um valor fora
@@ -120,12 +124,14 @@ export function SteppedSlider({
   const gesture = useRangeGesture();
   // Ponteiro em curso e o último ponto dele, que dá o sentido do gesto.
   const pointer = useRef<{ last: number | null } | null>(null);
-  const shown = drag ?? (levels.includes(value) ? value : null);
+  const shown =
+    drag ?? (value !== null && levels.includes(value) ? value : null);
   const min = levels[0] ?? 0;
   const max = levels.at(-1) ?? 0;
   const single = min === max;
-  const unavailable =
+  const idle =
     disabled || single || (shown === null && !choosing) || levels.length === 0;
+  const unavailable = idle || paused;
   const input = useRef<HTMLInputElement>(null);
   useRefocus(input, unavailable);
   const position = shown === null ? 0 : levelPosition(shown, levels);
@@ -152,7 +158,10 @@ export function SteppedSlider({
     if (drag !== value) onCommit?.(drag);
   };
   return (
-    <div className="astro-slider vata-slider">
+    <div
+      className="astro-slider vata-slider"
+      data-rereading={(paused && !idle) || undefined}
+    >
       <div className="astro-row">
         <span className="astro-label">
           <label htmlFor={id}>{t(label)}</label>
@@ -558,12 +567,13 @@ export function ColorField({
   labelId,
   onOpen,
 }: {
-  color: Rgb;
+  /** `null` à espera da leitura. */
+  color: Rgb | null;
   disabled: boolean;
   labelId: string;
   onOpen: () => void;
 }) {
-  const hex = rgbToHex(color);
+  const hex = color && rgbToHex(color);
   const hexId = useId();
   return (
     <button
@@ -577,10 +587,10 @@ export function ColorField({
       <span
         aria-hidden
         className="vata-swatch"
-        style={{ background: hex } as CSSProperties}
+        style={{ background: hex ?? "transparent" } as CSSProperties}
       />
       <span id={hexId} className="vata-hex">
-        {hex}
+        {hex ?? "—"}
       </span>
     </button>
   );
@@ -599,12 +609,15 @@ function clamp01(value: number) {
 export function ColorEditor({
   title,
   applied,
+  paused = false,
   mixed = false,
   onApply,
   onClose,
 }: {
   title?: string;
   applied: Rgb;
+  /** Relendo o teclado: a cor não seria enviada. */
+  paused?: boolean;
   /** `applied` é só uma das cores atuais: aplicar a mesma também é mudança. */
   mixed?: boolean;
   onApply: (color: Rgb) => void;
@@ -668,6 +681,7 @@ export function ColorEditor({
   const valid = parseHex(text) !== null;
   const hex = rgbToHex(draft);
   const apply = () => {
+    if (paused) return;
     if (!valid) {
       setInvalid(true);
       field.current?.focus();
@@ -780,6 +794,7 @@ export function ColorEditor({
           <button
             type="button"
             className="alloy-button vata-apply"
+            aria-disabled={paused || undefined}
             onClick={apply}
           >
             {t("Aplicar cor")}

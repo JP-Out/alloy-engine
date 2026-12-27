@@ -1,6 +1,44 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { useCallback, useEffect, useState } from "react";
 import type { DeviceId, VataIntent, VataState } from "../../lib/contracts";
+import { signalReload } from "../../lib/wait";
+
+/** Efeito lido por último em cada teclado: dá a forma da próxima espera. */
+const lastModes = new Map<DeviceId, number>();
+
+interface Answer {
+  generation: number;
+  state: VataState | null;
+  /** Última leitura confirmada, enquanto nada a desmente. */
+  confirmed: VataState | null;
+}
+
+function receive(
+  previous: Answer | null,
+  generation: number,
+  state: VataState | null,
+): Answer {
+  const kind = state?.read.kind;
+  return {
+    generation,
+    state,
+    confirmed:
+      kind === "confirmed"
+        ? state
+        : kind === "reading" && previous?.generation === generation
+          ? previous.confirmed
+          : null,
+  };
+}
+
+/** A alteração em curso é a de agora; valores e acesso, os confirmados. */
+function keep(state: VataState, held: VataState): VataState {
+  return {
+    ...state,
+    read: held.read,
+    write: { ...state.write, access: state.write.access ?? held.write.access },
+  };
+}
 
 /**
  * Identidade, leitura e alteração física do VATA PRO numa geração de conexão
@@ -15,7 +53,7 @@ export function useVataState(
   enabled: boolean,
   read: boolean,
 ) {
-  const [state, setState] = useState<VataState | null>(null);
+  const [answer, setAnswer] = useState<Answer | null>(null);
 
   useEffect(() => {
     if (!enabled) return;
@@ -24,7 +62,7 @@ export function useVataState(
     const changes = new Channel<VataState | null>((next) => {
       if (!observation.active) return;
       changed = true;
-      setState(next);
+      setAnswer((previous) => receive(previous, generation, next));
     });
     const ready = invoke<VataState | null>("watch_vata", {
       id,
@@ -33,10 +71,12 @@ export function useVataState(
       changes,
     })
       .then((initial) => {
-        if (observation.active && !changed) setState(initial);
+        if (observation.active && !changed)
+          setAnswer((previous) => receive(previous, generation, initial));
       })
       .catch(() => {
-        if (observation.active) setState(null);
+        if (observation.active)
+          setAnswer((previous) => receive(previous, generation, null));
       });
     const onFocus = () => {
       if (read && !document.hidden) {
@@ -54,9 +94,23 @@ export function useVataState(
     };
   }, [id, generation, enabled, read]);
 
+  // A resposta de outra conexão não vale para esta.
+  const current = answer?.generation === generation ? answer : null;
+  const state = current?.state ?? null;
+
+  /** Pedido pelo botão: dá sinal mesmo que a resposta chegue logo. */
   const refresh = useCallback(() => {
+    signalReload();
     void invoke("refresh_vata", { id, generation }).catch(() => {});
   }, [id, generation]);
+
+  const mode =
+    state?.read.kind === "confirmed"
+      ? state.read.snapshot.reading.effect.id
+      : null;
+  useEffect(() => {
+    if (mode !== null) lastModes.set(id, mode);
+  }, [id, mode]);
 
   const snapshot =
     state?.read.kind === "confirmed" ? state.read.snapshot.revision : null;
@@ -73,5 +127,17 @@ export function useVataState(
     [id, generation, snapshot],
   );
 
-  return { state: enabled ? state : null, refresh, apply };
+  const reading = state?.read.kind === "reading";
+  const held = reading ? (current?.confirmed ?? null) : null;
+  return {
+    /** Durante uma releitura, o último estado confirmado (REF-086). */
+    state: !enabled ? null : held && state ? keep(state, held) : state,
+    /** Ainda não há resposta para mostrar, nem anterior nem nova. */
+    first: enabled && (!current || (reading && !held)),
+    /** Relendo: os valores à vista são os anteriores e nada pode ser enviado. */
+    rereading: enabled && held !== null,
+    lastMode: lastModes.get(id),
+    refresh,
+    apply,
+  };
 }

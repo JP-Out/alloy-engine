@@ -132,7 +132,10 @@ export function useKeyEditor({
 
 export type KeyEditor = ReturnType<typeof useKeyEditor>;
 
-/** Coluna "Cor das teclas": a cor das escolhidas e as cores em uso. */
+/**
+ * Coluna "Cor das teclas": a cor das escolhidas e as cores em uso. Sem `draft`,
+ * à espera da primeira leitura, só a forma, com "—" (REF-086).
+ */
 export function KeyColorField({
   editor,
   disabled,
@@ -145,11 +148,10 @@ export function KeyColorField({
   const valueId = useId();
   const [editing, setEditing] = useState(false);
   const { draft, selected } = editor;
-  if (!draft) return null;
   const count = selected.size;
-  const colors = selectedColors(draft.colors, selected);
+  const colors = draft ? selectedColors(draft.colors, selected) : [];
   const [first, second] = colors;
-  const locked = disabled || count === 0;
+  const locked = disabled || !draft || count === 0;
   return (
     <div className="vata-field">
       <span className="vata-field-head">
@@ -187,13 +189,15 @@ export function KeyColorField({
             className="vata-hex"
             data-empty={first === undefined || undefined}
           >
-            {first === undefined
-              ? t("Selecione teclas")
-              : second === undefined
-                ? first === NO_LIGHT
-                  ? t("Sem luz")
-                  : `#${first.toUpperCase()}`
-                : t("Várias")}
+            {!draft
+              ? "—"
+              : first === undefined
+                ? t("Selecione teclas")
+                : second === undefined
+                  ? first === NO_LIGHT
+                    ? t("Sem luz")
+                    : `#${first.toUpperCase()}`
+                  : t("Várias")}
           </span>
         </button>
         <div
@@ -201,18 +205,19 @@ export function KeyColorField({
           role="group"
           aria-label={t("Cores em uso")}
         >
-          {colorsInUse(draft.base, draft.colors).map((color) => (
-            <button
-              key={color}
-              type="button"
-              className="vata-used-color"
-              aria-label={`#${color.toUpperCase()}`}
-              aria-pressed={colors.length === 1 && first === color}
-              disabled={locked}
-              style={{ "--color": `#${color}` } as CSSProperties}
-              onClick={() => editor.paint(color)}
-            />
-          ))}
+          {draft &&
+            colorsInUse(draft.base, draft.colors).map((color) => (
+              <button
+                key={color}
+                type="button"
+                className="vata-used-color"
+                aria-label={`#${color.toUpperCase()}`}
+                aria-pressed={colors.length === 1 && first === color}
+                disabled={locked}
+                style={{ "--color": `#${color}` } as CSSProperties}
+                onClick={() => editor.paint(color)}
+              />
+            ))}
         </div>
       </div>
       {editing && !locked && (
@@ -243,6 +248,7 @@ export function KeyBar({
   editor,
   geometry,
   disabled,
+  paused,
   saving,
   saved,
   onSave,
@@ -250,6 +256,8 @@ export function KeyBar({
   editor: KeyEditor;
   geometry: KeyboardGeometry;
   disabled: boolean;
+  /** Relendo o teclado: nada pode ser gravado. */
+  paused: boolean;
   saving: boolean;
   /** A última alteração confirmada foi a gravação das cores. */
   saved: boolean;
@@ -270,8 +278,7 @@ export function KeyBar({
         ?.focus({ preventScroll: true });
     shown.current = pending;
   }, [pending]);
-  if (!draft) return null;
-  const failed = draft.failed && pending && !saving;
+  const failed = draft?.failed && pending && !saving;
   return (
     <div ref={bar} className="vata-key-bar">
       <div className="vata-key-groups" role="group" aria-labelledby={labelId}>
@@ -343,14 +350,14 @@ export function KeyBar({
               className="vata-key-undo"
               aria-label={t("Desfazer")}
               data-tooltip={t("Desfazer")}
-              disabled={disabled || draft.past.length === 0}
+              disabled={disabled || !draft?.past.length}
               onClick={editor.undo}
             >
               <Undo2 size={16} aria-hidden />
             </Button>
           )}
         </ItemMenu>
-        {pending && (
+        {draft && pending && (
           <>
             <button
               type="button"
@@ -364,7 +371,10 @@ export function KeyBar({
               type="button"
               className="alloy-button vata-key-save"
               disabled={disabled}
-              onClick={() => onSave(draft.colors)}
+              aria-disabled={paused || undefined}
+              onClick={() => {
+                if (!paused) onSave(draft.colors);
+              }}
             >
               {t(failed ? "Tentar de novo" : "Gravar no teclado")}
             </button>

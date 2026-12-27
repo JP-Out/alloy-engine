@@ -1,5 +1,5 @@
 import { Unplug } from "lucide-react";
-import { useId, useState, type ReactNode, type RefObject } from "react";
+import { useId, useRef, useState, type ReactNode, type RefObject } from "react";
 import {
   VATA_EFFECTS,
   VATA_SAMPLE_KEYS,
@@ -8,6 +8,7 @@ import {
   type LocalDevicePreference,
 } from "../../lib/contracts";
 import { useText, type Text } from "../../lib/i18n";
+import { PageMotion, WaitNotice } from "../../lib/wait";
 import { UsbIcon } from "../../components/icons/usb";
 import { DeviceHeader, DeviceHeaderItem } from "../navigation/device-header";
 import { deviceStatus } from "../device-status";
@@ -91,14 +92,26 @@ export function VataLighting({
     !demo && connected && read?.kind === "confirmed"
       ? readingView(read.snapshot)
       : null;
-  const status = demo || !connected ? null : readStatus(physical.state);
+  // À espera da primeira leitura: a forma do painel, sem valor algum.
+  const first = connected && physical.first;
+  const { rereading } = physical;
+  const status =
+    demo || !connected || first ? null : readStatus(physical.state);
   // Só sobre uma leitura confirmada da unidade real (ou da simulação rotulada).
   const write = writeView(reading ? physical.state : null);
   const pending = write.pending;
+  const paused = write.dark || rereading;
+  // Só o que a releitura travou fica sem se apagar; o resto já estava assim.
+  const waits = (allowed: boolean) =>
+    (rereading && allowed && !write.dark) || undefined;
   const written = demo || !connected ? null : writeStatus(physical.state);
   const pendingLevel = (kind: "brightness" | "speed") =>
     pending?.kind === kind ? pending.value : null;
-  const draft = reading?.draft ?? demoDraft;
+  const draft =
+    reading?.draft ??
+    (first
+      ? { ...demoDraft, mode: physical.lastMode ?? demoDraft.mode }
+      : demoDraft);
   const demoView = lightingView(draft, { demo, connected });
   const view = reading
     ? {
@@ -108,7 +121,12 @@ export function VataLighting({
         emission: reading.emission,
         shows: reading.shows,
       }
-    : demoView;
+    : first
+      ? {
+          ...demoView,
+          shows: lightingView(draft, { demo: true, connected }).shows,
+        }
+      : demoView;
   const { available, locked, shows } = view;
   // Escala do controle: os níveis liberados agora ou, sem acesso (só leitura,
   // alteração pendente), os do catálogo para o efeito.
@@ -127,7 +145,6 @@ export function VataLighting({
   // Cor por tecla (REF-082): as escolhas ficam só na prévia até o botão gravar.
   const last = physical.state?.write.last;
   const keysResult = last?.intent.kind === "keys" ? last.kind : null;
-  const rereading = !demo && connected && read?.kind === "reading";
   const editor = useKeyEditor({
     id: device.id,
     geometry: keyboard.geometry,
@@ -149,14 +166,21 @@ export function VataLighting({
       ? {
           ids: editor.selected,
           target: editor.preview,
-          onChange:
-            pending || (!rereading && keysLocked) ? undefined : editor.choose,
+          onChange: pending || keysLocked ? undefined : editor.choose,
         }
       : null;
 
+  const root = useRef<HTMLDivElement>(null);
+
   return (
-    <div className="vata-page">
+    <div ref={root} className="vata-page">
+      <PageMotion
+        root={root}
+        waiting={first}
+        notices={`${connected}|${status?.text}`}
+      />
       <DeviceHeader heading={heading} title="Iluminação">
+        <WaitNotice waiting={first || rereading} />
         <DeviceHeaderItem>
           {connected ? (
             <UsbIcon size={16} aria-hidden />
@@ -176,7 +200,7 @@ export function VataLighting({
               : view.emission
           }
           selection={picking}
-          reading={connected && read?.kind === "reading"}
+          reading={first}
           animate={!reducedMotion && (global?.animateRgb ?? true)}
           active={active}
           rate={global?.previewRate}
@@ -209,7 +233,10 @@ export function VataLighting({
         </div>
       )}
       <section className="vata-controls" aria-labelledby={ids.title}>
-        <div className="vata-controls-head">
+        <div
+          className="vata-controls-head"
+          data-rereading={(rereading && !!write.toggle) || undefined}
+        >
           <h2 id={ids.title} className="text-section font-semibold">
             {t("Iluminação")}
           </h2>
@@ -221,7 +248,7 @@ export function VataLighting({
               checked={
                 pending?.kind === "lighting" ? pending.on : view.toggle === "on"
               }
-              disabled={!!reading && !write.toggle}
+              disabled={!!reading && (!write.toggle || rereading)}
               onChange={() =>
                 reading
                   ? write.toggle && physical.apply(write.toggle)
@@ -230,16 +257,18 @@ export function VataLighting({
             />
           ) : (
             <span className="vata-toggle-unavailable" role="status">
-              {t(reading ? "Em validação" : "Sem leitura")}
+              {first ? "—" : t(reading ? "Em validação" : "Sem leitura")}
             </span>
           )}
         </div>
         <hr />
         <div
           className="vata-grid"
-          data-locked={reading ? !write.enabled || write.dark : locked}
+          data-locked={
+            first ? false : reading ? !write.enabled || write.dark : locked
+          }
         >
-          <div className="vata-field">
+          <div className="vata-field" data-rereading={waits(!!write.effects)}>
             <FieldLabel id={ids.effect} text="Efeito" />
             <EffectPicker
               effects={
@@ -258,8 +287,8 @@ export function VataLighting({
                     ? draft.mode
                     : null
               }
-              placeholder={t("Indisponível")}
-              disabled={reading ? !write.effects || write.dark : locked}
+              placeholder={first ? "—" : t("Indisponível")}
+              disabled={reading ? !write.effects || paused : locked}
               labelId={ids.effect}
               onSelect={(mode) =>
                 reading
@@ -284,6 +313,7 @@ export function VataLighting({
                   }
                   levels={scale("brightness")}
                   disabled={write.brightness.length === 0 || write.dark}
+                  paused={rereading}
                   choosing={write.choosing}
                   onCommit={(value) =>
                     physical.apply({ kind: "brightness", value })
@@ -292,7 +322,7 @@ export function VataLighting({
               ) : (
                 <SteppedSlider
                   label="Brilho"
-                  value={draft.brightness}
+                  value={first ? null : draft.brightness}
                   levels={scale("brightness")}
                   disabled={locked}
                   onChange={(value) =>
@@ -313,12 +343,13 @@ export function VataLighting({
                   value={pendingLevel("speed") ?? draft.speed}
                   levels={scale("speed")}
                   disabled={write.speed.length === 0 || write.dark}
+                  paused={rereading}
                   onCommit={(value) => physical.apply({ kind: "speed", value })}
                 />
               ) : (
                 <SteppedSlider
                   label="Velocidade"
-                  value={draft.speed}
+                  value={first ? null : draft.speed}
                   levels={scale("speed")}
                   disabled={locked}
                   onChange={(value) =>
@@ -332,18 +363,18 @@ export function VataLighting({
             </Unconfirmed>
           )}
           {shows.direction && direction?.domain.kind === "direction" && (
-            <div className="vata-field">
+            <div className="vata-field" data-rereading={waits(write.direction)}>
               <FieldLabel id={ids.direction} text="Direção" />
               <DirectionControl
                 set={direction.domain.set}
                 value={
                   pending?.kind === "direction"
                     ? pending.choice
-                    : reading?.raw.direction != null
+                    : first || reading?.raw.direction != null
                       ? null
                       : draft.direction
                 }
-                disabled={reading ? !write.direction || write.dark : locked}
+                disabled={reading ? !write.direction || paused : locked}
                 labelId={ids.direction}
                 onChange={(value) =>
                   reading
@@ -361,28 +392,34 @@ export function VataLighting({
             </div>
           )}
           {shows.color && (
-            <div className="vata-field">
+            <div className="vata-field" data-rereading={waits(write.color)}>
               <FieldLabel id={ids.color} text="Cor das teclas" />
               <ColorField
-                color={pending?.kind === "color" ? pending : draft.color}
-                disabled={reading ? !write.color || write.dark : locked}
+                color={
+                  first
+                    ? null
+                    : pending?.kind === "color"
+                      ? pending
+                      : draft.color
+                }
+                disabled={reading ? !write.color || paused : locked}
                 labelId={ids.color}
                 onOpen={() => setEditingColor(true)}
               />
             </div>
           )}
           {shows.palette && (
-            <div className="vata-field">
+            <div className="vata-field" data-rereading={waits(write.palette)}>
               <FieldLabel id={ids.palette} text="Paleta predefinida" />
               <PaletteControl
                 value={
                   pending?.kind === "palette"
                     ? pending.position
-                    : reading?.raw.palette != null
+                    : first || reading?.raw.palette != null
                       ? null
                       : draft.palette
                 }
-                disabled={reading ? !write.palette || write.dark : locked}
+                disabled={reading ? !write.palette || paused : locked}
                 labelId={ids.palette}
                 onChange={(index) =>
                   reading
@@ -401,30 +438,34 @@ export function VataLighting({
               )}
             </div>
           )}
-          {shows.perKeyEditor && editor.draft && (
+          {shows.perKeyEditor && (editor.draft || first) && (
             <KeyColorField editor={editor} disabled={keysLocked} />
           )}
-          {shows.perKeyEditor && !editor.draft && (
+          {shows.perKeyEditor && !editor.draft && !first && (
             <div className="vata-field">
               <FieldLabel id={ids.custom} text="Iluminação por tecla" />
               <Note>{t("Indisponível")}</Note>
             </div>
           )}
         </div>
-        {shows.perKeyEditor && editor.draft && (demo || write.enabled) && (
-          <KeyBar
-            editor={editor}
-            geometry={keyboard.geometry}
-            disabled={keysLocked}
-            saving={pending?.kind === "keys"}
-            saved={keysResult === "confirmed"}
-            onSave={(colors) =>
-              reading
-                ? physical.apply({ kind: "keys", colors })
-                : editor.settle()
-            }
-          />
-        )}
+        {shows.perKeyEditor &&
+          (first
+            ? physical.state?.write.enabled !== false
+            : editor.draft && (demo || write.enabled)) && (
+            <KeyBar
+              editor={editor}
+              geometry={keyboard.geometry}
+              disabled={keysLocked}
+              paused={rereading}
+              saving={pending?.kind === "keys"}
+              saved={keysResult === "confirmed"}
+              onSave={(colors) =>
+                reading
+                  ? physical.apply({ kind: "keys", colors })
+                  : editor.settle()
+              }
+            />
+          )}
       </section>
       {written &&
         !(
@@ -449,6 +490,7 @@ export function VataLighting({
       {editingColor && (!reading || write.color) && (
         <ColorEditor
           applied={draft.color}
+          paused={rereading}
           onClose={() => setEditingColor(false)}
           onApply={(next) =>
             reading

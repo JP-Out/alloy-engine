@@ -3318,3 +3318,25 @@ Se uma gravação não for confirmada, reconectar o teclado. A escolha continua 
 - **Não exercitado no teclado real:** teste cortado no meio, gravação sem confirmação e o Alloy criar sozinho `vata-keys-original.json`.
 - **Depois da correção da Fn:** 206 e 349 testes Rust e 232 e 296 da interface passaram. No app compilado, com teclado de bancada, a prévia mostra Fn. O auxiliar já instalado continua valendo.
 - **Animações (27/12/2026):** o ícone de espera ao gravar e o contorno das amostras seguem o [catálogo](docs/ANIMACOES.md). App compilado de novo com a `main` da v0.5.0, nos dois temas.
+
+## REF-086 — Painéis parados durante a leitura
+
+27/12/2026, sem aparelho real, com IPC e tempos de leitura simulados (A50, DEX e VATA conectados), a 1280 × 800.
+
+**Automatizado.** `tests/dom/wait.test.mjs` cobre Home, A50, VATA e DEX: blocos iguais antes, durante e depois da leitura; "—" sem "Indisponível" na espera; aviso só depois de 0,4 s; sinal imediato e mínimo de 0,6 s na recarga pedida; releitura do VATA com os valores à vista e sem nenhum envio; falha que tira os valores; nada animado nem medido com a opção desligada. A espera do Equalizador está em `tests/dom/slot-memory.test.mjs`. Com a `main` da v0.5.0 dentro, cobre também o aviso de base bloqueada do A50, que só entra depois da leitura e desliza; `tests/dom/vata-keys.test.mjs` cobre a cor por tecla: na releitura as cores por gravar continuam e **Gravar no teclado** não envia nada, e na primeira leitura há "—" e nenhuma cor. Na releitura do VATA, só o que ela travou fica sem se apagar: um controle já desabilitado não muda de opacidade. Suítes de frontend: 256 e 338 testes.
+
+**Tela, no Chromium.** Quadro a quadro, com leituras de 0,15 s e de 1,2 s: nenhum bloco mudou de lugar por causa de uma leitura. Antes, os cards da Home desciam 124 px e o painel do VATA, 34 px. F5 em sete telas (Home, Controles, Equalizador e Configurações do A50, Iluminação e Configurações do VATA, Configurações do aplicativo), no escuro, no claro e com a opção desligada: o sinal apareceu em todas.
+
+**Depois de juntar a `main` da v0.5.0**, no Chromium, com leituras de 0,7 s, nos dois temas e com a opção desligada: VATA no Customizável com quatro teclas por gravar e volta à janela, A50 com a base bloqueada em Controles e no Equalizador, e F5 nas Configurações com pesquisa aberta, também a 560 px. Durante a leitura nenhum bloco mudou de lugar, o campo de pesquisa ficou parado e nada foi enviado ao teclado. Na primeira visita ao VATA, sem saber o efeito, o painel ainda muda de altura quando a resposta chega.
+
+**CPU no WebKitGTK**, medida antes dessa junção, com a medição da REF-070, duas rodadas intercaladas com a `main`:
+
+| Situação                | `main`       | Com a REF-086 |
+| ----------------------- | ------------ | ------------- |
+| Opção desligada, por ação | 191 e 301 ms | 189 e 197 ms  |
+| Opção ligada, por ação  | 781 e 806 ms | 786 e 818 ms  |
+| Interface parada        | 0,2% a 0,8%  | 0,2% a 0,4%   |
+
+Com a opção desligada, nenhuma animação foi criada.
+
+**Não ensaiado:** o computador do usuário, os aparelhos reais e o tempo real de cada leitura.
