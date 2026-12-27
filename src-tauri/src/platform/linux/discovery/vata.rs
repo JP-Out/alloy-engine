@@ -234,7 +234,7 @@ const WRITE_INTERVAL: Duration = Duration::from_millis(500);
 
 enum Job {
     Read(ReadKey),
-    Apply(ApplyJob, Instant),
+    Apply(Box<ApplyJob>, Instant),
 }
 
 impl Job {
@@ -322,10 +322,12 @@ impl Handle {
             .position(|queued| matches!(queued, Job::Apply(..)) && *queued.id() == job.key.id)
             .and_then(|index| queue.pending.remove(index))
             .and_then(|queued| match queued {
-                Job::Apply(job, _) => Some(job),
+                Job::Apply(job, _) => Some(*job),
                 Job::Read(_) => None,
             });
-        queue.pending.push_back(Job::Apply(job, Instant::now()));
+        queue
+            .pending
+            .push_back(Job::Apply(Box::new(job), Instant::now()));
         wake.notify_one();
         replaced
     }

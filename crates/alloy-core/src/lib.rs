@@ -117,6 +117,9 @@ pub struct DeviceSnapshot {
     pub headset: Option<ConnectionState>,
     /// REF-064: the A50 base was just connected and the first reading waits for it.
     pub connecting: bool,
+    /// REF-068: a failed exchange closed this USB connection. Only reconnecting the
+    /// base releases it.
+    pub usb_blocked: bool,
     pub battery_power: Option<astro::BatteryPower>,
     pub recognition: Recognition,
     pub access: TransportAccess,

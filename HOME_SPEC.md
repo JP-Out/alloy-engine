@@ -6,7 +6,7 @@ Complementa DEVICE_UI_SPEC e APP_SETTINGS, preservando o dashboard aprovado. Fig
 
 A especificação prevê Header compartilhado com símbolo 03B, marca, alternância de tema, configurações e ações da janela; a aplicação visual deve ser validada no Figma. Área Dispositivos com seletor grade/lista, cards de foto real autorizada, nome, conexão e bateria quando aplicável. Toda área do card suportado é acionável com hover/pressed/foco, sem botões aninhados. Rota principal A50 Controles; VATA Iluminação. Dispositivo conhecido desconectado pode abrir contexto de consulta e preferências locais; escritas bloqueadas. Candidato sem suporte é informativo, sem rota física. DEX: não criar card navegável com controles ou rota enquanto suspenso; se houver elemento histórico no Figma, não interpretá-lo como capacidade de produção.
 
-Ao voltar, restaurar apresentação, posição e foco do card; se ausente, foco em título ou controle próximo. Alternar tema preserva contexto. Grade adapta quantidade de colunas; lista não corta o estado. Usar regras de responsividade compartilhadas. Ordem e filtros obedecem APP_SETTINGS; mostrar atualização de inventário sem reordenar sob o cursor ou durante gesto. Ordem personalizada tem arraste e alternativa por teclado. Busca manual deve estar disponível quando detecção automática desativada e para recuperação de descoberta; não acrescentar ações de configuração rápida.
+Ao voltar, restaurar apresentação, posição e foco do card; se ausente, foco em título ou controle próximo. Alternar tema preserva contexto. Grade adapta quantidade de colunas; lista não corta o estado. Usar regras de responsividade compartilhadas. Ordem e filtros obedecem APP_SETTINGS; mostrar atualização de inventário sem reordenar sob o cursor ou durante gesto. Ordem personalizada tem arraste e alternativa por teclado. A busca manual aparece só para recuperação de descoberta (REF-085); com a detecção automática desativada, **Recarregar** ou F5 incluem os aparelhos novos; não acrescentar ações de configuração rápida.
 
 A implementação usa margens de até 48 px, largura de conteúdo de até 1344 px e intervalo de 16 px entre cards. A grade dá mais espaço à imagem do teclado e reorganiza as colunas conforme a largura útil. A lista preserva o espaço de miniatura. Nas duas visões, o nome ocupa uma linha, com reticências quando não couber. Ambos os modos usam a ordem padrão A–Z com colação pt-BR e desempate por identidade. A ordem dos exemplos no Figma representa dados de demonstração.
 
@@ -17,7 +17,7 @@ A imagem de cada card é o desenho Alloy Core escolhido em **Editar dispositivo*
 | Estado | Apresentação e ação |
 | --- | --- |
 | Descoberta inicial | Estrutura estável e indicação de carregamento; sem bateria fictícia |
-| Nenhum dispositivo visível | Mensagem clara; se filtros ocultam conhecidos, indicar e oferecer acesso às preferências; caso contrário orientar conexão ou busca |
+| Nenhum dispositivo visível | Mensagem clara; se filtros ocultam conhecidos, indicar e oferecer acesso às preferências; caso contrário orientar conexão |
 | Conectado | Card com dados válidos; leitura parcial mostra indisponibilidade por campo |
 | Base A50 presente, fone desligado | **Desligado**. Excluir o fone da contagem de conectados |
 | Base A50 presente, fone sem resposta | **Sem Resposta**. Excluir o fone da contagem de conectados |
@@ -40,7 +40,7 @@ Usar o nome efetivo na colação do idioma em A–Z, Z–A e nos desempates por 
 
 ## Descoberta em execução
 
-O cabeçalho e as regras de grade/lista da Home são compartilhados. A busca manual do inventário real usa os controles da visualização e reaparece no painel de recuperação quando a descoberta falha ou está degradada. A busca só reconcilia metadados. A base USB do A50 pode estar presente sem leitura do fone. A bateria real permanece indisponível. A falta de permissão do nó é indicada separadamente. Cards reconhecidos permitem navegação informativa, com preferência individual condicionada a identidade verificável. Remoções preservam o foco nos cards ainda disponíveis ou voltam ao título; o contexto de dispositivo fica indisponível ou retorna à Home se a entrada for retirada.
+O cabeçalho e as regras de grade/lista da Home são compartilhados. A busca manual do inventário real aparece só no painel de recuperação, quando a descoberta falha ou está degradada. A busca só reconcilia metadados. A base USB do A50 pode estar presente sem leitura do fone. A bateria real permanece indisponível. A falta de permissão do nó é indicada separadamente. Cards reconhecidos permitem navegação informativa, com preferência individual condicionada a identidade verificável. Remoções preservam o foco nos cards ainda disponíveis ou voltam ao título; o contexto de dispositivo fica indisponível ou retorna à Home se a entrada for retirada.
 
 
 Após perda de continuidade, um card conhecido cuja presença não pôde ser revalidada exibe **Desconhecida** e a Home oferece busca manual. O filtro de desconectados continua restrito a remoções confirmadas. A recuperação automática de conexões já conhecidas respeita a preferência de não incluir candidatos novos.

@@ -190,6 +190,10 @@
     transition: transform var(--motion-base) var(--motion-in);
   }
 
+  .vata-used-color::after {
+    transition: border-color var(--motion-fast) linear;
+  }
+
   .vata-chevron {
     transition: transform var(--motion-base) var(--motion-in);
   }
@@ -200,6 +204,14 @@
 
   .settings-dialog[open]::backdrop {
     animation: motion-fade var(--motion-base) linear;
+  }
+
+  .settings-search {
+    transition: border-color var(--motion-fast) linear;
+  }
+
+  .settings-device-link {
+    transition: color var(--motion-fast) linear;
   }
 
   .settings-switch {

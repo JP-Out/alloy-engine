@@ -20,6 +20,8 @@ const english = {
   "Operação em validação.": "Operation under review.",
   "Falha ao ler o dispositivo.": "Could not read the device.",
   "Operação bloqueada por segurança.": "Operation blocked for safety.",
+  "Base bloqueada por segurança. Reconecte o cabo USB da base para liberar.":
+    "Base blocked for safety. Reconnect its USB cable to unblock it.",
   "O medidor está usando o microfone.": "The meter is using the microphone.",
   "Ajuste externo de volume desativou o balanço.":
     "An external volume change disabled balance.",
@@ -515,6 +517,13 @@ const english = {
   "Dispositivo indisponível.": "Device unavailable.",
   "Esta visão ainda não foi implementada.":
     "This view hasn’t been implemented yet.",
+  Pesquisar: "Search",
+  "Limpar pesquisa": "Clear search",
+  "Nenhuma configuração encontrada": "No settings found",
+  "Tente outra palavra.": "Try another word.",
+  "1 configuração encontrada": "1 setting found",
+  "{count} configurações encontradas": "{count} settings found",
+  "Nos aparelhos": "On your devices",
   "Editar dispositivo": "Edit device",
   "Nome do dispositivo": "Device name",
   Prévia: "Preview",
@@ -709,6 +718,32 @@ const english = {
   Direção: "Direction",
   "Paleta predefinida": "Preset palette",
   "Iluminação por tecla": "Per-key lighting",
+  "1 tecla": "1 key",
+  "{count} teclas": "{count} keys",
+  "Cor de 1 tecla": "Color of 1 key",
+  "Cor de {count} teclas": "Color of {count} keys",
+  "Selecione teclas": "Select keys",
+  Várias: "Mixed",
+  "Sem luz": "No light",
+  "Cores em uso": "Colors in use",
+  Selecionar: "Select",
+  Todas: "All",
+  Letras: "Letters",
+  Números: "Numbers",
+  WASD: "WASD",
+  Setas: "Arrows",
+  "F1–F12": "F1–F12",
+  "{count} por gravar": "{count} to save",
+  "Opções das cores": "Color options",
+  "Apagar teclas selecionadas": "Turn off selected keys",
+  "Restaurar cores originais": "Restore original colors",
+  "Gravar no teclado": "Save to keyboard",
+  "Gravando no teclado…": "Saving to keyboard…",
+  "Cores gravadas": "Colors saved",
+  "O teclado não confirmou.": "The keyboard did not confirm.",
+  "Tentar de novo": "Try again",
+  "Teclas do teclado": "Keyboard keys",
+  Espaço: "Space",
   "Prévia calculada do teclado": "Calculated keyboard preview",
   Apagada: "Off",
   Ligada: "On",
@@ -737,6 +772,12 @@ const english = {
 export type Text = keyof typeof english;
 export type Locale = "pt-BR" | "en";
 export const LocaleContext = createContext<Locale>("pt-BR");
+
+/** O texto nos dois idiomas, para a pesquisa das Configurações. */
+export const bothLocales = (label: Text): readonly string[] => [
+  label,
+  english[label],
+];
 
 export function useText() {
   const locale = useContext(LocaleContext);

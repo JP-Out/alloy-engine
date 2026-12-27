@@ -274,6 +274,36 @@ test("A50: na primeira leitura os painéis já estão lá, com —", async () =>
   }
 });
 
+test("A50: o aviso da base bloqueada espera a leitura e entra deslizando", async () => {
+  for (const view of [false, true]) {
+    if (container?.isConnected) await act(async () => root.unmount());
+    const gate = held("watch_astro");
+    const device = { ...astro, usbBlocked: true };
+    await mount(
+      "AstroPage",
+      { ...deviceProps(device), settings: view },
+      gate.ipc,
+    );
+    const warning = () => container.querySelector(".astro-blocked");
+    assert.equal(warning(), null);
+    const grid = container.querySelector(".astro-grid");
+    Object.defineProperty(grid, "getBoundingClientRect", {
+      value: () => ({ y: warning() ? 34 : 0 }),
+    });
+    await pause(modules.LATE_MS + 50);
+    assert.equal(warning(), null);
+    animated = [];
+    await gate.release(null);
+    assert.match(warning().textContent, /Base bloqueada por segurança/);
+    assert.ok(animated.some(({ element }) => element === warning()));
+    assert.equal(
+      animated.find(({ element }) => element === grid).from.transform,
+      "translateY(-34px)",
+    );
+    container.remove();
+  }
+});
+
 const reading = { ...vataState, read: { kind: "reading" } };
 
 test("VATA: a primeira leitura não inventa valores", async () => {

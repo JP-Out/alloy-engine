@@ -65,6 +65,7 @@ fn astro(availability: Availability) -> DeviceSnapshot {
         connection: ConnectionState::Connected,
         headset: Some(ConnectionState::Connected),
         connecting: false,
+        usb_blocked: false,
         battery_power: None,
         recognition: Recognition::Recognized,
         access: TransportAccess::Simulated,
@@ -84,6 +85,7 @@ fn redragon(connected: bool) -> DeviceSnapshot {
         display_name: "Redragon VATA PRO K580RGB-PRO ABNT2".into(),
         headset: None,
         connecting: false,
+        usb_blocked: false,
         battery_power: None,
         connection: if connected {
             ConnectionState::Connected
@@ -126,6 +128,7 @@ fn dex(availability: Availability) -> DeviceSnapshot {
         display_name: "Logitech G PRO X SUPERLIGHT 2 DEX".into(),
         connection: ConnectionState::Connected,
         connecting: false,
+        usb_blocked: false,
         headset: Some(if answers {
             ConnectionState::Connected
         } else {

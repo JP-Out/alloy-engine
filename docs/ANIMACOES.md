@@ -56,7 +56,7 @@ Catálogo do movimento da interface e regra para o que vier depois. Desenho apro
 Desenho aprovado pelo usuário em 27/12/2026: [prancha REF-086](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/?node-id=991-140013). Vale também com as animações desligadas, sem o movimento:
 
 - **Nada pula.** O painel já nasce no tamanho final, com "—", e não diz "Indisponível" enquanto espera. Na releitura, os últimos valores continuam à vista, com os controles travados até a resposta.
-- **Recarga pedida** (F5, **Recarregar**, **Ler memória**, **Ler novamente** e **Buscar dispositivos**): a roda e o texto aparecem na hora e ficam ao menos 0,6 s, para mostrar que a recarga aconteceu.
+- **Recarga pedida** (F5, **Recarregar**, **Ler memória**, **Ler novamente**, e **Buscar dispositivos** no aviso de falha da Home): a roda e o texto aparecem na hora e ficam ao menos 0,6 s, para mostrar que a recarga aconteceu.
 - **Leitura automática** (abrir uma tela, voltar à janela): o aviso só aparece se passar de 0,4 s. Esse tempo decide o que aparece, não como se move, por isso existe com a opção desligada.
 
 A rolagem até uma categoria das Configurações também é suave, e imediata com a opção desligada.

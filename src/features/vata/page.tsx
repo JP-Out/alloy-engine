@@ -2,6 +2,7 @@ import { Unplug } from "lucide-react";
 import { useId, useRef, useState, type ReactNode, type RefObject } from "react";
 import {
   VATA_EFFECTS,
+  VATA_SAMPLE_KEYS,
   type DeviceSnapshot,
   type GlobalSettings,
   type LocalDevicePreference,
@@ -25,6 +26,7 @@ import {
 } from "./controls";
 import { useVataState } from "./client";
 import { useDemoDraft } from "./demo-store";
+import { KeyBar, KeyColorField, useKeyEditor } from "./key-editor";
 import {
   clampLevel,
   clampPalette,
@@ -137,6 +139,33 @@ export function VataLighting({
     global ?? null,
     detectedKeyboard,
   );
+  // Cor por tecla (REF-082): as escolhas ficam só na prévia até o botão gravar.
+  const last = physical.state?.write.last;
+  const keysResult = last?.intent.kind === "keys" ? last.kind : null;
+  const editor = useKeyEditor({
+    id: device.id,
+    geometry: keyboard.geometry,
+    read: demo
+      ? connected && shows.perKeyEditor
+        ? VATA_SAMPLE_KEYS
+        : null
+      : (reading?.keys ?? null),
+    rereading,
+    original: demo
+      ? VATA_SAMPLE_KEYS
+      : (physical.state?.write.originalKeys ?? null),
+    unconfirmed: keysResult === "unconfirmed",
+    listening: active,
+  });
+  const keysLocked = reading ? !write.keys || write.dark : locked;
+  const picking =
+    editor.draft && (demo || physical.state?.write.enabled)
+      ? {
+          ids: editor.selected,
+          target: editor.preview,
+          onChange: pending || keysLocked ? undefined : editor.choose,
+        }
+      : null;
 
   const root = useRef<HTMLDivElement>(null);
 
@@ -162,7 +191,12 @@ export function VataLighting({
         <DeviceTitle device={device} className="vata-product" />
         <KeyboardPreview
           geometry={keyboard.geometry}
-          emission={view.emission}
+          emission={
+            view.emission.kind === "keys" && editor.draft
+              ? { ...view.emission, colors: editor.draft.colors }
+              : view.emission
+          }
+          selection={picking}
           reading={first}
           animate={!reducedMotion && (global?.animateRgb ?? true)}
           active={active}
@@ -402,13 +436,34 @@ export function VataLighting({
               )}
             </div>
           )}
-          {shows.perKeyEditor && (
+          {shows.perKeyEditor && (editor.draft || first) && (
+            <KeyColorField editor={editor} disabled={keysLocked} />
+          )}
+          {shows.perKeyEditor && !editor.draft && !first && (
             <div className="vata-field">
               <FieldLabel id={ids.custom} text="Iluminação por tecla" />
               <Note>{t("Indisponível")}</Note>
             </div>
           )}
         </div>
+        {shows.perKeyEditor &&
+          (first
+            ? physical.state?.write.enabled !== false
+            : editor.draft && (demo || write.enabled)) && (
+            <KeyBar
+              editor={editor}
+              geometry={keyboard.geometry}
+              disabled={keysLocked}
+              paused={rereading}
+              saving={pending?.kind === "keys"}
+              saved={keysResult === "confirmed"}
+              onSave={(colors) =>
+                reading
+                  ? physical.apply({ kind: "keys", colors })
+                  : editor.settle()
+              }
+            />
+          )}
       </section>
       {written &&
         !(

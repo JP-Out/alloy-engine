@@ -19,6 +19,7 @@ import {
   type KeyboardEvent,
   type PointerEvent,
   type ReactNode,
+  type RefObject,
 } from "react";
 import type { DirectionSet, EffectModel } from "../../lib/contracts";
 import { useLeaveRef } from "../../lib/motion";
@@ -51,6 +52,36 @@ import {
   type DirectionChoice,
 } from "./model";
 import { PALETTES, paletteEnds } from "./surmount";
+
+/**
+ * Cada alteração desabilita o controle enquanto está pendente, e o navegador
+ * tira o foco dele. Devolve o foco ao reabilitar, para as teclas seguirem
+ * valendo, salvo se o usuário já focou outro elemento. `control` é o próprio
+ * campo ou o grupo que contém as opções.
+ */
+function useRefocus(
+  control: RefObject<HTMLElement | null>,
+  unavailable: boolean,
+) {
+  const refocus = useRef<{ from: HTMLElement; focusVisible: boolean } | null>(
+    null,
+  );
+  useLayoutEffect(() => {
+    const active = document.activeElement;
+    if (unavailable) {
+      refocus.current =
+        active instanceof HTMLElement && control.current?.contains(active)
+          ? { from: active, focusVisible: active.matches(":focus-visible") }
+          : null;
+    } else if (refocus.current) {
+      // O contorno de teclado volta só se estava visível.
+      const { from, focusVisible } = refocus.current;
+      const options = { preventScroll: true, focusVisible };
+      refocus.current = null;
+      if (active === null || active === document.body) from.focus(options);
+    }
+  }, [control, unavailable]);
+}
 
 /**
  * Slider de níveis em escala percentual (REF-040). `levels` são os níveis que
@@ -97,26 +128,8 @@ export function SteppedSlider({
   const single = min === max;
   const unavailable =
     disabled || single || (shown === null && !choosing) || levels.length === 0;
-  // Cada alteração desabilita o controle enquanto está pendente, e o navegador
-  // tira o foco dele. Devolve o foco ao reabilitar, para as teclas seguirem
-  // valendo, salvo se o usuário já focou outro elemento.
   const input = useRef<HTMLInputElement>(null);
-  const refocus = useRef<{ focusVisible: boolean } | null>(null);
-  useLayoutEffect(() => {
-    const active = document.activeElement;
-    if (unavailable) {
-      refocus.current =
-        active !== null && active === input.current
-          ? { focusVisible: active.matches(":focus-visible") }
-          : null;
-    } else if (refocus.current) {
-      // O contorno de teclado volta só se estava visível.
-      const options = { preventScroll: true, ...refocus.current };
-      refocus.current = null;
-      if (active === null || active === document.body)
-        input.current?.focus(options);
-    }
-  }, [unavailable]);
+  useRefocus(input, unavailable);
   const position = shown === null ? 0 : levelPosition(shown, levels);
   const percent = shown === null ? "—" : `${levelPercent(shown, levels)}%`;
   const spoken =
@@ -437,6 +450,58 @@ const directionIcons = {
   right_left: [ArrowRight, ArrowLeft],
 } as const satisfies Record<DirectionSet, readonly unknown[]>;
 
+const choiceSteps: Record<string, 1 | -1> = {
+  ArrowLeft: -1,
+  ArrowUp: -1,
+  ArrowRight: 1,
+  ArrowDown: 1,
+};
+
+/**
+ * Grupo de opções com o teclado de um grupo de rádio (REF-083): Tab entra pela
+ * opção marcada, e as setas escolhem a vizinha, dando a volta nas pontas. Cada
+ * escolha é uma alteração no teclado: segurar a seta vale um passo só.
+ */
+function ChoiceGroup({
+  className,
+  labelId,
+  disabled,
+  children,
+}: {
+  className: string;
+  labelId: string;
+  disabled: boolean;
+  children: ReactNode;
+}) {
+  const group = useRef<HTMLDivElement>(null);
+  useRefocus(group, disabled);
+  return (
+    <div
+      ref={group}
+      role="radiogroup"
+      aria-labelledby={labelId}
+      className={className}
+      onKeyDown={(event) => {
+        const step = choiceSteps[event.key];
+        if (!step || event.ctrlKey || event.altKey || event.metaKey) return;
+        event.preventDefault();
+        if (event.repeat) return;
+        const options = [
+          ...event.currentTarget.querySelectorAll<HTMLElement>(
+            '[role="radio"]',
+          ),
+        ];
+        const from = options.findIndex((option) => option === event.target);
+        const next = options.at((from + step) % options.length);
+        next?.focus();
+        next?.click();
+      }}
+    >
+      {children}
+    </div>
+  );
+}
+
 /** Duas opções com ícone e texto. Sem valor reconhecido, nenhuma fica ativa. */
 export function DirectionControl({
   set,
@@ -452,9 +517,14 @@ export function DirectionControl({
   onChange: (value: DirectionChoice) => void;
 }) {
   const t = useText();
+  const order = directionOrder(set);
   return (
-    <div role="radiogroup" aria-labelledby={labelId} className="vata-segmented">
-      {directionOrder(set).map((choice) => {
+    <ChoiceGroup
+      className="vata-segmented"
+      labelId={labelId}
+      disabled={disabled}
+    >
+      {order.map((choice) => {
         const index = choice === "first" ? 0 : 1;
         const Icon = directionIcons[set][index];
         const label = directionLabels[set][index];
@@ -464,6 +534,7 @@ export function DirectionControl({
             type="button"
             role="radio"
             aria-checked={value === choice}
+            tabIndex={choice === (value ?? order[0]) ? 0 : -1}
             disabled={disabled}
             className="alloy-button"
             onClick={() => onChange(choice)}
@@ -473,7 +544,7 @@ export function DirectionControl({
           </button>
         );
       })}
-    </div>
+    </ChoiceGroup>
   );
 }
 
@@ -529,14 +600,19 @@ function clamp01(value: number) {
  * rascunho; **Aplicar cor** (ou Enter com HEX válido) confirma uma vez.
  */
 export function ColorEditor({
+  title,
   applied,
   paused = false,
+  mixed = false,
   onApply,
   onClose,
 }: {
+  title?: string;
   applied: Rgb;
   /** Relendo o teclado: a cor não seria enviada. */
   paused?: boolean;
+  /** `applied` é só uma das cores atuais: aplicar a mesma também é mudança. */
+  mixed?: boolean;
   onApply: (color: Rgb) => void;
   onClose: () => void;
 }) {
@@ -604,13 +680,14 @@ export function ColorEditor({
       field.current?.focus();
       return;
     }
-    if (!sameColor(draft, applied)) onApply(draft);
+    if (mixed || !sameColor(draft, applied)) onApply(draft);
     onClose();
   };
 
   return (
     <SettingsDialog
       label="Cor das teclas"
+      title={title}
       className="vata-color-dialog"
       onClose={onClose}
     >
@@ -738,13 +815,14 @@ export function PaletteControl({
 }) {
   const t = useText();
   return (
-    <div role="radiogroup" aria-labelledby={labelId} className="vata-palette">
+    <ChoiceGroup className="vata-palette" labelId={labelId} disabled={disabled}>
       {PALETTES.map((choice, index) => (
         <button
           key={choice.name}
           type="button"
           role="radio"
           aria-checked={value === index}
+          tabIndex={index === (value ?? 0) ? 0 : -1}
           disabled={disabled}
           className="alloy-button"
           onClick={() => onChange(index)}
@@ -757,7 +835,7 @@ export function PaletteControl({
           {t(choice.name)}
         </button>
       ))}
-    </div>
+    </ChoiceGroup>
   );
 }
 

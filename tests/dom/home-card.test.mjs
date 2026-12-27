@@ -1,6 +1,6 @@
 // REF-001: os cartões da Home não repetem o nome visível num tooltip. O nome
 // acessível continua vindo do título do cartão, e os tooltips dos controles
-// só com ícone (Buscar dispositivos, grade e lista) permanecem.
+// só com ícone (grade e lista) permanecem.
 // Roda em processo próprio (veja o script `test`): registra globais de DOM.
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
@@ -98,11 +98,7 @@ test("cartões sem tooltip com o nome, na grade e na lista", async () => {
       );
     }
     // Os controles só com ícone mantêm o tooltip.
-    for (const label of [
-      "Buscar dispositivos",
-      "Mostrar grade",
-      "Mostrar lista",
-    ])
+    for (const label of ["Mostrar grade", "Mostrar lista"])
       assert.equal(byLabel(label)?.getAttribute("data-tooltip"), label);
   } finally {
     await act(async () => root.unmount());

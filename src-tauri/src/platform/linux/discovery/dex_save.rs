@@ -247,7 +247,7 @@ mod tests {
         ] {
             let dir = tempfile::tempdir().unwrap();
             let safety = ready(dir.path());
-            let guard = safety.acquire(TOKEN).unwrap();
+            let mut guard = Some(safety.acquire(TOKEN).unwrap());
             let saved = transact(Silent, DexLink::Cable, &safety, TOKEN, |io| {
                 io.keep_backup(&BACKUP)?;
                 let kept = records(&safety);
@@ -255,13 +255,17 @@ mod tests {
                 assert_eq!(kept[0]["before"], "01".repeat(255));
                 assert_eq!(kept[0]["after"], "02".repeat(255));
                 assert!(kept[0].get("unit").is_none(), "só o hash da identidade");
-                // What another process, or this one after a crash, would see.
-                let later = ready(dir.path());
-                assert!(later.reread().blocked.contains(TOKEN));
+                // Another process finds the mouse in use, not blocked for good.
+                let other = ready(dir.path());
+                assert!(!other.reread().blocked.contains(TOKEN));
+                assert!(matches!(other.acquire(TOKEN), Err(Refusal::InUse(_))));
+                // A crash frees the lock, and then the block counts.
+                drop(guard.take());
+                assert!(ready(dir.path()).reread().blocked.contains(TOKEN));
+                assert!(matches!(other.acquire(TOKEN), Err(Refusal::Quarantined)));
                 ended(end)
             });
             assert_eq!(saved, ended(end));
-            drop(guard);
             let kept = records(&safety);
             assert_eq!(kept.len(), 2);
             assert_eq!(kept[1]["state"], state);

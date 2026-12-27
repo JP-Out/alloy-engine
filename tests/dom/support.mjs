@@ -167,6 +167,21 @@ export async function createAppServer() {
   });
 }
 
+/**
+ * Inventário publicado pelo canal, como o backend faz quando um aparelho é
+ * ligado, desligado ou reconectado. `watch` responde a `watch_inventory`.
+ */
+function inventoryFeed(current) {
+  let changes;
+  return {
+    watch(args) {
+      changes = args.changes;
+      return current();
+    },
+    publish: () => act(async () => changes.onmessage(current())),
+  };
+}
+
 export async function settle() {
   for (let index = 0; index < 5; index += 1) {
     await act(async () => {
@@ -182,6 +197,7 @@ export {
   createRoot,
   document,
   inventory,
+  inventoryFeed,
   mockIPC,
   settings,
   vata,

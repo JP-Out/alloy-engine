@@ -6,9 +6,24 @@ A seção _Não publicado_ acumula o que já está na `main`. O PR _Prepara a re
 
 ## [Não publicado]
 
+### Adicionado
+
+- VATA PRO: no efeito **Customizável**, a cor de cada tecla pode ser escolhida na própria prévia, por clique, Ctrl + clique, arraste ou grupo. As mudanças ficam só na prévia até **Gravar no teclado**, que grava tudo de uma vez. Há **Desfazer**, **Descartar** e **Restaurar cores originais**.
+- VATA PRO: a prévia mostra a tecla depois do AltGr como **Fn**, como no teclado, e não como uma segunda Super.
+- Pesquisa nas Configurações: ao digitar, a página mostra só o que combina, já com o controle para mudar. Reconhece outras palavras para a mesma coisa, em português e em inglês, e alcança as Configurações de cada aparelho. **Ctrl+F** leva ao campo.
+
 ### Alterado
 
 - Os painéis não pulam mais e nenhum texto pisca enquanto o Alloy lê os aparelhos: os últimos valores ficam à vista, e os novos clareiam no lugar. Ao recarregar, uma roda com o texto aparece na hora; nas leituras automáticas, só se passarem de 0,4 s. Com **Animações da interface** desligada, nada anima, e também nada pula.
+- A Home não tem mais o botão de buscar dispositivos ao lado de grade e lista: os aparelhos aparecem sozinhos. Com **Detecção automática** desligada, use F5 ou **Recarregar**, no botão direito. Se a descoberta falhar, o aviso continua oferecendo a busca.
+- ASTRO A50: com a base bloqueada por segurança, Controles, Configurações e o Equalizador dizem isso e pedem para reconectar o cabo USB dela. Antes, só aparecia uma falha de leitura.
+
+### Corrigido
+
+- Os painéis das **Configurações** e das telas dos aparelhos ficam no centro da janela. Antes, a lista de categorias e a barra lateral os empurravam para a direita.
+- ASTRO A50: com a Stable e o Dev abertos juntos, uma escrita de um deles no headset não deixa mais a base bloqueada no outro até reabrir. O bloqueio de uma escrita interrompida continua.
+- Redragon VATA PRO: na iluminação, as setas do teclado trocam a direção e a paleta, e o contorno de foco da direção aparece inteiro.
+- Editar dispositivo: uma foto inclinada do teclado não salta mais ao ser ajustada junto da borda.
 
 ## [0.4.0] - 2026-12-27
 

@@ -111,9 +111,10 @@ for (const locale of ["pt-BR", "en"]) {
 for (const locale of ["pt-BR", "en"]) {
   test(`REF-055: recusa e falha de confirmação em ${locale}`, async () => {
     const state = structuredClone(vataState);
+    const intent = { kind: "brightness", value: 3 };
     const sent = locale === "en" ? "Nothing was sent." : "Nada foi enviado.";
     for (const reason of ["rate_limited", "no_restore", "quarantined"]) {
-      state.write.last = { kind: "refused", reason };
+      state.write.last = { kind: "refused", intent, reason };
       await lighting(locale, state, (host) => {
         assert.equal(
           host.textContent.split(sent).length - 1,
@@ -121,7 +122,7 @@ for (const locale of ["pt-BR", "en"]) {
         );
       });
     }
-    state.write.last = { kind: "unconfirmed", fault: "readback" };
+    state.write.last = { kind: "unconfirmed", intent, fault: "readback" };
     await lighting(locale, state, (host) => {
       assert.ok(
         host.textContent.includes(
@@ -131,7 +132,7 @@ for (const locale of ["pt-BR", "en"]) {
       assert.ok(!host.textContent.includes(sent));
     });
     state.read = { kind: "refused", reason: "busy" };
-    state.write.last = { kind: "refused", reason: "busy" };
+    state.write.last = { kind: "refused", intent, reason: "busy" };
     await lighting(locale, state, (host) =>
       assert.equal(host.textContent.split(sent).length - 1, 1),
     );

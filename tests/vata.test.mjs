@@ -135,7 +135,7 @@ test("a emissão reflete ligado, apagado e o modelo de cada efeito", () => {
   const second = { ...initialDraft, direction: "second" };
   assert.equal(emissionFor({ ...second, mode: 5 }).reverse, false);
   assert.equal(emissionFor({ ...second, mode: 12 }).reverse, true);
-  assert.equal(emissionFor({ ...initialDraft, mode: 20 }).kind, "unavailable");
+  assert.equal(emissionFor({ ...initialDraft, mode: 20 }).kind, "keys");
 });
 
 test("a posição dos botões de direção não segue o byte, e o rótulo sim", () => {

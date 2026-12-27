@@ -287,6 +287,11 @@ impl Inventory {
                 let grants = crate::capabilities::process();
                 vata::VataBoard::new(grants.vata_read)
                     .with_writes(grants.vata_write)
+                    .with_keys_file(
+                        restore_file
+                            .as_ref()
+                            .map(|file| file.with_file_name(vata::KEYS_FILE)),
+                    )
                     .with_restore_file(restore_file)
             } else {
                 vata::VataBoard::new(vata::ReadMode::Disabled)
@@ -2472,6 +2477,26 @@ mod tests {
             assert!(!render(&state).sidetone_access.can_write);
             assert_eq!(render(&state).firmware_unvalidated, reason);
         }
+    }
+
+    #[test]
+    fn the_simulated_block_closes_the_headset_but_not_the_system_audio() {
+        let demo = Inventory::with_demo(
+            Some(SimulationScenario::Present),
+            true,
+            DemoScenario::Blocked,
+            #[cfg(target_os = "linux")]
+            None,
+            None,
+        );
+        assert_eq!(demo.simulated_memory().unwrap().memory, None);
+        let state = demo.state.lock().unwrap();
+        let device = &state.snapshot.devices[0];
+        assert!(device.usb_blocked && !device.connecting);
+        assert_eq!(device.headset, Some(alloy_core::ConnectionState::Unknown));
+        let page = state.astro_snapshot(&device.id, device.generation).unwrap();
+        assert!(page.battery.is_none() && !page.sidetone_access.can_write);
+        assert!(page.routes.iter().all(|route| route.access.can_write));
     }
 
     #[test]

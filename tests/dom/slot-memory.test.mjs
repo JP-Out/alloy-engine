@@ -942,3 +942,41 @@ test("REF-064: a leitura dos slots espera a base e começa sozinha", async () =>
     await unmount();
   }
 });
+
+test("REF-068: base bloqueada troca a falha de leitura pelo aviso", async () => {
+  let blocked = true;
+  const { cards, reads, show, unmount } = await mount({
+    loaded: false,
+    fields: { usbBlocked: true, headset: "unknown" },
+    onRead: (view) =>
+      blocked && view({ availability: "communication_failure", memory: null }),
+  });
+  try {
+    const panel = () => document.querySelector(".eq-memory");
+    await until(() => /Indisponível/.test(cards()[0].textContent));
+    assert.equal(
+      panel().querySelector(".astro-blocked").textContent,
+      "Base bloqueada por segurança. Reconecte o cabo USB da base para liberar.",
+    );
+    assert.doesNotMatch(panel().textContent, /Leitura da memória/);
+    assert.equal(button(panel(), "Ler memória"), undefined);
+    assert.equal(panel().querySelector(".eq-save").disabled, true);
+    // Liberada na mesma conexão, os slots voltam sem clique.
+    const before = reads.length;
+    blocked = false;
+    await show({ usbBlocked: false, headset: "connected" });
+    await until(() => /MUSIC/.test(panel().textContent));
+    assert.ok(reads.length > before);
+    assert.equal(panel().querySelector(".astro-blocked"), null);
+    // Bloqueada depois de uma leitura, a memória lida não autoriza gravar.
+    blocked = true;
+    await show({ usbBlocked: true, headset: "unknown" });
+    await until(() => reads.length > before + 1);
+    await settle();
+    assert.ok(panel().querySelector(".astro-blocked"));
+    assert.equal(button(panel(), "Ler memória"), undefined);
+    assert.equal(panel().querySelector(".eq-save").disabled, true);
+  } finally {
+    await unmount();
+  }
+});

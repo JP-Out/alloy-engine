@@ -10,6 +10,7 @@ import {
   VATA_EFFECTS,
   VATA_KEYBOARD_GEOMETRY,
   VATA_LEVEL_MAX,
+  VATA_SAMPLE_KEYS,
   VATA_PALETTE_POSITIONS,
   type DirectionSet,
   type EffectModel,
@@ -213,6 +214,8 @@ export type Emission =
   | { kind: "spectrum"; gain: number; stepMs: number | null; reverse: boolean }
   /** Surmount: a cor muda com a digitação (`surmount.ts`). */
   | { kind: "palette"; position: number; gain: number }
+  /** Customizável: a cor de cada tecla (`keys.ts`). */
+  | { kind: "keys"; colors: string; gain: number }
   /** Movimento calculado tecla a tecla (`motion.ts`); `mode` é o efeito. */
   | {
       kind: "motion";
@@ -247,6 +250,7 @@ export function isEmitting(
     emission.kind === "uniform" ||
     emission.kind === "spectrum" ||
     emission.kind === "palette" ||
+    emission.kind === "keys" ||
     emission.kind === "motion"
   );
 }
@@ -289,6 +293,8 @@ export function sameEmission(a: Emission, b: Emission) {
     return (
       b.kind === "palette" && a.position === b.position && a.gain === b.gain
     );
+  if (a.kind === "keys")
+    return b.kind === "keys" && a.colors === b.colors && a.gain === b.gain;
   if (a.kind !== b.kind) return false;
   return (
     a.kind !== "uniform" ||
@@ -335,6 +341,8 @@ export function emissionFor(draft: LightingDraft): Emission {
       return { kind: "uniform", color: draft.color, gain };
     case "palette":
       return { kind: "palette", position: draft.palette, gain };
+    case "keys":
+      return { kind: "keys", colors: VATA_SAMPLE_KEYS, gain };
     case "motion":
       return (
         motionFor(
@@ -575,6 +583,11 @@ export function readingView(snapshot: VataLightingSnapshot) {
       emission = { kind: "uniform", color: draft.color, gain };
     if (preview === "palette" && palette && palette.position !== null)
       emission = { kind: "palette", position: palette.position, gain };
+    // Um auxiliar anterior à cor por tecla não informa as cores.
+    if (preview === "keys")
+      emission = reading.keys
+        ? { kind: "keys", colors: reading.keys, gain }
+        : { kind: "unavailable" };
   }
   return {
     draft,
@@ -582,6 +595,8 @@ export function readingView(snapshot: VataLightingSnapshot) {
     origin: snapshot.origin,
     toggle: reading.lit,
     emission,
+    /** Cores das teclas lidas; `null` fora do Customizável. */
+    keys: reading.keys ?? null,
     shows: {
       brightness: brightness !== null,
       speed: reading.speed !== null && speed !== null,
@@ -751,6 +766,8 @@ export type WriteView = {
   direction: boolean;
   color: boolean;
   palette: boolean;
+  /** Cor por tecla. */
+  keys: boolean;
   /** Intenção do interruptor; `null` quando indisponível. */
   toggle: VataIntent | null;
   /**
@@ -778,6 +795,7 @@ export function writeView(state: VataState | null): WriteView {
     direction: !!access?.direction,
     color: !!access?.color,
     palette: !!access?.palette,
+    keys: !!access?.keys,
     toggle: !toggle
       ? null
       : toggle.lit
@@ -800,6 +818,8 @@ export function writeStatus(state: VataState | null): {
   const write = state?.write;
   if (!write?.enabled) return null;
   if (write.pending) {
+    // A barra das cores já diz que grava.
+    if (write.pending.kind === "keys") return null;
     return { text: "Aplicando…", tone: "pending" };
   }
   const last = write.last;

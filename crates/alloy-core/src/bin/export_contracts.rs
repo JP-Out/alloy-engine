@@ -201,6 +201,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         serde_json::to_string(&vata_keyboard_geometry())?
     )?;
 
+    writeln!(
+        output,
+        "/** Cores de demonstração do Customizável, na ordem de VATA_KEYBOARD_GEOMETRY. */"
+    )?;
+    writeln!(
+        output,
+        "export const VATA_SAMPLE_KEYS = \"{}\" as const;",
+        keys::sample().text()
+    )?;
+
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/lib/contracts.ts");
     match std::env::args().nth(1).as_deref() {
         Some("--write") => fs::write(path, output)?,

@@ -5,6 +5,15 @@
   overflow: auto;
 }
 
+/* Com a barra de rolagem clássica, que ocupa largura, a mesma largura fica
+   reservada do outro lado, com ou sem rolagem (REF-087). A barra sobreposta do
+   WebKitGTK não ocupa largura, e nada muda. */
+.home-scroll,
+.device-scroll,
+.settings-page {
+  scrollbar-gutter: stable both-edges;
+}
+
 .home-scroll {
   padding: clamp(16px, calc(7.5vw - 36px), 48px);
 }

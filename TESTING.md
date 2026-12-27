@@ -224,7 +224,7 @@ A primeira série do release em modo real usou três perfis XDG temporários, te
 
 ### Ensaios sem efeitos físicos
 
-O contrato ASTRO só recebe operações semânticas. A demonstração usa `ALLOY_SIMULATION_SCENARIO=present` e, opcionalmente, `ALLOY_ASTRO_DEMO`. Os casos são `on`, `off`, `disconnected`, `low_battery`, `charging`, `stale`, `permission_denied`, `no_game`, `no_chat`, `no_microphone`, `write_failure`, `external`, `conflict` e `timeout`, além de `connecting`, da [REF-064](#ref-064--aviso-de-espera-da-base), e dos cinco da [REF-058](#ref-058--gravar-os-ajustes-do-headset-sozinho). No modo normal, a escolha de uma fixture não modifica o inventário nem concede acesso. O núcleo testa decodificação, ecos, faixas, geração, falhas de acesso, silêncio, validade de amostra, escala linear e restauração simulada. O shell testa associação e revisão das instâncias, independência do mute, comportamento de falha e balanço simulado.
+O contrato ASTRO só recebe operações semânticas. A demonstração usa `ALLOY_SIMULATION_SCENARIO=present` e, opcionalmente, `ALLOY_ASTRO_DEMO`. Os casos são `on`, `off`, `disconnected`, `low_battery`, `charging`, `stale`, `permission_denied`, `no_game`, `no_chat`, `no_microphone`, `write_failure`, `external`, `conflict` e `timeout`, além de `connecting`, da [REF-064](#ref-064--aviso-de-espera-da-base), `blocked`, da [REF-068](#ref-068--aviso-de-base-bloqueada), e dos cinco da [REF-058](#ref-058--gravar-os-ajustes-do-headset-sozinho). No modo normal, a escolha de uma fixture não modifica o inventário nem concede acesso. O núcleo testa decodificação, ecos, faixas, geração, falhas de acesso, silêncio, validade de amostra, escala linear e restauração simulada. O shell testa associação e revisão das instâncias, independência do mute, comportamento de falha e balanço simulado.
 
 ```sh
 cargo test --locked -p alloy-engine passive_astro_node_props -- --ignored --nocapture
@@ -1743,7 +1743,7 @@ A prévia anima mais 15 efeitos, conforme a leitura do firmware 0105. O ritmo é
 
 | Situação | Resultado esperado |
 | --- | --- |
-| Escolher qualquer efeito, menos **Surmount** e **Customizável** | A prévia se move. O Customizável mostra **Sem prévia**; o Surmount só muda com a digitação |
+| Escolher qualquer efeito, menos **Surmount** e **Customizável** | A prévia se move. O Customizável mostra as [cores de cada tecla](#ref-082--cor-por-tecla-no-customizável), paradas; o Surmount só muda com a digitação |
 | Mudar cor, brilho, velocidade ou direção | A mudança aparece sem recomeçar o movimento |
 | Apertar uma tecla com **Reativo**, **Ondular** ou **Reativo (horizontal)** | O efeito parte da tecla apertada, mesmo com **Destacar teclas pressionadas** desligada |
 | Segurar a tecla ou digitar num campo de texto | Segurar conta uma vez; o campo de texto não aciona a prévia |
@@ -2492,6 +2492,40 @@ Operações: `poll` (consulta periódica), `setting` (ajuste ao vivo), `memory_r
 
 **Não verificado.** Um bloqueio real no A50 e a entrada correspondente na tela. Provocar a falha no aparelho não faz parte desta entrega. Se o Alloy for encerrado no instante da falha, o motivo pode se perder, e a próxima abertura mostra `already_blocked`.
 
+## REF-068 · Stable e Dev juntos e consulta sem resposta
+
+Validação de 26/12/2026, só com A50 simulado: um pseudoterminal no lugar do `/dev/hidraw0`, um `/sys` de umockdev e os aplicativos compilados, na mesma conta e com a mesma raiz de segurança. Só nesta compilação, o fingerprint do descritor foi trocado pelo do simulador. Nenhum aparelho foi usado.
+
+| Situação | Resultado |
+| --- | --- |
+| Stable e Dev abertos com menos de 1 s de diferença, oito vezes (quatro com a 0.2.0, quatro com a `dcbccd5`), encerrados com SIGTERM ou SIGKILL | Nenhum bloqueio; todas as consultas respondidas |
+| Headset desligado ao abrir a 0.2.0 | Só a consulta de estado; nenhum bloqueio |
+| A base diz que o headset está ligado, mas ele não responde, 0.2.0 | Bloqueio 1,84 s depois de abrir |
+| O mesmo, `dcbccd5` | Bloqueio 1,35 s depois de abrir, `HeadsetMajor` sem resposta |
+
+O tempo é o da abertura mais o limite de 1,2 s da consulta. Uma falha em qualquer consulta da abertura daria um tempo parecido, então a medida não diz qual falhou em 23/12/2026. Os tempos são de uma medida cada, em compilação de depuração.
+
+**Bloqueio preventivo de outro canal** (`a50_read.rs`, `safety.rs`):
+
+- `the_armed_block_of_the_other_channel_is_not_read_as_a_quarantine` falha sem a correção: abrir o Alloy, ou usar outro aparelho, durante uma escrita do outro canal deixava o A50 bloqueado até reabrir.
+- `the_block_left_by_the_other_channel_is_a_quarantine_once_its_lock_is_free` confirma que a escrita interrompida continua bloqueando.
+
+**Não verificado.** O A50 real e a escrita simultânea pelas duas janelas; esse caso só passou em teste automatizado.
+
+**Bloqueio retirado durante a leitura** (`safety.rs`): se o outro canal retirava o bloqueio entre a listagem e a leitura do arquivo, a leitura inteira falhava e esse canal recusava todos os aparelhos. A revisão reproduziu isso com dois processos. Um bloqueio que sumiu agora é ignorado; um registro de recuperação que some continua sendo falha (`a_block_lifted_after_the_listing_is_not_a_storage_failure`).
+
+**Gravação no mouse em curso** (`dex_save.rs`): a mesma regra vale para o DEX. Durante a gravação, outro processo encontra o mouse em uso, e não bloqueado; se o Alloy cair no meio, a trava do dispositivo se solta e o bloqueio conta. `the_backup_and_the_block_exist_before_the_write_and_only_a_known_end_lifts_it` cobre os dois momentos.
+
+## REF-068 · Aviso de base bloqueada
+
+Protótipo aprovado pelo usuário em 26/12/2026. Regra em [NOTAS-USO.md](docs/NOTAS-USO.md#ref-068--guardar-e-mostrar-o-motivo-do-bloqueio-de-segurança-do-a50).
+
+**Automático.** Os testes Rust cobrem a publicação do bloqueio, o fim dele, o bloqueio de outra conexão e os registros ilegíveis, que mantêm o aviso próprio. Os testes de DOM cobrem Controles, Configurações e o Equalizador, em português e em inglês, a base desconectada e a base liberada na mesma conexão.
+
+**Simulação.** `ALLOY_SIMULATION_SCENARIO=present ALLOY_ASTRO_DEMO=blocked` abre o Alloy com a base bloqueada. Em 26/12/2026, o aplicativo Dev compilado foi conferido no WebKitGTK, nos dois temas: Controles, Configurações e Equalizador. O mesmo aplicativo, com o A50 simulado sem responder ao abrir, criou o bloqueio de verdade e mostrou o aviso nas três telas, só no tema claro.
+
+**Não verificado.** O aviso com o A50 real, inclusive sumir ao reconectar a base. Não provocar o bloqueio de propósito: conferir quando ele acontecer.
+
 ## REF-050 · Controles do mouse DEX
 
 No mouse real: [leitura do DEX](#leitura-do-mouse-dex-pelo-app), [ajuste ao vivo](#ajuste-ao-vivo-do-mouse-dex-pelo-app) e [gravação](#gravação-no-aparelho--26122026).
@@ -3177,15 +3211,125 @@ No computador do usuário, em 26/12/2026, das 23:33 às 23:35, a instalação pa
 
 **Sem ver neste candidato:** os cinco níveis em **Controles**, vistos no primeiro. A leitura deles não mudou.
 
+### Pacote da release v0.4.0 (27/12/2026)
+
+O responsável aprovou o merge do PR #146 e a tag. Compilado num Arch limpo, fora do computador do usuário.
+
+| Passo | Resultado |
+| --- | --- |
+| Tag | Anotada `v0.4.0` (objeto `608b08b`) no commit de merge `17cc7398f027e92abb4e1541f40bc7134c38708f`, criada à 00:00 (horário de Brasília) e enviada ao GitHub |
+| Origem | `make-source.sh` no commit do merge, antes da tag. Repetido depois com `v0.4.0`, deu a mesma receita e as mesmas somas de origem |
+| Compilações | Duas com `makepkg`, no mesmo Arch limpo dos candidatos, sem `makechrootpkg`. Os 62 itens instalados têm tipo, modo, dono e conteúdo idênticos. `.PKGINFO` e `.BUILDINFO` só diferem na data, e o `.MTREE`, nas datas e nas somas desses dois. Pacote da primeira: `alloy-engine-0.4.0-1-x86_64.pkg.tar.zst`, 5.508.914 bytes, SHA256 `b8d2022b11c533ac7c5ad8e3cde5a4e0242e72fff6e0cadda891f6ab3cce855c` |
+| Conteúdo | `namcap` com os mesmos cinco avisos. Sobre o segundo candidato, só mudam o CHANGELOG, o commit gravado no binário e os metadados |
+| Instalação e volta, em chroot | Por cima do segundo candidato, com volta para a 0.3.0, senha recusada, mouse sem acesso e janela fechada no meio |
+| Sistema real | Instalado às 00:04 por cima do segundo candidato. O programa é idêntico ao do pacote, **Sobre** mostra `0.4.0 · 17cc739`, e o acesso ao mouse passou pelo receptor. Nada foi gravado nos aparelhos |
+| Publicação | GitHub Releases `v0.4.0`, às 00:05, com o ok do responsável, o pacote e o `SHA256SUMS`. O pacote baixado da release é idêntico ao local |
+
+## REF-087 · Painéis no centro da janela
+
+Medido em 26/12/2026 no WebKitGTK do contêiner, com a interface compilada e IPC simulado, nas Configurações do Alloy e em todas as telas do A50, do VATA PRO e do DEX. Margens dos painéis até as bordas da janela, esquerda e direita, com a barra de rolagem sobreposta:
+
+| Janela  | Configurações, antes | Depois    | Configurações dos aparelhos, antes | Depois        |
+| ------- | -------------------- | --------- | ---------------------------------- | ------------- |
+| 1920 px | 680 / 440            | 560 / 560 | 352 / 288                          | 320 / 320     |
+| 1280 px | 360 / 120            | 272 / 272 | 106,8 / 42,8                       | 106,8 / 106,8 |
+
+- Com a barra clássica, de 21 px: 560 / 560 e 293 / 293 nas Configurações; 320 / 320 e 127,8 / 127,8 nos aparelhos.
+- A 360 e 780 px, o conjunto de lista e painéis tem margens iguais, de 24 px, sem rolagem horizontal.
+- Entre 937 e 1184 px, as margens não são iguais: os painéis ficam em 640 px, e o vazio cresce só à direita, até eles chegarem ao centro. A 950 px, a lista fica a 28,5 px da esquerda, e os painéis, a 41,5 px da direita; a 1110 px, 32 e 198 px.
+- A Home já estava no centro. Com a barra clássica, ela deixa de se deslocar quando a rolagem aparece.
+- Com o PR da pesquisa (REF-075) juntado localmente, as margens das Configurações são as mesmas, e o campo termina na borda direita dos painéis.
+- `tests/centering.test.mjs` calcula as margens a partir do CSS, de 360 a 3840 px, com e sem barra. Com o CSS anterior, os nove testes falham.
+
+**Falta:** ver no app instalado, no Hyprland do usuário.
+
+## REF-083 · Setas na direção e na paleta do VATA
+
+26/12/2026, sem teclado real. Tab entra pela opção marcada, e cada toque de seta aplica a opção vizinha, como já acontece com as setas de Brilho e Velocidade. Segurar a seta vale um passo, para não encadear alterações no teclado.
+
+- **Automatizado** (`tests/dom/vata-choices.test.mjs`): entrada do Tab, com e sem valor reconhecido; volta nas pontas; ordem da tela diferente da ordem dos valores; seta segurada; Alt, Ctrl e Super com seta ignorados; foco devolvido à opção depois da alteração pendente.
+- **Tela** (WebKitGTK em X11, IPC simulado com 250 ms por alteração, temas claro e escuro, mouse e teclado do sistema), com A Nuvem e Surmount: Tab, as quatro setas, Espaço na opção marcada (nada é enviado), seta segurada por 1,5 s (uma alteração), Tab e Shift+Tab saindo e voltando, e seta depois de um clique. O contorno só aparece depois de Tab.
+- **Corrigido no ensaio:** a borda do grupo de direção cortava o contorno de foco, que agora fica por dentro.
+- **Revisão** (26/12/2026, `b43a2e4`), no aplicativo compilado com VATA simulado, nos dois temas: sem defeitos. Setas em sequência rápida podem valer como uma, porque o grupo fica desabilitado até a alteração terminar.
+- **Não ensaiado:** o teclado real.
+
+## REF-084 · Foto inclinada no recorte largo
+
+26/12/2026. Uma posição fora do limite agora vai para o ponto permitido mais próximo, calculado de uma vez. Antes, o cálculo do recorte largo dependia da posição já limitada, e o ajuste seguinte movia a foto de novo.
+
+- **Automatizado** (`tests/framing.test.mjs`): limitar duas vezes dá o mesmo que limitar uma, e um passo na posição pedida nunca vira um salto, em 5 proporções, 4 escalas e 19 rotações, nos dois recortes. O teste falha com o cálculo anterior. Continuam valendo a garantia de que a imagem não some e a faixa que o núcleo aceita.
+- **Comparação com o cálculo anterior**, em 300 mil enquadramentos sorteados: no recorte largo, limitar de novo movia a foto em 14% dos casos, e agora em nenhum. No recorte quadrado, nada muda além do arredondamento, de no máximo 0,1% por eixo.
+- **Revisão** (26/12/2026, `b43a2e4`), no aplicativo compilado: foto larga inclinada junto da borda, por setas, arraste e roda, sem salto; salvar e reabrir devolve a mesma posição. Sem defeitos.
+
+## REF-085 · Home sem o botão de buscar dispositivos
+
+27/12/2026, sobre o commit `fbb7e03` do PR da v0.4.0.
+
+- `tests/dom/home-search.test.mjs`: só grade e lista ao lado do título, no sistema e na demonstração, com a detecção ligada e desligada; aparelho ligado, desligado e reconectado aparece sem nenhuma busca; descoberta com falha, indisponível ou degradada mantém **Buscar dispositivos** no aviso, que some ao recuperar. Com o botão antigo, sete dos oito testes falham. Os testes que clicavam no botão passaram a receber o inventário pelo canal, como no aplicativo.
+- `npm test`: 230 testes de unidade e 297 em DOM simulado, sem falha. `lint`, `typecheck` e `format:check` passaram. O Rust não mudou e não foi rodado de novo.
+- WebKitGTK do contêiner, com IPC simulado: Home nos dois temas, a 400 px e com a descoberta em falha.
+- Pela leitura do código (`discovery.rs` e `Supervisor::reconcile`): os eventos do udev e a conferência de 30 s incluem aparelhos novos só com a detecção ligada; F5 e **Recarregar** incluem sempre.
+
+**Sem ver no computador do usuário:** a Home sem o botão. A reconexão automática do mouse com a Home aberta já passou nele com o [segundo pacote candidato](#segundo-pacote-candidato-040-1-26122026).
+
+## REF-075 · Pesquisa nas Configurações
+
+- **Automático:** `tests/settings-search.test.mjs` confere os exemplos aprovados, as outras palavras nos dois idiomas e o catálogo. `tests/dom/settings-search.test.mjs` monta o App: filtro, contagem por categoria, ajuste no resultado, rolagem devolvida, Esc em três passos, Ctrl+F, diálogo sem filtro e abertura do aparelho. Também acha cada linha da página pelo próprio nome, devolve o foco à lupa quando o campo some e limpa a pesquisa quando uma importação termina com a linha escondida.
+- **WebKitGTK real, com IPC simulado (26/12/2026):** teclado e ponteiro por `xdotool`, nos dois temas, em 1104 × 720 e 360 × 640. Pesquisas "anima", "modo noturno", "layout", "bluetooth" e "notifica". A rolagem de 700 px voltou ao limpar por Esc e pelo X. Sem rolagem horizontal. Em 360 px, Esc e X devolvem o foco à lupa. A prévia e a falha de uma importação, com a busca trocada durante a escolha do arquivo, aparecem na tela (escuro em 360 px, claro em 1104 px).
+- **Depois de juntar a main com a v0.4.0 e a REF-087 (27/12/2026):** os roteiros do WebKitGTK repetidos com os mesmos resultados. Painéis a 560 / 560 px das bordas em 1920 e a 272 / 272 em 1280, com o campo alinhado à borda direita deles.
+- **Movimento (27/12/2026):** o bloco que a busca traz sobe como os cards (REF-070); os que já estavam, e a página devolvida ao limpar, não se movem. `tests/dom/motion.test.mjs` confere. Com a pesquisa ativa, os painéis seguem no centro: 560 / 560 e 272 / 272.
+- **Falta:** ver no aplicativo instalado, no Hyprland, e ouvir com leitor de tela.
+
+## REF-082 — Cor por tecla no Customizável
+
+26/12/2026. Passou no teclado simulado e, no mesmo dia, no teclado real.
+
+**Automatizado.**
+
+- **Núcleo e auxiliar:** leitura da paleta só no slot 0 e no efeito 20; gravação só dos blocos que mudaram, numa transação; índices sem tecla preservados; falha em cada relatório; recusa de `10` e `11` fora dos blocos inteiros do slot 0; argumento do auxiliar limitado às 106 cores.
+- **Cores originais** (`inventory/vata.rs`): guardadas antes da primeira gravação, nunca substituídas, e gravação recusada se o arquivo não puder ser lido.
+- **Tela** (`tests/vata-keys.test.mjs` e `tests/dom/vata-keys.test.mjs`): clique, Ctrl + clique, arraste, Esc, setas e espaço; uma gravação por botão; **Desfazer**, **Descartar** e Ctrl + Z; releitura sem perder o que falta gravar; falta de confirmação e nova tentativa depois de reconectar; leitura sem cores e modo só leitura.
+
+**App compilado** (canal Dev, WebKitGTK 2.52.6 em X11, teclado de bancada em memória, mouse e teclado do sistema): escolher WASD por Ctrl + clique, trocar a cor pelo seletor, arrastar, descartar, gravar e abrir o menu, nos dois temas e em 360 px. Em 360 px, o teclado mantém o tamanho e rola para os lados.
+
+**Revisão (26/12/2026).** A revisão independente do `37c0cd7` não achou defeitos na gravação, com falhas em cada um dos sete blocos, e achou dois na tela, corrigidos e repetidos no app compilado: soltar o botão fora da prévia deixava o arraste preso, e o Esc numa amostra de cor perdia o foco, que agora vai à prévia.
+
+### Roteiro no teclado real
+
+Exige autorização própria: são **5 gravações**, contando as duas da devolução (3 se o Customizável já estiver ativo). Só quando o teclado não confirma uma das duas últimas, a devolução é refeita depois de reconectar, com até 7 ao todo. Cada gravação de cores escreve até 7 blocos na flash. Requer o auxiliar desta versão, Alloy Dev com `ALLOY_VATA_READ=helper ALLOY_VATA_WRITE=enabled`, perfil 1 ativo e a iluminação acesa.
+
+Um roteiro automatizado, mantido fora do repositório, aciona a tela pela acessibilidade, relê o teclado e compara byte a byte depois de cada gravação. Guarda a iluminação em disco antes da primeira e as cores, que só podem ser lidas no Customizável, antes de mudá-las.
+
+1. Pelo Alloy, escolher **Customizável** (gravação 1).
+2. Pelo auxiliar, dar a cada tecla uma cor diferente da vizinha de fileira, com a tecla depois do AltGr como a única branca (gravação 2). Comparar com a prévia do Alloy.
+3. Tirar o cabo, esperar 5 s e religar. As cores continuam.
+4. Pelo Alloy, dar uma cor a cada grupo e gravar (gravação 3).
+5. Pelo Alloy, **Restaurar cores originais** e gravar (gravação 4). Voltar ao efeito anterior (gravação 5).
+
+Se uma gravação não for confirmada, reconectar o teclado. A escolha continua na prévia, e as cores originais, em `vata-keys-original.json`.
+
+**Ensaio (26/12/2026):** Alloy e auxiliar compilados em modo release, com um teclado simulado no lugar do nó `hidraw`: 50 situações, limpas duas vezes seguidas. Incluem trocar o auxiliar anterior pelo novo, cada gravação ignorada ou sem resposta, cabo solto, e Ctrl + C, janela fechada ou processo morto no meio de cada gravação. Como o desenho é gravado fora do Alloy, o roteiro entrega a ele as cores originais, e esse arquivo só é exercitado na leitura.
+
+**Resultado no teclado real (26/12/2026, 18:55 a 18:59, `b919293`): passou**, com autorização do usuário e exatamente 5 gravações: quatro pelo Alloy e a 2 pelo auxiliar.
+
+- Cada gravação foi relida e bateu com o esperado. Depois de reconectar, registros e paleta voltaram iguais byte a byte.
+- O usuário confirmou o desenho comparado com a prévia, as cores depois de reconectar, as cores por grupo e a iluminação final, no efeito Corredor. No fim, os registros eram os do começo.
+- A tecla branca, depois do AltGr, é a **Fn**. A prévia a mostrava como uma segunda **Super**; o desenho do VATA foi corrigido depois do teste, sem mudar índices nem gravação.
+- **Não exercitado no teclado real:** teste cortado no meio, gravação sem confirmação e o Alloy criar sozinho `vata-keys-original.json`.
+- **Depois da correção da Fn:** 206 e 349 testes Rust e 232 e 296 da interface passaram. No app compilado, com teclado de bancada, a prévia mostra Fn. O auxiliar já instalado continua valendo.
+- **Animações (27/12/2026):** o ícone de espera ao gravar e o contorno das amostras seguem o [catálogo](docs/ANIMACOES.md). App compilado de novo com a `main` da v0.5.0, nos dois temas.
+
 ## REF-086 — Painéis parados durante a leitura
 
 27/12/2026, sem aparelho real, com IPC e tempos de leitura simulados (A50, DEX e VATA conectados), a 1280 × 800.
 
-**Automatizado.** `tests/dom/wait.test.mjs` cobre Home, A50, VATA e DEX: blocos iguais antes, durante e depois da leitura; "—" sem "Indisponível" na espera; aviso só depois de 0,4 s; sinal imediato e mínimo de 0,6 s na recarga pedida; releitura do VATA com os valores à vista e sem nenhum envio; falha que tira os valores; nada animado nem medido com a opção desligada. A espera do Equalizador está em `tests/dom/slot-memory.test.mjs`. Suítes de frontend: 230 e 299 testes.
+**Automatizado.** `tests/dom/wait.test.mjs` cobre Home, A50, VATA e DEX: blocos iguais antes, durante e depois da leitura; "—" sem "Indisponível" na espera; aviso só depois de 0,4 s; sinal imediato e mínimo de 0,6 s na recarga pedida; releitura do VATA com os valores à vista e sem nenhum envio; falha que tira os valores; nada animado nem medido com a opção desligada. A espera do Equalizador está em `tests/dom/slot-memory.test.mjs`. Com a `main` da v0.5.0 dentro, cobre também o aviso de base bloqueada do A50, que só entra depois da leitura e desliza; `tests/dom/vata-keys.test.mjs` cobre a cor por tecla: na releitura as cores por gravar continuam e **Gravar no teclado** não envia nada, e na primeira leitura há "—" e nenhuma cor. Suítes de frontend: 256 e 337 testes.
 
 **Tela, no Chromium.** Quadro a quadro, com leituras de 0,15 s e de 1,2 s: nenhum bloco mudou de lugar por causa de uma leitura. Antes, os cards da Home desciam 124 px e o painel do VATA, 34 px. F5 em sete telas (Home, Controles, Equalizador e Configurações do A50, Iluminação e Configurações do VATA, Configurações do aplicativo), no escuro, no claro e com a opção desligada: o sinal apareceu em todas.
 
-**CPU no WebKitGTK**, com a medição da REF-070, duas rodadas intercaladas com a `main`:
+**Depois de juntar a `main` da v0.5.0**, no Chromium, com leituras de 0,7 s, nos dois temas e com a opção desligada: VATA no Customizável com quatro teclas por gravar e volta à janela, A50 com a base bloqueada em Controles e no Equalizador, e F5 nas Configurações com pesquisa aberta, também a 560 px. Durante a leitura nenhum bloco mudou de lugar, o campo de pesquisa ficou parado e nada foi enviado ao teclado. Na primeira visita ao VATA, sem saber o efeito, o painel ainda muda de altura quando a resposta chega.
+
+**CPU no WebKitGTK**, medida antes dessa junção, com a medição da REF-070, duas rodadas intercaladas com a `main`:
 
 | Situação                | `main`       | Com a REF-086 |
 | ----------------------- | ------------ | ------------- |
