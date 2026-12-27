@@ -14,7 +14,12 @@ export type DeviceSnapshot = { id: DeviceId, model: DeviceModel, displayName: st
 /**
  * REF-064: the A50 base was just connected and the first reading waits for it.
  */
-connecting: boolean, batteryPower: BatteryPower | null, recognition: Recognition, access: TransportAccess, persistentIdentity: boolean, transport: DeviceTransport, generation: number, hidGeneration: number | null, revision: number, capabilities: Array<Capability>, };
+connecting: boolean, 
+/**
+ * REF-068: a failed exchange closed this USB connection. Only reconnecting the
+ * base releases it.
+ */
+usbBlocked: boolean, batteryPower: BatteryPower | null, recognition: Recognition, access: TransportAccess, persistentIdentity: boolean, transport: DeviceTransport, generation: number, hidGeneration: number | null, revision: number, capabilities: Array<Capability>, };
 export type SimulationScenario = "present" | "absent" | "unavailable" | "communication_failure" | "failure";
 export type InventorySource = "simulation" | "system";
 export type InventorySnapshot = { contractVersion: number, source: InventorySource, scenario: SimulationScenario | null, discovery: DiscoveryState, revision: number, devices: Array<DeviceSnapshot>, };

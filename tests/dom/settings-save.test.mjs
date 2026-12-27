@@ -105,7 +105,11 @@ function snapshot(state, { settings = [sidetone], slots = [], ...rest } = {}) {
   };
 }
 
-async function open(first, run, { settings = false, locale = "pt-BR" } = {}) {
+async function open(
+  first,
+  run,
+  { settings = false, locale = "pt-BR", fields = {} } = {},
+) {
   const calls = [];
   const opened = [];
   let changes;
@@ -129,7 +133,7 @@ async function open(first, run, { settings = false, locale = "pt-BR" } = {}) {
         createElement(AstroPage, {
           settings,
           visible: true,
-          device,
+          device: { ...device, ...fields },
           originalName: "ASTRO",
           heading: { current: null },
           preferencesBusy: false,
@@ -468,3 +472,57 @@ test("the texts exist in English", () =>
     },
     { locale: "en" },
   ));
+
+test("REF-068: com a base bloqueada, a tela diz como liberar", async () => {
+  const closed = { availability: "communication_failure", canWrite: false };
+  const blocked = snapshot(null, {
+    headset: "unknown",
+    sidetone: null,
+    noiseGate: null,
+    alerts: null,
+    sidetoneAccess: closed,
+    noiseGateAccess: closed,
+    alertsAccess: closed,
+  });
+  const count = (view, text) =>
+    view.container.textContent.split(text).length - 1;
+  const notice =
+    "Base bloqueada por segurança. Reconecte o cabo USB da base para liberar.";
+  const alert = (view) => view.container.querySelector(".astro-blocked");
+  const fields = { usbBlocked: true };
+  await open(
+    blocked,
+    async (view) => {
+      assert.equal(alert(view).textContent, notice);
+      assert.equal(alert(view).getAttribute("role"), "alert");
+      assert.equal(count(view, "Operação bloqueada por segurança."), 2);
+      assert.equal(count(view, "Falha ao ler o dispositivo."), 0);
+      // O áudio do sistema não depende da base, nem herda o motivo dela.
+      assert.equal(view.slider("Volume Game").disabled, false);
+      assert.equal(count(view, "Indisponível nesta sessão."), 3);
+    },
+    { fields },
+  );
+  await open(
+    blocked,
+    async (view) => {
+      assert.equal(alert(view).textContent, notice);
+      assert.equal(count(view, "Operação bloqueada por segurança."), 1);
+    },
+    { fields, settings: true },
+  );
+  await open(
+    blocked,
+    async (view) =>
+      assert.equal(
+        alert(view).textContent,
+        "Base blocked for safety. Reconnect its USB cable to unblock it.",
+      ),
+    { fields, locale: "en" },
+  );
+  // Sem o bloqueio, ou já sem a base, o aviso não aparece.
+  for (const fields of [{}, { usbBlocked: true, connection: "disconnected" }])
+    await open(blocked, async (view) => assert.equal(alert(view), null), {
+      fields,
+    });
+});

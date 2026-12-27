@@ -195,6 +195,7 @@ impl Supervisor {
                             connection: ConnectionState::Connected,
                             headset: astro.then_some(ConnectionState::Unknown),
                             connecting: false,
+                            usb_blocked: false,
                             battery_power: None,
                             recognition: item.recognition,
                             access: item.access,

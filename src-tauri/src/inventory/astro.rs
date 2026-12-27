@@ -47,6 +47,8 @@ pub enum DemoScenario {
     Timeout,
     /// REF-064: the base was just connected; the headset answers after the wait.
     Connecting,
+    /// REF-068: a failed exchange blocked the USB connection of the base.
+    Blocked,
     /// REF-058: a setting already pending when the application opens.
     Unsaved,
     /// The save is refused, never confirmed, not enabled or not validated.
@@ -74,6 +76,7 @@ impl DemoScenario {
             "conflict" => Self::Conflict,
             "timeout" => Self::Timeout,
             "connecting" => Self::Connecting,
+            "blocked" => Self::Blocked,
             "unsaved" => Self::Unsaved,
             "save_failure" => Self::SaveFailure,
             "save_unconfirmed" => Self::SaveUnconfirmed,
@@ -93,6 +96,8 @@ pub struct HidReading {
     status: Availability,
     /// REF-064: no reading yet, because the base is still starting.
     connecting: bool,
+    /// REF-068: nothing is asked to the base until its USB is connected again.
+    usb_blocked: bool,
     headset: HeadsetState,
     battery: Option<AstroBattery>,
     base_firmware: Option<FirmwareReading>,
@@ -112,6 +117,7 @@ impl HidReading {
         Self {
             status: Availability::TemporarilyUnavailable,
             connecting: true,
+            usb_blocked: false,
             headset: HeadsetState::Unknown,
             battery: None,
             base_firmware: None,
@@ -134,6 +140,7 @@ impl HidReading {
         Self {
             status,
             connecting: false,
+            usb_blocked: false,
             headset: telemetry.headset,
             battery: telemetry
                 .battery
@@ -152,6 +159,12 @@ impl HidReading {
     pub fn with_settings_save(mut self, save: Option<SettingsSave>, locked: bool) -> Self {
         self.settings_save = save;
         self.settings_locked = locked;
+        self
+    }
+
+    #[cfg(target_os = "linux")]
+    pub fn with_usb_blocked(mut self, blocked: bool) -> Self {
+        self.usb_blocked = blocked;
         self
     }
 
@@ -181,6 +194,7 @@ impl HidReading {
             _ => ConnectionState::Unknown,
         });
         device.connecting = reading.is_some_and(|reading| reading.connecting);
+        device.usb_blocked = reading.is_some_and(|reading| reading.usb_blocked);
         let Some(capability) = device
             .capabilities
             .iter_mut()
@@ -327,14 +341,16 @@ impl DemoAstro {
                 DemoScenario::PermissionDenied | DemoScenario::Disconnected
             );
         let connecting = simulated_hid && scenario == DemoScenario::Connecting;
-        let powered = simulated_hid && !connecting && scenario != DemoScenario::Off;
+        let blocked = simulated_hid && scenario == DemoScenario::Blocked;
+        let read = simulated_hid && !connecting && !blocked;
+        let powered = read && scenario != DemoScenario::Off;
         snapshot.source = InventorySource::Simulation;
         snapshot.headset = if !simulated_hid {
             HeadsetState::Unknown
         } else {
             match scenario {
                 DemoScenario::Off => HeadsetState::Off,
-                DemoScenario::Connecting => HeadsetState::Unknown,
+                DemoScenario::Connecting | DemoScenario::Blocked => HeadsetState::Unknown,
                 DemoScenario::Charging => HeadsetState::Docked,
                 _ => HeadsetState::On,
             }
@@ -349,7 +365,9 @@ impl DemoAstro {
             AstroAccess::unavailable(match (scenario, inventory) {
                 (DemoScenario::PermissionDenied, _) => Availability::PermissionDenied,
                 (DemoScenario::Disconnected, _) => Availability::Disconnected,
-                (_, SimulationScenario::CommunicationFailure) => Availability::CommunicationFailure,
+                (DemoScenario::Blocked, _) | (_, SimulationScenario::CommunicationFailure) => {
+                    Availability::CommunicationFailure
+                }
                 _ => Availability::TemporarilyUnavailable,
             })
         };
@@ -362,9 +380,9 @@ impl DemoAstro {
             snapshot.usb_port = Some("1-4".to_owned());
             snapshot.usb_id = Some(super::catalog::Candidate::Astro.usb_id());
         }
-        snapshot.base_firmware = (simulated_hid && !connecting).then(|| firmware("40372.43"));
+        snapshot.base_firmware = read.then(|| firmware("40372.43"));
         snapshot.headset_firmware = powered.then(|| firmware("39964.43"));
-        if simulated_hid && !connecting {
+        if read {
             let now = Instant::now();
             let age = if scenario == DemoScenario::Stale {
                 Duration::from_secs(90)
@@ -584,6 +602,7 @@ impl DemoAstro {
             HeadsetState::Unknown => ConnectionState::Unknown,
         });
         device.connecting = self.snapshot.connecting;
+        device.usb_blocked = self.scenario == DemoScenario::Blocked;
     }
 
     fn start_save(&mut self, accepted: Vec<PendingNative>, now: Instant) {
@@ -628,6 +647,9 @@ impl DemoAstro {
     }
 
     pub(super) fn memory(&self) -> EqMemorySnapshot {
+        if self.scenario == DemoScenario::Blocked {
+            return EqMemorySnapshot::unavailable(Availability::CommunicationFailure);
+        }
         self.memory.snapshot()
     }
 

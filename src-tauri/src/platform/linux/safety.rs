@@ -330,8 +330,8 @@ fn base_name(name: &str) -> (&str, Variant) {
 /// What the shared root says right now.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Reread {
-    /// USB tokens blocked during this boot, except blocks this process armed
-    /// for an operation still in progress.
+    /// USB tokens blocked during this boot, except blocks armed for an operation
+    /// still in progress, by this process or by the one that holds the device.
     pub blocked: BTreeSet<String>,
     /// A `pending` SAVE_VALUES of this boot without an outcome blocks every save.
     pub save_blocked: bool,
@@ -341,6 +341,21 @@ pub(crate) struct Reread {
 struct Scope<'a> {
     boot: &'a str,
     boot_time_ms: u64,
+}
+
+/// Reads a record that was just listed. The other channel lifts the block of a
+/// finished write at any moment, and a lifted block closes nothing. Recovery
+/// records are never removed, so a missing one is still a failure.
+fn read_listed(
+    directory: &RecordDir,
+    kind: Kind,
+    name: &str,
+) -> Result<Option<Vec<u8>>, SafetyFailure> {
+    match directory.read(name, MAX_RECORD) {
+        Ok(bytes) => Ok(Some(bytes)),
+        Err(error) if kind == Kind::Blocked && error.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(io_failure(error)),
+    }
 }
 
 /// Reads every record of the root. Runs under the records lock, so a block
@@ -365,7 +380,9 @@ fn scan(
             if !kind.valid_name(base) {
                 return Err(SafetyFailure::UnreadableRecord);
             }
-            let bytes = directory.read(&name, MAX_RECORD).map_err(io_failure)?;
+            let Some(bytes) = read_listed(&directory, kind, &name)? else {
+                continue;
+            };
             let value = kind
                 .interpret(&bytes)
                 .ok_or(SafetyFailure::UnreadableRecord)?;
@@ -794,18 +811,49 @@ impl HardwareSafety {
         let layout = self.layout.as_ref().map_err(|error| *error)?;
         let root = open_root(&layout.home, layout.uid)?;
         self.import(&root)?;
-        let reread = scan(
-            &root,
-            &Scope {
-                boot: &layout.boot,
-                boot_time_ms: layout.boot_time_ms,
-            },
-            &self.armed.lock().unwrap(),
-        )?;
+        let scope = Scope {
+            boot: &layout.boot,
+            boot_time_ms: layout.boot_time_ms,
+        };
+        let mut reread = scan(&root, &scope, &self.armed.lock().unwrap())?;
+        reread.blocked = self.settled_blocks(std::mem::take(&mut reread.blocked), |armed| {
+            scan(&root, &scope, armed).map(|again| again.blocked)
+        })?;
         if reread.conflict {
             return Err(SafetyFailure::ImportConflict);
         }
         Ok((root, reread))
+    }
+
+    /// Leaves out the blocks that another process armed for a write in progress
+    /// (REF-068). That process holds the device lock until its block is lifted or
+    /// kept for good, and nothing here operates the device without the same lock and
+    /// a new reread. With the lock free, a block that `relist` still finds is a
+    /// quarantine.
+    pub(crate) fn settled_blocks(
+        &self,
+        mut blocked: BTreeSet<String>,
+        relist: impl Fn(&HashSet<String>) -> Result<BTreeSet<String>, SafetyFailure>,
+    ) -> Result<BTreeSet<String>, SafetyFailure> {
+        let layout = self.layout.as_ref().map_err(|error| *error)?;
+        for token in blocked.clone() {
+            let _hold = match self.hold(layout, &device_stem(layout, &token)) {
+                Ok(guard) => guard,
+                Err(Refusal::InUse(_)) => {
+                    blocked.remove(&token);
+                    continue;
+                }
+                Err(Refusal::Unavailable(PhysicalSafety::Failed { reason })) => {
+                    return Err(reason);
+                }
+                Err(_) => return Err(SafetyFailure::RuntimeDirectory),
+            };
+            // The write may have ended between the first list and the lock.
+            if !relist(&self.armed.lock().unwrap())?.contains(&token) {
+                blocked.remove(&token);
+            }
+        }
+        Ok(blocked)
     }
 
     /// The validated root, only while every check passed.

@@ -17,7 +17,7 @@ import type { DeviceSnapshot } from "../../../lib/contracts";
 import { errorText, useText, type Text } from "../../../lib/i18n";
 import { SettingsDialog } from "../../settings/controls";
 import { validDeviceName } from "../../settings/name";
-import { PhysicalSafetyNotice } from "../safety";
+import { PhysicalSafetyNotice, UsbBlockedNotice, usbBlocked } from "../safety";
 import { canRetrySafety } from "../safety-state";
 import { ItemMenu } from "./item-menu";
 import {
@@ -166,6 +166,8 @@ export function SlotMemory({
   const accessDenied = device?.connection === "connected" && !readable && !demo;
   const denied = snapshot?.availability === "permission_denied";
   const writable = session.writable;
+  // REF-068: ler de novo não solta a base, só reconectá-la.
+  const blocked = usbBlocked(device);
   // REF-064: a leitura começa sozinha quando a base responder.
   const connecting =
     device?.connection === "connected" && device.connecting && !memory;
@@ -175,6 +177,7 @@ export function SlotMemory({
   // Fora disso ele fica, salvo se o aviso de segurança já oferece a tentativa.
   const readOffered =
     !preview &&
+    !blocked &&
     !loading &&
     !["available", "stale"].includes(snapshot?.availability ?? "") &&
     !canRetrySafety(snapshot?.physicalSafety);
@@ -293,6 +296,7 @@ export function SlotMemory({
                 ? `${t("Slot")} ${slotNumber(state.saved)}: ${t("Gravado")}`
                 : ""}
       </p>
+      {blocked && <UsbBlockedNotice />}
       {state.failed && (
         <p role="alert" className="eq-save-failure">
           <CircleAlert size={16} aria-hidden />
@@ -439,6 +443,7 @@ export function SlotMemory({
       {snapshot &&
         !snapshot.memory &&
         !connecting &&
+        (!blocked || denied) &&
         (!notActivated || denied) && (
           <p role="status">
             {t(
