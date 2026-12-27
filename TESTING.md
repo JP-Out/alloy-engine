@@ -3098,3 +3098,81 @@ Com a opção desligada, a página não criou animação nem transição, e o ga
 **Tela.** Percurso inteiro no Chromium, quadro a quadro, nos temas claro e escuro, sem erro e sem sobra de cópias ou animações no fim; o mesmo percurso no WebKitGTK, no tema escuro. Com o cursor na borda de baixo do card, ele sobe sem tremer, a 1280 e a 360 px. Nenhuma rolagem horizontal surge ao trocar de tela.
 
 **Não ensaiado:** o computador do usuário (Hyprland, WebKitGTK 2.54, aceleração por placa de vídeo) e as telas do A50 e do DEX com aparelhos reais.
+
+## Release v0.4.0
+
+### Verificações do CI fora do GitHub (26/12/2026)
+
+Exceção da [política de release](RELEASE_POLICY.md#9-critérios-de-aceite-de-uma-stable), que o responsável repetiu em 26/12/2026 só para esta versão: o CI do GitHub está desativado. Os passos dos três jobs de `ci.yml` rodaram no commit `badaa2b`, num contêiner Ubuntu 24.04, como usuário comum, com Node 26.13.1, npm 12.2.0 e Rust 1.100.1. O registro deste resultado muda só a documentação.
+
+| Job | Resultado |
+| --- | --- |
+| `rust-core` | Formatação, 206 testes do núcleo e contratos, sem falha |
+| `frontend` | Classificador, versão (também com `--tag v0.4.0`), Prettier, ESLint, tipos, 230 + 289 testes e build, sem falha |
+| `desktop-linux` | Clippy com `-D warnings`, 583 testes do workspace sem falha e build Tauri de release. 22 testes ignorados, que pedem aparelho, sessão real ou medição própria |
+
+### Retorno para a 0.3.0 no contêiner (26/12/2026)
+
+As duas versões compiladas (`badaa2b` e a tag `v0.3.0`), canal Dev, WebKitGTK em X11, aparelhos simulados e o mesmo perfil descartável, criado pela 0.3.0. O nome do mouse e o aviso de bateria desligado foram postos direto no banco.
+
+| Passo | Resultado |
+| --- | --- |
+| A 0.4.0 abre o perfil da 0.3.0 e troca o tema | Schema 10 mantido, sem migração nem cópia; tema salvo e nome do mouse na Home |
+| A 0.3.0 abre o perfil usado pela 0.4.0 e troca o tema | Abre sem aviso, com o nome do mouse, e salva o tema |
+| A 0.4.0 abre de novo | Tema e nome mantidos; banco íntegro |
+
+O código que lê e grava as preferências é o mesmo nas duas versões. Pelo código, a 0.3.0 não lê `dex-recovery/` e respeita o bloqueio de conexão que a 0.4.0 deixa em `astro-usb-blocked/`. O ensaio não cobre o pacote, o auxiliar nem aparelhos reais.
+
+### Pacote candidato 0.4.0-1 (26/12/2026)
+
+Gerado no commit `9e81150`, fora do computador do usuário. Não é o pacote da release, que sai do checkout da tag.
+
+| Verificação | Resultado |
+| --- | --- |
+| Compilação | `makepkg` num Arch limpo criado com `pacstrap`, em chroot, sem o `makechrootpkg`, que pede systemd. WebKitGTK 2.54.6, Node 26.15.1 e Rust 1.100.1. 5.493.965 bytes, SHA256 `e0781886d53bde012e19b54d7722902ca8d05907f9c860ea6d6fbccb9d7f8b3b` |
+| Conteúdo | `namcap` sem erros, com cinco avisos: script de instalação que chama `systemd-sysusers`, `ld-linux` sem uso nos dois binários, `hicolor-icon-theme` implícito e `libayatana-appindicator`, carregada em execução. Nenhuma biblioteca faltando e CHANGELOG igual ao do commit. Sobre a 0.3.0, só entram a regra `72-alloy-engine-dex.rules` e o `LOGITECH_DEX.md` |
+| Atualização e volta, em chroot | 0.3.0, 0.4.0, 0.3.0 e 0.4.0, com o pacote publicado da 0.3.0: auxiliar `2755 root:alloy-hid` em todas, e a regra do mouse entra e sai com a versão |
+| Abertura | O Alloy instalado abre no WebKitGTK do Arch, sem aparelhos, em X11 |
+| Roteiro da instalação | Ensaiado com o pacote e um mouse falso no `/sys`: caminho normal, Alloy aberto no começo, volta para a 0.3.0, mouse sem acesso e resposta negativa |
+
+No computador do usuário, a instalação e o acesso ao mouse passaram, e o candidato foi recusado pelo defeito [a seguir](#mouse-em-sem-resposta-depois-de-reconectar-26122026).
+
+### Mouse em "Sem resposta" depois de reconectar (26/12/2026)
+
+No teste do candidato no computador do usuário, a instalação passou, o acesso ao mouse ficou só na interface de controle, pelo cabo e pelo receptor, e **Controles** mostrou os cinco níveis. Ao reconectar o receptor com a Home aberta, o cartão ficou em **Sem resposta** até o usuário abri-lo. O candidato foi recusado.
+
+**Causa.** O Alloy lia o mouse assim que o receptor aparecia, antes de o mouse voltar ao rádio. Sem resposta, a leitura seguinte só vinha em 60 s fora da tela do mouse.
+
+**Correção.** Nos 20 s depois de conectar, tenta de novo a cada 1 s. Depois disso, a cada 5 s com a Home à vista. **Buscar dispositivos** também lê o mouse ([ritmo](LOGITECH_DEX.md)).
+
+A Stable compilada, com a Home aberta e o mouse simulado, sem abrir o cartão. Tempo até o cartão mostrar a carga:
+
+| Reconexão | Antes | Depois |
+| --- | --- | --- |
+| Tira e põe o cabo | 1,3 s | 1,4 s |
+| Tira e põe o receptor | 60,2 s | 2,2 s |
+| Do receptor para o cabo | 1,4 s | 1,4 s |
+| Do cabo para o receptor | 60,2 s | 2,3 s |
+| Tira o cabo com o receptor ligado | 60,2 s | 2,3 s |
+| Mouse que leva 12 s para voltar ao receptor | sem ensaio | 12,5 s |
+| Mouse ligado 30 s depois do receptor | sem ensaio | 5,6 s |
+
+O mouse simulado leva 2 s para voltar ao receptor e 0,3 s para responder no cabo. Nada foi gravado nele. O A50 já espera a base e repete a leitura na Home (REF-064), e o cartão do VATA PRO mostra só a conexão USB, sem depender de leitura.
+
+Dois testes novos no leitor do mouse, e o da reconexão falha sem a correção. Suíte Rust completa: 585 testes, 22 ignorados, sem falha, com `clippy` e contratos. A interface não mudou.
+
+### Segundo pacote candidato 0.4.0-1 (26/12/2026)
+
+Gerado no commit `480665a`, do mesmo modo que o primeiro. Não é o pacote da release.
+
+- 5.508.878 bytes, SHA256 `755a53390317362d056722db92ce28b918b27571ff5479a6ac19ee59af473c41`.
+- `namcap` com os mesmos cinco avisos. Sobre o primeiro candidato, só mudam o binário do Alloy, o `LOGITECH_DEX.md` e os metadados do pacote.
+- Roteiro novo, com receptor e cabo um de cada vez e a Home aberta, ensaiado em chroot com o pacote e um mouse falso no `/sys`: caminho normal, os dois ligados no começo, Alloy aberto no começo, volta para a 0.3.0, mouse sem acesso e resposta negativa.
+
+No computador do usuário, em 26/12/2026, das 23:33 às 23:35, a instalação passou sem interrupção:
+
+- 0.4.0-1 instalada, com o binário igual ao do pacote e o auxiliar `2755 root:alloy-hid`.
+- Receptor, cabo e receptor de novo, um de cada vez, com a Home aberta: nas três vezes o cartão voltou sozinho a mostrar a carga.
+- Nas três, só a interface de controle do mouse ficou com acesso. Nada foi gravado nos aparelhos.
+
+**Sem ver neste candidato:** os cinco níveis em **Controles**, vistos no primeiro. A leitura deles não mudou.

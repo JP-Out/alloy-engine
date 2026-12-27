@@ -137,6 +137,9 @@ impl Worker {
     pub fn refresh(&self) {
         self.signals.manual.store(true, Ordering::Release);
         self.notify();
+        if let Some(reader) = &self.dex {
+            reader.handle.refresh_all();
+        }
     }
 
     pub fn set_automatic(&self, automatic: bool) {
@@ -146,6 +149,9 @@ impl Worker {
     }
 
     pub fn set_astro_activity(&self, activity: AstroActivity) {
+        if let Some(reader) = &self.dex {
+            reader.handle.set_home(activity == AstroActivity::Home);
+        }
         if let Some(reader) = self.astro.as_ref() {
             reader.targets.set_activity(activity);
         }
