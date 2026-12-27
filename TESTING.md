@@ -3169,4 +3169,10 @@ Gerado no commit `480665a`, do mesmo modo que o primeiro. Não é o pacote da re
 - `namcap` com os mesmos cinco avisos. Sobre o primeiro candidato, só mudam o binário do Alloy, o `LOGITECH_DEX.md` e os metadados do pacote.
 - Roteiro novo, com receptor e cabo um de cada vez e a Home aberta, ensaiado em chroot com o pacote e um mouse falso no `/sys`: caminho normal, os dois ligados no começo, Alloy aberto no começo, volta para a 0.3.0, mouse sem acesso e resposta negativa.
 
-**Falta no computador do usuário:** instalar e ver a carga voltar sozinha na Home ao reconectar o receptor.
+No computador do usuário, em 26/12/2026, das 23:33 às 23:35, a instalação passou sem interrupção:
+
+- 0.4.0-1 instalada, com o binário igual ao do pacote e o auxiliar `2755 root:alloy-hid`.
+- Receptor, cabo e receptor de novo, um de cada vez, com a Home aberta: nas três vezes o cartão voltou sozinho a mostrar a carga.
+- Nas três, só a interface de controle do mouse ficou com acesso. Nada foi gravado nos aparelhos.
+
+**Sem ver neste candidato:** os cinco níveis em **Controles**, vistos no primeiro. A leitura deles não mudou.
