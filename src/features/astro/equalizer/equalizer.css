@@ -735,16 +735,6 @@
   line-height: 20px;
 }
 
-.eq-saving {
-  animation: eq-saving 1s linear infinite;
-}
-
-@keyframes eq-saving {
-  to {
-    transform: rotate(1turn);
-  }
-}
-
 .eq-save-failure {
   display: flex;
   align-items: center;

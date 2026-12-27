@@ -1,6 +1,7 @@
 import * as Popover from "@radix-ui/react-popover";
 import { Check, ChevronDown, type LucideIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { useLeaveRef } from "../../lib/motion";
 
 export interface SelectOption<V extends string = string> {
   value: V;
@@ -65,6 +66,7 @@ export function Select<V extends string>({
 }) {
   const valueId = useId();
   const trigger = useRef<HTMLButtonElement>(null);
+  const listRef = useLeaveRef<HTMLDivElement>();
   const itemRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const [ownOpen, setOwnOpen] = useState(false);
   const [container, setContainer] = useState<HTMLElement | null>(null);
@@ -162,6 +164,7 @@ export function Select<V extends string>({
       </Popover.Trigger>
       <Popover.Portal container={container}>
         <Popover.Content
+          ref={listRef}
           className="alloy-select-list alloy-popover"
           align={align}
           sideOffset={4}

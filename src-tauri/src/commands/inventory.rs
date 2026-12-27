@@ -165,13 +165,18 @@ pub async fn apply_dex(
 }
 
 #[tauri::command]
-pub fn save_dex(
-    inventory: State<'_, Inventory>,
+pub async fn save_dex(
+    app: AppHandle,
     id: DeviceId,
     generation: u32,
     revision: u32,
-) -> Option<DexSnapshot> {
-    inventory.save_dex(id, generation, revision)
+) -> Result<Option<DexSnapshot>, CommandError> {
+    // Waits for the mouse, as `apply_dex`.
+    tauri::async_runtime::spawn_blocking(move || {
+        app.state::<Inventory>().save_dex(id, generation, revision)
+    })
+    .await
+    .map_err(|_| ErrorCode::PlatformUnavailable.into())
 }
 
 #[tauri::command]

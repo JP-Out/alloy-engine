@@ -188,6 +188,11 @@ export function usePressedKeys(
       timers.set(
         id,
         setTimeout(() => {
+          // Sem animações, a tecla apaga na hora, sem o segundo temporizador.
+          if (document.documentElement.dataset.motion === "off") {
+            clear(id);
+            return;
+          }
           show(id, "fading");
           timers.set(
             id,

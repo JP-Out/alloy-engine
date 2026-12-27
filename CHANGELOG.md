@@ -8,24 +8,77 @@ A seção _Não publicado_ acumula o que já está na `main`. O PR _Prepara a re
 
 ### Adicionado
 
-- Logitech G PRO X SUPERLIGHT 2 DEX, **só no canal Dev**: o Alloy encontra o mouse real, pelo cabo ou pelo receptor, e lê identificação, bateria, níveis de DPI, LOD e taxa. Não ajusta nem grava nada nele. Exige `ALLOY_DEX_READ=read-only` e uma regra de acesso que o pacote não instala. Na Stable, o mouse continua fora.
-- DEX, **só no canal Dev e desligado por padrão**: ajuste ao vivo de DPI, LOD e taxa no mouse real, sem gravar na memória dele. Exige também `ALLOY_DEX_ADJUST=enabled`.
 - Pesquisa nas Configurações: ao digitar, a página mostra só o que combina, já com o controle para mudar. Reconhece outras palavras para a mesma coisa, em português e em inglês, e alcança as Configurações de cada aparelho. **Ctrl+F** leva ao campo.
+
+### Corrigido
+
+- Os painéis das **Configurações** e das telas dos aparelhos ficam no centro da janela. Antes, a lista de categorias e a barra lateral os empurravam para a direita.
+
+## [0.4.0] - 2026-12-27
+
+Quarta Stable, de uso pessoal (_não redistribuir_). Dispositivos suportados: **ASTRO A50 Gen 4**, **Redragon VATA PRO K580RGB-PRO ABNT2**, revisão `0105`, e, novo nesta versão, **Logitech G PRO X SUPERLIGHT 2 DEX**, pelo cabo ou pelo receptor.
+
+### Adicionado
+
+- **Logitech G PRO X SUPERLIGHT 2 DEX**, pelo cabo ou pelo receptor: identificação, bateria, níveis de DPI, LOD e taxa. O ajuste vale na hora, e **Gravar no mouse** guarda os cinco níveis, os LODs e a taxa na memória do mouse, com backup antes e releitura depois. O pacote instala a regra de acesso, restrita à interface de controle: depois de instalar, reconecte o receptor e o cabo do mouse. No canal Dev, exige `ALLOY_DEX_READ=read-only`, `ALLOY_DEX_ADJUST=enabled` e `ALLOY_DEX_SAVE=enabled`.
 - Botões de minimizar, maximizar e fechar no próprio cabeçalho, no lugar da barra do sistema, em ambientes com gerenciador de janelas. O cabeçalho move a janela, e dois cliques maximizam ou restauram. No Hyprland nada muda, e em ambiente não reconhecido a barra do sistema continua.
 
 ### Alterado
 
+- A interface ganhou movimento: cards que entram, reagem ao cursor e deslizam entre grade e lista, telas que avançam e recuam, listas, chaves e janelas animadas. **Animações da interface**, em Configurações → Aparência, desliga tudo, e desligada nada é animado, para poupar o processador.
 - ASTRO A50: o balanço agora tem **Chat à esquerda e Game à direita**, e se chama **Balanço Chat/Game**. O número segue a mesma ordem: em **75 / 25**, 75 é o Chat. Só a tela muda; os volumes e o headset funcionam como antes.
 - O ícone do Alloy na bandeja do sistema passa de azul para branco. O ícone do aplicativo continua azul.
 
 ### Corrigido
 
-- ASTRO A50: ao ligar o computador, o Alloy não avisa mais que o headset **não está respondendo** antes de terminar de abrir. A leitura começa sozinha assim que ele fica pronto. O mouse DEX, no canal Dev, também espera, em vez de aparecer em uso por outro aplicativo.
+- O aviso de **bateria baixa**, em todos os aparelhos, só aparece depois de três leituras baixas ao longo de pelo menos cinco minutos. Antes, uma única leitura bastava, e uma oscilação da carga informada podia gerar um aviso falso ou repetido.
+- ASTRO A50: ao ligar o computador, o Alloy não avisa mais que o headset **não está respondendo** antes de terminar de abrir. A leitura começa sozinha assim que ele fica pronto. O mouse DEX também espera, em vez de aparecer em uso por outro aplicativo.
 - Encerrar a Waybar, ou outra barra, com o Alloy na bandeja não abre mais a janela dele. O ícone volta junto com a barra.
 - O ícone da bandeja aparece logo que **Minimizar para a bandeja** é escolhido. Depois de **Iniciar minimizado**, ele podia não aparecer até a barra ser reiniciada.
 - Configurações: o leitor de tela lê os dados de **Sobre**, cada rótulo com o seu valor.
 - O contorno de foco só aparece ao navegar com Tab ou Shift+Tab. Antes, surgia também com o mouse, como ao cancelar **Editar dispositivo**, e ao apertar outras teclas.
-- ASTRO A50: sem o USB da base, Controles e Equalizador mostram o ícone de desconexão ao lado de **Desconectado**, e a linha **Headset** das Configurações mostra **Desconectado** em vez de **Sem resposta**. O mouse DEX, no canal Dev, usa os mesmos textos e o mesmo aviso.
+- ASTRO A50: sem o USB da base, Controles e Equalizador mostram o ícone de desconexão ao lado de **Desconectado**, e a linha **Headset** das Configurações mostra **Desconectado** em vez de **Sem resposta**. O mouse DEX usa os mesmos textos e o mesmo aviso.
+
+### Capacidades físicas liberadas
+
+Inclui as da [0.3.0](#030---2026-12-25), mais, no mouse DEX:
+
+- Leitura de versões, bateria, cinco níveis de DPI, LOD e taxa ([evidência](TESTING.md#resultado-no-aparelho--25122026)).
+- Ajuste ao vivo de DPI, LOD e taxa, sem tocar na memória do mouse ([evidência](TESTING.md#ajuste-ao-vivo-no-aparelho--26122026)).
+- Gravação dos cinco níveis, dos LODs e da taxa da conexão em uso, só no perfil 1 e só pelo botão **Gravar no mouse** ([evidência](TESTING.md#gravação-no-aparelho--26122026)).
+
+### Firmwares validados
+
+- ASTRO A50: sem mudanças (base `40372.43`, fone `39964.43`).
+- VATA PRO: sem mudanças (revisão USB `0105`, `0c45:5004`).
+- Mouse DEX: revisão USB `3703` no cabo (`046d:c0a0`), com MPM `37.03.0007` e BL2 `38.03.0007`; revisão `1404` no receptor (`046d:c54d`), com firmware `07.02.B0011`. Outras revisões USB ficam sem acesso, e a gravação exige também essas versões.
+
+### Incompatibilidades
+
+- O número do **Balanço Chat/Game** aparece na ordem inversa da 0.3.0: o que era **25 / 75** agora é **75 / 25**. O som não muda.
+- O banco de preferências continua no schema 10, sem migração, e o auxiliar do VATA PRO, no protocolo 2.
+
+### Retorno para versões anteriores
+
+- **Para a 0.3.0:** retorno seguro com `pacman -U` do pacote 0.3.0, sem restaurar backup. O schema e os tipos de preferência são os mesmos. A 0.3.0 não acessa o mouse real, ignora os registros de `dex-recovery/` e respeita um bloqueio de conexão deixado pela 0.4.0. O pacman remove a regra `72-alloy-engine-dex.rules`; reconecte o receptor e o cabo do mouse para o acesso acabar. O que foi gravado no mouse permanece nele.
+- **Para versões anteriores à 0.3.0:** valem também as notas da [0.3.0](#030---2026-12-25).
+
+### Instalação, atualização, retorno e remoção
+
+- **Atualizar da 0.3.0:** encerrar a Stable pela bandeja (**Sair**), conferir o `SHA256SUMS` e executar `sudo pacman -U alloy-engine-0.4.0-1-x86_64.pkg.tar.zst`. Reconectar o receptor e o cabo do mouse uma vez para a regra nova valer. O headset e o teclado não precisam ser reconectados.
+- **Retornar e remover:** como na 0.3.0, com as notas acima.
+
+### Limitações conhecidas
+
+- Mouse DEX: só o perfil 1, e só se for o único habilitado. Botões, macros e firmware ficam fora. O ajuste ao vivo vale até o mouse voltar sozinho aos valores gravados, depois de minutos parado, ao religar ou ao trocar de conexão. A carga informada pelo próprio mouse oscila dezenas de pontos em minutos.
+- Mouse DEX: enquanto não for reconectado depois da atualização, ele aparece com **Sem resposta** pelo cabo e não aparece pelo receptor.
+- Mouse DEX: no aparelho, o ajuste e a gravação foram testados com o canal Dev, e a leitura, também com a Stable. A Stable usa o mesmo código, mas só gravou em mouse simulado.
+- Mouse DEX: gravação interrompida no meio e recusa por carga baixa foram testadas só com mouse simulado. Depois de uma gravação sem confirmação, o Alloy não envia mais nada ao mouse até ele ser reconectado.
+- ASTRO A50: o equalizador atua só no canal Game. O headset estala ao trocar de slot, também pelo próprio botão. A causa dos bloqueios de segurança da base é desconhecida.
+- VATA PRO: a cor por tecla do **Customizável** e os slots 1 e 2 seguem indisponíveis, e o ritmo da prévia é estimado.
+- Os botões da janela foram testados com os gerenciadores de janelas do GNOME, do KDE e do Xfce, sem os ambientes completos.
+- A 0.4.0 foi testada fora do GitHub, com as mesmas verificações do CI, que está desativado ([exceção](RELEASE_POLICY.md#9-critérios-de-aceite-de-uma-stable)).
+- Sem atualizador automático nem assinatura dos artefatos.
 
 ## [0.3.0] - 2026-12-25
 

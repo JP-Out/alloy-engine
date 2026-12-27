@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Evitar textos explicativos sobre o funcionamento interno da interface (tooltips e notas do tipo "como isso funciona"): manter apenas mensagens curtas que informem um fato ou um estado úteis ao usuário. Manter tudo padronizado: usar somente as cores, os tamanhos e os espaçamentos já definidos no Design System (quadro Foundations do Figma: https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65), sem inventar valores novos; se faltar um valor, defini-lo primeiro no Figma a partir dos tokens existentes. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 10 referências pendentes — nenhuma de interface, 2 de lógica e 8 de prototipação.
+**Resumo:** 9 referências pendentes — nenhuma de interface, 2 de lógica e 7 de prototipação.
 
 ## Ordem de execução
 
@@ -127,7 +127,7 @@ Prototipar com os componentes e tokens do Foundations, nos dois temas, e entrega
 | 4     | REF-025 | Novos layouts e formatos de teclado                             | Onda 3a                                   |
 | 5     | REF-048 | Tela do mouse Logitech DEX: prototipar só o que ele controla    | Aprovada; tela em revisão                 |
 | 6     | REF-049 | Não exibir o P/N do periférico na interface (concluída)         | Aplicar a todas as telas de Identificação |
-| 7     | REF-050 | Controles do mouse em dois cards, com níveis de DPI na memória  | Tela na main; falta gravar pelo app       |
+| 7     | REF-050 | Controles do mouse em dois cards, com níveis de DPI na memória  | Gravação aceita no mouse; falta a v0.4.0  |
 | 8     | REF-051 | Perfis do mouse: faixa de perfis (ideia futura)                 | Guardada; depende de remapear botões      |
 
 ### Onda 6 — Personalizar a imagem dos periféricos
@@ -161,8 +161,8 @@ Os itens 1 e 2 andam em sequência; os itens 3 a 6 são independentes e podem an
 1. Leitura do mouse real, só no canal Dev (PR #102).
 2. Ajuste ao vivo de DPI, LOD e taxa.
 3. [Ensaio dos níveis](../diagnosticos/logitech-dex/PERFIL.md#ensaio-dos-níveis-de-dpi--ref-050), com quatro gravações. Não depende do passo 2.
-4. **Gravar no mouse** no aparelho, depois dos passos 2 e 3.
-5. Liberação na Stable, com a regra udev no pacote.
+4. **Gravar no mouse** no aparelho, depois dos passos 2 e 3. [Passou](../TESTING.md#gravação-no-aparelho--26122026) em 26/12/2026, com quatro gravações.
+5. Liberação na Stable, com a regra udev no pacote. Ler, ajustar e gravar sem variável, [testado só com mouse simulado](../TESTING.md#mouse-dex-na-stable-e-no-pacote) na Stable. Merge do PR #138 autorizado pelo usuário em 26/12/2026.
 
 **Fora da v0.4.0:** as REFs 068 e 075 passaram para a Onda 8, e a REF-051 segue guardada como ideia.
 
@@ -173,9 +173,10 @@ Escopo aprovado pelo usuário em 26/12/2026. Os itens são independentes e podem
 | Ordem | REF              | O que é                                                                  | Depende de                                                           |
 | ----- | ---------------- | ------------------------------------------------------------------------ | -------------------------------------------------------------------- |
 | 1     | REF-083, REF-084 | Setas do teclado nos grupos de opções do VATA; foto inclinada sem saltos | —                                                                    |
-| 2     | REF-075          | Pesquisa nas Configurações                                               | Aprovado no Figma; código em revisão                                 |
+| 2     | REF-075          | Pesquisa nas Configurações                                               | Código revisado; autorização do merge                                |
 | 3     | REF-082, REF-042 | Cor por tecla no Customizável, com a prévia dele                         | Aprovação no Figma; ensaio no teclado, com autorização para gravar   |
 | 4     | REF-068          | Causa do bloqueio de segurança do A50 e, se for o caso, aviso na tela    | Investigação no código; aprovação no Figma só se houver mudança visual |
+| 5     | REF-087          | Painéis das Configurações no centro da janela                            | —                                                                      |
 
 A autorização do escopo não cobre gravações no teclado nem no headset: cada ensaio pede a sua.
 
@@ -1263,7 +1264,7 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
 ### REF-050 — Tela de Controles do mouse em dois cards, sem card de Perfis
 
 - **Data:** 20/12/2026
-- **Status:** Protótipo aprovado pelo usuário em 22/12/2026, nos dois temas: [Escuro](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=743-30305), [Claro](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=743-31096) e nível não gravado ([Escuro](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=907-25366), [Claro](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=907-26089)). Tela implementada só com mouse simulado no PR #97, mesclado em 23/12/2026 com o ok do usuário. No mesmo dia ele liberou encontrar e ler o mouse real, só leitura; a leitura [passou no aparelho](../TESTING.md#resultado-no-aparelho--25122026) em 25/12/2026, e gravar no mouse real segue desligado. O ajuste ao vivo tem código desde 25/12/2026, desligado por padrão, e [passou no aparelho](../TESTING.md#ajuste-ao-vivo-no-aparelho--26122026) em 26/12/2026. No mesmo dia passou o [ensaio dos níveis](../diagnosticos/logitech-dex/PERFIL.md#ensaio-dos-níveis-de-dpi--ref-050), com quatro gravações e o original devolvido.
+- **Status:** Protótipo aprovado pelo usuário em 22/12/2026, nos dois temas: [Escuro](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=743-30305), [Claro](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=743-31096) e nível não gravado ([Escuro](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=907-25366), [Claro](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=907-26089)). Tela implementada só com mouse simulado no PR #97, mesclado em 23/12/2026 com o ok do usuário. No mesmo dia ele liberou encontrar e ler o mouse real, só leitura; a leitura [passou no aparelho](../TESTING.md#resultado-no-aparelho--25122026) em 25/12/2026. O ajuste ao vivo tem código desde 25/12/2026, desligado por padrão, e [passou no aparelho](../TESTING.md#ajuste-ao-vivo-no-aparelho--26122026) em 26/12/2026. No mesmo dia passou o [ensaio dos níveis](../diagnosticos/logitech-dex/PERFIL.md#ensaio-dos-níveis-de-dpi--ref-050), com quatro gravações e o original devolvido. A gravação pelo app [passou no aparelho](../TESTING.md#gravação-no-aparelho--26122026) na mesma data. Os três entram na Stable, sem variável.
 - **Área:** Mouse (Logitech G PRO X SUPERLIGHT 2 DEX) / Controles
 - **Categoria:** Prototipação e Design System (estrutura da tela e botão Gravar no mouse, reutilizando componente existente)
 - **Comportamento atual:** O protótipo empilha o cartão Sensibilidade e sensor sobre o cartão Perfis. Ao expandir o Ajuste avançado de DPI, o cartão Perfis é deslocado, e a área entre os dois fica vazia quando o ajuste está recolhido. O cartão Perfis só mostra o perfil em uso, sem controle associado.
@@ -1963,7 +1964,7 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 ### REF-070 — Enriquecer as animações do Alloy e fazer a opção de reduzi-las poupar CPU
 
 - **Data:** 24/12/2026
-- **Status:** Pendente — só registrada. Fica no fim da fila, para depois das outras referências, por pedido do usuário.
+- **Status:** Concluída (26/12/2026, PR #145), para a v0.4.0. Merge autorizado pelo usuário. Revisada sem defeitos no `d78b35b`. [Desenho](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/?node-id=985-98948) aprovado pelo usuário no mesmo dia. O [catálogo de animações](ANIMACOES.md) e a regra no AGENTS.md, pedidos por ele, fazem a função nova já nascer animada. [Validação e CPU](../TESTING.md#ref-070--animações-da-interface). Falta ver no computador do usuário.
 - **Área:** Toda a interface; Configurações → Aparência
 - **Categoria:** Prototipação, interface e desempenho
 - **Comportamento atual** (código conferido em 24/12/2026, `eab7c18`):
@@ -1979,10 +1980,7 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
   - Com a opção desligada, não basta zerar a duração: o trabalho por trás da animação (temporizadores, quadros, desfoques) também não deve rodar.
   - Toda animação nova obedece à opção e ao movimento reduzido do sistema, inclusive em menus, tooltips e diálogos, e para com a janela fora de vista.
   - A animação não atrasa cliques, teclado nem foco, e nenhuma informação depende só dela.
-- **A decidir no protótipo:**
-  - Se a opção continua uma chave ou ganha um nível intermediário, como "reduzidas".
-  - Se ela continua parando também a prévia do teclado, que tem a própria chave, **Animações da prévia RGB**.
-  - Se os tooltips passam a ter animação; o [Design System](../DESIGN_SYSTEM.md) hoje os define sem.
+- **Decidido no protótipo:** a opção continua uma chave só e continua parando também a prévia do teclado. Os tooltips seguem sem animação.
 - **Critérios de aceite:**
   - Protótipo aprovado pelo usuário, nos temas claro e escuro.
   - Com a opção desligada, nenhuma animação roda em nenhuma tela, menu ou diálogo.
@@ -2061,7 +2059,7 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 ### REF-075 — Pesquisa inteligente nas Configurações
 
 - **Data:** 25/12/2026
-- **Status:** Implementada em 26/12/2026 — aguardando revisão. Na Onda 8 (v0.5.0), por decisão do usuário. O usuário aprovou o [protótipo](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=972-94904) em 26/12/2026. O merge espera a publicação da v0.4.0 e autorização própria.
+- **Status:** Implementada em 26/12/2026 — revisão independente aprovada em 26/12/2026, no `f12f086`; aguarda a autorização do merge. Na Onda 8 (v0.5.0), por decisão do usuário. O usuário aprovou o [protótipo](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=972-94904) em 26/12/2026. A v0.4.0 foi publicada em 27/12/2026.
 - **Área:** Configurações
 - **Categoria:** Prototipação e interface
 - **Comportamento desejado:** Uma barra de pesquisa que ajude a achar uma configuração, mesmo sem o nome exato dela.
@@ -2158,3 +2156,23 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 - **Critérios de aceite:** teste dessa regra em várias proporções, escalas e rotações; o recorte quadrado não muda.
 - **Relacionada:** REF-067.
 - **Evidência:** cálculo repetido em 26/12/2026 com o código da `main`.
+
+### REF-087 — Painéis das Configurações fora do centro
+
+- **Data:** 26/12/2026
+- **Status:** Concluída (27/12/2026, merge do PR #148, depois da publicação da v0.4.0). O usuário aprovou a correção em 27/12/2026, com a imagem do antes e depois. Revisada em outra sessão do Claude, no commit `b8c857a`. Na Onda 8 (v0.5.0). Falta ver no app instalado, no Hyprland.
+- **Área:** Configurações e telas dos aparelhos
+- **Categoria:** Interface e consistência visual
+- **Comportamento anterior:** Os painéis das Configurações ficavam 120 px à direita do centro: a 1920 px de largura, 680 px livres à esquerda e 440 px à direita. O Figma tinha o mesmo desvio.
+- **Causa:** O que estava no centro era o conjunto de lista de categorias e painéis. A lista não tem fundo, então só os painéis pesam na tela. Nas telas dos aparelhos, a barra lateral de 64 px causava um desvio de 32 px. A barra de rolagem sobreposta não influi; a clássica, que ocupa 21 px, somava mais 10,5 px para o outro lado. Abaixo de 800 px, a margem direita também era até 8 px maior que a esquerda.
+- **Comportamento desejado:** Painéis no centro da janela, com e sem barra de rolagem, sempre que houver largura para isso.
+- **Solução:** O lado direito repete a largura da lista ou da barra lateral. Os painéis das Configurações continuam com até 800 px. O centro não os deixa com menos de 640 px. Entre 937 e 1184 px de janela há uma transição: os painéis ficam em 640 px, e o vazio à direita cresce até eles chegarem ao centro. Até 936 px, o conjunto ocupa a janela, com margens iguais.
+- **Critérios de aceite:**
+  - Configurações: painéis no centro a partir de 1184 px de janela; até 936 px, conjunto com margens iguais; entre os dois, a transição, sem passar do centro.
+  - Telas dos aparelhos: conteúdo no centro a partir de 1104 px; abaixo disso, margens iguais ao lado da barra lateral.
+  - O mesmo com a barra de rolagem sobreposta e com a clássica, sem rolagem horizontal em 360 px.
+  - Pesquisa da REF-075 alinhada à borda direita dos painéis.
+- **Protótipo:** [prancha no Figma](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=991-150238).
+- **Resultado:** [validação da REF-087](../TESTING.md#ref-087--painéis-no-centro-da-janela).
+- **Relacionadas:** REF-006 e REF-075.
+- **Evidência:** pedido do usuário por voz em 26/12/2026.

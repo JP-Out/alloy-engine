@@ -1,6 +1,6 @@
 /* A página inteira rola, como a Home e os dispositivos (REF-006): a barra
    fica na borda da janela e a roda funciona em qualquer ponto. O título e a
-   lateral ficam fixos; a borda final nunca é menor que a área de 21 px da
+   lateral ficam fixos; as margens nunca são menores que a área de 21 px da
    barra sobreposta do WebKitGTK, para ela não tocar os cards. */
 .settings-page {
   --settings-pad: clamp(16px, 3vw, 32px);
@@ -9,13 +9,18 @@
   min-block-size: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding-inline: var(--settings-pad) max(24px, var(--settings-pad));
+  padding-inline: max(24px, var(--settings-pad));
 }
 
+/* Quem fica no centro da janela são os painéis, não o conjunto com a lista de
+   categorias (REF-087): o recuo final repete a lista e o intervalo, 240 px.
+   Sem largura para isso, ele encolhe até sumir antes de os painéis ficarem com
+   menos de 640 px, e o conjunto ocupa a janela com margens iguais. */
 .settings-layout {
   display: flex;
   flex-direction: column;
-  max-inline-size: 1040px;
+  max-inline-size: 1280px;
+  padding-inline-end: clamp(0px, 100% - 880px, 240px);
   min-inline-size: 0;
   margin-inline: auto;
 }
@@ -353,7 +358,6 @@
   border-radius: 50%;
   background: var(--alloy-muted);
   margin-inline: 4px;
-  transition: transform 140ms ease;
 }
 
 .settings-switch[aria-checked="true"] {
@@ -461,13 +465,6 @@
   display: grid;
   gap: 4px;
   margin-block-start: 8px;
-}
-
-:root[data-motion="off"] .alloy-window *,
-:root[data-motion="off"] .alloy-window *::before {
-  animation-duration: 0ms !important;
-  transition-duration: 0ms !important;
-  scroll-behavior: auto !important;
 }
 
 @media (max-width: 940px) {

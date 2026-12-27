@@ -46,6 +46,7 @@ import {
   type ScreenHistory,
 } from "./features/navigation/history";
 import { useHistoryButtons } from "./features/navigation/history-buttons";
+import { useRouteMotion } from "./features/navigation/route-motion";
 import {
   documentReloaded,
   holdScroll,
@@ -80,6 +81,7 @@ import {
   saveRoute,
 } from "./lib/ipc";
 import { resolveLocale } from "./lib/locale";
+import { stopMotion } from "./lib/motion";
 
 function useSystemPreference(query: string) {
   const subscribe = useCallback(
@@ -328,6 +330,7 @@ function AppContent({
     documentRoot.dataset.theme = effectiveTheme;
     documentRoot.dataset.motion = reducedMotion ? "off" : "on";
     documentRoot.lang = locale;
+    if (reducedMotion) stopMotion();
   }, [effectiveTheme, locale, reducedMotion]);
 
   useLayoutEffect(() => {
@@ -389,6 +392,7 @@ function AppContent({
     restore(card ?? heading.current);
     homeContext.current = null;
   }, [route, settingsOpen]);
+  useRouteMotion(routeContent, route, settingsOpen);
 
   function navigate(next: Route, accessed = false) {
     setRoute(next);
@@ -685,6 +689,7 @@ function AppContent({
                 })),
               ]}
               customOrder={store.snapshot?.customOrder ?? []}
+              reducedMotion={reducedMotion}
               view={homeDisplay}
               viewBusy={homeView.busy}
               viewError={homeView.error}

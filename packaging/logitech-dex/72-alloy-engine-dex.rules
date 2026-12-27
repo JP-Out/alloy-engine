@@ -3,8 +3,8 @@
 # (USB 046d:c0a0, revisão 3703) e do receptor (USB 046d:c54d, revisão 1404).
 # As interfaces 00 e 01, com movimento, botões e teclas, não recebem ACL.
 #
-# Não faz parte do pacote: a leitura do DEX só existe no canal Development
-# (ALLOY_DEX_READ=read-only). Instalar exige autorização específica.
+# Instalada em /usr/lib/udev/rules.d/ pelo pacote. Sem ela, o Alloy não lê nem
+# ajusta o mouse. Reconexão e remoção: como na regra do A50.
 #
 # O receptor c54d também acompanha outros mouses. A regra não os distingue; o
 # Alloy só reconhece o receptor que informa um DEX pareado (WPID 40b8).
