@@ -89,7 +89,7 @@ A Stable é distribuída por um pacote pacman gerado a partir de um commit ou ta
 ```sh
 packaging/arch/make-source.sh <tag-ou-commit> <diretório-de-build>   # origem identificada e PKGBUILD com sha256sums
 cd <diretório-de-build> && makechrootpkg -c -r <chroot>               # chroot criado com mkarchroot
-sudo pacman -U alloy-engine-0.3.0-1-x86_64.pkg.tar.zst                # instalação, por decisão do responsável
+sudo pacman -U alloy-engine-0.4.0-1-x86_64.pkg.tar.zst                # instalação, por decisão do responsável
 ```
 
 Detalhes, dependências e limites em [RELEASE_POLICY.md](RELEASE_POLICY.md#5-empacotamento-inicial-para-arch-linux). O pacote instala a regra udev validada (`/usr/lib/udev/rules.d/70-alloy-engine.rules`), que concede acesso só ao hidraw da interface 06 do ASTRO A50 ao usuário da sessão ativa. Desde a 0.2.0, ele também instala o auxiliar `setgid alloy-hid` do VATA PRO (`/usr/lib/alloy-engine/alloy-hid-helper`), o grupo `alloy-hid` sem membros (`sysusers`), `/run/alloy-hid` (`tmpfiles`) e a regra `71-alloy-engine-vata.rules`, restrita à interface 01 do teclado e sem `uaccess`. A partir da 0.4.0, instala também a `72-alloy-engine-dex.rules`, que concede acesso só à interface de controle do mouse DEX e do receptor dele. Depois de instalar, reconecte o cabo USB da base, do teclado e do mouse, e o receptor. Para reverter, remova o pacote e reconecte todos ([detalhes](RELEASE_POLICY.md#4-capacidades-físicas-na-stable) e [auxiliar do VATA PRO no pacote](RELEASE_POLICY.md#auxiliar-do-vata-pro-no-pacote-076)).

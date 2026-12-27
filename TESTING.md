@@ -3098,3 +3098,7 @@ Com a opção desligada, a página não criou animação nem transição, e o ga
 **Tela.** Percurso inteiro no Chromium, quadro a quadro, nos temas claro e escuro, sem erro e sem sobra de cópias ou animações no fim; o mesmo percurso no WebKitGTK, no tema escuro. Com o cursor na borda de baixo do card, ele sobe sem tremer, a 1280 e a 360 px. Nenhuma rolagem horizontal surge ao trocar de tela.
 
 **Não ensaiado:** o computador do usuário (Hyprland, WebKitGTK 2.54, aceleração por placa de vídeo) e as telas do A50 e do DEX com aparelhos reais.
+
+## Release v0.4.0
+
+Em preparação. As verificações, o pacote candidato e a conferência das ACLs do mouse entram aqui.

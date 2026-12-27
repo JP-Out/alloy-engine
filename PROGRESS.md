@@ -270,3 +270,7 @@ Tag anotada `v0.3.0` no merge `623aebb` (PR #122). Pacote `alloy-engine-0.3.0-1-
 ## REF-070 · Animações da interface · 26/12/2026
 
 Cards, telas, listas, chaves e janelas com movimento curto; desligada, a opção não deixa nada rodar. [Catálogo e regra para função nova](docs/ANIMACOES.md). [Decisões](docs/NOTAS-USO.md#ref-070--enriquecer-as-animações-do-alloy-e-fazer-a-opção-de-reduzi-las-poupar-cpu). [Validação e CPU](TESTING.md#ref-070--animações-da-interface). Falta ver no computador do usuário.
+
+## Release v0.4.0 · em preparação · 26/12/2026
+
+Versão e [CHANGELOG](CHANGELOG.md) preparados, com a Onda 7 inteira: mouse DEX (ler, ajustar e gravar), balanço invertido, botões da janela, animações e correções. A Onda 8 fica para a `v0.5.0`. Antes da tag, faltam as verificações do CI, o pacote candidato, a instalação no computador do usuário, a conferência do acesso ao mouse e o ok dele. [Registro](TESTING.md#release-v040).
