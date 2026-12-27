@@ -768,6 +768,12 @@
   line-height: 18px;
 }
 
+.vata-key-count:has(> .eq-saving) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .vata-key-count[data-failed] {
   color: var(--alloy-error);
 }
@@ -799,6 +805,7 @@
 }
 
 .vata-used-color {
+  position: relative;
   inline-size: 28px;
   block-size: 28px;
   border: 1px solid var(--vata-outline-high);
@@ -807,22 +814,31 @@
   cursor: pointer;
 }
 
-.vata-used-color:hover {
-  box-shadow:
-    0 0 0 2px var(--alloy-surface),
-    0 0 0 3px var(--alloy-muted);
+/* Anel da amostra: um contorno, que pode mudar de cor sem animar sombra. */
+.vata-used-color::after {
+  content: "";
+  position: absolute;
+  inset: -4.5px;
+  border: 1.5px solid transparent;
+  border-radius: 50%;
+  pointer-events: none;
 }
 
-.vata-used-color[aria-pressed="true"] {
-  box-shadow:
-    0 0 0 2px var(--alloy-surface),
-    0 0 0 3.5px var(--alloy-text);
+.vata-used-color:hover::after {
+  border-color: var(--alloy-muted);
+}
+
+.vata-used-color[aria-pressed="true"]::after {
+  border-color: var(--alloy-text);
 }
 
 .vata-used-color:disabled {
   opacity: 0.45;
   cursor: default;
-  box-shadow: none;
+}
+
+.vata-used-color:disabled::after {
+  border-color: transparent;
 }
 
 .vata-key-bar {

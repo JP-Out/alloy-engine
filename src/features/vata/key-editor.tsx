@@ -1,4 +1,4 @@
-import { RotateCcw, Trash2, Undo2 } from "lucide-react";
+import { LoaderCircle, RotateCcw, Trash2, Undo2 } from "lucide-react";
 import {
   useEffect,
   useEffectEvent,
@@ -325,6 +325,9 @@ export function KeyBar({
             role="status"
             data-failed={failed || undefined}
           >
+            {saving && (
+              <LoaderCircle size={14} aria-hidden className="eq-saving" />
+            )}
             {saving
               ? t("Gravando no teclado…")
               : failed
