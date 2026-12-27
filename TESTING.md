@@ -3136,3 +3136,27 @@ Gerado no commit `9e81150`, fora do computador do usuário. Não é o pacote da 
 | Roteiro da instalação | Ensaiado com o pacote e um mouse falso no `/sys`: caminho normal, Alloy aberto no começo, volta para a 0.3.0, mouse sem acesso e resposta negativa |
 
 **Falta no computador do usuário:** instalar e conferir as ACLs do mouse com o udev real.
+
+### Mouse em "Sem resposta" depois de reconectar (26/12/2026)
+
+No teste do candidato no computador do usuário, a instalação passou, o acesso ao mouse ficou só na interface de controle, pelo cabo e pelo receptor, e **Controles** mostrou os cinco níveis. Ao reconectar o receptor com a Home aberta, o cartão ficou em **Sem resposta** até o usuário abri-lo. O candidato foi recusado.
+
+**Causa.** O Alloy lia o mouse assim que o receptor aparecia, antes de o mouse voltar ao rádio. Sem resposta, a leitura seguinte só vinha em 60 s fora da tela do mouse.
+
+**Correção.** Nos 20 s depois de conectar, tenta de novo a cada 1 s. Depois disso, a cada 5 s com a Home à vista. **Buscar dispositivos** também lê o mouse ([ritmo](LOGITECH_DEX.md)).
+
+A Stable compilada, com a Home aberta e o mouse simulado, sem abrir o cartão. Tempo até o cartão mostrar a carga:
+
+| Reconexão | Antes | Depois |
+| --- | --- | --- |
+| Tira e põe o cabo | 1,3 s | 1,4 s |
+| Tira e põe o receptor | 60,2 s | 2,2 s |
+| Do receptor para o cabo | 1,4 s | 1,4 s |
+| Do cabo para o receptor | 60,2 s | 2,3 s |
+| Tira o cabo com o receptor ligado | 60,2 s | 2,3 s |
+| Mouse que leva 12 s para voltar ao receptor | sem ensaio | 12,5 s |
+| Mouse ligado 30 s depois do receptor | sem ensaio | 5,6 s |
+
+O mouse simulado leva 2 s para voltar ao receptor e 0,3 s para responder no cabo. Nada foi gravado nele. O A50 já espera a base e repete a leitura na Home (REF-064), e o cartão do VATA PRO mostra só a conexão USB, sem depender de leitura.
+
+Dois testes novos no leitor do mouse, e o da reconexão falha sem a correção. Suíte Rust completa: 585 testes, 22 ignorados, sem falha, com `clippy` e contratos. A interface não mudou.

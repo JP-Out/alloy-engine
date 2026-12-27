@@ -55,6 +55,9 @@ static NEVER: AtomicBool = AtomicBool::new(false);
 const STOP_CHECK: Duration = Duration::from_millis(100);
 /// Reports of other origins tolerated in one exchange.
 const MAX_FOREIGN_REPORTS: usize = 512;
+/// How long a new connection is asked again soon: the mouse takes a few
+/// seconds to come back to a receiver that was just plugged in.
+const SETTLE: Duration = Duration::from_secs(20);
 
 static CABLE_NODE: NodeSpec = NodeSpec {
     vendor: "046d",
@@ -116,10 +119,20 @@ enum Job {
 #[derive(Default)]
 struct Queue {
     gestures: VecDeque<Gesture>,
-    /// Each target with the time of its next reading.
-    targets: Vec<(Target, Instant)>,
+    targets: Vec<Planned>,
     /// The mouse on the open screen, read more often.
     watched: Option<DeviceId>,
+    /// Home is in view and shows whether each mouse answers.
+    home: bool,
+}
+
+struct Planned {
+    target: Target,
+    /// The time of its next reading.
+    due: Instant,
+    connected_at: Instant,
+    /// The last reading failed, and another one may still work.
+    failing: bool,
 }
 
 #[derive(Default)]
@@ -188,6 +201,22 @@ impl Handle {
         self.shared.wake.notify_one();
     }
 
+    /// Reads every mouse now, asked by the person on Home.
+    pub(super) fn refresh_all(&self) {
+        self.shared.queue.lock().unwrap().refresh_where(|_| true);
+        self.shared.wake.notify_one();
+    }
+
+    /// Home came into view or left it. A mouse that did not answer is read now.
+    pub(super) fn set_home(&self, home: bool) {
+        let mut queue = self.shared.queue.lock().unwrap();
+        if home && !queue.home {
+            queue.refresh_where(|planned| planned.failing);
+        }
+        queue.home = home;
+        self.shared.wake.notify_one();
+    }
+
     /// Reads this mouse now.
     pub(super) fn refresh(&self, id: &DeviceId) {
         self.shared.queue.lock().unwrap().refresh(id);
@@ -224,16 +253,23 @@ impl Handle {
 
 impl Queue {
     fn replace(&mut self, targets: Vec<Target>) {
-        let known = std::mem::take(&mut self.targets);
+        let mut known = std::mem::take(&mut self.targets);
         self.targets = targets
             .into_iter()
-            .map(|target| {
-                let due = known
-                    .iter()
-                    .find(|(other, _)| *other == target)
-                    .map_or_else(Instant::now, |(_, due)| *due);
-                (target, due)
-            })
+            .map(
+                |target| match known.iter().position(|other| other.target == target) {
+                    Some(index) => known.swap_remove(index),
+                    None => {
+                        let now = Instant::now();
+                        Planned {
+                            target,
+                            due: now,
+                            connected_at: now,
+                            failing: false,
+                        }
+                    }
+                },
+            )
             .collect();
     }
 
@@ -243,19 +279,23 @@ impl Queue {
             let target = self
                 .targets
                 .iter()
-                .find(|(target, _)| target.key.as_ref() == Some(&gesture.key));
-            if let Some((target, due)) = target {
+                .find(|planned| planned.target.key.as_ref() == Some(&gesture.key));
+            if let Some(Planned { target, due, .. }) = target {
                 return Some(Job::Act(target.clone(), *due, gesture));
             }
         }
-        let (target, due) = self.targets.iter().min_by_key(|(_, due)| *due)?;
+        let Planned { target, due, .. } = self.targets.iter().min_by_key(|planned| planned.due)?;
         (*due <= now).then(|| Job::Read(target.clone(), *due))
     }
 
     fn refresh(&mut self, id: &DeviceId) {
-        for (target, due) in &mut self.targets {
-            if target.key.as_ref().is_some_and(|key| key.id == *id) {
-                *due = Instant::now();
+        self.refresh_where(|planned| planned.target.key.as_ref().is_some_and(|key| key.id == *id));
+    }
+
+    fn refresh_where(&mut self, chosen: impl Fn(&Planned) -> bool) {
+        for planned in &mut self.targets {
+            if chosen(planned) {
+                planned.due = Instant::now();
             }
         }
     }
@@ -266,27 +306,34 @@ impl Queue {
             .key
             .as_ref()
             .is_some_and(|key| self.watched.as_ref() == Some(&key.id));
-        if let Some((_, due)) = self
+        let Some(planned) = self
             .targets
             .iter_mut()
-            .find(|(other, due)| other == target && *due == started_due)
-        {
-            *due = Instant::now() + pause(watched, failure);
+            .find(|planned| planned.target == *target)
+        else {
+            return;
+        };
+        planned.failing = failure.is_some_and(|failure| failure != Failure::Blocked);
+        if planned.due == started_due {
+            let now = Instant::now();
+            let new = now.duration_since(planned.connected_at) < SETTLE;
+            planned.due = now + pause(new, watched, self.home, failure);
         }
     }
 }
 
 /// How long to wait for the next reading. A sleeping mouse says nothing when it
-/// wakes up, so the open screen asks again soon.
-fn pause(watched: bool, failure: Option<Failure>) -> Duration {
-    Duration::from_secs(match (watched, failure) {
-        (_, Some(Failure::Busy)) => 2,
+/// wakes up, so a view that shows the lack of an answer asks again soon.
+fn pause(new: bool, watched: bool, home: bool, failure: Option<Failure>) -> Duration {
+    Duration::from_secs(match failure {
         // Only plugging it in again helps, and that is another target.
-        (_, Some(Failure::Blocked)) => 300,
-        (true, Some(_)) => 5,
-        (true, None) => 30,
-        (false, Some(_)) => 60,
-        (false, None) => 300,
+        Some(Failure::Blocked) => 300,
+        Some(_) if new => 1,
+        Some(Failure::Busy) => 2,
+        Some(_) if watched || home => 5,
+        Some(_) => 60,
+        None if watched => 30,
+        None => 300,
     })
 }
 
@@ -314,7 +361,7 @@ fn run(
                 if let Some(job) = queue.next(now) {
                     break job;
                 }
-                queue = match queue.targets.iter().map(|(_, due)| *due).min() {
+                queue = match queue.targets.iter().map(|planned| planned.due).min() {
                     Some(due) => {
                         let wait = due.saturating_duration_since(now);
                         shared.wake.wait_timeout(queue, wait).unwrap().0
@@ -752,22 +799,86 @@ mod tests {
         let mut queue = Queue::default();
         let mouse = target(Some(1));
         queue.replace(vec![mouse.clone()]);
-        let started = queue.targets[0].1;
+        let started = queue.targets[0].due;
         queue.finished(&mouse, started, None);
-        assert!(queue.targets[0].1 > Instant::now() + Duration::from_secs(200));
+        assert!(queue.targets[0].due > Instant::now() + Duration::from_secs(200));
         // The same target in the next scan keeps its time.
         queue.replace(vec![mouse.clone()]);
-        assert!(queue.targets[0].1 > Instant::now() + Duration::from_secs(200));
+        assert!(queue.targets[0].due > Instant::now() + Duration::from_secs(200));
 
         thread::sleep(Duration::from_millis(1));
         queue.refresh(&mouse.key.as_ref().unwrap().id);
-        let asked = queue.targets[0].1;
+        let asked = queue.targets[0].due;
         queue.finished(&mouse, started, None);
-        assert_eq!(queue.targets[0].1, asked);
+        assert_eq!(queue.targets[0].due, asked);
         // A new connection is read at once.
         queue.finished(&mouse, asked, None);
         queue.replace(vec![target(Some(2))]);
-        assert!(queue.targets[0].1 <= Instant::now());
+        assert!(queue.targets[0].due <= Instant::now());
+    }
+
+    /// The mouse takes seconds to come back to a receiver that was plugged in
+    /// again, and Home showed "Sem resposta" until the reading of the next minute.
+    #[test]
+    fn a_mouse_that_was_just_connected_is_asked_again_soon() {
+        let mut queue = Queue::default();
+        let mouse = target(Some(1));
+        let wait = |queue: &mut Queue, failure| {
+            let due = queue.targets[0].due;
+            queue.finished(&mouse, due, failure);
+            queue.targets[0]
+                .due
+                .duration_since(Instant::now())
+                .as_secs_f32()
+        };
+        let silent = Some(Failure::Unanswered);
+        queue.replace(vec![mouse.clone()]);
+        assert!(wait(&mut queue, silent) <= 1.0);
+        // Another scan of the same connection does not start the time again.
+        queue.targets[0].connected_at -= SETTLE;
+        queue.replace(vec![mouse.clone()]);
+        assert!(wait(&mut queue, silent) > 50.0);
+        // Home shows the state, so it does not wait a minute either.
+        queue.home = true;
+        assert!(wait(&mut queue, silent) <= 5.0);
+        assert!(wait(&mut queue, None) > 200.0);
+        // A closed connection is never asked soon.
+        queue.targets[0].connected_at = Instant::now();
+        assert!(wait(&mut queue, Some(Failure::Blocked)) > 200.0);
+    }
+
+    #[test]
+    fn home_reads_a_mouse_that_did_not_answer_and_its_button_reads_every_one() {
+        let handle = Handle {
+            shared: Arc::default(),
+            pairings: Pairings::default(),
+        };
+        let mouse = target(Some(1));
+        handle.replace(vec![mouse.clone()]);
+        let finish = |failure| {
+            let mut queue = handle.shared.queue.lock().unwrap();
+            queue.targets[0].connected_at = Instant::now() - SETTLE;
+            let due = queue.targets[0].due;
+            queue.finished(&mouse, due, failure);
+        };
+        let waiting = || {
+            let queue = handle.shared.queue.lock().unwrap();
+            queue.targets[0].due > Instant::now()
+        };
+        finish(Some(Failure::Unanswered));
+        assert!(waiting());
+        handle.set_home(true);
+        assert!(!waiting());
+        // Coming back to Home does not read a mouse that answered, nor a
+        // connection that was closed for safety.
+        for quiet in [None, Some(Failure::Blocked)] {
+            handle.set_home(false);
+            finish(quiet);
+            handle.set_home(true);
+            assert!(waiting());
+        }
+        handle.refresh_all();
+        assert!(!waiting());
     }
 
     const FASTER: Action = Action::Adjust(DexIntent::Dpi {
