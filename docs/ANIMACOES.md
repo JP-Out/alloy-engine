@@ -46,6 +46,7 @@ Catálogo do movimento da interface e regra para o que vier depois. Desenho apro
 | Botões                               | Fundo, contorno e texto mudam de cor                                                                         | 120 ms, linear                  | `Button` ou `.alloy-button`                                                           |
 | Espera                               | O ícone gira enquanto a operação está em curso                                                               | 1 s por volta, linear           | `.eq-saving`                                                                          |
 | Valor lido do aparelho               | O valor que mudou clareia no lugar, de 0 a 100%; o painel não se move                                        | 200 ms, linear                  | `PageMotion`, pela propriedade `waiting`                                              |
+| Barra que o aparelho move            | A alça e o preenchimento deslizam juntos até o novo lugar; o número clareia. Arrastada, a barra não anima   | 320 ms, entrada; 200 ms, linear | `BalanceControl`, por `follow`                                                        |
 | Aviso entra ou sai acima dos painéis | O aviso clareia e os blocos abaixo deslizam até o novo lugar                                                 | 200 ms linear e 320 ms, entrada | `PageMotion`, pela propriedade `notices`                                              |
 | Aviso de leitura                     | Roda e texto clareiam no topo, sem empurrar nada: na hora ao recarregar, depois de 0,4 s nas outras leituras | 200 ms, linear                  | `WaitNotice`; pedido do usuário: `signalReload()`                                     |
 | Prévia do teclado                    | As cores passam de uma à outra; a tecla pressionada esmaece                                                  | 300, 200 e 600 ms, linear       | `VataPreview`; segue também **Animações da prévia RGB**                               |
@@ -73,6 +74,7 @@ A rolagem até uma categoria das Configurações também é suave, e imediata co
   | `soften(elemento)`    | Página que clareia                                                    |
   | `appear(elementos)`   | Valor ou aviso que clareia no lugar                                   |
   | `glide(elemento, px)` | Marca que desliza na vertical                                         |
+  | `follow(alça, …)`     | Barra que muda sem ninguém arrastar                                   |
   | `useLeaveRef(ref)`    | Saída de lista ou menu: uma cópia inerte some, o original sai na hora |
   | `leave(elemento)`     | A mesma saída, chamada antes de fechar um `<dialog>`                  |
   | `stopMotion()`        | Leva ao fim o que ainda se move, antes de medir uma posição           |

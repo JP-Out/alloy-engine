@@ -224,7 +224,7 @@ A primeira série do release em modo real usou três perfis XDG temporários, te
 
 ### Ensaios sem efeitos físicos
 
-O contrato ASTRO só recebe operações semânticas. A demonstração usa `ALLOY_SIMULATION_SCENARIO=present` e, opcionalmente, `ALLOY_ASTRO_DEMO`. Os casos são `on`, `off`, `disconnected`, `low_battery`, `charging`, `stale`, `permission_denied`, `no_game`, `no_chat`, `no_microphone`, `write_failure`, `external`, `conflict` e `timeout`, além de `connecting`, da [REF-064](#ref-064--aviso-de-espera-da-base), `blocked`, da [REF-068](#ref-068--aviso-de-base-bloqueada), e dos cinco da [REF-058](#ref-058--gravar-os-ajustes-do-headset-sozinho). No modo normal, a escolha de uma fixture não modifica o inventário nem concede acesso. O núcleo testa decodificação, ecos, faixas, geração, falhas de acesso, silêncio, validade de amostra, escala linear e restauração simulada. O shell testa associação e revisão das instâncias, independência do mute, comportamento de falha e balanço simulado.
+O contrato ASTRO só recebe operações semânticas. A demonstração usa `ALLOY_SIMULATION_SCENARIO=present` e, opcionalmente, `ALLOY_ASTRO_DEMO`. Os casos são `on`, `off`, `disconnected`, `low_battery`, `charging`, `stale`, `permission_denied`, `no_game`, `no_chat`, `no_microphone`, `balance` (REF-088), `write_failure`, `external`, `conflict` e `timeout`, além de `connecting`, da [REF-064](#ref-064--aviso-de-espera-da-base), `blocked`, da [REF-068](#ref-068--aviso-de-base-bloqueada), e dos cinco da [REF-058](#ref-058--gravar-os-ajustes-do-headset-sozinho). No modo normal, a escolha de uma fixture não modifica o inventário nem concede acesso. O núcleo testa decodificação, ecos, faixas, geração, falhas de acesso, silêncio, validade de amostra, escala linear e restauração simulada. O shell testa associação e revisão das instâncias, independência do mute, comportamento de falha e balanço simulado.
 
 ```sh
 cargo test --locked -p alloy-engine passive_astro_node_props -- --ignored --nocapture
@@ -3340,3 +3340,13 @@ Se uma gravação não for confirmada, reconectar o teclado. A escolha continua 
 Com a opção desligada, nenhuma animação foi criada.
 
 **Não ensaiado:** o computador do usuário, os aparelhos reais e o tempo real de cada leitura.
+
+## REF-088 — Balanço que acompanha os botões do headset
+
+27/12/2026, sem aparelho real. **Nenhuma consulta nova vai a um A50:** `live_balance::CONFIRMED` está `false` até o ensaio de leitura.
+
+**Automatizado.** Núcleo: consulta `0x72` e respostas malformadas; só Controles pergunta, uma vez por segundo e sem repetir as outras leituras; toda posição alcançável com o headset de −99 a 99 volta igual depois da conta. Áudio, com saídas simuladas: a barra segue o headset sem escrever volume; um aperto desfaz o balanço do computador; a mesma leitura de novo não conta como aperto; um aperto visto com a tela fechada vale ao voltar; na ponta, o pedido da tela é recusado. Tela (`tests/dom/balance.test.mjs`): textos, trava, Centralizar, movimento e nada animado com a opção desligada ou ao arrastar.
+
+**Simulação.** `ALLOY_SIMULATION_SCENARIO=present ALLOY_ASTRO_DEMO=balance` abre o Alloy com alguém apertando os botões a cada 2,5 s: Game até o fim, centro, Chat até o fim e volta. O aplicativo Dev compilado foi conferido no WebKitGTK 2.52.6: ciclo inteiro gravado no tema escuro; no claro, a ponta travada e o arraste até o centro com o headset em 75% para o Game.
+
+**Não ensaiado:** o A50 real, a CPU gasta pelo movimento e o PC do usuário. Antes do merge: o ensaio de leitura, os valores dele em `live_balance.rs`, `CONFIRMED` ligado e uma volta com o aplicativo e o aparelho.

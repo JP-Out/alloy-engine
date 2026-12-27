@@ -1,4 +1,5 @@
 pub mod audio;
+pub mod live_balance;
 pub mod notification;
 pub mod protocol;
 pub mod settings_save;
@@ -266,7 +267,10 @@ pub struct AstroSnapshot {
     pub noise_gate: Option<NativeNoiseGate>,
     pub alerts: Option<NativePercent>,
     pub routes: Vec<AstroAudioRoute>,
+    /// What is heard: the balance of the computer added to the one of the headset.
     pub balance: Option<i16>,
+    /// REF-088: position set by the buttons of the headset, when it is read.
+    pub headset_balance: Option<i16>,
     pub balance_reset_external: bool,
     pub audio_availability: Availability,
     pub meter_available: bool,

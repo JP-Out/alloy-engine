@@ -19,6 +19,7 @@ use alloy_core::{
             memory::{EqMemorySnapshot, EqPhysicalIntent, EqRecordFailure, EqReport},
             save_preflight::PendingNative,
         },
+        live_balance,
         protocol::Request,
         settings_save::{SaveAccess, SettingsAttempt, SettingsSaver, settings_reading},
         telemetry::{ReadSchedule, ReadScope, Telemetry, observe},
@@ -1080,10 +1081,17 @@ fn run(
 fn scope(activity: &AstroActivity, monitoring: bool, context: &Context) -> ReadScope {
     match activity {
         AstroActivity::Home => ReadScope::Home,
-        AstroActivity::Device { id, generation, .. }
-            if id == &context.device && generation == &context.usb_generation =>
-        {
-            ReadScope::Device
+        AstroActivity::Device {
+            id,
+            generation,
+            controls,
+        } if id == &context.device && generation == &context.usb_generation => {
+            // REF-088: without the reading test on the headset, nothing new is asked.
+            if *controls && live_balance::CONFIRMED {
+                ReadScope::Controls
+            } else {
+                ReadScope::Device
+            }
         }
         // REF-053: the Equalizer header shows the headset state and battery, so
         // they keep being read there, at the sparse Home rhythm (status and

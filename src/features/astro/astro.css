@@ -45,6 +45,8 @@
   padding: clamp(16px, 2vw, 24px);
   font-size: 16px;
   line-height: 22px;
+  /* A alça que desliza até o lugar novo não cria rolagem na página (REF-088). */
+  overflow-x: clip;
 }
 
 .astro-card hr {
@@ -225,6 +227,32 @@
   background: var(--alloy-accent);
 }
 
+/* REF-088: o preenchimento do balanço parte do centro. Cada metade é uma janela
+   por onde a sua faixa desliza, para a barra se mover só com `transform`. */
+.astro-rail > .astro-half {
+  overflow: hidden;
+  inset-inline-start: 0;
+  inline-size: 50%;
+  border-radius: 3px 0 0 3px;
+  background: none;
+}
+
+.astro-rail > .astro-half + .astro-half {
+  inset-inline-start: 50%;
+  border-radius: 0 3px 3px 0;
+}
+
+.astro-half > span {
+  position: absolute;
+  inset: 0;
+  translate: calc(var(--position) * 2);
+  background: var(--alloy-accent);
+}
+
+.astro-half + .astro-half > span {
+  translate: calc((var(--position) - 100%) * 2);
+}
+
 .astro-slider-track input {
   position: relative;
   appearance: none;
@@ -279,8 +307,10 @@
 
 /* Disabled keeps value, geometry and contrast, without the accent of an
    available action (Design System, Disabled). */
-.astro-slider-track:has(input:disabled) .astro-rail > span,
-.astro-slider-track:not([data-value="false"])
+.astro-slider-track:where(:not([data-held])):has(input:disabled)
+  .astro-rail
+  > span,
+.astro-slider-track:not([data-value="false"], [data-held])
   input:disabled::-webkit-slider-thumb {
   opacity: 0.45;
 }

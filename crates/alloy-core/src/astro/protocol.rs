@@ -28,6 +28,8 @@ pub enum Request {
     /// HID sliders 0–4: Stream mic, chat, game, aux and the microphone gain.
     Slider(u8),
     DefaultBalance(Bank),
+    /// The position the Game and Chat buttons of the headset left (REF-088).
+    LiveBalance,
     MicEq(Bank),
     Equalizer(EqReport),
     SetSidetone(u8),
@@ -59,6 +61,7 @@ pub enum Reply {
         bank: Bank,
         value: u8,
     },
+    LiveBalance(u8),
     MicEq {
         bank: Bank,
         value: u8,
@@ -107,6 +110,7 @@ impl Request {
             Self::AlertVolume(bank) => (0x7a, 1, [u8::from(bank == Bank::Saved), 0]),
             Self::Slider(index) if index <= 4 => (0x68, 1, [index, 0]),
             Self::DefaultBalance(bank) => (0x77, 1, [u8::from(bank == Bank::Saved), 0]),
+            Self::LiveBalance => (0x72, 0, [0, 0]),
             Self::MicEq(bank) => (0x7b, 1, [u8::from(bank == Bank::Saved), 0]),
             Self::SetSidetone(value) if value <= 100 => (0x62, 2, [5, value]),
             Self::SetNoiseGate(value) => (0x64, 1, [value.wire(), 0]),
@@ -180,6 +184,7 @@ impl Request {
             Self::DefaultBalance(bank) if body.len() == 1 => {
                 Reply::DefaultBalance { bank, value: byte }
             }
+            Self::LiveBalance if body.len() == 1 => Reply::LiveBalance(byte),
             Self::MicEq(bank) if body.len() == 1 && byte <= 2 => Reply::MicEq { bank, value: byte },
             Self::SetSidetone(value) if value <= 100 && body.starts_with(&[0x62, 5]) => Reply::Echo,
             Self::SetNoiseGate(mode) if byte == mode.wire() => Reply::Echo,
@@ -288,12 +293,22 @@ mod tests {
             (Request::Slider(2), vec![0x68, 2, 101, 64]),
             (Request::MicEq(Bank::Saved), vec![3]),
             (Request::DefaultBalance(Bank::Saved), vec![126, 0]),
+            (Request::LiveBalance, vec![126, 0]),
         ] {
             assert_eq!(
                 request.decode(&response(&body)),
                 Err(OperationError::Malformed)
             );
         }
+        assert_eq!(
+            &Request::LiveBalance.encode().unwrap()[..4],
+            &[2, 0x72, 0, 0]
+        );
+        assert!(!Request::LiveBalance.modifies());
+        assert_eq!(
+            Request::LiveBalance.decode(&response(&[255])),
+            Ok(Reply::LiveBalance(255))
+        );
         assert_eq!(
             Request::DefaultBalance(Bank::Active).decode(&response(&[126])),
             Ok(Reply::DefaultBalance {

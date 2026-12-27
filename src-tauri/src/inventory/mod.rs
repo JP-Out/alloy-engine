@@ -4,7 +4,10 @@ mod audio_control;
 #[cfg(target_os = "linux")]
 pub(crate) mod volume_returns;
 #[cfg(target_os = "linux")]
-use alloy_core::astro::audio::{BalanceSession, PairRoute, RouteReading, peak};
+use alloy_core::astro::{
+    audio::{BalanceSession, PairRoute, RouteReading, peak},
+    live_balance,
+};
 use alloy_core::settings::PreferenceOwner;
 #[cfg(target_os = "linux")]
 use audio_control::{AudioControl, AudioGates};
@@ -96,6 +99,9 @@ pub struct Published {
     /// Wakes the audio worker when outputs left low by a crash appear.
     #[cfg(target_os = "linux")]
     recovery: Option<Box<dyn Fn() + Send>>,
+    /// Asks the audio worker to undo a balance overtaken by the headset (REF-088).
+    #[cfg(target_os = "linux")]
+    recenter: Option<Box<dyn Fn() + Send>>,
     meter_allowed: bool,
     astro_revision: u32,
     astro_operation: Option<u32>,
@@ -272,6 +278,8 @@ impl Inventory {
             volume_returns,
             #[cfg(target_os = "linux")]
             recovery: None,
+            #[cfg(target_os = "linux")]
+            recenter: None,
             meter_allowed: false,
             astro_revision: 1,
             astro_operation: None,
@@ -1532,6 +1540,7 @@ impl Published {
         } else {
             self.hid_readings.push((context.clone(), reading));
         }
+        self.follow_headset();
         let previous = self.astro_revision;
         self.replace(self.snapshot.discovery, self.snapshot.devices.clone());
         if self.astro_revision == previous {
@@ -1592,7 +1601,8 @@ impl Published {
             }
             #[cfg(target_os = "linux")]
             if let Some(balance) = self.balance_for(&snapshot.id, snapshot.generation) {
-                snapshot.balance = Some(balance.position);
+                let heard = live_balance::combined(snapshot.headset_balance, balance.position);
+                snapshot.balance = Some(heard.round() as i16);
                 snapshot.balance_reset_external = balance.reset_external;
                 for route in &mut snapshot.routes {
                     let index = match route.role {
@@ -1728,9 +1738,46 @@ impl Published {
     }
 
     #[cfg(target_os = "linux")]
-    fn set_balance(&mut self, id: &DeviceId, generation: u32, balance: BalanceSession) {
+    fn set_balance(
+        &mut self,
+        id: &DeviceId,
+        generation: u32,
+        mut balance: BalanceSession,
+        headset: Option<i16>,
+    ) {
         if let Some(previous) = self.balance_mut(id, generation) {
+            balance.succeed(previous, headset);
             *previous = balance;
+        }
+    }
+
+    /// Position set by the buttons of the headset, when it is read (REF-088).
+    #[cfg(target_os = "linux")]
+    fn headset_balance(&self, id: &DeviceId, generation: u32) -> Option<i16> {
+        self.snapshot
+            .devices
+            .iter()
+            .find(|device| device.id == *id && device.generation == generation)
+            .and_then(|device| self.hid_reading(device))
+            .and_then(HidReading::balance)
+    }
+
+    /// Compares each balance with the headset. One that was overtaken is undone by the
+    /// audio worker.
+    #[cfg(target_os = "linux")]
+    fn follow_headset(&mut self) {
+        let mut balances = std::mem::take(&mut self.balances);
+        for (id, generation, balance) in &mut balances {
+            balance.follow(self.headset_balance(id, *generation));
+        }
+        self.balances = balances;
+        if self
+            .balances
+            .iter()
+            .any(|(_, _, balance)| balance.overtaken)
+            && let Some(wake) = &self.recenter
+        {
+            wake();
         }
     }
 
@@ -1844,6 +1891,8 @@ impl Published {
             if self.audio_operation.is_none() {
                 #[cfg(target_os = "linux")]
                 self.refresh_balances();
+                #[cfg(target_os = "linux")]
+                self.follow_headset();
                 self.audio_epoch = self.audio_epoch.wrapping_add(1);
                 self.astro_changed(None);
             }
@@ -1876,6 +1925,8 @@ impl Published {
             volume_returns: Default::default(),
             #[cfg(target_os = "linux")]
             recovery: None,
+            #[cfg(target_os = "linux")]
+            recenter: None,
             meter_allowed: false,
             astro_revision: 1,
             astro_operation: None,
@@ -1968,6 +2019,8 @@ mod tests {
             volume_returns: Default::default(),
             #[cfg(target_os = "linux")]
             recovery: None,
+            #[cfg(target_os = "linux")]
+            recenter: None,
             meter_allowed: false,
             astro_revision: 1,
             astro_operation: None,
@@ -2046,6 +2099,8 @@ mod tests {
             volume_returns: Default::default(),
             #[cfg(target_os = "linux")]
             recovery: None,
+            #[cfg(target_os = "linux")]
+            recenter: None,
             meter_allowed: false,
             astro_revision: 1,
             astro_operation: None,
@@ -2356,6 +2411,8 @@ mod tests {
             volume_returns: Default::default(),
             #[cfg(target_os = "linux")]
             recovery: None,
+            #[cfg(target_os = "linux")]
+            recenter: None,
             meter_allowed: false,
             astro_revision: 1,
             astro_operation: None,
@@ -2610,6 +2667,8 @@ mod tests {
             volume_returns: Default::default(),
             #[cfg(target_os = "linux")]
             recovery: None,
+            #[cfg(target_os = "linux")]
+            recenter: None,
             meter_allowed: false,
             astro_revision: 1,
             astro_operation: None,

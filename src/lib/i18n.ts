@@ -628,6 +628,11 @@ const english = {
     "Attenuates one system output while preserving the other’s reference level.",
   Centralizar: "Center balance",
   "Balanço do sistema": "System balance",
+  "Acompanha os botões do headset": "Follows the headset buttons",
+  "O Game está mudo no headset. Aperte Game no headset para trazê-lo de volta.":
+    "Game is silent on the headset. Press Game on the headset to bring it back.",
+  "O Chat está mudo no headset. Aperte Chat no headset para trazê-lo de volta.":
+    "Chat is silent on the headset. Press Chat on the headset to bring it back.",
   Microfone: "Microphone",
   "Entrada do sistema": "System input",
   Sensibilidade: "Sensitivity",
