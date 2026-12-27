@@ -6,6 +6,10 @@ A seção _Não publicado_ acumula o que já está na `main`. O PR _Prepara a re
 
 ## [Não publicado]
 
+## [0.5.0] - 2026-12-27
+
+Quinta Stable, de uso pessoal (_não redistribuir_). Dispositivos suportados: **ASTRO A50 Gen 4**, **Redragon VATA PRO K580RGB-PRO ABNT2**, revisão `0105`, e **Logitech G PRO X SUPERLIGHT 2 DEX**, pelo cabo ou pelo receptor.
+
 ### Adicionado
 
 - VATA PRO: no efeito **Customizável**, a cor de cada tecla pode ser escolhida na própria prévia, por clique, Ctrl + clique, arraste ou grupo. As mudanças ficam só na prévia até **Gravar no teclado**, que grava tudo de uma vez. Há **Desfazer**, **Descartar** e **Restaurar cores originais**.
@@ -24,6 +28,38 @@ A seção _Não publicado_ acumula o que já está na `main`. O PR _Prepara a re
 - ASTRO A50: com a Stable e o Dev abertos juntos, uma escrita de um deles no headset não deixa mais a base bloqueada no outro até reabrir. O bloqueio de uma escrita interrompida continua.
 - Redragon VATA PRO: na iluminação, as setas do teclado trocam a direção e a paleta, e o contorno de foco da direção aparece inteiro.
 - Editar dispositivo: uma foto inclinada do teclado não salta mais ao ser ajustada junto da borda.
+
+### Capacidades físicas liberadas
+
+Inclui as da [0.4.0](#040---2026-12-27), mais, no VATA PRO:
+
+- Leitura e gravação da cor de cada tecla no **Customizável** do slot 0, só pelo botão **Gravar no teclado** ([evidência](TESTING.md#ref-082--cor-por-tecla-no-customizável)). Exige o auxiliar desta versão, que o pacote instala.
+
+### Firmwares validados
+
+Sem mudanças em relação à [0.4.0](#040---2026-12-27).
+
+### Incompatibilidades
+
+- Nenhuma. O banco de preferências continua no schema 10, sem migração, e o auxiliar do VATA PRO, no protocolo 2, com uma operação a mais, a das cores.
+
+### Retorno para versões anteriores
+
+- **Para a 0.4.0:** retorno seguro com `pacman -U` do pacote 0.4.0, sem restaurar backup. O pacman também repõe o auxiliar anterior do teclado. A 0.4.0 não lê nem muda a cor por tecla e ignora `vata-keys-original.json`. As cores gravadas permanecem no teclado: para as originais, use **Restaurar cores originais** e **Gravar no teclado** antes de voltar.
+- **Para versões anteriores à 0.4.0:** valem também as notas da [0.4.0](#040---2026-12-27).
+
+### Instalação, atualização, retorno e remoção
+
+- **Atualizar da 0.4.0:** encerrar a Stable pela bandeja (**Sair**), conferir o `SHA256SUMS` e executar `sudo pacman -U alloy-engine-0.5.0-1-x86_64.pkg.tar.zst`. Nenhum aparelho precisa ser reconectado: as regras de acesso são as mesmas.
+- **Retornar e remover:** como na 0.4.0, com as notas acima.
+
+### Limitações conhecidas
+
+- VATA PRO: a cor por tecla foi testada no teclado com o canal Dev. A Stable usa o mesmo código, mas só gravou em teclado simulado. Gravação interrompida no meio e gravação sem confirmação foram testadas só com teclado simulado.
+- VATA PRO: a cor por tecla vale só no slot 0, os slots 1 e 2 seguem indisponíveis, e o ritmo da prévia é estimado. Na primeira visita à iluminação, o painel ainda muda de altura quando a leitura chega.
+- ASTRO A50: o equalizador atua só no canal Game. O headset estala ao trocar de slot, também pelo próprio botão. A causa dos bloqueios de segurança da base é desconhecida.
+- Mouse DEX: valem as limitações da [0.4.0](#040---2026-12-27).
+- Sem atualizador automático nem assinatura dos artefatos.
 
 ## [0.4.0] - 2026-12-27
 

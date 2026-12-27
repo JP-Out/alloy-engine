@@ -274,3 +274,7 @@ Cards, telas, listas, chaves e janelas com movimento curto; desligada, a opção
 ## Release v0.4.0 · publicada · 27/12/2026
 
 Tag anotada `v0.4.0` no merge `17cc739` (PR #146). Pacote `alloy-engine-0.4.0-1-x86_64.pkg.tar.zst` compilado do commit da tag, com duas compilações comparadas, instalado e publicado. [Registro](TESTING.md#pacote-da-release-v040-27122026). Traz a Onda 7 inteira: mouse DEX (ler, ajustar e gravar), balanço invertido, botões da janela, animações e correções. As verificações do CI [rodaram fora do GitHub](TESTING.md#release-v040), exceção que o responsável repetiu só para esta versão. O primeiro candidato foi recusado porque o mouse [ficava em "Sem resposta"](TESTING.md#mouse-em-sem-resposta-depois-de-reconectar-26122026) na Home depois de reconectar o receptor; corrigido antes da tag. A Onda 8 fica para a `v0.5.0`.
+
+## Release v0.5.0 · em preparação · 27/12/2026
+
+Versão e [CHANGELOG](CHANGELOG.md) preparados com a Onda 8: pesquisa nas Configurações, cor por tecla do VATA PRO, recarregamento suave, painéis no centro, Home sem o botão de busca e aviso da base bloqueada do A50. A barra do balanço que acompanha o headset (REF-088) só entra se a leitura no A50 mostrar que ele informa a posição. Faltam o teste do candidato no computador do responsável, a decisão sobre o CI, o merge e a tag.

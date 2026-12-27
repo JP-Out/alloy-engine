@@ -34,7 +34,7 @@ dependencies = [
 
 [[package]]
 name = "alloy-core"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -45,7 +45,7 @@ dependencies = [
 
 [[package]]
 name = "alloy-engine"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "alloy-core",
  "gdkwayland-sys",
@@ -68,7 +68,7 @@ dependencies = [
 
 [[package]]
 name = "alloy-hid-helper"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "alloy-core",
  "libc",

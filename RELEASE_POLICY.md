@@ -391,6 +391,7 @@ Toda mudança incompatível de dados ou comportamento aparece na seção *Incomp
 | `v0.2.0` | Integração consolidada do Redragon VATA PRO (Etapa 07) |
 | `v0.3.0` | Refinamentos das Ondas 1 a 6 do [NOTAS-USO](docs/NOTAS-USO.md#ordem-de-execução), sem o mouse DEX |
 | `v0.4.0` | [Onda 7](docs/NOTAS-USO.md#ordem-de-execução): mouse DEX, balanço invertido, botões de janela e animações, conforme os gates |
+| `v0.5.0` | [Onda 8](docs/NOTAS-USO.md#ordem-de-execução): pesquisa nas Configurações, cor por tecla do VATA PRO, recarregamento suave e acertos |
 | Posteriores | Conforme o [plano](IMPLEMENTATION_PLAN.md#sequência-das-próximas-etapas), inclusive a Etapa 08 de integração e qualidade |
 
 **Decisão.** Etapas de desenvolvimento não estão vinculadas a releases. Uma etapa pode terminar sem release, e uma release pode reunir várias etapas.
