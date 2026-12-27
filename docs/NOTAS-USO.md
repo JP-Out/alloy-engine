@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Evitar textos explicativos sobre o funcionamento interno da interface (tooltips e notas do tipo "como isso funciona"): manter apenas mensagens curtas que informem um fato ou um estado úteis ao usuário. Manter tudo padronizado: usar somente as cores, os tamanhos e os espaçamentos já definidos no Design System (quadro Foundations do Figma: https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65), sem inventar valores novos; se faltar um valor, defini-lo primeiro no Figma a partir dos tokens existentes. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 9 referências pendentes — nenhuma de interface, 2 de lógica e 7 de prototipação.
+**Resumo:** 10 referências pendentes — 1 de interface, 2 de lógica e 7 de prototipação.
 
 ## Ordem de execução
 
@@ -176,6 +176,8 @@ Escopo aprovado pelo usuário em 26/12/2026. Os itens são independentes e podem
 | 2     | REF-075          | Pesquisa nas Configurações                                               | Aprovação no Figma                                                   |
 | 3     | REF-082, REF-042 | Cor por tecla no Customizável, com a prévia dele                         | Aprovação no Figma; ensaio no teclado, com autorização para gravar   |
 | 4     | REF-068          | Causa do bloqueio de segurança do A50 e, se for o caso, aviso na tela    | Investigação no código; aprovação no Figma só se houver mudança visual |
+
+A REF-085 entrou na onda em 27/12/2026, a pedido do usuário, sem depender das outras.
 
 A autorização do escopo não cobre gravações no teclado nem no headset: cada ensaio pede a sua.
 
@@ -545,6 +547,22 @@ Ajustes de aparência, layout e padronização de componentes com referência vi
 - **Critérios de aceite:** O ícone da bandeja é branco, do mesmo tamanho de antes; os outros ícones do Alloy continuam azuis.
 - **Relacionada:** REF-021.
 - **Evidência:** pedido do usuário por voz em 25/12/2026.
+
+### REF-085 — Remover o botão de buscar dispositivos da Home
+
+- **Data:** 27/12/2026
+- **Status:** Implementada na Onda 8 (v0.5.0), aguardando revisão e o ok do merge, que só acontece depois da v0.4.0.
+- **Área:** Home
+- **Categoria:** Interface
+- **Pedido do usuário:** Remover o botão ao lado de **Mostrar grade** e **Mostrar lista**. Ele nunca o pediu.
+- **Comportamento anterior:** O botão buscava os aparelhos de novo. O Figma nunca o teve: todas as Homes mostram só grade e lista.
+- **Solução:** O botão saiu. Na demonstração, saiu também o **Buscar dispositivos** que aparecia com a detecção desligada e não fazia nada. **Buscar dispositivos** continua só no aviso de falha da descoberta.
+- **Sem o botão:**
+  - Com **Detecção automática** ligada, que é o padrão, a Home mostra sozinha o que foi ligado, desligado ou reconectado, e confere tudo de novo a cada 30 s.
+  - Com ela desligada, um aparelho ligado ou reconectado depois de abrir o Alloy só aparece com F5, com **Recarregar** no botão direito, ao religar a opção ou ao reabrir o Alloy. A tela não diz isso.
+- **Critérios de aceite:** só grade e lista ao lado do título, nos dois temas; aparelhos aparecem, somem e voltam sem busca; a falha da descoberta mantém uma saída.
+- **Relacionadas:** REF-001 e REF-011.
+- **Evidência:** [validação](../TESTING.md#ref-085--home-sem-o-botão-de-buscar-dispositivos).
 
 ## Lógica e comportamento funcional
 

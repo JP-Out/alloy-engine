@@ -3176,3 +3176,14 @@ No computador do usuário, em 26/12/2026, das 23:33 às 23:35, a instalação pa
 - Nas três, só a interface de controle do mouse ficou com acesso. Nada foi gravado nos aparelhos.
 
 **Sem ver neste candidato:** os cinco níveis em **Controles**, vistos no primeiro. A leitura deles não mudou.
+
+## REF-085 · Home sem o botão de buscar dispositivos
+
+27/12/2026, sobre o commit `fbb7e03` do PR da v0.4.0.
+
+- `tests/dom/home-search.test.mjs`: só grade e lista ao lado do título, no sistema e na demonstração, com a detecção ligada e desligada; aparelho ligado, desligado e reconectado aparece sem nenhuma busca; descoberta com falha, indisponível ou degradada mantém **Buscar dispositivos** no aviso, que some ao recuperar. Com o botão antigo, sete dos oito testes falham. Os testes que clicavam no botão passaram a receber o inventário pelo canal, como no aplicativo.
+- `npm test`: 230 testes de unidade e 297 em DOM simulado, sem falha. `lint`, `typecheck` e `format:check` passaram. O Rust não mudou e não foi rodado de novo.
+- WebKitGTK do contêiner, com IPC simulado: Home nos dois temas, a 400 px e com a descoberta em falha.
+- Pela leitura do código (`discovery.rs` e `Supervisor::reconcile`): os eventos do udev e a conferência de 30 s incluem aparelhos novos só com a detecção ligada; F5 e **Recarregar** incluem sempre.
+
+**Sem ver no computador do usuário:** a Home sem o botão. A reconexão automática do mouse com a Home aberta já passou nele com o [segundo pacote candidato](#segundo-pacote-candidato-040-1-26122026).

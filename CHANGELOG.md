@@ -4,6 +4,12 @@ Mudanças do Alloy Engine por release, conforme a [política de release](RELEASE
 
 A seção _Não publicado_ acumula o que já está na `main`. O PR _Prepara a release vX.Y.Z_ a renomeia para `## [X.Y.Z] - AAAA-MM-DD`, e o CI recusa a tag sem essa seção (`npm run version:check`).
 
+## [Não publicado]
+
+### Alterado
+
+- A Home não tem mais o botão de buscar dispositivos ao lado de grade e lista: os aparelhos aparecem sozinhos. Com **Detecção automática** desligada, use F5 ou **Recarregar**, no botão direito. Se a descoberta falhar, o aviso continua oferecendo a busca.
+
 ## [0.4.0] - 2026-12-27
 
 Quarta Stable, de uso pessoal (_não redistribuir_). Dispositivos suportados: **ASTRO A50 Gen 4**, **Redragon VATA PRO K580RGB-PRO ABNT2**, revisão `0105`, e, novo nesta versão, **Logitech G PRO X SUPERLIGHT 2 DEX**, pelo cabo ou pelo receptor.
