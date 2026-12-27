@@ -3236,7 +3236,7 @@ Compilado do commit `e09a8d2`, com código igual ao da `main` `d86ccd5`, num Arc
 | Pacote | `alloy-engine-0.5.0-1-x86_64.pkg.tar.zst`, 5.542.356 bytes, SHA256 `019fcd1bb5545bbad62b0c7536e6561086ec150acdffe642c1e5fe5defaf2603`. Uma compilação; a comparação de duas fica para o pacote final |
 | Conteúdo | Os mesmos 62 itens da 0.4.0 e os mesmos cinco avisos do `namcap`. Regras udev iguais |
 | Atualização e volta | 0.4.0, 0.5.0, 0.4.0 e 0.5.0, em chroot. O auxiliar do teclado troca a cada passo e fica com `root:alloy-hid` e modo `2755` |
-| Uso, com os três aparelhos simulados | No pacote instalado: três cartões na Home, sem o botão de busca; margens das Configurações iguais a 1920 px (560 / 560); pesquisa por "anima"; F5 na Home, no A50, no VATA e no DEX, com os títulos no mesmo lugar; foto inclinada arrastada. Duas passagens limpas e uma com a janela do teste fechada no meio. Nenhuma gravação |
+| Uso, com os três aparelhos simulados | No pacote instalado: três cartões na Home, sem o botão de busca; mouse de volta sozinho 2,5 s depois de reconectar o receptor; margens das Configurações iguais a 1920 px (560 / 560); pesquisa por "anima"; F5 na Home, no A50, no VATA e no DEX, com os títulos no mesmo lugar; foto inclinada arrastada. Duas passagens limpas e uma com a janela do teste fechada no meio. Nenhuma gravação |
 | Setas na direção do VATA | Cada toque é uma gravação. A partir de um efeito com direção, duas; a partir do Corredor, quatro, com o original devolvido |
 
 No ensaio, o descritor do A50 é inventado: o real não existe fora do computador do usuário. Por isso o binário ensaiado difere do pacote só nesse hash. **Falta:** instalar e repetir com os aparelhos reais.
