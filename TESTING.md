@@ -3135,7 +3135,7 @@ Gerado no commit `9e81150`, fora do computador do usuário. Não é o pacote da 
 | Abertura | O Alloy instalado abre no WebKitGTK do Arch, sem aparelhos, em X11 |
 | Roteiro da instalação | Ensaiado com o pacote e um mouse falso no `/sys`: caminho normal, Alloy aberto no começo, volta para a 0.3.0, mouse sem acesso e resposta negativa |
 
-**Falta no computador do usuário:** instalar e conferir as ACLs do mouse com o udev real.
+No computador do usuário, a instalação e o acesso ao mouse passaram, e o candidato foi recusado pelo defeito [a seguir](#mouse-em-sem-resposta-depois-de-reconectar-26122026).
 
 ### Mouse em "Sem resposta" depois de reconectar (26/12/2026)
 
@@ -3160,3 +3160,13 @@ A Stable compilada, com a Home aberta e o mouse simulado, sem abrir o cartão. T
 O mouse simulado leva 2 s para voltar ao receptor e 0,3 s para responder no cabo. Nada foi gravado nele. O A50 já espera a base e repete a leitura na Home (REF-064), e o cartão do VATA PRO mostra só a conexão USB, sem depender de leitura.
 
 Dois testes novos no leitor do mouse, e o da reconexão falha sem a correção. Suíte Rust completa: 585 testes, 22 ignorados, sem falha, com `clippy` e contratos. A interface não mudou.
+
+### Segundo pacote candidato 0.4.0-1 (26/12/2026)
+
+Gerado no commit `480665a`, do mesmo modo que o primeiro. Não é o pacote da release.
+
+- 5.508.878 bytes, SHA256 `755a53390317362d056722db92ce28b918b27571ff5479a6ac19ee59af473c41`.
+- `namcap` com os mesmos cinco avisos. Sobre o primeiro candidato, só mudam o binário do Alloy, o `LOGITECH_DEX.md` e os metadados do pacote.
+- Roteiro novo, com receptor e cabo um de cada vez e a Home aberta, ensaiado em chroot com o pacote e um mouse falso no `/sys`: caminho normal, os dois ligados no começo, Alloy aberto no começo, volta para a 0.3.0, mouse sem acesso e resposta negativa.
+
+**Falta no computador do usuário:** instalar e ver a carga voltar sozinha na Home ao reconectar o receptor.

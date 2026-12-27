@@ -62,7 +62,7 @@ Inclui as da [0.3.0](#030---2026-12-25), mais, no mouse DEX:
 
 - Mouse DEX: só o perfil 1, e só se for o único habilitado. Botões, macros e firmware ficam fora. O ajuste ao vivo vale até o mouse voltar sozinho aos valores gravados, depois de minutos parado, ao religar ou ao trocar de conexão. A carga informada pelo próprio mouse oscila dezenas de pontos em minutos.
 - Mouse DEX: enquanto não for reconectado depois da atualização, ele aparece com **Sem resposta** pelo cabo e não aparece pelo receptor.
-- Mouse DEX: no aparelho, a leitura, o ajuste e a gravação foram testados com o canal Dev; a Stable usa o mesmo código e só gravou em mouse simulado.
+- Mouse DEX: no aparelho, o ajuste e a gravação foram testados com o canal Dev, e a leitura, também com a Stable. A Stable usa o mesmo código, mas só gravou em mouse simulado.
 - Mouse DEX: gravação interrompida no meio e recusa por carga baixa foram testadas só com mouse simulado. Depois de uma gravação sem confirmação, o Alloy não envia mais nada ao mouse até ele ser reconectado.
 - ASTRO A50: o equalizador atua só no canal Game. O headset estala ao trocar de slot, também pelo próprio botão. A causa dos bloqueios de segurança da base é desconhecida.
 - VATA PRO: a cor por tecla do **Customizável** e os slots 1 e 2 seguem indisponíveis, e o ritmo da prévia é estimado.
