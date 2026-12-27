@@ -11,6 +11,7 @@ use alloy_core::{
     vata::{
         control::{self, Intent, WriteResult, WriteState},
         identity::{self, IdentityVerdict},
+        keys::{KeyColors, PALETTE_BYTES},
         reading::{
             LightingSnapshot, RawLighting, ReadFailure, ReadState, ReadingOrigin, VataIdentity,
             VataState, interpret,
@@ -20,7 +21,10 @@ use alloy_core::{
 };
 
 use serde::{Deserialize, Serialize};
-use std::path::{Path, PathBuf};
+use std::{
+    io,
+    path::{Path, PathBuf},
+};
 
 /// Capacidade de leitura deste processo (`capabilities::Grants::vata_read`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -147,6 +151,77 @@ pub struct VataBoard {
     /// unidade.
     restore: Option<u8>,
     restore_file: Option<PathBuf>,
+    originals: Originals,
+}
+
+/// Paleta por tecla de antes da primeira gravação pelo Alloy (REF-082). Nunca é
+/// substituída: é o que "Restaurar cores originais" devolve.
+#[derive(Default)]
+struct Originals {
+    palette: Option<Vec<u8>>,
+    file: Option<PathBuf>,
+}
+
+/// Arquivo das cores originais, no diretório de dados do canal.
+pub const KEYS_FILE: &str = "vata-keys-original.json";
+
+#[derive(Serialize, Deserialize)]
+struct KeysFile {
+    version: u8,
+    palette: Vec<u8>,
+}
+
+impl Originals {
+    fn load(file: PathBuf) -> Self {
+        Self {
+            palette: Self::read(&file).ok().flatten(),
+            file: Some(file),
+        }
+    }
+
+    /// `Ok(None)`: ainda não existe. Um arquivo ilegível é erro, para nunca ser
+    /// trocado por cores que já não são as originais.
+    fn read(file: &Path) -> io::Result<Option<Vec<u8>>> {
+        let bytes = match std::fs::read(file) {
+            Ok(bytes) => bytes,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+            Err(error) => return Err(error),
+        };
+        serde_json::from_slice::<KeysFile>(&bytes)
+            .ok()
+            .filter(|file| file.version == 1 && file.palette.len() == PALETTE_BYTES)
+            .map(|file| Some(file.palette))
+            .ok_or_else(|| io::ErrorKind::InvalidData.into())
+    }
+
+    /// Guarda a paleta lida, se for a primeira, antes de qualquer envio.
+    fn keep(&mut self, palette: &[u8]) -> io::Result<()> {
+        if self.palette.is_some() {
+            return Ok(());
+        }
+        if let Some(file) = &self.file {
+            if let Some(kept) = Self::read(file)? {
+                self.palette = Some(kept);
+                return Ok(());
+            }
+            let dir = file.parent().ok_or(io::ErrorKind::InvalidInput)?;
+            std::fs::create_dir_all(dir)?;
+            let temporary = file.with_extension("json.tmp");
+            let mut output = std::fs::File::create(&temporary)?;
+            serde_json::to_writer(
+                &mut output,
+                &KeysFile {
+                    version: 1,
+                    palette: palette.to_vec(),
+                },
+            )?;
+            output.sync_all()?;
+            std::fs::rename(&temporary, file)?;
+            std::fs::File::open(dir)?.sync_all()?;
+        }
+        self.palette = Some(palette.to_vec());
+        Ok(())
+    }
 }
 
 /// Arquivo da referência de restauração, no diretório de dados do canal.
@@ -214,6 +289,15 @@ impl VataBoard {
     pub fn with_restore_file(mut self, path: Option<PathBuf>) -> Self {
         self.restore = path.as_deref().and_then(load_restore);
         self.restore_file = path;
+        self
+    }
+
+    /// Guarda as cores originais das teclas no arquivo indicado. O teclado
+    /// falso as mantém só em memória: não são de teclado nenhum.
+    pub fn with_keys_file(mut self, path: Option<PathBuf>) -> Self {
+        if let Some(path) = path.filter(|_| self.mode == ReadMode::Helper) {
+            self.originals = Originals::load(path);
+        }
         self
     }
 
@@ -355,6 +439,7 @@ impl VataBoard {
                         .and_then(|(raw, _)| control::access(raw, self.restore)),
                     pending: unit.pending,
                     last: unit.last,
+                    original_keys: self.originals.palette.as_deref().and_then(KeyColors::of),
                 },
             })
     }
@@ -480,6 +565,12 @@ impl VataBoard {
         }
         let (raw, token) = unit.raw.as_ref().ok_or(Refusal::Stale)?;
         let change = control::resolve(intent, raw, self.restore)?;
+        if let (Change::Keys { .. }, Some(palette)) = (change, &raw.keys)
+            && let Err(error) = self.originals.keep(palette)
+        {
+            eprintln!("Cores originais do VATA não guardadas: {error}");
+            return Err(Refusal::Record);
+        }
         let job = ApplyJob {
             key: ReadKey {
                 id: id.clone(),
@@ -600,6 +691,7 @@ mod tests {
             info: vec![0; 44],
             active_slot: Slot::new(0).unwrap(),
             records: [record.clone(), record.clone(), record],
+            keys: None,
         }
     }
 
@@ -884,6 +976,78 @@ mod tests {
         let state = board.state(&vata, 1).unwrap();
         assert_eq!(state.write.last, Some(result));
         assert_eq!(state.write.pending, None);
+    }
+
+    #[test]
+    fn the_original_key_colors_are_kept_before_the_first_write_and_never_replaced() {
+        use alloy_core::vata::keys::sample;
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("novo").join(KEYS_FILE);
+        let vata = id("vata");
+        let painted = |byte: u8| {
+            let mut raw = raw(20);
+            raw.keys = Some(vec![byte; PALETTE_BYTES]);
+            raw
+        };
+        let open = |byte: u8, mode| {
+            let mut board = VataBoard::new(mode)
+                .with_writes(true)
+                .with_keys_file(Some(file.clone()));
+            board.observe(vec![unit("vata", 1, 1)]);
+            let key = board.request(&vata, 1).unwrap();
+            board.complete(
+                &key,
+                Outcome::Fetched {
+                    raw: painted(byte),
+                    unit: "b3d5:3-2:241:0".into(),
+                },
+            );
+            let revision = confirmed(&board, "vata", 1).unwrap().revision;
+            (board, revision)
+        };
+        let intent = Intent::Keys { colors: sample() };
+        let original = |board: &VataBoard| board.state(&vata, 1).unwrap().write.original_keys;
+        let colors = |byte| KeyColors::of(&[byte; PALETTE_BYTES]);
+
+        // O teclado falso não escreve arquivo.
+        let (mut fixture, revision) = open(9, ReadMode::BenchFixture);
+        fixture.prepare(&vata, 1, revision, intent).unwrap();
+        assert_eq!(original(&fixture), colors(9));
+        assert!(!file.exists());
+
+        let (mut board, revision) = open(1, ReadMode::Helper);
+        assert!(board.state(&vata, 1).unwrap().write.access.unwrap().keys);
+        assert_eq!(original(&board), None);
+        assert!(!file.exists(), "só ler não guarda nada");
+        let job = board.prepare(&vata, 1, revision, intent).unwrap();
+        assert!(
+            file.exists(),
+            "guardadas antes de o escritor receber o pedido"
+        );
+        assert_eq!(job.before.keys, Some(vec![1; PALETTE_BYTES]));
+        assert_eq!(original(&board), colors(1));
+
+        // Outra sessão, com outras cores no teclado: valem as primeiras.
+        let (mut later, revision) = open(2, ReadMode::Helper);
+        assert_eq!(original(&later), colors(1));
+        later.prepare(&vata, 1, revision, intent).unwrap();
+        assert_eq!(original(&later), colors(1));
+
+        // Arquivo ilegível: recusa sem enviar e sem apagar o arquivo.
+        std::fs::write(&file, b"{").unwrap();
+        let (mut broken, revision) = open(2, ReadMode::Helper);
+        assert_eq!(original(&broken), None);
+        assert_eq!(
+            broken.prepare(&vata, 1, revision, intent),
+            Err(Refusal::Record)
+        );
+        assert_eq!(std::fs::read(&file).unwrap(), b"{");
+        // As outras alterações não dependem dele.
+        assert!(
+            broken
+                .prepare(&vata, 1, revision, Intent::Brightness { value: 4 })
+                .is_ok()
+        );
     }
 
     #[test]

@@ -597,11 +597,16 @@ function clamp01(value: number) {
  * rascunho; **Aplicar cor** (ou Enter com HEX válido) confirma uma vez.
  */
 export function ColorEditor({
+  title,
   applied,
+  mixed = false,
   onApply,
   onClose,
 }: {
+  title?: string;
   applied: Rgb;
+  /** `applied` é só uma das cores atuais: aplicar a mesma também é mudança. */
+  mixed?: boolean;
   onApply: (color: Rgb) => void;
   onClose: () => void;
 }) {
@@ -668,13 +673,14 @@ export function ColorEditor({
       field.current?.focus();
       return;
     }
-    if (!sameColor(draft, applied)) onApply(draft);
+    if (mixed || !sameColor(draft, applied)) onApply(draft);
     onClose();
   };
 
   return (
     <SettingsDialog
       label="Cor das teclas"
+      title={title}
       className="vata-color-dialog"
       onClose={onClose}
     >

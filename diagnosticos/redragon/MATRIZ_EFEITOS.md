@@ -11,7 +11,7 @@ Unidade SONiX `0c45:5004`, revisão USB `1.05`, coleção `ff1c:0092`. Nomes e I
 | Direção (D) | `+3`, opções discretas dependentes do efeito. Os handlers de Corrida das Sombras e Vulto do Spectro usam o par `0xff` e `0x00`. | `0x00` e `0xff` escritos, relidos e vistos nos modos 2, 3, 12 e 18 em 24/12/2026. Em 3 e 18, o sentido é o contrário do rótulo do configurador (25/12/2026). |
 | Cor global (C) | Tripla RGB em `+5..+7`, representação de 8 bits por canal (0–255). Algumas rotinas escrevem também a flag de cor variável `+4`, normalmente 0/1 no configurador. | Sólido aceitou #FF0000 e #0000FF. Mudança confirmada nas teclas, com as faixas laterais constantes. Vermelho e azul, com flag 0, também foram vistos nos modos 1, 2, 3, 5, 7 a 10 e 13 a 16. |
 | Paleta (P) | Quatro posições, 0–3, em `+0x11` no modo 17. Botões de vermelho, amarelo, verde e azul no pacote. | 0 a 3 escritos, relidos e vistos em 25/12/2026, na ordem dos botões. |
-| Cor por tecla | Tripla RGB na paleta do modo 20, consultada por `10` e escrita por `11`. | Esc no índice 0. Magenta e ciano confirmados por HID e visualmente. Demais índices e persistência pendentes. |
+| Cor por tecla | Tripla RGB na paleta do modo 20, consultada por `10` e escrita por `11`. | As 106 teclas e a permanência após reconexão foram confirmadas por HID e visualmente (REF-082, 26/12/2026). |
 | Lateral (L) | Nenhum controle ou campo de zona independente foi comprovado no fluxo principal deste configurador. | Laterais acompanharam a seleção de Sólido. Mantiveram a cor quando as teclas mudaram de vermelho para azul. Endereçamento separado permanece inconclusivo. |
 
 Os limites de 0–25 vêm dos handlers de brilho e velocidade. Eles definem o domínio do aplicativo e não comprovam que o firmware distingue todos os 26 níveis. A faixa, os incrementos efetivos e a resposta visual devem ser avaliados em um modo por vez. `V`, `D` e `C` em linha de efeito significam controle apresentado ou sustentado pela análise, com as ressalvas anotadas.
@@ -40,7 +40,7 @@ Os limites de 0–25 vêm dos handlers de brilho e velocidade. Eles definem o do
 | 16 | Passagem Dupla | B, C | Brilho 5 → 4 → 5 conferido por HID. 0, 1 e 5 vistos em 24/12/2026. | Lido | Ensaio de 24/12/2026 | Pendente |
 | 17 | Surmount | B, P | Quatro escolhas de paleta em campo dedicado. Sem confirmação de cor RGB livre. | Lido | Ensaio de 24/12/2026 e paleta em 25/12/2026 | Pendente |
 | 18 | Vulto do Spectro | B, D | Opções discretas de direção. Sem slider de velocidade no ramo analisado. | Lido | Ensaio de 24/12/2026 | Pendente |
-| 20 | Customizável | B e editor personalizado | O Esc exibiu magenta e ciano nas rodadas de edição individual. A paleta e o efeito originais foram restaurados. | Efeito e paleta do slot 0 lidos | Seleção e cor do Esc confirmadas por leitura e observação visual da tecla. | Pendente após reconexão. |
+| 20 | Customizável | B e editor personalizado | O Esc exibiu magenta e ciano nas rodadas de edição individual. A paleta e o efeito originais foram restaurados. | Efeito e paleta do slot 0 lidos | Seleção e cor das 106 teclas confirmadas por leitura e observação visual. | Cores mantidas após reconexão (26/12/2026). |
 
 O ID 19 não tem nome em `[MODE]` e salta para a saída do seletor de efeitos sem um caso de configuração. Não oferecer esse ID. Códigos lidos sem rótulo reconhecido devem ser exibidos como desconhecidos e preservados.
 
@@ -50,7 +50,7 @@ A [estratégia de prévia](../../RGB_EFFECT_PREVIEW.md#plano-de-representação-
 
 - A interface do fabricante usa `01 → 06 → 02` nos handlers de seleção e de ajustes convencionais. Os valores testados ficaram disponíveis em `05` ao concluir a transação, sem passo separado de gravação no host. A evidência não isola quando o firmware grava. Um botão **Aplicar** no Alloy pode consolidar alterações do usuário em uma transação e evitar escrita a cada movimento do slider.
 - Em Figma, associar controles ao ID conhecido, com estados de leitura, edição confirmada e pendência de validação. Os valores enviados pelo hardware devem permanecer visíveis para diagnóstico mesmo se estiverem fora do domínio do seletor. Habilitar brilho testado primeiro. Usar valores especiais de direção e flags de cor conforme o modo, evitando uma enumeração global.
-- Exibir o editor de cor por tecla no modo **Customizável**. O Esc é o exemplo validado. A implementação para as outras teclas depende da confirmação do mapa de LEDs ABNT2. [Resultados de bancada](testes/RESULTADOS.md)
+- Exibir o editor de cor por tecla no modo **Customizável**. O mapa de LEDs das 106 teclas foi confirmado no teclado em 26/12/2026 (REF-082). [Resultados de bancada](testes/RESULTADOS.md)
 - Manter **zonas laterais** fora dos controles editáveis até identificar um caminho independente sustentado por código ou captura e validá-lo. Responder de forma diferente ao mesmo efeito global pode revelar políticas do firmware sem demonstrar um setter de zona.
 
 ## Evidência do binário
