@@ -220,6 +220,9 @@ Decisões tomadas na implementação, dentro das regras acima:
 | Leitura da memória do EQ | Leitura HID | Qualquer | Gates 1 e 2 |
 | Escrita volátil do EQ (ativação, bandas, nome, restauração) | Leitura da memória | Base `40372.43` e fone `39964.43` | Gates 3 a 5 |
 | Gravação persistente (`SAVE_VALUES`) | Escrita volátil | Base `40372.43` e fone `39964.43` | Gates 6A a 6C e 7 |
+| Leitura do mouse DEX | — | Revisões, descritor e modelo da bancada | [Leitura no aparelho](TESTING.md#resultado-no-aparelho--25122026) |
+| Ajuste ao vivo do mouse DEX | Leitura do mouse DEX | Os mesmos, com a memória no formato conhecido | [Ajuste no aparelho](TESTING.md#ajuste-ao-vivo-no-aparelho--26122026) |
+| Gravação na memória do mouse DEX | Ajuste ao vivo do mouse DEX | Os mesmos, com as versões da bancada | [Gravação no aparelho](TESTING.md#gravação-no-aparelho--26122026) |
 
 - **Fora da Stable.** Até a 0.2.0, o balanço Game/Chat também ficou fora do perfil; a REF-018 o liberou. Ficam só no Dev os modos `validation*` (`ALLOY_ASTRO_HID_NATIVE`, `ALLOY_ASTRO_AUDIO_WRITE`, `ALLOY_ASTRO_METER`), a leitura `ALLOY_ASTRO_EQ_READ=validation` como gate, `ALLOY_ASTRO_DEMO`, `ALLOY_SIMULATION_SCENARIO`, o comando `simulate_eq_memory` e a memória simulada. Os testes de bancada (`a50_bench`, `write_bench`) só existem em binários de teste.
 - **Firmware.** Na Stable, controles nativos e escritas voláteis do EQ exigem o par validado, além da gravação. Interface e worker usam o mesmo julgamento (`capabilities::FirmwareCheck::native`): base lida na instância e fone com leitura atual; leitura do fone desatualizada é **desconhecida** e nunca autoriza. O worker HID o reaplica imediatamente antes do SET nativo. O bloqueio falha fechado (`Grants::firmware_locked`): só um processo Dev resolvido o dispensa, e uma sessão criada antes da resolução do canal o mantém. O Dev mantém a regra anterior (firmware só na gravação).
@@ -284,6 +287,15 @@ Decisões tomadas na implementação, dentro das regras acima:
 - **Atualização.** O arquivo é substituído e as regras são recarregadas. O nó já existente mantém a ACL, e uma regra alterada só vale na próxima reconexão.
 - **Remoção do pacote.** A regra some e o hook recarrega as regras. A ACL do nó atual **permanece** até a próxima reconexão da base, quando o nó nasce de novo como `root:root 600`, sem ACL (observado na bancada). Se quiser revogar na hora, reconecte a base.
 - **Reversão manual.** Remover o pacote (ou apagar `70-alloy-engine.rules` de `/usr/lib/udev/rules.d/`), executar `udevadm control --reload` e reconectar a base. Nenhuma ação em outros dispositivos.
+
+### Regra do mouse DEX no pacote
+
+A partir da 0.4.0, o pacote instala `packaging/logitech-dex/72-alloy-engine-dex.rules` em `/usr/lib/udev/rules.d/`, com o mesmo mecanismo, ciclo e reversão da regra do A50.
+
+- **Alcance.** `uaccess` só no hidraw da interface 02 do mouse no cabo (`046d:c0a0`, revisão `3703`) e do receptor (`046d:c54d`, revisão `1404`). Ficam sem acesso as interfaces 00 e 01, com movimento, botões e teclas, e o nó que o kernel pode criar para o mouse pareado, por onde passam os movimentos.
+- **Outros mouses.** O mesmo receptor acompanha outros modelos, e a regra não os distingue. O Alloy só usa o receptor que informa um DEX pareado.
+- **Outra revisão.** Uma atualização de firmware que mude a revisão USB deixa o mouse sem acesso e sem suporte até nova validação.
+- **Validação.** Correspondência conferida com o udev e [dispositivos simulados](TESTING.md#mouse-dex-na-stable-e-no-pacote). No aparelho, a regra foi usada em cópia temporária nos ensaios de 25/12/2026. A instalação pelo pacote pede autorização e a conferência das ACLs, como na D5.
 
 ### Auxiliar do VATA PRO no pacote (07.6)
 

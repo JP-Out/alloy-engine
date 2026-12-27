@@ -2494,7 +2494,7 @@ Operações: `poll` (consulta periódica), `setting` (ajuste ao vivo), `memory_r
 
 ## REF-050 · Controles do mouse DEX
 
-**Gravação só com mouse simulado.** No mouse real: [leitura do DEX](#leitura-do-mouse-dex-pelo-app) e [ajuste ao vivo](#ajuste-ao-vivo-do-mouse-dex-pelo-app), desligado por padrão.
+No mouse real: [leitura do DEX](#leitura-do-mouse-dex-pelo-app), [ajuste ao vivo](#ajuste-ao-vivo-do-mouse-dex-pelo-app) e [gravação](#gravação-no-aparelho--26122026).
 
 - **Núcleo** (`crates/alloy-core/src/dex/`): imagem do setor, CRC, faixas e passos do DPI, o que pode ser gravado por transporte e a sessão (ajuste, escolha de nível, gravação parcial, falha, falta de confirmação e volta ao onboard).
 - **Shell** (`src-tauri/src/inventory/dex.rs`): cenários, revisão, instância trocada e bloqueio.
@@ -2665,7 +2665,7 @@ Gravar pelo Alloy não fez parte deste teste.
 
 ## Gravação no mouse DEX pelo app
 
-**Só com mouse simulado, em 26/12/2026. Nunca usada no aparelho.** [O que o app envia](LOGITECH_DEX.md#gravação-pelo-app--26122026).
+**[Passou no aparelho](#gravação-no-aparelho--26122026) em 26/12/2026.** As falhas abaixo, só com mouse simulado. [O que o app envia](LOGITECH_DEX.md#gravação-pelo-app--26122026).
 
 - **Protocolo** (`crates/alloy-core/src/dex/hidpp.rs`): bytes da transação pelos dois transportes, parada em cada uma das 18 partes (recusada, perdida ou aplicada sem resposta) sem reenvio, e recusa por carga, versão, modelo, perfis, memória mudada, falta de resposta ou falta de backup. Com a gravação aberta, da abertura sem resposta ao último bloco (partes 1 a 17), nada mais é enviado, nem leituras. Só a parte 18, o fechamento, é seguida da releitura que decide o resultado. Uma abertura recusada pelo mouse não deixa gravação aberta e também é seguida de releitura.
 - **Registros** (`discovery/dex_save.rs`): backup e bloqueio no disco antes da gravação, bloqueio retirado só com desfecho conhecido e registrado, disco sem permissão.
@@ -2685,7 +2685,44 @@ Gravar pelo Alloy não fez parte deste teste.
 | Fechar a janela no meio | A gravação termina antes de o Alloy fechar |
 | Matar o Alloy no meio | Conexão bloqueada ao reabrir |
 
-**Falta no aparelho, com autorização própria:** gravar pelo botão nas duas conexões, conferir com a sonda, religar o mouse e devolver o original.
+### Gravação no aparelho · 26/12/2026
+
+Alloy do `5297c11`, entre 18:50 e 18:53 (horário de Brasília), com autorização de João Pedro para quatro gravações. **Passou.** As quatro saíram na primeira tentativa, sem recuperação, e a regra temporária foi retirada.
+
+| Condição | Resultado |
+| --- | --- |
+| Gravações 1 (cabo) e 3 (receptor): cinco níveis em 850, 1.060, 2.000, 2.440 e 4.000 DPI, LOD 1, taxa em 500 Hz no cabo e 4.000 Hz no receptor | "Gravado"; os 1.530 bytes lidos pela sonda são os previstos |
+| Desligar e ligar o mouse, em cada conexão | Liga em 850 DPI, LOD 1, 500 Hz no cabo e 4.000 Hz no receptor; a memória continua a prevista |
+| Gravações 2 (cabo) e 4 (receptor): valores originais, também pelo Alloy | Memória igual ao backup D41, lida duas vezes |
+| Registros do Alloy | Quatro gravações começadas e quatro confirmadas |
+| Carga indicada, em menos de 3 minutos | 91% e 60% no cabo, 60% e 91% no receptor. A oscilação é do próprio mouse, e por isso o aviso de bateria baixa pede três leituras |
+
+**Sem prova no aparelho:** gravação cortada no meio, recusa por carga baixa e a retomada do roteiro (`recuperar`). Esses casos passaram só com mouse simulado.
+
+## Mouse DEX na Stable e no pacote
+
+**Só com mouse simulado, em 26/12/2026.** Nada instalado no computador do usuário. Os testes no aparelho usaram o Dev; a Stable ainda não foi usada nele.
+
+- **Automatizado** (`capabilities.rs`, `tests/packaging.test.mjs`): a Stable lê, ajusta e grava sem variável, e nenhuma variável muda isso; o Dev mantém as variáveis; o pacote instala as três regras; a regra do DEX cobre os mesmos produtos e revisões que o app abre.
+- **Aplicativo Stable compilado, WebKitGTK**, sem nenhuma troca no binário, com um mouse HID++ simulado num pseudoterminal no lugar do `hidraw`:
+
+| Condição | Resultado |
+| --- | --- |
+| Cabo e receptor, só ajustar | Níveis lidos; nível 3, 4.000 DPI, LOD 1 e taxa ajustados e conferidos; **Gravar no mouse** habilitado; nenhuma gravação e memória igual |
+| Cabo e receptor, gravar | Desabilitado sem nada pendente. DPI, LOD e taxa numa gravação: "Gravado", só os campos pedidos e o CRC mudam, vale ao religar o mouse e ao reabrir o Alloy; a segunda gravação também passa |
+| Quatro níveis de uma vez, pelo cabo e pelo receptor | Uma gravação, os quatro na memória |
+| `ALLOY_DEX_READ`, `ALLOY_DEX_ADJUST` e `ALLOY_DEX_SAVE` em `off`, pelo cabo | Ajusta e grava do mesmo jeito: a Stable ignora as variáveis |
+| Carga baixa e mouse que recusa, pelo receptor | "Falha na gravação", nada escrito; tentar de novo grava |
+| Resposta perdida num bloco | "Gravação não confirmada", nada mais enviado até reconectar |
+| Fechar a janela no meio | A gravação termina antes de o Alloy fechar |
+| Sem acesso, pelo cabo | O mouse aparece com "Sem resposta" e nada ajustável |
+| Sem acesso, pelo receptor | O mouse não aparece |
+| Sem mouse | Home sem dispositivos |
+
+- **Regra** (`udevadm test` do systemd 255, com `/sys` simulado): `uaccess` só na interface 02 de `046d:c0a0` `3703` e de `046d:c54d` `1404`. Sem acesso: interfaces 00 e 01, nó do mouse pareado, outras revisões, outro mouse Logitech, VATA PRO e as demais interfaces do A50.
+- **Receita:** a função `package()` do `PKGBUILD`, executada fora do `makepkg`, gera a árvore com a regra e a documentação do mouse, e as mensagens do `.install` saem na instalação e na atualização da 0.3.0.
+
+**Falta:** compilar o pacote em chroot limpo, com `namcap`; instalar no computador do usuário e conferir as ACLs; gravar pela Stable no aparelho, com autorização própria.
 
 ## REF-018 e REF-047 · Balanço e equalizador por canal
 
