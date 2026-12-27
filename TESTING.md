@@ -3110,3 +3110,15 @@ O CI do GitHub está desativado. Os passos dos três jobs de `ci.yml` rodaram no
 | `rust-core` | Formatação, 206 testes do núcleo e contratos, sem falha |
 | `frontend` | Classificador, versão (também com `--tag v0.4.0`), Prettier, ESLint, tipos, 230 + 289 testes e build, sem falha |
 | `desktop-linux` | Clippy com `-D warnings`, 583 testes do workspace sem falha e build Tauri de release. 22 testes ignorados, que pedem aparelho, sessão real ou medição própria |
+
+### Retorno para a 0.3.0 no contêiner (26/12/2026)
+
+As duas versões compiladas (`badaa2b` e a tag `v0.3.0`), canal Dev, WebKitGTK em X11, aparelhos simulados e o mesmo perfil descartável, criado pela 0.3.0. O nome do mouse e o aviso de bateria desligado foram postos direto no banco.
+
+| Passo | Resultado |
+| --- | --- |
+| A 0.4.0 abre o perfil da 0.3.0 e troca o tema | Schema 10 mantido, sem migração nem cópia; tema salvo e nome do mouse na Home |
+| A 0.3.0 abre o perfil usado pela 0.4.0 e troca o tema | Abre sem aviso, com o nome do mouse, e salva o tema |
+| A 0.4.0 abre de novo | Tema e nome mantidos; banco íntegro |
+
+O código que lê e grava as preferências é o mesmo nas duas versões. Pelo código, a 0.3.0 não lê `dex-recovery/` e respeita o bloqueio de conexão que a 0.4.0 deixa em `astro-usb-blocked/`. O ensaio não cobre o pacote, o auxiliar nem aparelhos reais.
