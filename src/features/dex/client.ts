@@ -12,6 +12,8 @@ const SAVED_TIME = 4000;
  */
 export function useDex(id: DeviceId, generation: number, enabled: boolean) {
   const [snapshot, setSnapshot] = useState<DexSnapshot | null>(null);
+  // Conexão que já respondeu, com ou sem leitura.
+  const [answered, setAnswered] = useState<number | null>(null);
   const [saved, setSaved] = useState(false);
   // Com a janela oculta, o mouse não é consultado no ritmo da tela aberta.
   const [hidden, setHidden] = useState(() => document.hidden);
@@ -44,7 +46,9 @@ export function useDex(id: DeviceId, generation: number, enabled: boolean) {
     if (!enabled || hidden) return;
     const observation = { active: true };
     const accept = (next: DexSnapshot | null) => {
-      if (observation.active) receive(next);
+      if (!observation.active) return;
+      receive(next);
+      setAnswered(generation);
     };
     const changes = new Channel<DexSnapshot | null>(accept);
     const ready = invoke<DexSnapshot | null>("watch_dex", {
@@ -98,5 +102,11 @@ export function useDex(id: DeviceId, generation: number, enabled: boolean) {
   );
   const save = useCallback(() => send("save_dex", {}), [send]);
 
-  return { snapshot, saved, apply, save };
+  return {
+    snapshot,
+    waiting: enabled && answered !== generation,
+    saved,
+    apply,
+    save,
+  };
 }

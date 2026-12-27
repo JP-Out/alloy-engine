@@ -69,7 +69,8 @@ export function SteppedSlider({
   onCommit,
 }: {
   label: Text;
-  value: number;
+  /** `null` à espera da leitura. */
+  value: number | null;
   levels: Levels;
   disabled: boolean;
   /**
@@ -89,7 +90,8 @@ export function SteppedSlider({
   const gesture = useRangeGesture();
   // Ponteiro em curso e o último ponto dele, que dá o sentido do gesto.
   const pointer = useRef<{ last: number | null } | null>(null);
-  const shown = drag ?? (levels.includes(value) ? value : null);
+  const shown =
+    drag ?? (value !== null && levels.includes(value) ? value : null);
   const min = levels[0] ?? 0;
   const max = levels.at(-1) ?? 0;
   const single = min === max;
@@ -487,12 +489,13 @@ export function ColorField({
   labelId,
   onOpen,
 }: {
-  color: Rgb;
+  /** `null` à espera da leitura. */
+  color: Rgb | null;
   disabled: boolean;
   labelId: string;
   onOpen: () => void;
 }) {
-  const hex = rgbToHex(color);
+  const hex = color && rgbToHex(color);
   const hexId = useId();
   return (
     <button
@@ -506,10 +509,10 @@ export function ColorField({
       <span
         aria-hidden
         className="vata-swatch"
-        style={{ background: hex } as CSSProperties}
+        style={{ background: hex ?? "transparent" } as CSSProperties}
       />
       <span id={hexId} className="vata-hex">
-        {hex}
+        {hex ?? "—"}
       </span>
     </button>
   );
@@ -527,10 +530,13 @@ function clamp01(value: number) {
  */
 export function ColorEditor({
   applied,
+  paused = false,
   onApply,
   onClose,
 }: {
   applied: Rgb;
+  /** Relendo o teclado: a cor não seria enviada. */
+  paused?: boolean;
   onApply: (color: Rgb) => void;
   onClose: () => void;
 }) {
@@ -592,6 +598,7 @@ export function ColorEditor({
   const valid = parseHex(text) !== null;
   const hex = rgbToHex(draft);
   const apply = () => {
+    if (paused) return;
     if (!valid) {
       setInvalid(true);
       field.current?.focus();
@@ -703,6 +710,7 @@ export function ColorEditor({
           <button
             type="button"
             className="alloy-button vata-apply"
+            aria-disabled={paused || undefined}
             onClick={apply}
           >
             {t("Aplicar cor")}

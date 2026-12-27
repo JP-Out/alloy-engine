@@ -25,6 +25,7 @@ import type {
 } from "../../../lib/contracts";
 import { editsText } from "../../../lib/escape-key";
 import { errorText, useText, type Text } from "../../../lib/i18n";
+import { useLate } from "../../../lib/wait";
 import { SettingsDialog } from "../../settings/controls";
 import { astroActivity } from "../client";
 import {
@@ -156,6 +157,8 @@ export function EqualizerPage({
   // REF-060: o rótulo ao lado do nome diz se o preset aberto está tocando.
   const listening = !slotOpen && slots.preview !== null;
   const access = previewAccess(device, demo, slots);
+  const lateMemory = useLate(access === "unread");
+  const latePresets = useLate(state.loading);
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
@@ -512,7 +515,10 @@ export function EqualizerPage({
                 {current &&
                   !slotOpen &&
                   !connecting &&
-                  (listening || access !== "ready") && (
+                  (listening ||
+                    (access === "unread"
+                      ? lateMemory
+                      : access !== "ready")) && (
                     <>
                       {listening ? (
                         <AudioLines
@@ -602,7 +608,7 @@ export function EqualizerPage({
               )}
             </div>
           )}
-          {state.loading && <p role="status">{t("Carregando presets…")}</p>}
+          {latePresets && <p role="status">{t("Carregando presets…")}</p>}
           {state.loadError && (
             <div role="alert">
               {t("Não foi possível carregar os presets.")}{" "}

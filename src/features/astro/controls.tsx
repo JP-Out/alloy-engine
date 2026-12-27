@@ -140,6 +140,8 @@ type SliderProps = {
   locked?: boolean;
   /** À espera da primeira leitura (REF-064). */
   connecting?: boolean;
+  /** À espera da leitura (REF-086): "—", sem dizer que está indisponível. */
+  waiting?: boolean;
   /** Começo e fim de um gesto, mesmo sem mudança de valor. */
   onAdjusting?: (adjusting: boolean) => void;
 };
@@ -158,6 +160,7 @@ export function SliderControl({
   balance = false,
   locked = false,
   connecting,
+  waiting = false,
   onAdjusting,
 }: SliderProps) {
   const t = useText();
@@ -337,7 +340,7 @@ export function SliderControl({
       {value !== null && !balance && value > 100 && (
         <p className="astro-capability">{t("Ganho externo acima de 100%.")}</p>
       )}
-      {!allowed && !locked && (
+      {!allowed && !locked && !waiting && (
         <CapabilityState
           availability={availability}
           firmwareUnvalidated={firmwareUnvalidated}
@@ -369,10 +372,12 @@ export const BalanceControl = ({
 export function LevelMeter({
   frame,
   available,
+  waiting = false,
   onToggle,
 }: {
   frame: AstroMeterFrame;
   available: boolean;
+  waiting?: boolean;
   onToggle: () => void;
 }) {
   const t = useText();
@@ -385,7 +390,7 @@ export function LevelMeter({
     ? level
       ? "O medidor está usando o microfone."
       : "Aguardando o microfone…"
-    : !usable || frame.state === "unavailable"
+    : !waiting && (!usable || frame.state === "unavailable")
       ? "Medição indisponível"
       : null;
   const lit = level ? Math.ceil((level.dbfs + 60) / 3) : 0;
@@ -441,14 +446,20 @@ export function LevelMeter({
   );
 }
 
-export function BatteryIndicator({ sample }: { sample: AstroBattery | null }) {
+export function BatteryIndicator({
+  sample,
+  waiting = false,
+}: {
+  sample: AstroBattery | null;
+  waiting?: boolean;
+}) {
   const t = useText();
   const locale = useContext(LocaleContext);
   const Icon =
     sample?.freshness === "current" && sample.power === "charging"
       ? BatteryCharging
       : Battery;
-  if (!sample) return <span>{t("Sem leitura")}</span>;
+  if (!sample) return <span>{waiting ? "—" : t("Sem leitura")}</span>;
   const historical = sample.freshness !== "current";
   return (
     <span className="astro-battery">
@@ -489,6 +500,7 @@ export function NoiseGateControl({
   visible,
   interactionRevision,
   connecting,
+  waiting = false,
   locked,
   onAdjusting,
 }: {
@@ -501,6 +513,7 @@ export function NoiseGateControl({
   interactionRevision: number;
   /** À espera da primeira leitura: sem valor ainda, e não indisponível. */
   connecting?: boolean;
+  waiting?: boolean;
   locked?: boolean;
   onAdjusting?: (adjusting: boolean) => void;
 }) {
@@ -524,7 +537,7 @@ export function NoiseGateControl({
             label: t(modes[mode][0]),
             icon: modes[mode][1],
           }))}
-          emptyText={connecting ? "—" : t("Indisponível")}
+          emptyText={connecting || waiting ? "—" : t("Indisponível")}
           showIcon
           align="end"
           disabled={disabled}
@@ -537,7 +550,7 @@ export function NoiseGateControl({
           onChange={onChange}
         />
       </div>
-      {disabled && !locked && (
+      {disabled && !locked && !waiting && (
         <CapabilityState
           availability={availability}
           firmwareUnvalidated={firmwareUnvalidated}

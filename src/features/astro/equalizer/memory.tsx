@@ -11,10 +11,11 @@ import {
   SlidersHorizontal,
   X,
 } from "lucide-react";
-import { useId, useState, useSyncExternalStore } from "react";
+import { useId, useRef, useState, useSyncExternalStore } from "react";
 import { Button } from "../../../components/ui/button";
 import type { DeviceSnapshot } from "../../../lib/contracts";
 import { errorText, useText, type Text } from "../../../lib/i18n";
+import { PageMotion, signalReload, useNotice } from "../../../lib/wait";
 import { SettingsDialog } from "../../settings/controls";
 import { validDeviceName } from "../../settings/name";
 import { PhysicalSafetyNotice } from "../safety";
@@ -171,6 +172,9 @@ export function SlotMemory({
     device?.connection === "connected" && device.connecting && !memory;
   const loading =
     connecting || busy === "read" || (state.unread && active && readable);
+  const root = useRef<HTMLElement>(null);
+  // A espera da base é um estado, e não uma leitura: aparece na hora.
+  const noticed = useNotice(loading && !connecting) || connecting;
   // Com uma leitura atual, a tela acompanha o headset e não precisa do botão.
   // Fora disso ele fica, salvo se o aviso de segurança já oferece a tentativa.
   const readOffered =
@@ -196,7 +200,12 @@ export function SlotMemory({
   const block = snapshot?.saveBlock;
 
   return (
-    <section className="eq-panel eq-memory" aria-busy={busy !== null}>
+    <section
+      ref={root}
+      className="eq-panel eq-memory"
+      aria-busy={busy !== null}
+    >
+      <PageMotion root={root} waiting={loading} />
       <div className="eq-toolbar">
         <h2 className="text-heading-2 font-semibold">
           {t("Memória do headset")}
@@ -213,9 +222,9 @@ export function SlotMemory({
               {t("Encerrar prévia")}
             </Button>
           )}
-          {loading && (
+          {noticed && (
             <span className="eq-memory-state">
-              <LoaderCircle size={16} aria-hidden className="eq-saving" />
+              <LoaderCircle size={20} aria-hidden className="eq-saving" />
               {t(connecting ? "Conectando…" : "Lendo…")}
             </span>
           )}
@@ -223,7 +232,10 @@ export function SlotMemory({
             <Button
               type="button"
               disabled={!active || busy !== null || !readable}
-              onClick={() => void session.read()}
+              onClick={() => {
+                signalReload();
+                void session.read();
+              }}
             >
               <RefreshCw size={16} aria-hidden />
               {t("Ler memória")}
@@ -285,7 +297,7 @@ export function SlotMemory({
       <p className="sr-only" role="status">
         {busy === "save"
           ? t("Gravando…")
-          : loading
+          : noticed
             ? t(connecting ? "Conectando…" : "Lendo a memória…")
             : activating
               ? `${t("Slot")} ${slotNumber(activating)}: ${t("Ativando…")}`

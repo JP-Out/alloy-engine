@@ -11,6 +11,7 @@ import {
   useContext,
   useId,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
   type RefObject,
@@ -25,6 +26,7 @@ import type {
   DexSnapshot,
 } from "../../lib/contracts";
 import { LocaleContext, useText, type Text } from "../../lib/i18n";
+import { PageMotion, WaitNotice } from "../../lib/wait";
 import { AstroCard, BatteryIndicator, Help } from "../astro/controls";
 import { DeviceHeader, DeviceHeaderItem } from "../navigation/device-header";
 import { useDex } from "./client";
@@ -60,13 +62,14 @@ export function DexPage({
 }) {
   const t = useText();
   const connected = device.connection !== "disconnected";
-  const { snapshot, saved, apply, save } = useDex(
+  const { snapshot, waiting, saved, apply, save } = useDex(
     device.id,
     device.generation,
     visible && connected,
   );
   const current = connected ? snapshot : null;
   const state = mouseState(device, current);
+  const root = useRef<HTMLDivElement>(null);
   if (settingsView)
     return (
       <DexSettingsView
@@ -75,6 +78,7 @@ export function DexPage({
         heading={heading}
         snapshot={current}
         state={state}
+        waiting={waiting}
       />
     );
   const wired = current?.link
@@ -88,8 +92,14 @@ export function DexPage({
     current.save === "saving" ||
     current.save === "unconfirmed";
   return (
-    <div className="astro-page dex-page">
+    <div ref={root} className="astro-page dex-page">
+      <PageMotion
+        root={root}
+        waiting={waiting}
+        notices={`${state === "disconnected"}|${current?.changeFailed}`}
+      />
       <DeviceHeader heading={heading} title="Controles">
+        <WaitNotice waiting={waiting} />
         <DeviceHeaderItem>
           <Icon size={16} aria-hidden />
           {t(stateText[state])}
@@ -115,6 +125,7 @@ export function DexPage({
         />
         <Sensor
           lods={current?.lods ?? []}
+          waiting={waiting}
           settings={settings}
           locked={locked}
           apply={apply}
@@ -208,16 +219,18 @@ function Sensitivity({
 
 function Sensor({
   lods,
+  waiting,
   settings,
   locked,
   apply,
-}: CardProps & { lods: readonly number[] }) {
+}: CardProps & { lods: readonly number[]; waiting: boolean }) {
   const format = new Intl.NumberFormat(useContext(LocaleContext));
   const selected = settings?.selected ?? 0;
   const lod = settings?.levels[selected]?.lod;
   return (
     <AstroCard title="Sensor" className="dex-sensor">
       <Choice
+        waiting={waiting}
         label="LOD"
         help="Altura em que o sensor desliga. Vale para o nível selecionado."
         value={lod}
@@ -230,6 +243,7 @@ function Sensor({
       />
       <hr />
       <Choice
+        waiting={waiting}
         label="Taxa de relatórios"
         help="Até 8.000 Hz pelo receptor."
         value={settings?.rate}
@@ -243,6 +257,7 @@ function Sensor({
 }
 
 function Choice({
+  waiting,
   label,
   help,
   value,
@@ -251,6 +266,7 @@ function Choice({
   disabled,
   onChange,
 }: {
+  waiting: boolean;
   label: Text;
   help: Text;
   value: number | undefined;
@@ -274,7 +290,7 @@ function Choice({
           value: String(item),
           label: text(item),
         }))}
-        emptyText={t("Indisponível")}
+        emptyText={waiting ? "—" : t("Indisponível")}
         align="end"
         disabled={disabled}
         onChange={(next) => {

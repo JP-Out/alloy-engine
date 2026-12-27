@@ -79,6 +79,13 @@ export function soften(element: Element | null | undefined) {
   animate(element, { opacity: 0.3 }, { duration: BASE_MS, easing: "linear" });
 }
 
+/** O que clareia no lugar, sem se mover: valores lidos e avisos (REF-086). */
+export function appear(elements: Iterable<Element>) {
+  if (!motionOn()) return;
+  for (const element of [...elements])
+    animate(element, { opacity: 0 }, { duration: BASE_MS, easing: "linear" });
+}
+
 /** Desliza na vertical a partir de `distance`, sem mudar a opacidade. */
 export function glide(element: Element, distance: number) {
   if (!motionOn()) return;

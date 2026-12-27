@@ -745,8 +745,12 @@ test("abrir o Equalizador lê a memória uma vez, sem escrever nada", async () =
       "não lido não é vazio nem indisponível",
     );
     const reading = () => memory.querySelector(".eq-memory-state");
-    assert.equal(reading().textContent, "Lendo…");
+    // REF-086: o aviso só aparece quando a leitura passa de 0,4 s.
+    assert.equal(reading(), null);
+    assert.equal(container.querySelector(".eq-preview-state").textContent, "");
     assert.equal(button(memory, "Ler memória"), undefined);
+    await until(() => reading());
+    assert.equal(reading().textContent, "Lendo…");
     assert.equal(
       container.querySelector(".eq-preview-state").textContent,
       "Lendo a memória…",
@@ -931,7 +935,8 @@ test("REF-064: a leitura dos slots espera a base e começa sozinha", async () =>
     assert.equal(reads.length, 0);
     await show({ connecting: false, headset: "connected" });
     await until(() => /MUSIC/.test(memory.textContent));
-    assert.equal(state(), undefined);
+    // Um "Ler memória" clicado antes ainda pode estar dando sinal (REF-086).
+    await until(() => state() === undefined);
     assert.ok(reads.length > 0);
   } finally {
     await unmount();

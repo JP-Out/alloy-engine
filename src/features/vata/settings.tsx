@@ -15,6 +15,7 @@ import { Choice, Switch } from "../settings/controls";
 import { DeviceSettingsTop } from "../settings/device-name";
 import { choices } from "../settings/options";
 import { personalizable } from "../settings/preferences";
+import { WaitNotice } from "../../lib/wait";
 import { useVataState } from "./client";
 import {
   detectedKeyboard,
@@ -71,9 +72,13 @@ export function VataSettings({
 }: VataSettingsProps) {
   const t = useText();
   // Só a identidade: Configurações nunca pede a leitura da iluminação.
-  const identity =
-    useVataState(device.id, device.generation, true, false).state?.identity ??
-    null;
+  const { state, first } = useVataState(
+    device.id,
+    device.generation,
+    true,
+    false,
+  );
+  const identity = state?.identity ?? null;
   const summary = identitySummary(identity);
   const modeId = useId();
   const layoutId = useId();
@@ -114,6 +119,7 @@ export function VataSettings({
 
   return (
     <div className="vata-page vata-settings device-settings">
+      <WaitNotice waiting={first} corner />
       <DeviceSettingsTop
         heading={heading}
         model="redragon_vata_pro_abnt2"
@@ -128,7 +134,11 @@ export function VataSettings({
         <AstroCard title="Identificação">
           <DeviceInformation>
             {identificationRows(device, identity).map((row) => (
-              <Row key={row.title} title={row.title} value={row.value} />
+              <Row
+                key={row.title}
+                title={row.title}
+                value={row.value ?? (first ? "—" : null)}
+              />
             ))}
           </DeviceInformation>
           {summary && <p className="astro-capability">{t(summary)}</p>}
