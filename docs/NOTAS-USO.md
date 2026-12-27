@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Evitar textos explicativos sobre o funcionamento interno da interface (tooltips e notas do tipo "como isso funciona"): manter apenas mensagens curtas que informem um fato ou um estado úteis ao usuário. Manter tudo padronizado: usar somente as cores, os tamanhos e os espaçamentos já definidos no Design System (quadro Foundations do Figma: https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65), sem inventar valores novos; se faltar um valor, defini-lo primeiro no Figma a partir dos tokens existentes. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 9 referências pendentes — nenhuma de interface, 2 de lógica e 7 de prototipação.
+**Resumo:** 10 referências pendentes — 1 de interface, 2 de lógica e 7 de prototipação.
 
 ## Ordem de execução
 
@@ -176,6 +176,7 @@ Escopo aprovado pelo usuário em 26/12/2026. Os itens são independentes e podem
 | 2     | REF-075          | Pesquisa nas Configurações                                               | Aprovação no Figma                                                   |
 | 3     | REF-082, REF-042 | Cor por tecla no Customizável, com a prévia dele                         | Aprovação no Figma; ensaio no teclado, com autorização para gravar   |
 | 4     | REF-068          | Causa do bloqueio de segurança do A50 e, se for o caso, aviso na tela    | Investigação no código; aprovação no Figma só se houver mudança visual |
+| 5     | REF-087          | Painéis das Configurações no centro da janela                            | —                                                                      |
 
 A autorização do escopo não cobre gravações no teclado nem no headset: cada ensaio pede a sua.
 
@@ -2153,3 +2154,23 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 - **Critérios de aceite:** teste dessa regra em várias proporções, escalas e rotações; o recorte quadrado não muda.
 - **Relacionada:** REF-067.
 - **Evidência:** cálculo repetido em 26/12/2026 com o código da `main`.
+
+### REF-087 — Painéis das Configurações fora do centro
+
+- **Data:** 26/12/2026
+- **Status:** Implementada em 26/12/2026 — aguardando revisão, publicação da v0.4.0 e autorização do merge pelo usuário. Na Onda 8 (v0.5.0).
+- **Área:** Configurações e telas dos aparelhos
+- **Categoria:** Interface e consistência visual
+- **Comportamento anterior:** Os painéis das Configurações ficavam 120 px à direita do centro: a 1920 px de largura, 680 px livres à esquerda e 440 px à direita. O Figma tinha o mesmo desvio.
+- **Causa:** O que estava no centro era o conjunto de lista de categorias e painéis. A lista não tem fundo, então só os painéis pesam na tela. Nas telas dos aparelhos, a barra lateral de 64 px causava um desvio de 32 px. A barra de rolagem sobreposta não influi; a clássica, que ocupa 21 px, somava mais 10,5 px para o outro lado. Abaixo de 800 px, a margem direita também era até 8 px maior que a esquerda.
+- **Comportamento desejado:** Painéis no centro da janela, com margens iguais, com e sem barra de rolagem.
+- **Solução:** O lado direito repete a largura da lista ou da barra lateral. Os painéis das Configurações continuam com até 800 px. Sem largura para isso, eles não encolhem abaixo de 640 px por causa do centro: o conjunto ocupa a janela, com margens iguais.
+- **Critérios de aceite:**
+  - Configurações: painéis no centro a partir de 1184 px de janela; abaixo disso, conjunto com margens iguais.
+  - Telas dos aparelhos: conteúdo no centro a partir de 1104 px; abaixo disso, margens iguais ao lado da barra lateral.
+  - O mesmo com a barra de rolagem sobreposta e com a clássica, sem rolagem horizontal em 360 px.
+  - Pesquisa da REF-075 alinhada à borda direita dos painéis.
+- **Protótipo:** [prancha no Figma](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=991-150238).
+- **Resultado:** [validação da REF-087](../TESTING.md#ref-087--painéis-no-centro-da-janela).
+- **Relacionadas:** REF-006 e REF-075.
+- **Evidência:** pedido do usuário por voz em 26/12/2026.

@@ -3176,3 +3176,20 @@ No computador do usuário, em 26/12/2026, das 23:33 às 23:35, a instalação pa
 - Nas três, só a interface de controle do mouse ficou com acesso. Nada foi gravado nos aparelhos.
 
 **Sem ver neste candidato:** os cinco níveis em **Controles**, vistos no primeiro. A leitura deles não mudou.
+
+## REF-087 · Painéis no centro da janela
+
+Medido em 26/12/2026 no WebKitGTK do contêiner, com a interface compilada e IPC simulado, nas Configurações do Alloy e em todas as telas do A50, do VATA PRO e do DEX. Margens dos painéis até as bordas da janela, esquerda e direita, com a barra de rolagem sobreposta:
+
+| Janela  | Configurações, antes | Depois    | Configurações dos aparelhos, antes | Depois        |
+| ------- | -------------------- | --------- | ---------------------------------- | ------------- |
+| 1920 px | 680 / 440            | 560 / 560 | 352 / 288                          | 320 / 320     |
+| 1280 px | 360 / 120            | 272 / 272 | 106,8 / 42,8                       | 106,8 / 106,8 |
+
+- Com a barra clássica, de 21 px: 560 / 560 e 293 / 293 nas Configurações; 320 / 320 e 127,8 / 127,8 nos aparelhos.
+- A 360, 780 e 950 px, o conjunto de lista e painéis tem margens iguais (24, 24 e 28,5 px), sem rolagem horizontal.
+- A Home já estava no centro. Com a barra clássica, ela deixa de se deslocar quando a rolagem aparece.
+- Com o PR da pesquisa (REF-075) juntado localmente, as margens das Configurações são as mesmas, e o campo termina na borda direita dos painéis.
+- `tests/centering.test.mjs` calcula as margens a partir do CSS, de 360 a 3840 px, com e sem barra. Com o CSS anterior, os sete testes falham.
+
+**Falta:** ver no app instalado, no Hyprland do usuário.
