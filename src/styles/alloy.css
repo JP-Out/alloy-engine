@@ -582,6 +582,11 @@ h1[tabindex="-1"]:focus {
 .device-scroll {
   min-inline-size: 0;
   padding: 24px clamp(20px, 3.34vw, 48px) clamp(16px, 3vw, 32px);
+  /* REF-087: repete à direita os 64 px da barra lateral, para os painéis
+     ficarem no centro da janela. Sem espaço sobrando, eles usam a largura. */
+  padding-inline-end: calc(
+    clamp(20px, 3.34vw, 48px) + clamp(0px, 100% - 1040px, 64px)
+  );
 }
 
 .device-content {
