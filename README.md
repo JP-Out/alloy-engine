@@ -4,7 +4,7 @@ Aplicativo desktop para centralizar a identificação, a leitura e os ajustes de
 
 ## Escopo corrente
 
-Home (grade/lista), configurações globais, ASTRO A50 Gen 4 PC/Xbox e Redragon VATA PRO K580RGB-PRO ABNT2. Identidade visual 03B. Priorizar integração simulada e leitura; habilitar escrita somente por gate de evidência. **Logitech G PRO X SUPERLIGHT 2 DEX: telas Controles e Configurações. O mouse real é só lido, e só no canal Dev com `ALLOY_DEX_READ=read-only`; ajuste e gravação existem apenas com mouse simulado.** Sem perfis globais, atualização de firmware, macros ou serviços em segundo plano independentes neste MVP.
+Home (grade/lista), configurações globais, ASTRO A50 Gen 4 PC/Xbox, Redragon VATA PRO K580RGB-PRO ABNT2 e Logitech G PRO X SUPERLIGHT 2 DEX. Identidade visual 03B. Priorizar integração simulada e leitura; habilitar escrita somente por gate de evidência. **No DEX, a Stable lê, ajusta ao vivo e grava na memória só pelo botão "Gravar no mouse". No canal Dev, a leitura exige `ALLOY_DEX_READ=read-only`, e o ajuste, também `ALLOY_DEX_ADJUST=enabled`; a gravação, ainda `ALLOY_DEX_SAVE=enabled`.** Sem perfis globais, atualização de firmware, macros ou serviços em segundo plano independentes neste MVP.
 
 ## Desenvolvimento local
 
@@ -89,10 +89,10 @@ A Stable é distribuída por um pacote pacman gerado a partir de um commit ou ta
 ```sh
 packaging/arch/make-source.sh <tag-ou-commit> <diretório-de-build>   # origem identificada e PKGBUILD com sha256sums
 cd <diretório-de-build> && makechrootpkg -c -r <chroot>               # chroot criado com mkarchroot
-sudo pacman -U alloy-engine-0.3.0-1-x86_64.pkg.tar.zst                # instalação, por decisão do responsável
+sudo pacman -U alloy-engine-0.4.0-1-x86_64.pkg.tar.zst                # instalação, por decisão do responsável
 ```
 
-Detalhes, dependências e limites em [RELEASE_POLICY.md](RELEASE_POLICY.md#5-empacotamento-inicial-para-arch-linux). O pacote instala a regra udev validada (`/usr/lib/udev/rules.d/70-alloy-engine.rules`), que concede acesso só ao hidraw da interface 06 do ASTRO A50 ao usuário da sessão ativa. Desde a 0.2.0, ele também instala o auxiliar `setgid alloy-hid` do VATA PRO (`/usr/lib/alloy-engine/alloy-hid-helper`), o grupo `alloy-hid` sem membros (`sysusers`), `/run/alloy-hid` (`tmpfiles`) e a regra `71-alloy-engine-vata.rules`, restrita à interface 01 do teclado e sem `uaccess`. Depois de instalar, reconecte o cabo USB da base e do teclado. Para reverter, remova o pacote e reconecte os dois ([detalhes](RELEASE_POLICY.md#4-capacidades-físicas-na-stable) e [auxiliar do VATA PRO no pacote](RELEASE_POLICY.md#auxiliar-do-vata-pro-no-pacote-076)).
+Detalhes, dependências e limites em [RELEASE_POLICY.md](RELEASE_POLICY.md#5-empacotamento-inicial-para-arch-linux). O pacote instala a regra udev validada (`/usr/lib/udev/rules.d/70-alloy-engine.rules`), que concede acesso só ao hidraw da interface 06 do ASTRO A50 ao usuário da sessão ativa. Desde a 0.2.0, ele também instala o auxiliar `setgid alloy-hid` do VATA PRO (`/usr/lib/alloy-engine/alloy-hid-helper`), o grupo `alloy-hid` sem membros (`sysusers`), `/run/alloy-hid` (`tmpfiles`) e a regra `71-alloy-engine-vata.rules`, restrita à interface 01 do teclado e sem `uaccess`. A partir da 0.4.0, instala também a `72-alloy-engine-dex.rules`, que concede acesso só à interface de controle do mouse DEX e do receptor dele. Depois de instalar, reconecte o cabo USB da base, do teclado e do mouse, e o receptor. Para reverter, remova o pacote e reconecte todos ([detalhes](RELEASE_POLICY.md#4-capacidades-físicas-na-stable) e [auxiliar do VATA PRO no pacote](RELEASE_POLICY.md#auxiliar-do-vata-pro-no-pacote-076)).
 
 ## Fluxo de desenvolvimento
 
@@ -118,6 +118,7 @@ O [workflow do GitHub Actions](.github/workflows/ci.yml) executa em Ubuntu 24.04
 | [REDRAGON_VATA_PRO.md](REDRAGON_VATA_PRO.md) | Contratos específicos do teclado |
 | [RGB_EFFECT_PREVIEW.md](RGB_EFFECT_PREVIEW.md) | Renderer e simulação RGB |
 | [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) | Identidade, componentes e estados |
+| [docs/ANIMACOES.md](docs/ANIMACOES.md) | Animações: catálogo, durações e regra para função nova |
 | [TESTING.md](TESTING.md) | Testes, gates e critérios de aceite |
 | [RELEASE_POLICY.md](RELEASE_POLICY.md) | Canais Stable e Development, versionamento, pacote e releases |
 | [DOCUMENTATION_REVIEW.md](DOCUMENTATION_REVIEW.md) | Registro de revisão e lacunas |
@@ -151,7 +152,7 @@ O Cargo não descarta artefatos antigos: cada mudança de dependência, feature,
 
 Os três checks são publicados em todo PR e push para a `main`. Em PRs, mudanças limitadas a Markdown na raiz, ao template de PR ou a `docs/NOTAS-USO.md` recebem um resumo documental em cada check. Alterações mistas, arquivos não auditados (inclusive novos arquivos em `docs/`) e diffs indisponíveis acionam a validação completa. Pushes para a `main` e tags de versão sempre rodam a suíte completa, para que um push documental não apareça verde sobre um anterior que a quebrou. O teste do classificador roda sempre, no check `frontend`, para que um erro nele não dispense os próprios testes. Cada novo commit cancela a execução anterior do mesmo PR.
 
-O classificador é `scripts/ci-scope.py`, testado por `tests/ci-scope.test.mjs`. Um caminho só entra na lista depois de auditado quanto a build, contratos, empacotamento e testes. O `PKGBUILD` instala `README.md`, `CHANGELOG.md`, `APP_SETTINGS.md` e `ASTRO_A50.md`, e o CI não executa o empacotamento: renomear ou remover um deles não é detectado aqui. Os Markdown ficam fora da varredura do Tailwind (`src/styles/alloy.css`), que de outro modo geraria CSS a partir de palavras da documentação.
+O classificador é `scripts/ci-scope.py`, testado por `tests/ci-scope.test.mjs`. Um caminho só entra na lista depois de auditado quanto a build, contratos, empacotamento e testes. O `PKGBUILD` instala `README.md`, `CHANGELOG.md`, `APP_SETTINGS.md`, `ASTRO_A50.md`, `REDRAGON_VATA_PRO.md` e `LOGITECH_DEX.md`, e o CI não executa o empacotamento: renomear ou remover um deles não é detectado aqui. Os Markdown ficam fora da varredura do Tailwind (`src/styles/alloy.css`), que de outro modo geraria CSS a partir de palavras da documentação.
 
 O cache Rust, usado só no `desktop-linux`, restaura dependências e seus artefatos, com chave por toolchain, plataforma, perfis e manifests/lockfile. A chave também considera a versão do GCC e as versões upstream dos pacotes nativos pedidos e de todos os pacotes `-dev` instalados (inclusive GLib e libclang), listadas no log; uma revisão do Ubuntu sobre a mesma versão upstream não descarta o cache. No `rust-core`, o cache não compensava o tempo de restaurar e salvar. Clippy, testes e release compartilham o diretório Cargo do job, com artefatos separados quando o perfil ou o tipo de compilação exige. O Tauri gera o frontend localmente. Os runners mantêm o cache npm e instalam as versões declaradas no lockfile.
 

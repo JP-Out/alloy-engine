@@ -220,6 +220,9 @@ Decisões tomadas na implementação, dentro das regras acima:
 | Leitura da memória do EQ | Leitura HID | Qualquer | Gates 1 e 2 |
 | Escrita volátil do EQ (ativação, bandas, nome, restauração) | Leitura da memória | Base `40372.43` e fone `39964.43` | Gates 3 a 5 |
 | Gravação persistente (`SAVE_VALUES`) | Escrita volátil | Base `40372.43` e fone `39964.43` | Gates 6A a 6C e 7 |
+| Leitura do mouse DEX | — | Revisões, descritor e modelo da bancada | [Leitura no aparelho](TESTING.md#resultado-no-aparelho--25122026) |
+| Ajuste ao vivo do mouse DEX | Leitura do mouse DEX | Os mesmos, com a memória no formato conhecido | [Ajuste no aparelho](TESTING.md#ajuste-ao-vivo-no-aparelho--26122026) |
+| Gravação na memória do mouse DEX | Ajuste ao vivo do mouse DEX | Os mesmos, com as versões da bancada | [Gravação no aparelho](TESTING.md#gravação-no-aparelho--26122026) |
 
 - **Fora da Stable.** Até a 0.2.0, o balanço Game/Chat também ficou fora do perfil; a REF-018 o liberou. Ficam só no Dev os modos `validation*` (`ALLOY_ASTRO_HID_NATIVE`, `ALLOY_ASTRO_AUDIO_WRITE`, `ALLOY_ASTRO_METER`), a leitura `ALLOY_ASTRO_EQ_READ=validation` como gate, `ALLOY_ASTRO_DEMO`, `ALLOY_SIMULATION_SCENARIO`, o comando `simulate_eq_memory` e a memória simulada. Os testes de bancada (`a50_bench`, `write_bench`) só existem em binários de teste.
 - **Firmware.** Na Stable, controles nativos e escritas voláteis do EQ exigem o par validado, além da gravação. Interface e worker usam o mesmo julgamento (`capabilities::FirmwareCheck::native`): base lida na instância e fone com leitura atual; leitura do fone desatualizada é **desconhecida** e nunca autoriza. O worker HID o reaplica imediatamente antes do SET nativo. O bloqueio falha fechado (`Grants::firmware_locked`): só um processo Dev resolvido o dispensa, e uma sessão criada antes da resolução do canal o mantém. O Dev mantém a regra anterior (firmware só na gravação).
@@ -285,6 +288,15 @@ Decisões tomadas na implementação, dentro das regras acima:
 - **Remoção do pacote.** A regra some e o hook recarrega as regras. A ACL do nó atual **permanece** até a próxima reconexão da base, quando o nó nasce de novo como `root:root 600`, sem ACL (observado na bancada). Se quiser revogar na hora, reconecte a base.
 - **Reversão manual.** Remover o pacote (ou apagar `70-alloy-engine.rules` de `/usr/lib/udev/rules.d/`), executar `udevadm control --reload` e reconectar a base. Nenhuma ação em outros dispositivos.
 
+### Regra do mouse DEX no pacote
+
+A partir da 0.4.0, o pacote instala `packaging/logitech-dex/72-alloy-engine-dex.rules` em `/usr/lib/udev/rules.d/`, com o mesmo mecanismo, ciclo e reversão da regra do A50.
+
+- **Alcance.** `uaccess` só no hidraw da interface 02 do mouse no cabo (`046d:c0a0`, revisão `3703`) e do receptor (`046d:c54d`, revisão `1404`). Ficam sem acesso as interfaces 00 e 01, com movimento, botões e teclas, e o nó que o kernel pode criar para o mouse pareado, por onde passam os movimentos.
+- **Outros mouses.** O mesmo receptor acompanha outros modelos, e a regra não os distingue. O Alloy só usa o receptor que informa um DEX pareado.
+- **Outra revisão.** Uma atualização de firmware que mude a revisão USB deixa o mouse sem acesso e sem suporte até nova validação.
+- **Validação.** Correspondência conferida com o udev e [dispositivos simulados](TESTING.md#mouse-dex-na-stable-e-no-pacote). No aparelho, a regra foi usada em cópia temporária nos ensaios de 25/12/2026. A instalação pelo pacote pede autorização e a conferência das ACLs, como na D5.
+
 ### Auxiliar do VATA PRO no pacote (07.6)
 
 **Implementado na 07.6.** O auxiliar e a configuração da bancada da 07.5 entram no pacote sem mudança de conteúdo:
@@ -343,7 +355,7 @@ Decisões tomadas na implementação, dentro das regras acima:
 - O `prepare()` confere que o commit do arquivo (`git get-tar-commit-id`) é o declarado e que `pkgver` é a versão do aplicativo. A compilação usa `npm run build:stable -- -- --locked` (o CLI do Tauri liga `custom-protocol`; `cargo build` direto carregaria a `devUrl`), `ALLOY_SOURCE_COMMIT` e `--remap-path-prefix`, sem caminhos de build no binário.
 - `options=(!debug !lto)`: o `-flto` do `makepkg.conf` gera objetos que o `rust-lld` não liga no wrapper C do `libspa-sys`.
 - Rust (`rust-toolchain.toml`) vem do rustup dentro de `$srcdir`. Node e npm são os do Arch (26.15.0 e 12.2.3, enquanto `package.json` fixa 26.13.1), pois só constroem o frontend. A reprodutibilidade do `dist/` não depende deles, conforme a medição.
-- A documentação instalada é README, CHANGELOG, APP_SETTINGS e ASTRO_A50, mais REDRAGON_VATA_PRO desde a 0.2.0. A política de release fica fora do pacote por citar caminhos privados.
+- A documentação instalada é README, CHANGELOG, APP_SETTINGS e ASTRO_A50, mais REDRAGON_VATA_PRO desde a 0.2.0 e LOGITECH_DEX desde a 0.4.0. A política de release fica fora do pacote por citar caminhos privados.
 - Dependências: `cairo dbus gdk-pixbuf2 glib2 glibc gtk3 libayatana-appindicator libgcc libpipewire libsoup3 sqlite systemd-libs wayland webkit2gtk-4.1`.
 - Limitações: licença de redistribuição indefinida; a compilação precisa de rede para npm e crates (`npm ci`, `cargo fetch --locked`); o pacote definitivo sai da tag `v0.1.0`, ainda não criada.
 
@@ -444,7 +456,7 @@ O procedimento foi exercitado com perfis descartáveis no teste `restoring_a_bac
 Uma release só é considerada apta à instalação quando:
 
 - os testes obrigatórios do [README](README.md#desenvolvimento-local) passam no commit da tag;
-- o CI do PR de preparação e do merge está verde (exceção só para a 0.3.0, decidida pelo responsável em 25/12/2026: com o CI do GitHub desativado, as verificações dos três jobs rodam fora dele, no commit final, com o resultado em [TESTING.md](TESTING.md));
+- o CI do PR de preparação e do merge está verde (exceção só para a 0.3.0 e a 0.4.0, decidida pelo responsável em 25/12/2026 e, de novo, em 26/12/2026: com o CI do GitHub desativado, as verificações dos três jobs rodam fora dele, no commit final, com o resultado em [TESTING.md](TESTING.md));
 - o build release e o pacote foram gerados a partir do checkout da tag em ambiente limpo, sem credenciais, com `namcap` sem erros não justificados;
 - a instalação, a abertura pelo Rofi e o encerramento pelo menu e pela bandeja foram verificados no sistema-alvo;
 - as funcionalidades incluídas foram validadas no binário instalado, e as não incluídas aparecem como indisponíveis;

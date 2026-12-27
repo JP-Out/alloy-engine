@@ -1,6 +1,6 @@
 use alloy_core::{
-    CONTRACT_VERSION, CommandError, DeviceId, DeviceSnapshot, InventorySnapshot, InventorySource,
-    ServiceStatus, SessionServices,
+    CONTRACT_VERSION, CommandError, DeviceId, DeviceSnapshot, ErrorCode, InventorySnapshot,
+    InventorySource, ServiceStatus, SessionServices,
     dex::{DexIntent, DexSnapshot},
 };
 use tauri::{AppHandle, Manager, State, ipc::Channel};
@@ -148,24 +148,35 @@ pub fn refresh_dex(
 }
 
 #[tauri::command]
-pub fn apply_dex(
-    inventory: State<'_, Inventory>,
+pub async fn apply_dex(
+    app: AppHandle,
     id: DeviceId,
     generation: u32,
     revision: u32,
     intent: DexIntent,
-) -> Option<DexSnapshot> {
-    inventory.apply_dex(id, generation, revision, intent)
+) -> Result<Option<DexSnapshot>, CommandError> {
+    // Waits for the mouse, away from the thread of the window.
+    tauri::async_runtime::spawn_blocking(move || {
+        app.state::<Inventory>()
+            .apply_dex(id, generation, revision, intent)
+    })
+    .await
+    .map_err(|_| ErrorCode::PlatformUnavailable.into())
 }
 
 #[tauri::command]
-pub fn save_dex(
-    inventory: State<'_, Inventory>,
+pub async fn save_dex(
+    app: AppHandle,
     id: DeviceId,
     generation: u32,
     revision: u32,
-) -> Option<DexSnapshot> {
-    inventory.save_dex(id, generation, revision)
+) -> Result<Option<DexSnapshot>, CommandError> {
+    // Waits for the mouse, as `apply_dex`.
+    tauri::async_runtime::spawn_blocking(move || {
+        app.state::<Inventory>().save_dex(id, generation, revision)
+    })
+    .await
+    .map_err(|_| ErrorCode::PlatformUnavailable.into())
 }
 
 #[tauri::command]

@@ -141,7 +141,7 @@ A retenção é aferida em um ciclo pelo interruptor por lote. No A, a taxa do c
 
 ## Ensaio dos níveis de DPI · REF-050
 
-Preparado em 23/12/2026, revisto em 25/12/2026 e **não executado no aparelho**. Prova a gravação dos níveis 2 a 5 (contados como na tela) e a escolha de um nível ao vivo. [Executor](niveis.py) e [simulações](test_niveis.py). Exige autorização específica para **quatro gravações do setor 1**, já contando a restauração.
+Preparado em 23/12/2026, revisto em 25/12/2026 e **[aprovado no aparelho](RESULTADOS.md#d96--26122026--ensaio-dos-níveis-pelos-dois-transportes) em 26/12/2026**. As autorizações foram usadas; repetir pede outra. Prova a gravação dos níveis 2 a 5 (contados como na tela) e a escolha de um nível ao vivo. [Executor](niveis.py) e [simulações](test_niveis.py). Exige autorização específica para **quatro gravações do setor 1**, já contando a restauração.
 
 ```
 python3 niveis.py <pasta do backup D41> --conferir

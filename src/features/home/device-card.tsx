@@ -111,6 +111,7 @@ export function DeviceCard({
   const t = useText();
   const content = (
     <>
+      <span className="device-card-surface" data-card={device.id} aria-hidden />
       <span className="device-card-copy">
         <span id={titleId} className="device-card-name">
           {known ? device.displayName : t("Dispositivo USB")}

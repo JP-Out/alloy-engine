@@ -293,7 +293,9 @@ impl Inventory {
             },
             vata_listener: None,
             dex,
-            dex_board: Default::default(),
+            dex_board: dex::board::Board::new(
+                mode.is_none() && crate::capabilities::process().dex_adjust,
+            ),
             dex_listener: None,
             #[cfg(target_os = "linux")]
             notices: None,
@@ -877,7 +879,8 @@ impl Inventory {
         self.with_dex(id, generation, dex::DemoDex::refresh)
     }
 
-    /// One finished gesture in Controls: live at once, never saved here.
+    /// One finished gesture in Controls: live at once, never saved here. On the
+    /// real mouse, waits until it answers.
     pub fn apply_dex(
         &self,
         id: DeviceId,
@@ -885,21 +888,63 @@ impl Inventory {
         revision: u32,
         intent: DexIntent,
     ) -> Option<DexSnapshot> {
+        #[cfg(target_os = "linux")]
+        {
+            let key = self
+                .state
+                .lock()
+                .unwrap()
+                .dex_board
+                .accepts(&id, generation, revision);
+            // The worker is free again before the wait.
+            let outcome = key.and_then(|key| {
+                let worker = self.worker.lock().unwrap();
+                worker.as_ref()?.adjust_dex(key, intent)
+            });
+            if let Some(outcome) = outcome {
+                let _ = outcome.recv();
+            }
+        }
         self.with_dex(id, generation, |mouse| {
             mouse.apply(revision, intent, std::time::Instant::now());
         })
     }
 
     /// Saves what is pending, only from "Gravar no mouse". The outcome arrives
-    /// with the published snapshot.
+    /// with the published snapshot. On the real mouse, waits until it ends.
     pub fn save_dex(&self, id: DeviceId, generation: u32, revision: u32) -> Option<DexSnapshot> {
+        #[cfg(target_os = "linux")]
+        {
+            let key = {
+                let mut state = self.state.lock().unwrap();
+                let key = state.dex_board.begin_save(&id, generation, revision);
+                if key.is_some() {
+                    state.dex_notify();
+                }
+                key
+            };
+            if let Some(key) = key {
+                let outcome = {
+                    let worker = self.worker.lock().unwrap();
+                    worker
+                        .as_ref()
+                        .and_then(|worker| worker.save_dex(key.clone()))
+                };
+                if let Some(outcome) = outcome {
+                    let _ = outcome.recv();
+                }
+                let mut state = self.state.lock().unwrap();
+                if state.dex_board.abandon(&key) {
+                    state.dex_notify();
+                }
+            }
+        }
         self.with_dex(id, generation, |mouse| {
             mouse.save(revision, std::time::Instant::now());
         })
     }
 
-    /// Runs on the simulated mouse. The real one takes no request: it answers
-    /// with what was read.
+    /// Runs on the simulated mouse. For the real one, only gives what is known.
     fn with_dex(
         &self,
         id: DeviceId,
@@ -1379,6 +1424,29 @@ impl Published {
     pub fn dex_complete(&mut self, key: &vata::ReadKey, outcome: dex::board::Outcome, now_ms: f64) {
         if self.dex_board.complete(key, outcome, now_ms) {
             self.replace(self.snapshot.discovery, self.snapshot.devices.clone());
+            self.dex_notify();
+        }
+    }
+
+    /// The values that the mouse confirmed after a gesture, or none.
+    pub fn dex_adjusted(
+        &mut self,
+        key: &vata::ReadKey,
+        settings: Option<alloy_core::dex::DexSettings>,
+    ) {
+        if self.dex_board.adjusted(key, settings) {
+            self.dex_notify();
+        }
+    }
+
+    /// How a save on the real mouse ended.
+    pub fn dex_saved(
+        &mut self,
+        key: &vata::ReadKey,
+        save: alloy_core::dex::DexSave,
+        settings: Option<alloy_core::dex::DexSettings>,
+    ) {
+        if self.dex_board.saved(key, save, settings) {
             self.dex_notify();
         }
     }
