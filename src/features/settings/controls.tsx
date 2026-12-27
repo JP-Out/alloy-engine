@@ -156,12 +156,15 @@ export function Switch({
 
 export function SettingsDialog({
   label,
+  title,
   className,
   busy,
   onClose,
   children,
 }: {
   label: Text;
+  /** Título já traduzido, quando ele leva um valor; sem ele, vale `label`. */
+  title?: string;
   className?: string;
   busy?: boolean;
   onClose: () => void;
@@ -218,7 +221,7 @@ export function SettingsDialog({
       }}
     >
       <h2 id={id} className="text-section font-semibold">
-        {t(label)}
+        {title ?? t(label)}
       </h2>
       <FoundRows value={null}>{children}</FoundRows>
     </dialog>

@@ -1,7 +1,8 @@
 //! Leitura semântica da iluminação do VATA PRO (Etapa 07.4).
 //!
 //! A sequência é fixa: `03` para o slot ativo e `05` para os três registros
-//! de 42 bytes. Só os oito primeiros bytes do registro (efeito, brilho,
+//! de 42 bytes; no Customizável do slot 0, também os blocos `10` da cor de cada
+//! tecla ([`super::keys`]). Só os oito primeiros bytes do registro (efeito, brilho,
 //! velocidade, direção, flag de cor e RGB) e o da paleta do Surmount (`+0x11`)
 //! têm semântica identificada; o restante e o bloco `03` inteiro são preservados em bruto e nunca
 //! interpretados. Um campo só é apresentado quando o efeito o oferece, e a cor
@@ -13,7 +14,8 @@ use ts_rs::TS;
 use super::{
     DIRECTION_FIRST, DIRECTION_SECOND, FieldKind, LEVEL_MAX, ModeFields, PALETTE_OFFSET,
     PALETTE_POSITIONS, ReadConfirmation, fields_for,
-    protocol::{self, Query, RECORD_LENGTH, ResponseError, SLOT_BYTE, Slot},
+    keys::{self, KeyColors},
+    protocol::{self, KeyBlock, Query, RECORD_LENGTH, ResponseError, SLOT_BYTE, Slot},
 };
 use crate::{DeviceId, safety::ReleaseChannel};
 
@@ -85,6 +87,8 @@ pub struct RawLighting {
     pub info: Vec<u8>,
     pub active_slot: Slot,
     pub records: [Vec<u8>; 3],
+    /// Paleta por tecla do slot 0, só quando ela está em uso (Customizável).
+    pub keys: Option<Vec<u8>>,
 }
 
 fn query<T: ReportTransport + ?Sized>(
@@ -95,7 +99,7 @@ fn query<T: ReportTransport + ?Sized>(
     Ok(protocol::decode(query, &response)?)
 }
 
-/// `03` e os três `05`, em ordem, sem repetição automática. Qualquer falha
+/// `03`, os três `05` e, no Customizável, os `10`, em ordem, sem repetição automática. Qualquer falha
 /// encerra a leitura: nenhum dado parcial é apresentado como confirmado.
 pub fn read_raw<T: ReportTransport + ?Sized>(
     transport: &mut T,
@@ -106,10 +110,20 @@ pub fn read_raw<T: ReportTransport + ?Sized>(
     for slot in Slot::all() {
         records[usize::from(slot.index())] = query(transport, Query::Lighting(slot))?;
     }
+    let keys = if active_slot.index() == 0 && records[0][0] == keys::EFFECT {
+        let mut palette = Vec::with_capacity(keys::PALETTE_BYTES);
+        for block in KeyBlock::all() {
+            palette.extend(query(transport, Query::Keys(block))?);
+        }
+        Some(palette)
+    } else {
+        None
+    };
     Ok(RawLighting {
         info,
         active_slot,
         records,
+        keys,
     })
 }
 
@@ -259,6 +273,10 @@ pub struct LightingReading {
     pub color: Option<Field<ColorReading>>,
     /// Presente só no efeito que a oferece (Surmount).
     pub palette: Option<Field<PaletteReading>>,
+    /// Cor de cada tecla, só no Customizável: `rrggbb` por tecla, na ordem de
+    /// `VATA_KEYBOARD_GEOMETRY`. Ausente se o auxiliar instalado não a lê.
+    #[ts(type = "string | null")]
+    pub keys: Option<KeyColors>,
     pub lit: LitState,
     /// Bytes brutos (hex): bloco `03` e os três registros, para diagnóstico.
     pub raw_info: String,
@@ -342,6 +360,7 @@ pub fn interpret(raw: &RawLighting) -> LightingReading {
         motion_reversed: matches!(mode, 1..=4 | 12 | 18) && record[3] == DIRECTION_SECOND,
         color,
         palette,
+        keys: raw.keys.as_deref().and_then(KeyColors::of),
         lit,
         raw_info: hex(&raw.info),
         raw_records: raw.records.iter().map(|record| hex(record)).collect(),
@@ -375,6 +394,8 @@ pub struct LightingSnapshot {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 #[ts(rename = "VataReadState")]
+// Há um por teclado conectado: a caixa não pouparia memória que importe.
+#[allow(clippy::large_enum_variant)]
 pub enum ReadState {
     /// Este processo não tem a capacidade de leitura do VATA (Stable, ou Dev
     /// sem `ALLOY_VATA_READ`).

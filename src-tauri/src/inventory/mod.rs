@@ -287,6 +287,11 @@ impl Inventory {
                 let grants = crate::capabilities::process();
                 vata::VataBoard::new(grants.vata_read)
                     .with_writes(grants.vata_write)
+                    .with_keys_file(
+                        restore_file
+                            .as_ref()
+                            .map(|file| file.with_file_name(vata::KEYS_FILE)),
+                    )
                     .with_restore_file(restore_file)
             } else {
                 vata::VataBoard::new(vata::ReadMode::Disabled)

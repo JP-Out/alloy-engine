@@ -14,6 +14,7 @@
 pub mod control;
 pub mod fixture;
 pub mod identity;
+pub mod keys;
 pub mod link;
 pub mod protocol;
 pub mod reading;
@@ -114,6 +115,8 @@ pub enum StaticPreview {
     Palette,
     /// Movimento calculado tecla a tecla (`motion.ts`).
     Motion,
+    /// A cor lida de cada tecla (Customizável).
+    Keys,
     /// Sem modelo visual: layout neutro e indisponibilidade na ajuda.
     Unavailable,
 }
@@ -129,8 +132,7 @@ pub struct EffectModel {
     pub selection: WriteValidation,
     /// Campos apresentados. Um campo incompatível não aparece.
     pub fields: Vec<FieldSupport>,
-    /// O modo tem editor por tecla no configurador (Customizável). O Alloy o
-    /// identifica, mas o editor continua indisponível.
+    /// O modo tem cor por tecla (Customizável, [`keys`]).
     pub per_key_editor: bool,
     /// Brilho zero apaga a iluminação deste efeito ([`zero_turns_off`]).
     pub zero_turns_off: bool,
@@ -258,6 +260,7 @@ fn preview(id: u8) -> StaticPreview {
         6 => StaticPreview::Solid,
         17 => StaticPreview::Palette,
         1..=3 | 5 | 7..=16 | 18 => StaticPreview::Motion,
+        keys::EFFECT => StaticPreview::Keys,
         _ => StaticPreview::Unavailable,
     }
 }
@@ -352,7 +355,7 @@ fn effect(id: u8) -> Option<EffectModel> {
         preview: preview(id),
         selection: selection(id),
         fields,
-        per_key_editor: id == 20,
+        per_key_editor: id == keys::EFFECT,
         zero_turns_off: zero_turns_off(id),
     })
 }
@@ -498,7 +501,7 @@ mod tests {
     }
 
     #[test]
-    fn only_the_per_key_effect_has_no_preview() {
+    fn every_effect_has_a_preview() {
         let with = |preview| -> Vec<u8> {
             catalog()
                 .into_iter()
@@ -506,7 +509,8 @@ mod tests {
                 .map(|effect| effect.id)
                 .collect()
         };
-        assert_eq!(with(StaticPreview::Unavailable), [20]);
+        assert!(with(StaticPreview::Unavailable).is_empty());
+        assert_eq!(with(StaticPreview::Keys), [20]);
         assert_eq!(with(StaticPreview::Spectrum), [4]);
         assert_eq!(with(StaticPreview::Solid), [6]);
         assert_eq!(with(StaticPreview::Palette), [17]);

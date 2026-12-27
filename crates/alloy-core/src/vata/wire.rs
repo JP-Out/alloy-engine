@@ -1,12 +1,13 @@
 //! Resposta do auxiliar `alloy-hid-helper` ao aplicativo (Etapa 07.5).
 //!
 //! Uma linha JSON em `stdout`. Só carrega o bloco `03`, os três registros de
-//! iluminação, o veredito e o token da unidade. Nenhum relatório de digitação,
+//! iluminação, a paleta por tecla, o veredito e o token da unidade. Nenhum relatório de digitação,
 //! descritor de arquivo ou caminho de dispositivo atravessa esta fronteira.
 
 use serde::{Deserialize, Serialize};
 
 use super::{
+    keys::PALETTE_BYTES,
     protocol::{INFO_LENGTH, RECORD_LENGTH, Slot},
     reading::{DirectionChoice, RawLighting, ReadFailure},
     writing::{Fault, Outcome, Refusal},
@@ -17,8 +18,8 @@ use super::{
 /// antes de qualquer acesso. A versão 2 (07.6) separa o auxiliar corrigido
 /// (bloqueio pela conexão USB e desfecho registrado) dos binários da 07.5: um
 /// auxiliar antigo não entende `--protocol` e nunca executa uma escrita pedida
-/// por este aplicativo. Uma palavra nova na gramática, como `palette`, não muda
-/// a versão: um auxiliar anterior a recusa antes de abrir o teclado (`usage`).
+/// por este aplicativo. Uma palavra nova na gramática, como `palette` ou `keys`,
+/// não muda a versão: um auxiliar anterior a recusa antes de abrir o teclado (`usage`).
 pub const VERSION: u32 = 2;
 
 /// Prefixo comum das linhas de comando do auxiliar.
@@ -39,6 +40,9 @@ pub struct WireRaw {
     pub info: String,
     pub slot: u8,
     pub records: [String; 3],
+    /// Paleta por tecla. Um auxiliar anterior à REF-082 não a envia.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub keys: Option<String>,
 }
 
 fn hex(bytes: &[u8]) -> String {
@@ -64,6 +68,7 @@ impl From<&RawLighting> for WireRaw {
                 hex(&raw.records[1]),
                 hex(&raw.records[2]),
             ],
+            keys: raw.keys.as_deref().map(hex),
         }
     }
 }
@@ -77,10 +82,15 @@ impl WireRaw {
             return None;
         }
         let record = |index: usize| unhex(&self.records[index], usize::from(RECORD_LENGTH));
+        let keys = match &self.keys {
+            Some(text) => Some(unhex(text, PALETTE_BYTES)?),
+            None => None,
+        };
         Some(RawLighting {
             info,
             active_slot: slot,
             records: [record(0)?, record(1)?, record(2)?],
+            keys,
         })
     }
 }
@@ -218,6 +228,7 @@ pub fn arguments(unit: &str, state: &str, change: super::writing::Change) -> Vec
         ),
         Change::Color { r, g, b } => ("color", format!("{r:02x}{g:02x}{b:02x}")),
         Change::Palette { position } => ("palette", position.to_string()),
+        Change::Keys { colors } => ("keys", colors.text()),
     };
     let mut arguments = command("apply");
     arguments.extend(["--unit", unit, "--state", state, kind, &value].map(str::to_owned));
@@ -238,6 +249,7 @@ mod tests {
     use super::*;
     use crate::vata::{
         fixture::BenchDevice,
+        keys,
         reading::read_raw,
         writing::{Change, apply, state_digest},
     };
@@ -259,6 +271,36 @@ mod tests {
         };
         assert_eq!(before.decode().unwrap().records[0][2], 3);
         assert_eq!(after.decode().unwrap().records[0][2], 4);
+    }
+
+    #[test]
+    fn the_key_colors_cross_the_boundary_and_an_older_helper_omits_them() {
+        let mut device = BenchDevice::spectrum();
+        device.records[0][0] = keys::EFFECT;
+        let raw = read_raw(&mut device).unwrap();
+        let response = |raw: &RawLighting| {
+            serde_json::to_vec(&Response::new(Body::Read {
+                unit: "b3d5:3-4:241:2".into(),
+                state: state_digest(raw),
+                raw: raw.into(),
+            }))
+            .unwrap()
+        };
+        let parsed = |line: &[u8]| match Response::parse(line).map(|r| r.body) {
+            Some(Body::Read { raw, .. }) => raw.decode(),
+            _ => None,
+        };
+        assert!(raw.keys.is_some());
+        assert_eq!(parsed(&response(&raw)), Some(raw.clone()));
+        let older = RawLighting { keys: None, ..raw };
+        let line = response(&older);
+        assert!(!String::from_utf8_lossy(&line).contains("keys"));
+        assert_eq!(parsed(&line), Some(older));
+        let mut short = WireRaw::from(&read_raw(&mut device).unwrap());
+        short.keys.as_mut().unwrap().pop();
+        assert_eq!(short.decode(), None);
+        // Duas leituras e o desfecho cabem no limite de uma linha.
+        assert!(line.len() + 2 * PALETTE_BYTES * 2 < 8192);
     }
 
     #[test]

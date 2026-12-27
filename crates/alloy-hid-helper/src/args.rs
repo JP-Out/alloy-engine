@@ -8,9 +8,11 @@
 //! alloy-hid-helper vata --protocol 2 apply --unit <token> --state <sha256> direction <first|second>
 //! alloy-hid-helper vata --protocol 2 apply --unit <token> --state <sha256> color <RRGGBB>
 //! alloy-hid-helper vata --protocol 2 apply --unit <token> --state <sha256> palette <posição>
+//! alloy-hid-helper vata --protocol 2 apply --unit <token> --state <sha256> keys <RRGGBB por tecla>
 //! ```
 //!
-//! Não há caminho, offset, comando HID nem bytes livres. A validação de
+//! `keys` leva a cor de cada tecla oferecida, na ordem fixa do núcleo e nem uma
+//! a mais. Não há caminho, offset, comando HID nem bytes livres. A validação de
 //! capacidade acontece depois, contra o estado lido do teclado. A versão do
 //! protocolo (`wire::VERSION`) é obrigatória: um aplicativo de outra versão é
 //! recusado antes de qualquer acesso, assim como este auxiliar é recusado por
@@ -18,8 +20,12 @@
 
 use std::ffi::OsString;
 
-use alloy_core::vata::{reading::DirectionChoice, wire::valid_unit, writing::Change};
+use alloy_core::vata::{
+    keys::KeyColors, reading::DirectionChoice, wire::valid_unit, writing::Change,
+};
 
+// Um comando por processo: o tamanho não importa.
+#[allow(clippy::large_enum_variant)]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Command {
     Read,
@@ -31,6 +37,8 @@ pub enum Command {
 }
 
 const MAX_ARGUMENT: usize = 96;
+/// Posição do valor de `keys`, o único argumento longo.
+const VALUE: usize = 9;
 
 fn level(text: &str) -> Option<u8> {
     let canonical = text == "0" || (!text.starts_with('0') && text.len() <= 3);
@@ -63,7 +71,12 @@ pub fn parse(arguments: &[OsString]) -> Option<Command> {
     let mut words = Vec::with_capacity(arguments.len());
     for argument in arguments {
         let word = argument.to_str()?;
-        if word.is_empty() || word.len() > MAX_ARGUMENT || !word.is_ascii() {
+        let limit = if words.len() == VALUE && words[VALUE - 1] == "keys" {
+            KeyColors::TEXT
+        } else {
+            MAX_ARGUMENT
+        };
+        if word.is_empty() || word.len() > limit || !word.is_ascii() {
             return None;
         }
         words.push(word);
@@ -99,6 +112,9 @@ pub fn parse(arguments: &[OsString]) -> Option<Command> {
                 "color" => rgb(value)?,
                 "palette" => Change::Palette {
                     position: level(value)?,
+                },
+                "keys" => Change::Keys {
+                    colors: KeyColors::parse(value)?,
                 },
                 _ => return None,
             };
@@ -181,6 +197,7 @@ mod tests {
             "palette 01",
             "palette red",
             "raw 04010001",
+            "keys ff0000",
             "effect 6 extra",
         ] {
             assert_eq!(apply(bad), None, "{bad}");
@@ -202,6 +219,15 @@ mod tests {
             "vata --protocol 2 apply --unit ../dev/hidraw0 --state 00 brightness 4",
         ] {
             assert_eq!(parse(&words(bad)), None, "{bad}");
+        }
+        // Uma tecla a menos, uma a mais, fora do formato ou longo em outro campo.
+        for (kind, value) in [
+            ("keys", "0a".repeat(105 * 3)),
+            ("keys", "0a".repeat(107 * 3)),
+            ("keys", "zz".repeat(106 * 3)),
+            ("color", "0a".repeat(106 * 3)),
+        ] {
+            assert_eq!(apply(&format!("{kind} {value}")), None, "{kind}");
         }
         // Digest em maiúsculas, curto ou com caracteres alheios.
         let upper = STATE.to_uppercase();
@@ -245,6 +271,9 @@ mod tests {
             },
             Change::Color { r: 1, g: 2, b: 255 },
             Change::Palette { position: 3 },
+            Change::Keys {
+                colors: alloy_core::vata::keys::sample(),
+            },
         ] {
             let rendered: Vec<OsString> = alloy_core::vata::wire::arguments("u1", STATE, change)
                 .into_iter()

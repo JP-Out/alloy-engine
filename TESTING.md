@@ -3245,3 +3245,42 @@ Medido em 26/12/2026 no WebKitGTK do contêiner, com a interface compilada e IPC
 - **Depois de juntar a main com a v0.4.0 e a REF-087 (27/12/2026):** os roteiros do WebKitGTK repetidos com os mesmos resultados. Painéis a 560 / 560 px das bordas em 1920 e a 272 / 272 em 1280, com o campo alinhado à borda direita deles.
 - **Movimento (27/12/2026):** o bloco que a busca traz sobe como os cards (REF-070); os que já estavam, e a página devolvida ao limpar, não se movem. `tests/dom/motion.test.mjs` confere. Com a pesquisa ativa, os painéis seguem no centro: 560 / 560 e 272 / 272.
 - **Falta:** ver no aplicativo instalado, no Hyprland, e ouvir com leitor de tela.
+
+## REF-082 — Cor por tecla no Customizável
+
+26/12/2026. Passou no teclado simulado e, no mesmo dia, no teclado real.
+
+**Automatizado.**
+
+- **Núcleo e auxiliar:** leitura da paleta só no slot 0 e no efeito 20; gravação só dos blocos que mudaram, numa transação; índices sem tecla preservados; falha em cada relatório; recusa de `10` e `11` fora dos blocos inteiros do slot 0; argumento do auxiliar limitado às 106 cores.
+- **Cores originais** (`inventory/vata.rs`): guardadas antes da primeira gravação, nunca substituídas, e gravação recusada se o arquivo não puder ser lido.
+- **Tela** (`tests/vata-keys.test.mjs` e `tests/dom/vata-keys.test.mjs`): clique, Ctrl + clique, arraste, Esc, setas e espaço; uma gravação por botão; **Desfazer**, **Descartar** e Ctrl + Z; releitura sem perder o que falta gravar; falta de confirmação e nova tentativa depois de reconectar; leitura sem cores e modo só leitura.
+
+**App compilado** (canal Dev, WebKitGTK 2.52.6 em X11, teclado de bancada em memória, mouse e teclado do sistema): escolher WASD por Ctrl + clique, trocar a cor pelo seletor, arrastar, descartar, gravar e abrir o menu, nos dois temas e em 360 px. Em 360 px, o teclado mantém o tamanho e rola para os lados.
+
+**Revisão (26/12/2026).** A revisão independente do `37c0cd7` não achou defeitos na gravação, com falhas em cada um dos sete blocos, e achou dois na tela, corrigidos e repetidos no app compilado: soltar o botão fora da prévia deixava o arraste preso, e o Esc numa amostra de cor perdia o foco, que agora vai à prévia.
+
+### Roteiro no teclado real
+
+Exige autorização própria: são **5 gravações**, contando as duas da devolução (3 se o Customizável já estiver ativo). Só quando o teclado não confirma uma das duas últimas, a devolução é refeita depois de reconectar, com até 7 ao todo. Cada gravação de cores escreve até 7 blocos na flash. Requer o auxiliar desta versão, Alloy Dev com `ALLOY_VATA_READ=helper ALLOY_VATA_WRITE=enabled`, perfil 1 ativo e a iluminação acesa.
+
+Um roteiro automatizado, mantido fora do repositório, aciona a tela pela acessibilidade, relê o teclado e compara byte a byte depois de cada gravação. Guarda a iluminação em disco antes da primeira e as cores, que só podem ser lidas no Customizável, antes de mudá-las.
+
+1. Pelo Alloy, escolher **Customizável** (gravação 1).
+2. Pelo auxiliar, dar a cada tecla uma cor diferente da vizinha de fileira, com a tecla depois do AltGr como a única branca (gravação 2). Comparar com a prévia do Alloy.
+3. Tirar o cabo, esperar 5 s e religar. As cores continuam.
+4. Pelo Alloy, dar uma cor a cada grupo e gravar (gravação 3).
+5. Pelo Alloy, **Restaurar cores originais** e gravar (gravação 4). Voltar ao efeito anterior (gravação 5).
+
+Se uma gravação não for confirmada, reconectar o teclado. A escolha continua na prévia, e as cores originais, em `vata-keys-original.json`.
+
+**Ensaio (26/12/2026):** Alloy e auxiliar compilados em modo release, com um teclado simulado no lugar do nó `hidraw`: 50 situações, limpas duas vezes seguidas. Incluem trocar o auxiliar anterior pelo novo, cada gravação ignorada ou sem resposta, cabo solto, e Ctrl + C, janela fechada ou processo morto no meio de cada gravação. Como o desenho é gravado fora do Alloy, o roteiro entrega a ele as cores originais, e esse arquivo só é exercitado na leitura.
+
+**Resultado no teclado real (26/12/2026, 18:55 a 18:59, `b919293`): passou**, com autorização do usuário e exatamente 5 gravações: quatro pelo Alloy e a 2 pelo auxiliar.
+
+- Cada gravação foi relida e bateu com o esperado. Depois de reconectar, registros e paleta voltaram iguais byte a byte.
+- O usuário confirmou o desenho comparado com a prévia, as cores depois de reconectar, as cores por grupo e a iluminação final, no efeito Corredor. No fim, os registros eram os do começo.
+- A tecla branca, depois do AltGr, é a **Fn**. A prévia a mostrava como uma segunda **Super**; o desenho do VATA foi corrigido depois do teste, sem mudar índices nem gravação.
+- **Não exercitado no teclado real:** teste cortado no meio, gravação sem confirmação e o Alloy criar sozinho `vata-keys-original.json`.
+- **Depois da correção da Fn:** 206 e 349 testes Rust e 232 e 296 da interface passaram. No app compilado, com teclado de bancada, a prévia mostra Fn. O auxiliar já instalado continua valendo.
+- **Animações (27/12/2026):** o ícone de espera ao gravar e o contorno das amostras seguem o [catálogo](docs/ANIMACOES.md). App compilado de novo com a `main` da v0.5.0, nos dois temas.

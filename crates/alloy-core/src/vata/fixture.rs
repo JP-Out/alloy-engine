@@ -1,12 +1,13 @@
 //! Teclado falso com a evidência de bancada (Etapa 07.5).
 //!
-//! Responde às leituras `03`/`05` e à transação `01 → 06 → 02` sobre um
+//! Responde às leituras `03`/`05`/`10` e à transação `01 → 06/11 → 02` sobre um
 //! estado em memória, com falhas injetáveis. Nunca toca hardware. É usado
 //! pelos testes e, de forma explícita e rotulada como simulação, pelo modo
 //! `ALLOY_VATA_READ=bench-fixture` do canal Dev.
 
 use super::{
     identity::REPORT_ID,
+    keys,
     protocol::{INFO_LENGTH, RECORD_LENGTH, REPORT_SIZE, SLOT_BYTE},
     reading::{ReportTransport, TransportError},
 };
@@ -22,15 +23,17 @@ pub enum Inject {
     BadEcho,
     /// O dispositivo some: esta e todas as trocas seguintes falham.
     Disconnect,
-    /// `06` aceito sem aplicar o valor.
+    /// `06` ou `11` aceito sem aplicar o valor.
     Ignore,
-    /// `06` aplicado, e outro byte do registro muda junto.
+    /// `06` ou `11` aplicado, e outro byte da mesma área muda junto.
     Clobber,
 }
 
 pub struct BenchDevice {
     pub info: Vec<u8>,
     pub records: [Vec<u8>; 3],
+    /// Paleta por tecla do slot 0.
+    pub keys: Vec<u8>,
     /// Todos os pedidos recebidos, em ordem.
     pub log: Vec<[u8; REPORT_SIZE]>,
     open: bool,
@@ -53,6 +56,7 @@ impl BenchDevice {
         Self {
             info,
             records: [record(prefix), record(inactive), record(inactive)],
+            keys: keys::sample().over(&[0; keys::PALETTE_BYTES]),
             log: Vec::new(),
             open: false,
             gone: false,
@@ -146,6 +150,21 @@ impl ReportTransport for BenchDevice {
                     self.records[0][10] ^= 0x5a;
                 }
             }
+            0x10 => match self.keys.get(offset..offset + length) {
+                Some(bytes) => response[8..8 + length].copy_from_slice(bytes),
+                None => ok = false,
+            },
+            0x11 if self.open => match self.keys.get_mut(offset..offset + length) {
+                Some(_) if inject == Some(Inject::Ignore) => {}
+                Some(bytes) => {
+                    bytes.copy_from_slice(&request[8..8 + length]);
+                    if inject == Some(Inject::Clobber) {
+                        // Índice sem tecla: só a releitura da paleta inteira o vê.
+                        self.keys[3] ^= 0x5a;
+                    }
+                }
+                None => ok = false,
+            },
             _ => ok = false,
         }
         if !ok {

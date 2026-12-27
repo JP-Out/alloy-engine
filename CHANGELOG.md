@@ -8,6 +8,8 @@ A seção _Não publicado_ acumula o que já está na `main`. O PR _Prepara a re
 
 ### Adicionado
 
+- VATA PRO: no efeito **Customizável**, a cor de cada tecla pode ser escolhida na própria prévia, por clique, Ctrl + clique, arraste ou grupo. As mudanças ficam só na prévia até **Gravar no teclado**, que grava tudo de uma vez. Há **Desfazer**, **Descartar** e **Restaurar cores originais**.
+- VATA PRO: a prévia mostra a tecla depois do AltGr como **Fn**, como no teclado, e não como uma segunda Super.
 - Pesquisa nas Configurações: ao digitar, a página mostra só o que combina, já com o controle para mudar. Reconhece outras palavras para a mesma coisa, em português e em inglês, e alcança as Configurações de cada aparelho. **Ctrl+F** leva ao campo.
 
 ### Alterado
