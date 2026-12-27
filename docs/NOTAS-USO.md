@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Evitar textos explicativos sobre o funcionamento interno da interface (tooltips e notas do tipo "como isso funciona"): manter apenas mensagens curtas que informem um fato ou um estado úteis ao usuário. Manter tudo padronizado: usar somente as cores, os tamanhos e os espaçamentos já definidos no Design System (quadro Foundations do Figma: https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65), sem inventar valores novos; se faltar um valor, defini-lo primeiro no Figma a partir dos tokens existentes. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 7 referências pendentes — nenhuma de interface, 2 de lógica e 5 de prototipação.
+**Resumo:** 5 referências pendentes — nenhuma de interface, nenhuma de lógica e 5 de prototipação.
 
 ## Ordem de execução
 
@@ -2151,20 +2151,21 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 ### REF-083 — Setas do teclado nos grupos de opções do VATA
 
 - **Data:** 26/12/2026
-- **Status:** Pendente — na Onda 8 (v0.5.0), por decisão do usuário em 26/12/2026.
+- **Status:** Concluída (27/12/2026, merge do PR #140, autorizado pelo usuário). Revisada em outra sessão do Claude, sem defeitos, no commit `b43a2e4`. Na Onda 8 (v0.5.0). Falta ver no teclado real.
 - **Área:** Teclado / Iluminação / Direção e paleta
 - **Categoria:** Lógica
 - **Comportamento atual:** Os botões de direção e de paleta se declaram como grupo de opções (`radiogroup`), mas as setas não trocam a opção; só Tab com Espaço ou Enter.
 - **Comportamento desejado:** Tab entra no grupo pela opção marcada, e as setas passam de uma opção a outra.
-- **A decidir na implementação:** se a seta já aplica a opção ou só move o foco. Aplicar grava no teclado a cada passo.
+- **Decidido na implementação:** cada toque de seta aplica a opção vizinha, como em Brilho e Velocidade. Segurar a seta vale um passo só.
 - **Critérios de aceite:** direção e paleta funcionam só com o teclado, com teste, e respeitam o contorno da REF-078.
 - **Relacionadas:** REF-041 e REF-078.
+- **Resultado:** [validação da REF-083](../TESTING.md#ref-083--setas-na-direção-e-na-paleta-do-vata).
 - **Evidência:** revisão do código, `src/features/vata/controls.tsx`.
 
 ### REF-084 — Foto inclinada salta no enquadramento largo
 
 - **Data:** 26/12/2026
-- **Status:** Pendente — na Onda 8 (v0.5.0), por decisão do usuário em 26/12/2026.
+- **Status:** Concluída (27/12/2026, merge do PR #140, autorizado pelo usuário). Revisada em outra sessão do Claude, sem defeitos, no commit `b43a2e4`. Na Onda 8 (v0.5.0).
 - **Área:** Editar dispositivo / Enquadramento
 - **Categoria:** Lógica
 - **Comportamento atual:** No recorte largo do teclado, com a foto inclinada e empurrada na diagonal, o ajuste seguinte move a foto de novo. A imagem não some.
@@ -2172,6 +2173,7 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 - **Comportamento desejado:** Limitar duas vezes dá o mesmo que limitar uma.
 - **Critérios de aceite:** teste dessa regra em várias proporções, escalas e rotações; o recorte quadrado não muda.
 - **Relacionada:** REF-067.
+- **Resultado:** [validação da REF-084](../TESTING.md#ref-084--foto-inclinada-no-recorte-largo).
 - **Evidência:** cálculo repetido em 26/12/2026 com o código da `main`.
 
 ### REF-087 — Painéis das Configurações fora do centro

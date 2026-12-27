@@ -3209,6 +3209,24 @@ Medido em 26/12/2026 no WebKitGTK do contêiner, com a interface compilada e IPC
 
 **Falta:** ver no app instalado, no Hyprland do usuário.
 
+## REF-083 · Setas na direção e na paleta do VATA
+
+26/12/2026, sem teclado real. Tab entra pela opção marcada, e cada toque de seta aplica a opção vizinha, como já acontece com as setas de Brilho e Velocidade. Segurar a seta vale um passo, para não encadear alterações no teclado.
+
+- **Automatizado** (`tests/dom/vata-choices.test.mjs`): entrada do Tab, com e sem valor reconhecido; volta nas pontas; ordem da tela diferente da ordem dos valores; seta segurada; Alt, Ctrl e Super com seta ignorados; foco devolvido à opção depois da alteração pendente.
+- **Tela** (WebKitGTK em X11, IPC simulado com 250 ms por alteração, temas claro e escuro, mouse e teclado do sistema), com A Nuvem e Surmount: Tab, as quatro setas, Espaço na opção marcada (nada é enviado), seta segurada por 1,5 s (uma alteração), Tab e Shift+Tab saindo e voltando, e seta depois de um clique. O contorno só aparece depois de Tab.
+- **Corrigido no ensaio:** a borda do grupo de direção cortava o contorno de foco, que agora fica por dentro.
+- **Revisão** (26/12/2026, `b43a2e4`), no aplicativo compilado com VATA simulado, nos dois temas: sem defeitos. Setas em sequência rápida podem valer como uma, porque o grupo fica desabilitado até a alteração terminar.
+- **Não ensaiado:** o teclado real.
+
+## REF-084 · Foto inclinada no recorte largo
+
+26/12/2026. Uma posição fora do limite agora vai para o ponto permitido mais próximo, calculado de uma vez. Antes, o cálculo do recorte largo dependia da posição já limitada, e o ajuste seguinte movia a foto de novo.
+
+- **Automatizado** (`tests/framing.test.mjs`): limitar duas vezes dá o mesmo que limitar uma, e um passo na posição pedida nunca vira um salto, em 5 proporções, 4 escalas e 19 rotações, nos dois recortes. O teste falha com o cálculo anterior. Continuam valendo a garantia de que a imagem não some e a faixa que o núcleo aceita.
+- **Comparação com o cálculo anterior**, em 300 mil enquadramentos sorteados: no recorte largo, limitar de novo movia a foto em 14% dos casos, e agora em nenhum. No recorte quadrado, nada muda além do arredondamento, de no máximo 0,1% por eixo.
+- **Revisão** (26/12/2026, `b43a2e4`), no aplicativo compilado: foto larga inclinada junto da borda, por setas, arraste e roda, sem salto; salvar e reabrir devolve a mesma posição. Sem defeitos.
+
 ## REF-085 · Home sem o botão de buscar dispositivos
 
 27/12/2026, sobre o commit `fbb7e03` do PR da v0.4.0.

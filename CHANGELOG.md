@@ -13,6 +13,8 @@ A seção _Não publicado_ acumula o que já está na `main`. O PR _Prepara a re
 ### Corrigido
 
 - Os painéis das **Configurações** e das telas dos aparelhos ficam no centro da janela. Antes, a lista de categorias e a barra lateral os empurravam para a direita.
+- Redragon VATA PRO: na iluminação, as setas do teclado trocam a direção e a paleta, e o contorno de foco da direção aparece inteiro.
+- Editar dispositivo: uma foto inclinada do teclado não salta mais ao ser ajustada junto da borda.
 
 ## [0.4.0] - 2026-12-27
 

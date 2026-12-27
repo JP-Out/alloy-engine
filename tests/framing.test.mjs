@@ -148,3 +148,30 @@ test("no recorte largo, uma foto alta alcança as duas bordas laterais", () => {
   });
   assert.equal(clampFraming({ ...tall, y: 9000 }, 0.5, 2).y, 250);
 });
+
+test("REF-084 · limitar duas vezes dá o mesmo que limitar uma, sem saltos", () => {
+  const far = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  for (const aspect of [1, 2])
+    for (const ratio of [0.1, 0.5, 1, 16 / 9, 5])
+      for (const scale of [50, 84, 100, 200])
+        for (let rotation = -180; rotation <= 180; rotation += 19)
+          for (let turn = 0; turn < 24; turn += 1) {
+            const angle = (turn * Math.PI) / 12;
+            const [x, y] = [900 * Math.cos(angle), 900 * Math.sin(angle)];
+            const asked = { scale, rotation, x, y };
+            const once = clampFraming(asked, ratio, aspect);
+            const detail = JSON.stringify({ ...asked, ratio, aspect });
+            assert.deepEqual(clampFraming(once, ratio, aspect), once, detail);
+            // Um passo de 1 na posição pedida nunca vira um salto na foto.
+            const beside = { ...asked, x: x + 1 };
+            const next = clampFraming(beside, ratio, aspect);
+            assert.ok(far(once, next) <= 3, detail);
+          }
+});
+
+test("REF-084 · no canto do ângulo de 45°, a posição fica na faixa do núcleo", () => {
+  for (const x of [1414, 1415, 1415.6, 1416, 2000]) {
+    const corner = { scale: 200, rotation: 45, x, y: 0 };
+    assert.ok(clampFraming(corner, 1).x <= 1415, `${x}`);
+  }
+});
