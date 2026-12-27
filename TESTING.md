@@ -3176,3 +3176,23 @@ No computador do usuário, em 26/12/2026, das 23:33 às 23:35, a instalação pa
 - Nas três, só a interface de controle do mouse ficou com acesso. Nada foi gravado nos aparelhos.
 
 **Sem ver neste candidato:** os cinco níveis em **Controles**, vistos no primeiro. A leitura deles não mudou.
+
+## REF-086 — Painéis parados durante a leitura
+
+27/12/2026, sem aparelho real, com IPC e tempos de leitura simulados (A50, DEX e VATA conectados), a 1280 × 800.
+
+**Automatizado.** `tests/dom/wait.test.mjs` cobre Home, A50, VATA e DEX: blocos iguais antes, durante e depois da leitura; "—" sem "Indisponível" na espera; aviso só depois de 0,4 s; sinal imediato e mínimo de 0,6 s na recarga pedida; releitura do VATA com os valores à vista e sem nenhum envio; falha que tira os valores; nada animado nem medido com a opção desligada. A espera do Equalizador está em `tests/dom/slot-memory.test.mjs`. Suítes de frontend: 230 e 299 testes.
+
+**Tela, no Chromium.** Quadro a quadro, com leituras de 0,15 s e de 1,2 s: nenhum bloco mudou de lugar por causa de uma leitura. Antes, os cards da Home desciam 124 px e o painel do VATA, 34 px. F5 em sete telas (Home, Controles, Equalizador e Configurações do A50, Iluminação e Configurações do VATA, Configurações do aplicativo), no escuro, no claro e com a opção desligada: o sinal apareceu em todas.
+
+**CPU no WebKitGTK**, com a medição da REF-070, duas rodadas intercaladas com a `main`:
+
+| Situação                | `main`       | Com a REF-086 |
+| ----------------------- | ------------ | ------------- |
+| Opção desligada, por ação | 191 e 301 ms | 189 e 197 ms  |
+| Opção ligada, por ação  | 781 e 806 ms | 786 e 818 ms  |
+| Interface parada        | 0,2% a 0,8%  | 0,2% a 0,4%   |
+
+Com a opção desligada, nenhuma animação foi criada.
+
+**Não ensaiado:** o computador do usuário, os aparelhos reais e o tempo real de cada leitura.

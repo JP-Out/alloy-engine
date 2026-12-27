@@ -2158,7 +2158,7 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 ### REF-086 — Painéis pulam e texto pisca durante a leitura
 
 - **Data:** 27/12/2026
-- **Status:** Pendente — v0.5.0. Desenho pronto, à espera da aprovação do usuário. O código entra na `main` só depois da v0.4.0.
+- **Status:** Implementada na Onda 8 (v0.5.0), aguardando revisão e o ok do merge, que só acontece depois da v0.4.0. Desenho aprovado pelo usuário em 27/12/2026, com dois acertos dele: roda junto do texto e sinal imediato ao recarregar.
 - **Área:** Home, Controles, Equalizador, Iluminação e Configurações dos aparelhos
 - **Categoria:** Prototipação e interface
 - **Comportamento atual:** A cada leitura, uma linha de texto entra acima dos painéis, empurra o conteúdo e some. Medido com aparelhos simulados, em janela de 1280 × 800:
@@ -2175,10 +2175,11 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 - **Comportamento desejado:** Os painéis ficam parados e só os valores mudam.
   - Releitura: os últimos valores continuam à vista até o novo chegar.
   - Primeira leitura: o painel já aparece no tamanho final, com "—", e os valores clareiam em 200 ms.
-  - "Lendo…" ou "Buscando dispositivos…" só depois de 0,4 s, no topo, sem empurrar nada.
+  - Recarga pedida pelo usuário (F5, **Recarregar**, **Ler memória**, **Ler novamente**, **Buscar dispositivos**): roda e "Lendo…" ou "Buscando dispositivos…" na hora, por ao menos 0,6 s, no topo, sem empurrar nada.
+  - Leitura automática: o mesmo aviso, só depois de 0,4 s.
   - Aviso real, como falha: o painel desliza até o novo lugar em 320 ms.
   - Com as animações desligadas, nada anima, mas a leitura também não faz pular nem piscar.
 - **Diretrizes:** seguir [ANIMACOES.md](ANIMACOES.md) e acrescentar ali o movimento novo.
 - **Critérios de aceite:** nenhum bloco muda de lugar durante uma leitura sem falha, nas telas acima, nos dois temas e com a opção ligada e desligada; valor antigo nunca é gravado como se fosse atual; teste para cada tela.
 - **Relacionada:** REF-070.
-- **Evidência:** pedido do usuário por voz em 27/12/2026; [prancha no Figma](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/?node-id=991-140013).
+- **Evidência:** pedido do usuário por voz em 27/12/2026; [prancha no Figma](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/?node-id=991-140013); [validação](../TESTING.md#ref-086--painéis-parados-durante-a-leitura).

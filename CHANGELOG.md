@@ -4,6 +4,12 @@ Mudanças do Alloy Engine por release, conforme a [política de release](RELEASE
 
 A seção _Não publicado_ acumula o que já está na `main`. O PR _Prepara a release vX.Y.Z_ a renomeia para `## [X.Y.Z] - AAAA-MM-DD`, e o CI recusa a tag sem essa seção (`npm run version:check`).
 
+## [Não publicado]
+
+### Alterado
+
+- Os painéis não pulam mais e nenhum texto pisca enquanto o Alloy lê os aparelhos: os últimos valores ficam à vista, e os novos clareiam no lugar. Ao recarregar, uma roda com o texto aparece na hora; nas leituras automáticas, só se passarem de 0,4 s. Com **Animações da interface** desligada, nada anima, e também nada pula.
+
 ## [0.4.0] - 2026-12-27
 
 Quarta Stable, de uso pessoal (_não redistribuir_). Dispositivos suportados: **ASTRO A50 Gen 4**, **Redragon VATA PRO K580RGB-PRO ABNT2**, revisão `0105`, e, novo nesta versão, **Logitech G PRO X SUPERLIGHT 2 DEX**, pelo cabo ou pelo receptor.
