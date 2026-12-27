@@ -10,9 +10,15 @@ A seção _Não publicado_ acumula o que já está na `main`. O PR _Prepara a re
 
 - Pesquisa nas Configurações: ao digitar, a página mostra só o que combina, já com o controle para mudar. Reconhece outras palavras para a mesma coisa, em português e em inglês, e alcança as Configurações de cada aparelho. **Ctrl+F** leva ao campo.
 
+### Alterado
+
+- A Home não tem mais o botão de buscar dispositivos ao lado de grade e lista: os aparelhos aparecem sozinhos. Com **Detecção automática** desligada, use F5 ou **Recarregar**, no botão direito. Se a descoberta falhar, o aviso continua oferecendo a busca.
+
 ### Corrigido
 
 - Os painéis das **Configurações** e das telas dos aparelhos ficam no centro da janela. Antes, a lista de categorias e a barra lateral os empurravam para a direita.
+- Redragon VATA PRO: na iluminação, as setas do teclado trocam a direção e a paleta, e o contorno de foco da direção aparece inteiro.
+- Editar dispositivo: uma foto inclinada do teclado não salta mais ao ser ajustada junto da borda.
 
 ## [0.4.0] - 2026-12-27
 

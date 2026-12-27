@@ -11,6 +11,7 @@ import {
   createRoot,
   document,
   inventory,
+  inventoryFeed,
   mockIPC,
   settings,
   settle,
@@ -34,6 +35,7 @@ let App;
 let root;
 let container;
 let calls;
+let plugAstro;
 
 class KeyframeEffect {
   constructor(target) {
@@ -79,14 +81,21 @@ async function open(animations) {
   stored.settings.animations = animations;
   let devices = [vata];
   let revision = 0;
+  const feed = inventoryFeed(() => ({
+    ...inventory,
+    revision: devices.length,
+    devices,
+  }));
+  plugAstro = async () => {
+    calls = [];
+    devices = [astro, vata];
+    await feed.publish();
+    await settle();
+  };
   const responses = {
     get_settings: () => stored,
     list_inventory: () => ({ ...inventory, devices }),
-    watch_inventory: () => ({ ...inventory, devices }),
-    refresh_inventory: () => {
-      devices = [astro, vata];
-      return { ...inventory, revision: 2, devices };
-    },
+    watch_inventory: feed.watch,
     get_home_view_preference: () => ({ view: "grid", revision: 0 }),
     set_home_view_preference: ({ request }) => ({
       view: request.view,
@@ -119,7 +128,7 @@ test("cards rise at start, make room for a new device and glide to the list", as
   assert.equal(moved(".device-entry")[0].from.transform, "translateY(16px)");
   assert.equal(moved(".device-card-media")[0].options.delay, 80);
 
-  await click(byLabel("Buscar dispositivos"));
+  await plugAstro();
   assert.equal(moved(".device-entry").length, 1, "só o card novo sobe");
   assert.equal(
     moved(".device-entry")[0].element.querySelector("[data-device-id]").dataset
@@ -170,19 +179,46 @@ test("a closed dialog leaves an inert copy that disappears by itself", async () 
   );
 });
 
+test("a search only moves the blocks it brings in", async () => {
+  await open(true);
+  await click(document.querySelector("header [aria-label='Configurações']"));
+  const search = async (text) => {
+    calls = [];
+    const field = container.querySelector('[role="searchbox"]');
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(
+        window.HTMLInputElement.prototype,
+        "value",
+      ).set.call(field, text);
+      field.dispatchEvent(new window.Event("input", { bubbles: true }));
+    });
+    await settle();
+    return calls.map(
+      ({ element }) => element.querySelector("h2, p").textContent,
+    );
+  };
+  assert.deepEqual(await search("anima"), [], "os cards já estavam na tela");
+  assert.deepEqual(await search("bluetooth"), [
+    "Nenhuma configuração encontrada",
+  ]);
+  assert.deepEqual(await search("layout"), ["Teclados", "Nos aparelhos"]);
+  assert.deepEqual(await search("layout p"), []);
+  assert.deepEqual(await search(""), [], "limpar devolve a página na hora");
+});
+
 test("nothing is animated, measured or copied with animations off", async () => {
   await open(false);
   assert.equal(document.documentElement.dataset.motion, "off");
   const start = calls.length;
-  await click(byLabel("Buscar dispositivos"));
-  const refreshed = calls.length;
+  await plugAstro();
+  const arrived = calls.length;
   await click(byLabel("Mostrar lista"));
   const listed = calls.length;
   await click(document.querySelector("[data-device-id=vata-1]"));
   const opened = calls.length;
   await click(byLabel("Voltar à Home"));
   assert.deepEqual(
-    [start, refreshed, listed, opened, calls.length],
+    [start, arrived, listed, opened, calls.length],
     [0, 0, 0, 0, 0],
   );
 });

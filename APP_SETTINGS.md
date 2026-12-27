@@ -25,6 +25,7 @@ O campo fica na linha do título e continua à vista com a página rolada (REF-0
 - Com algo digitado, a página mostra só as linhas encontradas, nos seus cards e com o próprio controle. A lateral mostra quantas há em cada categoria e desabilita as vazias.
 - Cada termo precisa começar uma palavra do rótulo, das opções do seletor ou da lista de outras palavras em `src/features/settings/search.ts`. Português e inglês valem sempre, sem acento nem maiúscula. O nome de uma categoria traz todas as linhas dela.
 - **Nos aparelhos** lista os ajustes das Configurações de cada aparelho à mostra na Home. O clique abre essa tela; nada é ajustado ali.
+- Com animações, o bloco que a busca traz sobe como os cards; os que já estavam ficam parados, e limpar devolve a página na hora ([movimento](docs/ANIMACOES.md)).
 - Limpar o campo ou apertar Esc devolve a página inteira, na rolagem de antes. Esc no campo vazio sai do campo; o seguinte fecha as Configurações.
 - As linhas de fora ficam escondidas, não desmontadas: uma mudança em curso continua. Se a prévia ou a falha de uma importação chegar com a linha dela escondida, a pesquisa é limpa e a página vai até a linha.
 - Uma linha nova nas Configurações entra também no catálogo de `search.ts`; o teste de integração falha se ela faltar.
@@ -76,7 +77,7 @@ O atalho do cabeçalho e o seletor global gravam a mesma preferência de tema. A
 
 | Preferência | Inicial | Comportamento e dependências |
 | --- | --- | --- |
-| Detecção automática | Ligada | Observar eventos de presença e atualizar o inventário. Desligar pausa a inclusão automática; manter leitura inicial e permitir **Buscar dispositivos** na Home. Observar a remoção de conexões já abertas para invalidar controles. |
+| Detecção automática | Ligada | Observar eventos de presença e atualizar o inventário. Desligar pausa a inclusão automática; manter leitura inicial; **Recarregar** ou F5 incluem os aparelhos novos (REF-085). Observar a remoção de conexões já abertas para invalidar controles. |
 | Exibir desconectados | Desligado | Exibe conhecidos com estado Desconectado. Dados históricos expõem idade ou indisponibilidade. |
 | Exibir identificados sem suporte | Desligado | Exibe somente candidatos de classes relevantes já identificados, com estado Sem suporte e sem acesso a operações físicas. Dispositivos estranhos ao escopo continuam omitidos. |
 | Ordenação | Nome (A–Z) | Nome (A–Z), Nome (Z–A), Categoria, Último acesso e Ordem personalizada. Aplicar a mesma ordem na grade e na lista. Reutilizar o comparador de nomes e a mesma ordem de categorias nas duas visualizações. |
@@ -156,13 +157,13 @@ Configurações globais no Figma (referência interna) · Estados de personaliza
 
 - Português e English são os catálogos disponíveis.
 - No Linux, o fechamento na bandeja depende de host StatusNotifier confirmado e de registro do ícone do Alloy. O menu oferece Abrir e Sair. Se o host desaparecer com a janela oculta, por exemplo ao encerrar a Waybar, a janela continua oculta: o ícone volta junto com a barra, e abrir o Alloy pelo lançador também a mostra (REF-079). Iniciar com o sistema e Iniciar minimizado seguem [a tabela por sessão](#o-que-cada-sistema-mostra-ref-069).
-- O inventário continua simulado. Exibir desconectados, ordenação e registro de acesso intencional têm efeito agora. Detecção automática desligada oferece busca simulada sob demanda. Inclusão física e candidatos ainda sem suporte dependem dos adaptadores futuros. A ordem personalizada usa arraste ou Alt + setas na Home.
+- O inventário continua simulado. Exibir desconectados, ordenação e registro de acesso intencional têm efeito agora. Inclusão física e candidatos ainda sem suporte dependem dos adaptadores futuros. A ordem personalizada usa arraste ou Alt + setas na Home.
 - O catálogo da representação oferece ABNT2, ANSI e ISO em Full Size, TKL, 75%, 65% e 60%, com desenho para todos os pares (REF-025). O JSON e o núcleo validam a precedência de exceções de teclado e bateria. A detecção usa a variante do catálogo de modelos. Os cenários simulados não notificam a sessão.
 - A seção Sobre mostra versão e ambiente da build. Projeto privado e licença ainda indefinida aparecem como informações, sem ação de atualização automática.
 
 ## Disponibilidade na Etapa 04
 
-A preferência de detecção automática regula a inclusão de novas conexões no inventário do sistema. Enumeração inicial, busca manual e acompanhamento de remoções continuam disponíveis. Após uma interrupção do monitor, revalidar unidades conhecidas preserva a escolha de detecção automática. Evidência insuficiente mantém a conexão inconclusiva e oferece busca manual; dispositivos novos continuam sujeitos à preferência de inclusão. Os filtros de desconectados e de candidatos sem suporte atuam sobre o mesmo inventário da grade e da lista. O último acesso a uma conexão sem identidade persistente dura até sair. A ordem personalizada gravada e as exceções individuais exigem identidade persistente. Restauração e exportação aplicam o escopo do modo ativo para exceções; preferências globais continuam comuns. Notificações reais de bateria seguem condicionadas à sua própria integração.
+A preferência de detecção automática regula a inclusão de novas conexões no inventário do sistema. Enumeração inicial, **Recarregar** e acompanhamento de remoções continuam disponíveis. Após uma interrupção do monitor, revalidar unidades conhecidas preserva a escolha de detecção automática. Evidência insuficiente mantém a conexão inconclusiva e oferece busca manual; dispositivos novos continuam sujeitos à preferência de inclusão. Os filtros de desconectados e de candidatos sem suporte atuam sobre o mesmo inventário da grade e da lista. O último acesso a uma conexão sem identidade persistente dura até sair. A ordem personalizada gravada e as exceções individuais exigem identidade persistente. Restauração e exportação aplicam o escopo do modo ativo para exceções; preferências globais continuam comuns. Notificações reais de bateria seguem condicionadas à sua própria integração.
 
 ## Contratos complementares
 

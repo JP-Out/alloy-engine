@@ -3177,6 +3177,20 @@ No computador do usuário, em 26/12/2026, das 23:33 às 23:35, a instalação pa
 
 **Sem ver neste candidato:** os cinco níveis em **Controles**, vistos no primeiro. A leitura deles não mudou.
 
+### Pacote da release v0.4.0 (27/12/2026)
+
+O responsável aprovou o merge do PR #146 e a tag. Compilado num Arch limpo, fora do computador do usuário.
+
+| Passo | Resultado |
+| --- | --- |
+| Tag | Anotada `v0.4.0` (objeto `608b08b`) no commit de merge `17cc7398f027e92abb4e1541f40bc7134c38708f`, criada à 00:00 (horário de Brasília) e enviada ao GitHub |
+| Origem | `make-source.sh` no commit do merge, antes da tag. Repetido depois com `v0.4.0`, deu a mesma receita e as mesmas somas de origem |
+| Compilações | Duas com `makepkg`, no mesmo Arch limpo dos candidatos, sem `makechrootpkg`. Os 62 itens instalados têm tipo, modo, dono e conteúdo idênticos. `.PKGINFO` e `.BUILDINFO` só diferem na data, e o `.MTREE`, nas datas e nas somas desses dois. Pacote da primeira: `alloy-engine-0.4.0-1-x86_64.pkg.tar.zst`, 5.508.914 bytes, SHA256 `b8d2022b11c533ac7c5ad8e3cde5a4e0242e72fff6e0cadda891f6ab3cce855c` |
+| Conteúdo | `namcap` com os mesmos cinco avisos. Sobre o segundo candidato, só mudam o CHANGELOG, o commit gravado no binário e os metadados |
+| Instalação e volta, em chroot | Por cima do segundo candidato, com volta para a 0.3.0, senha recusada, mouse sem acesso e janela fechada no meio |
+| Sistema real | Instalado às 00:04 por cima do segundo candidato. O programa é idêntico ao do pacote, **Sobre** mostra `0.4.0 · 17cc739`, e o acesso ao mouse passou pelo receptor. Nada foi gravado nos aparelhos |
+| Publicação | GitHub Releases `v0.4.0`, às 00:05, com o ok do responsável, o pacote e o `SHA256SUMS`. O pacote baixado da release é idêntico ao local |
+
 ## REF-087 · Painéis no centro da janela
 
 Medido em 26/12/2026 no WebKitGTK do contêiner, com a interface compilada e IPC simulado, nas Configurações do Alloy e em todas as telas do A50, do VATA PRO e do DEX. Margens dos painéis até as bordas da janela, esquerda e direita, com a barra de rolagem sobreposta:
@@ -3195,9 +3209,39 @@ Medido em 26/12/2026 no WebKitGTK do contêiner, com a interface compilada e IPC
 
 **Falta:** ver no app instalado, no Hyprland do usuário.
 
+## REF-083 · Setas na direção e na paleta do VATA
+
+26/12/2026, sem teclado real. Tab entra pela opção marcada, e cada toque de seta aplica a opção vizinha, como já acontece com as setas de Brilho e Velocidade. Segurar a seta vale um passo, para não encadear alterações no teclado.
+
+- **Automatizado** (`tests/dom/vata-choices.test.mjs`): entrada do Tab, com e sem valor reconhecido; volta nas pontas; ordem da tela diferente da ordem dos valores; seta segurada; Alt, Ctrl e Super com seta ignorados; foco devolvido à opção depois da alteração pendente.
+- **Tela** (WebKitGTK em X11, IPC simulado com 250 ms por alteração, temas claro e escuro, mouse e teclado do sistema), com A Nuvem e Surmount: Tab, as quatro setas, Espaço na opção marcada (nada é enviado), seta segurada por 1,5 s (uma alteração), Tab e Shift+Tab saindo e voltando, e seta depois de um clique. O contorno só aparece depois de Tab.
+- **Corrigido no ensaio:** a borda do grupo de direção cortava o contorno de foco, que agora fica por dentro.
+- **Revisão** (26/12/2026, `b43a2e4`), no aplicativo compilado com VATA simulado, nos dois temas: sem defeitos. Setas em sequência rápida podem valer como uma, porque o grupo fica desabilitado até a alteração terminar.
+- **Não ensaiado:** o teclado real.
+
+## REF-084 · Foto inclinada no recorte largo
+
+26/12/2026. Uma posição fora do limite agora vai para o ponto permitido mais próximo, calculado de uma vez. Antes, o cálculo do recorte largo dependia da posição já limitada, e o ajuste seguinte movia a foto de novo.
+
+- **Automatizado** (`tests/framing.test.mjs`): limitar duas vezes dá o mesmo que limitar uma, e um passo na posição pedida nunca vira um salto, em 5 proporções, 4 escalas e 19 rotações, nos dois recortes. O teste falha com o cálculo anterior. Continuam valendo a garantia de que a imagem não some e a faixa que o núcleo aceita.
+- **Comparação com o cálculo anterior**, em 300 mil enquadramentos sorteados: no recorte largo, limitar de novo movia a foto em 14% dos casos, e agora em nenhum. No recorte quadrado, nada muda além do arredondamento, de no máximo 0,1% por eixo.
+- **Revisão** (26/12/2026, `b43a2e4`), no aplicativo compilado: foto larga inclinada junto da borda, por setas, arraste e roda, sem salto; salvar e reabrir devolve a mesma posição. Sem defeitos.
+
+## REF-085 · Home sem o botão de buscar dispositivos
+
+27/12/2026, sobre o commit `fbb7e03` do PR da v0.4.0.
+
+- `tests/dom/home-search.test.mjs`: só grade e lista ao lado do título, no sistema e na demonstração, com a detecção ligada e desligada; aparelho ligado, desligado e reconectado aparece sem nenhuma busca; descoberta com falha, indisponível ou degradada mantém **Buscar dispositivos** no aviso, que some ao recuperar. Com o botão antigo, sete dos oito testes falham. Os testes que clicavam no botão passaram a receber o inventário pelo canal, como no aplicativo.
+- `npm test`: 230 testes de unidade e 297 em DOM simulado, sem falha. `lint`, `typecheck` e `format:check` passaram. O Rust não mudou e não foi rodado de novo.
+- WebKitGTK do contêiner, com IPC simulado: Home nos dois temas, a 400 px e com a descoberta em falha.
+- Pela leitura do código (`discovery.rs` e `Supervisor::reconcile`): os eventos do udev e a conferência de 30 s incluem aparelhos novos só com a detecção ligada; F5 e **Recarregar** incluem sempre.
+
+**Sem ver no computador do usuário:** a Home sem o botão. A reconexão automática do mouse com a Home aberta já passou nele com o [segundo pacote candidato](#segundo-pacote-candidato-040-1-26122026).
+
 ## REF-075 · Pesquisa nas Configurações
 
 - **Automático:** `tests/settings-search.test.mjs` confere os exemplos aprovados, as outras palavras nos dois idiomas e o catálogo. `tests/dom/settings-search.test.mjs` monta o App: filtro, contagem por categoria, ajuste no resultado, rolagem devolvida, Esc em três passos, Ctrl+F, diálogo sem filtro e abertura do aparelho. Também acha cada linha da página pelo próprio nome, devolve o foco à lupa quando o campo some e limpa a pesquisa quando uma importação termina com a linha escondida.
 - **WebKitGTK real, com IPC simulado (26/12/2026):** teclado e ponteiro por `xdotool`, nos dois temas, em 1104 × 720 e 360 × 640. Pesquisas "anima", "modo noturno", "layout", "bluetooth" e "notifica". A rolagem de 700 px voltou ao limpar por Esc e pelo X. Sem rolagem horizontal. Em 360 px, Esc e X devolvem o foco à lupa. A prévia e a falha de uma importação, com a busca trocada durante a escolha do arquivo, aparecem na tela (escuro em 360 px, claro em 1104 px).
 - **Depois de juntar a main com a v0.4.0 e a REF-087 (27/12/2026):** os roteiros do WebKitGTK repetidos com os mesmos resultados. Painéis a 560 / 560 px das bordas em 1920 e a 272 / 272 em 1280, com o campo alinhado à borda direita deles.
+- **Movimento (27/12/2026):** o bloco que a busca traz sobe como os cards (REF-070); os que já estavam, e a página devolvida ao limpar, não se movem. `tests/dom/motion.test.mjs` confere. Com a pesquisa ativa, os painéis seguem no centro: 560 / 560 e 272 / 272.
 - **Falta:** ver no aplicativo instalado, no Hyprland, e ouvir com leitor de tela.

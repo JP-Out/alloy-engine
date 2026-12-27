@@ -168,6 +168,8 @@ export function SettingsPage({
   const [searchOpen, setSearchOpen] = useState(false);
   /** Rolagem de antes da pesquisa, devolvida ao limpar. */
   const beforeSearch = useRef<number | null>(null);
+  /** Blocos à mostra na busca anterior; nulo com a página inteira. */
+  const found = useRef<Set<Element> | null>(null);
   const remeasure = useRef<() => void>(() => {});
   const result = useMemo(
     () => searchSettings(query, searchDevices),
@@ -247,7 +249,23 @@ export function SettingsPage({
       behavior: "instant",
     });
     if (!searching) beforeSearch.current = null;
+    if (cards.current) stopMotion(cards.current);
     remeasure.current();
+    if (!searching || !cards.current) {
+      found.current = null;
+      return;
+    }
+    // REF-070: só sobe o bloco que a busca trouxe; os que já estavam ficam.
+    const before =
+      found.current ??
+      new Set<Element>(
+        titles.current.flatMap((title) => title?.parentElement ?? []),
+      );
+    const now = [...cards.current.children].filter(
+      (block) => !(block as HTMLElement).hidden,
+    );
+    rise(now.filter((block) => !before.has(block)));
+    found.current = new Set(now);
   }, [query, searching, panel]);
 
   function search(next: string) {

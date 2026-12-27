@@ -202,6 +202,14 @@
     animation: motion-fade var(--motion-base) linear;
   }
 
+  .settings-search {
+    transition: border-color var(--motion-fast) linear;
+  }
+
+  .settings-device-link {
+    transition: color var(--motion-fast) linear;
+  }
+
   .settings-switch {
     transition: background-color var(--motion-base) linear;
   }

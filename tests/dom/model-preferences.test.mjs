@@ -13,6 +13,7 @@ import {
   createRoot,
   document,
   inventory,
+  inventoryFeed,
   mockIPC,
   settings,
   settle,
@@ -61,11 +62,11 @@ const snapshotOf = (devices) => {
     })),
   };
 };
+const feed = inventoryFeed(() => current);
 const responses = {
   get_settings: projected,
   list_inventory: () => current,
-  refresh_inventory: () => current,
-  watch_inventory: () => current,
+  watch_inventory: feed.watch,
   get_home_view_preference: () => ({ view: "grid", revision: 0 }),
   save_session_route: () => [],
 };
@@ -89,11 +90,6 @@ const names = () =>
     card.dataset.deviceId,
     card.querySelector(".device-card-name")?.textContent,
   ]);
-const search = () =>
-  act(async () =>
-    document.querySelector('[aria-label="Buscar dispositivos"]').click(),
-  );
-
 async function mount(run) {
   current = { ...inventory, devices: [] };
   hold = false;
@@ -116,7 +112,7 @@ async function mount(run) {
 
 const discover = async (revision, devices) => {
   current = { ...inventory, revision, devices };
-  await search();
+  await feed.publish();
   await settle();
 };
 
@@ -126,20 +122,20 @@ test("nome do modelo acompanha descoberta tardia, reconexão e troca de porta", 
 
     // Descoberta tardia: as configurações já foram lidas sem a unidade.
     current = { ...inventory, revision: 2, devices: [live("live-vata-1", 1)] };
-    await search();
+    await feed.publish();
     await settle();
     assert.deepEqual(names(), [["live-vata-1", "Teclado do João"]]);
 
     // Reconexão em outra porta: outro ID de sessão, mesmo nome.
     current = { ...inventory, revision: 3, devices: [live("live-vata-2", 2)] };
-    await search();
+    await feed.publish();
     await settle();
     assert.deepEqual(names(), [["live-vata-2", "Teclado do João"]]);
 
     // Sem mudança de unidades, nenhuma releitura extra.
     const before = reads;
     current = { ...current, revision: 4 };
-    await search();
+    await feed.publish();
     await settle();
     assert.equal(reads, before);
   }));
@@ -165,7 +161,7 @@ for (const order of ["na ordem", "invertidas"]) {
     }));
 }
 
-test("falha na releitura: a próxima busca com os mesmos IDs tenta de novo", () =>
+test("falha na releitura: a próxima publicação com os mesmos IDs tenta de novo", () =>
   mount(async () => {
     failures = 1;
     await discover(2, [live("live-vata-1", 1)]);
