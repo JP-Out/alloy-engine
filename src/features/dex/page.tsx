@@ -132,6 +132,7 @@ export function DexPage({
         />
       </div>
       <Memory
+        waiting={waiting}
         settings={settings}
         locked={locked}
         view={saveView(current, saved)}
@@ -319,12 +320,14 @@ const saveStates = {
 >;
 
 function Memory({
+  waiting,
   settings,
   locked,
   view,
   onSelect,
   onSave,
 }: {
+  waiting: boolean;
   settings: DexSettings | null;
   locked: boolean;
   view: SaveView;
@@ -402,7 +405,9 @@ function Memory({
                   <span className="eq-slot-name">
                     {level
                       ? dpiText(level.x, level.y, format)
-                      : t("Indisponível")}
+                      : waiting
+                        ? "—"
+                        : t("Indisponível")}
                   </span>
                   {(index === 0 || level?.pending) && (
                     <span className="eq-slot-state">

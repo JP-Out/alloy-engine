@@ -358,20 +358,20 @@ test("DEX: Controles e Configurações esperam com — e sem pular", async () =>
     const gate = held("watch_dex");
     await mount("DexPage", { ...deviceProps(dex), settings: view }, gate.ipc);
     const before = blocks();
-    assert.doesNotMatch(
-      container.querySelector(".astro-grid").innerHTML,
-      /Indisponível|Sem leitura/,
-    );
+    assert.doesNotMatch(container.innerHTML, /Indisponível|Sem leitura/);
+    if (!view) {
+      const texts = (selector) =>
+        [...container.querySelectorAll(selector)].map((e) => e.textContent);
+      assert.deepEqual(texts(".eq-slot-name"), Array(5).fill("—"));
+      assert.deepEqual(texts(".astro-scale > span"), ["—", "—"]);
+    }
     assert.equal(notice(), null);
     await pause(modules.LATE_MS + 50);
     assert.equal(notice().textContent, "Lendo…");
     await gate.release(null);
     assert.equal(notice(), null);
     assert.deepEqual(blocks(), before);
-    assert.match(
-      container.querySelector(".astro-grid").innerHTML,
-      /Indisponível|Sem leitura/,
-    );
+    assert.match(container.innerHTML, /Indisponível|Sem leitura/);
     if (!view) {
       await act(async () => root.unmount());
       container.remove();

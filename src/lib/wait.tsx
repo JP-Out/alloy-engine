@@ -116,6 +116,7 @@ export function WaitNotice({
 /** O que mostra um valor lido do aparelho. */
 const VALUES = [
   ".astro-value",
+  ".astro-scale > span",
   ".astro-rail > :is(span, i)",
   ".astro-battery",
   ".alloy-select",
