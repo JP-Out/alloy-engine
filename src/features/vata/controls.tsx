@@ -95,6 +95,7 @@ export function SteppedSlider({
   value,
   levels,
   disabled,
+  paused = false,
   choosing = false,
   onChange,
   onCommit,
@@ -104,6 +105,8 @@ export function SteppedSlider({
   value: number | null;
   levels: Levels;
   disabled: boolean;
+  /** Relendo: espera sem se apagar. */
+  paused?: boolean;
   /**
    * O valor atual não é um nível do controle, mas um nível pode ser escolhido
    * (iluminação apagada sem referência para religar). Sem isso, um valor fora
@@ -126,8 +129,9 @@ export function SteppedSlider({
   const min = levels[0] ?? 0;
   const max = levels.at(-1) ?? 0;
   const single = min === max;
-  const unavailable =
+  const idle =
     disabled || single || (shown === null && !choosing) || levels.length === 0;
+  const unavailable = idle || paused;
   const input = useRef<HTMLInputElement>(null);
   useRefocus(input, unavailable);
   const position = shown === null ? 0 : levelPosition(shown, levels);
@@ -154,7 +158,10 @@ export function SteppedSlider({
     if (drag !== value) onCommit?.(drag);
   };
   return (
-    <div className="astro-slider vata-slider">
+    <div
+      className="astro-slider vata-slider"
+      data-rereading={(paused && !idle) || undefined}
+    >
       <div className="astro-row">
         <span className="astro-label">
           <label htmlFor={id}>{t(label)}</label>

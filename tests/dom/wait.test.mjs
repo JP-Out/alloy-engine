@@ -64,6 +64,7 @@ before(async () => {
     ...(await load("/src/features/vata/settings.tsx")),
     ...(await load("/src/features/dex/page.tsx")),
     ...(await load("/src/lib/wait.tsx")),
+    ...(await load("/src/lib/contracts.ts")),
   };
 });
 
@@ -352,6 +353,55 @@ test("VATA: a releitura mantém os valores e não envia nada", async () => {
   await gate.publish(vataState);
   assert.equal(light().disabled, false);
   assert.equal(animated.length, 0, "nada mudou, nada se move");
+});
+
+test("VATA: a releitura só marca o que ela mesma travou", async () => {
+  const variants = {
+    tudo: {},
+    "sem efeito nem cor": { effects: null, color: false },
+    "sem direção nem paleta": { direction: false, palette: false },
+    "sem níveis": { brightness: [], speed: [] },
+    "sem ligar": { toggle: null },
+    "por tecla": { effects: [4, 20], speed: [], palette: false, keys: true },
+  };
+  const seen = new Set();
+  for (const [name, access] of Object.entries(variants)) {
+    for (const id of name === "por tecla" ? [20] : [4, 15]) {
+      if (container?.isConnected) {
+        await act(async () => root.unmount());
+        container.remove();
+      }
+      const state = structuredClone(vataState);
+      state.read.snapshot.reading.effect.id = id;
+      if (id === 20) {
+        state.read.snapshot.reading.speed = null;
+        state.read.snapshot.reading.keys = modules.VATA_SAMPLE_KEYS;
+      }
+      state.write.access = { ...state.write.access, ...access };
+      const gate = held("watch_vata");
+      await mount("VataLighting", deviceProps(vata), gate.ipc);
+      await gate.release(state);
+      const controls = () => [
+        ...container.querySelectorAll(
+          ".vata-controls :is(button, input:not([type=hidden]))",
+        ),
+      ];
+      const before = controls().map((control) => control.disabled);
+      await gate.publish({ ...state, read: { kind: "reading" } });
+      assert.equal(controls().length, before.length);
+      controls().forEach((control, index) => {
+        seen.add(before[index]);
+        const where = `${name}, efeito ${id}, controle ${index}`;
+        assert.equal(
+          !!control.closest("[data-rereading]"),
+          !before[index] && control.disabled,
+          where,
+        );
+        if (before[index]) assert.equal(control.disabled, true, where);
+      });
+    }
+  }
+  assert.equal(seen.size, 2, "há controles livres e já desabilitados");
 });
 
 test("VATA: falha na releitura tira os valores; Ler novamente dá sinal", async () => {

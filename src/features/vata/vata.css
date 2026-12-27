@@ -667,7 +667,8 @@
   }
 }
 
-/* REF-086: na releitura, os controles esperam sem se apagar e acender. */
+/* REF-086: o que a releitura travou espera sem se apagar e acender. O que já
+   estava desabilitado não recebe a marca e continua atenuado. */
 [data-rereading] :is(.alloy-button, .settings-switch):disabled,
 [data-rereading] .astro-slider-track[data-value="true"] .astro-rail > span,
 [data-rereading]

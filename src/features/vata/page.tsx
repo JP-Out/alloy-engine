@@ -101,6 +101,9 @@ export function VataLighting({
   const write = writeView(reading ? physical.state : null);
   const pending = write.pending;
   const paused = write.dark || rereading;
+  // Só o que a releitura travou fica sem se apagar; o resto já estava assim.
+  const waits = (allowed: boolean) =>
+    (rereading && allowed && !write.dark) || undefined;
   const written = demo || !connected ? null : writeStatus(physical.state);
   const pendingLevel = (kind: "brightness" | "speed") =>
     pending?.kind === kind ? pending.value : null;
@@ -232,7 +235,7 @@ export function VataLighting({
       <section className="vata-controls" aria-labelledby={ids.title}>
         <div
           className="vata-controls-head"
-          data-rereading={(rereading && write.toggle !== null) || undefined}
+          data-rereading={(rereading && !!write.toggle) || undefined}
         >
           <h2 id={ids.title} className="text-section font-semibold">
             {t("Iluminação")}
@@ -261,14 +264,11 @@ export function VataLighting({
         <hr />
         <div
           className="vata-grid"
-          data-rereading={
-            (rereading && write.enabled && !write.dark) || undefined
-          }
           data-locked={
             first ? false : reading ? !write.enabled || write.dark : locked
           }
         >
-          <div className="vata-field">
+          <div className="vata-field" data-rereading={waits(!!write.effects)}>
             <FieldLabel id={ids.effect} text="Efeito" />
             <EffectPicker
               effects={
@@ -312,7 +312,8 @@ export function VataLighting({
                     draft.brightness
                   }
                   levels={scale("brightness")}
-                  disabled={write.brightness.length === 0 || paused}
+                  disabled={write.brightness.length === 0 || write.dark}
+                  paused={rereading}
                   choosing={write.choosing}
                   onCommit={(value) =>
                     physical.apply({ kind: "brightness", value })
@@ -341,7 +342,8 @@ export function VataLighting({
                   label="Velocidade"
                   value={pendingLevel("speed") ?? draft.speed}
                   levels={scale("speed")}
-                  disabled={write.speed.length === 0 || paused}
+                  disabled={write.speed.length === 0 || write.dark}
+                  paused={rereading}
                   onCommit={(value) => physical.apply({ kind: "speed", value })}
                 />
               ) : (
@@ -361,7 +363,7 @@ export function VataLighting({
             </Unconfirmed>
           )}
           {shows.direction && direction?.domain.kind === "direction" && (
-            <div className="vata-field">
+            <div className="vata-field" data-rereading={waits(write.direction)}>
               <FieldLabel id={ids.direction} text="Direção" />
               <DirectionControl
                 set={direction.domain.set}
@@ -390,7 +392,7 @@ export function VataLighting({
             </div>
           )}
           {shows.color && (
-            <div className="vata-field">
+            <div className="vata-field" data-rereading={waits(write.color)}>
               <FieldLabel id={ids.color} text="Cor das teclas" />
               <ColorField
                 color={
@@ -407,7 +409,7 @@ export function VataLighting({
             </div>
           )}
           {shows.palette && (
-            <div className="vata-field">
+            <div className="vata-field" data-rereading={waits(write.palette)}>
               <FieldLabel id={ids.palette} text="Paleta predefinida" />
               <PaletteControl
                 value={
