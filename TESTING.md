@@ -3225,6 +3225,22 @@ O responsável aprovou o merge do PR #146 e a tag. Compilado num Arch limpo, for
 | Sistema real | Instalado às 00:04 por cima do segundo candidato. O programa é idêntico ao do pacote, **Sobre** mostra `0.4.0 · 17cc739`, e o acesso ao mouse passou pelo receptor. Nada foi gravado nos aparelhos |
 | Publicação | GitHub Releases `v0.4.0`, às 00:05, com o ok do responsável, o pacote e o `SHA256SUMS`. O pacote baixado da release é idêntico ao local |
 
+## Release v0.5.0
+
+### Pacote candidato 0.5.0-1 (27/12/2026)
+
+Compilado do commit `e09a8d2`, com código igual ao da `main` `d86ccd5`, num Arch limpo fora do computador do usuário. Depois dele, a branch só muda documentação.
+
+| Passo | Resultado |
+| --- | --- |
+| Pacote | `alloy-engine-0.5.0-1-x86_64.pkg.tar.zst`, 5.542.356 bytes, SHA256 `019fcd1bb5545bbad62b0c7536e6561086ec150acdffe642c1e5fe5defaf2603`. Uma compilação; a comparação de duas fica para o pacote final |
+| Conteúdo | Os mesmos 62 itens da 0.4.0 e os mesmos cinco avisos do `namcap`. Regras udev iguais |
+| Atualização e volta | 0.4.0, 0.5.0, 0.4.0 e 0.5.0, em chroot. O auxiliar do teclado troca a cada passo e fica com `root:alloy-hid` e modo `2755` |
+| Uso, com os três aparelhos simulados | No pacote instalado: três cartões na Home, sem o botão de busca; margens das Configurações iguais a 1920 px (560 / 560); pesquisa por "anima"; F5 na Home, no A50, no VATA e no DEX, com os títulos no mesmo lugar; foto inclinada arrastada. Duas passagens limpas e uma com a janela do teste fechada no meio. Nenhuma gravação |
+| Setas na direção do VATA | Cada toque é uma gravação. A partir de um efeito com direção, duas; a partir do Corredor, quatro, com o original devolvido |
+
+No ensaio, o descritor do A50 é inventado: o real não existe fora do computador do usuário. Por isso o binário ensaiado difere do pacote só nesse hash. **Falta:** instalar e repetir com os aparelhos reais.
+
 ## REF-087 · Painéis no centro da janela
 
 Medido em 26/12/2026 no WebKitGTK do contêiner, com a interface compilada e IPC simulado, nas Configurações do Alloy e em todas as telas do A50, do VATA PRO e do DEX. Margens dos painéis até as bordas da janela, esquerda e direita, com a barra de rolagem sobreposta:
