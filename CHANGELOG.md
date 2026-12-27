@@ -6,6 +6,10 @@ A seção _Não publicado_ acumula o que já está na `main`. O PR _Prepara a re
 
 ## [Não publicado]
 
+### Adicionado
+
+- Pesquisa nas Configurações: ao digitar, a página mostra só o que combina, já com o controle para mudar. Reconhece outras palavras para a mesma coisa, em português e em inglês, e alcança as Configurações de cada aparelho. **Ctrl+F** leva ao campo.
+
 ### Alterado
 
 - A Home não tem mais o botão de buscar dispositivos ao lado de grade e lista: os aparelhos aparecem sozinhos. Com **Detecção automática** desligada, use F5 ou **Recarregar**, no botão direito. Se a descoberta falhar, o aviso continua oferecendo a busca.

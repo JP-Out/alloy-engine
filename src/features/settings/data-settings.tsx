@@ -1,4 +1,5 @@
 import { Download, FileText, RotateCcw, Upload } from "lucide-react";
+import { flushSync } from "react-dom";
 import {
   useContext,
   useEffect,
@@ -46,15 +47,19 @@ export function DataSettings({
   store,
   devices,
   inventorySource,
+  onReveal,
 }: {
   store: ReturnType<typeof useSettings>;
   devices: DeviceSnapshot[];
   inventorySource: InventorySource | undefined;
+  /** Encerra a pesquisa, que pode estar escondendo estas linhas. */
+  onReveal: () => void;
 }) {
   const t = useText();
   const locale = useContext(LocaleContext);
   const importTrigger = useRef<HTMLButtonElement>(null);
   const importNotice = useRef<HTMLParagraphElement>(null);
+  const failure = useRef<HTMLParagraphElement>(null);
   const importNoticeId = useId();
   const associationId = useId();
   const [dialog, setDialog] = useState<Mode | null>(null);
@@ -112,6 +117,18 @@ export function DataSettings({
     }
   }
 
+  // A pesquisa pode mudar com o seletor de arquivos aberto. A prévia e a falha
+  // não aparecem num card escondido, e a página ficaria presa num modal
+  // invisível: a linha volta à tela antes, já com o foco que o diálogo devolve.
+  function revealImport() {
+    const trigger = importTrigger.current;
+    if (!trigger?.closest("[hidden]")) return false;
+    flushSync(onReveal);
+    trigger.scrollIntoView({ block: "center", behavior: "instant" });
+    trigger.focus({ preventScroll: true });
+    return true;
+  }
+
   async function pickImport() {
     setError(null);
     setMessage(null);
@@ -121,11 +138,18 @@ export function DataSettings({
       const pending = await previewSettingsImport();
       if (pending) {
         hasPreview = true;
+        revealImport();
         setPreview(pending);
         open("import");
       }
     } catch (reason) {
-      setError(errorText(reason));
+      const revealed = revealImport();
+      flushSync(() => setError(errorText(reason)));
+      if (revealed)
+        failure.current?.scrollIntoView({
+          block: "nearest",
+          behavior: "instant",
+        });
     } finally {
       setBusy(false);
       if (!hasPreview) importTrigger.current?.focus({ preventScroll: true });
@@ -290,7 +314,7 @@ export function DataSettings({
         </p>
       )}
       {!dialog && error && !importConflict && (
-        <p className="text-error" role="alert">
+        <p ref={failure} className="text-error" role="alert">
           {t(error)}
         </p>
       )}

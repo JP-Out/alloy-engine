@@ -18,6 +18,18 @@ Manter o menu lateral visível e rolar apenas o painel de conteúdo. Cada item a
 - Ao escolher uma categoria, rolar até seu título e destacar o destino. Durante a rolagem programática, manter o destino selecionado. Retomar o Scroll Spy ao chegar ao alvo ou quando a pessoa interromper o movimento. Com teclado, levar o foco ao título ao seguir um destino. A rolagem manual conserva o foco. Movimento reduzido ou animações desligadas tornam o deslocamento instantâneo.
 - Listas simples seguem o [padrão contextual](DESIGN_SYSTEM.md#seleção-e-estados). Preservar o valor salvo e a geometria de dependências desabilitadas. Explicar, por exemplo, que o início minimizado requer inicialização automática e bandeja e que o limiar exige avisos globais. Diferenciar restauração por ícone e cor semântica e confirmar explicitamente antes de gravar.
 
+### Pesquisa
+
+O campo fica na linha do título e continua à vista com a página rolada (REF-075). Ctrl+F leva a ele. Até 580 px de largura, só a lupa aparece, e o campo aberto ocupa o lugar do título.
+
+- Com algo digitado, a página mostra só as linhas encontradas, nos seus cards e com o próprio controle. A lateral mostra quantas há em cada categoria e desabilita as vazias.
+- Cada termo precisa começar uma palavra do rótulo, das opções do seletor ou da lista de outras palavras em `src/features/settings/search.ts`. Português e inglês valem sempre, sem acento nem maiúscula. O nome de uma categoria traz todas as linhas dela.
+- **Nos aparelhos** lista os ajustes das Configurações de cada aparelho à mostra na Home. O clique abre essa tela; nada é ajustado ali.
+- Com animações, o bloco que a busca traz sobe como os cards; os que já estavam ficam parados, e limpar devolve a página na hora ([movimento](docs/ANIMACOES.md)).
+- Limpar o campo ou apertar Esc devolve a página inteira, na rolagem de antes. Esc no campo vazio sai do campo; o seguinte fecha as Configurações.
+- As linhas de fora ficam escondidas, não desmontadas: uma mudança em curso continua. Se a prévia ou a falha de uma importação chegar com a linha dela escondida, a pesquisa é limpa e a página vai até a linha.
+- Uma linha nova nas Configurações entra também no catálogo de `search.ts`; o teste de integração falha se ela faltar.
+
 ## Geral
 
 | Preferência | Inicial | Comportamento e dependências |

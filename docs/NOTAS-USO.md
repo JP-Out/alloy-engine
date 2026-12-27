@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Evitar textos explicativos sobre o funcionamento interno da interface (tooltips e notas do tipo "como isso funciona"): manter apenas mensagens curtas que informem um fato ou um estado úteis ao usuário. Manter tudo padronizado: usar somente as cores, os tamanhos e os espaçamentos já definidos no Design System (quadro Foundations do Figma: https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65), sem inventar valores novos; se faltar um valor, defini-lo primeiro no Figma a partir dos tokens existentes. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 5 referências pendentes — nenhuma de interface, nenhuma de lógica e 5 de prototipação.
+**Resumo:** 4 referências pendentes — nenhuma de interface, nenhuma de lógica e 4 de prototipação.
 
 ## Ordem de execução
 
@@ -175,7 +175,7 @@ Escopo aprovado pelo usuário em 26/12/2026. Os itens são independentes e podem
 | Ordem | REF              | O que é                                                                  | Depende de                                                           |
 | ----- | ---------------- | ------------------------------------------------------------------------ | -------------------------------------------------------------------- |
 | 1     | REF-083, REF-084 | Setas do teclado nos grupos de opções do VATA; foto inclinada sem saltos | —                                                                    |
-| 2     | REF-075          | Pesquisa nas Configurações                                               | Aprovação no Figma                                                   |
+| 2     | REF-075          | Pesquisa nas Configurações                                               | —                                                                    |
 | 3     | REF-082, REF-042 | Cor por tecla no Customizável, com a prévia dele                         | Aprovação no Figma; ensaio no teclado, com autorização para gravar   |
 | 4     | REF-068          | Causa do bloqueio de segurança do A50 e, se for o caso, aviso na tela    | Investigação no código; aprovação no Figma só se houver mudança visual |
 | 5     | REF-087          | Painéis das Configurações no centro da janela                            | —                                                                      |
@@ -2078,12 +2078,14 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 ### REF-075 — Pesquisa inteligente nas Configurações
 
 - **Data:** 25/12/2026
-- **Status:** Pendente — na Onda 8 (v0.5.0), por decisão do usuário em 26/12/2026. Protótipo no Figma antes do código.
+- **Status:** Concluída (27/12/2026, merge do PR #143, autorizado pelo usuário). Revisada em outra sessão do Claude, no commit `f12f086`. Na Onda 8 (v0.5.0). Falta ver no aplicativo instalado. O usuário aprovou o [protótipo](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=972-94904) em 26/12/2026. A v0.4.0 foi publicada em 27/12/2026.
 - **Área:** Configurações
 - **Categoria:** Prototipação e interface
 - **Comportamento desejado:** Uma barra de pesquisa que ajude a achar uma configuração, mesmo sem o nome exato dela.
 - **Diretrizes:** Desenhar primeiro no Figma e só programar depois da aprovação do usuário.
-- **A decidir no protótipo:** onde a barra fica; se filtra a página ou leva até a opção; se alcança também as Configurações de cada aparelho; que sinônimos reconhece, em português e em inglês.
+- **Decidido no protótipo:** campo compacto na linha do título, com só a lupa na janela estreita; filtra a página e mantém os controles; alcança as Configurações de cada aparelho, abrindo a tela dele; reconhece outras palavras nos dois idiomas. Regra em [APP_SETTINGS.md](../APP_SETTINGS.md#pesquisa).
+- **Critérios de aceite:** achar cada linha pelo nome e pelas palavras da prancha, sem exigir acento; mudar o ajuste no próprio resultado; limpar ou Esc devolver a página onde estava; funcionar nos dois temas, nos dois idiomas e em 360 px.
+- **Resultado:** [validação da REF-075](../TESTING.md#ref-075--pesquisa-nas-configurações).
 - **Evidência:** pedido do usuário por voz em 25/12/2026.
 
 ### REF-076 — Dados de Sobre fora do leitor de tela

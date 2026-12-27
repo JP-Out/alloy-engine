@@ -3237,3 +3237,11 @@ Medido em 26/12/2026 no WebKitGTK do contêiner, com a interface compilada e IPC
 - Pela leitura do código (`discovery.rs` e `Supervisor::reconcile`): os eventos do udev e a conferência de 30 s incluem aparelhos novos só com a detecção ligada; F5 e **Recarregar** incluem sempre.
 
 **Sem ver no computador do usuário:** a Home sem o botão. A reconexão automática do mouse com a Home aberta já passou nele com o [segundo pacote candidato](#segundo-pacote-candidato-040-1-26122026).
+
+## REF-075 · Pesquisa nas Configurações
+
+- **Automático:** `tests/settings-search.test.mjs` confere os exemplos aprovados, as outras palavras nos dois idiomas e o catálogo. `tests/dom/settings-search.test.mjs` monta o App: filtro, contagem por categoria, ajuste no resultado, rolagem devolvida, Esc em três passos, Ctrl+F, diálogo sem filtro e abertura do aparelho. Também acha cada linha da página pelo próprio nome, devolve o foco à lupa quando o campo some e limpa a pesquisa quando uma importação termina com a linha escondida.
+- **WebKitGTK real, com IPC simulado (26/12/2026):** teclado e ponteiro por `xdotool`, nos dois temas, em 1104 × 720 e 360 × 640. Pesquisas "anima", "modo noturno", "layout", "bluetooth" e "notifica". A rolagem de 700 px voltou ao limpar por Esc e pelo X. Sem rolagem horizontal. Em 360 px, Esc e X devolvem o foco à lupa. A prévia e a falha de uma importação, com a busca trocada durante a escolha do arquivo, aparecem na tela (escuro em 360 px, claro em 1104 px).
+- **Depois de juntar a main com a v0.4.0 e a REF-087 (27/12/2026):** os roteiros do WebKitGTK repetidos com os mesmos resultados. Painéis a 560 / 560 px das bordas em 1920 e a 272 / 272 em 1280, com o campo alinhado à borda direita deles.
+- **Movimento (27/12/2026):** o bloco que a busca traz sobe como os cards (REF-070); os que já estavam, e a página devolvida ao limpar, não se movem. `tests/dom/motion.test.mjs` confere. Com a pesquisa ativa, os painéis seguem no centro: 560 / 560 e 272 / 272.
+- **Falta:** ver no aplicativo instalado, no Hyprland, e ouvir com leitor de tela.

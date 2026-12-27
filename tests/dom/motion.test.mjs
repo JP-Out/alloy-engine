@@ -179,6 +179,33 @@ test("a closed dialog leaves an inert copy that disappears by itself", async () 
   );
 });
 
+test("a search only moves the blocks it brings in", async () => {
+  await open(true);
+  await click(document.querySelector("header [aria-label='Configurações']"));
+  const search = async (text) => {
+    calls = [];
+    const field = container.querySelector('[role="searchbox"]');
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(
+        window.HTMLInputElement.prototype,
+        "value",
+      ).set.call(field, text);
+      field.dispatchEvent(new window.Event("input", { bubbles: true }));
+    });
+    await settle();
+    return calls.map(
+      ({ element }) => element.querySelector("h2, p").textContent,
+    );
+  };
+  assert.deepEqual(await search("anima"), [], "os cards já estavam na tela");
+  assert.deepEqual(await search("bluetooth"), [
+    "Nenhuma configuração encontrada",
+  ]);
+  assert.deepEqual(await search("layout"), ["Teclados", "Nos aparelhos"]);
+  assert.deepEqual(await search("layout p"), []);
+  assert.deepEqual(await search(""), [], "limpar devolve a página na hora");
+});
+
 test("nothing is animated, measured or copied with animations off", async () => {
   await open(false);
   assert.equal(document.documentElement.dataset.motion, "off");
