@@ -121,7 +121,7 @@ A PSS inicial da Home ficou 38,16 MiB acima da referência da Etapa 02. Nesta s�
 - Inventário inicial e vazio, inclusão automática desligada, busca manual, duas unidades iguais, remoção durante edição e permissão revogada; nenhum comando enviado ao alvo errado.
 - Evento externo durante gesto, geração antiga, fila cheia, timeout antes/depois do envio, confirmação divergente e escrita parcial. Nunca reenviar intenção antiga; leitura posterior é autoridade.
 - Fechar/reabrir, minimizar, bandeja ausente, restauração de rota inválida, preferência local sem conexão e importação/reset. Zero escrita física não solicitada.
-- Bateria: percentual válido/antigo, fone off, carga desconhecida, limiar global e individual, master off, rearme +5 pontos, reinício e falha de serviço. Sem duplicação de episódio.
+- Bateria: percentual válido/antigo, fone off, carga desconhecida, limiar global e individual, master off, rearme +5 pontos, reinício e falha de serviço. Sem duplicação de episódio. Aviso só com três leituras baixas em cinco minutos: a oscilação medida no DEX não avisa, uma carga baixa que oscila avisa uma vez, e a mesma leitura publicada de novo não conta.
 - UI: testar controle por ponteiro e teclado, feedback durante o clique, hover em seleção ativa, foco contrastante, disabled sem ação, Escape e retorno de foco, nomes longos e componentes sem deslocamento. Capturar telas principais, não só biblioteca.
 - RGB: geometria ABNT2 Full Size, moldura adaptada sem cortar teclas, iluminação ligada/apagada, tema, fallback para efeito sem modelo, layout incompatível, suspensão em janela oculta, movimento reduzido e zero IPC/HID por quadro. Comparar tetos de 24/30/60 e redução adaptativa, registrar taxa efetiva.
 
@@ -2514,6 +2514,8 @@ O tempo é o da abertura mais o limite de 1,2 s da consulta. Uma falha em qualqu
 
 **Bloqueio retirado durante a leitura** (`safety.rs`): se o outro canal retirava o bloqueio entre a listagem e a leitura do arquivo, a leitura inteira falhava e esse canal recusava todos os aparelhos. A revisão reproduziu isso com dois processos. Um bloqueio que sumiu agora é ignorado; um registro de recuperação que some continua sendo falha (`a_block_lifted_after_the_listing_is_not_a_storage_failure`).
 
+**Gravação no mouse em curso** (`dex_save.rs`): a mesma regra vale para o DEX. Durante a gravação, outro processo encontra o mouse em uso, e não bloqueado; se o Alloy cair no meio, a trava do dispositivo se solta e o bloqueio conta. `the_backup_and_the_block_exist_before_the_write_and_only_a_known_end_lifts_it` cobre os dois momentos.
+
 ## REF-068 · Aviso de base bloqueada
 
 Protótipo aprovado pelo usuário em 26/12/2026. Regra em [NOTAS-USO.md](docs/NOTAS-USO.md#ref-068--guardar-e-mostrar-o-motivo-do-bloqueio-de-segurança-do-a50).
@@ -2526,7 +2528,7 @@ Protótipo aprovado pelo usuário em 26/12/2026. Regra em [NOTAS-USO.md](docs/NO
 
 ## REF-050 · Controles do mouse DEX
 
-**Gravação só com mouse simulado.** No mouse real: [leitura do DEX](#leitura-do-mouse-dex-pelo-app) e [ajuste ao vivo](#ajuste-ao-vivo-do-mouse-dex-pelo-app), desligado por padrão.
+No mouse real: [leitura do DEX](#leitura-do-mouse-dex-pelo-app), [ajuste ao vivo](#ajuste-ao-vivo-do-mouse-dex-pelo-app) e [gravação](#gravação-no-aparelho--26122026).
 
 - **Núcleo** (`crates/alloy-core/src/dex/`): imagem do setor, CRC, faixas e passos do DPI, o que pode ser gravado por transporte e a sessão (ajuste, escolha de nível, gravação parcial, falha, falta de confirmação e volta ao onboard).
 - **Shell** (`src-tauri/src/inventory/dex.rs`): cenários, revisão, instância trocada e bloqueio.
@@ -2694,6 +2696,67 @@ Alloy do `0acbe29`, entre 11:32 e 11:37 (horário de Brasília), na mesma sessã
 | Memória depois de cada conexão | Igual ao original |
 
 Gravar pelo Alloy não fez parte deste teste.
+
+## Gravação no mouse DEX pelo app
+
+**[Passou no aparelho](#gravação-no-aparelho--26122026) em 26/12/2026.** As falhas abaixo, só com mouse simulado. [O que o app envia](LOGITECH_DEX.md#gravação-pelo-app--26122026).
+
+- **Protocolo** (`crates/alloy-core/src/dex/hidpp.rs`): bytes da transação pelos dois transportes, parada em cada uma das 18 partes (recusada, perdida ou aplicada sem resposta) sem reenvio, e recusa por carga, versão, modelo, perfis, memória mudada, falta de resposta ou falta de backup. Com a gravação aberta, da abertura sem resposta ao último bloco (partes 1 a 17), nada mais é enviado, nem leituras. Só a parte 18, o fechamento, é seguida da releitura que decide o resultado. Uma abertura recusada pelo mouse não deixa gravação aberta e também é seguida de releitura.
+- **Registros** (`discovery/dex_save.rs`): backup e bloqueio no disco antes da gravação, bloqueio retirado só com desfecho conhecido e registrado, disco sem permissão.
+- **Inventário** (`inventory/dex/board.rs`, `capabilities.rs`): uma gravação por vez, tela desatualizada, falha até o próximo ajuste, dúvida até a próxima conexão e a variável própria.
+- **Aplicativo Dev compilado, WebKitGTK**, sem trocar nada no binário, acionado pela árvore de acessibilidade, com o mouse HID++ simulado. 18 situações, duas vezes seguidas:
+
+| Condição | Resultado |
+| --- | --- |
+| Nível 1, LOD e taxa, pelo cabo e pelo receptor | "Gravado", só os campos pedidos e o CRC mudam, vale ao religar o mouse e ao reabrir o Alloy; uma segunda gravação também passa |
+| Quatro níveis de uma vez, pelo cabo e pelo receptor | Uma gravação, os quatro na memória, o nível escolhido continua em uso |
+| Sem `ALLOY_DEX_SAVE` | Botão desabilitado |
+| Carga baixa, mouse que recusa, disco sem lugar para o backup | "Falha na gravação", nada escrito, ajuste mantido; tentar de novo grava |
+| Última resposta perdida | A releitura prova o resultado: "Gravado" |
+| Resposta perdida na abertura ou num bloco, mouse desligado no meio | "Gravação não confirmada"; nada mais é enviado desde a resposta perdida, nem leituras, nem com o Alloy reaberto, até reconectar |
+| Cabo ou receptor retirado no meio | A conexão nova é lida, nada é refeito |
+| Blocos aplicados aos poucos e cortados | Depois de reconectar, níveis indisponíveis |
+| Fechar a janela no meio | A gravação termina antes de o Alloy fechar |
+| Matar o Alloy no meio | Conexão bloqueada ao reabrir |
+
+### Gravação no aparelho · 26/12/2026
+
+Alloy do `5297c11`, entre 18:50 e 18:53 (horário de Brasília), com autorização de João Pedro para quatro gravações. **Passou.** As quatro saíram na primeira tentativa, sem recuperação, e a regra temporária foi retirada.
+
+| Condição | Resultado |
+| --- | --- |
+| Gravações 1 (cabo) e 3 (receptor): cinco níveis em 850, 1.060, 2.000, 2.440 e 4.000 DPI, LOD 1, taxa em 500 Hz no cabo e 4.000 Hz no receptor | "Gravado"; os 1.530 bytes lidos pela sonda são os previstos |
+| Desligar e ligar o mouse, em cada conexão | Liga em 850 DPI, LOD 1, 500 Hz no cabo e 4.000 Hz no receptor; a memória continua a prevista |
+| Gravações 2 (cabo) e 4 (receptor): valores originais, também pelo Alloy | Memória igual ao backup D41, lida duas vezes |
+| Registros do Alloy | Quatro gravações começadas e quatro confirmadas |
+| Carga indicada, em menos de 3 minutos | 91% e 60% no cabo, 60% e 91% no receptor. A oscilação é do próprio mouse, e por isso o aviso de bateria baixa pede três leituras |
+
+**Sem prova no aparelho:** gravação cortada no meio, recusa por carga baixa e a retomada do roteiro (`recuperar`). Esses casos passaram só com mouse simulado.
+
+## Mouse DEX na Stable e no pacote
+
+**Só com mouse simulado, em 26/12/2026.** Nada instalado no computador do usuário. Os testes no aparelho usaram o Dev; a Stable ainda não foi usada nele.
+
+- **Automatizado** (`capabilities.rs`, `tests/packaging.test.mjs`): a Stable lê, ajusta e grava sem variável, e nenhuma variável muda isso; o Dev mantém as variáveis; o pacote instala as três regras; a regra do DEX cobre os mesmos produtos e revisões que o app abre.
+- **Aplicativo Stable compilado, WebKitGTK**, sem nenhuma troca no binário, com um mouse HID++ simulado num pseudoterminal no lugar do `hidraw`:
+
+| Condição | Resultado |
+| --- | --- |
+| Cabo e receptor, só ajustar | Níveis lidos; nível 3, 4.000 DPI, LOD 1 e taxa ajustados e conferidos; **Gravar no mouse** habilitado; nenhuma gravação e memória igual |
+| Cabo e receptor, gravar | Desabilitado sem nada pendente. DPI, LOD e taxa numa gravação: "Gravado", só os campos pedidos e o CRC mudam, vale ao religar o mouse e ao reabrir o Alloy; a segunda gravação também passa |
+| Quatro níveis de uma vez, pelo cabo e pelo receptor | Uma gravação, os quatro na memória |
+| `ALLOY_DEX_READ`, `ALLOY_DEX_ADJUST` e `ALLOY_DEX_SAVE` em `off`, pelo cabo | Ajusta e grava do mesmo jeito: a Stable ignora as variáveis |
+| Carga baixa e mouse que recusa, pelo receptor | "Falha na gravação", nada escrito; tentar de novo grava |
+| Resposta perdida num bloco | "Gravação não confirmada", nada mais enviado até reconectar |
+| Fechar a janela no meio | A gravação termina antes de o Alloy fechar |
+| Sem acesso, pelo cabo | O mouse aparece com "Sem resposta" e nada ajustável |
+| Sem acesso, pelo receptor | O mouse não aparece |
+| Sem mouse | Home sem dispositivos |
+
+- **Regra** (`udevadm test` do systemd 255, com `/sys` simulado): `uaccess` só na interface 02 de `046d:c0a0` `3703` e de `046d:c54d` `1404`. Sem acesso: interfaces 00 e 01, nó do mouse pareado, outras revisões, outro mouse Logitech, VATA PRO e as demais interfaces do A50.
+- **Receita:** a função `package()` do `PKGBUILD`, executada fora do `makepkg`, gera a árvore com a regra e a documentação do mouse, e as mensagens do `.install` saem na instalação e na atualização da 0.3.0.
+
+**Falta:** compilar o pacote em chroot limpo, com `namcap`; instalar no computador do usuário e conferir as ACLs; gravar pela Stable no aparelho, com autorização própria.
 
 ## REF-018 e REF-047 · Balanço e equalizador por canal
 
@@ -3049,3 +3112,170 @@ Revisão independente do commit `12aff03` sem defeitos. O usuário autorizou o m
 **Não ensaiado:** o login real no computador do usuário com a base conectada.
 
 **Revisão (26/12/2026).** A revisão independente do `213bacf` achou que o VATA e o DEX ainda eram recusados se lessem antes de a preparação começar, e reproduziu no app compilado com DEX simulado. Corrigido. Se a preparação não puder ser iniciada, o Alloy agora mostra falha em vez de esperar sem fim.
+
+## REF-070 — Animações da interface
+
+26/12/2026, sem aparelho real, com a interface compilada e IPC simulado (A50, DEX e VATA conectados).
+
+**CPU no WebKitGTK 2.52.6**, janela de 1280 × 800 em Xvfb, sem placa de vídeo: todo o desenho recai na CPU, então os números servem para comparar, não para prever o gasto num computador com aceleração. Cada rodada repete nove ações: lista, grade, abrir o VATA, trocar de tela, voltar, abrir as Configurações, abrir e fechar uma lista e voltar. Soma de todos os processos do WebKit, com a prévia RGB desligada.
+
+| Situação                      | Antes da REF-070 | Com a REF-070        |
+| ----------------------------- | ---------------- | -------------------- |
+| Opção desligada, por ação     | 106 a 117 ms     | 119 a 130 ms         |
+| Opção ligada, por ação        | 105 a 148 ms     | 607 a 723 ms         |
+| Interface parada, por 5 s     | 0,2% a 0,8%      | 0,2% a 0,6%          |
+
+Com a opção desligada, a página não criou animação nem transição, e o gasto ficou uns 7 ms por ação acima do anterior (mediana de quatro rodadas intercaladas, 119 contra 113 ms), menos que a variação entre rodadas iguais. Desligar economiza cerca de 80% do gasto por ação.
+
+**Automatizado.** `tests/motion.test.mjs` recusa animação fora de `src/styles/motion.css` e `src/lib/motion.ts`. `tests/dom/motion.test.mjs` cobre entrada, aparelho novo, grade e lista, troca de telas, saída da janela e a opção desligada. Suítes de frontend: 227 e 289 testes.
+
+**Tela.** Percurso inteiro no Chromium, quadro a quadro, nos temas claro e escuro, sem erro e sem sobra de cópias ou animações no fim; o mesmo percurso no WebKitGTK, no tema escuro. Com o cursor na borda de baixo do card, ele sobe sem tremer, a 1280 e a 360 px. Nenhuma rolagem horizontal surge ao trocar de tela.
+
+**Não ensaiado:** o computador do usuário (Hyprland, WebKitGTK 2.54, aceleração por placa de vídeo) e as telas do A50 e do DEX com aparelhos reais.
+
+## Release v0.4.0
+
+### Verificações do CI fora do GitHub (26/12/2026)
+
+Exceção da [política de release](RELEASE_POLICY.md#9-critérios-de-aceite-de-uma-stable), que o responsável repetiu em 26/12/2026 só para esta versão: o CI do GitHub está desativado. Os passos dos três jobs de `ci.yml` rodaram no commit `badaa2b`, num contêiner Ubuntu 24.04, como usuário comum, com Node 26.13.1, npm 12.2.0 e Rust 1.100.1. O registro deste resultado muda só a documentação.
+
+| Job | Resultado |
+| --- | --- |
+| `rust-core` | Formatação, 206 testes do núcleo e contratos, sem falha |
+| `frontend` | Classificador, versão (também com `--tag v0.4.0`), Prettier, ESLint, tipos, 230 + 289 testes e build, sem falha |
+| `desktop-linux` | Clippy com `-D warnings`, 583 testes do workspace sem falha e build Tauri de release. 22 testes ignorados, que pedem aparelho, sessão real ou medição própria |
+
+### Retorno para a 0.3.0 no contêiner (26/12/2026)
+
+As duas versões compiladas (`badaa2b` e a tag `v0.3.0`), canal Dev, WebKitGTK em X11, aparelhos simulados e o mesmo perfil descartável, criado pela 0.3.0. O nome do mouse e o aviso de bateria desligado foram postos direto no banco.
+
+| Passo | Resultado |
+| --- | --- |
+| A 0.4.0 abre o perfil da 0.3.0 e troca o tema | Schema 10 mantido, sem migração nem cópia; tema salvo e nome do mouse na Home |
+| A 0.3.0 abre o perfil usado pela 0.4.0 e troca o tema | Abre sem aviso, com o nome do mouse, e salva o tema |
+| A 0.4.0 abre de novo | Tema e nome mantidos; banco íntegro |
+
+O código que lê e grava as preferências é o mesmo nas duas versões. Pelo código, a 0.3.0 não lê `dex-recovery/` e respeita o bloqueio de conexão que a 0.4.0 deixa em `astro-usb-blocked/`. O ensaio não cobre o pacote, o auxiliar nem aparelhos reais.
+
+### Pacote candidato 0.4.0-1 (26/12/2026)
+
+Gerado no commit `9e81150`, fora do computador do usuário. Não é o pacote da release, que sai do checkout da tag.
+
+| Verificação | Resultado |
+| --- | --- |
+| Compilação | `makepkg` num Arch limpo criado com `pacstrap`, em chroot, sem o `makechrootpkg`, que pede systemd. WebKitGTK 2.54.6, Node 26.15.1 e Rust 1.100.1. 5.493.965 bytes, SHA256 `e0781886d53bde012e19b54d7722902ca8d05907f9c860ea6d6fbccb9d7f8b3b` |
+| Conteúdo | `namcap` sem erros, com cinco avisos: script de instalação que chama `systemd-sysusers`, `ld-linux` sem uso nos dois binários, `hicolor-icon-theme` implícito e `libayatana-appindicator`, carregada em execução. Nenhuma biblioteca faltando e CHANGELOG igual ao do commit. Sobre a 0.3.0, só entram a regra `72-alloy-engine-dex.rules` e o `LOGITECH_DEX.md` |
+| Atualização e volta, em chroot | 0.3.0, 0.4.0, 0.3.0 e 0.4.0, com o pacote publicado da 0.3.0: auxiliar `2755 root:alloy-hid` em todas, e a regra do mouse entra e sai com a versão |
+| Abertura | O Alloy instalado abre no WebKitGTK do Arch, sem aparelhos, em X11 |
+| Roteiro da instalação | Ensaiado com o pacote e um mouse falso no `/sys`: caminho normal, Alloy aberto no começo, volta para a 0.3.0, mouse sem acesso e resposta negativa |
+
+No computador do usuário, a instalação e o acesso ao mouse passaram, e o candidato foi recusado pelo defeito [a seguir](#mouse-em-sem-resposta-depois-de-reconectar-26122026).
+
+### Mouse em "Sem resposta" depois de reconectar (26/12/2026)
+
+No teste do candidato no computador do usuário, a instalação passou, o acesso ao mouse ficou só na interface de controle, pelo cabo e pelo receptor, e **Controles** mostrou os cinco níveis. Ao reconectar o receptor com a Home aberta, o cartão ficou em **Sem resposta** até o usuário abri-lo. O candidato foi recusado.
+
+**Causa.** O Alloy lia o mouse assim que o receptor aparecia, antes de o mouse voltar ao rádio. Sem resposta, a leitura seguinte só vinha em 60 s fora da tela do mouse.
+
+**Correção.** Nos 20 s depois de conectar, tenta de novo a cada 1 s. Depois disso, a cada 5 s com a Home à vista. **Buscar dispositivos** também lê o mouse ([ritmo](LOGITECH_DEX.md)).
+
+A Stable compilada, com a Home aberta e o mouse simulado, sem abrir o cartão. Tempo até o cartão mostrar a carga:
+
+| Reconexão | Antes | Depois |
+| --- | --- | --- |
+| Tira e põe o cabo | 1,3 s | 1,4 s |
+| Tira e põe o receptor | 60,2 s | 2,2 s |
+| Do receptor para o cabo | 1,4 s | 1,4 s |
+| Do cabo para o receptor | 60,2 s | 2,3 s |
+| Tira o cabo com o receptor ligado | 60,2 s | 2,3 s |
+| Mouse que leva 12 s para voltar ao receptor | sem ensaio | 12,5 s |
+| Mouse ligado 30 s depois do receptor | sem ensaio | 5,6 s |
+
+O mouse simulado leva 2 s para voltar ao receptor e 0,3 s para responder no cabo. Nada foi gravado nele. O A50 já espera a base e repete a leitura na Home (REF-064), e o cartão do VATA PRO mostra só a conexão USB, sem depender de leitura.
+
+Dois testes novos no leitor do mouse, e o da reconexão falha sem a correção. Suíte Rust completa: 585 testes, 22 ignorados, sem falha, com `clippy` e contratos. A interface não mudou.
+
+### Segundo pacote candidato 0.4.0-1 (26/12/2026)
+
+Gerado no commit `480665a`, do mesmo modo que o primeiro. Não é o pacote da release.
+
+- 5.508.878 bytes, SHA256 `755a53390317362d056722db92ce28b918b27571ff5479a6ac19ee59af473c41`.
+- `namcap` com os mesmos cinco avisos. Sobre o primeiro candidato, só mudam o binário do Alloy, o `LOGITECH_DEX.md` e os metadados do pacote.
+- Roteiro novo, com receptor e cabo um de cada vez e a Home aberta, ensaiado em chroot com o pacote e um mouse falso no `/sys`: caminho normal, os dois ligados no começo, Alloy aberto no começo, volta para a 0.3.0, mouse sem acesso e resposta negativa.
+
+No computador do usuário, em 26/12/2026, das 23:33 às 23:35, a instalação passou sem interrupção:
+
+- 0.4.0-1 instalada, com o binário igual ao do pacote e o auxiliar `2755 root:alloy-hid`.
+- Receptor, cabo e receptor de novo, um de cada vez, com a Home aberta: nas três vezes o cartão voltou sozinho a mostrar a carga.
+- Nas três, só a interface de controle do mouse ficou com acesso. Nada foi gravado nos aparelhos.
+
+**Sem ver neste candidato:** os cinco níveis em **Controles**, vistos no primeiro. A leitura deles não mudou.
+
+### Pacote da release v0.4.0 (27/12/2026)
+
+O responsável aprovou o merge do PR #146 e a tag. Compilado num Arch limpo, fora do computador do usuário.
+
+| Passo | Resultado |
+| --- | --- |
+| Tag | Anotada `v0.4.0` (objeto `608b08b`) no commit de merge `17cc7398f027e92abb4e1541f40bc7134c38708f`, criada à 00:00 (horário de Brasília) e enviada ao GitHub |
+| Origem | `make-source.sh` no commit do merge, antes da tag. Repetido depois com `v0.4.0`, deu a mesma receita e as mesmas somas de origem |
+| Compilações | Duas com `makepkg`, no mesmo Arch limpo dos candidatos, sem `makechrootpkg`. Os 62 itens instalados têm tipo, modo, dono e conteúdo idênticos. `.PKGINFO` e `.BUILDINFO` só diferem na data, e o `.MTREE`, nas datas e nas somas desses dois. Pacote da primeira: `alloy-engine-0.4.0-1-x86_64.pkg.tar.zst`, 5.508.914 bytes, SHA256 `b8d2022b11c533ac7c5ad8e3cde5a4e0242e72fff6e0cadda891f6ab3cce855c` |
+| Conteúdo | `namcap` com os mesmos cinco avisos. Sobre o segundo candidato, só mudam o CHANGELOG, o commit gravado no binário e os metadados |
+| Instalação e volta, em chroot | Por cima do segundo candidato, com volta para a 0.3.0, senha recusada, mouse sem acesso e janela fechada no meio |
+| Sistema real | Instalado às 00:04 por cima do segundo candidato. O programa é idêntico ao do pacote, **Sobre** mostra `0.4.0 · 17cc739`, e o acesso ao mouse passou pelo receptor. Nada foi gravado nos aparelhos |
+| Publicação | GitHub Releases `v0.4.0`, às 00:05, com o ok do responsável, o pacote e o `SHA256SUMS`. O pacote baixado da release é idêntico ao local |
+
+## REF-087 · Painéis no centro da janela
+
+Medido em 26/12/2026 no WebKitGTK do contêiner, com a interface compilada e IPC simulado, nas Configurações do Alloy e em todas as telas do A50, do VATA PRO e do DEX. Margens dos painéis até as bordas da janela, esquerda e direita, com a barra de rolagem sobreposta:
+
+| Janela  | Configurações, antes | Depois    | Configurações dos aparelhos, antes | Depois        |
+| ------- | -------------------- | --------- | ---------------------------------- | ------------- |
+| 1920 px | 680 / 440            | 560 / 560 | 352 / 288                          | 320 / 320     |
+| 1280 px | 360 / 120            | 272 / 272 | 106,8 / 42,8                       | 106,8 / 106,8 |
+
+- Com a barra clássica, de 21 px: 560 / 560 e 293 / 293 nas Configurações; 320 / 320 e 127,8 / 127,8 nos aparelhos.
+- A 360 e 780 px, o conjunto de lista e painéis tem margens iguais, de 24 px, sem rolagem horizontal.
+- Entre 937 e 1184 px, as margens não são iguais: os painéis ficam em 640 px, e o vazio cresce só à direita, até eles chegarem ao centro. A 950 px, a lista fica a 28,5 px da esquerda, e os painéis, a 41,5 px da direita; a 1110 px, 32 e 198 px.
+- A Home já estava no centro. Com a barra clássica, ela deixa de se deslocar quando a rolagem aparece.
+- Com o PR da pesquisa (REF-075) juntado localmente, as margens das Configurações são as mesmas, e o campo termina na borda direita dos painéis.
+- `tests/centering.test.mjs` calcula as margens a partir do CSS, de 360 a 3840 px, com e sem barra. Com o CSS anterior, os nove testes falham.
+
+**Falta:** ver no app instalado, no Hyprland do usuário.
+
+## REF-083 · Setas na direção e na paleta do VATA
+
+26/12/2026, sem teclado real. Tab entra pela opção marcada, e cada toque de seta aplica a opção vizinha, como já acontece com as setas de Brilho e Velocidade. Segurar a seta vale um passo, para não encadear alterações no teclado.
+
+- **Automatizado** (`tests/dom/vata-choices.test.mjs`): entrada do Tab, com e sem valor reconhecido; volta nas pontas; ordem da tela diferente da ordem dos valores; seta segurada; Alt, Ctrl e Super com seta ignorados; foco devolvido à opção depois da alteração pendente.
+- **Tela** (WebKitGTK em X11, IPC simulado com 250 ms por alteração, temas claro e escuro, mouse e teclado do sistema), com A Nuvem e Surmount: Tab, as quatro setas, Espaço na opção marcada (nada é enviado), seta segurada por 1,5 s (uma alteração), Tab e Shift+Tab saindo e voltando, e seta depois de um clique. O contorno só aparece depois de Tab.
+- **Corrigido no ensaio:** a borda do grupo de direção cortava o contorno de foco, que agora fica por dentro.
+- **Revisão** (26/12/2026, `b43a2e4`), no aplicativo compilado com VATA simulado, nos dois temas: sem defeitos. Setas em sequência rápida podem valer como uma, porque o grupo fica desabilitado até a alteração terminar.
+- **Não ensaiado:** o teclado real.
+
+## REF-084 · Foto inclinada no recorte largo
+
+26/12/2026. Uma posição fora do limite agora vai para o ponto permitido mais próximo, calculado de uma vez. Antes, o cálculo do recorte largo dependia da posição já limitada, e o ajuste seguinte movia a foto de novo.
+
+- **Automatizado** (`tests/framing.test.mjs`): limitar duas vezes dá o mesmo que limitar uma, e um passo na posição pedida nunca vira um salto, em 5 proporções, 4 escalas e 19 rotações, nos dois recortes. O teste falha com o cálculo anterior. Continuam valendo a garantia de que a imagem não some e a faixa que o núcleo aceita.
+- **Comparação com o cálculo anterior**, em 300 mil enquadramentos sorteados: no recorte largo, limitar de novo movia a foto em 14% dos casos, e agora em nenhum. No recorte quadrado, nada muda além do arredondamento, de no máximo 0,1% por eixo.
+- **Revisão** (26/12/2026, `b43a2e4`), no aplicativo compilado: foto larga inclinada junto da borda, por setas, arraste e roda, sem salto; salvar e reabrir devolve a mesma posição. Sem defeitos.
+
+## REF-085 · Home sem o botão de buscar dispositivos
+
+27/12/2026, sobre o commit `fbb7e03` do PR da v0.4.0.
+
+- `tests/dom/home-search.test.mjs`: só grade e lista ao lado do título, no sistema e na demonstração, com a detecção ligada e desligada; aparelho ligado, desligado e reconectado aparece sem nenhuma busca; descoberta com falha, indisponível ou degradada mantém **Buscar dispositivos** no aviso, que some ao recuperar. Com o botão antigo, sete dos oito testes falham. Os testes que clicavam no botão passaram a receber o inventário pelo canal, como no aplicativo.
+- `npm test`: 230 testes de unidade e 297 em DOM simulado, sem falha. `lint`, `typecheck` e `format:check` passaram. O Rust não mudou e não foi rodado de novo.
+- WebKitGTK do contêiner, com IPC simulado: Home nos dois temas, a 400 px e com a descoberta em falha.
+- Pela leitura do código (`discovery.rs` e `Supervisor::reconcile`): os eventos do udev e a conferência de 30 s incluem aparelhos novos só com a detecção ligada; F5 e **Recarregar** incluem sempre.
+
+**Sem ver no computador do usuário:** a Home sem o botão. A reconexão automática do mouse com a Home aberta já passou nele com o [segundo pacote candidato](#segundo-pacote-candidato-040-1-26122026).
+
+## REF-075 · Pesquisa nas Configurações
+
+- **Automático:** `tests/settings-search.test.mjs` confere os exemplos aprovados, as outras palavras nos dois idiomas e o catálogo. `tests/dom/settings-search.test.mjs` monta o App: filtro, contagem por categoria, ajuste no resultado, rolagem devolvida, Esc em três passos, Ctrl+F, diálogo sem filtro e abertura do aparelho. Também acha cada linha da página pelo próprio nome, devolve o foco à lupa quando o campo some e limpa a pesquisa quando uma importação termina com a linha escondida.
+- **WebKitGTK real, com IPC simulado (26/12/2026):** teclado e ponteiro por `xdotool`, nos dois temas, em 1104 × 720 e 360 × 640. Pesquisas "anima", "modo noturno", "layout", "bluetooth" e "notifica". A rolagem de 700 px voltou ao limpar por Esc e pelo X. Sem rolagem horizontal. Em 360 px, Esc e X devolvem o foco à lupa. A prévia e a falha de uma importação, com a busca trocada durante a escolha do arquivo, aparecem na tela (escuro em 360 px, claro em 1104 px).
+- **Depois de juntar a main com a v0.4.0 e a REF-087 (27/12/2026):** os roteiros do WebKitGTK repetidos com os mesmos resultados. Painéis a 560 / 560 px das bordas em 1920 e a 272 / 272 em 1280, com o campo alinhado à borda direita deles.
+- **Movimento (27/12/2026):** o bloco que a busca traz sobe como os cards (REF-070); os que já estavam, e a página devolvida ao limpar, não se movem. `tests/dom/motion.test.mjs` confere. Com a pesquisa ativa, os painéis seguem no centro: 560 / 560 e 272 / 272.
+- **Falta:** ver no aplicativo instalado, no Hyprland, e ouvir com leitor de tela.

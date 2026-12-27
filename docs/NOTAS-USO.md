@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Evitar textos explicativos sobre o funcionamento interno da interface (tooltips e notas do tipo "como isso funciona"): manter apenas mensagens curtas que informem um fato ou um estado úteis ao usuário. Manter tudo padronizado: usar somente as cores, os tamanhos e os espaçamentos já definidos no Design System (quadro Foundations do Figma: https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65), sem inventar valores novos; se faltar um valor, defini-lo primeiro no Figma a partir dos tokens existentes. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 10 referências pendentes — nenhuma de interface, 2 de lógica e 8 de prototipação.
+**Resumo:** 3 referências pendentes — nenhuma de interface, nenhuma de lógica e 3 de prototipação.
 
 ## Ordem de execução
 
@@ -125,9 +125,9 @@ Prototipar com os componentes e tokens do Foundations, nos dois temas, e entrega
 | 2     | REF-042 | Prévia animada, efeito por efeito                               | REF-041, Onda 2                           |
 | 3     | REF-043 | Tecla pressionada acende e esmaece na prévia (PR #84, concluída) | Onda 2                                    |
 | 4     | REF-025 | Novos layouts e formatos de teclado                             | Onda 3a                                   |
-| 5     | REF-048 | Tela do mouse Logitech DEX: prototipar só o que ele controla    | Aprovada; tela em revisão                 |
+| 5     | REF-048 | Tela do mouse Logitech DEX: prototipar só o que ele controla    | Concluída na v0.4.0                       |
 | 6     | REF-049 | Não exibir o P/N do periférico na interface (concluída)         | Aplicar a todas as telas de Identificação |
-| 7     | REF-050 | Controles do mouse em dois cards, com níveis de DPI na memória  | Tela na main; falta gravar pelo app       |
+| 7     | REF-050 | Controles do mouse em dois cards, com níveis de DPI na memória  | Concluída na v0.4.0                       |
 | 8     | REF-051 | Perfis do mouse: faixa de perfis (ideia futura)                 | Guardada; depende de remapear botões      |
 
 ### Onda 6 — Personalizar a imagem dos periféricos
@@ -143,6 +143,8 @@ Uma referência por PR, nesta ordem. Antes do código, o usuário aprova o prot�
 As REFs 066 e 067 chegam juntas ao usuário: sem o enquadramento, a tela de importação fica diferente do protótipo.
 
 ### Onda 7 — Mouse DEX, balanço invertido, botões de janela e animações (v0.4.0)
+
+**Concluída em 27/12/2026**, com a publicação da v0.4.0.
 
 Os itens 1 e 2 andam em sequência; os itens 3 a 6 são independentes e podem andar em paralelo com eles. A REF-070 começa só depois que os outros estiverem prontos.
 
@@ -161,21 +163,23 @@ Os itens 1 e 2 andam em sequência; os itens 3 a 6 são independentes e podem an
 1. Leitura do mouse real, só no canal Dev (PR #102).
 2. Ajuste ao vivo de DPI, LOD e taxa.
 3. [Ensaio dos níveis](../diagnosticos/logitech-dex/PERFIL.md#ensaio-dos-níveis-de-dpi--ref-050), com quatro gravações. Não depende do passo 2.
-4. **Gravar no mouse** no aparelho, depois dos passos 2 e 3.
-5. Liberação na Stable, com a regra udev no pacote.
+4. **Gravar no mouse** no aparelho, depois dos passos 2 e 3. [Passou](../TESTING.md#gravação-no-aparelho--26122026) em 26/12/2026, com quatro gravações.
+5. Liberação na Stable, com a regra udev no pacote. Ler, ajustar e gravar sem variável, [testado só com mouse simulado](../TESTING.md#mouse-dex-na-stable-e-no-pacote) na Stable. Merge do PR #138 autorizado pelo usuário em 26/12/2026.
 
 **Fora da v0.4.0:** as REFs 068 e 075 passaram para a Onda 8, e a REF-051 segue guardada como ideia.
 
 ### Onda 8 — Pesquisa, cor por tecla, bloqueio do A50 e acertos pequenos (v0.5.0)
 
-Escopo aprovado pelo usuário em 26/12/2026. Os itens são independentes e podem andar em paralelo. Desenho, investigação e código em branch podem começar já; o merge de código espera a publicação da v0.4.0.
+Escopo aprovado pelo usuário em 26/12/2026. Os itens são independentes e podem andar em paralelo. Desenho, investigação e código em branch podem começar já; o merge de código esperava a v0.4.0, publicada em 27/12/2026.
 
 | Ordem | REF              | O que é                                                                  | Depende de                                                           |
 | ----- | ---------------- | ------------------------------------------------------------------------ | -------------------------------------------------------------------- |
 | 1     | REF-083, REF-084 | Setas do teclado nos grupos de opções do VATA; foto inclinada sem saltos | —                                                                    |
-| 2     | REF-075          | Pesquisa nas Configurações                                               | Aprovação no Figma                                                   |
+| 2     | REF-075          | Pesquisa nas Configurações                                               | —                                                                    |
 | 3     | REF-082, REF-042 | Cor por tecla no Customizável, com a prévia dele                         | Aprovação no Figma; ensaio no teclado, com autorização para gravar   |
 | 4     | REF-068          | Causa do bloqueio de segurança do A50 e, se for o caso, aviso na tela    | Investigação no código; aprovação no Figma só se houver mudança visual |
+| 5     | REF-087          | Painéis das Configurações no centro da janela                            | —                                                                      |
+| 6     | REF-085          | Home sem o botão de buscar dispositivos                                  | —                                                                      |
 
 A autorização do escopo não cobre gravações no teclado nem no headset: cada ensaio pede a sua.
 
@@ -545,6 +549,22 @@ Ajustes de aparência, layout e padronização de componentes com referência vi
 - **Critérios de aceite:** O ícone da bandeja é branco, do mesmo tamanho de antes; os outros ícones do Alloy continuam azuis.
 - **Relacionada:** REF-021.
 - **Evidência:** pedido do usuário por voz em 25/12/2026.
+
+### REF-085 — Remover o botão de buscar dispositivos da Home
+
+- **Data:** 27/12/2026
+- **Status:** Concluída (27/12/2026, merge do PR #147, depois da publicação da v0.4.0). O usuário aprovou o merge em 27/12/2026. Revisada em outra sessão do Claude, no commit `02f5a81`. Na Onda 8 (v0.5.0).
+- **Área:** Home
+- **Categoria:** Interface
+- **Pedido do usuário:** Remover o botão ao lado de **Mostrar grade** e **Mostrar lista**. Ele nunca o pediu.
+- **Comportamento anterior:** O botão buscava os aparelhos de novo. O Figma nunca o teve: todas as Homes mostram só grade e lista.
+- **Solução:** O botão saiu. Na demonstração, saiu também o **Buscar dispositivos** que aparecia com a detecção desligada e não fazia nada. **Buscar dispositivos** continua só no aviso de falha da descoberta.
+- **Sem o botão:**
+  - Com **Detecção automática** ligada, que é o padrão, a Home mostra sozinha o que foi ligado, desligado ou reconectado, e confere tudo de novo a cada 30 s.
+  - Com ela desligada, um aparelho ligado ou reconectado depois de abrir o Alloy só aparece com F5, com **Recarregar** no botão direito, ao religar a opção ou ao reabrir o Alloy. A tela não diz isso.
+- **Critérios de aceite:** só grade e lista ao lado do título, nos dois temas; aparelhos aparecem, somem e voltam sem busca; a falha da descoberta mantém uma saída.
+- **Relacionadas:** REF-001 e REF-011.
+- **Evidência:** [validação](../TESTING.md#ref-085--home-sem-o-botão-de-buscar-dispositivos).
 
 ## Lógica e comportamento funcional
 
@@ -1211,7 +1231,7 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
 ### REF-048 — Prototipar a tela do mouse Logitech DEX com apenas os controles efetivos, sem expor o modo host
 
 - **Data:** 18/12/2026
-- **Status:** Tela Configurações aprovada pelo usuário em 23/12/2026, nos dois temas, como está no Figma: [Escuro](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=743-30760), [Claro](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=743-31550). Implementada em 23/12/2026 no PR #99. A leitura do mouse real entrou depois, só no Dev, e [passou no aparelho](../TESTING.md#resultado-no-aparelho--25122026) em 25/12/2026. As notificações de bateria valem também para o mouse. Pelo cabo, Firmware do receptor aparece como "Indisponível"; sem resposta do mouse, só valem as linhas que o receptor informa. Investigação de bancada concluída no PR #54, mesclado em 20/12/2026; a matriz está em `LOGITECH_DEX.md`.
+- **Status:** Concluída (27/12/2026, publicada na v0.4.0). Tela Configurações aprovada pelo usuário em 23/12/2026, nos dois temas, como está no Figma: [Escuro](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=743-30760), [Claro](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=743-31550). Implementada em 23/12/2026 no PR #99. A leitura do mouse real entrou depois, só no Dev, e [passou no aparelho](../TESTING.md#resultado-no-aparelho--25122026) em 25/12/2026. As notificações de bateria valem também para o mouse. Pelo cabo, Firmware do receptor aparece como "Indisponível"; sem resposta do mouse, só valem as linhas que o receptor informa. Investigação de bancada concluída no PR #54, mesclado em 20/12/2026; a matriz está em `LOGITECH_DEX.md`.
 - **Área:** Mouse (Logitech G PRO X SUPERLIGHT 2 DEX) / tela de controles e Configurações
 - **Categoria:** Prototipação e Design System (exige aprovação no Figma antes de implementar)
 - **Comportamento atual:** O DEX está suspenso para interface e código de produto. A bancada mostrou que DPI X/Y, LOD e taxa de relatórios só aceitam escrita no modo host, que é temporário: o mouse voltou ao modo onboard após cerca de 342 s sem uso, ao desligar e religar e, conforme o transporte, na troca de conexão. No modo onboard, os três ajustes foram recusados.
@@ -1263,7 +1283,7 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
 ### REF-050 — Tela de Controles do mouse em dois cards, sem card de Perfis
 
 - **Data:** 20/12/2026
-- **Status:** Protótipo aprovado pelo usuário em 22/12/2026, nos dois temas: [Escuro](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=743-30305), [Claro](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=743-31096) e nível não gravado ([Escuro](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=907-25366), [Claro](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=907-26089)). Tela implementada só com mouse simulado no PR #97, mesclado em 23/12/2026 com o ok do usuário. No mesmo dia ele liberou encontrar e ler o mouse real, só leitura; a leitura [passou no aparelho](../TESTING.md#resultado-no-aparelho--25122026) em 25/12/2026, e gravar no mouse real segue desligado. O ajuste ao vivo tem código desde 25/12/2026, desligado por padrão, e [passou no aparelho](../TESTING.md#ajuste-ao-vivo-no-aparelho--26122026) em 26/12/2026. No mesmo dia passou o [ensaio dos níveis](../diagnosticos/logitech-dex/PERFIL.md#ensaio-dos-níveis-de-dpi--ref-050), com quatro gravações e o original devolvido.
+- **Status:** Concluída (27/12/2026, publicada na v0.4.0). Protótipo aprovado pelo usuário em 22/12/2026, nos dois temas: [Escuro](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=743-30305), [Claro](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=743-31096) e nível não gravado ([Escuro](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=907-25366), [Claro](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=907-26089)). Tela implementada só com mouse simulado no PR #97, mesclado em 23/12/2026 com o ok do usuário. No mesmo dia ele liberou encontrar e ler o mouse real, só leitura; a leitura [passou no aparelho](../TESTING.md#resultado-no-aparelho--25122026) em 25/12/2026. O ajuste ao vivo tem código desde 25/12/2026, desligado por padrão, e [passou no aparelho](../TESTING.md#ajuste-ao-vivo-no-aparelho--26122026) em 26/12/2026. No mesmo dia passou o [ensaio dos níveis](../diagnosticos/logitech-dex/PERFIL.md#ensaio-dos-níveis-de-dpi--ref-050), com quatro gravações e o original devolvido. A gravação pelo app [passou no aparelho](../TESTING.md#gravação-no-aparelho--26122026) na mesma data. Os três entram na Stable, sem variável.
 - **Área:** Mouse (Logitech G PRO X SUPERLIGHT 2 DEX) / Controles
 - **Categoria:** Prototipação e Design System (estrutura da tela e botão Gravar no mouse, reutilizando componente existente)
 - **Comportamento atual:** O protótipo empilha o cartão Sensibilidade e sensor sobre o cartão Perfis. Ao expandir o Ajuste avançado de DPI, o cartão Perfis é deslocado, e a área entre os dois fica vazia quando o ajuste está recolhido. O cartão Perfis só mostra o perfil em uso, sem controle associado.
@@ -1923,10 +1943,10 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 ### REF-068 — Guardar e mostrar o motivo do bloqueio de segurança do A50
 
 - **Data:** 23/12/2026
-- **Status:** Pendente — na Onda 8 (v0.5.0), por decisão do usuário em 26/12/2026. Causa provável, sem prova: uma consulta sem resposta ao abrir o Alloy (26/12/2026). O motivo do próximo bloqueio já fica guardado (24/12/2026). Aviso na tela implementado, à espera do merge.
-- **Solução parcial:** O primeiro motivo de cada bloqueio entra uma vez em **Configurações → Registros do aplicativo**, como `a50_usb_block`, com a hora, a operação e o tipo de falha. Uma base já bloqueada ao abrir o Alloy aparece como `already_blocked`. [Códigos e validação](../TESTING.md#ref-068--motivo-do-bloqueio-de-segurança-do-a50).
+- **Status:** Concluída (27/12/2026, merge do PR #142, autorizado pelo usuário). Revisada em outra sessão do Claude, no commit `36027f7`. Na Onda 8 (v0.5.0). O motivo do bloqueio fica guardado desde 24/12/2026, e a tela avisa quando a base está bloqueada. A causa da ocorrência de 23/12/2026 não foi provada.
+- **Motivo guardado:** O primeiro motivo de cada bloqueio entra uma vez em **Configurações → Registros do aplicativo**, como `a50_usb_block`, com a hora, a operação e o tipo de falha. Uma base já bloqueada ao abrir o Alloy aparece como `already_blocked`. [Códigos e validação](../TESTING.md#ref-068--motivo-do-bloqueio-de-segurança-do-a50).
 - **Aviso na tela:** [prancha REF-068](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/?node-id=982-98257), aprovada pelo usuário em 26/12/2026. Uma linha abaixo do título em Controles e em Configurações, e acima dos slots no Equalizador: “Base bloqueada por segurança. Reconecte o cabo USB da base para liberar.” **Ler memória** não aparece nesse estado, porque não solta a base. A Home e o cabeçalho continuam com “Sem resposta”, sem notificação nova. [Validação](../TESTING.md#ref-068--aviso-de-base-bloqueada).
-- **Falta:** Confirmar a causa pelo registro quando o bloqueio se repetir e ver o aviso no A50 real.
+- **Sem prova no aparelho:** o aviso com o A50 real, inclusive sumir ao reconectar a base, e a correção entre Stable e Dev com as duas janelas abertas. Não provocar o bloqueio. Quando ele se repetir, ler o motivo nos registros antes de reconectar; se a causa for do Alloy, abrir outra referência.
 - **Área:** ASTRO A50 / Conexão / Segurança
 - **Categoria:** Investigação de falha
 - **Comportamento observado:** No ensaio das REFs 012 e 016, os slots não apareceram ao abrir o Equalizador nem ao religar o headset, e o painel mostrou "Leitura da memória indisponível". A base tinha um bloqueio de segurança criado às 12h02 daquele dia, horas antes do ensaio. Ele só saiu ao reconectar o USB da base; depois, a leitura funcionou.
@@ -1967,7 +1987,7 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 ### REF-070 — Enriquecer as animações do Alloy e fazer a opção de reduzi-las poupar CPU
 
 - **Data:** 24/12/2026
-- **Status:** Pendente — só registrada. Fica no fim da fila, para depois das outras referências, por pedido do usuário.
+- **Status:** Concluída (26/12/2026, PR #145), para a v0.4.0. Merge autorizado pelo usuário. Revisada sem defeitos no `d78b35b`. [Desenho](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/?node-id=985-98948) aprovado pelo usuário no mesmo dia. O [catálogo de animações](ANIMACOES.md) e a regra no AGENTS.md, pedidos por ele, fazem a função nova já nascer animada. [Validação e CPU](../TESTING.md#ref-070--animações-da-interface). Falta ver no computador do usuário.
 - **Área:** Toda a interface; Configurações → Aparência
 - **Categoria:** Prototipação, interface e desempenho
 - **Comportamento atual** (código conferido em 24/12/2026, `eab7c18`):
@@ -1983,10 +2003,7 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
   - Com a opção desligada, não basta zerar a duração: o trabalho por trás da animação (temporizadores, quadros, desfoques) também não deve rodar.
   - Toda animação nova obedece à opção e ao movimento reduzido do sistema, inclusive em menus, tooltips e diálogos, e para com a janela fora de vista.
   - A animação não atrasa cliques, teclado nem foco, e nenhuma informação depende só dela.
-- **A decidir no protótipo:**
-  - Se a opção continua uma chave ou ganha um nível intermediário, como "reduzidas".
-  - Se ela continua parando também a prévia do teclado, que tem a própria chave, **Animações da prévia RGB**.
-  - Se os tooltips passam a ter animação; o [Design System](../DESIGN_SYSTEM.md) hoje os define sem.
+- **Decidido no protótipo:** a opção continua uma chave só e continua parando também a prévia do teclado. Os tooltips seguem sem animação.
 - **Critérios de aceite:**
   - Protótipo aprovado pelo usuário, nos temas claro e escuro.
   - Com a opção desligada, nenhuma animação roda em nenhuma tela, menu ou diálogo.
@@ -2065,12 +2082,14 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 ### REF-075 — Pesquisa inteligente nas Configurações
 
 - **Data:** 25/12/2026
-- **Status:** Pendente — na Onda 8 (v0.5.0), por decisão do usuário em 26/12/2026. Protótipo no Figma antes do código.
+- **Status:** Concluída (27/12/2026, merge do PR #143, autorizado pelo usuário). Revisada em outra sessão do Claude, no commit `f12f086`. Na Onda 8 (v0.5.0). Falta ver no aplicativo instalado. O usuário aprovou o [protótipo](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=972-94904) em 26/12/2026. A v0.4.0 foi publicada em 27/12/2026.
 - **Área:** Configurações
 - **Categoria:** Prototipação e interface
 - **Comportamento desejado:** Uma barra de pesquisa que ajude a achar uma configuração, mesmo sem o nome exato dela.
 - **Diretrizes:** Desenhar primeiro no Figma e só programar depois da aprovação do usuário.
-- **A decidir no protótipo:** onde a barra fica; se filtra a página ou leva até a opção; se alcança também as Configurações de cada aparelho; que sinônimos reconhece, em português e em inglês.
+- **Decidido no protótipo:** campo compacto na linha do título, com só a lupa na janela estreita; filtra a página e mantém os controles; alcança as Configurações de cada aparelho, abrindo a tela dele; reconhece outras palavras nos dois idiomas. Regra em [APP_SETTINGS.md](../APP_SETTINGS.md#pesquisa).
+- **Critérios de aceite:** achar cada linha pelo nome e pelas palavras da prancha, sem exigir acento; mudar o ajuste no próprio resultado; limpar ou Esc devolver a página onde estava; funcionar nos dois temas, nos dois idiomas e em 360 px.
+- **Resultado:** [validação da REF-075](../TESTING.md#ref-075--pesquisa-nas-configurações).
 - **Evidência:** pedido do usuário por voz em 25/12/2026.
 
 ### REF-076 — Dados de Sobre fora do leitor de tela
@@ -2138,20 +2157,21 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 ### REF-083 — Setas do teclado nos grupos de opções do VATA
 
 - **Data:** 26/12/2026
-- **Status:** Pendente — na Onda 8 (v0.5.0), por decisão do usuário em 26/12/2026.
+- **Status:** Concluída (27/12/2026, merge do PR #140, autorizado pelo usuário). Revisada em outra sessão do Claude, sem defeitos, no commit `b43a2e4`. Na Onda 8 (v0.5.0). Falta ver no teclado real.
 - **Área:** Teclado / Iluminação / Direção e paleta
 - **Categoria:** Lógica
 - **Comportamento atual:** Os botões de direção e de paleta se declaram como grupo de opções (`radiogroup`), mas as setas não trocam a opção; só Tab com Espaço ou Enter.
 - **Comportamento desejado:** Tab entra no grupo pela opção marcada, e as setas passam de uma opção a outra.
-- **A decidir na implementação:** se a seta já aplica a opção ou só move o foco. Aplicar grava no teclado a cada passo.
+- **Decidido na implementação:** cada toque de seta aplica a opção vizinha, como em Brilho e Velocidade. Segurar a seta vale um passo só.
 - **Critérios de aceite:** direção e paleta funcionam só com o teclado, com teste, e respeitam o contorno da REF-078.
 - **Relacionadas:** REF-041 e REF-078.
+- **Resultado:** [validação da REF-083](../TESTING.md#ref-083--setas-na-direção-e-na-paleta-do-vata).
 - **Evidência:** revisão do código, `src/features/vata/controls.tsx`.
 
 ### REF-084 — Foto inclinada salta no enquadramento largo
 
 - **Data:** 26/12/2026
-- **Status:** Pendente — na Onda 8 (v0.5.0), por decisão do usuário em 26/12/2026.
+- **Status:** Concluída (27/12/2026, merge do PR #140, autorizado pelo usuário). Revisada em outra sessão do Claude, sem defeitos, no commit `b43a2e4`. Na Onda 8 (v0.5.0).
 - **Área:** Editar dispositivo / Enquadramento
 - **Categoria:** Lógica
 - **Comportamento atual:** No recorte largo do teclado, com a foto inclinada e empurrada na diagonal, o ajuste seguinte move a foto de novo. A imagem não some.
@@ -2159,4 +2179,25 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 - **Comportamento desejado:** Limitar duas vezes dá o mesmo que limitar uma.
 - **Critérios de aceite:** teste dessa regra em várias proporções, escalas e rotações; o recorte quadrado não muda.
 - **Relacionada:** REF-067.
+- **Resultado:** [validação da REF-084](../TESTING.md#ref-084--foto-inclinada-no-recorte-largo).
 - **Evidência:** cálculo repetido em 26/12/2026 com o código da `main`.
+
+### REF-087 — Painéis das Configurações fora do centro
+
+- **Data:** 26/12/2026
+- **Status:** Concluída (27/12/2026, merge do PR #148, depois da publicação da v0.4.0). O usuário aprovou a correção em 27/12/2026, com a imagem do antes e depois. Revisada em outra sessão do Claude, no commit `b8c857a`. Na Onda 8 (v0.5.0). Falta ver no app instalado, no Hyprland.
+- **Área:** Configurações e telas dos aparelhos
+- **Categoria:** Interface e consistência visual
+- **Comportamento anterior:** Os painéis das Configurações ficavam 120 px à direita do centro: a 1920 px de largura, 680 px livres à esquerda e 440 px à direita. O Figma tinha o mesmo desvio.
+- **Causa:** O que estava no centro era o conjunto de lista de categorias e painéis. A lista não tem fundo, então só os painéis pesam na tela. Nas telas dos aparelhos, a barra lateral de 64 px causava um desvio de 32 px. A barra de rolagem sobreposta não influi; a clássica, que ocupa 21 px, somava mais 10,5 px para o outro lado. Abaixo de 800 px, a margem direita também era até 8 px maior que a esquerda.
+- **Comportamento desejado:** Painéis no centro da janela, com e sem barra de rolagem, sempre que houver largura para isso.
+- **Solução:** O lado direito repete a largura da lista ou da barra lateral. Os painéis das Configurações continuam com até 800 px. O centro não os deixa com menos de 640 px. Entre 937 e 1184 px de janela há uma transição: os painéis ficam em 640 px, e o vazio à direita cresce até eles chegarem ao centro. Até 936 px, o conjunto ocupa a janela, com margens iguais.
+- **Critérios de aceite:**
+  - Configurações: painéis no centro a partir de 1184 px de janela; até 936 px, conjunto com margens iguais; entre os dois, a transição, sem passar do centro.
+  - Telas dos aparelhos: conteúdo no centro a partir de 1104 px; abaixo disso, margens iguais ao lado da barra lateral.
+  - O mesmo com a barra de rolagem sobreposta e com a clássica, sem rolagem horizontal em 360 px.
+  - Pesquisa da REF-075 alinhada à borda direita dos painéis.
+- **Protótipo:** [prancha no Figma](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=991-150238).
+- **Resultado:** [validação da REF-087](../TESTING.md#ref-087--painéis-no-centro-da-janela).
+- **Relacionadas:** REF-006 e REF-075.
+- **Evidência:** pedido do usuário por voz em 26/12/2026.

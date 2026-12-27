@@ -81,20 +81,6 @@
   fill-opacity: 0.78;
 }
 
-/* Transições da REF-042: a duração vem do componente (300 ms ao ligar e
-   apagar, 200 ms nas demais mudanças). Com movimento reduzido, a duração zero
-   do `data-motion` prevalece. */
-.vata-key :is(.vata-key-cap, .vata-key-halo, .vata-legend) {
-  transition-property: fill, stroke, stroke-opacity;
-  transition-duration: var(--vata-transition);
-  transition-timing-function: linear;
-}
-
-/* Efeito em movimento: cada passo já é um quadro, sem transição por cima. */
-[data-moving] > .vata-key :is(.vata-key-cap, .vata-key-halo, .vata-legend) {
-  transition-duration: 0ms;
-}
-
 /* Emissão: legenda e frestas na cor calculada; o halo só amplia o contorno. O
    ganho do brilho enfraquece as frestas e aproxima a legenda da cor neutra. No
    movimento, `--vata-level` é a claridade de cada tecla, de 0 (como apagada)
@@ -149,8 +135,7 @@
 }
 
 /* Tecla pressionada (REF-043): tokens Teclado/Fresta iluminada e
-   Teclado/Legenda iluminada. Com movimento reduzido, a duração zero do
-   `data-motion` apaga de uma vez. */
+   Teclado/Legenda iluminada. O esmaecer está em `styles/motion.css`. */
 .vata-key-pressed {
   fill: rgb(77 224 237 / 51%);
   stroke: #bef1f9;
@@ -161,16 +146,6 @@
 :root[data-theme="light"] .vata-key-pressed {
   fill: rgb(36 170 193 / 41%);
   stroke: #185f71;
-}
-
-.vata-key-pressed[data-phase="fading"] {
-  animation: vata-key-fade 600ms linear forwards;
-}
-
-@keyframes vata-key-fade {
-  to {
-    opacity: 0;
-  }
 }
 
 .vata-preview-caption {
@@ -285,7 +260,6 @@
 
 .vata-chevron {
   flex: none;
-  transition: transform 140ms ease;
 }
 
 .vata-chevron[data-open="true"] {
@@ -431,6 +405,11 @@
   color: var(--astro-value);
   font-weight: 600;
   box-shadow: inset 0 0 0 1px var(--alloy-accent);
+}
+
+/* Por dentro: a borda arredondada do grupo cortaria o contorno de fora. */
+.vata-segmented button:focus-visible {
+  outline-offset: -4px;
 }
 
 /* Cor e paleta */

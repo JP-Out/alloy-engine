@@ -32,7 +32,7 @@ _alloy_hid_helper() {
 
 post_install() {
   _alloy_hid_helper
-  echo ">>> alloy-engine: reconecte o ASTRO A50 e o VATA PRO uma vez para as regras udev valerem."
+  echo ">>> alloy-engine: reconecte o ASTRO A50, o VATA PRO e o mouse DEX (receptor e cabo) uma vez para as regras udev valerem."
 }
 
 post_upgrade() {
@@ -40,5 +40,9 @@ post_upgrade() {
   # A regra do VATA PRO é nova na 0.2.0.
   if [ "$(vercmp "$2" 0.2.0)" -lt 0 ]; then
     echo ">>> alloy-engine: reconecte o VATA PRO uma vez para a regra udev valer."
+  fi
+  # A regra do mouse DEX é nova na 0.4.0.
+  if [ "$(vercmp "$2" 0.4.0)" -lt 0 ]; then
+    echo ">>> alloy-engine: reconecte o mouse DEX (receptor e cabo) uma vez para a regra udev valer."
   fi
 }

@@ -46,6 +46,7 @@ import {
   type ScreenHistory,
 } from "./features/navigation/history";
 import { useHistoryButtons } from "./features/navigation/history-buttons";
+import { useRouteMotion } from "./features/navigation/route-motion";
 import {
   documentReloaded,
   holdScroll,
@@ -66,6 +67,7 @@ import { DexPage } from "./features/dex/page";
 import { isDemoInventory } from "./features/vata/model";
 import { VataLighting } from "./features/vata/page";
 import { VataSettings } from "./features/vata/settings";
+import { visibleDevices } from "./features/home/model";
 import { SettingsPage } from "./features/settings/settings-page";
 import { useSettings } from "./features/settings/use-settings";
 import type { DeviceId, DeviceSnapshot, SessionRoute } from "./lib/contracts";
@@ -79,6 +81,7 @@ import {
   saveRoute,
 } from "./lib/ipc";
 import { resolveLocale } from "./lib/locale";
+import { stopMotion } from "./lib/motion";
 
 function useSystemPreference(query: string) {
   const subscribe = useCallback(
@@ -208,6 +211,11 @@ function AppContent({
     () => effectiveDevices(original, preferences),
     [original, preferences],
   );
+  // Os mesmos aparelhos que a Home mostra (REF-075).
+  const searchDevices = useMemo(
+    () => visibleDevices(devices, prefs?.showDisconnected),
+    [devices, prefs?.showDisconnected],
+  );
   // REF-020: a reconexão, a troca de porta ou uma descoberta tardia geram
   // outro ID de sessão. Quando mudam as unidades reconhecidas sem identidade
   // persistente (ID ou modelo), as configurações são relidas para projetar as
@@ -322,6 +330,7 @@ function AppContent({
     documentRoot.dataset.theme = effectiveTheme;
     documentRoot.dataset.motion = reducedMotion ? "off" : "on";
     documentRoot.lang = locale;
+    if (reducedMotion) stopMotion();
   }, [effectiveTheme, locale, reducedMotion]);
 
   useLayoutEffect(() => {
@@ -383,6 +392,7 @@ function AppContent({
     restore(card ?? heading.current);
     homeContext.current = null;
   }, [route, settingsOpen]);
+  useRouteMotion(routeContent, route, settingsOpen);
 
   function navigate(next: Route, accessed = false) {
     setRoute(next);
@@ -491,6 +501,13 @@ function AppContent({
     if (next) go({ route: next, settings: false });
   }
 
+  /** Resultado da pesquisa nas Configurações (REF-075). */
+  function openDeviceSettings(id: DeviceId) {
+    const target = devices.find((item) => item.id === id);
+    const next = target && deviceRoute(target);
+    if (next) go({ route: { ...next, view: "settings" }, settings: false });
+  }
+
   function chooseDeviceView(view: DeviceView) {
     // À espera do inventário, a tela restaurada fica indicada, mas só muda
     // depois de o periférico ser confirmado; voltar à Home continua valendo.
@@ -576,8 +593,9 @@ function AppContent({
       motion: reducedMotion ? "off" : "on",
     },
   }));
-  // A recarga é um pedido explícito: o inventário é enumerado de novo, como
-  // pelo botão Atualizar da Home, sem escrita física; uma vez por documento.
+  // A recarga é um pedido explícito: o inventário é enumerado de novo, sem
+  // escrita física, uma vez por documento. Com a detecção automática desligada,
+  // é assim que a Home inclui um aparelho ligado depois (REF-085).
   const [reloaded] = useState(documentReloaded);
   const reloadRefreshed = useRef(false);
   const refreshAfterReload = useEffectEvent(() => inventory.refresh());
@@ -616,12 +634,14 @@ function AppContent({
           devices={devices.filter(
             ({ persistentIdentity }) => persistentIdentity,
           )}
+          searchDevices={searchDevices}
           reducedMotion={reducedMotion}
           inventorySource={inventory.snapshot?.source}
           channel={channel}
           panelRef={settingsPanel}
           initialScroll={panelScroll}
           onRestored={() => setPanelScroll(0)}
+          onOpenDevice={openDeviceSettings}
           onBack={toggleSettings}
         />
       )}
@@ -670,6 +690,7 @@ function AppContent({
                 })),
               ]}
               customOrder={store.snapshot?.customOrder ?? []}
+              reducedMotion={reducedMotion}
               view={homeDisplay}
               viewBusy={homeView.busy}
               viewError={homeView.error}

@@ -37,6 +37,9 @@ pub(crate) const RECOVERY: &str = "astro-eq-recovery";
 /// Intents and outcomes of the VATA PRO lighting writes (07.5). A directory of
 /// its own: earlier binaries never scan it, so they cannot misread it.
 pub(crate) const VATA_RECOVERY: &str = "vata-recovery";
+/// Backups and outcomes of the saves in the memory of the DEX. Never scanned:
+/// what closes a connection is its block in [`BLOCKED`].
+pub(crate) const DEX_RECOVERY: &str = "dex-recovery";
 /// Identifier whose legacy `astro-usb-blocked/` old binaries read (D1).
 pub(crate) const STABLE_IDENTIFIER: &str = crate::channel::STABLE.identifier;
 const DEV_IDENTIFIER: &str = crate::channel::DEVELOPMENT.identifier;

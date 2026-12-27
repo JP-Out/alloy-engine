@@ -197,10 +197,15 @@ impl BatteryEpisode {
         if percent > 100 {
             return false;
         }
-        if self.latched && percent >= self.notified_threshold.saturating_add(5) {
+        if self.recovers(percent) {
             self.latched = false;
         }
         !self.latched && threshold.is_some_and(|limit| percent <= limit)
+    }
+
+    /// This percentage would end an episode already announced.
+    pub fn recovers(&self, percent: u8) -> bool {
+        self.latched && percent >= self.notified_threshold.saturating_add(5)
     }
 
     pub fn accepted(&mut self, threshold: u8) {
