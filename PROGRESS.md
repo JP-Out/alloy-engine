@@ -273,4 +273,4 @@ Cards, telas, listas, chaves e janelas com movimento curto; desligada, a opção
 
 ## Release v0.4.0 · em preparação · 26/12/2026
 
-Versão e [CHANGELOG](CHANGELOG.md) preparados, com a Onda 7 inteira: mouse DEX (ler, ajustar e gravar), balanço invertido, botões da janela, animações e correções. A Onda 8 fica para a `v0.5.0`. As verificações do CI [passaram fora do GitHub](TESTING.md#release-v040), exceção que o responsável repetiu só para esta versão. Antes da tag, faltam o pacote candidato, a instalação no computador do usuário, a conferência do acesso ao mouse e o ok dele.
+Versão e [CHANGELOG](CHANGELOG.md) preparados, com a Onda 7 inteira: mouse DEX (ler, ajustar e gravar), balanço invertido, botões da janela, animações e correções. A Onda 8 fica para a `v0.5.0`. As verificações do CI [passaram fora do GitHub](TESTING.md#release-v040), exceção que o responsável repetiu só para esta versão. O pacote candidato [passou em Arch limpo](TESTING.md#pacote-candidato-040-1-26122026). Antes da tag, faltam a instalação no computador do usuário, a conferência do acesso ao mouse e o ok dele.

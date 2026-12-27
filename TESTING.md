@@ -3122,3 +3122,17 @@ As duas versões compiladas (`badaa2b` e a tag `v0.3.0`), canal Dev, WebKitGTK e
 | A 0.4.0 abre de novo | Tema e nome mantidos; banco íntegro |
 
 O código que lê e grava as preferências é o mesmo nas duas versões. Pelo código, a 0.3.0 não lê `dex-recovery/` e respeita o bloqueio de conexão que a 0.4.0 deixa em `astro-usb-blocked/`. O ensaio não cobre o pacote, o auxiliar nem aparelhos reais.
+
+### Pacote candidato 0.4.0-1 (26/12/2026)
+
+Gerado no commit `9e81150`, fora do computador do usuário. Não é o pacote da release, que sai do checkout da tag.
+
+| Verificação | Resultado |
+| --- | --- |
+| Compilação | `makepkg` num Arch limpo criado com `pacstrap`, em chroot, sem o `makechrootpkg`, que pede systemd. WebKitGTK 2.54.6, Node 26.15.1 e Rust 1.100.1. 5.493.965 bytes, SHA256 `e0781886d53bde012e19b54d7722902ca8d05907f9c860ea6d6fbccb9d7f8b3b` |
+| Conteúdo | `namcap` sem erros, com cinco avisos: script de instalação que chama `systemd-sysusers`, `ld-linux` sem uso nos dois binários, `hicolor-icon-theme` implícito e `libayatana-appindicator`, carregada em execução. Nenhuma biblioteca faltando e CHANGELOG igual ao do commit. Sobre a 0.3.0, só entram a regra `72-alloy-engine-dex.rules` e o `LOGITECH_DEX.md` |
+| Atualização e volta, em chroot | 0.3.0, 0.4.0, 0.3.0 e 0.4.0, com o pacote publicado da 0.3.0: auxiliar `2755 root:alloy-hid` em todas, e a regra do mouse entra e sai com a versão |
+| Abertura | O Alloy instalado abre no WebKitGTK do Arch, sem aparelhos, em X11 |
+| Roteiro da instalação | Ensaiado com o pacote e um mouse falso no `/sys`: caminho normal, Alloy aberto no começo, volta para a 0.3.0, mouse sem acesso e resposta negativa |
+
+**Falta no computador do usuário:** instalar e conferir as ACLs do mouse com o udev real.
