@@ -3187,9 +3187,10 @@ Medido em 26/12/2026 no WebKitGTK do contêiner, com a interface compilada e IPC
 | 1280 px | 360 / 120            | 272 / 272 | 106,8 / 42,8                       | 106,8 / 106,8 |
 
 - Com a barra clássica, de 21 px: 560 / 560 e 293 / 293 nas Configurações; 320 / 320 e 127,8 / 127,8 nos aparelhos.
-- A 360, 780 e 950 px, o conjunto de lista e painéis tem margens iguais (24, 24 e 28,5 px), sem rolagem horizontal.
+- A 360 e 780 px, o conjunto de lista e painéis tem margens iguais, de 24 px, sem rolagem horizontal.
+- Entre 937 e 1184 px, as margens não são iguais: os painéis ficam em 640 px, e o vazio cresce só à direita, até eles chegarem ao centro. A 950 px, a lista fica a 28,5 px da esquerda, e os painéis, a 41,5 px da direita; a 1110 px, 32 e 198 px.
 - A Home já estava no centro. Com a barra clássica, ela deixa de se deslocar quando a rolagem aparece.
 - Com o PR da pesquisa (REF-075) juntado localmente, as margens das Configurações são as mesmas, e o campo termina na borda direita dos painéis.
-- `tests/centering.test.mjs` calcula as margens a partir do CSS, de 360 a 3840 px, com e sem barra. Com o CSS anterior, os sete testes falham.
+- `tests/centering.test.mjs` calcula as margens a partir do CSS, de 360 a 3840 px, com e sem barra. Com o CSS anterior, os nove testes falham.
 
 **Falta:** ver no app instalado, no Hyprland do usuário.

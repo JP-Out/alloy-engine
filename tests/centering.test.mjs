@@ -72,7 +72,8 @@ function settings(width, bar) {
   const body = rule(".settings-body");
   const list = parseFloat(body["grid-template-columns"]) + parseFloat(body.gap);
   return {
-    whole: [start + pad + free, end + pad + free],
+    // Da lista e dos painéis até as bordas: o recuo final é vazio visível.
+    whole: [start + pad + free, end + pad + free + balance],
     panels: [start + pad + free + list, end + pad + free + balance],
     size: outer - list - balance,
   };
@@ -105,12 +106,24 @@ for (const bar of [0, 21]) {
     }
   });
 
-  test(`REF-087: Configurações com margens iguais na janela menor, ${name}`, () => {
-    for (let width = 360; width < 1184 + 2 * bar; width += 4) {
-      const { whole, panels } = settings(width, bar);
+  test(`REF-087: Configurações com margens iguais até 936 px, ${name}`, () => {
+    for (let width = 360; width <= 936 + 2 * bar; width += 4) {
+      const { whole } = settings(width, bar);
       equal(whole, `${width} px`);
       assert.ok(whole[1] >= 21, "a barra sobreposta não toca os cards");
-      assert.ok(panels[1] <= panels[0], `${width} px: não passa do centro`);
+    }
+  });
+
+  test(`REF-087: entre 937 e 1184 px os painéis vão até o centro, ${name}`, () => {
+    // A margem de 3vw conta a barra clássica: com ela, começa em 981 px.
+    let last = 0;
+    for (let width = bar ? 981 : 937; width < 1184 + 2 * bar; width += 1) {
+      const { whole, panels, size } = settings(width, bar);
+      assert.ok(whole[1] > whole[0], `${width} px: vazio à direita`);
+      assert.ok(panels[1] < panels[0], `${width} px: não passa do centro`);
+      assert.ok(whole[1] >= last, `${width} px: o vazio só cresce`);
+      assert.ok(Math.abs(size - 640) < 0.01, `${width} px: painel de ${size}`);
+      last = whole[1];
     }
   });
 
