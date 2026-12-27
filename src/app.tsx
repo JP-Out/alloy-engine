@@ -580,8 +580,9 @@ function AppContent({
       motion: reducedMotion ? "off" : "on",
     },
   }));
-  // A recarga é um pedido explícito: o inventário é enumerado de novo, como
-  // pelo botão Atualizar da Home, sem escrita física; uma vez por documento.
+  // A recarga é um pedido explícito: o inventário é enumerado de novo, sem
+  // escrita física, uma vez por documento. Com a detecção automática desligada,
+  // é assim que a Home inclui um aparelho ligado depois (REF-085).
   const [reloaded] = useState(documentReloaded);
   const reloadRefreshed = useRef(false);
   const refreshAfterReload = useEffectEvent(() => inventory.refresh());

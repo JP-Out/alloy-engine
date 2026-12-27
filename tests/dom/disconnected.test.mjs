@@ -15,6 +15,7 @@ import {
   createRoot,
   document,
   inventory,
+  inventoryFeed,
   mockIPC,
   settings,
   settle,
@@ -69,11 +70,11 @@ const online = {
 };
 
 let current = offline;
+const feed = inventoryFeed(() => current);
 const responses = {
   get_settings: () => settings,
   list_inventory: () => current,
-  refresh_inventory: () => current,
-  watch_inventory: () => current,
+  watch_inventory: feed.watch,
   get_home_view_preference: () => ({ view: "grid", revision: 0 }),
   set_home_view_preference: ({ request }) => ({
     view: request.view,
@@ -143,7 +144,7 @@ test("foto esmaecida só no desconectado, na grade e na lista, até reconectar",
 
     const before = card(astro.id);
     current = online;
-    await act(async () => byLabel("Buscar dispositivos").click());
+    await feed.publish();
     await settle();
     assert.equal(card(astro.id), before, "o cartão não é recriado");
     assert.deepEqual(faded(), [], "a foto volta ao normal ao reconectar");
@@ -171,7 +172,7 @@ test("foto esmaecida só no desconectado, na grade e na lista, até reconectar",
           lost,
         ],
       };
-      await act(async () => byLabel("Buscar dispositivos").click());
+      await feed.publish();
       await settle();
       assert.equal(
         card(astro.id).querySelector(".device-status span span").textContent,

@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Evitar textos explicativos sobre o funcionamento interno da interface (tooltips e notas do tipo "como isso funciona"): manter apenas mensagens curtas que informem um fato ou um estado úteis ao usuário. Manter tudo padronizado: usar somente as cores, os tamanhos e os espaçamentos já definidos no Design System (quadro Foundations do Figma: https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65), sem inventar valores novos; se faltar um valor, defini-lo primeiro no Figma a partir dos tokens existentes. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 7 referências pendentes — nenhuma de interface, nenhuma de lógica e 7 de prototipação.
+**Resumo:** 5 referências pendentes — nenhuma de interface, nenhuma de lógica e 5 de prototipação.
 
 ## Ordem de execução
 
@@ -125,9 +125,9 @@ Prototipar com os componentes e tokens do Foundations, nos dois temas, e entrega
 | 2     | REF-042 | Prévia animada, efeito por efeito                               | REF-041, Onda 2                           |
 | 3     | REF-043 | Tecla pressionada acende e esmaece na prévia (PR #84, concluída) | Onda 2                                    |
 | 4     | REF-025 | Novos layouts e formatos de teclado                             | Onda 3a                                   |
-| 5     | REF-048 | Tela do mouse Logitech DEX: prototipar só o que ele controla    | Aprovada; tela em revisão                 |
+| 5     | REF-048 | Tela do mouse Logitech DEX: prototipar só o que ele controla    | Concluída na v0.4.0                       |
 | 6     | REF-049 | Não exibir o P/N do periférico na interface (concluída)         | Aplicar a todas as telas de Identificação |
-| 7     | REF-050 | Controles do mouse em dois cards, com níveis de DPI na memória  | Gravação aceita no mouse; falta a v0.4.0  |
+| 7     | REF-050 | Controles do mouse em dois cards, com níveis de DPI na memória  | Concluída na v0.4.0                       |
 | 8     | REF-051 | Perfis do mouse: faixa de perfis (ideia futura)                 | Guardada; depende de remapear botões      |
 
 ### Onda 6 — Personalizar a imagem dos periféricos
@@ -143,6 +143,8 @@ Uma referência por PR, nesta ordem. Antes do código, o usuário aprova o prot�
 As REFs 066 e 067 chegam juntas ao usuário: sem o enquadramento, a tela de importação fica diferente do protótipo.
 
 ### Onda 7 — Mouse DEX, balanço invertido, botões de janela e animações (v0.4.0)
+
+**Concluída em 27/12/2026**, com a publicação da v0.4.0.
 
 Os itens 1 e 2 andam em sequência; os itens 3 a 6 são independentes e podem andar em paralelo com eles. A REF-070 começa só depois que os outros estiverem prontos.
 
@@ -168,7 +170,7 @@ Os itens 1 e 2 andam em sequência; os itens 3 a 6 são independentes e podem an
 
 ### Onda 8 — Pesquisa, cor por tecla, bloqueio do A50 e acertos pequenos (v0.5.0)
 
-Escopo aprovado pelo usuário em 26/12/2026. Os itens são independentes e podem andar em paralelo. Desenho, investigação e código em branch podem começar já; o merge de código espera a publicação da v0.4.0.
+Escopo aprovado pelo usuário em 26/12/2026. Os itens são independentes e podem andar em paralelo. Desenho, investigação e código em branch podem começar já; o merge de código esperava a v0.4.0, publicada em 27/12/2026.
 
 | Ordem | REF              | O que é                                                                  | Depende de                                                           |
 | ----- | ---------------- | ------------------------------------------------------------------------ | -------------------------------------------------------------------- |
@@ -177,6 +179,7 @@ Escopo aprovado pelo usuário em 26/12/2026. Os itens são independentes e podem
 | 3     | REF-082, REF-042 | Cor por tecla no Customizável, com a prévia dele                         | Aprovação no Figma; ensaio no teclado, com autorização para gravar   |
 | 4     | REF-068          | Causa do bloqueio de segurança do A50 e, se for o caso, aviso na tela    | Investigação no código; aprovação no Figma só se houver mudança visual |
 | 5     | REF-087          | Painéis das Configurações no centro da janela                            | —                                                                      |
+| 6     | REF-085          | Home sem o botão de buscar dispositivos                                  | —                                                                      |
 
 A autorização do escopo não cobre gravações no teclado nem no headset: cada ensaio pede a sua.
 
@@ -546,6 +549,22 @@ Ajustes de aparência, layout e padronização de componentes com referência vi
 - **Critérios de aceite:** O ícone da bandeja é branco, do mesmo tamanho de antes; os outros ícones do Alloy continuam azuis.
 - **Relacionada:** REF-021.
 - **Evidência:** pedido do usuário por voz em 25/12/2026.
+
+### REF-085 — Remover o botão de buscar dispositivos da Home
+
+- **Data:** 27/12/2026
+- **Status:** Concluída (27/12/2026, merge do PR #147, depois da publicação da v0.4.0). O usuário aprovou o merge em 27/12/2026. Revisada em outra sessão do Claude, no commit `02f5a81`. Na Onda 8 (v0.5.0).
+- **Área:** Home
+- **Categoria:** Interface
+- **Pedido do usuário:** Remover o botão ao lado de **Mostrar grade** e **Mostrar lista**. Ele nunca o pediu.
+- **Comportamento anterior:** O botão buscava os aparelhos de novo. O Figma nunca o teve: todas as Homes mostram só grade e lista.
+- **Solução:** O botão saiu. Na demonstração, saiu também o **Buscar dispositivos** que aparecia com a detecção desligada e não fazia nada. **Buscar dispositivos** continua só no aviso de falha da descoberta.
+- **Sem o botão:**
+  - Com **Detecção automática** ligada, que é o padrão, a Home mostra sozinha o que foi ligado, desligado ou reconectado, e confere tudo de novo a cada 30 s.
+  - Com ela desligada, um aparelho ligado ou reconectado depois de abrir o Alloy só aparece com F5, com **Recarregar** no botão direito, ao religar a opção ou ao reabrir o Alloy. A tela não diz isso.
+- **Critérios de aceite:** só grade e lista ao lado do título, nos dois temas; aparelhos aparecem, somem e voltam sem busca; a falha da descoberta mantém uma saída.
+- **Relacionadas:** REF-001 e REF-011.
+- **Evidência:** [validação](../TESTING.md#ref-085--home-sem-o-botão-de-buscar-dispositivos).
 
 ## Lógica e comportamento funcional
 
@@ -1212,7 +1231,7 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
 ### REF-048 — Prototipar a tela do mouse Logitech DEX com apenas os controles efetivos, sem expor o modo host
 
 - **Data:** 18/12/2026
-- **Status:** Tela Configurações aprovada pelo usuário em 23/12/2026, nos dois temas, como está no Figma: [Escuro](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=743-30760), [Claro](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=743-31550). Implementada em 23/12/2026 no PR #99. A leitura do mouse real entrou depois, só no Dev, e [passou no aparelho](../TESTING.md#resultado-no-aparelho--25122026) em 25/12/2026. As notificações de bateria valem também para o mouse. Pelo cabo, Firmware do receptor aparece como "Indisponível"; sem resposta do mouse, só valem as linhas que o receptor informa. Investigação de bancada concluída no PR #54, mesclado em 20/12/2026; a matriz está em `LOGITECH_DEX.md`.
+- **Status:** Concluída (27/12/2026, publicada na v0.4.0). Tela Configurações aprovada pelo usuário em 23/12/2026, nos dois temas, como está no Figma: [Escuro](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=743-30760), [Claro](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=743-31550). Implementada em 23/12/2026 no PR #99. A leitura do mouse real entrou depois, só no Dev, e [passou no aparelho](../TESTING.md#resultado-no-aparelho--25122026) em 25/12/2026. As notificações de bateria valem também para o mouse. Pelo cabo, Firmware do receptor aparece como "Indisponível"; sem resposta do mouse, só valem as linhas que o receptor informa. Investigação de bancada concluída no PR #54, mesclado em 20/12/2026; a matriz está em `LOGITECH_DEX.md`.
 - **Área:** Mouse (Logitech G PRO X SUPERLIGHT 2 DEX) / tela de controles e Configurações
 - **Categoria:** Prototipação e Design System (exige aprovação no Figma antes de implementar)
 - **Comportamento atual:** O DEX está suspenso para interface e código de produto. A bancada mostrou que DPI X/Y, LOD e taxa de relatórios só aceitam escrita no modo host, que é temporário: o mouse voltou ao modo onboard após cerca de 342 s sem uso, ao desligar e religar e, conforme o transporte, na troca de conexão. No modo onboard, os três ajustes foram recusados.
@@ -1264,7 +1283,7 @@ Mudanças que requerem definição ou revisão visual no Figma antes da implemen
 ### REF-050 — Tela de Controles do mouse em dois cards, sem card de Perfis
 
 - **Data:** 20/12/2026
-- **Status:** Protótipo aprovado pelo usuário em 22/12/2026, nos dois temas: [Escuro](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=743-30305), [Claro](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=743-31096) e nível não gravado ([Escuro](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=907-25366), [Claro](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=907-26089)). Tela implementada só com mouse simulado no PR #97, mesclado em 23/12/2026 com o ok do usuário. No mesmo dia ele liberou encontrar e ler o mouse real, só leitura; a leitura [passou no aparelho](../TESTING.md#resultado-no-aparelho--25122026) em 25/12/2026. O ajuste ao vivo tem código desde 25/12/2026, desligado por padrão, e [passou no aparelho](../TESTING.md#ajuste-ao-vivo-no-aparelho--26122026) em 26/12/2026. No mesmo dia passou o [ensaio dos níveis](../diagnosticos/logitech-dex/PERFIL.md#ensaio-dos-níveis-de-dpi--ref-050), com quatro gravações e o original devolvido. A gravação pelo app [passou no aparelho](../TESTING.md#gravação-no-aparelho--26122026) na mesma data. Os três entram na Stable, sem variável.
+- **Status:** Concluída (27/12/2026, publicada na v0.4.0). Protótipo aprovado pelo usuário em 22/12/2026, nos dois temas: [Escuro](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=743-30305), [Claro](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=743-31096) e nível não gravado ([Escuro](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=907-25366), [Claro](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=907-26089)). Tela implementada só com mouse simulado no PR #97, mesclado em 23/12/2026 com o ok do usuário. No mesmo dia ele liberou encontrar e ler o mouse real, só leitura; a leitura [passou no aparelho](../TESTING.md#resultado-no-aparelho--25122026) em 25/12/2026. O ajuste ao vivo tem código desde 25/12/2026, desligado por padrão, e [passou no aparelho](../TESTING.md#ajuste-ao-vivo-no-aparelho--26122026) em 26/12/2026. No mesmo dia passou o [ensaio dos níveis](../diagnosticos/logitech-dex/PERFIL.md#ensaio-dos-níveis-de-dpi--ref-050), com quatro gravações e o original devolvido. A gravação pelo app [passou no aparelho](../TESTING.md#gravação-no-aparelho--26122026) na mesma data. Os três entram na Stable, sem variável.
 - **Área:** Mouse (Logitech G PRO X SUPERLIGHT 2 DEX) / Controles
 - **Categoria:** Prototipação e Design System (estrutura da tela e botão Gravar no mouse, reutilizando componente existente)
 - **Comportamento atual:** O protótipo empilha o cartão Sensibilidade e sensor sobre o cartão Perfis. Ao expandir o Ajuste avançado de DPI, o cartão Perfis é deslocado, e a área entre os dois fica vazia quando o ajuste está recolhido. O cartão Perfis só mostra o perfil em uso, sem controle associado.

@@ -6,6 +6,10 @@ A seção _Não publicado_ acumula o que já está na `main`. O PR _Prepara a re
 
 ## [Não publicado]
 
+### Alterado
+
+- A Home não tem mais o botão de buscar dispositivos ao lado de grade e lista: os aparelhos aparecem sozinhos. Com **Detecção automática** desligada, use F5 ou **Recarregar**, no botão direito. Se a descoberta falhar, o aviso continua oferecendo a busca.
+
 ### Corrigido
 
 - Os painéis das **Configurações** e das telas dos aparelhos ficam no centro da janela. Antes, a lista de categorias e a barra lateral os empurravam para a direita.

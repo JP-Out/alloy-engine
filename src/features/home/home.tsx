@@ -1,4 +1,4 @@
-import { LayoutGrid, List, RefreshCw } from "lucide-react";
+import { LayoutGrid, List } from "lucide-react";
 import {
   useContext,
   useLayoutEffect,
@@ -157,20 +157,6 @@ export function Home({
           aria-label={t("Visualização dos dispositivos")}
           aria-busy={viewBusy}
         >
-          {snapshot?.source === "system" && !failure && (
-            <Button
-              variant="ghost"
-              size="icon"
-              data-tooltip={t("Buscar dispositivos")}
-              aria-label={t("Buscar dispositivos")}
-              aria-disabled={loading || undefined}
-              onClick={() => {
-                if (!loading) onRefresh();
-              }}
-            >
-              <RefreshCw size={18} aria-hidden />
-            </Button>
-          )}
           {viewOptions.map(({ view: choice, label, icon: Icon }) => (
             <Button
               key={choice}
@@ -200,11 +186,6 @@ export function Home({
           <p>{t(failure)}</p>
           <Button onClick={onRefresh}>{t("Buscar dispositivos")}</Button>
         </div>
-      )}
-      {!failure && simulated && settings?.detectDevices === false && (
-        <Button onClick={onRefresh} aria-disabled={loading || undefined}>
-          {t("Buscar dispositivos")}
-        </Button>
       )}
       {loading && (
         <p className="home-message" role="status">

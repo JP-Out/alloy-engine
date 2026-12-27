@@ -3177,6 +3177,20 @@ No computador do usuário, em 26/12/2026, das 23:33 às 23:35, a instalação pa
 
 **Sem ver neste candidato:** os cinco níveis em **Controles**, vistos no primeiro. A leitura deles não mudou.
 
+### Pacote da release v0.4.0 (27/12/2026)
+
+O responsável aprovou o merge do PR #146 e a tag. Compilado num Arch limpo, fora do computador do usuário.
+
+| Passo | Resultado |
+| --- | --- |
+| Tag | Anotada `v0.4.0` (objeto `608b08b`) no commit de merge `17cc7398f027e92abb4e1541f40bc7134c38708f`, criada à 00:00 (horário de Brasília) e enviada ao GitHub |
+| Origem | `make-source.sh` no commit do merge, antes da tag. Repetido depois com `v0.4.0`, deu a mesma receita e as mesmas somas de origem |
+| Compilações | Duas com `makepkg`, no mesmo Arch limpo dos candidatos, sem `makechrootpkg`. Os 62 itens instalados têm tipo, modo, dono e conteúdo idênticos. `.PKGINFO` e `.BUILDINFO` só diferem na data, e o `.MTREE`, nas datas e nas somas desses dois. Pacote da primeira: `alloy-engine-0.4.0-1-x86_64.pkg.tar.zst`, 5.508.914 bytes, SHA256 `b8d2022b11c533ac7c5ad8e3cde5a4e0242e72fff6e0cadda891f6ab3cce855c` |
+| Conteúdo | `namcap` com os mesmos cinco avisos. Sobre o segundo candidato, só mudam o CHANGELOG, o commit gravado no binário e os metadados |
+| Instalação e volta, em chroot | Por cima do segundo candidato, com volta para a 0.3.0, senha recusada, mouse sem acesso e janela fechada no meio |
+| Sistema real | Instalado às 00:04 por cima do segundo candidato. O programa é idêntico ao do pacote, **Sobre** mostra `0.4.0 · 17cc739`, e o acesso ao mouse passou pelo receptor. Nada foi gravado nos aparelhos |
+| Publicação | GitHub Releases `v0.4.0`, às 00:05, com o ok do responsável, o pacote e o `SHA256SUMS`. O pacote baixado da release é idêntico ao local |
+
 ## REF-087 · Painéis no centro da janela
 
 Medido em 26/12/2026 no WebKitGTK do contêiner, com a interface compilada e IPC simulado, nas Configurações do Alloy e em todas as telas do A50, do VATA PRO e do DEX. Margens dos painéis até as bordas da janela, esquerda e direita, com a barra de rolagem sobreposta:
@@ -3212,3 +3226,14 @@ Medido em 26/12/2026 no WebKitGTK do contêiner, com a interface compilada e IPC
 - **Automatizado** (`tests/framing.test.mjs`): limitar duas vezes dá o mesmo que limitar uma, e um passo na posição pedida nunca vira um salto, em 5 proporções, 4 escalas e 19 rotações, nos dois recortes. O teste falha com o cálculo anterior. Continuam valendo a garantia de que a imagem não some e a faixa que o núcleo aceita.
 - **Comparação com o cálculo anterior**, em 300 mil enquadramentos sorteados: no recorte largo, limitar de novo movia a foto em 14% dos casos, e agora em nenhum. No recorte quadrado, nada muda além do arredondamento, de no máximo 0,1% por eixo.
 - **Revisão** (26/12/2026, `b43a2e4`), no aplicativo compilado: foto larga inclinada junto da borda, por setas, arraste e roda, sem salto; salvar e reabrir devolve a mesma posição. Sem defeitos.
+
+## REF-085 · Home sem o botão de buscar dispositivos
+
+27/12/2026, sobre o commit `fbb7e03` do PR da v0.4.0.
+
+- `tests/dom/home-search.test.mjs`: só grade e lista ao lado do título, no sistema e na demonstração, com a detecção ligada e desligada; aparelho ligado, desligado e reconectado aparece sem nenhuma busca; descoberta com falha, indisponível ou degradada mantém **Buscar dispositivos** no aviso, que some ao recuperar. Com o botão antigo, sete dos oito testes falham. Os testes que clicavam no botão passaram a receber o inventário pelo canal, como no aplicativo.
+- `npm test`: 230 testes de unidade e 297 em DOM simulado, sem falha. `lint`, `typecheck` e `format:check` passaram. O Rust não mudou e não foi rodado de novo.
+- WebKitGTK do contêiner, com IPC simulado: Home nos dois temas, a 400 px e com a descoberta em falha.
+- Pela leitura do código (`discovery.rs` e `Supervisor::reconcile`): os eventos do udev e a conferência de 30 s incluem aparelhos novos só com a detecção ligada; F5 e **Recarregar** incluem sempre.
+
+**Sem ver no computador do usuário:** a Home sem o botão. A reconexão automática do mouse com a Home aberta já passou nele com o [segundo pacote candidato](#segundo-pacote-candidato-040-1-26122026).
