@@ -3177,6 +3177,20 @@ No computador do usuário, em 26/12/2026, das 23:33 às 23:35, a instalação pa
 
 **Sem ver neste candidato:** os cinco níveis em **Controles**, vistos no primeiro. A leitura deles não mudou.
 
+### Pacote da release v0.4.0 (27/12/2026)
+
+O responsável aprovou o merge do PR #146 e a tag. Compilado num Arch limpo, fora do computador do usuário.
+
+| Passo | Resultado |
+| --- | --- |
+| Tag | Anotada `v0.4.0` (objeto `608b08b`) no commit de merge `17cc7398f027e92abb4e1541f40bc7134c38708f`, criada à 00:00 (horário de Brasília) e enviada ao GitHub |
+| Origem | `make-source.sh` no commit do merge, antes da tag. Repetido depois com `v0.4.0`, deu a mesma receita e as mesmas somas de origem |
+| Compilações | Duas com `makepkg`, no mesmo Arch limpo dos candidatos, sem `makechrootpkg`. Os 62 itens instalados têm tipo, modo, dono e conteúdo idênticos. `.PKGINFO` e `.BUILDINFO` só diferem na data, e o `.MTREE`, nas datas e nas somas desses dois. Pacote da primeira: `alloy-engine-0.4.0-1-x86_64.pkg.tar.zst`, 5.508.914 bytes, SHA256 `b8d2022b11c533ac7c5ad8e3cde5a4e0242e72fff6e0cadda891f6ab3cce855c` |
+| Conteúdo | `namcap` com os mesmos cinco avisos. Sobre o segundo candidato, só mudam o CHANGELOG, o commit gravado no binário e os metadados |
+| Instalação e volta, em chroot | Por cima do segundo candidato, com volta para a 0.3.0, senha recusada, mouse sem acesso e janela fechada no meio |
+| Sistema real | Instalado às 00:04 por cima do segundo candidato. O programa é idêntico ao do pacote, **Sobre** mostra `0.4.0 · 17cc739`, e o acesso ao mouse passou pelo receptor. Nada foi gravado nos aparelhos |
+| Publicação | GitHub Releases `v0.4.0`, às 00:05, com o ok do responsável, o pacote e o `SHA256SUMS`. O pacote baixado da release é idêntico ao local |
+
 ## REF-087 · Painéis no centro da janela
 
 Medido em 26/12/2026 no WebKitGTK do contêiner, com a interface compilada e IPC simulado, nas Configurações do Alloy e em todas as telas do A50, do VATA PRO e do DEX. Margens dos painéis até as bordas da janela, esquerda e direita, com a barra de rolagem sobreposta:
