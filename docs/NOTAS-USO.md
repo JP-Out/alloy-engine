@@ -178,6 +178,7 @@ Escopo aprovado pelo usuário em 26/12/2026. Os itens são independentes e podem
 | 2     | REF-075          | Pesquisa nas Configurações                                               | Aprovação no Figma                                                   |
 | 3     | REF-082, REF-042 | Cor por tecla no Customizável, com a prévia dele                         | Aprovação no Figma; ensaio no teclado, com autorização para gravar   |
 | 4     | REF-068          | Causa do bloqueio de segurança do A50 e, se for o caso, aviso na tela    | Investigação no código; aprovação no Figma só se houver mudança visual |
+| 5     | REF-087          | Painéis das Configurações no centro da janela                            | —                                                                      |
 
 A autorização do escopo não cobre gravações no teclado nem no headset: cada ensaio pede a sua.
 
@@ -2155,3 +2156,23 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 - **Critérios de aceite:** teste dessa regra em várias proporções, escalas e rotações; o recorte quadrado não muda.
 - **Relacionada:** REF-067.
 - **Evidência:** cálculo repetido em 26/12/2026 com o código da `main`.
+
+### REF-087 — Painéis das Configurações fora do centro
+
+- **Data:** 26/12/2026
+- **Status:** Concluída (27/12/2026, merge do PR #148, depois da publicação da v0.4.0). O usuário aprovou a correção em 27/12/2026, com a imagem do antes e depois. Revisada em outra sessão do Claude, no commit `b8c857a`. Na Onda 8 (v0.5.0). Falta ver no app instalado, no Hyprland.
+- **Área:** Configurações e telas dos aparelhos
+- **Categoria:** Interface e consistência visual
+- **Comportamento anterior:** Os painéis das Configurações ficavam 120 px à direita do centro: a 1920 px de largura, 680 px livres à esquerda e 440 px à direita. O Figma tinha o mesmo desvio.
+- **Causa:** O que estava no centro era o conjunto de lista de categorias e painéis. A lista não tem fundo, então só os painéis pesam na tela. Nas telas dos aparelhos, a barra lateral de 64 px causava um desvio de 32 px. A barra de rolagem sobreposta não influi; a clássica, que ocupa 21 px, somava mais 10,5 px para o outro lado. Abaixo de 800 px, a margem direita também era até 8 px maior que a esquerda.
+- **Comportamento desejado:** Painéis no centro da janela, com e sem barra de rolagem, sempre que houver largura para isso.
+- **Solução:** O lado direito repete a largura da lista ou da barra lateral. Os painéis das Configurações continuam com até 800 px. O centro não os deixa com menos de 640 px. Entre 937 e 1184 px de janela há uma transição: os painéis ficam em 640 px, e o vazio à direita cresce até eles chegarem ao centro. Até 936 px, o conjunto ocupa a janela, com margens iguais.
+- **Critérios de aceite:**
+  - Configurações: painéis no centro a partir de 1184 px de janela; até 936 px, conjunto com margens iguais; entre os dois, a transição, sem passar do centro.
+  - Telas dos aparelhos: conteúdo no centro a partir de 1104 px; abaixo disso, margens iguais ao lado da barra lateral.
+  - O mesmo com a barra de rolagem sobreposta e com a clássica, sem rolagem horizontal em 360 px.
+  - Pesquisa da REF-075 alinhada à borda direita dos painéis.
+- **Protótipo:** [prancha no Figma](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=991-150238).
+- **Resultado:** [validação da REF-087](../TESTING.md#ref-087--painéis-no-centro-da-janela).
+- **Relacionadas:** REF-006 e REF-075.
+- **Evidência:** pedido do usuário por voz em 26/12/2026.

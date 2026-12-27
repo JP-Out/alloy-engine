@@ -4,6 +4,12 @@ Mudanças do Alloy Engine por release, conforme a [política de release](RELEASE
 
 A seção _Não publicado_ acumula o que já está na `main`. O PR _Prepara a release vX.Y.Z_ a renomeia para `## [X.Y.Z] - AAAA-MM-DD`, e o CI recusa a tag sem essa seção (`npm run version:check`).
 
+## [Não publicado]
+
+### Corrigido
+
+- Os painéis das **Configurações** e das telas dos aparelhos ficam no centro da janela. Antes, a lista de categorias e a barra lateral os empurravam para a direita.
+
 ## [0.4.0] - 2026-12-27
 
 Quarta Stable, de uso pessoal (_não redistribuir_). Dispositivos suportados: **ASTRO A50 Gen 4**, **Redragon VATA PRO K580RGB-PRO ABNT2**, revisão `0105`, e, novo nesta versão, **Logitech G PRO X SUPERLIGHT 2 DEX**, pelo cabo ou pelo receptor.
