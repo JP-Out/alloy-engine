@@ -3101,4 +3101,12 @@ Com a opção desligada, a página não criou animação nem transição, e o ga
 
 ## Release v0.4.0
 
-Em preparação. As verificações, o pacote candidato e a conferência das ACLs do mouse entram aqui.
+### Verificações do CI fora do GitHub (26/12/2026)
+
+O CI do GitHub está desativado. Os passos dos três jobs de `ci.yml` rodaram no commit `badaa2b`, num contêiner Ubuntu 24.04, como usuário comum, com Node 26.13.1, npm 12.2.0 e Rust 1.100.1. O registro deste resultado muda só a documentação.
+
+| Job | Resultado |
+| --- | --- |
+| `rust-core` | Formatação, 206 testes do núcleo e contratos, sem falha |
+| `frontend` | Classificador, versão (também com `--tag v0.4.0`), Prettier, ESLint, tipos, 230 + 289 testes e build, sem falha |
+| `desktop-linux` | Clippy com `-D warnings`, 583 testes do workspace sem falha e build Tauri de release. 22 testes ignorados, que pedem aparelho, sessão real ou medição própria |
