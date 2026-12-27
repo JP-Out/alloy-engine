@@ -3208,3 +3208,14 @@ Medido em 26/12/2026 no WebKitGTK do contêiner, com a interface compilada e IPC
 - `tests/centering.test.mjs` calcula as margens a partir do CSS, de 360 a 3840 px, com e sem barra. Com o CSS anterior, os nove testes falham.
 
 **Falta:** ver no app instalado, no Hyprland do usuário.
+
+## REF-085 · Home sem o botão de buscar dispositivos
+
+27/12/2026, sobre o commit `fbb7e03` do PR da v0.4.0.
+
+- `tests/dom/home-search.test.mjs`: só grade e lista ao lado do título, no sistema e na demonstração, com a detecção ligada e desligada; aparelho ligado, desligado e reconectado aparece sem nenhuma busca; descoberta com falha, indisponível ou degradada mantém **Buscar dispositivos** no aviso, que some ao recuperar. Com o botão antigo, sete dos oito testes falham. Os testes que clicavam no botão passaram a receber o inventário pelo canal, como no aplicativo.
+- `npm test`: 230 testes de unidade e 297 em DOM simulado, sem falha. `lint`, `typecheck` e `format:check` passaram. O Rust não mudou e não foi rodado de novo.
+- WebKitGTK do contêiner, com IPC simulado: Home nos dois temas, a 400 px e com a descoberta em falha.
+- Pela leitura do código (`discovery.rs` e `Supervisor::reconcile`): os eventos do udev e a conferência de 30 s incluem aparelhos novos só com a detecção ligada; F5 e **Recarregar** incluem sempre.
+
+**Sem ver no computador do usuário:** a Home sem o botão. A reconexão automática do mouse com a Home aberta já passou nele com o [segundo pacote candidato](#segundo-pacote-candidato-040-1-26122026).
