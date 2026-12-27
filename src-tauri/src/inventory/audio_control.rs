@@ -141,7 +141,8 @@ impl Control {
     }
 }
 
-/// A request of Alloy itself, which no page waits for.
+/// A request of Alloy itself, which no page waits for: the balance of the computer goes
+/// back to neutral, wherever the headset is by the time it runs (REF-088).
 const NO_OPERATION: u32 = 0;
 
 struct Job {
@@ -413,22 +414,20 @@ fn run(input: &Arc<(Mutex<Queue>, Condvar)>, published: &Mutex<Published>, write
     }
 }
 
-/// Asks, as the page would, for the position the headset already has: the balance of the
-/// computer goes back to neutral and the volumes to what the user chose. A request of
-/// the page still waiting is newer and stays.
+/// Queues the return of the balance of the computer to neutral and of the volumes to what
+/// the user chose. A request of the page still waiting is newer and stays.
 fn recenter(published: &Mutex<Published>, queue: &Mutex<Queue>) {
     let state = published.lock().unwrap();
     let mut queue = queue.lock().unwrap();
     let AstroActivity::Device { id, generation, .. } = queue.activity.clone() else {
         return;
     };
-    let Some(position) = state
+    if !state
         .balance_for(&id, generation)
-        .filter(|balance| balance.overtaken)
-        .and_then(|_| state.headset_balance(&id, generation))
-    else {
+        .is_some_and(|balance| balance.overtaken)
+    {
         return;
-    };
+    }
     let route =
         |role| audio_target(&state, &id, generation, role).map(|target| target.observed.instance);
     let (Some(game_instance), Some(chat_instance)) = (
@@ -447,7 +446,7 @@ fn recenter(published: &Mutex<Published>, queue: &Mutex<Queue>) {
         intent: AstroIntent::Balance {
             game_instance,
             chat_instance,
-            position,
+            position: 0,
         },
     };
     if !queue.accepts(&request) || queue.jobs.iter().any(|job| job.control == Control::Balance) {
@@ -727,7 +726,11 @@ fn prepare(state: &Published, request: &AstroOperation, exact_revision: bool) ->
             let chat = get(AudioRole::ChatPlayback)?;
             let balance = state.balance_for(&request.id, request.generation)?;
             let headset = state.headset_balance(&request.id, request.generation);
-            let position = live_balance::computer_for(headset, position)?;
+            let position = if request.operation_id == NO_OPERATION {
+                0.0
+            } else {
+                live_balance::computer_for(headset, position)?
+            };
             if game_instance != game.observed.instance || chat_instance != chat.observed.instance {
                 return None;
             }
@@ -1405,6 +1408,21 @@ mod tests {
         let written = bench.writes.lock().unwrap().len();
         bench.control = None;
         assert_eq!(bench.writes.lock().unwrap().len(), written);
+    }
+
+    /// REF-088: the headset moves again, or turns off, while the return to neutral waits
+    /// in the queue right after a drag.
+    #[test]
+    fn a_second_press_does_not_leave_the_computer_away_from_neutral() {
+        for (second, position) in [(Some(32), -75), (None, 0)] {
+            let mut bench = Bench::new();
+            bench.read_headset(Some(126));
+            bench.ask(balance(100));
+            bench.read_headset(Some(63));
+            thread::sleep(Duration::from_millis(5));
+            bench.read_headset(second);
+            bench.settles((Some(position), [0.8, 0.6]));
+        }
     }
 
     /// REF-088: a press seen with the page closed is answered when it opens again.
