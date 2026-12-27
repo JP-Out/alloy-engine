@@ -516,6 +516,13 @@ const english = {
   "Dispositivo indisponível.": "Device unavailable.",
   "Esta visão ainda não foi implementada.":
     "This view hasn’t been implemented yet.",
+  Pesquisar: "Search",
+  "Limpar pesquisa": "Clear search",
+  "Nenhuma configuração encontrada": "No settings found",
+  "Tente outra palavra.": "Try another word.",
+  "1 configuração encontrada": "1 setting found",
+  "{count} configurações encontradas": "{count} settings found",
+  "Nos aparelhos": "On your devices",
   "Editar dispositivo": "Edit device",
   "Nome do dispositivo": "Device name",
   Prévia: "Preview",
@@ -764,6 +771,12 @@ const english = {
 export type Text = keyof typeof english;
 export type Locale = "pt-BR" | "en";
 export const LocaleContext = createContext<Locale>("pt-BR");
+
+/** O texto nos dois idiomas, para a pesquisa das Configurações. */
+export const bothLocales = (label: Text): readonly string[] => [
+  label,
+  english[label],
+];
 
 export function useText() {
   const locale = useContext(LocaleContext);

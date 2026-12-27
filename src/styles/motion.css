@@ -1,0 +1,264 @@
+/*
+ * Movimento da interface (REF-070). Três durações e duas curvas, só com
+ * `transform` e `opacity`; o que mede posições está em `src/lib/motion.ts`.
+ * Catálogo e regras de uso: docs/ANIMACOES.md.
+ *
+ * Toda transição e animação do Alloy fica no bloco `data-motion="on"` deste
+ * arquivo (`tests/motion.test.mjs` confere). Desligada a opção "Animações da
+ * interface", ou com o movimento reduzido do sistema, a regra não existe: nada
+ * roda, e a página é a mesma de antes, sem camada nem pseudoelemento a mais.
+ */
+:root {
+  --motion-fast: 120ms;
+  --motion-base: 200ms;
+  --motion-wide: 320ms;
+  --motion-in: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes motion-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+@keyframes motion-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes motion-vanish {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes motion-turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+/* Superfície do card e marca da barra lateral: só existem com animações. */
+.device-card-surface,
+.device-sidebar-mark {
+  display: none;
+}
+
+:root[data-motion="on"] {
+  .alloy-button {
+    transition:
+      background-color var(--motion-fast) linear,
+      border-color var(--motion-fast) linear,
+      color var(--motion-fast) linear;
+  }
+
+  /* Fundo e contorno do card num elemento próprio: na troca entre grade e
+     lista, só ele muda de tamanho, sem esticar o texto nem a imagem. */
+  .device-card {
+    position: relative;
+    isolation: isolate;
+    border-color: transparent;
+    background: transparent;
+    transition: transform var(--motion-base) var(--motion-in);
+  }
+
+  .device-card-surface {
+    display: block;
+    position: absolute;
+    inset: -1px;
+    z-index: -1;
+    border: 1px solid var(--alloy-outline);
+    border-radius: 12px;
+    background: var(--alloy-surface);
+    transform-origin: 0 0;
+    pointer-events: none;
+    transition:
+      background-color var(--motion-fast) linear,
+      border-color var(--motion-fast) linear;
+  }
+
+  .device-card-surface::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: 0 8px 24px rgb(0 0 0 / 20%);
+    opacity: 0;
+    transition: opacity var(--motion-base) linear;
+  }
+
+  .device-card-media {
+    transition: transform var(--motion-base) var(--motion-in);
+  }
+
+  .device-card-action:hover > .device-card-surface {
+    border-color: var(--alloy-card-outline-hover);
+    background: var(--alloy-card-hover);
+  }
+
+  .device-card-action:active > .device-card-surface {
+    border-color: var(--alloy-accent);
+    background: var(--alloy-card-pressed);
+  }
+
+  /* O cursor vale na linha, que não se move: o card não foge dele na borda. */
+  .device-entry:hover .device-card-action {
+    transform: translateY(-4px);
+  }
+
+  /* O vão deixado embaixo pelo card erguido continua clicável. */
+  .device-entry:hover .device-card-action::after {
+    content: "";
+    position: absolute;
+    inset: 0 0 -6px;
+    z-index: -2;
+  }
+
+  .device-entry:hover .device-card-action > .device-card-surface::after {
+    opacity: 1;
+  }
+
+  .home-inventory[data-view="grid"]
+    .device-entry:hover
+    .device-card-action
+    > .device-card-media {
+    transform: scale(1.04);
+  }
+
+  .home-inventory[data-view="list"] .device-entry:hover .device-card-action {
+    transform: translateY(-2px);
+  }
+
+  .home-inventory .device-entry .device-card-action:active {
+    transform: scale(0.985);
+    transition-duration: var(--motion-fast);
+  }
+
+  /* A tela que entra de lado não cria rolagem horizontal. */
+  .device-layout {
+    overflow: clip;
+  }
+
+  /* Marca da tela atual: desliza até a escolhida enquanto o ícone fica parado. */
+  .device-sidebar {
+    position: relative;
+  }
+
+  .device-sidebar .alloy-button {
+    position: relative;
+    isolation: isolate;
+  }
+
+  .device-sidebar .alloy-button[aria-current="page"] {
+    background: transparent;
+    border-color: transparent;
+  }
+
+  .device-sidebar-mark {
+    display: block;
+    position: absolute;
+    inset: -1px;
+    z-index: -1;
+    border: 1px solid var(--alloy-accent);
+    border-radius: inherit;
+    background: var(--alloy-selected);
+    pointer-events: none;
+  }
+
+  .device-sidebar .alloy-button:active:not(:disabled) > .device-sidebar-mark {
+    background: var(--alloy-pressed);
+  }
+
+  :is(.alloy-popover, .eq-menu) {
+    transform-origin: var(--radix-popover-content-transform-origin, 0 0);
+    animation: motion-pop 160ms var(--motion-in);
+  }
+
+  .vata-catalog[data-placement="above"] {
+    transform-origin: 0 100%;
+  }
+
+  /* Antes de ter posição, o menu é medido em tamanho real. */
+  .context-menu[data-placed] {
+    transform-origin: 0 0;
+    animation: motion-pop 160ms var(--motion-in);
+  }
+
+  .alloy-select > svg:last-child {
+    transition: transform var(--motion-base) var(--motion-in);
+  }
+
+  .vata-used-color::after {
+    transition: border-color var(--motion-fast) linear;
+  }
+
+  .vata-chevron {
+    transition: transform var(--motion-base) var(--motion-in);
+  }
+
+  .settings-dialog[open] {
+    animation: motion-pop var(--motion-base) var(--motion-in);
+  }
+
+  .settings-dialog[open]::backdrop {
+    animation: motion-fade var(--motion-base) linear;
+  }
+
+  .settings-search {
+    transition: border-color var(--motion-fast) linear;
+  }
+
+  .settings-device-link {
+    transition: color var(--motion-fast) linear;
+  }
+
+  .settings-switch {
+    transition: background-color var(--motion-base) linear;
+  }
+
+  .settings-switch span {
+    transition:
+      transform var(--motion-base) var(--motion-in),
+      background-color var(--motion-base) linear;
+  }
+
+  /* Espera: o único movimento contínuo, enquanto uma operação está em curso. */
+  .eq-saving {
+    animation: motion-turn 1s linear infinite;
+  }
+
+  /* Prévia do teclado (REF-042): a duração vem do componente, 300 ms ao ligar e
+     apagar e 200 ms nas demais mudanças. No efeito em movimento, cada passo já
+     é um quadro, sem transição por cima. */
+  :not([data-moving])
+    > .vata-key
+    :is(.vata-key-cap, .vata-key-halo, .vata-legend) {
+    transition-property: fill, stroke, stroke-opacity;
+    transition-duration: var(--vata-transition);
+    transition-timing-function: linear;
+  }
+
+  /* Tecla pressionada (REF-043), ao apagar. */
+  .vata-key-pressed[data-phase="fading"] {
+    animation: motion-vanish 600ms linear forwards;
+  }
+}
+
+.alloy-select[data-state="open"] > svg:last-child {
+  transform: rotate(180deg);
+}
+
+/* Cópias que somem no lugar de uma camada fechada (`leave`). */
+[data-leaving] {
+  z-index: 71;
+}
+
+.settings-dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 71;
+  background: rgb(0 0 0 / 55%);
+  pointer-events: none;
+}

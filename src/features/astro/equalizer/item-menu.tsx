@@ -2,6 +2,7 @@ import * as Popover from "@radix-ui/react-popover";
 import { Ellipsis, type LucideIcon } from "lucide-react";
 import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Button } from "../../../components/ui/button";
+import { useLeaveRef } from "../../../lib/motion";
 
 export type MenuItem<Action extends string> = {
   action: Action;
@@ -38,6 +39,7 @@ export function ItemMenu<Action extends string>({
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
+  const menuRef = useLeaveRef(menu);
   const keepFocus = useRef(true);
   function show() {
     if (disabled) return;
@@ -110,7 +112,7 @@ export function ItemMenu<Action extends string>({
       </Popover.Anchor>
       <Popover.Portal>
         <Popover.Content
-          ref={menu}
+          ref={menuRef}
           role="menu"
           aria-label={name}
           className="eq-menu"

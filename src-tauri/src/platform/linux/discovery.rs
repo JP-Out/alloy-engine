@@ -10,6 +10,7 @@ mod a50_read;
 pub(crate) use a50_memory::MemoryRequest;
 use a50_read::MemoryResult;
 mod dex;
+mod dex_save;
 mod sysfs;
 mod vata;
 mod vata_write;
@@ -30,6 +31,7 @@ use std::{
 
 use a50_read::{ReadTargets, Reader};
 use alloy_core::astro::AstroActivity;
+use alloy_core::dex::session::SaveGate;
 use alloy_core::{ConnectionState, DeviceSnapshot, DiscoveryState, inventory::Supervisor};
 use rustix::{
     event::{PollFd, PollFlags, Timespec, poll},
@@ -96,7 +98,12 @@ impl Worker {
         let dex = (cfg!(not(test)) && crate::capabilities::process().dex_read)
             .then(|| {
                 let rescan = wake.try_clone().ok()?;
-                dex::Reader::start(shared.clone(), dex_safety, rescan)
+                let gate = if crate::capabilities::process().dex_save {
+                    SaveGate::Released
+                } else {
+                    SaveGate::Closed
+                };
+                dex::Reader::start(shared.clone(), dex_safety, rescan, gate)
             })
             .flatten();
         let thread = {
@@ -130,6 +137,9 @@ impl Worker {
     pub fn refresh(&self) {
         self.signals.manual.store(true, Ordering::Release);
         self.notify();
+        if let Some(reader) = &self.dex {
+            reader.handle.refresh_all();
+        }
     }
 
     pub fn set_automatic(&self, automatic: bool) {
@@ -139,6 +149,9 @@ impl Worker {
     }
 
     pub fn set_astro_activity(&self, activity: AstroActivity) {
+        if let Some(reader) = &self.dex {
+            reader.handle.set_home(activity == AstroActivity::Home);
+        }
         if let Some(reader) = self.astro.as_ref() {
             reader.targets.set_activity(activity);
         }
@@ -201,7 +214,16 @@ impl Worker {
         key: crate::inventory::vata::ReadKey,
         intent: alloy_core::dex::DexIntent,
     ) -> Option<std::sync::mpsc::Receiver<()>> {
-        Some(self.dex.as_ref()?.handle.adjust(key, intent))
+        let action = dex::Action::Adjust(intent);
+        Some(self.dex.as_ref()?.handle.act(key, action))
+    }
+
+    /// Saves what is pending in the memory of the mouse, as [`Self::adjust_dex`].
+    pub fn save_dex(
+        &self,
+        key: crate::inventory::vata::ReadKey,
+    ) -> Option<std::sync::mpsc::Receiver<()>> {
+        Some(self.dex.as_ref()?.handle.act(key, dex::Action::Save))
     }
 
     /// The mouse on the open screen, or none.

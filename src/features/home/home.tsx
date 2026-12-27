@@ -1,4 +1,4 @@
-import { LayoutGrid, List, RefreshCw } from "lucide-react";
+import { LayoutGrid, List } from "lucide-react";
 import {
   useContext,
   useLayoutEffect,
@@ -16,6 +16,7 @@ import type {
   LocalDevicePreference,
 } from "../../lib/contracts";
 import { LocaleContext, useText, type Text } from "../../lib/i18n";
+import { CardMotion } from "./card-motion";
 import { DeviceCard } from "./device-card";
 import { moveDevice, visibleDevices } from "./model";
 
@@ -31,6 +32,7 @@ interface HomeProps {
   settings: GlobalSettings | undefined;
   preferences: LocalDevicePreference[];
   customOrder: DeviceId[];
+  reducedMotion: boolean;
   view: HomeView;
   viewBusy: boolean;
   viewError: Text | null;
@@ -48,6 +50,7 @@ export function Home({
   settings,
   preferences,
   customOrder,
+  reducedMotion,
   view,
   viewBusy,
   viewError,
@@ -59,6 +62,7 @@ export function Home({
 }: HomeProps) {
   const t = useText();
   const locale = useContext(LocaleContext);
+  const list = useRef<HTMLUListElement>(null);
   const focusedCard = useRef<DeviceId | null>(null);
   const [reorderMessage, setReorderMessage] = useState(false);
   const [held, setHeld] = useState<LocalDevicePreference[] | null>(null);
@@ -153,20 +157,6 @@ export function Home({
           aria-label={t("Visualização dos dispositivos")}
           aria-busy={viewBusy}
         >
-          {snapshot?.source === "system" && !failure && (
-            <Button
-              variant="ghost"
-              size="icon"
-              data-tooltip={t("Buscar dispositivos")}
-              aria-label={t("Buscar dispositivos")}
-              aria-disabled={loading || undefined}
-              onClick={() => {
-                if (!loading) onRefresh();
-              }}
-            >
-              <RefreshCw size={18} aria-hidden />
-            </Button>
-          )}
           {viewOptions.map(({ view: choice, label, icon: Icon }) => (
             <Button
               key={choice}
@@ -196,11 +186,6 @@ export function Home({
           <p>{t(failure)}</p>
           <Button onClick={onRefresh}>{t("Buscar dispositivos")}</Button>
         </div>
-      )}
-      {!failure && simulated && settings?.detectDevices === false && (
-        <Button onClick={onRefresh} aria-disabled={loading || undefined}>
-          {t("Buscar dispositivos")}
-        </Button>
       )}
       {loading && (
         <p className="home-message" role="status">
@@ -233,88 +218,98 @@ export function Home({
         </span>
       )}
       {devices.length > 0 && (
-        <ul
-          className="home-inventory"
-          data-view={view}
-          onFocus={(event) => {
-            if (event.target instanceof HTMLButtonElement) {
-              focusedCard.current = event.target.dataset.deviceId ?? null;
-            }
-            if (order === "last_access")
-              setHeld((current) => current ?? preferences);
-          }}
-          onBlur={(event) => {
-            if (
-              event.relatedTarget &&
-              !event.currentTarget.contains(event.relatedTarget)
-            ) {
-              focusedCard.current = null;
-            }
-            if (
-              !event.currentTarget.contains(event.relatedTarget) &&
-              !event.currentTarget.matches(":hover")
-            )
-              setHeld(null);
-          }}
-          onPointerEnter={() => {
-            if (order === "last_access")
-              setHeld((current) => current ?? preferences);
-          }}
-          onPointerLeave={(event) => {
-            if (!event.currentTarget.contains(document.activeElement))
-              setHeld(null);
-          }}
+        <CardMotion
+          list={list}
+          still={reducedMotion}
+          layout={`${view}|${devices.map(({ id }) => id).join("|")}`}
         >
-          {devices.map((device) => (
-            <DeviceCard
-              key={device.id}
-              device={device}
-              appearance={
-                preferences.find(({ id }) => id === device.id)?.appearance
+          <ul
+            ref={list}
+            className="home-inventory"
+            data-view={view}
+            onFocus={(event) => {
+              if (event.target instanceof HTMLButtonElement) {
+                focusedCard.current = event.target.dataset.deviceId ?? null;
               }
-              picture={preferences.find(({ id }) => id === device.id)?.picture}
-              onOpen={onOpen}
-              reorder={
-                custom && device.persistentIdentity
-                  ? {
-                      start: (event) => {
-                        event.dataTransfer.effectAllowed = "move";
-                        event.dataTransfer.setData(
-                          "application/x-alloy-device",
-                          device.id,
-                        );
-                      },
-                      drop: (event) => {
-                        const source = event.dataTransfer.getData(
-                          "application/x-alloy-device",
-                        );
-                        if (source) {
+              if (order === "last_access")
+                setHeld((current) => current ?? preferences);
+            }}
+            onBlur={(event) => {
+              if (
+                event.relatedTarget &&
+                !event.currentTarget.contains(event.relatedTarget)
+              ) {
+                focusedCard.current = null;
+              }
+              if (
+                !event.currentTarget.contains(event.relatedTarget) &&
+                !event.currentTarget.matches(":hover")
+              )
+                setHeld(null);
+            }}
+            onPointerEnter={() => {
+              if (order === "last_access")
+                setHeld((current) => current ?? preferences);
+            }}
+            onPointerLeave={(event) => {
+              if (!event.currentTarget.contains(document.activeElement))
+                setHeld(null);
+            }}
+          >
+            {devices.map((device) => (
+              <DeviceCard
+                key={device.id}
+                device={device}
+                appearance={
+                  preferences.find(({ id }) => id === device.id)?.appearance
+                }
+                picture={
+                  preferences.find(({ id }) => id === device.id)?.picture
+                }
+                onOpen={onOpen}
+                reorder={
+                  custom && device.persistentIdentity
+                    ? {
+                        start: (event) => {
+                          event.dataTransfer.effectAllowed = "move";
+                          event.dataTransfer.setData(
+                            "application/x-alloy-device",
+                            device.id,
+                          );
+                        },
+                        drop: (event) => {
+                          const source = event.dataTransfer.getData(
+                            "application/x-alloy-device",
+                          );
+                          if (source) {
+                            event.preventDefault();
+                            move(source, device.id);
+                          }
+                        },
+                        keyboard: (event) => {
+                          if (!event.altKey) return;
+                          const previous = ["ArrowUp", "ArrowLeft"].includes(
+                            event.key,
+                          );
+                          const next = ["ArrowDown", "ArrowRight"].includes(
+                            event.key,
+                          );
+                          if (!previous && !next) return;
                           event.preventDefault();
-                          move(source, device.id);
-                        }
-                      },
-                      keyboard: (event) => {
-                        if (!event.altKey) return;
-                        const previous = ["ArrowUp", "ArrowLeft"].includes(
-                          event.key,
-                        );
-                        const next = ["ArrowDown", "ArrowRight"].includes(
-                          event.key,
-                        );
-                        if (!previous && !next) return;
-                        event.preventDefault();
-                        const index = reorderable.findIndex(
-                          ({ id }) => id === device.id,
-                        );
-                        const target = reorderable[index + (previous ? -1 : 1)];
-                        if (target) move(device.id, target.id);
-                      },
-                    }
-                  : undefined
-              }
-            />
-          ))}
-        </ul>
+                          const index = reorderable.findIndex(
+                            ({ id }) => id === device.id,
+                          );
+                          const target =
+                            reorderable[index + (previous ? -1 : 1)];
+                          if (target) move(device.id, target.id);
+                        },
+                      }
+                    : undefined
+                }
+              />
+            ))}
+          </ul>
+        </CardMotion>
       )}
     </section>
   );

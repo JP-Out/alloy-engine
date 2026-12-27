@@ -916,8 +916,34 @@ impl Inventory {
     }
 
     /// Saves what is pending, only from "Gravar no mouse". The outcome arrives
-    /// with the published snapshot.
+    /// with the published snapshot. On the real mouse, waits until it ends.
     pub fn save_dex(&self, id: DeviceId, generation: u32, revision: u32) -> Option<DexSnapshot> {
+        #[cfg(target_os = "linux")]
+        {
+            let key = {
+                let mut state = self.state.lock().unwrap();
+                let key = state.dex_board.begin_save(&id, generation, revision);
+                if key.is_some() {
+                    state.dex_notify();
+                }
+                key
+            };
+            if let Some(key) = key {
+                let outcome = {
+                    let worker = self.worker.lock().unwrap();
+                    worker
+                        .as_ref()
+                        .and_then(|worker| worker.save_dex(key.clone()))
+                };
+                if let Some(outcome) = outcome {
+                    let _ = outcome.recv();
+                }
+                let mut state = self.state.lock().unwrap();
+                if state.dex_board.abandon(&key) {
+                    state.dex_notify();
+                }
+            }
+        }
         self.with_dex(id, generation, |mouse| {
             mouse.save(revision, std::time::Instant::now());
         })
@@ -1414,6 +1440,18 @@ impl Published {
         settings: Option<alloy_core::dex::DexSettings>,
     ) {
         if self.dex_board.adjusted(key, settings) {
+            self.dex_notify();
+        }
+    }
+
+    /// How a save on the real mouse ended.
+    pub fn dex_saved(
+        &mut self,
+        key: &vata::ReadKey,
+        save: alloy_core::dex::DexSave,
+        settings: Option<alloy_core::dex::DexSettings>,
+    ) {
+        if self.dex_board.saved(key, save, settings) {
             self.dex_notify();
         }
     }

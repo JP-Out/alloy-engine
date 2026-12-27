@@ -18,6 +18,18 @@ Manter o menu lateral visível e rolar apenas o painel de conteúdo. Cada item a
 - Ao escolher uma categoria, rolar até seu título e destacar o destino. Durante a rolagem programática, manter o destino selecionado. Retomar o Scroll Spy ao chegar ao alvo ou quando a pessoa interromper o movimento. Com teclado, levar o foco ao título ao seguir um destino. A rolagem manual conserva o foco. Movimento reduzido ou animações desligadas tornam o deslocamento instantâneo.
 - Listas simples seguem o [padrão contextual](DESIGN_SYSTEM.md#seleção-e-estados). Preservar o valor salvo e a geometria de dependências desabilitadas. Explicar, por exemplo, que o início minimizado requer inicialização automática e bandeja e que o limiar exige avisos globais. Diferenciar restauração por ícone e cor semântica e confirmar explicitamente antes de gravar.
 
+### Pesquisa
+
+O campo fica na linha do título e continua à vista com a página rolada (REF-075). Ctrl+F leva a ele. Até 580 px de largura, só a lupa aparece, e o campo aberto ocupa o lugar do título.
+
+- Com algo digitado, a página mostra só as linhas encontradas, nos seus cards e com o próprio controle. A lateral mostra quantas há em cada categoria e desabilita as vazias.
+- Cada termo precisa começar uma palavra do rótulo, das opções do seletor ou da lista de outras palavras em `src/features/settings/search.ts`. Português e inglês valem sempre, sem acento nem maiúscula. O nome de uma categoria traz todas as linhas dela.
+- **Nos aparelhos** lista os ajustes das Configurações de cada aparelho à mostra na Home. O clique abre essa tela; nada é ajustado ali.
+- Com animações, o bloco que a busca traz sobe como os cards; os que já estavam ficam parados, e limpar devolve a página na hora ([movimento](docs/ANIMACOES.md)).
+- Limpar o campo ou apertar Esc devolve a página inteira, na rolagem de antes. Esc no campo vazio sai do campo; o seguinte fecha as Configurações.
+- As linhas de fora ficam escondidas, não desmontadas: uma mudança em curso continua. Se a prévia ou a falha de uma importação chegar com a linha dela escondida, a pesquisa é limpa e a página vai até a linha.
+- Uma linha nova nas Configurações entra também no catálogo de `search.ts`; o teste de integração falha se ela faltar.
+
 ## Geral
 
 | Preferência | Inicial | Comportamento e dependências |
@@ -55,7 +67,7 @@ A linha para copiar é exclusiva do Hyprland que não lê a pasta de início aut
 | --- | --- | --- |
 | Tema | Acompanhar o sistema | Claro, Escuro ou Acompanhar o sistema. Aplicar pelo Design System. Durante o acompanhamento, reagir ao sinal de aparência da sessão quando disponível. Usar Escuro como fallback estável e reavaliar ao recuperar o sinal. O atalho do cabeçalho alterna entre aparências efetivas e registra a opção explícita na mesma preferência. |
 | Visualização padrão da Home | Grade | Grade ou Lista. Usar na primeira abertura, sem sessão anterior ou com restauração desligada. Alternar na Home altera a sessão; o seletor em Configurações define o padrão e vale para o próximo contexto inicial. Voltar de uma tela conserva a apresentação e a rolagem correntes. |
-| Animações da interface | Ligadas | Governa transições da interface. Movimento reduzido do ambiente prevalece, mesmo com a preferência ligada. Suspender trabalho visual com janela oculta. A prévia RGB tem controle próprio, respeitando também movimento reduzido. |
+| Animações da interface | Ligadas | Governa todo o movimento da interface ([catálogo](docs/ANIMACOES.md)). Desligada, nada anima nem mantém temporizador de animação. Movimento reduzido do ambiente prevalece, mesmo com a preferência ligada. Suspender trabalho visual com janela oculta. A prévia RGB tem controle próprio, respeitando também movimento reduzido. |
 
 A janela não tem preferência: segue o ambiente ([política](ARCHITECTURE.md#decoração-e-controles-de-janela)). A opção **Controles de janela** saiu na REF-073. O campo `windowControls` continua no banco e nos arquivos exportados, com o valor que tinha, só para que outras versões os leiam. Ele não tem efeito nem aparece na tela, e a importação não o anuncia.
 
@@ -65,7 +77,7 @@ O atalho do cabeçalho e o seletor global gravam a mesma preferência de tema. A
 
 | Preferência | Inicial | Comportamento e dependências |
 | --- | --- | --- |
-| Detecção automática | Ligada | Observar eventos de presença e atualizar o inventário. Desligar pausa a inclusão automática; manter leitura inicial e permitir **Buscar dispositivos** na Home. Observar a remoção de conexões já abertas para invalidar controles. |
+| Detecção automática | Ligada | Observar eventos de presença e atualizar o inventário. Desligar pausa a inclusão automática; manter leitura inicial; **Recarregar** ou F5 incluem os aparelhos novos (REF-085). Observar a remoção de conexões já abertas para invalidar controles. |
 | Exibir desconectados | Desligado | Exibe conhecidos com estado Desconectado. Dados históricos expõem idade ou indisponibilidade. |
 | Exibir identificados sem suporte | Desligado | Exibe somente candidatos de classes relevantes já identificados, com estado Sem suporte e sem acesso a operações físicas. Dispositivos estranhos ao escopo continuam omitidos. |
 | Ordenação | Nome (A–Z) | Nome (A–Z), Nome (Z–A), Categoria, Último acesso e Ordem personalizada. Aplicar a mesma ordem na grade e na lista. Reutilizar o comparador de nomes e a mesma ordem de categorias nas duas visualizações. |
@@ -112,7 +124,8 @@ Suspender o loop da prévia quando a janela estiver oculta, a área sair da vis�
 
 - Modos por unidade com telemetria de bateria: **Usar padrão global**, **Personalizar** e **Desativar**. Usar padrão global é o inicial. Personalizar expõe o mesmo domínio de limiar e, com a chave global ligada, prevalece. Desativar silencia apenas a unidade. Ao voltar ao padrão, resolver o limiar global vigente. Com a chave global desligada, manter modo e limiar individuais visíveis, com explicação da suspensão e edição disponível localmente.
 - Uma notificação exige amostra recente validada pelo adaptador, identidade presente, telemetria conectada, condição confirmada de que não carrega e percentual menor ou igual ao limiar. Em caso de estado de carga ambíguo, valor antigo ou leitura ausente, suspender a decisão. Tratamento de idade e flags depende do adaptador. O status da base do A50 sozinho não confirma a condição do fone.
-- Emitir no máximo uma vez por episódio. Persistir a confirmação do episódio por identidade e limiar. Rearmar após carga confirmada ou nova leitura válida de pelo menos cinco pontos percentuais acima do limiar. Ausência, desconexão breve, alternar a chave e reiniciar conservam o estado. Mudança de limiar cria contexto de elegibilidade a partir da próxima leitura válida, sem republicar um episódio ainda aberto. Validar rearme após mudança de limiar e gesto de sincronização.
+- **Confirmar no tempo, em todos os aparelhos.** O percentual informado pode oscilar dezenas de pontos em minutos: o mouse DEX respondeu 65%, 50% e 36% em dois minutos e meio. O aviso só sai com três leituras no limiar ou abaixo dele, ao longo de pelo menos cinco minutos. Uma leitura alta isolada no meio não recomeça a contagem; duas seguidas recomeçam. Assim, uma carga baixa que oscila também é avisada. Falta de resposta não conta nem recomeça. O rearme por percentual pede três leituras altas seguidas, no mesmo prazo; carga confirmada rearma na hora. Com a janela oculta, o aviso leva pouco mais de cinco minutos no A50 e cerca de dez no mouse, que é lido a cada cinco. Vale para qualquer modelo com bateria, inclusive os que vierem. Uma leitura errada que persista por esse tempo ainda gera aviso. A tela continua mostrando o que o aparelho responde.
+- Emitir no máximo uma vez por episódio. Persistir a confirmação do episódio por identidade e limiar. Rearmar após carga confirmada ou leituras confirmadas de pelo menos cinco pontos percentuais acima do limiar. Ausência, desconexão breve, alternar a chave e reiniciar conservam o estado. Mudança de limiar cria contexto de elegibilidade a partir da próxima leitura válida, sem republicar um episódio ainda aberto. Validar rearme após mudança de limiar e gesto de sincronização.
 - Notificações são do Alloy. O volume de alertas sonoros do ASTRO A50 continua como configuração nativa separada. Monitorar em primeiro plano e, mediante escolha explícita de manter o aplicativo na bandeja, com o processo ativo. Encerrar para a monitoração. Serviço de usuário separado fica condicionado a uma estratégia futura explícita. Usar o serviço de notificações da sessão, verificar disponibilidade e tratar rejeição ou indisponibilidade sem indicar entrega. Registrar o aceite do serviço para deduplicar, respeitar a política da sessão e limitar tentativas após falha. [Notificações do desktop](https://specifications.freedesktop.org/notification/latest/index.html) · [Telemetria e alertas do A50](ASTRO_A50.md#configurações--preferências-do-dispositivo)
 
 ## Dados e diagnóstico
@@ -144,13 +157,13 @@ Configurações globais no Figma (referência interna) · Estados de personaliza
 
 - Português e English são os catálogos disponíveis.
 - No Linux, o fechamento na bandeja depende de host StatusNotifier confirmado e de registro do ícone do Alloy. O menu oferece Abrir e Sair. Se o host desaparecer com a janela oculta, por exemplo ao encerrar a Waybar, a janela continua oculta: o ícone volta junto com a barra, e abrir o Alloy pelo lançador também a mostra (REF-079). Iniciar com o sistema e Iniciar minimizado seguem [a tabela por sessão](#o-que-cada-sistema-mostra-ref-069).
-- O inventário continua simulado. Exibir desconectados, ordenação e registro de acesso intencional têm efeito agora. Detecção automática desligada oferece busca simulada sob demanda. Inclusão física e candidatos ainda sem suporte dependem dos adaptadores futuros. A ordem personalizada usa arraste ou Alt + setas na Home.
+- O inventário continua simulado. Exibir desconectados, ordenação e registro de acesso intencional têm efeito agora. Inclusão física e candidatos ainda sem suporte dependem dos adaptadores futuros. A ordem personalizada usa arraste ou Alt + setas na Home.
 - O catálogo da representação oferece ABNT2, ANSI e ISO em Full Size, TKL, 75%, 65% e 60%, com desenho para todos os pares (REF-025). O JSON e o núcleo validam a precedência de exceções de teclado e bateria. A detecção usa a variante do catálogo de modelos. Os cenários simulados não notificam a sessão.
 - A seção Sobre mostra versão e ambiente da build. Projeto privado e licença ainda indefinida aparecem como informações, sem ação de atualização automática.
 
 ## Disponibilidade na Etapa 04
 
-A preferência de detecção automática regula a inclusão de novas conexões no inventário do sistema. Enumeração inicial, busca manual e acompanhamento de remoções continuam disponíveis. Após uma interrupção do monitor, revalidar unidades conhecidas preserva a escolha de detecção automática. Evidência insuficiente mantém a conexão inconclusiva e oferece busca manual; dispositivos novos continuam sujeitos à preferência de inclusão. Os filtros de desconectados e de candidatos sem suporte atuam sobre o mesmo inventário da grade e da lista. O último acesso a uma conexão sem identidade persistente dura até sair. A ordem personalizada gravada e as exceções individuais exigem identidade persistente. Restauração e exportação aplicam o escopo do modo ativo para exceções; preferências globais continuam comuns. Notificações reais de bateria seguem condicionadas à sua própria integração.
+A preferência de detecção automática regula a inclusão de novas conexões no inventário do sistema. Enumeração inicial, **Recarregar** e acompanhamento de remoções continuam disponíveis. Após uma interrupção do monitor, revalidar unidades conhecidas preserva a escolha de detecção automática. Evidência insuficiente mantém a conexão inconclusiva e oferece busca manual; dispositivos novos continuam sujeitos à preferência de inclusão. Os filtros de desconectados e de candidatos sem suporte atuam sobre o mesmo inventário da grade e da lista. O último acesso a uma conexão sem identidade persistente dura até sair. A ordem personalizada gravada e as exceções individuais exigem identidade persistente. Restauração e exportação aplicam o escopo do modo ativo para exceções; preferências globais continuam comuns. Notificações reais de bateria seguem condicionadas à sua própria integração.
 
 ## Contratos complementares
 

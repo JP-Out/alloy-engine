@@ -225,11 +225,19 @@ Identificação, bateria e notificações com mouse simulado, conforme as imagen
 
 ## Leitura do mouse DEX pelo app · 23/12/2026
 
-O app encontra o DEX pelo cabo ou pelo receptor e lê identificação, bateria e níveis de DPI, sem ajustar nem gravar. Só no Dev, com `ALLOY_DEX_READ=read-only`. [Escopo liberado](IMPLEMENTATION_PLAN.md#mouse-dex--escopo-liberado). A leitura [passou no aparelho](TESTING.md#resultado-no-aparelho--25122026) em 25/12/2026.
+O app encontra o DEX pelo cabo ou pelo receptor e lê identificação, bateria e níveis de DPI, sem ajustar nem gravar. No Dev, com `ALLOY_DEX_READ=read-only`. [Escopo liberado](IMPLEMENTATION_PLAN.md#mouse-dex--escopo-liberado). A leitura [passou no aparelho](TESTING.md#resultado-no-aparelho--25122026) em 25/12/2026.
 
 ## Ajuste ao vivo do mouse DEX · 25/12/2026
 
-DPI, LOD, taxa e escolha de nível valem na hora, sem gravar na memória. Só no Dev, desligado sem `ALLOY_DEX_ADJUST=enabled`. [Passou no aparelho](TESTING.md#ajuste-ao-vivo-no-aparelho--26122026) em 26/12/2026, pelo cabo e pelo receptor. **Gravar no mouse** segue bloqueado no mouse real.
+DPI, LOD, taxa e escolha de nível valem na hora, sem gravar na memória. No Dev, desligado sem `ALLOY_DEX_ADJUST=enabled`. [Passou no aparelho](TESTING.md#ajuste-ao-vivo-no-aparelho--26122026) em 26/12/2026, pelo cabo e pelo receptor.
+
+## Gravação no mouse DEX pelo app · 26/12/2026
+
+**Gravar no mouse** grava os níveis, os LODs e a taxa, com backup antes e releitura depois. No Dev, desligado sem `ALLOY_DEX_SAVE=enabled`. [Passou no aparelho](TESTING.md#gravação-no-aparelho--26122026) em 26/12/2026, pelo cabo e pelo receptor, com quatro gravações e o original devolvido.
+
+## Mouse DEX na Stable e no pacote · 26/12/2026
+
+A Stable passa a ler, ajustar e gravar no mouse sem variável, e o pacote instala a regra udev. A Stable e o pacote foram [testados só com mouse simulado](TESTING.md#mouse-dex-na-stable-e-no-pacote); os testes no aparelho usaram o Dev.
 
 ## REF-018 e REF-047 · Balanço e equalizador por canal · 23/12/2026
 
@@ -258,3 +266,11 @@ Os dados de **Sobre** voltam à árvore de acessibilidade, sem mudança visual. 
 ## Release v0.3.0 · publicada · 25/12/2026
 
 Tag anotada `v0.3.0` no merge `623aebb` (PR #122). Pacote `alloy-engine-0.3.0-1-x86_64.pkg.tar.zst` compilado da tag, com duas compilações comparadas, instalado e publicado. [Registro](TESTING.md#pacote-da-release-v030-25122026). As verificações do CI [rodaram fora do GitHub](TESTING.md#release-v030), exceção só desta versão. A paleta do Surmount (REF-041, PR #119) e a janela sem barra no Hyprland (REF-073, PR #125) entraram. O mouse DEX fica para a `v0.4.0`, por decisão do responsável.
+
+## REF-070 · Animações da interface · 26/12/2026
+
+Cards, telas, listas, chaves e janelas com movimento curto; desligada, a opção não deixa nada rodar. [Catálogo e regra para função nova](docs/ANIMACOES.md). [Decisões](docs/NOTAS-USO.md#ref-070--enriquecer-as-animações-do-alloy-e-fazer-a-opção-de-reduzi-las-poupar-cpu). [Validação e CPU](TESTING.md#ref-070--animações-da-interface). Falta ver no computador do usuário.
+
+## Release v0.4.0 · publicada · 27/12/2026
+
+Tag anotada `v0.4.0` no merge `17cc739` (PR #146). Pacote `alloy-engine-0.4.0-1-x86_64.pkg.tar.zst` compilado do commit da tag, com duas compilações comparadas, instalado e publicado. [Registro](TESTING.md#pacote-da-release-v040-27122026). Traz a Onda 7 inteira: mouse DEX (ler, ajustar e gravar), balanço invertido, botões da janela, animações e correções. As verificações do CI [rodaram fora do GitHub](TESTING.md#release-v040), exceção que o responsável repetiu só para esta versão. O primeiro candidato foi recusado porque o mouse [ficava em "Sem resposta"](TESTING.md#mouse-em-sem-resposta-depois-de-reconectar-26122026) na Home depois de reconectar o receptor; corrigido antes da tag. A Onda 8 fica para a `v0.5.0`.
