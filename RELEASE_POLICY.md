@@ -355,7 +355,7 @@ A partir da 0.4.0, o pacote instala `packaging/logitech-dex/72-alloy-engine-dex.
 - O `prepare()` confere que o commit do arquivo (`git get-tar-commit-id`) é o declarado e que `pkgver` é a versão do aplicativo. A compilação usa `npm run build:stable -- -- --locked` (o CLI do Tauri liga `custom-protocol`; `cargo build` direto carregaria a `devUrl`), `ALLOY_SOURCE_COMMIT` e `--remap-path-prefix`, sem caminhos de build no binário.
 - `options=(!debug !lto)`: o `-flto` do `makepkg.conf` gera objetos que o `rust-lld` não liga no wrapper C do `libspa-sys`.
 - Rust (`rust-toolchain.toml`) vem do rustup dentro de `$srcdir`. Node e npm são os do Arch (26.15.0 e 12.2.3, enquanto `package.json` fixa 26.13.1), pois só constroem o frontend. A reprodutibilidade do `dist/` não depende deles, conforme a medição.
-- A documentação instalada é README, CHANGELOG, APP_SETTINGS e ASTRO_A50, mais REDRAGON_VATA_PRO desde a 0.2.0. A política de release fica fora do pacote por citar caminhos privados.
+- A documentação instalada é README, CHANGELOG, APP_SETTINGS e ASTRO_A50, mais REDRAGON_VATA_PRO desde a 0.2.0 e LOGITECH_DEX desde a 0.4.0. A política de release fica fora do pacote por citar caminhos privados.
 - Dependências: `cairo dbus gdk-pixbuf2 glib2 glibc gtk3 libayatana-appindicator libgcc libpipewire libsoup3 sqlite systemd-libs wayland webkit2gtk-4.1`.
 - Limitações: licença de redistribuição indefinida; a compilação precisa de rede para npm e crates (`npm ci`, `cargo fetch --locked`); o pacote definitivo sai da tag `v0.1.0`, ainda não criada.
 
@@ -456,7 +456,7 @@ O procedimento foi exercitado com perfis descartáveis no teste `restoring_a_bac
 Uma release só é considerada apta à instalação quando:
 
 - os testes obrigatórios do [README](README.md#desenvolvimento-local) passam no commit da tag;
-- o CI do PR de preparação e do merge está verde (exceção só para a 0.3.0, decidida pelo responsável em 25/12/2026: com o CI do GitHub desativado, as verificações dos três jobs rodam fora dele, no commit final, com o resultado em [TESTING.md](TESTING.md));
+- o CI do PR de preparação e do merge está verde (exceção só para a 0.3.0 e a 0.4.0, decidida pelo responsável em 25/12/2026 e, de novo, em 26/12/2026: com o CI do GitHub desativado, as verificações dos três jobs rodam fora dele, no commit final, com o resultado em [TESTING.md](TESTING.md));
 - o build release e o pacote foram gerados a partir do checkout da tag em ambiente limpo, sem credenciais, com `namcap` sem erros não justificados;
 - a instalação, a abertura pelo Rofi e o encerramento pelo menu e pela bandeja foram verificados no sistema-alvo;
 - as funcionalidades incluídas foram validadas no binário instalado, e as não incluídas aparecem como indisponíveis;
