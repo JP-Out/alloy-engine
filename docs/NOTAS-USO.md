@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Evitar textos explicativos sobre o funcionamento interno da interface (tooltips e notas do tipo "como isso funciona"): manter apenas mensagens curtas que informem um fato ou um estado úteis ao usuário. Manter tudo padronizado: usar somente as cores, os tamanhos e os espaçamentos já definidos no Design System (quadro Foundations do Figma: https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65), sem inventar valores novos; se faltar um valor, defini-lo primeiro no Figma a partir dos tokens existentes. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 9 referências pendentes — nenhuma de interface, 2 de lógica e 7 de prototipação.
+**Resumo:** 10 referências pendentes — nenhuma de interface, 2 de lógica e 8 de prototipação.
 
 ## Ordem de execução
 
@@ -176,6 +176,7 @@ Escopo aprovado pelo usuário em 26/12/2026. Os itens são independentes e podem
 | 2     | REF-075          | Pesquisa nas Configurações                                               | Aprovação no Figma                                                   |
 | 3     | REF-082, REF-042 | Cor por tecla no Customizável, com a prévia dele                         | Aprovação no Figma; ensaio no teclado, com autorização para gravar   |
 | 4     | REF-068          | Causa do bloqueio de segurança do A50 e, se for o caso, aviso na tela    | Investigação no código; aprovação no Figma só se houver mudança visual |
+| 5     | REF-086          | Painéis parados e valores suaves durante a leitura                       | Aprovação no Figma                                                   |
 
 A autorização do escopo não cobre gravações no teclado nem no headset: cada ensaio pede a sua.
 
@@ -2153,3 +2154,31 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 - **Critérios de aceite:** teste dessa regra em várias proporções, escalas e rotações; o recorte quadrado não muda.
 - **Relacionada:** REF-067.
 - **Evidência:** cálculo repetido em 26/12/2026 com o código da `main`.
+
+### REF-086 — Painéis pulam e texto pisca durante a leitura
+
+- **Data:** 27/12/2026
+- **Status:** Pendente — v0.5.0. Desenho pronto, à espera da aprovação do usuário. O código entra na `main` só depois da v0.4.0.
+- **Área:** Home, Controles, Equalizador, Iluminação e Configurações dos aparelhos
+- **Categoria:** Prototipação e interface
+- **Comportamento atual:** A cada leitura, uma linha de texto entra acima dos painéis, empurra o conteúdo e some. Medido com aparelhos simulados, em janela de 1280 × 800:
+
+  | Onde                | Texto                       | O que pula                                                       |
+  | ------------------- | --------------------------- | ---------------------------------------------------------------- |
+  | Home                | "Carregando dispositivos…"  | Os cards descem 124 px e voltam                                  |
+  | Controles do A50    | "Carregando dados…"         | Os painéis sobem 42 px e encolhem 106 px                         |
+  | Configurações do A50 | "Carregando dados…"         | Os painéis sobem 42 px                                           |
+  | Iluminação do VATA  | "Lendo…"                    | O painel desce 34 px e muda de altura, a cada volta à janela     |
+  | Equalizador         | "Lendo a memória…"          | Nada pula; só o texto pisca                                      |
+  | Mouse DEX           | "Sem resposta" no cabeçalho | Nada pula; os valores surgem de repente                          |
+
+- **Comportamento desejado:** Os painéis ficam parados e só os valores mudam.
+  - Releitura: os últimos valores continuam à vista até o novo chegar.
+  - Primeira leitura: o painel já aparece no tamanho final, com "—", e os valores clareiam em 200 ms.
+  - "Lendo…" ou "Buscando dispositivos…" só depois de 0,4 s, no topo, sem empurrar nada.
+  - Aviso real, como falha: o painel desliza até o novo lugar em 320 ms.
+  - Com as animações desligadas, nada anima, mas a leitura também não faz pular nem piscar.
+- **Diretrizes:** seguir [ANIMACOES.md](ANIMACOES.md) e acrescentar ali o movimento novo.
+- **Critérios de aceite:** nenhum bloco muda de lugar durante uma leitura sem falha, nas telas acima, nos dois temas e com a opção ligada e desligada; valor antigo nunca é gravado como se fosse atual; teste para cada tela.
+- **Relacionada:** REF-070.
+- **Evidência:** pedido do usuário por voz em 27/12/2026; [prancha no Figma](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/?node-id=991-140013).
