@@ -277,4 +277,4 @@ Tag anotada `v0.4.0` no merge `17cc739` (PR #146). Pacote `alloy-engine-0.4.0-1-
 
 ## Release v0.5.0 · em preparação · 27/12/2026
 
-Versão e [CHANGELOG](CHANGELOG.md) preparados com a Onda 8: pesquisa nas Configurações, cor por tecla do VATA PRO, recarregamento suave, painéis no centro, Home sem o botão de busca e aviso da base bloqueada do A50. A barra do balanço que acompanha o headset (REF-088) só entra se a leitura no A50 mostrar que ele informa a posição. Faltam o teste do candidato no computador do responsável, a decisão sobre o CI, o merge e a tag.
+Versão e [CHANGELOG](CHANGELOG.md) preparados com a Onda 8: pesquisa nas Configurações, cor por tecla do VATA PRO, recarregamento suave, painéis no centro, Home sem o botão de busca e aviso da base bloqueada do A50. A barra do balanço que acompanha o headset (REF-088) entrou em 28/12/2026, depois de a leitura no A50 mostrar que ele informa a posição; o primeiro candidato, sem ela, já foi testado no computador do responsável. Faltam o teste do candidato novo, a decisão sobre o CI, o merge e a tag.
