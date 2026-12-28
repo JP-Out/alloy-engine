@@ -181,7 +181,7 @@ Escopo aprovado pelo usuário em 26/12/2026. Os itens são independentes e podem
 | 5     | REF-087          | Painéis das Configurações no centro da janela                            | —                                                                      |
 | 6     | REF-085          | Home sem o botão de buscar dispositivos                                  | —                                                                      |
 | 7     | REF-086          | Painéis parados e valores suaves durante a leitura                       | —                                                                    |
-| 8     | REF-088          | Balanço Chat/Game acompanha os botões do headset                         | Ensaio de leitura no A50, sem gravar, com ok do usuário              |
+| 8     | REF-088          | Balanço Chat/Game acompanha os botões do headset                         | Ensaio de leitura no A50, feito em 27/12/2026                        |
 
 A autorização do escopo não cobre gravações no teclado nem no headset: cada ensaio pede a sua.
 
@@ -2235,7 +2235,7 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 ### REF-088 — Balanço Chat/Game não acompanha os botões do headset
 
 - **Data:** 27/12/2026
-- **Status:** Em andamento. Desenho aprovado pelo usuário em 27/12/2026. Código pronto com headset simulado; a consulta ao aparelho real está desligada, e o merge espera o ensaio de leitura no A50. Na Onda 8 (v0.5.0).
+- **Status:** Em andamento. Desenho aprovado pelo usuário em 27/12/2026. O ensaio de leitura passou no A50 em 27/12/2026, e o código usa os valores medidos. O merge espera o ok do usuário. Na Onda 8 (v0.5.0).
 - **Área:** Controles do ASTRO A50
 - **Categoria:** Funcionalidade e interface
 - **Comportamento anterior:** Os botões Game e Chat do headset mudam o que se ouve, e a barra fica parada. Não é regressão: nenhuma versão leu essa posição; a barra mostrava só o balanço feito no computador.
@@ -2244,7 +2244,7 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
   - Arrastar continua funcionando, baixando no computador a saída mais alta.
   - Com o headset todo de um lado, a barra trava na ponta e diz qual botão apertar.
   - Com o headset desligado ou sem leitura, tudo como antes.
-- **Falta saber no aparelho:** se a posição lida acompanha os botões; sentido, centro, pontas e passo da faixa; se o que se ouve segue a mesma curva; e se a base manda avisos ao apertar os botões.
+- **Falta ver no aparelho:** o app com esta mudança; se o que se ouve segue a posição em linha reta; e se o outro lado fica mudo nas pontas.
 - **Protótipo:** [prancha no Figma](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/?node-id=993-130085).
 - **Resultado:** [validação da REF-088](../TESTING.md#ref-088--balanço-que-acompanha-os-botões-do-headset).
 - **Relacionadas:** REF-018, REF-071 e REF-070.

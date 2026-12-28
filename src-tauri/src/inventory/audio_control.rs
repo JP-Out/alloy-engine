@@ -1381,7 +1381,7 @@ mod tests {
     #[test]
     fn the_bar_follows_the_headset_without_touching_the_volumes() {
         let bench = Bench::new();
-        for (raw, position) in [(126, 0), (63, -50), (0, -100), (126, 0), (255, 100)] {
+        for (raw, position) in [(126, 0), (192, -50), (255, -100), (130, 0), (0, 100)] {
             bench.read_headset(Some(raw));
             assert_eq!(bench.heard(), (Some(position), [0.8, 0.6]));
         }
@@ -1397,12 +1397,12 @@ mod tests {
         bench.read_headset(Some(126));
         bench.ask(balance(-100));
         assert_eq!(bench.heard(), (Some(-100), [0.8, 0.0]));
-        // The same position again is not a press.
-        bench.read_headset(Some(126));
+        // The same position again, or the other stop of the centre, is not a press.
+        bench.read_headset(Some(130));
         bench.read_headset(None);
         bench.read_headset(Some(126));
         assert_eq!(bench.heard(), (Some(-100), [0.8, 0.0]));
-        bench.read_headset(Some(63));
+        bench.read_headset(Some(192));
         bench.settles((Some(-50), [0.8, 0.6]));
         // Nothing is left for Alloy to give back when it closes.
         let written = bench.writes.lock().unwrap().len();
@@ -1414,11 +1414,11 @@ mod tests {
     /// in the queue right after a drag.
     #[test]
     fn a_second_press_does_not_leave_the_computer_away_from_neutral() {
-        for (second, position) in [(Some(32), -75), (None, 0)] {
+        for (second, position) in [(Some(224), -75), (None, 0)] {
             let mut bench = Bench::new();
             bench.read_headset(Some(126));
             bench.ask(balance(100));
-            bench.read_headset(Some(63));
+            bench.read_headset(Some(192));
             thread::sleep(Duration::from_millis(5));
             bench.read_headset(second);
             bench.settles((Some(position), [0.8, 0.6]));
@@ -1433,7 +1433,7 @@ mod tests {
         bench.ask(balance(100));
         let control = bench.control.as_ref().unwrap();
         control.set_activity(AstroActivity::Hidden);
-        bench.read_headset(Some(63));
+        bench.read_headset(Some(192));
         thread::sleep(Duration::from_millis(100));
         assert_eq!(bench.heard().1, [0.0, 0.6]);
         control.set_activity(AstroActivity::Device {
@@ -1449,7 +1449,7 @@ mod tests {
     #[test]
     fn the_bar_completes_the_headset_until_it_is_all_on_one_side() {
         let mut bench = Bench::new();
-        bench.read_headset(Some(63));
+        bench.read_headset(Some(192));
         bench.ask(balance(0));
         assert_eq!(bench.heard(), (Some(0), [0.4, 0.6]));
         // Volume Game keeps the proportion.
@@ -1460,7 +1460,7 @@ mod tests {
             percent: 40,
         });
         assert_eq!(bench.heard(), (Some(0), [0.2, 0.6]));
-        bench.read_headset(Some(0));
+        bench.read_headset(Some(255));
         bench.settles((Some(-100), [0.4, 0.6]));
         assert_ne!(bench.answer(balance(0)), AstroOutcome::Confirmed);
         assert_eq!(bench.heard(), (Some(-100), [0.4, 0.6]));

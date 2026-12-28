@@ -1,28 +1,31 @@
 //! REF-088: the position set by the Game and Chat buttons of the headset, and how it
 //! adds up with the balance made on the computer.
 //!
-//! Everything that is still an assumption about the headset is in this first block.
-//! Until the reading test on a real A50 answers it, [`CONFIRMED`] keeps the query off
-//! the wire and only the simulated headset has a position.
+//! The first block is what a real A50 answered on 27/12/2026: 50 queries, one per second,
+//! while its buttons were pressed.
 
 use std::time::Duration;
 
-/// The reading test passed and the constants below come from it.
-pub const CONFIRMED: bool = false;
-/// Raw values of command 0x72. Only the centre was seen on the bench (126).
-const ALL_GAME: u8 = 0;
+/// Raw values of command 0x72.
+const ALL_CHAT: u8 = 0;
+/// The default of the headset. Its buttons move ten at a time and, back from an end, stop
+/// at 130 instead: this much away is still the centre. Two stops in a row never fit in it.
 const CENTRE: u8 = 126;
-const ALL_CHAT: u8 = 255;
-/// Pace of the query while the Controls page is visible.
+const SLACK: u8 = 4;
+const ALL_GAME: u8 = 255;
+/// Pace of the query while the Controls page is visible, the one the headset was read at.
 pub const INTERVAL: Duration = Duration::from_secs(1);
 
 /// Raw reading as a balance position: −100 is only Game, 100 is only Chat.
-/// A response that is not linear is corrected here and nowhere else.
+/// What is heard is assumed to follow it in a straight line, as the balance of the computer.
 pub fn position(raw: u8) -> i16 {
-    let chat = (raw > CENTRE) == (ALL_CHAT > CENTRE);
-    let (end, side) = if chat { (ALL_CHAT, 1) } else { (ALL_GAME, -1) };
-    let share = f64::from(raw.abs_diff(CENTRE)) / f64::from(end.abs_diff(CENTRE));
-    side * (share.min(1.0) * 100.0).round() as i16
+    let (end, side) = if raw < CENTRE {
+        (ALL_CHAT, 1)
+    } else {
+        (ALL_GAME, -1)
+    };
+    let away = |value: u8| f64::from(value.abs_diff(CENTRE).saturating_sub(SLACK));
+    side * (away(raw) / away(end) * 100.0).round() as i16
 }
 
 /// The headset is all on one side: the other output is silent there, and nothing done
@@ -84,15 +87,26 @@ mod tests {
 
     #[test]
     fn the_raw_range_has_its_centre_and_both_ends() {
-        assert_eq!(position(CENTRE), 0);
-        assert_eq!(position(ALL_GAME), -100);
-        assert_eq!(position(ALL_CHAT), 100);
+        for (raw, expected) in [(126, 0), (130, 0), (255, -100), (0, 100)] {
+            assert_eq!(position(raw), expected);
+        }
         let mut last = position(0);
         for raw in 1..=255 {
             let next = position(raw);
             assert!((-100..=100).contains(&next));
-            assert!(next >= last);
+            assert!(next <= last);
             last = next;
+        }
+        // Every press moves the bar, from the default and from both ends.
+        for stops in [
+            (0..=250).step_by(10).chain([255]).collect::<Vec<u8>>(),
+            (6..=246).step_by(10).chain([255]).collect(),
+        ] {
+            assert!(
+                stops
+                    .windows(2)
+                    .all(|two| position(two[0]) > position(two[1]))
+            );
         }
     }
 

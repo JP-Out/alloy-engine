@@ -19,7 +19,6 @@ use alloy_core::{
             memory::{EqMemorySnapshot, EqPhysicalIntent, EqRecordFailure, EqReport},
             save_preflight::PendingNative,
         },
-        live_balance,
         protocol::Request,
         settings_save::{SaveAccess, SettingsAttempt, SettingsSaver, settings_reading},
         telemetry::{ReadSchedule, ReadScope, Telemetry, observe},
@@ -1086,8 +1085,7 @@ fn scope(activity: &AstroActivity, monitoring: bool, context: &Context) -> ReadS
             generation,
             controls,
         } if id == &context.device && generation == &context.usb_generation => {
-            // REF-088: without the reading test on the headset, nothing new is asked.
-            if *controls && live_balance::CONFIRMED {
+            if *controls {
                 ReadScope::Controls
             } else {
                 ReadScope::Device
@@ -2950,6 +2948,20 @@ mod view_tests {
             }
             // The passive reads of the scope stay allowed.
             assert_eq!(control.authorizes(&target, Some(Request::Status)), polled);
+        }
+    }
+
+    /// REF-088: only the Controls page follows the buttons of the headset.
+    #[test]
+    fn the_balance_is_read_only_by_the_controls_page() {
+        let target = target();
+        for (controls, expected) in [(true, ReadScope::Controls), (false, ReadScope::Device)] {
+            let page = AstroActivity::Device {
+                id: target.context.device.clone(),
+                generation: 1,
+                controls,
+            };
+            assert_eq!(scope(&page, false, &target.context), expected);
         }
     }
 

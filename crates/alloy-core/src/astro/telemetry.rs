@@ -201,7 +201,9 @@ impl Telemetry {
             )?);
             observed.firmware = true;
         }
-        if plan.status || plan.battery || plan.firmware {
+        // The headset is asked for nothing before the base says that it is there: a query
+        // without an answer blocks the USB connection.
+        if !plan.is_empty() {
             self.headset = HeadsetState::Unknown;
             let Reply::Status(headset) = query(Request::Status)? else {
                 return Err(OperationError::Malformed);
@@ -589,6 +591,10 @@ mod tests {
         };
         let mut telemetry = Telemetry {
             headset: on,
+            headset_firmware: Some(FirmwareReading {
+                version: "39964.43".into(),
+                freshness: ValueFreshness::Current,
+            }),
             ..Telemetry::default()
         };
         let mut asked = Vec::new();
@@ -598,17 +604,37 @@ mod tests {
                 &context,
                 |request| {
                     asked.push(request);
-                    Ok(Reply::LiveBalance(200))
+                    Ok(match request {
+                        Request::Status => Reply::Status(on),
+                        Request::HeadsetMajor => Reply::FirmwareMajor(39964),
+                        Request::HeadsetMinor => Reply::FirmwareMinor(43),
+                        _ => Reply::LiveBalance(200),
+                    })
                 },
                 || next,
                 || 0.0,
             )
             .unwrap();
-        assert_eq!(asked, [Request::LiveBalance]);
+        assert_eq!(asked, [Request::Status, Request::LiveBalance]);
         assert!(observed.balance);
         assert_eq!(telemetry.balance, Some(200));
 
-        // Turned off, the headset is asked for nothing and has no position.
+        // Turned off between two readings, only the base is asked, and no position is left.
+        asked.clear();
+        let mut off = telemetry.clone();
+        off.update(
+            plan,
+            &context,
+            |request| {
+                asked.push(request);
+                Ok(Reply::Status(HeadsetState::Off))
+            },
+            || next,
+            || 0.0,
+        )
+        .unwrap();
+        assert_eq!(asked, [Request::Status]);
+        assert_eq!(off.balance, None);
         schedule.complete(
             ReadPlan {
                 status: true,
