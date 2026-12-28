@@ -2235,7 +2235,7 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 ### REF-088 — Balanço Chat/Game não acompanha os botões do headset
 
 - **Data:** 27/12/2026
-- **Status:** Em andamento. Desenho aprovado pelo usuário em 27/12/2026. O ensaio de leitura passou no A50 em 27/12/2026, e o código usa os valores medidos. O merge espera o ok do usuário. Na Onda 8 (v0.5.0).
+- **Status:** Concluída (28/12/2026, merge do PR #151 autorizado pelo usuário). Desenho aprovado por ele em 27/12/2026. O ensaio de leitura passou no A50 em 27/12/2026, e o código usa os valores medidos. Na Onda 8 (v0.5.0).
 - **Área:** Controles do ASTRO A50
 - **Categoria:** Funcionalidade e interface
 - **Comportamento anterior:** Os botões Game e Chat do headset mudam o que se ouve, e a barra fica parada. Não é regressão: nenhuma versão leu essa posição; a barra mostrava só o balanço feito no computador.
