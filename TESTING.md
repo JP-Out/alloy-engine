@@ -3239,7 +3239,23 @@ Compilado do commit `e09a8d2`, com código igual ao da `main` `d86ccd5`, num Arc
 | Uso, com os três aparelhos simulados | No pacote instalado: três cartões na Home, sem o botão de busca; mouse de volta sozinho 2,5 s depois de reconectar o receptor; margens das Configurações iguais a 1920 px (560 / 560); pesquisa por "anima"; F5 na Home, no A50, no VATA e no DEX, com os títulos no mesmo lugar; foto inclinada arrastada. Duas passagens limpas e uma com a janela do teste fechada no meio. Nenhuma gravação |
 | Setas na direção do VATA | Cada toque é uma gravação. A partir de um efeito com direção, duas; a partir do Corredor, quatro, com o original devolvido |
 
-No ensaio, o descritor do A50 é inventado: o real não existe fora do computador do usuário. Por isso o binário ensaiado difere do pacote só nesse hash. **Falta:** instalar e repetir com os aparelhos reais.
+No ensaio, o descritor do A50 é inventado: o real não existe fora do computador do usuário. Por isso o binário ensaiado difere do pacote só nesse hash.
+**No computador do usuário (27/12/2026, à noite, `e09a8d2`):** instalado e testado com os aparelhos reais, sem gravação. Passou tudo, menos a volta do mouse: depois de repor o receptor, ficou sem carga por mais de 95 s, mesmo com F5. O roteiro não pedia para mexer o mouse. No simulado, um mouse dormindo dá o mesmo resultado, e a carga volta segundos depois de ele acordar. **Falta** confirmar no mouse real.
+
+### Segundo pacote candidato 0.5.0-1 (28/12/2026)
+
+Compilado do commit `db3c75f`, com código igual ao da `main` `4eff48f`: o anterior mais a barra do balanço (REF-088). Depois dele, a branch só muda documentação. A versão é a mesma do primeiro: o que os distingue é o commit em **Sobre**.
+
+| Passo | Resultado |
+| --- | --- |
+| Testes, no mesmo commit | 256 e 343 da interface e 611 do workspace Rust, sem falha (22 ignorados, que pedem aparelho ou sessão real). Versão, Prettier, ESLint, tipos, `fmt`, contratos e Clippy também |
+| Pacote | `alloy-engine-0.5.0-1-x86_64.pkg.tar.zst`, 5.541.633 bytes, SHA256 `ecd40167e89c24ac823309b5213aeca15c68f66fc6a206a9ba578cba84c973d9`. Mesmos itens, regras udev e avisos do `namcap` do primeiro |
+| Atualização e volta | 0.4.0, primeiro candidato, segundo candidato, 0.4.0 e segundo candidato, em chroot. Binário e auxiliar trocam a cada passo, com `root:alloy-hid` e modo `2755` |
+| Mouse que dorme, simulado | Receptor reposto na Home e mouse parado por 25 s: sem carga. Ao acordar, carga em cerca de 5 s |
+| Barra do balanço, com A50 e saídas de áudio simulados | Seguiu os botões até as duas pontas, travou com o aviso certo e voltou ao meio. Um arraste baixou a saída Chat a 0,11; um aperto no headset a devolveu a 1,0. Headset desligado: volta a ser só do computador; religado, a acompanhar |
+| Teste cortado com um volume baixado | O Alloy aberto em seguida devolveu o volume |
+
+O A50 simulado não recebeu nenhum relatório fora das leituras conhecidas. **Falta:** instalar e ver a barra e a volta do mouse com os aparelhos reais, e ouvir se o outro lado fica mudo em cada ponta.
 
 ## REF-087 · Painéis no centro da janela
 
