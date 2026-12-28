@@ -8,7 +8,7 @@ use crate::{ValueFreshness, operations::OperationError};
 use super::{
     BatteryReading, FirmwareReading, HeadsetState, NativeNoiseGate, NativePercent, live_balance,
     protocol::{Bank, Reply, Request},
-    transport::{Context, Gates, HidSession, ReportIo},
+    transport::{Context, Gates, HidSession, ReadMiss, ReportIo},
 };
 
 const STATUS_INTERVAL: Duration = Duration::from_secs(15);
@@ -188,11 +188,43 @@ impl Telemetry {
         &mut self,
         plan: ReadPlan,
         context: &Context,
-        mut query: impl FnMut(Request) -> Result<Reply, OperationError>,
+        query: impl FnMut(Request) -> Result<Reply, ReadMiss>,
         monotonic_now: impl Fn() -> Instant,
         wall_now_ms: impl Fn() -> f64,
     ) -> Result<ReadPlan, OperationError> {
         let mut observed = ReadPlan::default();
+        match self.read_round(
+            plan,
+            context,
+            query,
+            monotonic_now,
+            wall_now_ms,
+            &mut observed,
+        ) {
+            Ok(()) => Ok(observed),
+            // Turned off halfway: what this round already read is of a headset that left.
+            Err(ReadMiss::HeadsetOff) => {
+                self.headset = HeadsetState::Off;
+                self.mark_headset_stale();
+                Ok(ReadPlan {
+                    status: true,
+                    firmware: observed.firmware,
+                    ..ReadPlan::default()
+                })
+            }
+            Err(ReadMiss::Failed(error)) => Err(error),
+        }
+    }
+
+    fn read_round(
+        &mut self,
+        plan: ReadPlan,
+        context: &Context,
+        mut query: impl FnMut(Request) -> Result<Reply, ReadMiss>,
+        monotonic_now: impl Fn() -> Instant,
+        wall_now_ms: impl Fn() -> f64,
+        observed: &mut ReadPlan,
+    ) -> Result<(), ReadMiss> {
         if plan.firmware {
             self.base_firmware = Some(read_version(
                 &mut query,
@@ -206,7 +238,7 @@ impl Telemetry {
         if !plan.is_empty() {
             self.headset = HeadsetState::Unknown;
             let Reply::Status(headset) = query(Request::Status)? else {
-                return Err(OperationError::Malformed);
+                return Err(OperationError::Malformed.into());
             };
             let was_fresh = self
                 .headset_firmware
@@ -224,11 +256,11 @@ impl Telemetry {
         }
         if !self.headset.permits_battery() {
             self.mark_headset_stale();
-            return Ok(observed);
+            return Ok(());
         }
         if plan.battery {
             let Reply::Battery { percent, charging } = query(Request::Battery)? else {
-                return Err(OperationError::Malformed);
+                return Err(OperationError::Malformed.into());
             };
             self.battery = BatteryReading::new(
                 percent,
@@ -238,30 +270,30 @@ impl Telemetry {
                 wall_now_ms(),
             );
             if self.battery.is_none() {
-                return Err(OperationError::Malformed);
+                return Err(OperationError::Malformed.into());
             }
             observed.battery = true;
         }
         if plan.settings {
             let Reply::Sidetone(sidetone) = query(Request::Sidetone)? else {
-                return Err(OperationError::Malformed);
+                return Err(OperationError::Malformed.into());
             };
             let Reply::NoiseGate(noise_gate) = query(Request::NoiseGate)? else {
-                return Err(OperationError::Malformed);
+                return Err(OperationError::Malformed.into());
             };
             let Reply::AlertVolume {
                 bank: Bank::Active,
                 percent: active,
             } = query(Request::AlertVolume(Bank::Active))?
             else {
-                return Err(OperationError::Malformed);
+                return Err(OperationError::Malformed.into());
             };
             let Reply::AlertVolume {
                 bank: Bank::Saved,
                 percent: saved,
             } = query(Request::AlertVolume(Bank::Saved))?
             else {
-                return Err(OperationError::Malformed);
+                return Err(OperationError::Malformed.into());
             };
             self.sidetone = Some(sidetone);
             self.noise_gate = Some(noise_gate);
@@ -270,12 +302,12 @@ impl Telemetry {
         }
         if plan.balance {
             let Reply::LiveBalance(raw) = query(Request::LiveBalance)? else {
-                return Err(OperationError::Malformed);
+                return Err(OperationError::Malformed.into());
             };
             self.balance = Some(raw);
             observed.balance = true;
         }
-        Ok(observed)
+        Ok(())
     }
 
     pub fn invalidate(&mut self) {
@@ -322,7 +354,7 @@ pub fn observe<T: ReportIo>(
     match telemetry.update(
         plan,
         context,
-        |request| session.transact(context, gates, request, Instant::now(), Instant::now),
+        |request| session.read(context, gates, request, Instant::now),
         Instant::now,
         wall_now_ms,
     ) {
@@ -340,15 +372,15 @@ pub fn observe<T: ReportIo>(
 }
 
 fn read_version(
-    query: &mut impl FnMut(Request) -> Result<Reply, OperationError>,
+    query: &mut impl FnMut(Request) -> Result<Reply, ReadMiss>,
     major: Request,
     minor: Request,
-) -> Result<FirmwareReading, OperationError> {
+) -> Result<FirmwareReading, ReadMiss> {
     let Reply::FirmwareMajor(major) = query(major)? else {
-        return Err(OperationError::Malformed);
+        return Err(OperationError::Malformed.into());
     };
     let Reply::FirmwareMinor(minor) = query(minor)? else {
-        return Err(OperationError::Malformed);
+        return Err(OperationError::Malformed.into());
     };
     Ok(FirmwareReading {
         version: format!("{major}.{minor}"),
@@ -484,7 +516,7 @@ mod tests {
                 .update(
                     plan,
                     &context,
-                    |request| session.transact(&context, ALL_GATES, request, now, || now),
+                    |request| session.read(&context, ALL_GATES, request, || now),
                     || now,
                     || 0.0,
                 )
@@ -753,5 +785,138 @@ mod tests {
             battery.classify(Some(3), HeadsetState::On, ready).freshness,
             ValueFreshness::Stale
         );
+    }
+
+    /// The headset is turned off between the state and the reading that follows it, or
+    /// something else silences that reading.
+    #[derive(Clone, Copy, PartialEq)]
+    enum Silence {
+        HeadsetOff,
+        HeadsetSaidOn,
+        BaseSilent,
+        /// The answer comes late, in place of the reply to the given question of the check.
+        Late(usize),
+    }
+
+    struct Cut {
+        at: u8,
+        silence: Silence,
+        /// Questions since the silence. Zero before it.
+        after: usize,
+        sent: std::rc::Rc<std::cell::RefCell<Vec<u8>>>,
+        closed: std::rc::Rc<std::cell::Cell<bool>>,
+    }
+
+    impl ReportIo for Cut {
+        fn exchange(
+            &mut self,
+            context: &Context,
+            request: Request,
+            deadline: Instant,
+        ) -> Result<[u8; super::super::protocol::REPORT_SIZE], OperationError> {
+            let command = request.encode()?[1];
+            self.sent.borrow_mut().push(command);
+            if self.after == 0 && command == self.at {
+                self.after = 1;
+                return Err(OperationError::Timeout);
+            }
+            let wire = Wire::default();
+            wire.headset_status.set(2);
+            if self.after > 0 {
+                let question = self.after;
+                self.after += 1;
+                match self.silence {
+                    Silence::BaseSilent => return Err(OperationError::Timeout),
+                    Silence::HeadsetSaidOn => {}
+                    Silence::HeadsetOff => wire.headset_status.set(0),
+                    // From there on, every reply is the one of the question before.
+                    Silence::Late(first) if question == first => {
+                        let mut reply = [0; super::super::protocol::REPORT_SIZE];
+                        reply[..3].copy_from_slice(&[2, 2, 1]);
+                        return Ok(reply);
+                    }
+                    Silence::Late(first) if question > first => {
+                        return wire.clone().exchange(context, Request::Status, deadline);
+                    }
+                    Silence::Late(_) => {}
+                }
+            }
+            wire.clone().exchange(context, request, deadline)
+        }
+
+        fn close(&mut self) {
+            self.closed.set(true);
+        }
+    }
+
+    #[test]
+    fn a_headset_turned_off_before_it_answers_does_not_fail_the_connection() {
+        let context = Context {
+            device: DeviceId::from_verified_key("fixture").unwrap(),
+            usb_generation: 1,
+            hid_generation: 2,
+        };
+        let round = |at, silence| {
+            let sent = std::rc::Rc::default();
+            let closed = std::rc::Rc::default();
+            let io = Cut {
+                at,
+                silence,
+                after: 0,
+                sent: std::rc::Rc::clone(&sent),
+                closed: std::rc::Rc::clone(&closed),
+            };
+            let mut session = HidSession::new(context.clone(), io);
+            let mut schedule = ReadSchedule::default();
+            let mut telemetry = Telemetry::default();
+            let result = observe(
+                &mut session,
+                &context,
+                ALL_GATES,
+                &mut schedule,
+                &mut telemetry,
+                ReadScope::Controls,
+                || 0.0,
+            );
+            let next = schedule.next_poll(Instant::now(), ReadScope::Controls, telemetry.headset);
+            let sent = sent.borrow().clone();
+            (result, closed.get(), telemetry, next, sent)
+        };
+        // Firmware, battery, each setting and the balance: all have the same window.
+        for at in [0xda, 0xd6, 0x7c, 0x68, 0x6a, 0x7a, 0x72] {
+            let (result, closed, telemetry, next, sent) = round(at, Silence::HeadsetOff);
+            assert_eq!(result, Ok(()), "{at:#04x}");
+            assert!(!closed, "{at:#04x}");
+            assert_eq!(telemetry.headset, HeadsetState::Off);
+            assert!(telemetry.sidetone.is_none() && telemetry.balance.is_none());
+            assert!(telemetry.battery.is_none_or(|battery| {
+                battery
+                    .classify(Some(2), HeadsetState::On, Instant::now())
+                    .freshness
+                    == ValueFreshness::Stale
+            }));
+            // Only the base is asked again, and the next round finds the headset back.
+            assert!(sent.ends_with(&[at, 0x03, 0x54, 0x03]), "{sent:02x?}");
+            assert!(next.is_some());
+
+            for silence in [
+                Silence::HeadsetSaidOn,
+                Silence::BaseSilent,
+                Silence::Late(1),
+                Silence::Late(2),
+            ] {
+                let (result, closed, telemetry, next, _) = round(at, silence);
+                assert_eq!(result, Err(OperationError::Timeout), "{at:#04x}");
+                assert!(closed && next.is_none());
+                assert_eq!(telemetry.headset, HeadsetState::Unknown);
+            }
+        }
+        // The base always answers for itself: its silence is never forgiven.
+        for at in [0x03, 0x55, 0x54] {
+            let (result, closed, .., sent) = round(at, Silence::HeadsetOff);
+            assert_eq!(result, Err(OperationError::Timeout), "{at:#04x}");
+            assert!(closed);
+            assert_eq!(sent.last(), Some(&at), "nada depois do silêncio da base");
+        }
     }
 }
