@@ -23,6 +23,7 @@ A seção _Não publicado_ acumula o que já está na `main`. O PR _Prepara a re
 
 - Os painéis das **Configurações** e das telas dos aparelhos ficam no centro da janela. Antes, a lista de categorias e a barra lateral os empurravam para a direita.
 - ASTRO A50: com a Stable e o Dev abertos juntos, uma escrita de um deles no headset não deixa mais a base bloqueada no outro até reabrir. O bloqueio de uma escrita interrompida continua.
+- ASTRO A50: desligar o headset bem no meio de uma leitura da tela não bloqueia mais a base; conta como headset desligado. Se a própria base não responde, o bloqueio continua.
 - Redragon VATA PRO: na iluminação, as setas do teclado trocam a direção e a paleta, e o contorno de foco da direção aparece inteiro.
 - Editar dispositivo: uma foto inclinada do teclado não salta mais ao ser ajustada junto da borda.
 

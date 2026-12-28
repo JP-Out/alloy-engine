@@ -83,6 +83,20 @@ impl Gates {
     }
 }
 
+/// Why a reading of the headset brought no value.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ReadMiss {
+    /// The headset was turned off before it answered. The session is still usable.
+    HeadsetOff,
+    Failed(OperationError),
+}
+
+impl From<OperationError> for ReadMiss {
+    fn from(error: OperationError) -> Self {
+        Self::Failed(error)
+    }
+}
+
 pub struct HidSession<T: ReportIo> {
     context: Context,
     queue: TransportQueue<Request>,
@@ -107,6 +121,56 @@ impl<T: ReportIo> HidSession<T> {
         request: Request,
         start: Instant,
         now: impl FnOnce() -> Instant,
+    ) -> Result<Reply, OperationError> {
+        self.attempt(expected, gates, request, start, now, false)
+    }
+
+    /// A passive reading. The headset can be turned off after the base said that it was
+    /// there, and then the reading has no answer. Only that case is forgiven: any other
+    /// silence closes the session, as in `transact`.
+    pub fn read(
+        &mut self,
+        expected: &Context,
+        gates: Gates,
+        request: Request,
+        now: impl Fn() -> Instant,
+    ) -> Result<Reply, ReadMiss> {
+        let forgivable = request.reads_headset();
+        let result = self.attempt(expected, gates, request, now(), &now, forgivable);
+        if forgivable && result == Err(OperationError::Timeout) {
+            if self.headset_went_off(expected, gates, &now) {
+                return Err(ReadMiss::HeadsetOff);
+            }
+            self.close();
+        }
+        Ok(result?)
+    }
+
+    /// Asks the base after a reading without an answer. Replies carry no identifier, and a
+    /// late position of the balance can look like "off". The firmware of the base is much
+    /// longer than any reply of the headset, so asking for it before and after the state
+    /// exposes a late reply, which fails here.
+    fn headset_went_off(
+        &mut self,
+        expected: &Context,
+        gates: Gates,
+        now: &impl Fn() -> Instant,
+    ) -> bool {
+        self.queue = TransportQueue::new(self.context.hid_generation, 1);
+        let mut ask = |request| self.attempt(expected, gates, request, now(), now, false);
+        matches!(ask(Request::BaseMajor), Ok(Reply::FirmwareMajor(_)))
+            && ask(Request::Status) == Ok(Reply::Status(HeadsetState::Off))
+            && matches!(ask(Request::BaseMajor), Ok(Reply::FirmwareMajor(_)))
+    }
+
+    fn attempt(
+        &mut self,
+        expected: &Context,
+        gates: Gates,
+        request: Request,
+        start: Instant,
+        now: impl FnOnce() -> Instant,
+        open_after_timeout: bool,
     ) -> Result<Reply, OperationError> {
         if self.closed {
             return Err(OperationError::Disconnected);
@@ -135,7 +199,9 @@ impl<T: ReportIo> HidSession<T> {
                         queued.decode(bytes)
                     })
             });
-        if result.is_err() {
+        if let Err(error) = &result
+            && !(open_after_timeout && *error == OperationError::Timeout)
+        {
             // Reports can arrive late without any transaction identifier. Never retry on this handle.
             self.close();
         }
