@@ -224,7 +224,7 @@ A primeira série do release em modo real usou três perfis XDG temporários, te
 
 ### Ensaios sem efeitos físicos
 
-O contrato ASTRO só recebe operações semânticas. A demonstração usa `ALLOY_SIMULATION_SCENARIO=present` e, opcionalmente, `ALLOY_ASTRO_DEMO`. Os casos são `on`, `off`, `disconnected`, `low_battery`, `charging`, `stale`, `permission_denied`, `no_game`, `no_chat`, `no_microphone`, `write_failure`, `external`, `conflict` e `timeout`, além de `connecting`, da [REF-064](#ref-064--aviso-de-espera-da-base), `blocked`, da [REF-068](#ref-068--aviso-de-base-bloqueada), e dos cinco da [REF-058](#ref-058--gravar-os-ajustes-do-headset-sozinho). No modo normal, a escolha de uma fixture não modifica o inventário nem concede acesso. O núcleo testa decodificação, ecos, faixas, geração, falhas de acesso, silêncio, validade de amostra, escala linear e restauração simulada. O shell testa associação e revisão das instâncias, independência do mute, comportamento de falha e balanço simulado.
+O contrato ASTRO só recebe operações semânticas. A demonstração usa `ALLOY_SIMULATION_SCENARIO=present` e, opcionalmente, `ALLOY_ASTRO_DEMO`. Os casos são `on`, `off`, `disconnected`, `low_battery`, `charging`, `stale`, `permission_denied`, `no_game`, `no_chat`, `no_microphone`, `balance` (REF-088), `write_failure`, `external`, `conflict` e `timeout`, além de `connecting`, da [REF-064](#ref-064--aviso-de-espera-da-base), `blocked`, da [REF-068](#ref-068--aviso-de-base-bloqueada), e dos cinco da [REF-058](#ref-058--gravar-os-ajustes-do-headset-sozinho). No modo normal, a escolha de uma fixture não modifica o inventário nem concede acesso. O núcleo testa decodificação, ecos, faixas, geração, falhas de acesso, silêncio, validade de amostra, escala linear e restauração simulada. O shell testa associação e revisão das instâncias, independência do mute, comportamento de falha e balanço simulado.
 
 ```sh
 cargo test --locked -p alloy-engine passive_astro_node_props -- --ignored --nocapture
@@ -3340,3 +3340,15 @@ Se uma gravação não for confirmada, reconectar o teclado. A escolha continua 
 Com a opção desligada, nenhuma animação foi criada.
 
 **Não ensaiado:** o computador do usuário, os aparelhos reais e o tempo real de cada leitura.
+
+## REF-088 — Balanço que acompanha os botões do headset
+
+**No A50 real, só leitura, 27/12/2026.** Um roteiro à parte, sem o aplicativo, consultou `0x72` uma vez por segundo enquanto o usuário apertava os botões: 50 consultas, todas respondidas, nenhum relatório espontâneo. Parado em 126; Game até 255 (206 no caminho); Chat até 0 (200, 160, 70, 10); volta por 80 até 130. O balanço padrão, `0x77`, ficou em 126 antes e depois.
+
+**Automatizado.** Núcleo: consulta `0x72` e respostas malformadas; só Controles pergunta, uma vez por segundo e sempre depois de a base dizer que o headset está ligado; cada parada dos botões move a barra, e 126 e 130 são o centro; toda posição alcançável com o headset de −99 a 99 volta igual depois da conta. Áudio, com saídas simuladas: a barra segue o headset sem escrever volume; um aperto desfaz o balanço do computador; a mesma leitura de novo não conta como aperto; um segundo aperto, ou o headset desligado, enquanto o primeiro espera na fila também termina no neutro; um aperto visto com a tela fechada vale ao voltar; na ponta, o pedido da tela é recusado. Tela (`tests/dom/balance.test.mjs`): textos, trava, Centralizar, movimento e nada animado com a opção desligada ou ao arrastar.
+
+**Simulação.** `ALLOY_SIMULATION_SCENARIO=present ALLOY_ASTRO_DEMO=balance` abre o Alloy com alguém apertando os botões a cada 2,5 s: Game até o fim, centro, Chat até o fim e volta. O aplicativo Dev compilado foi conferido no WebKitGTK 2.52.6: ciclo inteiro gravado no tema escuro; no claro, a ponta travada e o arraste até o centro com o headset em 75% para o Game.
+
+**Aplicativo com a base simulada, 28/12/2026.** Alloy Dev compilado, com o hash do descritor trocado só na cópia do ensaio e um A50 simulado em `/dev/hidraw0`. Em Controles, uma consulta `0x72` por segundo, cada uma depois do estado. Desligar o headset foi notado em cerca de um segundo, e as consultas pararam; ao religar, voltaram. No Equalizador e na Home, nenhuma. A base não ficou bloqueada. O contêiner não tem as saídas de áudio do A50, então nesse ensaio a barra ficou sem valor; a barra foi vista na demonstração, e a junção com o áudio está nos testes automatizados.
+
+**Não ensaiado:** o aplicativo com o A50 real, o que se ouve em cada posição, a CPU gasta pelo movimento e a resposta da base a `0x72` se o headset desligar entre o estado e a consulta.

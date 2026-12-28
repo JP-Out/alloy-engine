@@ -21,6 +21,7 @@ use alloy_core::{
             BalanceSession, COALESCE_INTERVAL, PairOutcome, PairRoute, RouteReading, WriteError,
             apply_pair, mix_gains, peak, resize_channels,
         },
+        live_balance,
     },
 };
 
@@ -140,6 +141,10 @@ impl Control {
     }
 }
 
+/// A request of Alloy itself, which no page waits for: the balance of the computer goes
+/// back to neutral, wherever the headset is by the time it runs (REF-088).
+const NO_OPERATION: u32 = 0;
+
 struct Job {
     control: Control,
     request: AstroOperation,
@@ -155,6 +160,8 @@ struct Queue {
     stop: bool,
     /// Outputs left low by a crash were seen.
     recover: bool,
+    /// The buttons of the headset overtook the balance of the computer (REF-088).
+    recenter: bool,
     jobs: Vec<Job>,
 }
 
@@ -201,9 +208,14 @@ impl AudioControl {
             let mut state = published.lock().unwrap();
             queue.0.lock().unwrap().recover = state.awaits_recovery();
             let queue = queue.clone();
+            let center = queue.clone();
             state.recovery = Some(Box::new(move || {
                 queue.0.lock().unwrap().recover = true;
                 queue.1.notify_one();
+            }));
+            state.recenter = Some(Box::new(move || {
+                center.0.lock().unwrap().recenter = true;
+                center.1.notify_one();
             }));
         }
         let input = queue.clone();
@@ -224,6 +236,7 @@ impl AudioControl {
         if queue.activity != activity {
             queue.activity = activity;
             queue.invalidate();
+            queue.recenter = true;
             wake.notify_one();
         }
     }
@@ -313,6 +326,12 @@ fn run(input: &Arc<(Mutex<Queue>, Condvar)>, published: &Mutex<Published>, write
                     state = queue.lock().unwrap();
                     continue;
                 }
+                if std::mem::take(&mut state.recenter) {
+                    drop(state);
+                    recenter(published, queue);
+                    state = queue.lock().unwrap();
+                    continue;
+                }
                 if let Some(job) = state.jobs.first() {
                     if job.control.continuous()
                         && let Some(previous) = last_started
@@ -393,6 +412,54 @@ fn run(input: &Arc<(Mutex<Queue>, Condvar)>, published: &Mutex<Published>, write
         drop(guard);
         let _ = job.response.send(outcome);
     }
+}
+
+/// Queues the return of the balance of the computer to neutral and of the volumes to what
+/// the user chose. A request of the page still waiting is newer and stays.
+fn recenter(published: &Mutex<Published>, queue: &Mutex<Queue>) {
+    let state = published.lock().unwrap();
+    let mut queue = queue.lock().unwrap();
+    let AstroActivity::Device { id, generation, .. } = queue.activity.clone() else {
+        return;
+    };
+    if !state
+        .balance_for(&id, generation)
+        .is_some_and(|balance| balance.overtaken)
+    {
+        return;
+    }
+    let route =
+        |role| audio_target(&state, &id, generation, role).map(|target| target.observed.instance);
+    let (Some(game_instance), Some(chat_instance)) = (
+        route(AudioRole::GamePlayback),
+        route(AudioRole::ChatPlayback),
+    ) else {
+        return;
+    };
+    let request = AstroOperation {
+        contract_version: CONTRACT_VERSION,
+        id,
+        generation,
+        hid_generation: None,
+        revision: state.astro_revision,
+        operation_id: NO_OPERATION,
+        intent: AstroIntent::Balance {
+            game_instance,
+            chat_instance,
+            position: 0,
+        },
+    };
+    if !queue.accepts(&request) || queue.jobs.iter().any(|job| job.control == Control::Balance) {
+        return;
+    }
+    let view_epoch = queue.view_epoch;
+    queue.replace(Job {
+        control: Control::Balance,
+        request,
+        audio_epoch: state.audio_epoch,
+        view_epoch,
+        response: sync_channel(1).0,
+    });
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -518,13 +585,15 @@ enum Plan {
     Pair {
         routes: Box<[AudioTarget; 2]>,
         references: [Vec<f64>; 2],
-        position: i16,
+        /// Balance of the computer, which completes the one of the headset.
+        position: f64,
+        headset: Option<i16>,
     },
 }
 
 struct Confirmation {
     readings: Vec<(AudioRole, RouteReading)>,
-    balance: Option<BalanceSession>,
+    balance: Option<(BalanceSession, Option<i16>)>,
 }
 
 impl Plan {
@@ -554,6 +623,7 @@ impl Plan {
                 routes,
                 references,
                 position,
+                headset,
             } => {
                 let targets = mix_gains(&references[0], &references[1], position)
                     .ok_or(AstroOutcome::Rejected)?;
@@ -574,7 +644,7 @@ impl Plan {
                         balance.confirm(position, references, confirmed);
                         Ok(Confirmation {
                             readings,
-                            balance: Some(balance),
+                            balance: Some((balance, headset)),
                         })
                     }
                     PairOutcome::Restored(_) => Err(AstroOutcome::Rejected),
@@ -613,7 +683,7 @@ fn prepare(state: &Published, request: &AstroOperation, exact_revision: bool) ->
             }
             if role != AudioRole::Microphone
                 && let Some(balance) = state.balance_for(&request.id, request.generation)
-                && balance.position != 0
+                && balance.position != 0.0
             {
                 let pair = [get(AudioRole::GamePlayback)?, get(AudioRole::ChatPlayback)?];
                 let index = usize::from(role == AudioRole::ChatPlayback);
@@ -623,7 +693,13 @@ fn prepare(state: &Published, request: &AstroOperation, exact_revision: bool) ->
                 return Some(Plan::Pair {
                     routes: Box::new(pair),
                     references,
-                    position: balance.position,
+                    // Overtaken by the headset, it goes back to neutral here too.
+                    position: if balance.overtaken {
+                        0.0
+                    } else {
+                        balance.position
+                    },
+                    headset: state.headset_balance(&request.id, request.generation),
                 });
             }
             let gain = resize_channels(
@@ -649,6 +725,12 @@ fn prepare(state: &Published, request: &AstroOperation, exact_revision: bool) ->
             let game = get(AudioRole::GamePlayback)?;
             let chat = get(AudioRole::ChatPlayback)?;
             let balance = state.balance_for(&request.id, request.generation)?;
+            let headset = state.headset_balance(&request.id, request.generation);
+            let position = if request.operation_id == NO_OPERATION {
+                0.0
+            } else {
+                live_balance::computer_for(headset, position)?
+            };
             if game_instance != game.observed.instance || chat_instance != chat.observed.instance {
                 return None;
             }
@@ -657,7 +739,7 @@ fn prepare(state: &Published, request: &AstroOperation, exact_revision: bool) ->
                     .references
                     .iter()
                     .any(|channels| peak(channels) != 1.0)
-                    || (balance.position != 0 && position != 0))
+                    || (balance.position != 0.0 && position != 0.0))
             {
                 return None;
             }
@@ -665,6 +747,7 @@ fn prepare(state: &Published, request: &AstroOperation, exact_revision: bool) ->
                 routes: Box::new([game, chat]),
                 references: balance.references.clone(),
                 position,
+                headset,
             })
         }
         _ => None,
@@ -684,8 +767,8 @@ fn finish(
                     .is_some_and(|route| route.observed == *reading)
             }) =>
         {
-            if let Some(balance) = confirmed.balance {
-                state.set_balance(&request.id, request.generation, balance);
+            if let Some((balance, headset)) = confirmed.balance {
+                state.set_balance(&request.id, request.generation, balance, headset);
             } else if let AstroIntent::RouteGain { role, .. } = request.intent
                 && let Some(route) = match role {
                     AudioRole::GamePlayback => Some(PairRoute::Game),
@@ -705,6 +788,7 @@ fn finish(
                         .any(|(role, _)| *role == level.route.role)
             };
             state.refresh_balances();
+            state.follow_headset();
             if original.endpoints != state.audio.endpoints
                 || original.levels.iter().filter(unaffected).ne(state
                     .audio
@@ -715,7 +799,8 @@ fn finish(
                 state.audio_epoch = state.audio_epoch.wrapping_add(1);
                 state.astro_changed(None);
             } else {
-                state.astro_changed(Some(request.operation_id));
+                let operation = request.operation_id;
+                state.astro_changed((operation != NO_OPERATION).then_some(operation));
             }
             return AstroOutcome::Confirmed;
         }
@@ -732,10 +817,11 @@ fn finish(
 mod tests {
     use super::*;
     use crate::inventory::VolumeReturns;
+    use crate::inventory::astro::HidReading;
     use crate::inventory::{AudioReading, AudioState};
     use alloy_core::{
         DeviceModel, DeviceSnapshot, DiscoveryState, Recognition, TransportAccess,
-        astro::AstroAccess,
+        astro::{AstroAccess, telemetry::Telemetry, transport::Context},
         inventory::{Observation, Scan, Supervisor},
     };
     use std::{collections::BTreeSet, path::Path};
@@ -827,7 +913,8 @@ mod tests {
 
         /// Alloy over outputs with these volumes and PipeWire nodes.
         fn open([game, chat]: [f64; 2], nodes: [u32; 2], file: Option<&Path>) -> Self {
-            let device = headset();
+            let mut device = headset();
+            device.access = TransportAccess::PermittedByMetadata;
             let mut state = Published::for_tests();
             if let Some(file) = file {
                 state.volume_returns = VolumeReturns::open(file.into());
@@ -886,6 +973,47 @@ mod tests {
                 intruder,
                 operation: 0,
             }
+        }
+
+        /// The headset is read with its buttons at this raw position; `None` is off.
+        fn read_headset(&self, balance: Option<u8>) {
+            let context = Context {
+                device: self.device.id.clone(),
+                usb_generation: self.device.generation,
+                hid_generation: self.device.hid_generation.unwrap(),
+            };
+            let telemetry = Telemetry {
+                balance,
+                ..Telemetry::default()
+            };
+            let reading = HidReading::from_telemetry(
+                &context,
+                &telemetry,
+                Availability::Available,
+                Instant::now(),
+            );
+            self.published
+                .lock()
+                .unwrap()
+                .publish_hid(&context, reading);
+        }
+
+        /// The position on the bar and the volume of each output.
+        fn heard(&self) -> (Option<i16>, [f64; 2]) {
+            let state = self.published.lock().unwrap();
+            let view = state
+                .astro_snapshot(&self.device.id, self.device.generation)
+                .unwrap();
+            let gain = |index: usize| peak(view.routes[index].channels.as_ref().unwrap());
+            (view.balance, [gain(0), gain(1)])
+        }
+
+        fn settles(&self, expected: (Option<i16>, [f64; 2])) {
+            let until = Instant::now() + Duration::from_secs(5);
+            while self.heard() != expected && Instant::now() < until {
+                thread::sleep(Duration::from_millis(5));
+            }
+            assert_eq!(self.heard(), expected);
         }
 
         fn ask(&mut self, intent: AstroIntent) {
@@ -1241,6 +1369,103 @@ mod tests {
         assert!(bench.writes.lock().unwrap().is_empty());
     }
 
+    fn balance(position: i16) -> AstroIntent {
+        AstroIntent::Balance {
+            game_instance: 1,
+            chat_instance: 2,
+            position,
+        }
+    }
+
+    /// REF-088: the bar goes where the buttons leave it, and nothing is written.
+    #[test]
+    fn the_bar_follows_the_headset_without_touching_the_volumes() {
+        let bench = Bench::new();
+        for (raw, position) in [(126, 0), (192, -50), (255, -100), (130, 0), (0, 100)] {
+            bench.read_headset(Some(raw));
+            assert_eq!(bench.heard(), (Some(position), [0.8, 0.6]));
+        }
+        bench.read_headset(None);
+        assert_eq!(bench.heard(), (Some(0), [0.8, 0.6]));
+        assert!(bench.writes.lock().unwrap().is_empty());
+    }
+
+    /// REF-088: the last adjustment wins, and the two never add up.
+    #[test]
+    fn a_press_on_the_headset_undoes_the_balance_of_the_computer() {
+        let mut bench = Bench::new();
+        bench.read_headset(Some(126));
+        bench.ask(balance(-100));
+        assert_eq!(bench.heard(), (Some(-100), [0.8, 0.0]));
+        // The same position again, or the other stop of the centre, is not a press.
+        bench.read_headset(Some(130));
+        bench.read_headset(None);
+        bench.read_headset(Some(126));
+        assert_eq!(bench.heard(), (Some(-100), [0.8, 0.0]));
+        bench.read_headset(Some(192));
+        bench.settles((Some(-50), [0.8, 0.6]));
+        // Nothing is left for Alloy to give back when it closes.
+        let written = bench.writes.lock().unwrap().len();
+        bench.control = None;
+        assert_eq!(bench.writes.lock().unwrap().len(), written);
+    }
+
+    /// REF-088: the headset moves again, or turns off, while the return to neutral waits
+    /// in the queue right after a drag.
+    #[test]
+    fn a_second_press_does_not_leave_the_computer_away_from_neutral() {
+        for (second, position) in [(Some(224), -75), (None, 0)] {
+            let mut bench = Bench::new();
+            bench.read_headset(Some(126));
+            bench.ask(balance(100));
+            bench.read_headset(Some(192));
+            thread::sleep(Duration::from_millis(5));
+            bench.read_headset(second);
+            bench.settles((Some(position), [0.8, 0.6]));
+        }
+    }
+
+    /// REF-088: a press seen with the page closed is answered when it opens again.
+    #[test]
+    fn a_press_waits_for_the_page() {
+        let mut bench = Bench::new();
+        bench.read_headset(Some(126));
+        bench.ask(balance(100));
+        let control = bench.control.as_ref().unwrap();
+        control.set_activity(AstroActivity::Hidden);
+        bench.read_headset(Some(192));
+        thread::sleep(Duration::from_millis(100));
+        assert_eq!(bench.heard().1, [0.0, 0.6]);
+        control.set_activity(AstroActivity::Device {
+            id: bench.device.id.clone(),
+            generation: bench.device.generation,
+            controls: true,
+        });
+        bench.settles((Some(-50), [0.8, 0.6]));
+    }
+
+    /// REF-088: dragging still works away from the centre of the headset, by lowering
+    /// the louder output. At an end of the headset it does not.
+    #[test]
+    fn the_bar_completes_the_headset_until_it_is_all_on_one_side() {
+        let mut bench = Bench::new();
+        bench.read_headset(Some(192));
+        bench.ask(balance(0));
+        assert_eq!(bench.heard(), (Some(0), [0.4, 0.6]));
+        // Volume Game keeps the proportion.
+        bench.ask(AstroIntent::RouteGain {
+            role: AudioRole::GamePlayback,
+            instance: 1,
+            revision: 2,
+            percent: 40,
+        });
+        assert_eq!(bench.heard(), (Some(0), [0.2, 0.6]));
+        bench.read_headset(Some(255));
+        bench.settles((Some(-100), [0.4, 0.6]));
+        assert_ne!(bench.answer(balance(0)), AstroOutcome::Confirmed);
+        assert_eq!(bench.heard(), (Some(-100), [0.4, 0.6]));
+    }
+
     #[test]
     fn native_audio_queue_is_bounded_by_control_and_cancels_when_the_view_changes() {
         let id = DeviceId::from_verified_key("astro-control-fixture").unwrap();
@@ -1416,7 +1641,7 @@ mod tests {
         confirmed[0].revision = 2;
         state.audio = audio(vec![game(1, 2, 0.0), chat()]);
         session.confirm(100, references, confirmed);
-        state.set_balance(&device.id, device.generation, session);
+        state.set_balance(&device.id, device.generation, session, None);
         state.refresh_balances();
         assert_eq!(shown(&state), (Some(100), false, vec![80.0, 60.0]));
 
@@ -1429,7 +1654,7 @@ mod tests {
         });
         let Some(Plan::Pair {
             references,
-            position: 100,
+            position: 100.0,
             ..
         }) = prepare(&state, &volume, true)
         else {

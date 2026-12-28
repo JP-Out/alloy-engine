@@ -364,7 +364,7 @@ fn balance_range(
         if let Ok(live) = writer.read_pair(Instant::now() + Duration::from_millis(500)) {
             session.observe(live);
         }
-        if session.position != position || session.reset_external {
+        if session.position != f64::from(position) || session.reset_external {
             say(&format!(
                 "MUDOU depois de confirmar {position}: {session:?}"
             ));
