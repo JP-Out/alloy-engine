@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 use crate::{ValueFreshness, operations::OperationError};
 
 use super::{
-    BatteryReading, FirmwareReading, HeadsetState, NativeNoiseGate, NativePercent,
+    BatteryReading, FirmwareReading, HeadsetState, NativeNoiseGate, NativePercent, live_balance,
     protocol::{Bank, Reply, Request},
     transport::{Context, Gates, HidSession, ReportIo},
 };
@@ -24,6 +24,8 @@ pub enum ReadScope {
     Background,
     Home,
     Device,
+    /// The Controls page: as `Device`, and the bar follows the headset (REF-088).
+    Controls,
 }
 
 impl ReadScope {
@@ -31,8 +33,12 @@ impl ReadScope {
         match self {
             Self::Hidden => None,
             Self::Home | Self::Background => Some((HOME_STATUS_INTERVAL, HOME_BATTERY_INTERVAL)),
-            Self::Device => Some((STATUS_INTERVAL, BATTERY_INTERVAL)),
+            Self::Device | Self::Controls => Some((STATUS_INTERVAL, BATTERY_INTERVAL)),
         }
+    }
+
+    fn settings(self) -> bool {
+        matches!(self, Self::Device | Self::Controls)
     }
 }
 
@@ -42,11 +48,12 @@ pub struct ReadPlan {
     pub battery: bool,
     pub firmware: bool,
     pub settings: bool,
+    pub balance: bool,
 }
 
 impl ReadPlan {
     pub fn is_empty(self) -> bool {
-        !(self.status || self.battery || self.firmware || self.settings)
+        !(self.status || self.battery || self.firmware || self.settings || self.balance)
     }
 }
 
@@ -55,6 +62,7 @@ pub struct ReadSchedule {
     last_status: Option<Instant>,
     last_battery: Option<Instant>,
     last_settings: Option<Instant>,
+    last_balance: Option<Instant>,
     checked_firmware: bool,
     invalidated: bool,
 }
@@ -80,10 +88,13 @@ impl ReadSchedule {
         ReadPlan {
             status,
             battery: dependent && deadline(self.last_battery, battery_interval, now) <= now,
-            settings: scope == ReadScope::Device
+            settings: scope.settings()
                 && dependent
                 && deadline(self.last_settings, STATUS_INTERVAL, now) <= now,
-            firmware: scope == ReadScope::Device && !self.checked_firmware,
+            balance: scope == ReadScope::Controls
+                && dependent
+                && deadline(self.last_balance, live_balance::INTERVAL, now) <= now,
+            firmware: scope.settings() && !self.checked_firmware,
         }
     }
 
@@ -100,11 +111,14 @@ impl ReadSchedule {
         let mut next = deadline(self.last_status, status_interval, now);
         if headset.permits_battery() {
             next = next.min(deadline(self.last_battery, battery_interval, now));
-            if scope == ReadScope::Device {
+            if scope.settings() {
                 next = next.min(deadline(self.last_settings, STATUS_INTERVAL, now));
             }
+            if scope == ReadScope::Controls {
+                next = next.min(deadline(self.last_balance, live_balance::INTERVAL, now));
+            }
         }
-        if scope == ReadScope::Device && !self.checked_firmware {
+        if scope.settings() && !self.checked_firmware {
             next = next.min(now);
         }
         Some(next)
@@ -116,6 +130,7 @@ impl ReadSchedule {
             if !headset.permits_battery() {
                 self.last_battery = None;
                 self.last_settings = None;
+                self.last_balance = None;
             }
         }
         if observed.battery {
@@ -123,6 +138,9 @@ impl ReadSchedule {
         }
         if observed.settings {
             self.last_settings = Some(now);
+        }
+        if observed.balance {
+            self.last_balance = Some(now);
         }
         self.checked_firmware |= observed.firmware;
     }
@@ -146,6 +164,8 @@ pub struct Telemetry {
     pub sidetone: Option<NativePercent>,
     pub noise_gate: Option<NativeNoiseGate>,
     pub alerts: Option<NativePercent>,
+    /// Raw position of the balance of the headset (REF-088).
+    pub balance: Option<u8>,
 }
 
 impl Default for Telemetry {
@@ -158,6 +178,7 @@ impl Default for Telemetry {
             sidetone: None,
             noise_gate: None,
             alerts: None,
+            balance: None,
         }
     }
 }
@@ -180,7 +201,9 @@ impl Telemetry {
             )?);
             observed.firmware = true;
         }
-        if plan.status || plan.battery || plan.firmware {
+        // The headset is asked for nothing before the base says that it is there: a query
+        // without an answer blocks the USB connection.
+        if !plan.is_empty() {
             self.headset = HeadsetState::Unknown;
             let Reply::Status(headset) = query(Request::Status)? else {
                 return Err(OperationError::Malformed);
@@ -245,6 +268,13 @@ impl Telemetry {
             self.alerts = Some(NativePercent { active, saved });
             observed.settings = true;
         }
+        if plan.balance {
+            let Reply::LiveBalance(raw) = query(Request::LiveBalance)? else {
+                return Err(OperationError::Malformed);
+            };
+            self.balance = Some(raw);
+            observed.balance = true;
+        }
         Ok(observed)
     }
 
@@ -266,6 +296,7 @@ impl Telemetry {
         self.sidetone = None;
         self.noise_gate = None;
         self.alerts = None;
+        self.balance = None;
     }
 }
 
@@ -364,6 +395,7 @@ mod tests {
                 0x68 if report[3] == 5 => vec![0x68, 5, 0, 0],
                 0x6a => vec![0x6a, super::super::NoiseGate::Home.wire(), 2],
                 0x7a => vec![35],
+                0x72 => vec![126],
                 command => panic!("relatório inesperado no fio: {command:#04x}"),
             };
             let mut reply = [0; super::super::protocol::REPORT_SIZE];
@@ -387,7 +419,8 @@ mod tests {
                     report[1]
                 );
                 assert!(
-                    [0x03, 0x55, 0xda, 0xd6, 0x54, 0x7c, 0x68, 0x6a, 0x7a].contains(&report[1]),
+                    [0x03, 0x55, 0xda, 0xd6, 0x54, 0x7c, 0x68, 0x6a, 0x7a, 0x72]
+                        .contains(&report[1]),
                     "relatório fora da leitura passiva: {:#04x}",
                     report[1]
                 );
@@ -531,6 +564,93 @@ mod tests {
             schedule.next_poll(now, ReadScope::Device, HeadsetState::On),
             None
         );
+    }
+
+    /// REF-088: only the Controls page asks for the balance, at its own pace and
+    /// without repeating the other readings.
+    #[test]
+    fn only_the_controls_page_follows_the_balance_of_the_headset() {
+        let now = Instant::now();
+        let on = HeadsetState::On;
+        let first = ReadSchedule::default().due(now, ReadScope::Controls, true, on);
+        assert!(first.balance && first.settings && first.firmware);
+        for scope in [ReadScope::Device, ReadScope::Home, ReadScope::Background] {
+            assert!(!ReadSchedule::default().due(now, scope, true, on).balance);
+        }
+        let mut schedule = ReadSchedule::default();
+        schedule.complete(first, now, on);
+        let next = now + live_balance::INTERVAL;
+        assert_eq!(schedule.next_poll(now, ReadScope::Controls, on), Some(next));
+        let plan = schedule.due(next, ReadScope::Controls, true, on);
+        assert!(plan.balance && !plan.status && !plan.battery && !plan.settings);
+
+        let context = Context {
+            device: DeviceId::from_verified_key("fixture").unwrap(),
+            usb_generation: 1,
+            hid_generation: 2,
+        };
+        let mut telemetry = Telemetry {
+            headset: on,
+            headset_firmware: Some(FirmwareReading {
+                version: "39964.43".into(),
+                freshness: ValueFreshness::Current,
+            }),
+            ..Telemetry::default()
+        };
+        let mut asked = Vec::new();
+        let observed = telemetry
+            .update(
+                plan,
+                &context,
+                |request| {
+                    asked.push(request);
+                    Ok(match request {
+                        Request::Status => Reply::Status(on),
+                        Request::HeadsetMajor => Reply::FirmwareMajor(39964),
+                        Request::HeadsetMinor => Reply::FirmwareMinor(43),
+                        _ => Reply::LiveBalance(200),
+                    })
+                },
+                || next,
+                || 0.0,
+            )
+            .unwrap();
+        assert_eq!(asked, [Request::Status, Request::LiveBalance]);
+        assert!(observed.balance);
+        assert_eq!(telemetry.balance, Some(200));
+
+        // Turned off between two readings, only the base is asked, and no position is left.
+        asked.clear();
+        let mut off = telemetry.clone();
+        off.update(
+            plan,
+            &context,
+            |request| {
+                asked.push(request);
+                Ok(Reply::Status(HeadsetState::Off))
+            },
+            || next,
+            || 0.0,
+        )
+        .unwrap();
+        assert_eq!(asked, [Request::Status]);
+        assert_eq!(off.balance, None);
+        schedule.complete(
+            ReadPlan {
+                status: true,
+                ..ReadPlan::default()
+            },
+            next,
+            HeadsetState::Off,
+        );
+        let later = next + live_balance::INTERVAL;
+        assert!(
+            schedule
+                .due(later, ReadScope::Controls, true, HeadsetState::Off)
+                .is_empty()
+        );
+        telemetry.invalidate();
+        assert_eq!(telemetry.balance, None);
     }
 
     #[test]

@@ -53,11 +53,12 @@ pub fn resize_channels(
     })
 }
 
-pub fn mix_gains(game: &[f64], chat: &[f64], position: i16) -> Option<[Vec<f64>; 2]> {
-    if !(-100..=100).contains(&position) || !valid_channels(game) || !valid_channels(chat) {
+pub fn mix_gains(game: &[f64], chat: &[f64], position: impl Into<f64>) -> Option<[Vec<f64>; 2]> {
+    let position = position.into();
+    if !(-100.0..=100.0).contains(&position) || !valid_channels(game) || !valid_channels(chat) {
         return None;
     }
-    let t = f64::from(position) / 100.0;
+    let t = position / 100.0;
     Some([
         game.iter().map(|gain| gain * (1.0 - t.max(0.0))).collect(),
         chat.iter()
@@ -87,7 +88,14 @@ impl RouteReading {
 /// Confirmed software balance for one pair of observed PipeWire instances.
 #[derive(Debug, Clone, PartialEq)]
 pub struct BalanceSession {
-    pub position: i16,
+    /// Balance made on the computer. It is a fraction when it completes the one of the
+    /// headset (REF-088).
+    pub position: f64,
+    /// Last position read from the headset. A different one means that its buttons
+    /// were pressed.
+    headset: Option<i16>,
+    /// The buttons were pressed after the balance of the computer, which is now undone.
+    pub overtaken: bool,
     pub reset_external: bool,
     pub references: [Vec<f64>; 2],
     pub confirmed: [RouteReading; 2],
@@ -102,7 +110,9 @@ pub struct BalanceSession {
 impl BalanceSession {
     pub fn new(confirmed: [RouteReading; 2]) -> Self {
         Self {
-            position: 0,
+            position: 0.0,
+            headset: None,
+            overtaken: false,
             reset_external: false,
             references: [confirmed[0].gains.clone(), confirmed[1].gains.clone()],
             confirmed,
@@ -110,6 +120,26 @@ impl BalanceSession {
             sent: None,
             recovered: false,
         }
+    }
+
+    /// Takes a new reading of the headset (REF-088). The last adjustment wins: once its
+    /// buttons are pressed, the balance of the computer goes back to neutral.
+    pub fn follow(&mut self, headset: Option<i16>) {
+        if headset.is_none() {
+            return;
+        }
+        let previous = std::mem::replace(&mut self.headset, headset);
+        if previous.is_some() && previous != headset {
+            self.overtaken = true;
+        }
+        self.overtaken &= self.position != 0.0;
+    }
+
+    /// Continues from the session that a confirmed write replaces. `headset` is the
+    /// reading that the write took into account.
+    pub fn succeed(&mut self, previous: &Self, headset: Option<i16>) {
+        self.headset = headset.or(previous.headset);
+        self.follow(previous.headset);
     }
 
     /// Records a request before it is written, to recognize its effect without a confirmation.
@@ -179,6 +209,7 @@ impl BalanceSession {
         {
             *self = Self {
                 returns,
+                headset: self.headset,
                 ..Self::new(confirmed)
             };
             return;
@@ -189,8 +220,9 @@ impl BalanceSession {
             .zip(&confirmed)
             .any(|(old, new)| !same_gains(&old.gains, &new.gains))
         {
-            self.reset_external |= self.position != 0;
-            self.position = 0;
+            self.reset_external |= self.position != 0.0;
+            self.position = 0.0;
+            self.overtaken = false;
             self.references = [confirmed[0].gains.clone(), confirmed[1].gains.clone()];
         }
         self.confirmed = confirmed;
@@ -199,7 +231,7 @@ impl BalanceSession {
 
     pub fn confirm(
         &mut self,
-        position: i16,
+        position: impl Into<f64>,
         references: [Vec<f64>; 2],
         confirmed: [RouteReading; 2],
     ) {
@@ -210,7 +242,8 @@ impl BalanceSession {
         self.sent = None;
         self.confirmed = confirmed;
         self.references = references;
-        self.position = position;
+        self.position = position.into();
+        self.overtaken = false;
         self.reset_external = false;
         self.recovered = false;
     }
@@ -248,7 +281,7 @@ fn external_gain_recenters_but_external_mute_preserves_the_balance() {
         ..chat
     };
     session.observe([attenuated.clone(), muted.clone()]);
-    assert_eq!(session.position, 50);
+    assert_eq!(session.position, 50.0);
     assert!(!session.reset_external);
     let external = RouteReading {
         gains: vec![0.55],
@@ -256,7 +289,7 @@ fn external_gain_recenters_but_external_mute_preserves_the_balance() {
         ..attenuated
     };
     session.observe([external.clone(), muted.clone()]);
-    assert_eq!(session.position, 0);
+    assert_eq!(session.position, 0.0);
     assert!(session.reset_external);
     assert_eq!(session.references[0], vec![0.55]);
     session.observe([
@@ -266,7 +299,7 @@ fn external_gain_recenters_but_external_mute_preserves_the_balance() {
         },
         muted,
     ]);
-    assert_eq!(session.position, 0);
+    assert_eq!(session.position, 0.0);
     assert!(!session.reset_external);
 }
 
@@ -301,7 +334,7 @@ fn only_a_route_still_as_the_balance_left_it_is_owed_its_volume() {
     // The volume keys change Chat: the balance ends, Game is still owed.
     let mut other = ended.clone();
     other.observe([reading(1, 2, 0.0), reading(2, 2, 0.3)]);
-    assert_eq!((other.position, owed(&other)), (0, [Some(0.8), None]));
+    assert_eq!((other.position, owed(&other)), (0.0, [Some(0.8), None]));
     // Chat changes instance: the same.
     other.observe([reading(1, 2, 0.0), reading(5, 1, 0.3)]);
     assert_eq!(owed(&other), [Some(0.8), None]);

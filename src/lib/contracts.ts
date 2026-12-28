@@ -58,7 +58,15 @@ connecting: boolean, usbPort: string | null,
  * ID USB (`vvvv:pppp`) com que o catálogo reconheceu a unidade conectada;
  * `None` sem sessão física, como a porta (REF-044).
  */
-usbId: string | null, baseFirmware: FirmwareReading | null, headsetFirmware: FirmwareReading | null, battery: AstroBattery | null, hidAccess: AstroAccess, sidetone: NativePercent | null, noiseGate: NativeNoiseGate | null, alerts: NativePercent | null, routes: Array<AstroAudioRoute>, balance: number | null, balanceResetExternal: boolean, audioAvailability: Availability, meterAvailable: boolean, 
+usbId: string | null, baseFirmware: FirmwareReading | null, headsetFirmware: FirmwareReading | null, battery: AstroBattery | null, hidAccess: AstroAccess, sidetone: NativePercent | null, noiseGate: NativeNoiseGate | null, alerts: NativePercent | null, routes: Array<AstroAudioRoute>, 
+/**
+ * What is heard: the balance of the computer added to the one of the headset.
+ */
+balance: number | null, 
+/**
+ * REF-088: position set by the buttons of the headset, when it is read.
+ */
+headsetBalance: number | null, balanceResetExternal: boolean, audioAvailability: Availability, meterAvailable: boolean, 
 /**
  * REF-047: the headset output that is the system default output, when
  * observed; `None` when it is another output or unknown.

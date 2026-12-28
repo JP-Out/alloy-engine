@@ -92,6 +92,32 @@ export function glide(element: Element, distance: number) {
   animate(element, { transform: `translateY(${distance}px)` });
 }
 
+/**
+ * Barra que muda sem ninguém arrastar (REF-088): a alça e o preenchimento
+ * deslizam juntos desde `distance`, e o valor clareia. Outra mudança no meio do
+ * caminho continua de onde a barra está.
+ */
+export function follow(
+  handle: Element,
+  fills: Iterable<Element>,
+  value: Element | null,
+  distance: number,
+) {
+  if (!motionOn()) return;
+  const parts = [handle, ...fills];
+  const moving = [...running].some(
+    ({ effect }) =>
+      effect instanceof KeyframeEffect && effect.target === handle,
+  );
+  const offset = moving
+    ? new DOMMatrixReadOnly(getComputedStyle(handle).transform).m41
+    : 0;
+  for (const part of value ? [...parts, value] : parts) stopMotion(part);
+  for (const part of parts)
+    animate(part, { transform: `translateX(${distance + offset}px)` });
+  if (value) appear([value]);
+}
+
 interface CardBoxes {
   surface: DOMRect;
   copy: DOMRect;

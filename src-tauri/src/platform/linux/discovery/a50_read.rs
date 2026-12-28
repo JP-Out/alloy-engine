@@ -1080,10 +1080,16 @@ fn run(
 fn scope(activity: &AstroActivity, monitoring: bool, context: &Context) -> ReadScope {
     match activity {
         AstroActivity::Home => ReadScope::Home,
-        AstroActivity::Device { id, generation, .. }
-            if id == &context.device && generation == &context.usb_generation =>
-        {
-            ReadScope::Device
+        AstroActivity::Device {
+            id,
+            generation,
+            controls,
+        } if id == &context.device && generation == &context.usb_generation => {
+            if *controls {
+                ReadScope::Controls
+            } else {
+                ReadScope::Device
+            }
         }
         // REF-053: the Equalizer header shows the headset state and battery, so
         // they keep being read there, at the sparse Home rhythm (status and
@@ -2942,6 +2948,20 @@ mod view_tests {
             }
             // The passive reads of the scope stay allowed.
             assert_eq!(control.authorizes(&target, Some(Request::Status)), polled);
+        }
+    }
+
+    /// REF-088: only the Controls page follows the buttons of the headset.
+    #[test]
+    fn the_balance_is_read_only_by_the_controls_page() {
+        let target = target();
+        for (controls, expected) in [(true, ReadScope::Controls), (false, ReadScope::Device)] {
+            let page = AstroActivity::Device {
+                id: target.context.device.clone(),
+                generation: 1,
+                controls,
+            };
+            assert_eq!(scope(&page, false, &target.context), expected);
         }
     }
 

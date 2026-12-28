@@ -17,6 +17,7 @@ use alloy_core::{
             memory::{EqMemoryIntent, EqMemorySnapshot, EqSimulation},
             save_preflight::{NativeSetting, PendingNative, SettingsRefusal, pending_slots},
         },
+        live_balance,
         settings_save::{
             SaveAccess, SettingsAttempt, SettingsSave, SettingsSaver, settings_reading,
         },
@@ -56,6 +57,8 @@ pub enum DemoScenario {
     SaveUnconfirmed,
     SaveDisabled,
     SaveFirmware,
+    /// REF-088: someone presses the Game and Chat buttons of the headset.
+    Balance,
 }
 
 impl DemoScenario {
@@ -82,6 +85,7 @@ impl DemoScenario {
             "save_unconfirmed" => Self::SaveUnconfirmed,
             "save_disabled" => Self::SaveDisabled,
             "save_firmware" => Self::SaveFirmware,
+            "balance" => Self::Balance,
             _ => return None,
         })
     }
@@ -105,6 +109,7 @@ pub struct HidReading {
     sidetone: Option<NativePercent>,
     noise_gate: Option<NativeNoiseGate>,
     alerts: Option<NativePercent>,
+    balance: Option<i16>,
     settings_save: Option<SettingsSave>,
     /// A save in progress or without confirmation: no setting may change.
     settings_locked: bool,
@@ -125,6 +130,7 @@ impl HidReading {
             sidetone: None,
             noise_gate: None,
             alerts: None,
+            balance: None,
             settings_save: None,
             settings_locked: false,
         }
@@ -150,6 +156,7 @@ impl HidReading {
             sidetone: telemetry.sidetone,
             noise_gate: telemetry.noise_gate,
             alerts: telemetry.alerts,
+            balance: telemetry.balance.map(live_balance::position),
             settings_save: None,
             settings_locked: false,
         }
@@ -166,6 +173,11 @@ impl HidReading {
     pub fn with_usb_blocked(mut self, blocked: bool) -> Self {
         self.usb_blocked = blocked;
         self
+    }
+
+    #[cfg(target_os = "linux")]
+    pub(super) fn balance(&self) -> Option<i16> {
+        self.balance
     }
 
     pub(super) fn settings_locked(&self) -> bool {
@@ -294,6 +306,7 @@ pub(super) fn physical_snapshot(
         alerts: reading.and_then(|value| value.alerts),
         routes,
         balance: None,
+        headset_balance: reading.and_then(|value| value.balance),
         balance_reset_external: false,
         audio_availability,
         meter_available: false,
@@ -319,10 +332,19 @@ pub(super) struct DemoAstro {
     saving: Option<(Instant, Vec<PendingNative>)>,
     /// End of the simulated wait for the base and the device it belongs to.
     connecting: Option<(Instant, DeviceSnapshot)>,
+    /// Balance made on the computer; the snapshot has what is heard.
+    computer_balance: f64,
+    /// The next simulated press of the buttons and its place in `DEMO_PRESSES`.
+    press: Option<(Instant, usize)>,
 }
 
 /// A save on the bench took about two seconds.
 const DEMO_SAVE_TIME: Duration = Duration::from_millis(1900);
+
+/// Positions the headset goes through, again and again: Game to its end, the centre,
+/// Chat to its end and back.
+const DEMO_PRESSES: [i16; 14] = [0, -25, -50, -75, -100, -75, -50, 0, 25, 50, 75, 100, 75, 50];
+const DEMO_PRESS_INTERVAL: Duration = Duration::from_millis(2500);
 
 /// The wait of the reader after the base is connected (REF-060).
 const DEMO_CONNECTING_TIME: Duration = Duration::from_secs(20);
@@ -480,9 +502,15 @@ impl DemoAstro {
             saver,
             saving: None,
             connecting: connecting.then(|| (Instant::now() + DEMO_CONNECTING_TIME, device.clone())),
+            computer_balance: 0.0,
+            press: None,
         };
         demo.sync_memory();
         demo.review(Instant::now());
+        if scenario == DemoScenario::Balance && powered {
+            demo.press(DEMO_PRESSES[0]);
+            demo.press = Some((Instant::now() + DEMO_PRESS_INTERVAL, 1));
+        }
         demo
     }
 
@@ -532,6 +560,7 @@ impl DemoAstro {
             .into_iter()
             .chain(self.saving.as_ref().map(|(until, _)| *until))
             .chain(self.connecting.as_ref().map(|(until, _)| *until))
+            .chain(self.press.map(|(until, _)| until))
             .min()
     }
 
@@ -541,6 +570,12 @@ impl DemoAstro {
             self.connected(&device);
             return true;
         }
+        let pressed = self.press.take_if(|(until, _)| now >= *until);
+        if let Some((_, step)) = pressed {
+            self.press(DEMO_PRESSES[step]);
+            let next = (step + 1) % DEMO_PRESSES.len();
+            self.press = Some((now + DEMO_PRESS_INTERVAL, next));
+        }
         let before = self.snapshot.settings_save.clone();
         if self.saving.as_ref().is_some_and(|(until, _)| now >= *until) {
             self.finish_save(now);
@@ -549,7 +584,16 @@ impl DemoAstro {
         }
         self.saver.tick(now);
         self.review(now);
-        before != self.snapshot.settings_save
+        pressed.is_some() || before != self.snapshot.settings_save
+    }
+
+    /// A button of the simulated headset: it wins over the balance of the computer.
+    fn press(&mut self, position: i16) {
+        self.snapshot.headset_balance = Some(position);
+        if self.snapshot.balance.is_some() {
+            self.update_mix(0.0);
+            self.snapshot.balance = Some(position);
+        }
     }
 
     /// The first reading arrives. The system audio did not wait for it.
@@ -739,7 +783,7 @@ impl DemoAstro {
                 self.reference[channel] = reference.clone();
                 self.snapshot.routes[index].reference_percent = Some(f64::from(percent));
                 if role != AudioRole::Microphone && self.snapshot.balance.is_some() {
-                    self.update_mix(self.snapshot.balance.unwrap_or_default());
+                    self.update_mix(self.computer_balance);
                 } else {
                     self.snapshot.routes[index].channels = Some(reference);
                     self.snapshot.routes[index].revision += 1;
@@ -778,10 +822,15 @@ impl DemoAstro {
                 {
                     return AstroOutcome::Rejected;
                 }
+                let Some(computer) =
+                    live_balance::computer_for(self.snapshot.headset_balance, position)
+                else {
+                    return AstroOutcome::Rejected;
+                };
                 if let Some(failure) = self.failure() {
                     return failure;
                 }
-                self.update_mix(position);
+                self.update_mix(computer);
                 self.snapshot.balance = Some(position);
                 self.snapshot.balance_reset_external = false;
                 if self.scenario == DemoScenario::External && position != 0 {
@@ -850,7 +899,8 @@ impl DemoAstro {
         })
     }
 
-    fn update_mix(&mut self, position: i16) {
+    fn update_mix(&mut self, position: f64) {
+        self.computer_balance = position;
         let targets = mix_gains(&self.reference[0], &self.reference[1], position);
         let indices = [AudioRole::GamePlayback, AudioRole::ChatPlayback].map(|role| {
             self.snapshot
@@ -906,6 +956,7 @@ impl DemoAstro {
                 route.revision += 1;
             }
         }
+        self.computer_balance = 0.0;
         self.snapshot.balance = Some(0);
         self.snapshot.balance_reset_external = true;
     }
@@ -969,6 +1020,39 @@ mod tests {
             revision: demo.snapshot.revision,
             operation_id: 1,
             intent,
+        }
+    }
+
+    /// REF-088: the simulated buttons move the bar and win over the computer.
+    #[test]
+    fn the_simulated_buttons_move_the_bar() {
+        let still = fixture(DemoScenario::On);
+        assert_eq!(still.snapshot.headset_balance, None);
+        assert!(still.next().is_none());
+
+        let mut demo = fixture(DemoScenario::Balance);
+        let gains = |demo: &DemoAstro| {
+            [0, 1].map(|index| peak(demo.snapshot.routes[index].channels.as_ref().unwrap()))
+        };
+        assert_eq!(demo.snapshot.headset_balance, Some(0));
+        let balance = |position| AstroIntent::Balance {
+            game_instance: 1,
+            chat_instance: 2,
+            position,
+        };
+        let request = operation(&demo, balance(100));
+        assert_eq!(demo.apply(&request), AstroOutcome::Confirmed);
+        assert_eq!(gains(&demo), [0.0, 0.58]);
+        for expected in &DEMO_PRESSES[1..] {
+            let next = demo.next().unwrap();
+            assert!(demo.tick(next));
+            assert_eq!(demo.snapshot.headset_balance, Some(*expected));
+            assert_eq!(demo.snapshot.balance, Some(*expected));
+            assert_eq!(gains(&demo), [0.72, 0.58]);
+            if live_balance::at_end(*expected) {
+                let request = operation(&demo, balance(0));
+                assert_eq!(demo.apply(&request), AstroOutcome::Rejected);
+            }
         }
     }
 

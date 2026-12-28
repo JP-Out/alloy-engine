@@ -206,6 +206,12 @@ function AstroControls({
     snapshot?.balance !== null &&
     snapshot?.balance !== undefined
   );
+  const headsetBalance = snapshot?.headsetBalance ?? null;
+  // O outro lado está mudo no próprio headset: nada no computador o devolve.
+  const balanceHeld =
+    balanceAllowed &&
+    headsetBalance !== null &&
+    Math.abs(headsetBalance) >= 100;
   function setBalance(position: number) {
     return apply(
       "balance",
@@ -314,7 +320,9 @@ function AstroControls({
           label={name}
           help="Atenua uma saída do sistema preservando a referência da outra."
           value={snapshot?.balance ?? null}
-          allowed={balanceAllowed}
+          allowed={balanceAllowed && !balanceHeld}
+          locked={balanceHeld}
+          held={balanceHeld}
           availability={
             game?.referencePercent != null &&
             chat?.referencePercent != null &&
@@ -325,7 +333,15 @@ function AstroControls({
           onCommit={setBalance}
         />
         <div className="astro-row astro-caption">
-          {balanceAllowed && snapshot?.balance !== 0 ? (
+          {balanceHeld ? (
+            <span role="status">
+              {t(
+                headsetBalance > 0
+                  ? "O Game está mudo no headset. Aperte Game no headset para trazê-lo de volta."
+                  : "O Chat está mudo no headset. Aperte Chat no headset para trazê-lo de volta.",
+              )}
+            </span>
+          ) : balanceAllowed && snapshot?.balance !== 0 ? (
             <button
               type="button"
               className="astro-choice alloy-button"
@@ -334,7 +350,13 @@ function AstroControls({
               {t("Centralizar")}
             </button>
           ) : (
-            <span>{t("Balanço do sistema")}</span>
+            <span>
+              {t(
+                balanceAllowed && headsetBalance !== null
+                  ? "Acompanha os botões do headset"
+                  : "Balanço do sistema",
+              )}
+            </span>
           )}
         </div>
         {snapshot?.balanceResetExternal && (

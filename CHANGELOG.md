@@ -14,6 +14,7 @@ Quinta Stable, de uso pessoal (_não redistribuir_). Dispositivos suportados: **
 
 - VATA PRO: no efeito **Customizável**, a cor de cada tecla pode ser escolhida na própria prévia, por clique, Ctrl + clique, arraste ou grupo. As mudanças ficam só na prévia até **Gravar no teclado**, que grava tudo de uma vez. Há **Desfazer**, **Descartar** e **Restaurar cores originais**.
 - VATA PRO: a prévia mostra a tecla depois do AltGr como **Fn**, como no teclado, e não como uma segunda Super.
+- ASTRO A50: o **Balanço Chat/Game** acompanha os botões Game e Chat do headset. Vale o último ajuste: ao apertar um botão, o balanço feito na tela volta ao neutro. Com o headset todo de um lado, a barra trava e diz qual botão apertar.
 - Pesquisa nas Configurações: ao digitar, a página mostra só o que combina, já com o controle para mudar. Reconhece outras palavras para a mesma coisa, em português e em inglês, e alcança as Configurações de cada aparelho. **Ctrl+F** leva ao campo.
 
 ### Alterado

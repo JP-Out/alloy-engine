@@ -27,6 +27,7 @@ import {
 import { Select } from "../../components/ui/select";
 import { Switch } from "../settings/controls";
 import { LocaleContext, useText, type Text } from "../../lib/i18n";
+import { follow } from "../../lib/motion";
 import { rangeKeys, useRangeGesture } from "../../lib/range-gesture";
 
 const reason: Partial<Record<Availability, Text>> = {
@@ -138,6 +139,8 @@ type SliderProps = {
   onCancel: () => void;
   /** O ajuste está travado e o motivo já está à vista em outro lugar. */
   locked?: boolean;
+  /** Travado na posição do aparelho, sem parecer desabilitado (REF-088). */
+  held?: boolean;
   /** À espera da primeira leitura (REF-064). */
   connecting?: boolean;
   /** À espera da leitura (REF-086): "—", sem dizer que está indisponível. */
@@ -159,6 +162,7 @@ export function SliderControl({
   continuous = false,
   balance = false,
   locked = false,
+  held = false,
   connecting,
   waiting = false,
   onAdjusting,
@@ -176,6 +180,9 @@ export function SliderControl({
   const draftValue = useRef<number | null>(null);
   const serial = useRef(0);
   const pending = useRef<number | null>(null);
+  const track = useRef<HTMLDivElement>(null);
+  const output = useRef<HTMLOutputElement>(null);
+  const before = useRef<number | null>(null);
   const locale = useContext(LocaleContext);
   const format = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
   const min = balance ? -100 : 0;
@@ -197,6 +204,23 @@ export function SliderControl({
       pending.current = null;
     };
   }, [interactionRevision]);
+
+  // O que a pessoa arrasta já está sob o cursor; o que veio de fora desliza.
+  const still = visual === null || visual !== value ? null : position;
+  useLayoutEffect(() => {
+    const old = before.current;
+    before.current = still;
+    if (!balance || old === null || still === null || old === still) return;
+    const rail = track.current?.querySelector(".astro-rail");
+    const handle = track.current?.querySelector("input");
+    if (!rail || !handle) return;
+    follow(
+      handle,
+      rail.querySelectorAll(".astro-half > span"),
+      output.current,
+      ((old - still) / 100) * rail.clientWidth,
+    );
+  }, [balance, still]);
 
   function clearDraft() {
     draftValue.current = null;
@@ -247,23 +271,37 @@ export function SliderControl({
           <label htmlFor={id}>{t(label)}</label>
           {help && <Help label={label} text={help} />}
         </span>
-        <output className="astro-value" htmlFor={id}>
+        <output ref={output} className="astro-value" htmlFor={id}>
           {percent}
         </output>
       </div>
       <div
+        ref={track}
         className="astro-slider-track"
         data-family={balance ? "balance" : "audio"}
         data-value={visual !== null}
+        data-held={held || undefined}
         style={
           {
-            "--fill-start": `${balance ? Math.min(position, 50) : 0}%`,
-            "--fill-width": `${balance ? Math.abs(position - 50) : position}%`,
+            "--position": `${position}%`,
+            "--fill-start": "0%",
+            "--fill-width": `${position}%`,
           } as CSSProperties
         }
       >
         <span aria-hidden className="astro-rail">
-          <span />
+          {balance ? (
+            <>
+              <span className="astro-half">
+                <span />
+              </span>
+              <span className="astro-half">
+                <span />
+              </span>
+            </>
+          ) : (
+            <span />
+          )}
         </span>
         <input
           id={id}
