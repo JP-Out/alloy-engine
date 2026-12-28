@@ -3257,6 +3257,22 @@ Compilado do commit `db3c75f`, com código igual ao da `main` `4eff48f`: o anter
 
 O A50 simulado não recebeu nenhum relatório fora das leituras conhecidas. **Falta:** instalar e ver a barra e a volta do mouse com os aparelhos reais, e ouvir se o outro lado fica mudo em cada ponta.
 
+**Recusado no ensaio (28/12/2026):** em 1 de 7 passagens com aparelhos simulados, no computador do usuário, o headset desligou entre a consulta de estado (`0x54`) e a do balanço (`0x72`), e o Alloy bloqueou a base. Forçada, a falha se repete sempre. Não foi testado com aparelhos reais.
+
+### Terceiro pacote candidato 0.5.0-1 (28/12/2026)
+
+Compilado do commit `fa67ea7`: a `main` `4eff48f`, a versão e a correção do PR 153 (`36bffe0`). Depois dele, a branch só muda documentação.
+
+| Passo | Resultado |
+| --- | --- |
+| Testes, no mesmo commit | 256 e 343 da interface e 612 do workspace Rust, sem falha (22 ignorados). Versão, Prettier, ESLint, tipos, `fmt`, contratos e Clippy também |
+| Pacote | 5.531.827 bytes, SHA256 `d12d07f53d6a82e40aa873587e4b011750c69d214cbfd88d49e3d43c1f198ff9`. Mesmos itens e avisos do `namcap` |
+| Atualização e volta | 0.4.0, segundo candidato, terceiro, 0.4.0 e terceiro, em chroot, com o auxiliar em `root:alloy-hid` e modo `2755` |
+| Headset desligado ao receber `0x72`, `0x7c` ou `0x68`, simulado | Sem bloqueio nos três casos. A barra volta a ser só do computador e, ao religar, a acompanhar |
+| Sessão curta, simulada | Quatro passagens limpas. Janela fechada com um volume baixado, Ctrl+C e senha errada: volumes devolvidos e Alloy reaberto |
+
+**Falta:** o que faltava no segundo, com os aparelhos reais. O que a base real faz com uma consulta depois de o headset desligar é desconhecido.
+
 ## REF-087 · Painéis no centro da janela
 
 Medido em 26/12/2026 no WebKitGTK do contêiner, com a interface compilada e IPC simulado, nas Configurações do Alloy e em todas as telas do A50, do VATA PRO e do DEX. Margens dos painéis até as bordas da janela, esquerda e direita, com a barra de rolagem sobreposta:
