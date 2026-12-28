@@ -3261,7 +3261,7 @@ O A50 simulado não recebeu nenhum relatório fora das leituras conhecidas. **Fa
 
 ### Terceiro pacote candidato 0.5.0-1 (28/12/2026)
 
-Compilado do commit `fa67ea7`: a `main` `4eff48f`, a versão e a correção do PR 153 (`36bffe0`). Depois dele, a branch só muda documentação.
+Compilado do commit `fa67ea7`: a `main` `4eff48f`, a versão e a correção do PR 153 (`36bffe0`), mesclado depois na `main` `05579cb` com o mesmo código. Depois dele, a branch só muda documentação.
 
 | Passo | Resultado |
 | --- | --- |
