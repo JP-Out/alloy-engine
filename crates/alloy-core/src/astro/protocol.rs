@@ -92,6 +92,11 @@ impl Request {
         )
     }
 
+    /// A reading that the headset answers through the base, so none comes once it is off.
+    pub fn reads_headset(self) -> bool {
+        !self.modifies() && !matches!(self, Self::BaseMajor | Self::BaseMinor | Self::Status)
+    }
+
     pub fn encode(self) -> Result<[u8; REPORT_SIZE], OperationError> {
         let mut report = [0; REPORT_SIZE];
         if let Self::Equalizer(request) = self {
