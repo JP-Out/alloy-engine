@@ -793,9 +793,11 @@ const english = {
   "Não foi possível atualizar. Nada mudou.":
     "Could not update. Nothing changed.",
   "{version} pronta para instalar": "{version} ready to install",
-  "Você tem a versão mais nova.": "You have the latest version.",
+  "Ainda não conferido.": "Not checked yet.",
   "Você tem a versão mais nova. Conferido {when}":
     "You have the latest version. Checked {when}",
+  "Não foi possível baixar a {version}. Nada mudou.":
+    "Could not download {version}. Nothing changed.",
   "Procurando…": "Checking…",
   "Baixando a {version}…": "Downloading {version}…",
   "Sem conexão.": "No connection.",

@@ -212,7 +212,7 @@ test("a version that went back explains itself once", async () => {
 
 test("Sobre follows each step and offers the action of that step", async () => {
   const steps = [
-    [base, "Você tem a versão mais nova.", "Buscar agora", "search_updates"],
+    [base, "Ainda não conferido.", "Buscar agora", "search_updates"],
     [
       { ...base, phase: "checking" },
       "Procurando…",
@@ -230,6 +230,12 @@ test("Sobre follows each step and offers the action of that step", async () => {
       "0.6.0 pronta para instalar",
       "Reiniciar e atualizar",
       "apply_update",
+    ],
+    [
+      { ...base, phase: "failed", version: "0.6.0" },
+      "Não foi possível baixar a 0.6.0. Nada mudou.",
+      "Tentar de novo",
+      "search_updates",
     ],
     [
       { ...base, phase: "failed" },

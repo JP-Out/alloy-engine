@@ -201,7 +201,10 @@ impl Updates {
         let (updates, app) = (self.clone(), app.clone());
         inner.task = Some(tauri::async_runtime::spawn(async move {
             if asked {
-                updates.change(Some(turn), |status| status.phase = UpdatePhase::Checking);
+                updates.change(Some(turn), |status| {
+                    status.phase = UpdatePhase::Checking;
+                    status.version = None;
+                });
             }
             let result = updates.fetch(&app, &installation, turn, asked).await;
             updates.change(Some(turn), |status| {
@@ -212,8 +215,12 @@ impl Updates {
                         status.phase = UpdatePhase::Current;
                         status.version = None;
                     }
+                    // Com `version`, a busca respondeu e o pacote é que falhou.
                     Err(_) if asked => status.phase = UpdatePhase::Failed,
-                    Err(_) => status.phase = previous.phase,
+                    Err(_) => {
+                        status.phase = previous.phase;
+                        status.version = previous.version;
+                    }
                 }
             });
         }));

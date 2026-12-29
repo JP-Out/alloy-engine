@@ -66,6 +66,10 @@ export function updateDetail(
     case "applying":
       return t("Reiniciando…");
     case "failed":
+      if (status.version)
+        return fill(t("Não foi possível baixar a {version}. Nada mudou."), {
+          version,
+        });
       return when
         ? fill(t("Sem conexão. A última conferência foi {when}"), { when })
         : t("Sem conexão.");
@@ -74,6 +78,6 @@ export function updateDetail(
     case "current":
       return when
         ? fill(t("Você tem a versão mais nova. Conferido {when}"), { when })
-        : t("Você tem a versão mais nova.");
+        : t("Ainda não conferido.");
   }
 }

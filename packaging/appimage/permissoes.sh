@@ -20,8 +20,8 @@ export PATH
 umask 022
 
 reload() {
-  command -v udevadm >/dev/null 2>&1 && udevadm control --reload 2>/dev/null
-  return 0
+  # Sem o udev rodando, as regras valem na próxima inicialização.
+  udevadm control --reload 2>/dev/null || :
 }
 
 if [ "${1:-}" = remover ]; then
