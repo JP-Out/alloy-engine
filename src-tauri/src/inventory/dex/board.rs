@@ -119,7 +119,7 @@ impl Board {
         unit.change_failed = settings.is_none();
         if let (Some(mouse), Some(settings)) = (&mut unit.mouse, settings) {
             mouse.settings = Some(settings);
-            if unit.save == DexSave::Failed {
+            if matches!(unit.save, DexSave::Failed | DexSave::LowBattery) {
                 unit.save = DexSave::Idle;
             }
         }
@@ -511,6 +511,17 @@ mod tests {
         assert_eq!(snapshot(&board).save, DexSave::Failed);
         board.adjusted(&key, None);
         assert_eq!(snapshot(&board).save, DexSave::Failed);
+        board.adjusted(&key, Some(settings()));
+        assert_eq!(snapshot(&board).save, DexSave::Idle);
+
+        // Refused for its charge: the same, and the button works again.
+        board.saved(&key, DexSave::LowBattery, None);
+        board.complete(&key, answered.clone(), 2.5);
+        let refused = snapshot(&board);
+        assert_eq!(refused.save, DexSave::LowBattery);
+        let again = board.begin_save(&key.id, key.generation, refused.revision);
+        assert_eq!(again, Some(key.clone()));
+        board.saved(&key, DexSave::LowBattery, None);
         board.adjusted(&key, Some(settings()));
         assert_eq!(snapshot(&board).save, DexSave::Idle);
 

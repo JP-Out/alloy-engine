@@ -285,6 +285,66 @@ test("gravar só pelo botão, com Gravando, Gravado e a falha à vista", async (
   assert.equal(saveButton().disabled, false);
 });
 
+test("REF-092: sem carga para gravar, o motivo aparece e o ajuste segue pendente", async () => {
+  const notice = () => host.querySelector('.eq-memory [role="alert"]');
+  const next = async (save) => {
+    current = { ...structuredClone(current), save };
+    current.revision += 1;
+    await publish(current);
+  };
+  Object.assign(current.settings.levels[2], { x: 1650, pending: true });
+  current.settings.savable = true;
+  await open();
+  await next("failed");
+  assert.equal(notice(), null, "outra falha mantém o próprio texto");
+  assert.equal(saveState(), "Falha na gravação");
+
+  await next("low_battery");
+  assert.equal(
+    notice().textContent,
+    "Bateria baixa para gravar. Nada foi gravado. Carregue o mouse e tente de novo.",
+  );
+  assert.equal(saveState(), "Não gravado");
+  assert.match(level(2).textContent, /Não gravado/);
+  assert.equal(host.querySelector('input[type="range"]').disabled, false);
+  assert.equal(saveButton().disabled, false);
+
+  await click(saveButton());
+  assert.equal(saveState(), "Gravando…");
+  assert.equal(notice(), null, "a nova tentativa tira o aviso");
+});
+
+test("REF-092: o aviso clareia no lugar, e não anima com a opção desligada", async () => {
+  const { prototype } = window.Element;
+  const { animate } = prototype;
+  const moved = [];
+  prototype.animate = function (keyframes) {
+    moved.push([this, keyframes[0]]);
+    return { addEventListener() {} };
+  };
+  try {
+    for (const motion of ["on", "off"]) {
+      document.documentElement.dataset.motion = motion;
+      current.save = "idle";
+      current.revision += 1;
+      if (motion === "on") await open();
+      else await publish(structuredClone(current));
+      moved.length = 0;
+      current.save = "low_battery";
+      current.revision += 1;
+      await publish(structuredClone(current));
+      const alert = host.querySelector('.eq-memory [role="alert"]');
+      const faded = moved.filter(([element]) => element === alert);
+      assert.equal(faded.length, motion === "on" ? 1 : 0, motion);
+      if (motion === "on") assert.equal(faded[0][1].opacity, 0);
+      else assert.equal(moved.length, 0);
+    }
+  } finally {
+    prototype.animate = animate;
+    delete document.documentElement.dataset.motion;
+  }
+});
+
 test("um nível sem gravação comprovada fica não gravado, com o botão bloqueado", async () => {
   current.settings.levels[3].pending = true;
   await open();

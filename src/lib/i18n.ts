@@ -293,6 +293,8 @@ const english = {
   "Memória do headset": "Headset memory",
   "Memória do mouse": "Mouse memory",
   "Gravar no mouse": "Write to mouse",
+  "Bateria baixa para gravar. Nada foi gravado. Carregue o mouse e tente de novo.":
+    "Battery too low to write. Nothing was saved. Charge the mouse and try again.",
   "Falha na gravação": "Save failed",
   "Ao ligar": "On power-up",
   "Ajuste avançado de DPI": "Advanced DPI",

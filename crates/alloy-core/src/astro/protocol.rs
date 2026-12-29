@@ -92,7 +92,7 @@ impl Request {
         )
     }
 
-    /// A reading that the headset answers through the base, so none comes once it is off.
+    /// A reading that the headset answers through the base, so none comes once it left.
     pub fn reads_headset(self) -> bool {
         !self.modifies() && !matches!(self, Self::BaseMajor | Self::BaseMinor | Self::Status)
     }
