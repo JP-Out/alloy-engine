@@ -1,12 +1,18 @@
 // Reúne as licenças das bibliotecas que entram no Alloy em
 // THIRD_PARTY_LICENSES.txt: dependências npm de produção e crates Rust ligados
-// aos binários Linux. Exige `npm ci` e os crates baixados (`cargo fetch`).
+// aos binários Linux. `licenses/` guarda os textos, vindos do repositório de cada
+// uma, das que não os publicam no pacote. Exige `npm ci` e os crates baixados (`cargo fetch`).
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const extra = join(root, "scripts/licenses");
+// Só de desenvolvimento no npm, mas o CSS entra no aplicativo.
+const BUNDLED = new Set(["node_modules/tailwindcss"]);
+// Código copiado para `src/components/ui/`, sem versão publicada.
+const COPIED = [{ name: "shadcn-ui", version: "(copiado)", license: "MIT" }];
 const cargo = (...args) =>
   execFileSync("cargo", args, {
     cwd: root,
@@ -17,7 +23,10 @@ const cargo = (...args) =>
 function npmPackages() {
   const lock = JSON.parse(readFileSync(join(root, "package-lock.json")));
   return Object.entries(lock.packages)
-    .filter(([path, entry]) => path && !entry.dev && !entry.optional)
+    .filter(
+      ([path, entry]) =>
+        BUNDLED.has(path) || (path && !entry.dev && !entry.optional),
+    )
     .map(([path, entry]) => ({
       name: path.split("node_modules/").pop(),
       version: entry.version,
@@ -58,23 +67,24 @@ function crates() {
 const isLicense = (name) =>
   /^(licen[cs]e|copying|notice|unlicense|copyright)/i.test(name);
 const texts = new Map();
-const missing = [];
-const list = [...npmPackages(), ...crates()].sort((a, b) =>
+const list = [...npmPackages(), ...crates(), ...COPIED].sort((a, b) =>
   a.name < b.name ? -1 : a.name > b.name ? 1 : a.version < b.version ? -1 : 1,
 );
 for (const item of list) {
-  if (!existsSync(item.directory))
+  if (item.directory && !existsSync(item.directory))
     throw new Error(`Dependência ausente: ${item.name}`);
   const label = `${item.name} ${item.version}`;
-  const files = readdirSync(item.directory, { withFileTypes: true })
-    .filter((entry) => entry.isFile() && isLicense(entry.name))
-    .map((entry) => entry.name)
-    .sort();
-  if (!files.length) missing.push(`${label} (${item.license})`);
+  let files = item.directory
+    ? readdirSync(item.directory, { withFileTypes: true })
+        .filter((entry) => entry.isFile() && isLicense(entry.name))
+        .map((entry) => join(item.directory, entry.name))
+        .sort()
+    : [];
+  if (!files.length) files = [join(extra, `${item.name}.txt`)];
+  if (!existsSync(files[0]))
+    throw new Error(`Falta a licença de ${label} em scripts/licenses/`);
   for (const file of files) {
-    const text = readFileSync(join(item.directory, file), "utf8")
-      .replace(/\r\n/g, "\n")
-      .trim();
+    const text = readFileSync(file, "utf8").replace(/\r\n/g, "\n").trim();
     texts.set(text, [...(texts.get(text) ?? []), label]);
   }
 }
@@ -86,8 +96,6 @@ const output = [
   "",
   ...list.map((item) => `${item.name} ${item.version} · ${item.license}`),
   "",
-  "Sem arquivo de licença no pacote publicado; vale a licença declarada:",
-  ...missing,
   ...[...texts].flatMap(([text, users]) => [
     "",
     rule,
@@ -99,6 +107,4 @@ const output = [
   "",
 ].join("\n");
 writeFileSync(join(root, "THIRD_PARTY_LICENSES.txt"), output);
-console.log(
-  `${list.length} bibliotecas, ${texts.size} textos, ${missing.length} sem arquivo`,
-);
+console.log(`${list.length} bibliotecas, ${texts.size} textos`);

@@ -33,11 +33,6 @@ Nas telas de Iluminação, o Figma usa uma composição estática multicolorida 
 | OpenRGB | Código Qt associa a visão do dispositivo ao controlador e seleciona LEDs, zonas e segmentos por índice. O SDK descreve matrizes, zonas, segmentos e cores do controlador. Essa estrutura sustenta uma visão esquemática. Os dados do SDK dependem do controlador e, por si, não comprovam leitura óptica nem a cor instantânea de efeitos nativos. [Código da tela](https://gitlab.com/CalcProgrammer1/OpenRGB/-/raw/master/qt/OpenRGBDevicePage/OpenRGBDevicePage.cpp) · [SDK](https://gitlab.com/CalcProgrammer1/OpenRGB/-/raw/master/Documentation/OpenRGBSDK.md) | Separar IDs físicos, topologia e apresentação. Um esquema neutro pode atender um modelo sem fotografia cadastrada. |
 | SignalRGB | Lightscripts desenham efeitos em HTML e JavaScript, com exemplos explícitos de Canvas 2D. Plugins declaram posições de LEDs, amostram o canvas e enviam cores ao hardware. Mover o dispositivo no layout muda a área amostrada. As fontes confirmam o canvas dos efeitos e o caminho dos pixels, com o renderer das imagens de produto em aberto. [Canvas 2D](https://docs.signalrgb.com/developer/lightscripts/html5-js/) · [Plugins](https://docs.signalrgb.com/developer/plugins/) · [Layouts](https://docs.signalrgb.com/guides/device-configuration/about-layouts/) | Reutilizar a ideia de amostrar um efeito em posições declaradas. No Alloy a amostra alimenta a prévia local, que acompanha um efeito executado pelo firmware. |
 
-### Configurador oficial do VATA PRO
-
-
-As máscaras extraídas pertencem à janela, a diálogos ou ao logotipo VISION. A inspeção do pacote deixou em aberto uma fonte para as máscaras de emissão, os difusores laterais e a temporização dos efeitos nativos. A arte extraída serve como referência histórica.
-
 ## Comparativo histórico de reconstrução visual
 
 Foto, vetor e máscara definem **o que** desenhar. Canvas 2D, DOM/SVG e WebGL são opções para **como** compor essas fontes.
