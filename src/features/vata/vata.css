@@ -709,12 +709,15 @@
 }
 
 /* Escolhendo teclas, o teclado não encolhe: rola para os lados. */
-.vata-preview[data-picking] .vata-preview-scroll {
+.vata-preview[data-full-size] .vata-preview-scroll {
   overflow-x: auto;
 }
 
-.vata-preview[data-picking] svg {
+.vata-preview[data-full-size] svg {
   max-inline-size: none;
+}
+
+.vata-preview[data-picking] svg {
   cursor: pointer;
   outline: none;
 }

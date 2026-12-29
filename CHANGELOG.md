@@ -6,6 +6,10 @@ A seção _Não publicado_ acumula o que já está na `main`. O PR _Prepara a re
 
 ## [Não publicado]
 
+### Corrigido
+
+- VATA PRO: ao abrir a iluminação, o painel já aparece com os controles do último efeito lido e não muda mais de altura quando a leitura chega. Na primeira leitura depois da atualização, ele mostra só efeito e brilho, e os outros controles entram abaixo, sem tirar nada do lugar.
+
 ## [0.5.0] - 2026-12-29
 
 Quinta Stable, de uso pessoal (_não redistribuir_). Dispositivos suportados: **ASTRO A50 Gen 4**, **Redragon VATA PRO K580RGB-PRO ABNT2**, revisão `0105`, e **Logitech G PRO X SUPERLIGHT 2 DEX**, pelo cabo ou pelo receptor.
