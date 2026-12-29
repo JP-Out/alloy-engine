@@ -379,6 +379,8 @@ O endereço só responde quando o repositório for público. O pacote do Arch co
 | Senha nas atualizações | Só quando muda o que `permissoes.sh` instala. `permissoes-id.sh` calcula essa identidade pelas fontes |
 | Remover | O mesmo comando, com `sh -s remover` no fim. Os ajustes pessoais ficam |
 
+**Licenças.** O AppImage leva WebKitGTK, GTK e outras bibliotecas do Ubuntu, algumas em LGPL. `licencas.sh` descobre de que pacote veio cada arquivo e inclui as licenças em `usr/share/doc/`. `FONTES.txt`, no pacote e na release, traz a versão de cada uma e onde baixar o código-fonte. Uma biblioteca sem origem conhecida interrompe a geração. `LICENSE` e `THIRD_PARTY_LICENSES.txt` entram quando existirem na raiz.
+
 **Assinatura.** Cada AppImage é assinado (minisign, pelo `tauri signer`), e o Alloy recusa uma atualização cuja assinatura não corresponda a `packaging/appimage/update.pub`. A chave privada fica só com o responsável, com cópia fora do computador, e nunca entra no Git, em conversa ou em log. Quem a perde não consegue mais atualizar as instalações existentes: cada pessoa teria de rodar o instalador de novo. Enquanto `update.pub` estiver vazio, `empacotar.sh` recusa gerar a release e o aplicativo mostra que a instalação não se atualiza.
 
 A primeira instalação confia no HTTPS do GitHub, porque o instalador e a soma vêm do mesmo lugar.
@@ -500,7 +502,7 @@ Uma release só é considerada apta à instalação quando:
 
 Cada release traz, quando aplicável:
 
-- `Alloy-Engine-X.Y.Z-x86_64.AppImage`, a assinatura `.sig`, `latest.json` e `instalar.sh`, gerados juntos por `packaging/appimage/empacotar.sh` no Ubuntu 24.04 (§5.1). `latest.json` faz as instalações enxergarem a versão: publicar a release completa de uma vez, a partir de um rascunho;
+- `Alloy-Engine-X.Y.Z-x86_64.AppImage`, a assinatura `.sig`, `latest.json`, `instalar.sh` e `FONTES.txt`, gerados juntos por `packaging/appimage/empacotar.sh` no Ubuntu 24.04 (§5.1). `latest.json` faz as instalações enxergarem a versão: publicar a release completa de uma vez, a partir de um rascunho;
 - o pacote `.pkg.tar.zst`, se houver, e o `SHA256SUMS`;
 - a versão, a tag e o commit de origem;
 - o changelog com *Incompatibilidades*, *Retorno para versões anteriores*, *Adicionado*, *Corrigido* e *Limitações conhecidas*;

@@ -1,6 +1,7 @@
 #!/bin/sh
 # Gera, em <saída>, o que uma release leva para a instalação sem gerenciador de
-# pacotes (REF-089): o AppImage, a assinatura, `latest.json` e `instalar.sh`.
+# pacotes (REF-089): o AppImage, a assinatura, `latest.json`, `instalar.sh` e a
+# lista das fontes das bibliotecas incluídas.
 #
 #   packaging/appimage/empacotar.sh <saída> <novidades-pt> <novidades-en>
 #
@@ -40,24 +41,44 @@ for size in packaging/arch/icons/*/; do
   cp "$size"com.alloyengine.desktop.* "$stage/icons/$name/apps/"
 done
 
-config=$(STAGE=$stage node -e '
-  const fs = require("node:fs"), path = require("node:path"), files = {};
-  const walk = (directory) => {
-    for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
-      const file = path.join(directory, entry.name);
-      if (entry.isDirectory()) walk(file);
-      else files["/usr/lib/alloy-engine/" + path.relative(process.env.STAGE, file)] = file;
-    }
-  };
-  walk(process.env.STAGE);
-  console.log(JSON.stringify({
-    bundle: { active: true, targets: ["appimage"], linux: { appimage: { files } } },
-  }));')
-APPIMAGE_EXTRACT_AND_RUN=1 NO_STRIP=true \
-  npx tauri build --bundles appimage --config "$config" -- --locked
+# Licença do projeto e das dependências do código, quando existirem na raiz.
+mkdir -p "$stage/licencas/doc/alloy-engine"
+for file in LICENSE THIRD_PARTY_LICENSES.txt; do
+  if [ -f "$file" ]; then install -m 644 "$file" "$stage/licencas/doc/alloy-engine/"; fi
+done
+
+# As partes do Alloy vão para /usr/lib/alloy-engine, e as licenças para /usr/share.
+bundle() {
+  config=$(STAGE=$stage node -e '
+    const fs = require("node:fs"), path = require("node:path"), files = {};
+    const walk = (directory) => {
+      for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+        const file = path.join(directory, entry.name);
+        const name = path.relative(process.env.STAGE, file);
+        if (entry.isDirectory()) walk(file);
+        else if (name.startsWith("licencas/")) files["/usr/share/" + name.slice(9)] = file;
+        else files["/usr/lib/alloy-engine/" + name] = file;
+      }
+    };
+    walk(process.env.STAGE);
+    console.log(JSON.stringify({
+      bundle: { active: true, targets: ["appimage"], linux: { appimage: { files } } },
+    }));')
+  APPIMAGE_EXTRACT_AND_RUN=1 NO_STRIP=true \
+    npx tauri bundle --bundles appimage --config "$config"
+}
+
+npx tauri build --no-bundle -- --locked
+# O primeiro pacote mostra que bibliotecas entram; o segundo leva as licenças.
+bundle
+built=$target/release/bundle/appimage
+sh packaging/appimage/licencas.sh "$built/Alloy Engine.AppDir" "$stage/licencas"
+mv "$stage/licencas/FONTES.txt" "$stage/licencas/doc/alloy-engine/FONTES.txt"
+bundle
 
 name=Alloy-Engine-$version-x86_64.AppImage
-cp "$target/release/bundle/appimage/Alloy Engine_${version}_amd64.AppImage" "$output/$name"
+cp "$built/Alloy Engine_${version}_amd64.AppImage" "$output/$name"
+cp "$stage/licencas/doc/alloy-engine/FONTES.txt" "$output/FONTES.txt"
 npx tauri signer sign "$output/$name" >/dev/null
 sum=$(sha256sum "$output/$name" | cut -d' ' -f1)
 sed "s/@VERSAO@/$version/; s/@SOMA@/$sum/" packaging/appimage/instalar.sh >"$output/instalar.sh"
@@ -73,4 +94,4 @@ VERSION=$version NAME=$name SIG=$output/$name.sig NOTES=$notes NOTES_EN=$notes_e
     pub_date: new Date().toISOString(),
     platforms: { "linux-x86_64": { signature: read("SIG"), url } },
   }, null, 2));' >"$output/latest.json"
-(cd "$output" && sha256sum "$name" instalar.sh latest.json)
+(cd "$output" && sha256sum "$name" instalar.sh latest.json FONTES.txt)
