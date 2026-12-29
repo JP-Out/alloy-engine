@@ -16,7 +16,7 @@ Centralizar o nome de exibição acima do teclado. A [especificação da REF-038
 
 Preservar superfície e contorno neutros nos estados Ligada e Apagada. Modelar a emissão em duas partes, com legendas de alto contraste e um halo suave que se estende às frestas. Usar cores semânticas e indicação própria para seleção e foco, independentes da emissão. A geometria, as legendas, as regiões e a associação a LEDs seguem orientadas por dados.
 
-A reconstrução específica por modelo fica suspensa. A inspeção de assets e a [prova de conceito vetorial](experimentos/vata-pro-vetorial/README.md) permanecem como referência histórica. Os ensaios físicos e as evidências do protocolo continuam fundamentando o adaptador.
+A reconstrução específica por modelo fica suspensa. Os ensaios físicos e as evidências do protocolo continuam fundamentando o adaptador.
 
 As quatro amostras estáticas da página Components servem exclusivamente para avaliar o acabamento visual do teclado universal. Cada instância usa uma das referências cromáticas do Surmount, vermelho, amarelo, verde ou azul. Os tons foram ajustados para legibilidade no tema escuro. A aplicação uniforme nas legendas e nas frestas é uma escolha visual, sem validação da distribuição luminosa, da animação ou do comportamento do efeito no hardware. [Especificação do VATA PRO](REDRAGON_VATA_PRO.md#especificação-dos-controles) · Prancha no Figma (referência interna)
 
