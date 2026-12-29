@@ -2535,7 +2535,7 @@ No mouse real: [leitura do DEX](#leitura-do-mouse-dex-pelo-app), [ajuste ao vivo
 - **Tela** (`tests/dex.test.mjs`, `tests/dom/dex.test.mjs`): níveis, eixos, LOD, taxa, estados do botão, teclado e inglês.
 - **Roteiro da bancada** (`diagnosticos/logitech-dex/test_niveis.py`): sequência inteira, retomada, falha, interrupção e restauração com um mouse em memória. Em 25/12/2026 o executor também rodou inteiro contra um mouse simulado no Linux, com nós, permissões e terminal reais; nada rodou no aparelho.
 
-A demonstração usa `ALLOY_SIMULATION_SCENARIO=present` e, opcionalmente, `ALLOY_DEX_DEMO`: `receiver` (padrão), `cable`, `disconnected`, `no_response`, `change_failure`, `save_failure`, `save_unconfirmed`, `idle`, `released` e `read_only`.
+A demonstração usa `ALLOY_SIMULATION_SCENARIO=present` e, opcionalmente, `ALLOY_DEX_DEMO`: `receiver` (padrão), `cable`, `disconnected`, `no_response`, `change_failure`, `save_failure`, `save_unconfirmed`, `low_battery`, `idle`, `released` e `read_only`.
 
 **Aplicativo Dev compilado, WebKitGTK, em 23/12/2026.** Demonstração. A tela a 1440 × 900 foi conferida nos dois temas; os demais estados, em um deles. A volta ao onboard (`idle`) só tem teste automático. Capturas fora do Git.
 
@@ -2711,7 +2711,7 @@ Gravar pelo Alloy não fez parte deste teste.
 | Nível 1, LOD e taxa, pelo cabo e pelo receptor | "Gravado", só os campos pedidos e o CRC mudam, vale ao religar o mouse e ao reabrir o Alloy; uma segunda gravação também passa |
 | Quatro níveis de uma vez, pelo cabo e pelo receptor | Uma gravação, os quatro na memória, o nível escolhido continua em uso |
 | Sem `ALLOY_DEX_SAVE` | Botão desabilitado |
-| Carga baixa, mouse que recusa, disco sem lugar para o backup | "Falha na gravação", nada escrito, ajuste mantido; tentar de novo grava |
+| Carga baixa (desde a [REF-092](#ref-092--recusa-por-bateria-baixa), com aviso próprio), mouse que recusa, disco sem lugar para o backup | "Falha na gravação", nada escrito, ajuste mantido; tentar de novo grava |
 | Última resposta perdida | A releitura prova o resultado: "Gravado" |
 | Resposta perdida na abertura ou num bloco, mouse desligado no meio | "Gravação não confirmada"; nada mais é enviado desde a resposta perdida, nem leituras, nem com o Alloy reaberto, até reconectar |
 | Cabo ou receptor retirado no meio | A conexão nova é lida, nada é refeito |
@@ -2732,6 +2732,19 @@ Alloy do `5297c11`, entre 18:50 e 18:53 (horário de Brasília), com autorizaç�
 | Carga indicada, em menos de 3 minutos | 91% e 60% no cabo, 60% e 91% no receptor. A oscilação é do próprio mouse, e por isso o aviso de bateria baixa pede três leituras |
 
 **Sem prova no aparelho:** gravação cortada no meio, recusa por carga baixa e a retomada do roteiro (`recuperar`). Esses casos passaram só com mouse simulado.
+
+### REF-092 — recusa por bateria baixa
+
+**Só com mouse simulado, em 29/12/2026.** Nada foi gravado no aparelho. A demonstração tem o cenário `ALLOY_DEX_DEMO=low_battery`.
+
+- **Automatizado** (`inventory/dex.rs`, `inventory/dex/board.rs`, `tests/dex.test.mjs`, `tests/dom/dex.test.mjs`): o aviso aparece só nessa recusa, o ajuste segue pendente, o botão continua disponível, e gravar de novo ou ajustar tira o aviso. Ele clareia no lugar, e nada anima com a opção desligada.
+- **Aplicativo Dev compilado, WebKitGTK**, com o mouse HID++ simulado, nos dois temas:
+
+| Condição | Resultado |
+| --- | --- |
+| 49% pelo receptor e 29% no cabo | "Bateria baixa para gravar. Nada foi gravado. Carregue o mouse e tente de novo.", com "Não gravado"; nada escrito; com 90%, tentar de novo grava |
+| Mouse que recusa | Continua "Falha na gravação", sem o aviso |
+| Carga boa, pelo receptor | Grava como antes |
 
 ## Mouse DEX na Stable e no pacote
 
