@@ -3225,6 +3225,74 @@ O responsável aprovou o merge do PR #146 e a tag. Compilado num Arch limpo, for
 | Sistema real | Instalado às 00:04 por cima do segundo candidato. O programa é idêntico ao do pacote, **Sobre** mostra `0.4.0 · 17cc739`, e o acesso ao mouse passou pelo receptor. Nada foi gravado nos aparelhos |
 | Publicação | GitHub Releases `v0.4.0`, às 00:05, com o ok do responsável, o pacote e o `SHA256SUMS`. O pacote baixado da release é idêntico ao local |
 
+## Release v0.5.0
+
+### Pacote candidato 0.5.0-1 (27/12/2026)
+
+Compilado do commit `e09a8d2`, com código igual ao da `main` `d86ccd5`, num Arch limpo fora do computador do usuário. Depois dele, a branch só muda documentação.
+
+| Passo | Resultado |
+| --- | --- |
+| Pacote | `alloy-engine-0.5.0-1-x86_64.pkg.tar.zst`, 5.542.356 bytes, SHA256 `019fcd1bb5545bbad62b0c7536e6561086ec150acdffe642c1e5fe5defaf2603`. Uma compilação; a comparação de duas fica para o pacote final |
+| Conteúdo | Os mesmos 62 itens da 0.4.0 e os mesmos cinco avisos do `namcap`. Regras udev iguais |
+| Atualização e volta | 0.4.0, 0.5.0, 0.4.0 e 0.5.0, em chroot. O auxiliar do teclado troca a cada passo e fica com `root:alloy-hid` e modo `2755` |
+| Uso, com os três aparelhos simulados | No pacote instalado: três cartões na Home, sem o botão de busca; mouse de volta sozinho 2,5 s depois de reconectar o receptor; margens das Configurações iguais a 1920 px (560 / 560); pesquisa por "anima"; F5 na Home, no A50, no VATA e no DEX, com os títulos no mesmo lugar; foto inclinada arrastada. Duas passagens limpas e uma com a janela do teste fechada no meio. Nenhuma gravação |
+| Setas na direção do VATA | Cada toque é uma gravação. A partir de um efeito com direção, duas; a partir do Corredor, quatro, com o original devolvido |
+
+No ensaio, o descritor do A50 é inventado: o real não existe fora do computador do usuário. Por isso o binário ensaiado difere do pacote só nesse hash.
+**No computador do usuário (27/12/2026, à noite, `e09a8d2`):** instalado e testado com os aparelhos reais, sem gravação. Passou tudo, menos a volta do mouse: depois de repor o receptor, ficou sem carga por mais de 95 s, mesmo com F5. O roteiro não pedia para mexer o mouse. No simulado, um mouse dormindo dá o mesmo resultado, e a carga volta segundos depois de ele acordar. Confirmado no mouse real com o [terceiro candidato](#terceiro-pacote-candidato-050-1-28122026).
+
+### Segundo pacote candidato 0.5.0-1 (28/12/2026)
+
+Compilado do commit `db3c75f`, com código igual ao da `main` `4eff48f`: o anterior mais a barra do balanço (REF-088). Depois dele, a branch só muda documentação. A versão é a mesma do primeiro: o que os distingue é o commit em **Sobre**.
+
+| Passo | Resultado |
+| --- | --- |
+| Testes, no mesmo commit | 256 e 343 da interface e 611 do workspace Rust, sem falha (22 ignorados, que pedem aparelho ou sessão real). Versão, Prettier, ESLint, tipos, `fmt`, contratos e Clippy também |
+| Pacote | `alloy-engine-0.5.0-1-x86_64.pkg.tar.zst`, 5.541.633 bytes, SHA256 `ecd40167e89c24ac823309b5213aeca15c68f66fc6a206a9ba578cba84c973d9`. Mesmos itens, regras udev e avisos do `namcap` do primeiro |
+| Atualização e volta | 0.4.0, primeiro candidato, segundo candidato, 0.4.0 e segundo candidato, em chroot. Binário e auxiliar trocam a cada passo, com `root:alloy-hid` e modo `2755` |
+| Mouse que dorme, simulado | Receptor reposto na Home e mouse parado por 25 s: sem carga. Ao acordar, carga em cerca de 5 s |
+| Barra do balanço, com A50 e saídas de áudio simulados | Seguiu os botões até as duas pontas, travou com o aviso certo e voltou ao meio. Um arraste baixou a saída Chat a 0,11; um aperto no headset a devolveu a 1,0. Headset desligado: volta a ser só do computador; religado, a acompanhar |
+| Teste cortado com um volume baixado | O Alloy aberto em seguida devolveu o volume |
+
+O A50 simulado não recebeu nenhum relatório fora das leituras conhecidas. **Falta:** instalar e ver a barra e a volta do mouse com os aparelhos reais, e ouvir se o outro lado fica mudo em cada ponta.
+
+**Recusado no ensaio (28/12/2026):** em 1 de 7 passagens com aparelhos simulados, no computador do usuário, o headset desligou entre a consulta de estado (`0x54`) e a do balanço (`0x72`), e o Alloy bloqueou a base. Forçada, a falha se repete sempre. Não foi testado com aparelhos reais.
+
+### Terceiro pacote candidato 0.5.0-1 (28/12/2026)
+
+Compilado do commit `fa67ea7`: a `main` `4eff48f`, a versão e a correção do PR 153 (`36bffe0`), mesclado depois na `main` `05579cb` com o mesmo código. Depois dele, a branch só muda documentação.
+
+| Passo | Resultado |
+| --- | --- |
+| Testes, no mesmo commit | 256 e 343 da interface e 612 do workspace Rust, sem falha (22 ignorados). Versão, Prettier, ESLint, tipos, `fmt`, contratos e Clippy também |
+| Pacote | 5.531.827 bytes, SHA256 `d12d07f53d6a82e40aa873587e4b011750c69d214cbfd88d49e3d43c1f198ff9`. Mesmos itens e avisos do `namcap` |
+| Atualização e volta | 0.4.0, segundo candidato, terceiro, 0.4.0 e terceiro, em chroot, com o auxiliar em `root:alloy-hid` e modo `2755` |
+| Headset desligado ao receber `0x72`, `0x7c` ou `0x68`, simulado | Sem bloqueio nos três casos. A barra volta a ser só do computador e, ao religar, a acompanhar |
+| Sessão curta, simulada | Quatro passagens limpas. Janela fechada com um volume baixado, Ctrl+C e senha errada: volumes devolvidos e Alloy reaberto |
+
+**No computador do usuário (28/12/2026, à noite), com os aparelhos reais: passou, 15 de 15 itens, sem nenhuma gravação.** Antes, sete ensaios inteiros com aparelhos simulados, no mesmo computador, também passaram.
+
+- **Mouse:** depois de repor o receptor, a carga voltou 6,2 s depois do pedido para mexer o mouse. Parado, tinha ficado sem ela por 25 s, o que combina com o mouse dormindo no teste do primeiro candidato.
+- **Barra do balanço:** seguiu os botões Game e Chat do A50 até as duas pontas, e só o som do lado escolhido ficou. Um aperto no headset desfez o arraste feito na tela.
+- **Headset desligado e religado com Controles aberta:** a base não ficou bloqueada, e a barra voltou a acompanhar.
+- **Sobre** mostrou `fa67ea7`.
+
+**Sem prova no aparelho:** o headset desligar exatamente entre o estado e a consulta seguinte, e as setas na paleta do VATA.
+
+### Setas na direção, no VATA real (29/12/2026)
+
+Com o `fa67ea7` instalado, a partir do Corredor, com autorização do responsável para as gravações.
+
+- **Visto por ele:** o contorno apareceu inteiro em **Direção**, e a luz mudou de sentido a cada seta. A direção também mudou na tela.
+- **Leitura automática: inconclusiva.** As duas leituras do teclado, uma depois de cada seta, vieram iguais, e não comprovaram a mudança.
+- **Causa não provada.** O roteiro lê uns 2 s depois de a tela mudar. A segunda seta pode ter vindo antes da primeira leitura, ou essa leitura pode ter vindo antes da gravação: a tela mostra a escolha enquanto a gravação está em curso, com os controles travados, e volta ao valor lido se ela falhar. Isso é intencional e vale para os outros ajustes do teclado.
+- **No fim:** o Corredor voltou, e a iluminação foi conferida igual à de antes.
+
+### Verificações do CI, fora do GitHub (29/12/2026)
+
+O CI do GitHub está desativado, e o responsável repetiu a [exceção](RELEASE_POLICY.md#9-critérios-de-aceite-de-uma-stable) só para esta versão. No commit `bdb402f`, num Arch limpo, os comandos dos três jobs passaram: 7 testes do classificador, 256 e 343 da interface e 612 do workspace Rust (22 ignorados, que pedem aparelho ou sessão real), mais versão, Prettier, ESLint, tipos, compilação da interface, `fmt`, contratos e Clippy. O binário de release é o do pacote. Depois dele, só mudou texto.
+
 ## REF-087 · Painéis no centro da janela
 
 Medido em 26/12/2026 no WebKitGTK do contêiner, com a interface compilada e IPC simulado, nas Configurações do Alloy e em todas as telas do A50, do VATA PRO e do DEX. Margens dos painéis até as bordas da janela, esquerda e direita, com a barra de rolagem sobreposta:
@@ -3251,7 +3319,7 @@ Medido em 26/12/2026 no WebKitGTK do contêiner, com a interface compilada e IPC
 - **Tela** (WebKitGTK em X11, IPC simulado com 250 ms por alteração, temas claro e escuro, mouse e teclado do sistema), com A Nuvem e Surmount: Tab, as quatro setas, Espaço na opção marcada (nada é enviado), seta segurada por 1,5 s (uma alteração), Tab e Shift+Tab saindo e voltando, e seta depois de um clique. O contorno só aparece depois de Tab.
 - **Corrigido no ensaio:** a borda do grupo de direção cortava o contorno de foco, que agora fica por dentro.
 - **Revisão** (26/12/2026, `b43a2e4`), no aplicativo compilado com VATA simulado, nos dois temas: sem defeitos. Setas em sequência rápida podem valer como uma, porque o grupo fica desabilitado até a alteração terminar.
-- **Não ensaiado:** o teclado real.
+- **No teclado real (29/12/2026):** a direção, [vista pelo usuário](#setas-na-direção-no-vata-real-29122026), com a leitura automática inconclusiva. A paleta não foi ensaiada nele.
 
 ## REF-084 · Foto inclinada no recorte largo
 
@@ -3353,4 +3421,6 @@ Com a opção desligada, nenhuma animação foi criada.
 
 **Headset desligado no meio da leitura, 28/12/2026.** O ensaio do candidato da v0.5.0 com aparelhos simulados bloqueou a base em 1 de 7 passagens: o headset desligou entre a consulta de estado e a do balanço, que ficou sem resposta. O teste do núcleo `a_headset_turned_off_before_it_answers_does_not_fail_the_connection` força o caso em cada consulta ao headset (firmware, bateria, ajustes e balanço). Ele também confere que o bloqueio continua se a base diz que o headset está ligado, se ela fica muda ou se uma resposta atrasada chega no lugar de outra. No Alloy Dev compilado, com o A50 simulado desligando ao receber a consulta: antes da correção, `0x72` bloqueou a base; depois, `0x72`, `0x7c` e `0x68` mostraram "Desligado" sem bloqueio, e a leitura voltou em até 15 s depois da falta de resposta, já com o headset religado. Com o headset mudo e a base dizendo que ele está ligado, a base foi bloqueada.
 
-**Não ensaiado:** o aplicativo com o A50 real, o que se ouve em cada posição, a CPU gasta pelo movimento e o que a base real responde a `0x72` se o headset desligar entre o estado e a consulta. Se ela demorar a dizer que o headset desligou, a base ainda é bloqueada. O mesmo vale se o headset for posto no suporte durante a leitura e ela responder "acoplado": só "desligado" conta. A mesma correção não alcança as operações que usam outro caminho: leitura e gravação dos slots e mudanças nos ajustes.
+**Aplicativo com o A50 real, 28/12/2026:** passou com o [terceiro candidato da v0.5.0](#terceiro-pacote-candidato-050-1-28122026), sem gravação.
+
+**Não ensaiado:** o que se ouve nas posições intermediárias, a CPU gasta pelo movimento e o que a base real responde a `0x72` se o headset desligar entre o estado e a consulta. Se ela demorar a dizer que o headset desligou, a base ainda é bloqueada. O mesmo vale se o headset for posto no suporte durante a leitura e ela responder "acoplado": só "desligado" conta. A mesma correção não alcança as operações que usam outro caminho: leitura e gravação dos slots e mudanças nos ajustes.
