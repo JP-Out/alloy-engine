@@ -388,7 +388,11 @@ fn run(
                         save(&target, safety, &mut noted, &mut drafts).unwrap_or_else(|failure| {
                             eprintln!("Gravação no mouse DEX não feita: {failure:?}");
                             Saved {
-                                save: DexSave::Failed,
+                                save: if failure == Failure::LowBattery {
+                                    DexSave::LowBattery
+                                } else {
+                                    DexSave::Failed
+                                },
                                 settings: None,
                             }
                         }),
