@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Evitar textos explicativos sobre o funcionamento interno da interface (tooltips e notas do tipo "como isso funciona"): manter apenas mensagens curtas que informem um fato ou um estado úteis ao usuário. Manter tudo padronizado: usar somente as cores, os tamanhos e os espaçamentos já definidos no Design System (quadro Foundations do Figma: https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65), sem inventar valores novos; se faltar um valor, defini-lo primeiro no Figma a partir dos tokens existentes. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 4 referências pendentes — 1 de interface, 2 de lógica e 1 de prototipação.
+**Resumo:** 3 referências pendentes — nenhuma de interface, 2 de lógica e 1 de prototipação.
 
 ## Ordem de execução
 
@@ -197,7 +197,7 @@ Escopo aprovado pelo usuário em 29/12/2026. Os itens são independentes e podem
 | 2     | REF-091 | Casos restantes em que desligar ou acoplar o headset trava a base | Concluída (PR #159) |
 | 3     | REF-090 | Menos estalo ao trocar de slot pelo Alloy                      | Teste de ouvido no A50                                            |
 | 4     | REF-092 | Aviso de gravação recusada por bateria baixa no mouse          | Concluída (PR #158) |
-| 5     | REF-093 | Painel de iluminação do VATA sem mudar de altura               | —                                                                 |
+| 5     | REF-093 | Painel de iluminação do VATA sem mudar de altura               | Concluída (PR #156) |
 
 Os testes físicos que faltam ficam para uma sessão só, no fim da onda. A aprovação do escopo não autoriza gravar nos aparelhos nem instalar nada no computador do usuário.
 
@@ -589,15 +589,18 @@ Ajustes de aparência, layout e padronização de componentes com referência vi
 ### REF-093 — Painel de iluminação do VATA muda de altura na primeira visita
 
 - **Data:** 29/12/2026
-- **Status:** Pendente. Na Onda 9 (v0.6.0).
+- **Status:** Concluída (29/12/2026, merge do PR #156 autorizado pelo usuário). Não vista no teclado real. Na Onda 9 (v0.6.0).
 - **Área:** Iluminação do Redragon VATA PRO
 - **Categoria:** Interface e consistência visual
-- **Comportamento atual:** Na primeira visita à iluminação, o painel muda de altura quando a leitura chega. É uma limitação registrada na v0.5.0, que a REF-086 não resolveu.
+- **Comportamento anterior:** Na primeira visita à iluminação, o painel mudava de altura quando a leitura chegava. Era uma limitação registrada na v0.5.0, que a REF-086 não resolveu.
 - **Comportamento desejado:** O painel já nasce com a altura final, ou muda sem empurrar o que está abaixo.
 - **Diretrizes:** Seguir a REF-086 e o [catálogo de animações](ANIMACOES.md). Não mostrar valores inventados antes da leitura.
 - **Critérios de aceite:**
   - Da abertura da tela até o fim da primeira leitura, nenhum bloco muda de posição, nos dois temas e nos dois idiomas.
   - Vale também para efeitos com menos controles e para a janela estreita, ou o limite fica registrado.
+- **Solução:** A espera usa a forma do último efeito lido, guardado entre aberturas, com "—" no lugar dos valores.
+- **Limites:** O painel ainda pode mudar de altura uma vez na primeira leitura depois da atualização e quando o efeito foi trocado fora do Alloy. No Customizável, também a 420 px ou menos de janela.
+- **Resultado:** [validação da REF-093](../TESTING.md#ref-093--painel-do-vata-parado-na-primeira-visita).
 - **Relacionadas:** REF-086.
 - **Evidência:** limitação conhecida da v0.5.0 no [CHANGELOG](../CHANGELOG.md).
 
