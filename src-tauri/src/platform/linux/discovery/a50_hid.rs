@@ -189,8 +189,42 @@ pub(super) struct HidRaw {
     handle: Option<File>,
     authorized: Box<dyn Fn(Option<Request>) -> bool + Send>,
     gates: Gates,
+    check: HeadsetCheck,
     /// The shared device lock, held for the whole session and released with it.
     _guard: Option<DeviceGuard>,
+}
+
+/// The questions to the base after a reading of the headset without an answer. Whoever
+/// asked for that reading may be gone by then, with the window hidden or the application
+/// closing. What was already sent still has to be explained, or it blocks the connection.
+#[derive(Default)]
+struct HeadsetCheck {
+    /// The last report sent was a reading of the headset.
+    unanswered: bool,
+    left: u8,
+}
+
+impl HeadsetCheck {
+    /// Only follows the timeout of a reading of the headset: `HidSession` closes, or sends
+    /// something else, in every other case.
+    fn timed_out(&mut self) {
+        self.left = if std::mem::take(&mut self.unanswered) {
+            3
+        } else {
+            0
+        };
+    }
+
+    fn takes(&mut self, request: Request) -> bool {
+        self.unanswered = false;
+        let taken = self.left > 0 && matches!(request, Request::BaseMajor | Request::Status);
+        self.left = if taken { self.left - 1 } else { 0 };
+        taken
+    }
+
+    fn sent(&mut self, request: Request) {
+        self.unanswered = request.reads_headset();
+    }
 }
 
 impl HidRaw {
@@ -232,6 +266,7 @@ impl HidRaw {
             handle: Some(file),
             authorized: Box::new(authorized),
             gates,
+            check: HeadsetCheck::default(),
             _guard: guard,
         })
     }
@@ -244,7 +279,8 @@ impl HidRaw {
         request: Request,
         deadline: Instant,
     ) -> Result<[u8; REPORT_SIZE], OperationError> {
-        if !self.gates.allows(request) || !(self.authorized)(Some(request)) {
+        let checking = self.check.takes(request);
+        if !self.gates.allows(request) || !checking && !(self.authorized)(Some(request)) {
             return Err(OperationError::NotAuthorized);
         }
         let report = request.encode()?;
@@ -273,12 +309,13 @@ impl HidRaw {
             Ok(_) => return Err(OperationError::Partial),
             Err(error) => return Err(operation_error(error)),
         }
-        if !(self.authorized)(Some(request)) {
+        if !checking && !(self.authorized)(Some(request)) {
             return Err(OperationError::NotAuthorized);
         }
         if file.write(&report).map_err(operation_error)? != REPORT_SIZE {
             return Err(OperationError::Partial);
         }
+        self.check.sent(request);
 
         loop {
             let wait = deadline
@@ -339,6 +376,9 @@ impl ReportIo for HidRaw {
     ) -> Result<[u8; REPORT_SIZE], OperationError> {
         self.transfer(expected, request, deadline)
             .inspect_err(|error| {
+                if *error == OperationError::Timeout {
+                    self.check.timed_out();
+                }
                 // Base and headset answer different queries: the name tells which one
                 // is missing. Writes may carry a name typed by the user.
                 if *error == OperationError::Timeout && !request.modifies() {
@@ -387,5 +427,39 @@ mod tests {
             |_| false,
         );
         assert_eq!(result.err(), Some(OperationError::NotAuthorized));
+    }
+
+    #[test]
+    fn only_the_check_of_an_unanswered_reading_outlives_the_view() {
+        let base = [Request::BaseMajor, Request::Status, Request::BaseMajor];
+        let after = |request: Request| {
+            let mut check = HeadsetCheck::default();
+            assert!(!check.takes(request));
+            check.sent(request);
+            check.timed_out();
+            check
+        };
+        let mut check = after(Request::LiveBalance);
+        for request in base {
+            assert!(check.takes(request));
+            check.sent(request);
+        }
+        assert!(!check.takes(Request::Status), "só as três perguntas");
+        // Another reading of the headset still needs the view, and ends the check.
+        let mut check = after(Request::Battery);
+        assert!(!check.takes(Request::Battery));
+        assert!(!check.takes(Request::Status));
+        // A silent base or write gives nothing, nor does a reading that was answered.
+        assert!(!after(Request::Status).takes(Request::BaseMajor));
+        assert!(!after(Request::SetAlerts(10)).takes(Request::BaseMajor));
+        let mut check = HeadsetCheck::default();
+        check.takes(Request::Battery);
+        check.sent(Request::Battery);
+        assert!(!check.takes(Request::Status));
+        // Out of time before it was sent: nothing is in flight.
+        let mut check = HeadsetCheck::default();
+        check.takes(Request::Battery);
+        check.timed_out();
+        assert!(!check.takes(Request::BaseMajor));
     }
 }

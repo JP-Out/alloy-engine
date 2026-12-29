@@ -91,12 +91,13 @@ export function DexPage({
     !current?.adjustable ||
     current.save === "saving" ||
     current.save === "unconfirmed";
+  const lowBattery = current?.save === "low_battery";
   return (
     <div ref={root} className="astro-page dex-page">
       <PageMotion
         root={root}
         waiting={waiting}
-        notices={`${state === "disconnected"}|${current?.changeFailed}`}
+        notices={`${state === "disconnected"}|${current?.changeFailed}|${lowBattery}`}
       />
       <DeviceHeader heading={heading} title="Controles">
         <WaitNotice waiting={waiting} />
@@ -136,6 +137,7 @@ export function DexPage({
         settings={settings}
         locked={locked}
         view={saveView(current, saved)}
+        lowBattery={lowBattery}
         onSelect={(level) => void apply({ kind: "select_level", level })}
         onSave={() => void save()}
       />
@@ -324,6 +326,7 @@ function Memory({
   settings,
   locked,
   view,
+  lowBattery,
   onSelect,
   onSave,
 }: {
@@ -331,11 +334,14 @@ function Memory({
   settings: DexSettings | null;
   locked: boolean;
   view: SaveView;
+  /** REF-092: a última gravação foi recusada pela carga do mouse. */
+  lowBattery: boolean;
   onSelect: (level: number) => void;
   onSave: () => void;
 }) {
   const t = useText();
   const id = useId();
+  const root = useRef<HTMLElement>(null);
   const format = new Intl.NumberFormat(useContext(LocaleContext));
   const [stateLabel, stateIcon] = view.state
     ? saveStates[view.state]
@@ -343,10 +349,12 @@ function Memory({
   const blocked = view.blocked ? t(view.blocked) : undefined;
   return (
     <section
+      ref={root}
       className="eq-panel eq-memory"
       aria-labelledby={`${id}-title`}
       aria-busy={view.state === "saving"}
     >
+      <PageMotion root={root} notices={String(lowBattery)} />
       <div className="eq-toolbar">
         <h2 id={`${id}-title`} className="text-device font-semibold">
           {t("Memória do mouse")}
@@ -383,6 +391,16 @@ function Memory({
           )}
         </div>
       </div>
+      {lowBattery && (
+        <p role="alert" className="eq-save-failure">
+          <CircleAlert size={16} aria-hidden />
+          <span>
+            {t(
+              "Bateria baixa para gravar. Nada foi gravado. Carregue o mouse e tente de novo.",
+            )}
+          </span>
+        </p>
+      )}
       <div className="eq-slot-list dex-levels">
         {Array.from({ length: settings?.levels.length ?? 5 }, (_, index) => {
           const level = settings?.levels[index];

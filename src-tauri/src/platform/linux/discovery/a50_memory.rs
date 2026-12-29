@@ -905,19 +905,16 @@ impl MemorySession {
             self.save_pending = None;
         }
         // Contemporaneous identity of the validated firmware pair on this instance.
-        let firmware = read_firmware(query).inspect_err(|error| {
-            if *error == OperationError::NotAuthorized {
-                self.attempt = Some(SettingsAttempt::Unreachable);
-            }
-        })?;
+        let firmware = read_firmware(query).inspect_err(|error| self.note_unreachable(*error))?;
         self.firmware = Some(firmware);
         self.firmware_unvalidated = !validated(firmware);
         if !validated(firmware) {
             self.attempt = Some(SettingsAttempt::FirmwareUnvalidated);
             return Err(OperationError::NotAuthorized);
         }
-        let first = observe_save(query)?;
-        let second = observe_save(query)?;
+        let mut observe = || observe_save(query).inspect_err(|error| self.note_unreachable(*error));
+        let first = observe()?;
+        let second = observe()?;
         if expected.is_some_and(|expected| first.eq != expected) {
             return Err(OperationError::Stale);
         }
@@ -993,6 +990,7 @@ impl MemorySession {
                 return Err(OperationError::Stale);
             }
             Err(cause) => {
+                self.note_unreachable(*cause);
                 record(self, SaveOutcome::Aborted("final_reread_failed", None));
                 return Err(*cause);
             }
@@ -1081,6 +1079,13 @@ impl MemorySession {
         }
     }
 
+    /// The headset left before anything was sent. The save can wait for it.
+    fn note_unreachable(&mut self, error: OperationError) {
+        if error == OperationError::NotAuthorized {
+            self.attempt = Some(SettingsAttempt::Unreachable);
+        }
+    }
+
     /// How the last save of the settings alone ended. Without a result, it was
     /// refused before any transmission.
     pub(super) fn take_attempt(&mut self) -> SettingsAttempt {
@@ -1151,11 +1156,13 @@ pub(super) mod save_tests {
         astro::{
             HeadsetState, NativeNoiseGate, NativePercent, NoiseGate,
             equalizer::{EqBands, memory::demo_memory, save_preflight::simulated_native},
-            protocol::Bank,
+            protocol::{Bank, REPORT_SIZE},
+            transport::{HidSession, Progress, ReportIo},
         },
     };
     use std::cell::RefCell;
     use std::path::Path;
+    use std::time::Instant;
 
     struct Device {
         memory: EqMemory,
@@ -2724,5 +2731,300 @@ pub(super) mod save_tests {
         gain(&mut bench.device.borrow_mut().memory, 1, -1);
         assert_eq!(bench.save(1).unwrap().record_failure, None);
         assert_eq!(bench.device.borrow().saves, 1);
+    }
+
+    /// What happens to the headset when the n-th request of an operation gets no answer.
+    #[derive(Clone, Copy, Debug, PartialEq)]
+    enum Silence {
+        Left(HeadsetState),
+        /// On its stand only until the base says so. Then everything answers again.
+        Back,
+        BaseSaysOn,
+        Base,
+    }
+
+    /// The simulated headset behind the bytes of the real transport.
+    struct Wire<'a> {
+        device: &'a RefCell<Device>,
+        dir: &'a Path,
+        at: usize,
+        silence: Silence,
+        silent: bool,
+    }
+
+    impl ReportIo for Wire<'_> {
+        fn exchange(
+            &mut self,
+            _: &Context,
+            request: Request,
+            _: Instant,
+        ) -> Result<[u8; REPORT_SIZE], OperationError> {
+            let mut device = self.device.borrow_mut();
+            if device.requests.len() == self.at {
+                self.silent = true;
+                match self.silence {
+                    Silence::Left(headset) => device.headset = headset,
+                    Silence::Back => device.headset = HeadsetState::Docked,
+                    Silence::BaseSaysOn | Silence::Base => {}
+                }
+            } else if self.silence == Silence::Back
+                && self.silent
+                && device.requests.len() == self.at + 4
+            {
+                self.silent = false;
+                device.headset = HeadsetState::On;
+            }
+            let lost = device.requests.len() == self.at
+                || self.silent && (self.silence == Silence::Base || request.reads_headset());
+            if lost {
+                device.requests.push(request);
+                return Err(OperationError::Timeout);
+            }
+            let body = body(request, reply(&mut device, self.dir, request)?);
+            let mut report = [0; REPORT_SIZE];
+            report[..3].copy_from_slice(&[2, 2, body.len() as u8]);
+            report[3..3 + body.len()].copy_from_slice(&body);
+            Ok(report)
+        }
+
+        fn close(&mut self) {}
+    }
+
+    fn body(request: Request, reply: Reply) -> Vec<u8> {
+        let command = request.encode().unwrap()[1];
+        match (request, reply) {
+            (Request::BaseMajor, Reply::FirmwareMajor(major)) => {
+                [vec![0; 21], major.to_le_bytes().to_vec()].concat()
+            }
+            (_, Reply::FirmwareMajor(major)) => major.to_le_bytes().to_vec(),
+            (_, Reply::Status(headset)) => vec![match headset {
+                HeadsetState::On => 2,
+                HeadsetState::Docked => 1,
+                _ => 0,
+            }],
+            (_, Reply::Slider { index, value }) => vec![command, index, value.active, value.saved],
+            (_, Reply::Sidetone(value)) => vec![command, 5, value.active, value.saved],
+            (_, Reply::NoiseGate(value)) => {
+                let mode = |mode| Request::SetNoiseGate(mode).encode().unwrap()[3];
+                vec![command, mode(value.active), mode(value.saved)]
+            }
+            (
+                _,
+                Reply::FirmwareMinor(value)
+                | Reply::AlertVolume { percent: value, .. }
+                | Reply::DefaultBalance { value, .. }
+                | Reply::MicEq { value, .. }
+                | Reply::Equalizer(EqReply::Slot(value)),
+            ) => vec![value],
+            (Request::Equalizer(report), Reply::Equalizer(reply)) => match (report, reply) {
+                (EqReport::Name(slot, _), EqReply::Name { text, .. }) => {
+                    [vec![command, slot], text.to_vec()].concat()
+                }
+                (EqReport::Gains(slot), EqReply::Gains(active, saved)) => {
+                    let gains = active
+                        .into_iter()
+                        .chain(saved)
+                        .map(|gain| (gain + 12) as u8);
+                    [command, slot].into_iter().chain(gains).collect()
+                }
+                (
+                    EqReport::Band(slot, band),
+                    EqReply::Band {
+                        widths,
+                        frequencies,
+                    },
+                ) => {
+                    let values = widths.into_iter().chain(frequencies);
+                    [command, slot, band]
+                        .into_iter()
+                        .chain(values.flat_map(u16::to_le_bytes))
+                        .collect()
+                }
+                (EqReport::Save, _) => vec![command, 0],
+                (EqReport::Activate(slot) | EqReport::SetGains(slot, _), _) => vec![command, slot],
+                (EqReport::SetBand(slot, band), _) => vec![command, slot, band.index, 0],
+                other => panic!("sem bytes: {other:?}"),
+            },
+            other => panic!("sem bytes: {other:?}"),
+        }
+    }
+
+    impl Bench {
+        /// Runs over the bytes, as the worker does. Returns also the failure that would
+        /// block the USB connection, and whether the headset was found to have left.
+        fn run_on_wire(
+            &mut self,
+            action: MemoryRequest,
+            at: usize,
+            silence: Silence,
+        ) -> (Result<(), OperationError>, Option<OperationError>, bool) {
+            let (context, gates) = (self.context.clone(), self.gates);
+            let wire = Wire {
+                device: &self.device,
+                dir: self.dir.path(),
+                at,
+                silence,
+                silent: false,
+            };
+            let mut handle = HidSession::new(context.clone(), wire);
+            let mut progress = Progress::default();
+            let mut transport_error = None;
+            let result = self.session.run(
+                action,
+                gates,
+                Some(&a50_backup::test_dir(self.dir.path())),
+                &context,
+                |request| {
+                    let result = handle.step(&context, gates, request, &mut progress, Instant::now);
+                    if let Err(error) = result
+                        && progress.away.is_none()
+                    {
+                        transport_error = Some(error);
+                    }
+                    result
+                },
+            );
+            if result.is_err() || progress.away.is_some() {
+                self.session.invalidate();
+            }
+            (result, transport_error, progress.away.is_some())
+        }
+    }
+
+    /// REF-091: the headset leaves at each request of each operation.
+    fn leave_at_every_request(prepare: fn() -> Bench, action: fn(&Bench) -> MemoryRequest) {
+        let never = usize::MAX;
+        let mut bench = prepare();
+        let first = bench.device.borrow().requests.len();
+        let request = action(&bench);
+        let complete = bench.run_on_wire(request, never, Silence::Base);
+        assert_eq!(complete, (Ok(()), None, false));
+        let requests = bench.device.borrow().requests[first..].to_vec();
+        let writes = requests.iter().position(|request| request.modifies());
+        let after = bench.device.borrow().memory.clone();
+
+        for (index, lost) in requests.iter().enumerate() {
+            for silence in [
+                Silence::Left(HeadsetState::Off),
+                Silence::Left(HeadsetState::Docked),
+                Silence::Back,
+                Silence::BaseSaysOn,
+                Silence::Base,
+            ] {
+                let mut bench = prepare();
+                let request = action(&bench);
+                let settings = matches!(request, MemoryRequest::SaveSettings { .. });
+                let (result, blocked, away) = bench.run_on_wire(request, first + index, silence);
+                let sent = writes.is_some_and(|write| write <= index);
+                let forgiven = matches!(silence, Silence::Left(_) | Silence::Back)
+                    && !sent
+                    && lost.reads_headset();
+                let case = format!("pedido {index} ({lost:?}), {silence:?}");
+                assert_eq!(away, forgiven, "{case}");
+                assert_eq!(blocked.is_some(), !forgiven, "{case}");
+                assert_eq!(bench.session.interrupted(), sent, "{case}");
+                if !forgiven {
+                    assert!(result.is_err(), "{case}");
+                    continue;
+                }
+                let sequence = [
+                    *lost,
+                    Request::BaseMajor,
+                    Request::Status,
+                    Request::BaseMajor,
+                ];
+                assert!(
+                    bench.device.borrow().requests.ends_with(&sequence),
+                    "{case}"
+                );
+                assert_eq!(bench.device.borrow().modifying_reports, 0, "{case}");
+                assert!(!bench.session.holds_write_authority(), "{case}");
+                if settings {
+                    let attempt = bench.session.take_attempt();
+                    assert_eq!(attempt, SettingsAttempt::Unreachable, "{case}");
+                }
+                // The headset is back: the same connection reads it and the same request works.
+                bench.device.borrow_mut().headset = HeadsetState::On;
+                bench.run(MemoryRequest::Read).unwrap();
+                // Repeating it takes real waits: a sample of the requests is enough.
+                if index % 16 != 0 {
+                    continue;
+                }
+                let request = action(&bench);
+                let again = bench.run_on_wire(request, never, Silence::Base);
+                assert_eq!(again, (Ok(()), None, false), "{case}");
+                assert_eq!(bench.device.borrow().memory, after, "{case}");
+            }
+        }
+    }
+
+    fn read_bench() -> Bench {
+        let mut bench = Bench::new(device());
+        bench.run(MemoryRequest::Read).unwrap();
+        bench
+    }
+
+    #[test]
+    fn a_headset_that_leaves_during_a_reading_of_the_slots_never_blocks_the_base() {
+        leave_at_every_request(|| Bench::new(device()), |_| MemoryRequest::Read);
+        leave_at_every_request(read_bench, |_| MemoryRequest::Observe);
+    }
+
+    #[test]
+    fn a_headset_that_leaves_during_a_change_blocks_the_base_only_after_a_write() {
+        leave_at_every_request(read_bench, |bench| MemoryRequest::Change {
+            revision: bench.session.revision,
+            intent: EqPhysicalIntent::Activate { slot: 1 },
+        });
+        // After a reopened session it reads the memory and the firmware again first, and
+        // goes on without the firmware of a headset that left.
+        leave_at_every_request(
+            || {
+                let mut bench = read_bench();
+                bench.session.invalidate();
+                bench
+            },
+            |bench| MemoryRequest::Change {
+                revision: bench.session.revision,
+                intent: EqPhysicalIntent::Activate { slot: 1 },
+            },
+        );
+        leave_at_every_request(read_bench, |bench| MemoryRequest::Change {
+            revision: bench.session.revision,
+            intent: EqPhysicalIntent::ApplyBands {
+                slot: 3,
+                bands: preset(1).1,
+            },
+        });
+    }
+
+    #[test]
+    fn a_headset_that_leaves_during_a_save_blocks_the_base_only_after_the_command() {
+        leave_at_every_request(
+            || {
+                let mut device = device();
+                gain(&mut device.memory, 2, 1);
+                let mut bench = Bench::new(device);
+                bench.run(MemoryRequest::Read).unwrap();
+                bench
+            },
+            |bench| MemoryRequest::Change {
+                revision: bench.session.revision,
+                intent: EqPhysicalIntent::Save {
+                    slot: 3,
+                    accepted: SavePending::default(),
+                },
+            },
+        );
+        leave_at_every_request(
+            || settings_bench(35),
+            |_| MemoryRequest::SaveSettings {
+                accepted: vec![PendingNative {
+                    setting: alloy_core::astro::equalizer::save_preflight::NativeSetting::Sidetone,
+                    active: 35,
+                    saved: 50,
+                }],
+            },
+        );
     }
 }

@@ -6,8 +6,13 @@ A seção _Não publicado_ acumula o que já está na `main`. O PR _Prepara a re
 
 ## [Não publicado]
 
+### Alterado
+
+- Mouse DEX: quando a gravação é recusada por bateria baixa, a tela diz esse motivo e que nada foi gravado. Antes, só aparecia "Falha na gravação".
+
 ### Corrigido
 
+- ASTRO A50: pôr o headset no suporte, ou desligá-lo, enquanto o Alloy lê a tela ou os slots, ou antes de enviar uma mudança, não bloqueia mais a base. Se o comando já foi enviado e ficou sem confirmação, o bloqueio continua.
 - VATA PRO: ao abrir a iluminação, o painel já aparece com os controles do último efeito lido e não muda mais de altura quando a leitura chega, a não ser que o efeito tenha sido trocado fora do Alloy. Na primeira leitura depois da atualização, ele mostra só efeito e brilho, e os outros controles entram abaixo, sem tirar nada do lugar.
 
 ## [0.5.0] - 2026-12-29
