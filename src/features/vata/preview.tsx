@@ -612,6 +612,7 @@ export function KeyboardPreview({
   emission: requested,
   layoutName,
   reading = false,
+  fullSize = false,
   animate = true,
   active = true,
   rate = "balanced",
@@ -623,6 +624,8 @@ export function KeyboardPreview({
   layoutName: string;
   /** Leitura do teclado em curso: a prévia mantém a última emissão. */
   reading?: boolean;
+  /** Não encolhe, mesmo antes de as teclas poderem ser escolhidas. */
+  fullSize?: boolean;
   /** "Animações da prévia RGB", sem movimento reduzido. */
   animate?: boolean;
   /** A tela está visível; fora dela o movimento para. */
@@ -705,6 +708,7 @@ export function KeyboardPreview({
       className="vata-preview"
       data-emission={emission.kind}
       data-picking={picking ? "" : undefined}
+      data-full-size={picking || fullSize ? "" : undefined}
       style={
         {
           "--vata-transition": `${animate ? duration : 0}ms`,

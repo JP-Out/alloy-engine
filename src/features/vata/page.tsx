@@ -39,6 +39,7 @@ import {
   readingView,
   selectEffect,
   toggleLighting,
+  waitingShows,
   withBrightness,
   writeStatus,
   writeView,
@@ -124,7 +125,7 @@ export function VataLighting({
     : first
       ? {
           ...demoView,
-          shows: lightingView(draft, { demo: true, connected }).shows,
+          shows: waitingShows(draft, physical.lastMode !== undefined),
         }
       : demoView;
   const { available, locked, shows } = view;
@@ -201,6 +202,7 @@ export function VataLighting({
           }
           selection={picking}
           reading={first}
+          fullSize={first && shows.perKeyEditor}
           animate={!reducedMotion && (global?.animateRgb ?? true)}
           active={active}
           rate={global?.previewRate}

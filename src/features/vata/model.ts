@@ -515,6 +515,25 @@ export function lightingView(
   };
 }
 
+/**
+ * Controles desenhados à espera da primeira leitura, sem valor. Com o efeito
+ * lido por último, os dele. Sem ele, só o brilho, que todo efeito tem: os
+ * outros entram depois dele e não tiram nada do lugar (REF-093).
+ */
+export function waitingShows(draft: LightingDraft, modeKnown: boolean) {
+  const { shows } = lightingView(draft, { demo: true, connected: true });
+  return modeKnown
+    ? shows
+    : {
+        brightness: true,
+        speed: false,
+        direction: false,
+        color: false,
+        palette: false,
+        perKeyEditor: false,
+      };
+}
+
 /** Nível lido: `null` quando fora do domínio documentado (mostrado em bruto). */
 function level(reading: VataLevelReading) {
   return reading.kind === "level" ? reading.value : null;

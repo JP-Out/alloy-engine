@@ -330,6 +330,85 @@ test("VATA: a primeira leitura não inventa valores", async () => {
   assert.ok(animated.some(({ element }) => element.matches(".astro-value")));
 });
 
+const MODE_KEY = "alloy-engine:vata-effect";
+const fields = () => [
+  ...container.querySelectorAll(".vata-grid > *, .vata-key-bar"),
+];
+
+/** Resposta confirmada com os campos que o efeito tem no catálogo. */
+function answerFor(effect, id) {
+  const state = structuredClone({ ...vataState, id });
+  const { reading } = state.read.snapshot;
+  const has = (kind) => effect.fields.some((field) => field.kind === kind);
+  reading.effect.id = effect.id;
+  if (!has("speed")) reading.speed = null;
+  if (has("direction"))
+    reading.direction = {
+      value: { raw: 255, choice: "first" },
+      read: "confirmed",
+    };
+  if (has("color"))
+    reading.color = {
+      value: { r: 255, g: 80, b: 0, flag: false },
+      read: "confirmed",
+    };
+  if (has("palette"))
+    reading.palette = { value: { raw: 1, position: 1 }, read: "confirmed" };
+  if (effect.perKeyEditor) {
+    reading.keys = modules.VATA_SAMPLE_KEYS;
+    state.write.access.keys = true;
+  }
+  return state;
+}
+
+test("VATA: na primeira visita, nenhum controle sai do lugar (REF-093)", async () => {
+  for (const effect of modules.VATA_EFFECTS)
+    for (const remembered of [false, true]) {
+      if (container?.isConnected) {
+        await act(async () => root.unmount());
+        container.remove();
+      }
+      const where = `${effect.name}, ${remembered ? "já lido" : "nunca lido"}`;
+      window.localStorage.clear();
+      if (remembered) window.localStorage.setItem(MODE_KEY, String(effect.id));
+      const id = `vata-${effect.id}-${remembered}`;
+      const gate = held("watch_vata");
+      await mount("VataLighting", deviceProps({ ...vata, id }), gate.ipc);
+      const before = fields();
+      assert.doesNotMatch(values(), /\d/, where);
+      assert.doesNotMatch(
+        container.querySelector(".vata-controls").textContent,
+        new RegExp(effect.name),
+        "o efeito guardado não é mostrado como se fosse o atual",
+      );
+      const wide = () => !!container.querySelector("[data-full-size]");
+      assert.equal(wide(), remembered && effect.perKeyEditor, where);
+      await gate.release(answerFor(effect, id));
+      const now = fields();
+      assert.equal(wide(), effect.perKeyEditor, where);
+      if (remembered) assert.equal(now.length, before.length, where);
+      else assert.equal(before.length, 2, "efeito e brilho");
+      before.forEach((field, index) =>
+        assert.equal(field, now[index], `${where}, controle ${index}`),
+      );
+      assert.equal(window.localStorage.getItem(MODE_KEY), String(effect.id));
+    }
+});
+
+test("VATA: efeito guardado inválido não conta como lido", async () => {
+  for (const stored of ["", "19", "abc", "4.5"]) {
+    if (container?.isConnected) {
+      await act(async () => root.unmount());
+      container.remove();
+    }
+    window.localStorage.setItem(MODE_KEY, stored);
+    const gate = held("watch_vata");
+    const device = { ...vata, id: `vata-invalido-${stored}` };
+    await mount("VataLighting", deviceProps(device), gate.ipc);
+    assert.equal(fields().length, 2, stored);
+  }
+});
+
 test("VATA: a releitura mantém os valores e não envia nada", async () => {
   const gate = held("watch_vata");
   await mount("VataLighting", deviceProps(vata), gate.ipc);

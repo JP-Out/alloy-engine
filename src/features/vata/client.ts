@@ -1,10 +1,40 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { useCallback, useEffect, useState } from "react";
-import type { DeviceId, VataIntent, VataState } from "../../lib/contracts";
+import {
+  VATA_EFFECTS,
+  type DeviceId,
+  type VataIntent,
+  type VataState,
+} from "../../lib/contracts";
 import { signalReload } from "../../lib/wait";
 
 /** Efeito lido por último em cada teclado: dá a forma da próxima espera. */
 const lastModes = new Map<DeviceId, number>();
+
+/**
+ * O mesmo efeito, guardado entre aberturas (REF-093). Uma chave só: sem serial
+ * USB, a identidade do teclado não sobrevive à sessão. Não é o estado do
+ * teclado: decide só quais controles a espera desenha, com "—".
+ */
+const MODE_KEY = "alloy-engine:vata-effect";
+
+function storedMode() {
+  try {
+    const mode = Number(window.localStorage.getItem(MODE_KEY));
+    return VATA_EFFECTS.find((effect) => effect.id === mode)?.id;
+  } catch {
+    return undefined;
+  }
+}
+
+function keepMode(id: DeviceId, mode: number) {
+  lastModes.set(id, mode);
+  try {
+    window.localStorage.setItem(MODE_KEY, String(mode));
+  } catch {
+    // Sem armazenamento, a próxima abertura espera só com os campos comuns.
+  }
+}
 
 interface Answer {
   generation: number;
@@ -109,7 +139,7 @@ export function useVataState(
       ? state.read.snapshot.reading.effect.id
       : null;
   useEffect(() => {
-    if (mode !== null) lastModes.set(id, mode);
+    if (mode !== null) keepMode(id, mode);
   }, [id, mode]);
 
   const snapshot =
@@ -136,7 +166,8 @@ export function useVataState(
     first: enabled && (!current || (reading && !held)),
     /** Relendo: os valores à vista são os anteriores e nada pode ser enviado. */
     rereading: enabled && held !== null,
-    lastMode: lastModes.get(id),
+    /** `undefined` se nenhum efeito foi lido neste computador. */
+    lastMode: lastModes.get(id) ?? storedMode(),
     refresh,
     apply,
   };
