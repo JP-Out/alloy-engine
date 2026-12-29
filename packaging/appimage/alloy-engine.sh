@@ -36,6 +36,11 @@ message() {
   return 0
 }
 
+# Um processo encerrado que ninguém recolheu ainda aceita `kill -0`.
+alive() {
+  kill -0 "$1" 2>/dev/null && ! grep -q '^State:.Z' "/proc/$1/status" 2>/dev/null
+}
+
 # Reinício pedido pelo próprio Alloy: espera o anterior sair e tira do ambiente
 # o que o pacote anterior preparou para as bibliotecas dele.
 wait_for_exit() {
@@ -43,7 +48,7 @@ wait_for_exit() {
   old=$ALLOY_WAIT_PID
   unset ALLOY_WAIT_PID
   waited=0
-  while kill -0 "$old" 2>/dev/null && [ "$waited" -lt 100 ]; do
+  while alive "$old" && [ "$waited" -lt 100 ]; do
     sleep 0.2
     waited=$((waited + 1))
   done
@@ -86,7 +91,7 @@ trial=$(line trial) || trial=
 watched() {
   [ -r "$root/trial.started" ] && IFS= read -r owner <"$root/trial.started" || return 1
   case $owner in '' | *[!0-9]*) return 1 ;; esac
-  kill -0 "$owner" 2>/dev/null &&
+  alive "$owner" &&
     tr '\0' ' ' <"/proc/$owner/cmdline" 2>/dev/null | grep -qF "$root/alloy-engine"
 }
 
@@ -108,7 +113,7 @@ if [ -n "$trial" ] && [ "$trial" = "$current" ] && ! watched; then
       rm -f "${root:?}/trial.started"
       exit 0
     fi
-    if ! kill -0 "$child" 2>/dev/null; then
+    if ! alive "$child"; then
       go_back "$trial" "$@"
     fi
     if [ "$waited" -ge $((limit * 2)) ]; then

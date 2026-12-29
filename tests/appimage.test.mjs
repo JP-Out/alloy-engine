@@ -173,6 +173,22 @@ test("the new version starts after the old one, without its environment", async 
   assert.equal(output, "/usr/share:/usr/local/share||\ndepois\n");
 });
 
+test("an old process nobody collected does not hold the new version", async (t) => {
+  const place = home(t);
+  place.version("0.5.0", "echo aberta");
+  place.put("current", "0.5.0");
+  const parent = spawn("sh", ["-c", "sleep 0.1 & echo $!; exec sleep 30"]);
+  t.after(() => parent.kill());
+  const old = await new Promise((resolve) =>
+    parent.stdout.once("data", (data) => resolve(String(data).trim())),
+  );
+  while (!/^State:.Z/m.test(readFileSync(`/proc/${old}/status`, "utf8")))
+    await new Promise((next) => setTimeout(next, 20));
+  const start = Date.now();
+  assert.equal(place.run([], { ALLOY_WAIT_PID: old }).stdout, "aberta\n");
+  assert.ok(Date.now() - start < 5_000);
+});
+
 test("a broken pointer never becomes a path", (t) => {
   const place = home(t);
   place.version("0.5.0", "echo aberta");

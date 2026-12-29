@@ -80,7 +80,8 @@
   background: color-mix(in srgb, var(--alloy-blue), white 26%);
 }
 
-/* Sem espaço para o texto, fica só o ícone; o nome acessível continua. */
+/* Sem espaço para o texto, fica só o ícone; o nome acessível continua. Com os
+   botões da janela no cabeçalho, o espaço acaba antes. */
 @media (max-width: 519.98px) {
   .alloy-button.update-trigger {
     inline-size: 36px;
@@ -89,5 +90,27 @@
 
   .update-trigger > span {
     display: none;
+  }
+}
+
+@media (max-width: 659.98px) {
+  .alloy-header[data-controls] .alloy-button.update-trigger {
+    inline-size: 36px;
+    padding-inline: 0;
+  }
+
+  .alloy-header[data-controls] .update-trigger > span {
+    display: none;
+  }
+}
+
+/* Na largura mínima, o nome cede o lugar ao aviso, e a marca fica. */
+@media (max-width: 399.98px) {
+  .alloy-header:has(.update-trigger) .alloy-wordmark {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 }
