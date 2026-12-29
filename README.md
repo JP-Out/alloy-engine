@@ -92,6 +92,22 @@ cd <diretório-de-build> && makechrootpkg -c -r <chroot>               # chroot 
 sudo pacman -U alloy-engine-0.5.0-1-x86_64.pkg.tar.zst                # instalação, por decisão do responsável
 ```
 
+### Instalar e atualizar pelo nome
+
+`packaging/arch/repositorio.sh` cria um repositório do pacman em `/srv/alloy-engine`, com o pacote de uma release, e o declara no `pacman.conf`. Ele precisa do `github-cli` autenticado numa conta com acesso ao projeto. Rode como usuário comum: o script pede o `sudo`.
+
+```sh
+packaging/arch/repositorio.sh configurar   # uma vez, com a última release
+sudo pacman -Syu alloy-engine              # instala junto com a atualização do sistema
+
+packaging/arch/repositorio.sh atualizar    # quando sair uma versão nova
+sudo pacman -Syu                           # traz a versão nova com o sistema
+```
+
+Uma versão só entra no repositório por esse comando; o `-Syu` sozinho não consulta o GitHub. `atualizar 0.4.0` oferece uma versão anterior e mostra como voltar a ela, `estado` diz o que está configurado, e `remover` desfaz tudo sem desinstalar o Alloy. Em outro computador com Arch, clone o projeto e siga os mesmos passos. Sem o `gh`, use `--de <pasta>`, com o pacote e o `SHA256SUMS` da release.
+
+Se o `pacman -Syu` parar dizendo que não encontrou `alloy-engine.db`, a pasta sumiu ou está vazia. Rode `atualizar` para refazê-la ou `remover` para tirar o repositório. Sem o projeto à mão, apague do `/etc/pacman.conf` o bloco entre `# >>>` e `# <<<`. [Regras e limites](RELEASE_POLICY.md#repositório-local-do-pacman)
+
 Detalhes, dependências e limites em [RELEASE_POLICY.md](RELEASE_POLICY.md#5-empacotamento-inicial-para-arch-linux). O pacote instala a regra udev validada (`/usr/lib/udev/rules.d/70-alloy-engine.rules`), que concede acesso só ao hidraw da interface 06 do ASTRO A50 ao usuário da sessão ativa. Desde a 0.2.0, ele também instala o auxiliar `setgid alloy-hid` do VATA PRO (`/usr/lib/alloy-engine/alloy-hid-helper`), o grupo `alloy-hid` sem membros (`sysusers`), `/run/alloy-hid` (`tmpfiles`) e a regra `71-alloy-engine-vata.rules`, restrita à interface 01 do teclado e sem `uaccess`. A partir da 0.4.0, instala também a `72-alloy-engine-dex.rules`, que concede acesso só à interface de controle do mouse DEX e do receptor dele. Depois de instalar, reconecte o cabo USB da base, do teclado e do mouse, e o receptor. Para reverter, remova o pacote e reconecte todos ([detalhes](RELEASE_POLICY.md#4-capacidades-físicas-na-stable) e [auxiliar do VATA PRO no pacote](RELEASE_POLICY.md#auxiliar-do-vata-pro-no-pacote-076)).
 
 ## Fluxo de desenvolvimento

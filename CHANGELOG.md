@@ -6,6 +6,10 @@ A seção _Não publicado_ acumula o que já está na `main`. O PR _Prepara a re
 
 ## [Não publicado]
 
+### Adicionado
+
+- Instalação e atualização pelo nome: `packaging/arch/repositorio.sh` cria um repositório do pacman no computador, e o Alloy passa a ser instalado com `sudo pacman -S alloy-engine` e atualizado com o sistema pelo `sudo pacman -Syu`. Cada versão nova entra com `repositorio.sh atualizar`.
+
 ## [0.5.0] - 2026-12-29
 
 Quinta Stable, de uso pessoal (_não redistribuir_). Dispositivos suportados: **ASTRO A50 Gen 4**, **Redragon VATA PRO K580RGB-PRO ABNT2**, revisão `0105`, e **Logitech G PRO X SUPERLIGHT 2 DEX**, pelo cabo ou pelo receptor.
