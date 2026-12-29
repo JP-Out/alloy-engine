@@ -3494,6 +3494,7 @@ Ensaio de 29/12/2026 num Arch limpo (`pacstrap base sudo github-cli`, pacman 7.1
 | Pacote alterado dentro da pasta | O pacman recusou, com tamanho diferente e com o mesmo tamanho. Um `.part` ficava no cache e impedia a instalação seguinte; o script passou a removê-lo, e o caso foi repetido com sucesso |
 | Pasta em `/home` com `0700` | O pacman não a lê, o que confirma a escolha de `/srv` |
 | Sem login no `gh`, versão inexistente, senha do sudo recusada | Saída 1, com o motivo |
+| Outra seção `[alloy-engine]` ou `pacman.conf` inválido | `configurar` recusa antes de publicar, sem criar a pasta. A recusa na parte com root, ao declarar ou remover, não deixa arquivo temporário em `/etc` |
 | Remover | `pacman.conf` idêntico ao original, `-Syu` normal e Alloy instalado. Um arquivo alheio na pasta foi mantido |
 | Credenciais | Token ausente de `/etc`, `/srv`, `/tmp` e da pasta pessoal |
 

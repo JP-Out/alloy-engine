@@ -104,7 +104,7 @@ packaging/arch/repositorio.sh atualizar    # quando sair uma versão nova
 sudo pacman -Syu                           # traz a versão nova com o sistema
 ```
 
-Uma versão só entra no repositório por esse comando; o `-Syu` sozinho não consulta o GitHub. `atualizar 0.4.0` oferece uma versão anterior e mostra como voltar a ela, `estado` diz o que está configurado, e `remover` desfaz tudo sem desinstalar o Alloy. Em outro computador com Arch, clone o projeto e siga os mesmos passos. Sem o `gh`, use `--de <pasta>`, com o pacote e o `SHA256SUMS` da release.
+Uma versão só entra no repositório por esse comando; o `-Syu` sozinho não consulta o GitHub. `atualizar 0.4.0` oferece uma versão anterior e mostra como voltar a ela, `estado` diz o que está configurado, e `remover` desfaz tudo sem desinstalar o Alloy. Em outro computador com Arch, clone o projeto e siga os mesmos passos. Sem o `gh`, use `--de <pasta>`, com o pacote e o `SHA256SUMS` da release. Um pacote refeito com a mesma versão pede apagar antes o antigo de `/var/cache/pacman/pkg/`, senão o pacman acusa soma errada e para.
 
 Se o `pacman -Syu` parar dizendo que não encontrou `alloy-engine.db`, a pasta sumiu ou está vazia. Rode `atualizar` para refazê-la ou `remover` para tirar o repositório. Sem o projeto à mão, apague do `/etc/pacman.conf` o bloco entre `# >>>` e `# <<<`. [Regras e limites](RELEASE_POLICY.md#repositório-local-do-pacman)
 

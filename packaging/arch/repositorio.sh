@@ -28,6 +28,13 @@ uso() { sed -n '2,/^set /{/^set /d;s/^# \{0,1\}//p}' "$0"; }
 declarado() { grep -qxF "$inicio" "$conf"; }
 oferecida() { bsdtar -tf "$pasta/$repo.db" 2>/dev/null | sed -n "s|^$repo-\(.*\)/desc\$|\1|p" || true; }
 
+sem_outra_secao() {
+  local repos
+  declarado && return
+  repos=$(pacman-conf --repo-list) || erro "o pacman não consegue ler $conf; corrija-o antes"
+  ! grep -qxF "$repo" <<< "$repos" || erro "$conf já tem outra seção [$repo]; tire-a antes"
+}
+
 # Confere o hash e a identidade de um pacote já em lugar próprio.
 conferir() { # <pacote> <sha256>
   [[ $(sha256sum < "$1" | cut -d' ' -f1) == "$2" ]] || erro "o SHA256 de ${1##*/} não confere; nada foi publicado"
@@ -70,9 +77,9 @@ root_declarar() {
   conf=$(readlink -f "$conf")
   ! declarado || return 0
   [[ -r $pasta/$repo.db ]] || erro "$pasta ainda não tem o repositório"
-  ! pacman-conf --repo-list | grep -qxF "$repo" || erro "o pacman.conf já tem outra seção [$repo]"
-  local novo
+  sem_outra_secao
   novo=$(mktemp "$conf.XXXXXX")
+  trap 'rm -f "$novo"' EXIT
   cp -p "$conf" "$novo"
   # Por último: num nome repetido, os repositórios do sistema vencem.
   cat >> "$novo" << EOF
@@ -94,8 +101,8 @@ root_remover() {
   conf=$(readlink -f "$conf")
   if declarado; then
     grep -qxF "$fim" "$conf" || erro "o bloco do Alloy em $conf está sem a linha final; apague-o à mão"
-    local novo
     novo=$(mktemp "$conf.XXXXXX")
+    trap 'rm -f "$novo"' EXIT
     cp -p "$conf" "$novo"
     # Tira o bloco e a linha vazia que o precede.
     awk -v i="$inicio" -v f="$fim" '
@@ -204,6 +211,7 @@ case $comando in
 esac
 case $comando in
   configurar)
+    sem_outra_secao
     publicar "$@"
     como_root declarar
     orientar
