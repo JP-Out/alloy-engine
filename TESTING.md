@@ -3470,4 +3470,4 @@ python3 diagnosticos/astro_eq_acustica/troca.py --restaurar <diretório da compa
 
 São cinco rodadas com som contínuo. Em cada uma, o Alloy passa pelos três slots e volta ao inicial em A e de novo em B: uma vez como na v0.5.0 e outra com a pausa, em sorteio. A pergunta é em qual estalou menos; no fim, se a pausa é aceitável. O sorteio só aparece no fim.
 
-**Limites.** A pausa se ouve, então quem escuta pode adivinhar qual é qual; o sorteio esconde só a ordem. São uma pessoa e um som. O Alloy espera até 0,2 s a mais entre a última leitura dos slots e o envio do `67`; uma troca pelo botão nesse intervalo é notada na confirmação, não antes.
+**Limites.** A pausa se ouve, então quem escuta pode adivinhar qual é qual; o sorteio esconde só a ordem. São uma pessoa e um som. O Alloy espera cerca de 0,25 s a mais entre a última leitura dos slots e o envio do `67`; uma troca pelo botão nesse intervalo é notada na confirmação, não antes.
