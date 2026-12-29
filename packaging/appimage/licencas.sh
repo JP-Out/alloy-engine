@@ -50,6 +50,7 @@ done <"$work/pacotes"
 {
   echo 'Bibliotecas do Ubuntu incluídas no AppImage do Alloy Engine, sem alteração'
   echo 'no código-fonte. As licenças estão em usr/share/doc/<pacote>/copyright.'
+  echo 'Uma cópia do código-fonte de todas acompanha a release (…-fontes.tar).'
   echo 'Pacote, versão e onde baixar o código-fonte correspondente:'
   echo
   # shellcheck disable=SC2016 # campos do dpkg-query, não do shell

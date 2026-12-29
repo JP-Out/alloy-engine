@@ -379,7 +379,7 @@ O endereço só responde quando o repositório for público. O pacote do Arch co
 | Senha nas atualizações | Só quando muda o que `permissoes.sh` instala. `permissoes-id.sh` calcula essa identidade pelas fontes |
 | Remover | O mesmo comando, com `sh -s remover` no fim. Os ajustes pessoais ficam |
 
-**Licenças.** O AppImage leva WebKitGTK, GTK e outras bibliotecas do Ubuntu, algumas em LGPL. `licencas.sh` descobre de que pacote veio cada arquivo e inclui as licenças em `usr/share/doc/`. `FONTES.txt`, no pacote e na release, traz a versão de cada uma e onde baixar o código-fonte. Uma biblioteca sem origem conhecida interrompe a geração. `LICENSE` e `THIRD_PARTY_LICENSES.txt` entram quando existirem na raiz.
+**Licenças.** O AppImage leva WebKitGTK, GTK e outras bibliotecas do Ubuntu, algumas em LGPL. `licencas.sh` descobre de que pacote veio cada arquivo e inclui as licenças em `usr/share/doc/`. `FONTES.txt`, no pacote e na release, traz a versão de cada uma e onde baixar o código-fonte. Uma biblioteca sem origem conhecida interrompe a geração. `fontes.sh` baixa, nas versões exatas, o código-fonte de todas (97 fontes, 510 MB em 29/12/2026) para `Alloy-Engine-X.Y.Z-fontes.tar`, publicado em cada release. Falta decidir como publicar a fonte da libfuse que vem no início do AppImage (type2-runtime). `LICENSE` e `THIRD_PARTY_LICENSES.txt` entram quando existirem na raiz.
 
 **Assinatura.** Cada AppImage é assinado (minisign, pelo `tauri signer`), e o Alloy recusa uma atualização cuja assinatura não corresponda a `packaging/appimage/update.pub`. A chave privada fica só com o responsável, com cópia fora do computador, e nunca entra no Git, em conversa ou em log. Quem a perde não consegue mais atualizar as instalações existentes: cada pessoa teria de rodar o instalador de novo. Enquanto `update.pub` estiver vazio, `empacotar.sh` recusa gerar a release e o aplicativo mostra que a instalação não se atualiza.
 
@@ -502,7 +502,7 @@ Uma release só é considerada apta à instalação quando:
 
 Cada release traz, quando aplicável:
 
-- `Alloy-Engine-X.Y.Z-x86_64.AppImage`, a assinatura `.sig`, `latest.json`, `instalar.sh` e `FONTES.txt`, gerados juntos por `packaging/appimage/empacotar.sh` no Ubuntu 24.04 (§5.1). `latest.json` faz as instalações enxergarem a versão: publicar a release completa de uma vez, a partir de um rascunho;
+- `Alloy-Engine-X.Y.Z-x86_64.AppImage`, a assinatura `.sig`, `latest.json`, `instalar.sh` e `FONTES.txt`, gerados juntos por `packaging/appimage/empacotar.sh` no Ubuntu 24.04 (§5.1), e `Alloy-Engine-X.Y.Z-fontes.tar`, por `packaging/appimage/fontes.sh` na mesma máquina e no mesmo dia, porque versões antigas saem do repositório do Ubuntu. `latest.json` faz as instalações enxergarem a versão: publicar a release completa de uma vez, a partir de um rascunho;
 - o pacote `.pkg.tar.zst`, se houver, e o `SHA256SUMS`;
 - a versão, a tag e o commit de origem;
 - o changelog com *Incompatibilidades*, *Retorno para versões anteriores*, *Adicionado*, *Corrigido* e *Limitações conhecidas*;
