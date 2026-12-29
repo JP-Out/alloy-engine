@@ -86,8 +86,9 @@ impl Gates {
 /// Why a reading of the headset brought no value.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ReadMiss {
-    /// The headset was turned off before it answered. The session is still usable.
-    HeadsetOff,
+    /// The base says that the headset is off, or on its stand, after a reading that it did
+    /// not answer. Nothing failed in the connection.
+    HeadsetAway(HeadsetState),
     Failed(OperationError),
 }
 
@@ -95,6 +96,15 @@ impl From<OperationError> for ReadMiss {
     fn from(error: OperationError) -> Self {
         Self::Failed(error)
     }
+}
+
+/// What a sequence of readings and writes already did. After the first write, a reading
+/// also confirms it, and its silence is never forgiven.
+#[derive(Debug, Default)]
+pub struct Progress {
+    pub sent: bool,
+    /// The headset left before anything was sent.
+    pub away: Option<HeadsetState>,
 }
 
 pub struct HidSession<T: ReportIo> {
@@ -125,9 +135,9 @@ impl<T: ReportIo> HidSession<T> {
         self.attempt(expected, gates, request, start, now, false)
     }
 
-    /// A passive reading. The headset can be turned off after the base said that it was
-    /// there, and then the reading has no answer. Only that case is forgiven: any other
-    /// silence closes the session, as in `transact`.
+    /// A passive reading. The headset can be turned off, or put on its stand, after the
+    /// base said that it was there, and then the reading has no answer. Only that case is
+    /// forgiven: any other silence closes the session, as in `transact`.
     pub fn read(
         &mut self,
         expected: &Context,
@@ -138,8 +148,8 @@ impl<T: ReportIo> HidSession<T> {
         let forgivable = request.reads_headset();
         let result = self.attempt(expected, gates, request, now(), &now, forgivable);
         if forgivable && result == Err(OperationError::Timeout) {
-            if self.headset_went_off(expected, gates, &now) {
-                return Err(ReadMiss::HeadsetOff);
+            if let Some(headset) = self.headset_went_away(expected, gates, &now) {
+                return Err(ReadMiss::HeadsetAway(headset));
             }
             self.close();
         }
@@ -147,20 +157,53 @@ impl<T: ReportIo> HidSession<T> {
     }
 
     /// Asks the base after a reading without an answer. Replies carry no identifier, and a
-    /// late position of the balance can look like "off". The firmware of the base is much
-    /// longer than any reply of the headset, so asking for it before and after the state
-    /// exposes a late reply, which fails here.
-    fn headset_went_off(
+    /// late byte can look like a state of the headset. The firmware of the base is longer
+    /// than any other reply but the name of a slot, so asking for it before and after the
+    /// state, with the same answer, exposes a late reply, which fails here.
+    fn headset_went_away(
         &mut self,
         expected: &Context,
         gates: Gates,
         now: &impl Fn() -> Instant,
-    ) -> bool {
+    ) -> Option<HeadsetState> {
         self.queue = TransportQueue::new(self.context.hid_generation, 1);
-        let mut ask = |request| self.attempt(expected, gates, request, now(), now, false);
-        matches!(ask(Request::BaseMajor), Ok(Reply::FirmwareMajor(_)))
-            && ask(Request::Status) == Ok(Reply::Status(HeadsetState::Off))
-            && matches!(ask(Request::BaseMajor), Ok(Reply::FirmwareMajor(_)))
+        let mut ask = |request| {
+            self.attempt(expected, gates, request, now(), now, false)
+                .ok()
+        };
+        let base = ask(Request::BaseMajor)?;
+        let Reply::Status(headset @ (HeadsetState::Off | HeadsetState::Docked)) =
+            ask(Request::Status)?
+        else {
+            return None;
+        };
+        (ask(Request::BaseMajor)? == base).then_some(headset)
+    }
+
+    /// One request of an operation that may write. Until its first write, a reading
+    /// without an answer may be of a headset that left. The write itself, and every
+    /// reading after it, keep the strict rule of `transact`.
+    pub fn step(
+        &mut self,
+        expected: &Context,
+        gates: Gates,
+        request: Request,
+        progress: &mut Progress,
+        now: impl Fn() -> Instant,
+    ) -> Result<Reply, OperationError> {
+        progress.sent |= request.modifies();
+        if progress.sent {
+            return self.transact(expected, gates, request, now(), &now);
+        }
+        self.read(expected, gates, request, now)
+            .map_err(|miss| match miss {
+                // As when the base says it before the reading: nothing can be asked.
+                ReadMiss::HeadsetAway(headset) => {
+                    progress.away = Some(headset);
+                    OperationError::NotAuthorized
+                }
+                ReadMiss::Failed(error) => error,
+            })
     }
 
     fn attempt(
@@ -270,8 +313,15 @@ impl<T: ReportIo> HidSession<T> {
         }
         // Reject invalid domains before even gathering the rollback/readback context.
         request.encode()?;
-        let mut query = |request| self.transact(expected, gates, request, now(), &now);
-        let before = native_state(change, &mut query)?;
+        let mut progress = Progress::default();
+        let before = native_state(change, &mut |request| {
+            self.step(expected, gates, request, &mut progress, &now)
+        });
+        if let Some(headset) = progress.away {
+            return Ok(NativeResult::HeadsetUnavailable(headset));
+        }
+        let before = before?;
+        let mut query = |request| self.step(expected, gates, request, &mut progress, &now);
         if expected_before.is_some_and(|expected| before != expected) {
             return Err(OperationError::Stale);
         }
@@ -697,5 +747,69 @@ mod tests {
             assert_eq!(sends.get(), 1);
             assert_eq!(closes.get(), 1);
         }
+    }
+
+    /// Each step is a command and its reply, or `None` for no answer.
+    struct Script(VecDeque<(u8, Option<Vec<u8>>)>);
+
+    impl ReportIo for &RefCell<Script> {
+        fn exchange(
+            &mut self,
+            _: &Context,
+            request: Request,
+            _: Instant,
+        ) -> Result<[u8; REPORT_SIZE], OperationError> {
+            let (command, body) = self.borrow_mut().0.pop_front().expect("pedido a mais");
+            assert_eq!(request.encode()?[1], command);
+            let body = body.ok_or(OperationError::Timeout)?;
+            let mut reply = [0; REPORT_SIZE];
+            reply[..3].copy_from_slice(&[2, 2, body.len() as u8]);
+            reply[3..3 + body.len()].copy_from_slice(&body);
+            Ok(reply)
+        }
+        fn close(&mut self) {}
+    }
+
+    #[test]
+    fn a_headset_that_left_is_forgiven_only_before_the_setting_is_sent() {
+        let base = || (0x03, Some([vec![0; 21], vec![180, 157, 0, 0]].concat()));
+        let status = |raw| (0x54, Some(vec![raw]));
+        let sidetone = |active| (0x68, Some(vec![0x68, 5, active, 10]));
+        let ctx = context(1);
+        let gates = Gates {
+            sidetone: true,
+            ..Gates::READ_ONLY
+        };
+        let run = |steps: Vec<(u8, Option<Vec<u8>>)>| {
+            let script = RefCell::new(Script(steps.into()));
+            let mut session = HidSession::new(ctx.clone(), &script);
+            let result = session.confirm_native_change(
+                &ctx,
+                gates,
+                NativeChange::Sidetone(11),
+                None,
+                Instant::now,
+            );
+            assert!(script.borrow().0.is_empty(), "sobrou pedido");
+            (result, session.closed)
+        };
+        for (raw, state) in [
+            (0, HeadsetState::Off),
+            (1, HeadsetState::Docked),
+            (3, HeadsetState::Docked),
+        ] {
+            assert_eq!(
+                run(vec![(0x68, None), base(), status(raw), base()]),
+                (Ok(NativeResult::HeadsetUnavailable(state)), false)
+            );
+        }
+        let lost = (Err(OperationError::Timeout), true);
+        // Still on, or a base that does not answer.
+        assert_eq!(run(vec![(0x68, None), base(), status(2)]), lost);
+        assert_eq!(run(vec![(0x68, None), (0x03, None)]), lost);
+        // The SET, and the reading that would confirm it, are never explained.
+        assert_eq!(run(vec![sidetone(10), status(2), (0x62, None)]), lost);
+        let echo = (0x62, Some(vec![0x62, 5]));
+        assert_eq!(run(vec![sidetone(10), status(2), echo, (0x68, None)]), lost);
     }
 }

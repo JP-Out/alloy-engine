@@ -6,6 +6,10 @@ A seção _Não publicado_ acumula o que já está na `main`. O PR _Prepara a re
 
 ## [Não publicado]
 
+### Corrigido
+
+- ASTRO A50: pôr o headset no suporte, ou desligá-lo, enquanto o Alloy lê a tela ou os slots, ou antes de enviar uma mudança, não bloqueia mais a base. Se o comando já foi enviado e ficou sem confirmação, o bloqueio continua.
+
 ## [0.5.0] - 2026-12-29
 
 Quinta Stable, de uso pessoal (_não redistribuir_). Dispositivos suportados: **ASTRO A50 Gen 4**, **Redragon VATA PRO K580RGB-PRO ABNT2**, revisão `0105`, e **Logitech G PRO X SUPERLIGHT 2 DEX**, pelo cabo ou pelo receptor.
