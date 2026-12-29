@@ -457,7 +457,7 @@ O procedimento foi exercitado com perfis descartáveis no teste `restoring_a_bac
 Uma release só é considerada apta à instalação quando:
 
 - os testes obrigatórios do [README](README.md#desenvolvimento-local) passam no commit da tag;
-- o CI do PR de preparação e do merge está verde (exceção só para a 0.3.0 e a 0.4.0, decidida pelo responsável em 25/12/2026 e, de novo, em 26/12/2026: com o CI do GitHub desativado, as verificações dos três jobs rodam fora dele, no commit final, com o resultado em [TESTING.md](TESTING.md));
+- o CI do PR de preparação e do merge está verde (exceção só para a 0.3.0, a 0.4.0 e a 0.5.0, decidida pelo responsável a cada versão, em 25/12/2026, 26/12/2026 e 29/12/2026: com o CI do GitHub desativado, as verificações dos três jobs rodam fora dele, no commit final, com o resultado em [TESTING.md](TESTING.md));
 - o build release e o pacote foram gerados a partir do checkout da tag em ambiente limpo, sem credenciais, com `namcap` sem erros não justificados;
 - a instalação, a abertura pelo Rofi e o encerramento pelo menu e pela bandeja foram verificados no sistema-alvo;
 - as funcionalidades incluídas foram validadas no binário instalado, e as não incluídas aparecem como indisponíveis;
