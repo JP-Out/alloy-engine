@@ -149,6 +149,8 @@ pub enum DexSave {
     Saving,
     /// The memory was reread and still holds the previous values.
     Failed,
+    /// Not enough charge to write. Nothing was sent to the memory.
+    LowBattery,
     /// The result is unknown. Nothing else is written on this connection.
     Unconfirmed,
 }

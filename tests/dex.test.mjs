@@ -84,6 +84,8 @@ test("o estado da gravação segue o que está pendente e o que é comprovado", 
   assert.equal(view(rate, "idle", true).state, "unsaved");
   assert.equal(view(rate, "failed").state, "failed");
   assert.equal(view(rate, "failed").allowed, true);
+  // REF-092: o motivo fica no aviso, e o ajuste segue como não gravado.
+  assert.deepEqual(view(rate, "low_battery"), view(rate));
   assert.equal(view(rate, "saving").allowed, false);
 
   const unproven = { levels: [level(), level(true)] };
