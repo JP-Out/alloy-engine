@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Evitar textos explicativos sobre o funcionamento interno da interface (tooltips e notas do tipo "como isso funciona"): manter apenas mensagens curtas que informem um fato ou um estado úteis ao usuário. Manter tudo padronizado: usar somente as cores, os tamanhos e os espaçamentos já definidos no Design System (quadro Foundations do Figma: https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65), sem inventar valores novos; se faltar um valor, defini-lo primeiro no Figma a partir dos tokens existentes. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 6 referências pendentes — 1 de interface, 3 de lógica e 2 de prototipação.
+**Resumo:** 5 referências pendentes — 1 de interface, 3 de lógica e 1 de prototipação.
 
 ## Ordem de execução
 
@@ -196,7 +196,7 @@ Escopo aprovado pelo usuário em 29/12/2026. Os itens são independentes e podem
 | 1     | REF-089 | Instalar e atualizar o Alloy pelo pacman, pelo nome            | Ok do usuário e senha para configurar o computador dele           |
 | 2     | REF-091 | Casos restantes em que desligar ou acoplar o headset trava a base | —                                                              |
 | 3     | REF-090 | Menos estalo ao trocar de slot pelo Alloy                      | Teste de ouvido no A50                                            |
-| 4     | REF-092 | Aviso de gravação recusada por bateria baixa no mouse          | Aprovação no Figma                                                |
+| 4     | REF-092 | Aviso de gravação recusada por bateria baixa no mouse          | Concluída (PR #158) |
 | 5     | REF-093 | Painel de iluminação do VATA sem mudar de altura               | —                                                                 |
 
 Os testes físicos que faltam ficam para uma sessão só, no fim da onda. A aprovação do escopo não autoriza gravar nos aparelhos nem instalar nada no computador do usuário.
@@ -2345,14 +2345,16 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 ### REF-092 — Avisar que o mouse recusou a gravação por bateria baixa
 
 - **Data:** 29/12/2026
-- **Status:** Pendente. Na Onda 9 (v0.6.0). Falta o protótipo.
+- **Status:** Concluída (29/12/2026, merge do PR #158). Protótipo aprovado pelo usuário no mesmo dia. O aviso só foi testado com mouse simulado. Na Onda 9 (v0.6.0).
 - **Área:** Controles do Logitech DEX
 - **Categoria:** Prototipação e Design System (aviso novo)
-- **Comportamento atual:** O Alloy reconhece a recusa por carga baixa ao gravar no mouse, mas a tela não diz esse motivo.
+- **Comportamento anterior:** O Alloy reconhecia a recusa por carga baixa ao gravar no mouse, mas a tela não dizia esse motivo.
 - **Comportamento desejado:** Uma mensagem curta diz que a bateria está baixa e que nada foi gravado. Os ajustes continuam como "Não gravado".
 - **Diretrizes:** Desenhar primeiro no Figma, nos dois temas, com os componentes existentes. Textos em português e inglês. Não gravar no mouse real para testar.
 - **Critérios de aceite:**
   - Com o mouse simulado em carga baixa, o motivo aparece e os ajustes continuam pendentes.
   - As outras falhas de gravação mantêm o próprio texto.
+- **Protótipo:** [prancha no Figma](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=1001-131199).
+- **Resultado:** [validação da REF-092](../TESTING.md#ref-092--recusa-por-bateria-baixa).
 - **Relacionadas:** REF-050.
 - **Evidência:** `Failure::LowBattery` no código e escopo aprovado pelo usuário em 29/12/2026.
