@@ -31,6 +31,8 @@ pub enum DexScenario {
     ChangeFailure,
     SaveFailure,
     SaveUnconfirmed,
+    /// Not enough charge to save.
+    LowBattery,
     /// Back to the memory of the mouse after a while without use.
     Idle,
     /// Every level can be saved, as after the rehearsal on the real mouse.
@@ -49,6 +51,7 @@ impl DexScenario {
             "change_failure" => Self::ChangeFailure,
             "save_failure" => Self::SaveFailure,
             "save_unconfirmed" => Self::SaveUnconfirmed,
+            "low_battery" => Self::LowBattery,
             "idle" => Self::Idle,
             "released" => Self::Released,
             "read_only" => Self::ReadOnly,
@@ -76,6 +79,8 @@ pub struct DemoDex {
     session: Option<Session>,
     battery: AstroBattery,
     saving: Option<Instant>,
+    /// The last save was refused for the charge.
+    low_battery: bool,
     idle: Option<Instant>,
     snapshot: DexSnapshot,
 }
@@ -118,7 +123,11 @@ impl DemoDex {
             }
         }
         let battery = AstroBattery {
-            percent: 82,
+            percent: if scenario == DexScenario::LowBattery {
+                36
+            } else {
+                82
+            },
             power: if link == DexLink::Cable {
                 BatteryPower::Charging
             } else {
@@ -150,6 +159,7 @@ impl DemoDex {
             session,
             battery,
             saving: None,
+            low_battery: false,
             idle: None,
             snapshot,
         };
@@ -168,6 +178,8 @@ impl DemoDex {
         self.snapshot.settings = session.map(Session::settings);
         self.snapshot.save = if self.saving.is_some() {
             DexSave::Saving
+        } else if self.low_battery {
+            DexSave::LowBattery
         } else {
             session.map_or(DexSave::Idle, Session::save_state)
         };
@@ -201,6 +213,7 @@ impl DemoDex {
         };
         match session.change(&mut self.mouse, intent) {
             Ok(()) => {
+                self.low_battery = false;
                 self.idle = (self.scenario == DexScenario::Idle).then(|| now + IDLE_TIME);
                 self.publish(false);
             }
@@ -218,6 +231,7 @@ impl DemoDex {
             .is_some_and(|settings| settings.savable);
         if savable && self.saving.is_none() && revision == self.snapshot.revision {
             self.saving = Some(now + SAVE_TIME);
+            self.low_battery = false;
             self.publish(false);
         }
     }
@@ -229,6 +243,11 @@ impl DemoDex {
         };
         if self.saving.is_some_and(|until| now >= until) {
             self.saving = None;
+            if self.scenario == DexScenario::LowBattery {
+                self.low_battery = true;
+                self.publish(false);
+                return true;
+            }
             self.mouse.write_fault = match self.scenario {
                 DexScenario::SaveFailure => Some(WriteFault::Refused),
                 DexScenario::SaveUnconfirmed => Some(WriteFault::Torn),
@@ -325,6 +344,7 @@ mod tests {
         for (scenario, state) in [
             (DexScenario::SaveFailure, DexSave::Failed),
             (DexScenario::SaveUnconfirmed, DexSave::Unconfirmed),
+            (DexScenario::LowBattery, DexSave::LowBattery),
         ] {
             let (_, mut demo) = demo(scenario);
             demo.apply(demo.snapshot().revision, FASTER, now);
