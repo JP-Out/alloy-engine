@@ -127,7 +127,7 @@ O protocolo fica em `crates/alloy-core/src/dex/hidpp.rs` e a abertura do nó em 
 **[Passou no aparelho](TESTING.md#gravação-no-aparelho--26122026) em 26/12/2026, pelos dois transportes.** Liberada na Stable. No Dev, desligada sem `ALLOY_DEX_SAVE=enabled` junto com as variáveis da leitura e do ajuste. Um ensaio no mouse real exige autorização.
 
 - **Quando.** Só pelo botão **Gravar no mouse**, uma vez por clique. Nada é gravado sozinho, repetido nem restaurado.
-- **Antes.** O mouse volta ao onboard e o setor é lido duas vezes. São conferidos a unidade, as versões da bancada (mouse e receptor), o perfil 1 como único habilitado, o CRC, a memória igual à da última leitura e a carga: 30% com o cabo carregando, 50% pelo receptor, em duas leituras. O que faltar recusa a gravação, com "Falha na gravação", e nada é escrito.
+- **Antes.** O mouse volta ao onboard e o setor é lido duas vezes. São conferidos a unidade, as versões da bancada (mouse e receptor), o perfil 1 como único habilitado, o CRC, a memória igual à da última leitura e a carga: 30% com o cabo carregando, 50% pelo receptor, em duas leituras. O que faltar recusa a gravação, com "Falha na gravação", e nada é escrito. Quando o que falta é carga, a tela diz esse motivo e o ajuste segue como "Não gravado" (REF-092).
 - **Backup.** O setor original e o novo vão para o disco, e a conexão USB fica bloqueada, antes do primeiro byte ([registros](DATA_MODEL.md)).
 - **Envio.** O setor 1 inteiro, com a transação dos ensaios (8100.6, 16 × 8100.7 e 8100.8). Um pedido por vez, até 5 s por resposta. Fechar o Alloy espera a gravação terminar.
 - **Depois.** Duas leituras iguais ao que foi pedido. Só então aparece "Gravado", o bloqueio sai e o nível escolhido volta a valer ao vivo.

@@ -33,7 +33,7 @@ impl<'a> SwitchQuiet<'a> {
     pub(super) fn around(
         &mut self,
         command: Request,
-        send: impl FnOnce() -> Result<Reply, OperationError>,
+        mut send: impl FnMut(Request) -> Result<Reply, OperationError>,
     ) -> Result<Reply, OperationError> {
         match command {
             Request::Equalizer(EqReport::Activate(slot)) => {
@@ -43,12 +43,30 @@ impl<'a> SwitchQuiet<'a> {
                     .unwrap()
                     .quiet_game(&self.context.device, self.context.usb_generation);
                 // The published state is free again: the audio worker needs it.
+                let waited = quiet.is_some();
                 self.held = quiet.filter(QuietGame::wait).map(|quiet| (slot, quiet));
+                // The headset may have left meanwhile, and a switch without an answer
+                // blocks the base (REF-091). A docked one may still answer: a reading
+                // tells, and a reading without an answer does not block.
+                if waited {
+                    let present = match send(Request::Status) {
+                        Ok(Reply::Status(headset)) if headset.permits_battery() => {
+                            send(Request::Equalizer(EqReport::Gains(slot))).map(|_| ())
+                        }
+                        Ok(Reply::Status(_)) => Err(OperationError::NotAuthorized),
+                        Ok(_) => Err(OperationError::Malformed),
+                        Err(error) => Err(error),
+                    };
+                    if let Err(error) = present {
+                        self.held = None;
+                        return Err(error);
+                    }
+                }
             }
             Request::Equalizer(EqReport::ActiveSlot) => {}
             _ => self.held = None,
         }
-        let result = send();
+        let result = send(command);
         let switched = |slot| result == Ok(Reply::Equalizer(EqReply::Slot(slot)));
         if result.is_err() || self.held.as_ref().is_some_and(|(slot, _)| switched(*slot)) {
             self.held = None;
@@ -61,6 +79,7 @@ impl<'a> SwitchQuiet<'a> {
 mod tests {
     use super::*;
     use crate::inventory::audio_control::tests::Bench;
+    use alloy_core::astro::HeadsetState;
 
     const SWITCH: Request = Request::Equalizer(EqReport::Activate(2));
     const SLOT: Request = Request::Equalizer(EqReport::ActiveSlot);
@@ -75,7 +94,16 @@ mod tests {
             .iter()
             .map(|(command, reply)| {
                 let mut silent = false;
-                let sent = quiet.around(*command, || {
+                let sent = quiet.around(*command, |request| {
+                    if request != *command {
+                        return match request {
+                            Request::Status => Ok(Reply::Status(HeadsetState::On)),
+                            Request::Equalizer(EqReport::Gains(2)) => {
+                                Ok(Reply::Equalizer(EqReply::Gains([0; 5], [0; 5])))
+                            }
+                            other => panic!("{other:?}"),
+                        };
+                    }
                     silent = bench.game() == 0.0;
                     *reply
                 });
@@ -115,5 +143,35 @@ mod tests {
         // Another command follows: the switch is over, whatever became of it.
         let reading = Request::Equalizer(EqReport::Gains(1));
         heard(&[(SWITCH, echo), (reading, echo)]);
+    }
+
+    #[test]
+    fn a_headset_that_left_during_the_silence_is_sent_nothing() {
+        let bench = Bench::new();
+        let (published, context) = bench.outside_view();
+        // Off; docked without answering, as `HidSession::step` reports it; base mute.
+        for (status, error) in [
+            (
+                Ok(Reply::Status(HeadsetState::Off)),
+                OperationError::NotAuthorized,
+            ),
+            (
+                Ok(Reply::Status(HeadsetState::Docked)),
+                OperationError::NotAuthorized,
+            ),
+            (Err(OperationError::Timeout), OperationError::Timeout),
+        ] {
+            let mut quiet = SwitchQuiet::new(&published, &context);
+            let sent = quiet.around(SWITCH, |request| {
+                assert!(!request.modifies());
+                match request {
+                    Request::Status => status,
+                    _ => Err(OperationError::NotAuthorized),
+                }
+            });
+            assert_eq!(sent, Err(error));
+            bench.quiet_ends();
+            assert_eq!(bench.game(), 0.8);
+        }
     }
 }

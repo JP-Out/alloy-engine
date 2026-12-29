@@ -9,6 +9,11 @@ A seção _Não publicado_ acumula o que já está na `main`. O PR _Prepara a re
 ### Alterado
 
 - ASTRO A50: ao trocar de slot pelo Alloy, o som do canal Game some por cerca de meio segundo, para o headset estalar menos. O volume volta sozinho. O estalo do botão do headset continua.
+- Mouse DEX: quando a gravação é recusada por bateria baixa, a tela diz esse motivo e que nada foi gravado. Antes, só aparecia "Falha na gravação".
+
+### Corrigido
+
+- ASTRO A50: pôr o headset no suporte, ou desligá-lo, enquanto o Alloy lê a tela ou os slots, ou antes de enviar uma mudança, não bloqueia mais a base. Se o comando já foi enviado e ficou sem confirmação, o bloqueio continua.
 
 ## [0.5.0] - 2026-12-29
 

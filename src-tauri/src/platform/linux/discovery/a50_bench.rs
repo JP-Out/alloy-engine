@@ -2250,7 +2250,7 @@ fn slot_bench<Q: FnMut(Request) -> Result<Reply, OperationError>>(
     // Volume of Game when the last activation left.
     let heard = Cell::new(None);
     let query = |request: Request| {
-        let send = || {
+        let send = |request: Request| {
             sent.set(sent.get() + usize::from(request.modifies()));
             if let (Some(sound), Request::Equalizer(EqReport::Activate(_))) = (sound, request) {
                 heard.set(sound.game());
@@ -2259,7 +2259,7 @@ fn slot_bench<Q: FnMut(Request) -> Result<Reply, OperationError>>(
         };
         match quiet.borrow_mut().as_mut() {
             Some(quiet) => quiet.around(request, send),
-            None => send(),
+            None => send(request),
         }
     };
     // The previous handle is closed first, as the worker does.

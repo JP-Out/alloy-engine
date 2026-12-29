@@ -151,7 +151,7 @@ rate: number, ratePending: boolean, rates: Array<number>,
  * the save is not proven on the bench yet, or after an unconfirmed one.
  */
 savable: boolean, };
-export type DexSave = "idle" | "saving" | "failed" | "unconfirmed";
+export type DexSave = "idle" | "saving" | "failed" | "low_battery" | "unconfirmed";
 export type DexIdentity = { 
 /**
  * Of what is plugged into the computer: the receiver or the mouse.
