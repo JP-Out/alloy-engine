@@ -1036,7 +1036,7 @@ Ajustes de regras, estados, navegação e interação. Inclui, futuramente, regr
 ### REF-090 — Menos estalo ao trocar de slot pelo Alloy
 
 - **Data:** 29/12/2026
-- **Status:** Pendente. Na Onda 9 (v0.6.0).
+- **Status:** Pendente. Na Onda 9 (v0.6.0). Código pronto no PR #160; falta o [teste de ouvido no A50](../TESTING.md#comparação-de-ouvido-no-a50-1), que decide se entra.
 - **Área:** Equalizador do ASTRO A50
 - **Categoria:** Lógica e comportamento funcional
 - **Comportamento atual:** O headset estala ao trocar de slot com som tocando, pelo Alloy ou pelo próprio botão. Na REF-063, o botão estalou com som e não em silêncio.
