@@ -9,7 +9,6 @@
 /playwright-report/
 /test-results/
 /backup_design.fig
-/diagnosticos/redragon/assets-graficos/privado/
 *.pcap
 *.pcapng
 *.zip

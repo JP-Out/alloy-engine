@@ -272,8 +272,7 @@ fn preview(id: u8) -> StaticPreview {
 /// - Spectrum (4): brilho 5 → 0 → 5 escrito, apagou e restaurou (gates 2 e 5).
 /// - Sólido (6): brilho 0 lido com o teclado apagado (07.4) e 0–5 escrito e
 ///   visto no gate 6, inclusive pelo interruptor. O firmware 0105 aplica a
-///   mesma tabela de brilho `[0, 32, 64, 128, 190, 255]` a esse efeito
-///  .
+///   mesma tabela de brilho `[0, 32, 64, 128, 190, 255]` a esse efeito.
 /// - Os outros 17: 0, 1 e 5 escritos, relidos e vistos como apagado, fraco e
 ///   forte (ensaio de 24/12/2026, TESTING.md).
 pub fn zero_turns_off(id: u8) -> bool {

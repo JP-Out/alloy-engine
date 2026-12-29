@@ -1,4 +1,4 @@
-# Maintainer: responsável pelo Alloy Engine (uso pessoal)
+# Maintainer: responsável pelo Alloy Engine
 #
 # Canal Stable (identifier com.alloyengine.desktop). A origem é um arquivo
 # `git archive` de um commit ou tag, gerado por `make-source.sh`, que também
@@ -16,7 +16,7 @@ pkgrel=1
 pkgdesc='Gerenciador de periféricos gamer (ASTRO A50, Redragon VATA PRO e Logitech DEX) para Linux, canal Stable'
 arch=(x86_64)
 url='https://github.com/JP-Out/alloy-engine'
-license=(LicenseRef-AlloyEngine-personal)
+license=(GPL-3.0-only)
 # libayatana-appindicator é carregada em execução (dlopen) pela bandeja; o
 # namcap não a detecta.
 depends=(
@@ -101,5 +101,6 @@ package() {
   # Mouse Logitech DEX: só a interface de controle, para o usuário da sessão.
   install -Dm644 packaging/logitech-dex/72-alloy-engine-dex.rules \
     -t "$pkgdir/usr/lib/udev/rules.d/"
-  install -Dm644 packaging/arch/NOTICE -t "$pkgdir/usr/share/licenses/$pkgname/"
+  install -Dm644 LICENSE THIRD_PARTY_LICENSES.txt packaging/arch/NOTICE \
+    -t "$pkgdir/usr/share/licenses/$pkgname/"
 }

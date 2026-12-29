@@ -2,8 +2,6 @@
 
 Na unidade USB 1.05, o Linux confirmou escrita e restauração de efeito, brilho, velocidade, direção, cor global e cor individual do Esc nos modos ensaiados. A seleção de Sólido sobreviveu a uma desconexão USB e foi restaurada a Spectrum após a leitura. A persistência dos parâmetros individuais segue pendente. A [matriz de efeitos](MATRIZ_EFEITOS.md) registra os controles do configurador e a cobertura de bancada.
 
-- Arquivo oficial, procedência e hashes
-- Evidências estáticas com endereços e comparação com código aberto
 - [Resultados de bancada e ensaio offline](testes/RESULTADOS.md)
 - [Prévia RGB e limites da sincronização](../../RGB_EFFECT_PREVIEW.md#configuração-simulação-e-fase)
 - [Plano dos próximos testes de iluminação](testes/PLANO_ILUMINACAO.md)

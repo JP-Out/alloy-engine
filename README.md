@@ -2,6 +2,12 @@
 
 Aplicativo desktop para centralizar a identificação, a leitura e os ajustes de periféricos, com suporte declarado por modelo, revisão e transporte. Primeiro alvo: Arch Linux/Hyprland. Stack escolhida: Tauri 2, Rust, React/TypeScript, Tailwind/shadcn, Lucide e SQLite. No Linux, a Home abre com descoberta passiva de A50 e VATA PRO, grade/lista e tema persistentes. O modo de demonstração é explícito. Configurações globais têm sete categorias, suporte a português e inglês, filtros de inventário, intercâmbio JSON e registros locais. A personalização de nomes exige identidade persistente.
 
+## Licença e marcas
+
+Software livre sob a [GNU GPL 3.0](LICENSE), sem garantia. As bibliotecas usadas mantêm as próprias licenças, em [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt). Para enviar código, leia [como contribuir](CONTRIBUTING.md) e o termo de contribuição.
+
+O Alloy Engine é um projeto independente. **Não é feito, patrocinado nem aprovado pela Logitech, pela ASTRO Gaming ou pela Redragon.** Os nomes dos produtos são marcas dos respectivos donos e servem só para dizer quais aparelhos funcionam.
+
 ## Escopo corrente
 
 Home (grade/lista), configurações globais, ASTRO A50 Gen 4 PC/Xbox, Redragon VATA PRO K580RGB-PRO ABNT2 e Logitech G PRO X SUPERLIGHT 2 DEX. Identidade visual 03B. Priorizar integração simulada e leitura; habilitar escrita somente por gate de evidência. **No DEX, a Stable lê, ajusta ao vivo e grava na memória só pelo botão "Gravar no mouse". No canal Dev, a leitura exige `ALLOY_DEX_READ=read-only`, e o ajuste, também `ALLOY_DEX_ADJUST=enabled`; a gravação, ainda `ALLOY_DEX_SAVE=enabled`.** Sem perfis globais, atualização de firmware, macros ou serviços em segundo plano independentes neste MVP.
@@ -130,7 +136,7 @@ Notion do projeto (referência interna) · Figma (referência interna)
 - Decisões aprovadas de produto regem o comportamento; evidência técnica limita a liberação real. Um protótipo não comprova suporte de hardware. Se houver conflito, bloquear escrita e registrar divergência até resolvê-la; especificações particulares complementam as regras comuns.
 - Contratos novos neste pacote são propostas de engenharia para validação no início da implementação, não resultados de bancada. Registrar alterações de contrato e atualizar links e testes correspondentes.
 - `diagnosticos/` contém scripts e evidências; `experimentos/` conserva exploração histórica; `backup_design.fig` é um retrato, não a versão atual do Figma. Não executar scripts automaticamente. Recursos privados do configurador, capturas, credenciais e dados locais ficam fora do Git e de builds. Não copiar binários ou assets de terceiros sem autorização.
-- Não presumir licença do projeto ou versões das dependências. A distribuição segue [RELEASE_POLICY.md](RELEASE_POLICY.md). Licença e distribuição pública devem ser formalizadas antes de publicar. Fixar lockfiles quando existir código e verificar licenças transitivas.
+- A distribuição segue [RELEASE_POLICY.md](RELEASE_POLICY.md). Dependência nova precisa de licença compatível com a GPL 3.0. Depois de mudar um lockfile, atualizar os avisos com `npm run licenses:generate`.
 
 ### Demonstração do ASTRO A50
 

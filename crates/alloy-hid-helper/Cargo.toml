@@ -2,6 +2,7 @@
 name = "alloy-hid-helper"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 rust-version.workspace = true
 publish = false
 description = "Auxiliar setgid alloy-hid do Alloy Engine: operações semânticas na interface 01 do Redragon VATA PRO"

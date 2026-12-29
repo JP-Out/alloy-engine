@@ -335,7 +335,7 @@ A partir da 0.4.0, o pacote instala `packaging/logitech-dex/72-alloy-engine-dex.
 | Build | `npm ci`, build do frontend e `cargo build --release --locked` da configuração Stable, com toolchain de `rust-toolchain.toml` e Node de `package.json` |
 | Instalação | `/usr/bin/alloy-engine` |
 | Integração | `/usr/share/applications/com.alloyengine.desktop.desktop`, ícones em `/usr/share/icons/hicolor/<tamanho>/apps/` e `scalable/`, documentação em `/usr/share/doc/alloy-engine/` |
-| Licença | `/usr/share/licenses/alloy-engine/` quando houver licença definida (pendente) |
+| Licença | `/usr/share/licenses/alloy-engine/` `LICENSE`, `THIRD_PARTY_LICENSES.txt` e `NOTICE` |
 | Artefato | `alloy-engine-X.Y.Z-N-x86_64.pkg.tar.zst` |
 | Verificação | `namcap` no PKGBUILD e no pacote, `ldd` do binário e build em chroot limpo (`devtools`) |
 
@@ -350,14 +350,14 @@ A partir da 0.4.0, o pacote instala `packaging/logitech-dex/72-alloy-engine-dex.
 - Waybar e bandeja: o ícone aparece pelo StatusNotifier já usado. O Alloy não fornece um módulo próprio de Waybar. Um módulo futuro não poderá abrir um segundo cliente HID ([DEVICE_CAPABILITIES.md](DEVICE_CAPABILITIES.md)).
 - Início automático: a inscrição XDG pertence ao canal Stable e precisa ser validada com o pacote instalado na sessão Hyprland ([APP_SETTINGS.md](APP_SETTINGS.md)). No Hyprland que não consome XDG Autostart, a tela oferece uma linha para a pessoa colar; o Alloy não edita os arquivos dele (REF-069).
 
-**Implementado na 06.6.6.** `packaging/arch/` contém o `PKGBUILD`, `make-source.sh` (gera o arquivo `git archive` de um commit ou tag, o commit completo e uma cópia do PKGBUILD com os `sha256sums`; exige árvore limpa), o `.desktop`, os ícones hicolor de 16 a 512 px mais o SVG (cópia byte a byte da matriz 03B de `src/assets/alloy-03b.svg`, gerados por `generate-icons.sh`), o aviso de uso (`NOTICE`, sem licença de redistribuição, I5) e a regra udev. Na 06.6.6 a regra era só um exemplo inativo em `/usr/share/doc/alloy-engine/examples/`. Após o gate da 06.6.7 ela é instalada como `70-alloy-engine.rules` em `/usr/lib/udev/rules.d/` (D5). O pacote não instala serviço, daemon nem autostart e não executa `udevadm`.
+**Implementado na 06.6.6.** `packaging/arch/` contém o `PKGBUILD`, `make-source.sh` (gera o arquivo `git archive` de um commit ou tag, o commit completo e uma cópia do PKGBUILD com os `sha256sums`; exige árvore limpa), o `.desktop`, os ícones hicolor de 16 a 512 px mais o SVG (cópia byte a byte da matriz 03B de `src/assets/alloy-03b.svg`, gerados por `generate-icons.sh`), o aviso (`NOTICE`) e a regra udev. Na 06.6.6 a regra era só um exemplo inativo em `/usr/share/doc/alloy-engine/examples/`. Após o gate da 06.6.7 ela é instalada como `70-alloy-engine.rules` em `/usr/lib/udev/rules.d/` (D5). O pacote não instala serviço, daemon nem autostart e não executa `udevadm`.
 
 - O `prepare()` confere que o commit do arquivo (`git get-tar-commit-id`) é o declarado e que `pkgver` é a versão do aplicativo. A compilação usa `npm run build:stable -- -- --locked` (o CLI do Tauri liga `custom-protocol`; `cargo build` direto carregaria a `devUrl`), `ALLOY_SOURCE_COMMIT` e `--remap-path-prefix`, sem caminhos de build no binário.
 - `options=(!debug !lto)`: o `-flto` do `makepkg.conf` gera objetos que o `rust-lld` não liga no wrapper C do `libspa-sys`.
 - Rust (`rust-toolchain.toml`) vem do rustup dentro de `$srcdir`. Node e npm são os do Arch (26.15.0 e 12.2.3, enquanto `package.json` fixa 26.13.1), pois só constroem o frontend. A reprodutibilidade do `dist/` não depende deles, conforme a medição.
 - A documentação instalada é README, CHANGELOG, APP_SETTINGS e ASTRO_A50, mais REDRAGON_VATA_PRO desde a 0.2.0 e LOGITECH_DEX desde a 0.4.0. A política de release fica fora do pacote por citar caminhos privados.
 - Dependências: `cairo dbus gdk-pixbuf2 glib2 glibc gtk3 libayatana-appindicator libgcc libpipewire libsoup3 sqlite systemd-libs wayland webkit2gtk-4.1`.
-- Limitações: licença de redistribuição indefinida; a compilação precisa de rede para npm e crates (`npm ci`, `cargo fetch --locked`); o pacote definitivo sai da tag `v0.1.0`, ainda não criada.
+- Limitações: a compilação precisa de rede para npm e crates (`npm ci`, `cargo fetch --locked`); o pacote definitivo sai da tag `v0.1.0`, ainda não criada.
 
 ## 6. Versionamento
 
@@ -482,12 +482,12 @@ Cada release traz, quando aplicável:
 - as capacidades físicas liberadas, com a combinação de firmware e o link da evidência;
 - as capacidades indisponíveis e o motivo.
 
-**Verificado.** O repositório é privado e não declara licença. As releases nele ficam visíveis só para quem tem acesso.
+**Decisão (29/12/2026).** O projeto será aberto num repositório público novo, sob a GPL 3.0. O repositório anterior fica privado, com os PRs e as releases até a `v0.5.0`.
 
-**Decisão.** Existem dois tipos de release:
+Tipos de release:
 
-- **Stable pessoal:** release no repositório privado, marcada *Uso pessoal — não redistribuir*. Ela pode depender de recursos gráficos sem autorização de redistribuição registrada.
-- **Release pública:** exige licença do projeto, verificação de licenças transitivas, autorização dos recursos gráficos, pesquisa de marca e decisão de visibilidade ([DOCUMENTATION_REVIEW.md](DOCUMENTATION_REVIEW.md)). Nenhuma release pública está planejada nesta política.
+- **Stable pessoal (até a `v0.5.0`):** release no repositório privado, marcada *Uso pessoal — não redistribuir*. Ela pode depender de recursos gráficos sem autorização de redistribuição registrada.
+- **Release pública:** exige licença do projeto, verificação de licenças transitivas, autorização dos recursos gráficos, pesquisa de marca e decisão de visibilidade ([DOCUMENTATION_REVIEW.md](DOCUMENTATION_REVIEW.md)). Antes de cada uma, rodar `npm run licenses:generate` e conferir se `THIRD_PARTY_LICENSES.txt` mudou.
 
 **Pendente.** Assinatura dos artefatos (GPG ou equivalente) e local de hospedagem de uma eventual release pública.
 

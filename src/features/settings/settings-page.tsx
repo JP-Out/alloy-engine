@@ -687,8 +687,8 @@ export function SettingsPage({
                                 .join(" · ")
                             : "—",
                         ],
-                        ["Licença", t("Licença não definida")],
-                        ["Repositório", t("Repositório privado")],
+                        ["Licença", "GPL-3.0"],
+                        ["Repositório", "github.com/JP-Out/alloy-engine"],
                         ["Créditos", t("Bai Jamjuree e ícones Lucide")],
                       ] as const
                     ).map(([label, content]) => (

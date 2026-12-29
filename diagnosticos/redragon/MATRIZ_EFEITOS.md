@@ -53,11 +53,9 @@ A [estratégia de prévia](../../RGB_EFFECT_PREVIEW.md#plano-de-representação-
 - Exibir o editor de cor por tecla no modo **Customizável**. O mapa de LEDs das 106 teclas foi confirmado no teclado em 26/12/2026 (REF-082). [Resultados de bancada](testes/RESULTADOS.md)
 - Manter **zonas laterais** fora dos controles editáveis até identificar um caminho independente sustentado por código ou captura e validá-lo. Responder de forma diferente ao mesmo efeito global pode revelar políticas do firmware sem demonstrar um setter de zona.
 
-## Evidência do binário
+## Rótulos de direção no configurador oficial
 
-
-### Rótulos de direção no configurador oficial
-
+O configurador mostra **Direção** com dois botões de imagem, que escrevem `0xff` ou `0x00` no campo `+3`. Os nomes abaixo descrevem os ícones e podem servir como rótulos acessíveis no Alloy.
 
 | Modo ou ramo | `0xff` | `0x00` |
 | --- | --- | --- |

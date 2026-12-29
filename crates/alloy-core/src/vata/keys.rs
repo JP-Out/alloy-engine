@@ -5,10 +5,7 @@
 //! teclas oferecidas ([`KeyColors`]), na ordem do desenho do teclado; índice e
 //! posição na paleta ficam aqui. Os demais bytes são preservados como lidos.
 //!
-//! Os índices vêm do configurador oficial
-//! (`diagnosticos/redragon/analise-estatica/LED_INDICES.csv`) e da lista que o
-//! firmware 0105 percorre neste efeito, e foram
-//! conferidos no teclado em 26/12/2026 (TESTING.md).
+//! Os índices foram conferidos no teclado em 26/12/2026 (TESTING.md).
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de::Error};
 

@@ -227,8 +227,7 @@ export type Emission =
     };
 
 /**
- * Tabela de brilho do firmware 0105 para o Spectrum e o Sólido, por nível
- *.
+ * Tabela de brilho do firmware 0105 para o Spectrum e o Sólido, por nível.
  */
 const FIRMWARE_BRIGHTNESS = [0, 32, 64, 128, 190, 255];
 

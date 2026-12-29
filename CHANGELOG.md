@@ -8,6 +8,7 @@ A seção _Não publicado_ acumula o que já está na `main`. O PR _Prepara a re
 
 ### Alterado
 
+- O Alloy Engine passa a ser software livre, sob a GPL 3.0. **Sobre** mostra a licença e o endereço do repositório, e o pacote traz as licenças das bibliotecas usadas.
 - Mouse DEX: quando a gravação é recusada por bateria baixa, a tela diz esse motivo e que nada foi gravado. Antes, só aparecia "Falha na gravação".
 
 ### Corrigido

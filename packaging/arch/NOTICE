@@ -1,7 +1,12 @@
-Alloy Engine — aviso de uso
+Alloy Engine — avisos
+Copyright (C) 2026 João Pedro Scheffler
 
-Este pacote é de uso pessoal do responsável pelo projeto. Nenhuma licença de
-redistribuição pública foi definida. A marca e os recursos gráficos (marca 03B)
-estão autorizados somente para este pacote pessoal, sem redistribuição pública.
-Dependências de terceiros mantêm as licenças próprias, declaradas nos
-lockfiles (Cargo.lock e package-lock.json).
+O Alloy Engine é software livre, distribuído sob a GNU General Public License,
+versão 3 (arquivo LICENSE), sem qualquer garantia.
+
+As bibliotecas de terceiros mantêm as licenças próprias, reproduzidas em
+THIRD_PARTY_LICENSES.txt.
+
+O Alloy Engine é um projeto independente. Não é feito, patrocinado nem aprovado
+pela Logitech, pela ASTRO Gaming ou pela Redragon. Os nomes dos produtos são
+marcas dos respectivos donos e servem só para dizer quais aparelhos funcionam.
