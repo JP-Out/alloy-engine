@@ -3439,3 +3439,35 @@ Com a opção desligada, nenhuma animação foi criada.
 **Aplicativo com o A50 real, 28/12/2026:** passou com o [terceiro candidato da v0.5.0](#terceiro-pacote-candidato-050-1-28122026), sem gravação.
 
 **Não ensaiado:** o que se ouve nas posições intermediárias, a CPU gasta pelo movimento e o que a base real responde a `0x72` se o headset desligar entre o estado e a consulta. Se ela demorar a dizer que o headset desligou, a base ainda é bloqueada. O mesmo vale se o headset for posto no suporte durante a leitura e ela responder "acoplado": só "desligado" conta. A mesma correção não alcança as operações que usam outro caminho: leitura e gravação dos slots e mudanças nos ajustes.
+
+## REF-090 — Menos estalo ao trocar de slot pelo Alloy
+
+**Falta o teste de ouvido no A50.** Que a pausa reduz o estalo é hipótese: nada abaixo a prova. Sem a escolha da pausa em todas as rodadas e o aceite do usuário, a mudança não entra.
+
+**Automatizado, com saídas simuladas** (`audio_control.rs`): só Game baixa e volta, em degraus; o balanço continua e ainda é desfeito ao fechar; volume mudado por fora no silêncio ou durante a volta; mudo no meio; saída no mudo, em zero ou sem permissão; troca que nunca termina; Alloy fechado no meio; escrita sem confirmação em cada um dos dez degraus; queda no meio, com e sem balanço; base desconectada no meio.
+
+**PipeWire de verdade, isolado, com headset simulado, 29/12/2026.** No contêiner, com o PipeWire 1.0.5, um tom de 500 Hz e a saída Game gravada em arquivo:
+
+- Roteiro inteiro, cinco rodadas, duas vezes sem falha: 30 trocas em cada uma, com o volume conferido em zero na hora de cada `67` silencioso e igual ao de antes depois.
+- Pausa medida: 0,43 a 0,47 s abaixo do volume normal, dos quais 0,25 s em silêncio total. O headset simulado responde na hora; no real, some-se o tempo de resposta da base.
+- Com degraus de 20 ms, o PipeWire juntava dois num só ciclo. Por isso são de 25 ms.
+- O volume deixado em zero por um processo encerrado volta pelo registro (`isolated_volume_left_low_is_given_back`).
+- Roteiro cortado no meio de uma troca, com Ctrl+C e fechando o terminal: os slots terminaram iguais ao backup. O volume depois do corte não foi lido nesses dois ensaios, porque a base de mentira some com o processo; a volta dele está nos testes acima.
+
+```sh
+diagnosticos/astro-reconexao/ensaio.sh python3 diagnosticos/astro_eq_acustica/troca.py --ensaio <diretório novo>
+```
+
+### Comparação de ouvido no A50
+
+Cerca de 4 minutos, sem gravar no headset. Exige autorização, Alloy fechado, headset ligado, slots sem "Não gravado" e volume Game acima de zero.
+
+```sh
+python3 diagnosticos/astro_eq_acustica/troca.py --preparar
+python3 diagnosticos/astro_eq_acustica/troca.py <diretório privado novo> [arquivo de som]
+python3 diagnosticos/astro_eq_acustica/troca.py --restaurar <diretório da comparação interrompida>
+```
+
+São cinco rodadas com som contínuo. Em cada uma, o Alloy passa pelos três slots e volta ao inicial em A e de novo em B: uma vez como na v0.5.0 e outra com a pausa, em sorteio. A pergunta é em qual estalou menos; no fim, se a pausa é aceitável. O sorteio só aparece no fim.
+
+**Limites.** A pausa se ouve, então quem escuta pode adivinhar qual é qual; o sorteio esconde só a ordem. São uma pessoa e um som. O Alloy espera até 0,2 s a mais entre a última leitura dos slots e o envio do `67`; uma troca pelo botão nesse intervalo é notada na confirmação, não antes.

@@ -1,5 +1,8 @@
 //! Backend authority for ASTRO system audio, independent of renderer lifetime.
 
+mod slot_quiet;
+pub(crate) use slot_quiet::QuietGame;
+
 use std::{
     sync::{
         Arc, Condvar, Mutex,
@@ -46,7 +49,7 @@ pub(super) struct AudioGates {
 impl AudioGates {
     // Published capabilities must be explicitly released after the isolated
     // bench and an authorized test of the integrated application.
-    const RELEASED: Self = Self {
+    pub(super) const RELEASED: Self = Self {
         game_gain: true,
         chat_gain: true,
         microphone_gain: true,
@@ -162,6 +165,8 @@ struct Queue {
     recover: bool,
     /// The buttons of the headset overtook the balance of the computer (REF-088).
     recenter: bool,
+    /// A slot switch is about to be sent (REF-090).
+    quiet: Option<slot_quiet::Request>,
     jobs: Vec<Job>,
 }
 
@@ -188,7 +193,7 @@ impl Queue {
     }
 }
 
-pub(super) struct AudioControl {
+pub(crate) struct AudioControl {
     queue: Arc<(Mutex<Queue>, Condvar)>,
     worker: Option<JoinHandle<()>>,
     gates: AudioGates,
@@ -209,6 +214,7 @@ impl AudioControl {
             queue.0.lock().unwrap().recover = state.awaits_recovery();
             let queue = queue.clone();
             let center = queue.clone();
+            let quiet = queue.clone();
             state.recovery = Some(Box::new(move || {
                 queue.0.lock().unwrap().recover = true;
                 queue.1.notify_one();
@@ -216,6 +222,16 @@ impl AudioControl {
             state.recenter = Some(Box::new(move || {
                 center.0.lock().unwrap().recenter = true;
                 center.1.notify_one();
+            }));
+            state.quiet = Some(Box::new(move |id, generation| {
+                let mut queue = quiet.0.lock().unwrap();
+                if queue.stop {
+                    return None;
+                }
+                let (request, handle) = slot_quiet::request(id.clone(), generation);
+                queue.quiet = Some(request);
+                quiet.1.notify_one();
+                Some(handle)
             }));
         }
         let input = queue.clone();
@@ -285,6 +301,7 @@ impl Drop for AudioControl {
         {
             let mut queue = queue.lock().unwrap();
             queue.stop = true;
+            queue.quiet = None;
             queue.invalidate();
             wake.notify_one();
         }
@@ -316,6 +333,12 @@ fn run(input: &Arc<(Mutex<Queue>, Condvar)>, published: &Mutex<Published>, write
                     return_volumes(published, Return::Closing, write);
                     published.lock().unwrap().volume_returns.close();
                     return;
+                }
+                if let Some(request) = state.quiet.take() {
+                    drop(state);
+                    slot_quiet::run(published, &request, write, || queue.lock().unwrap().stop);
+                    state = queue.lock().unwrap();
+                    continue;
                 }
                 let due = retry.filter(|(at, _)| *at <= Instant::now());
                 if std::mem::take(&mut state.recover) || due.is_some() {
@@ -471,7 +494,7 @@ enum Return {
 }
 
 impl Published {
-    pub(super) fn awaits_recovery(&self) -> bool {
+    pub(crate) fn awaits_recovery(&self) -> bool {
         self.balances.iter().any(|(_, _, balance)| {
             balance.recovered
                 && BALANCED
@@ -814,7 +837,7 @@ fn finish(
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::inventory::VolumeReturns;
     use crate::inventory::astro::HidReading;
@@ -875,13 +898,15 @@ mod tests {
     }
 
     /// Alloy with a headset whose outputs, Game 80% and Chat 60%, exist only here.
-    struct Bench {
+    pub(crate) struct Bench {
         device: DeviceSnapshot,
         published: Arc<Mutex<Published>>,
         control: Option<AudioControl>,
         writes: Arc<Mutex<Vec<(AudioRole, f64)>>>,
         /// Another program changes this output right before the next write.
         intruder: Arc<Mutex<Option<(AudioRole, f64)>>>,
+        /// The write after this many others takes effect without a confirmation.
+        lost: Arc<Mutex<Option<usize>>>,
         operation: u32,
     }
 
@@ -907,7 +932,7 @@ mod tests {
     }
 
     impl Bench {
-        fn new() -> Self {
+        pub(crate) fn new() -> Self {
             Self::open([0.8, 0.6], [1, 2], None)
         }
 
@@ -931,9 +956,11 @@ mod tests {
             let published = Arc::new(Mutex::new(state));
             let writes = Arc::new(Mutex::new(Vec::new()));
             let intruder = Arc::new(Mutex::new(None));
+            let lost = Arc::new(Mutex::new(None));
             let writer = Sender::served({
                 let (published, writes, intruder) =
                     (published.clone(), writes.clone(), intruder.clone());
+                let lost = lost.clone();
                 move |target, effect| {
                     if let Some((role, gain)) = intruder.lock().unwrap().take() {
                         change(&published, role, &[gain; 2]);
@@ -955,7 +982,13 @@ mod tests {
                         panic!("só volumes");
                     };
                     writes.lock().unwrap().push((target.role, peak(gains)));
-                    Ok(change(&published, target.role, gains))
+                    let reading = change(&published, target.role, gains);
+                    let mut lost = lost.lock().unwrap();
+                    *lost = match lost.take() {
+                        Some(0) => return Err(WriteError::Unconfirmed),
+                        left => left.map(|left: usize| left - 1),
+                    };
+                    Ok(reading)
                 }
             });
             let control =
@@ -971,8 +1004,51 @@ mod tests {
                 control: Some(control),
                 writes,
                 intruder,
+                lost,
                 operation: 0,
             }
+        }
+
+        /// The headset as the HID worker sees it, with the volume of Game.
+        pub(crate) fn outside_view(&self) -> (Arc<Mutex<Published>>, Context) {
+            let context = Context {
+                device: self.device.id.clone(),
+                usb_generation: self.device.generation,
+                hid_generation: 1,
+            };
+            (self.published.clone(), context)
+        }
+
+        pub(crate) fn game(&self) -> f64 {
+            self.volumes()[0]
+        }
+
+        fn quiet(&self) -> Option<QuietGame> {
+            let state = self.published.lock().unwrap();
+            state.quiet_game(&self.device.id, self.device.generation)
+        }
+
+        /// The audio worker is done with the last slot switch.
+        pub(crate) fn quiet_ends(&self) {
+            let until = Instant::now() + Duration::from_secs(5);
+            while self.published.lock().unwrap().hush.is_some() {
+                assert!(Instant::now() < until, "volume Game sem volta");
+                thread::sleep(Duration::from_millis(5));
+            }
+        }
+
+        fn mute(&self, muted: bool) {
+            let mut state = self.published.lock().unwrap();
+            let mut audio = state.audio.clone();
+            audio.levels[0].route.muted = Some(muted);
+            audio.levels[0].route.revision += 1;
+            state.audio_update(audio);
+        }
+
+        fn reset_external(&self) -> bool {
+            let state = self.published.lock().unwrap();
+            let balance = state.balance_for(&self.device.id, self.device.generation);
+            balance.unwrap().reset_external
         }
 
         /// The headset is read with its buttons at this raw position; `None` is off.
@@ -1367,6 +1443,184 @@ mod tests {
         bench.writes.lock().unwrap().clear();
         drop(bench.control.take());
         assert!(bench.writes.lock().unwrap().is_empty());
+    }
+
+    /// Runs the audio worker around a slot switch, with `during` while Game is silent.
+    fn switching(bench: &Bench, during: impl FnOnce(&Bench)) {
+        let quiet = bench.quiet().expect("volume liberado");
+        assert!(quiet.wait());
+        assert_eq!(bench.volumes()[0], 0.0);
+        during(bench);
+        drop(quiet);
+        bench.quiet_ends();
+    }
+
+    /// REF-090: only Game is lowered, in steps, and it comes back in steps.
+    #[test]
+    fn a_slot_switch_silences_game_and_gives_its_volume_back() {
+        let bench = Bench::new();
+        switching(&bench, |_| {});
+        assert_eq!(bench.heard(), (Some(0), [0.8, 0.6]));
+        let writes = bench.writes.lock().unwrap().clone();
+        assert!(writes.iter().all(|(role, _)| *role == GAME));
+        let gains: Vec<_> = writes
+            .iter()
+            .map(|(_, gain)| (gain * 100.0).round())
+            .collect();
+        assert_eq!(
+            gains,
+            [64.0, 48.0, 32.0, 16.0, 0.0, 16.0, 32.0, 48.0, 64.0, 80.0]
+        );
+        // Nothing is owed at the exit.
+        assert_eq!(bench.close(), ([0.8, 0.6], vec![]));
+    }
+
+    /// REF-090: the balance is still on after the switch, and is still undone at the exit.
+    #[test]
+    fn a_slot_switch_keeps_the_balance() {
+        let mut bench = Bench::new();
+        bench.balance(50);
+        assert_eq!(bench.heard(), (Some(50), [0.4, 0.6]));
+        switching(&bench, |_| {});
+        assert_eq!(bench.heard(), (Some(50), [0.4, 0.6]));
+        assert!(!bench.reset_external());
+        assert_eq!(bench.close(), ([0.8, 0.6], vec![(GAME, 0.8)]));
+    }
+
+    #[test]
+    fn a_volume_chosen_during_the_switch_stays_and_a_step_from_silence_does_not() {
+        for (chosen, left) in [(0.5, 0.5), (0.05, 0.05), (0.001, 0.8)] {
+            let bench = Bench::new();
+            switching(&bench, |bench| bench.outside(GAME, chosen));
+            assert_eq!(bench.close(), ([left, 0.6], vec![]), "{chosen}");
+        }
+        // Chosen while the volume is already coming back.
+        let bench = Bench::new();
+        switching(&bench, |bench| {
+            *bench.intruder.lock().unwrap() = Some((GAME, 0.3));
+        });
+        assert_eq!(bench.close(), ([0.3, 0.6], vec![]));
+        // Chat belongs to the user all along.
+        let bench = Bench::new();
+        switching(&bench, |bench| bench.outside(CHAT, 0.2));
+        assert_eq!(bench.close(), ([0.8, 0.2], vec![]));
+    }
+
+    #[test]
+    fn a_mute_during_the_switch_stays_and_the_volume_returns() {
+        let bench = Bench::new();
+        switching(&bench, |bench| bench.mute(true));
+        assert_eq!(bench.volumes(), [0.8, 0.6]);
+        let state = bench.published.lock().unwrap();
+        assert_eq!(state.audio.levels[0].route.muted, Some(true));
+    }
+
+    #[test]
+    fn a_switch_without_sound_or_permission_changes_no_volume() {
+        let untouched = |bench: &Bench| {
+            assert!(!bench.quiet().is_some_and(|quiet| quiet.wait()));
+            assert!(bench.writes.lock().unwrap().is_empty());
+        };
+        let bench = Bench::new();
+        bench.mute(true);
+        untouched(&bench);
+        let bench = Bench::open([0.0, 0.6], [1, 2], None);
+        untouched(&bench);
+        for gates in [
+            AudioGates::default(),
+            AudioGates::select_mode(Some("validation")),
+        ] {
+            let bench = Bench::new();
+            bench.published.lock().unwrap().audio_gates = gates;
+            untouched(&bench);
+        }
+        let mut bench = Bench::new();
+        bench.control = None;
+        untouched(&bench);
+    }
+
+    #[test]
+    fn a_switch_that_never_ends_or_a_closing_alloy_returns_the_volume() {
+        let bench = Bench::new();
+        let quiet = bench.quiet().unwrap();
+        assert!(quiet.wait());
+        bench.quiet_ends();
+        assert_eq!(bench.volumes(), [0.8, 0.6]);
+        drop(quiet);
+
+        let bench = Bench::new();
+        let quiet = bench.quiet().unwrap();
+        assert!(quiet.wait());
+        let started = Instant::now();
+        assert_eq!(bench.close().0, [0.8, 0.6]);
+        assert!(started.elapsed() < Duration::from_secs(1));
+        drop(quiet);
+
+        // Given up before the silence: the volume does not stay low either.
+        let bench = Bench::new();
+        drop(bench.quiet().unwrap());
+        thread::sleep(Duration::from_millis(50));
+        bench.quiet_ends();
+        assert_eq!(bench.volumes(), [0.8, 0.6]);
+    }
+
+    /// A write that PipeWire does not confirm, at each step of the way.
+    #[test]
+    fn an_unconfirmed_write_never_leaves_game_low() {
+        for lost in 0..10 {
+            let bench = Bench::new();
+            *bench.lost.lock().unwrap() = Some(lost);
+            if let Some(quiet) = bench.quiet() {
+                assert_eq!(quiet.wait(), lost >= 5, "{lost}");
+            }
+            bench.quiet_ends();
+            assert!(bench.lost.lock().unwrap().is_none());
+            assert_eq!(bench.close(), ([0.8, 0.6], vec![]), "{lost}");
+        }
+    }
+
+    #[test]
+    fn a_crash_during_a_switch_is_undone_when_alloy_opens_again() {
+        let directory = tempfile::tempdir().unwrap();
+        let file = directory.path().join("balance.json");
+        // With the balance on, the volume that it owed is the one that returns.
+        for position in [0, 50] {
+            let _ = std::fs::remove_file(&file);
+            let mut bench = Bench::open([0.8, 0.6], [1, 2], Some(&file));
+            if position != 0 {
+                bench.balance(position);
+            }
+            let quiet = bench.quiet().unwrap();
+            assert!(quiet.wait());
+            let record = std::fs::read(&file).unwrap();
+            drop(quiet);
+            bench.quiet_ends();
+            assert_eq!(file.exists(), position != 0);
+            bench.crash(&file);
+            let before = if position == 0 { 0.8 } else { 0.4 };
+            for left in [0.0, before * 0.2, before * 0.8] {
+                std::fs::write(&file, &record).unwrap();
+                let bench = Bench::open([left, 0.6], [1, 2], Some(&file));
+                bench.settles((Some(0), [0.8, 0.6]));
+                bench.close();
+                assert!(!file.exists());
+            }
+        }
+    }
+
+    /// The base is unplugged during the switch and the same outputs come back low.
+    #[test]
+    fn outputs_that_vanish_while_low_get_their_volume_when_they_return() {
+        let bench = Bench::new();
+        let mut low = None;
+        switching(&bench, |bench| {
+            let mut state = bench.published.lock().unwrap();
+            low = Some(state.audio.clone());
+            state.audio_update(AudioState::default());
+        });
+        bench.published.lock().unwrap().audio_update(low.unwrap());
+        bench.settles((Some(0), [0.8, 0.6]));
+        assert_eq!(bench.close(), ([0.8, 0.6], vec![]));
     }
 
     fn balance(position: i16) -> AstroIntent {

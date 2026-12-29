@@ -83,6 +83,16 @@ O balanço dura enquanto o Alloy está aberto. Ao fechar pela janela ou por **Sa
 - Enquanto o Alloy não reabre, o mixer do sistema mostra o volume antigo com a saída baixa ou muda: ele guarda o volume da rota, e o Alloy escreve no nó. Mover o volume dessa saída no mixer para outro valor a traz de volta; pedir o mesmo valor, ou aumentar já no máximo, não faz nada. Reconectar a base cria saídas novas, com o volume da rota.
 - Limite: pelo código do PipeWire, tirar o mudo dessa saída no mixer também pode devolver o som dela com o balanço ainda numa ponta. Não foi ensaiado.
 
+### Volume Game durante a troca de slot
+
+O headset estala ao trocar de slot com som tocando, e não em silêncio (REF-063). Quando a troca é feita pelo Alloy, ele baixa a saída Game no computador, envia o `67` e devolve o volume (REF-090). O botão do headset fica fora do alcance.
+
+- **Quando:** só em volta do `67`. As leituras completas de antes e de depois são ouvidas normalmente. O volume desce em cinco degraus de 25 ms, espera 100 ms, e a troca sai; a volta começa 120 ms depois de a base mostrar o slot novo.
+- **Só a saída Game**, por software, no nó do PipeWire. Chat, mute e headset não mudam. O balanço continua na posição em que estava.
+- **Sem pausa:** saída no mudo ou em zero, volume não liberado para esta instância ou escrita recusada. A troca segue como antes, e nunca espera mais de 1 s pelo silêncio.
+- **O volume sempre volta:** se a troca falhar, passar de 2 s ou o Alloy fechar. Uma escrita não confirmada tem novas tentativas. Depois de uma queda, volta quando o Alloy abrir, pelo mesmo registro do balanço.
+- **Volume mudado por fora no meio da troca** fica como o usuário deixou. Exceção: abaixo de 1% de ganho, o Alloy entende que foi um toque na tecla de volume a partir do silêncio e devolve o volume de antes.
+
 ### Escrita, falha parcial e perda de rota
 
 ```text

@@ -33,6 +33,7 @@ use super::{
     a50_edit::{self, Active, Edit, Job},
     a50_hid::{HidRaw, NodePath},
     a50_memory::{self, MemoryRequest, MemorySession},
+    a50_quiet::SwitchQuiet,
 };
 use crate::{
     inventory::{Published, astro::HidReading},
@@ -909,6 +910,7 @@ fn run(
                         let handle = session.handle.as_mut().expect("handle do A50");
                         let mut transport_error = None;
                         let data_dir = blocks.root();
+                        let mut quiet = SwitchQuiet::new(shared, &target.context);
                         let result = session.memory.run(
                             job.request,
                             gates,
@@ -926,13 +928,15 @@ fn run(
                                         _ => None,
                                     };
                                 }
-                                let result = handle.transact(
-                                    &target.context,
-                                    gates,
-                                    command,
-                                    Instant::now(),
-                                    Instant::now,
-                                );
+                                let result = quiet.around(command, || {
+                                    handle.transact(
+                                        &target.context,
+                                        gates,
+                                        command,
+                                        Instant::now(),
+                                        Instant::now,
+                                    )
+                                });
                                 if let Err(error) = result {
                                     transport_error = Some(error);
                                 }

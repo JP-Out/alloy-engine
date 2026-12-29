@@ -2,7 +2,8 @@
 # Repete tirar e religar a base do A50 com o observador de áudio do Alloy aberto.
 # Tudo é de mentira e descartável: PipeWire próprio em /tmp e um /sys vazio num
 # namespace separado. Não toca no headset, no som da sessão nem no /sys real.
-# Uso, como usuário comum: diagnosticos/astro-reconexao/ensaio.sh
+# Uso, como usuário comum: diagnosticos/astro-reconexao/ensaio.sh [comando...]
+# Com um comando, roda-o nesse ambiente em vez do teste de religar a base.
 set -euo pipefail
 raiz=$(cd "$(dirname "$0")/../.." && pwd)
 area=$(mktemp -d /tmp/alloy-reconexao.XXXXXX)
@@ -11,7 +12,7 @@ trap 'kill "${servidor:-}" 2>/dev/null || true; rm -rf "$area"' EXIT
 cc -Wall -O1 -o "$area/base" "$raiz/diagnosticos/astro-reconexao/base.c" \
   $(pkg-config --cflags --libs libpipewire-0.3)
 cd "$raiz"
-teste=$(cargo test --locked -p alloy-engine --no-run --message-format=json |
+(( $# )) || teste=$(cargo test --locked -p alloy-engine --no-run --message-format=json |
   python3 -c 'import json, sys
 for linha in sys.stdin:
     item = json.loads(linha)
@@ -31,6 +32,7 @@ context.modules = [
   { name = libpipewire-module-access }
   { name = libpipewire-module-adapter }
   { name = libpipewire-module-metadata }
+  { name = libpipewire-module-link-factory }
 ]
 CONF
 export XDG_RUNTIME_DIR=$area PIPEWIRE_RUNTIME_DIR=$area
@@ -43,4 +45,4 @@ unshare --user --map-root-user --mount bash -euc '
   mount -t tmpfs descartavel /sys
   mount -t tmpfs descartavel /run
   touch /sys/alloy-test
-  exec "$1" --ignored --nocapture isolated_base_reconnection' _ "$teste"
+  exec "$@"' _ "${@:-${teste:-}}" ${teste:+--ignored --nocapture isolated_base_reconnection}

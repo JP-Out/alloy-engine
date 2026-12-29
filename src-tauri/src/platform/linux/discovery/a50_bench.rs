@@ -1972,14 +1972,210 @@ fn authorized_astro_slot_reopen() {
                 };
                 (context, query)
             },
+            None,
             next,
         ),
         "simulado" => {
             let headset = super::a50_memory::save_tests::simulated_headset();
-            slot_bench(&records, || simulated_link(&headset), next);
+            slot_bench(&records, || simulated_link(&headset), None, next);
         }
         _ => panic!("modo desconhecido"),
     }
+}
+
+/// The outputs of the headset, heard while the slot changes (REF-090).
+struct SlotSound {
+    published: Arc<std::sync::Mutex<crate::inventory::Published>>,
+    context: Context,
+}
+
+impl SlotSound {
+    /// Waits for the outputs and lets this process change their volumes.
+    fn start(
+        published: Arc<std::sync::Mutex<crate::inventory::Published>>,
+        writer: crate::platform::linux::audio::writer::Sender,
+        records: &std::path::Path,
+    ) -> (Self, impl Drop) {
+        let control = crate::inventory::release_volumes(
+            &published,
+            writer,
+            // Next to the backup of the slots: an interrupted bench is undone from it.
+            records.join("volume.json"),
+        );
+        let until = Instant::now() + Duration::from_secs(7);
+        let context = loop {
+            let state = published.lock().unwrap();
+            let mut devices = state.audio_state().levels.into_iter().filter(|level| {
+                level.route.role == alloy_core::AudioRole::GamePlayback
+                    && level.writable
+                    && level.route.channels.is_some()
+            });
+            if let Some(level) = devices.next()
+                && !state.awaits_recovery()
+            {
+                break Context {
+                    device: level.id,
+                    usb_generation: level.generation,
+                    hid_generation: 1,
+                };
+            }
+            drop(state);
+            assert!(Instant::now() < until, "saída Game do A50 não encontrada");
+            thread::sleep(Duration::from_millis(40));
+        };
+        (Self { published, context }, control)
+    }
+
+    fn game(&self) -> Option<f64> {
+        let audio = self.published.lock().unwrap().audio_state();
+        let level = audio.levels.iter().find(|level| {
+            level.id == self.context.device
+                && level.route.role == alloy_core::AudioRole::GamePlayback
+        })?;
+        Some(alloy_core::astro::audio::peak(
+            level.route.channels.as_ref()?,
+        ))
+    }
+
+    /// The volume once two readings agree: the return takes a moment after the switch.
+    fn settled(&self) -> String {
+        let mut last = None;
+        for _ in 0..20 {
+            let now = self.game();
+            if now.is_some() && now == last {
+                break;
+            }
+            last = now;
+            thread::sleep(Duration::from_millis(200));
+        }
+        last.map_or_else(|| "ausente".into(), |gain| format!("{:.1}%", gain * 100.0))
+    }
+}
+
+// REF-090 (TESTING.md). Run by diagnosticos/astro_eq_acustica/troca.py. The same switch
+// with and without the silence of the application. Only Activate is sent to the headset,
+// and the volume of the Game output on the computer goes down and back.
+#[test]
+#[ignore = "REF-090: troca o slot em uso e baixa o volume Game; exige autorização específica"]
+fn authorized_astro_slot_clicks() {
+    use crate::{inventory::Inventory, platform::linux::audio::reconnect_bench::isolated_base};
+
+    let mode = std::env::var("ALLOY_ASTRO_SWITCH_BENCH").expect("modo específico obrigatório");
+    let records = ref_record_dir();
+    let next = || std::io::stdin().lines().next()?.ok();
+    match mode.as_str() {
+        "approved-comparar" | "approved-volume" => {
+            assert_ne!(rustix::process::geteuid().as_raw(), 0);
+            let inventory = Inventory::new(None, true, None);
+            let writer = inventory.audio_writer().expect("observador indisponível");
+            let (sound, _control) = SlotSound::start(inventory.published(), writer, &records);
+            if mode == "approved-volume" {
+                println!("\nVOLUME {}", sound.settled());
+                return;
+            }
+            slot_bench(
+                &records,
+                || {
+                    let (context, mut session) = open(SLOT_BENCH_GATES, |request| {
+                        request.is_none_or(slot_bench_permits)
+                    });
+                    let device = context.clone();
+                    let query = move |request| {
+                        session.transact(
+                            &device,
+                            SLOT_BENCH_GATES,
+                            request,
+                            Instant::now(),
+                            Instant::now,
+                        )
+                    };
+                    (context, query)
+                },
+                Some(&sound),
+                next,
+            );
+        }
+        // A headset and a base that do not exist, over the isolated PipeWire.
+        "ensaio" => {
+            let headset = super::a50_memory::save_tests::simulated_headset();
+            let base = isolated_base();
+            let (sound, _control) =
+                SlotSound::start(base.published.clone(), base.observer.writer(), &records);
+            slot_bench(&records, || simulated_link(&headset), Some(&sound), next);
+        }
+        _ => panic!("modo desconhecido"),
+    }
+}
+
+/// The volume that a cut-off switch left low returns from its record, over the real
+/// identity of a PipeWire node.
+#[test]
+#[ignore = "requer o ambiente isolado de diagnosticos/astro-reconexao/ensaio.sh"]
+fn isolated_volume_left_low_is_given_back() {
+    use crate::platform::linux::audio::{
+        reconnect_bench::isolated_base, write_props::Effect, writer::AudioTarget,
+    };
+    use alloy_core::{AudioRole, astro::audio::RouteReading};
+
+    let records = tempfile::tempdir().unwrap();
+    let file = records.path().join("volume.json");
+    let base = isolated_base();
+    let (sound, control) = SlotSound::start(
+        base.published.clone(),
+        base.observer.writer(),
+        records.path(),
+    );
+    let original = sound.settled();
+    let quiet = {
+        let state = base.published.lock().unwrap();
+        state.quiet_game(&sound.context.device, sound.context.usb_generation)
+    }
+    .unwrap();
+    assert!(quiet.wait());
+    assert_eq!(sound.game(), Some(0.0));
+    let record = std::fs::read(&file).expect("registro do volume");
+    drop(quiet);
+    drop(control);
+    assert_eq!(sound.settled(), original);
+    assert!(!file.exists());
+
+    // What a killed process leaves: the output at zero and the record.
+    let level = base.published.lock().unwrap().audio_state().levels;
+    let level = level
+        .iter()
+        .find(|level| level.route.role == AudioRole::GamePlayback)
+        .unwrap();
+    let observed = RouteReading {
+        instance: level.route.instance,
+        revision: level.route.revision,
+        gains: level.route.channels.clone().unwrap(),
+        muted: level.route.muted.unwrap(),
+    };
+    let silence = vec![0.0; observed.gains.len()];
+    let target = AudioTarget {
+        id: level.id.clone(),
+        generation: level.generation,
+        role: AudioRole::GamePlayback,
+        observed,
+        last_nonzero: None,
+        require_idle: false,
+    };
+    let deadline = Instant::now() + Duration::from_millis(500);
+    let writer = base.observer.writer();
+    writer
+        .set(target, Effect::Gains(silence), deadline, || true)
+        .unwrap();
+    assert_eq!(sound.game(), Some(0.0));
+    std::fs::write(&file, record).unwrap();
+    // The balances of the first control are gone with its process.
+    base.published.lock().unwrap().forget_balances();
+    let (sound, _control) = SlotSound::start(
+        base.published.clone(),
+        base.observer.writer(),
+        records.path(),
+    );
+    assert_eq!(sound.settled(), original);
+    assert!(!file.exists());
 }
 
 const SLOT_BENCH_GATES: Gates = Gates {
@@ -2011,11 +2207,14 @@ fn simulated_link(
 }
 
 // `next` asks for "trocar" (reopen and activate at once) or "conflito" (another program
-// changes the slot while the session is away; the activation must be refused). Anything
-// else, or the end of the input, returns the slot and finishes.
+// changes the slot while the session is away; the activation must be refused). With
+// `sound`, "comum" and "silenciar" (REF-090) activate without reopening, as a click in the
+// page does; the second one silences Game. Anything else, or the end of the input,
+// returns the slot and finishes.
 fn slot_bench<Q: FnMut(Request) -> Result<Reply, OperationError>>(
     records: &std::path::Path,
     mut connect: impl FnMut() -> (Context, Q),
+    sound: Option<&SlotSound>,
     mut next: impl FnMut() -> Option<String>,
 ) {
     use std::cell::{Cell, RefCell};
@@ -2023,6 +2222,7 @@ fn slot_bench<Q: FnMut(Request) -> Result<Reply, OperationError>>(
     use super::{
         a50_backup::test_dir,
         a50_memory::{MemoryRequest, MemorySession, read_firmware, validated},
+        a50_quiet::SwitchQuiet,
     };
     use alloy_core::{
         Availability,
@@ -2046,9 +2246,21 @@ fn slot_bench<Q: FnMut(Request) -> Result<Reply, OperationError>>(
     let (context, link) = connect();
     let link = RefCell::new(Some(link));
     let sent = Cell::new(0);
+    let quiet = RefCell::new(None::<SwitchQuiet>);
+    // Volume of Game when the last activation left.
+    let heard = Cell::new(None);
     let query = |request: Request| {
-        sent.set(sent.get() + usize::from(request.modifies()));
-        (link.borrow_mut().as_mut().expect("conexão aberta"))(request)
+        let send = || {
+            sent.set(sent.get() + usize::from(request.modifies()));
+            if let (Some(sound), Request::Equalizer(EqReport::Activate(_))) = (sound, request) {
+                heard.set(sound.game());
+            }
+            (link.borrow_mut().as_mut().expect("conexão aberta"))(request)
+        };
+        match quiet.borrow_mut().as_mut() {
+            Some(quiet) => quiet.around(request, send),
+            None => send(),
+        }
     };
     // The previous handle is closed first, as the worker does.
     let mut reopen = || {
@@ -2134,14 +2346,23 @@ fn slot_bench<Q: FnMut(Request) -> Result<Reply, OperationError>>(
     while failure.is_none() {
         say("PRONTO");
         let command = next();
-        let conflict = match command.as_deref() {
-            Some("trocar") => false,
-            Some("conflito") => true,
+        let (conflict, silent) = match (command.as_deref(), sound) {
+            (Some("trocar"), _) => (false, None),
+            (Some("conflito"), _) => (true, None),
+            (Some("comum"), Some(_)) => (false, Some(false)),
+            (Some("silenciar"), Some(_)) => (false, Some(true)),
             _ => break,
         };
-        // The window was hidden and came back: the reading loses its authority.
-        reopen();
-        session.invalidate();
+        if silent.is_none() {
+            // The window was hidden and came back: the reading loses its authority.
+            reopen();
+            session.invalidate();
+        }
+        let volume = sound.map(SlotSound::settled);
+        if silent == Some(true) {
+            let sound = sound.expect("saídas de som");
+            quiet.replace(Some(SwitchQuiet::new(&sound.published, &sound.context)));
+        }
         let mut target = current % 3 + 1;
         if conflict {
             let state = read_memory(&mut |request| query(request)).expect(STOP);
@@ -2156,6 +2377,16 @@ fn slot_bench<Q: FnMut(Request) -> Result<Reply, OperationError>>(
         };
         let (result, elapsed) = run(&mut session, change);
         let writes = sent.get() - before;
+        quiet.replace(None);
+        if let (Some(sound), Some(silent)) = (sound, silent) {
+            let back = sound.settled();
+            if Some(&back) != volume.as_ref() || (heard.get() == Some(0.0)) != silent {
+                failure = Some(format!(
+                    "volume Game {volume:?}, {:?} na troca e {back} depois",
+                    heard.get()
+                ));
+            }
+        }
         match result {
             Ok(snapshot)
                 if !conflict
@@ -2216,7 +2447,12 @@ fn the_slot_bench_returns_the_slot_at_the_end_and_after_an_interruption() {
         let records = tempfile::tempdir().unwrap();
         // The input ends early, as with Ctrl+C or a closed terminal.
         let mut input = script[..commands].iter().map(ToString::to_string);
-        slot_bench(records.path(), || simulated_link(&headset), || input.next());
+        slot_bench(
+            records.path(),
+            || simulated_link(&headset),
+            None,
+            || input.next(),
+        );
         assert!(headset.state() == before);
         assert_eq!(
             ref_load(records.path(), "final.json"),
@@ -2238,6 +2474,7 @@ fn a_slot_bench_cut_off_is_undone_by_the_restore_of_the_click_bench() {
         slot_bench(
             records.path(),
             || simulated_link(&headset),
+            None,
             || Some(input.next().expect("processo encerrado").into()),
         );
     }));
