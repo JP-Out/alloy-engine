@@ -6,7 +6,7 @@ A seção _Não publicado_ acumula o que já está na `main`. O PR _Prepara a re
 
 ## [Não publicado]
 
-## [0.5.0] - 2026-12-27
+## [0.5.0] - 2026-12-28
 
 Quinta Stable, de uso pessoal (_não redistribuir_). Dispositivos suportados: **ASTRO A50 Gen 4**, **Redragon VATA PRO K580RGB-PRO ABNT2**, revisão `0105`, e **Logitech G PRO X SUPERLIGHT 2 DEX**, pelo cabo ou pelo receptor.
 
@@ -60,7 +60,8 @@ Sem mudanças em relação à [0.4.0](#040---2026-12-27).
 - VATA PRO: a cor por tecla foi testada no teclado com o canal Dev. A Stable usa o mesmo código, mas só gravou em teclado simulado. Gravação interrompida no meio e gravação sem confirmação foram testadas só com teclado simulado.
 - VATA PRO: a cor por tecla vale só no slot 0, os slots 1 e 2 seguem indisponíveis, e o ritmo da prévia é estimado. Na primeira visita à iluminação, o painel ainda muda de altura quando a leitura chega.
 - ASTRO A50: o equalizador atua só no canal Game. O headset estala ao trocar de slot, também pelo próprio botão. A causa dos bloqueios de segurança da base é desconhecida.
-- Mouse DEX: valem as limitações da [0.4.0](#040---2026-12-27).
+- Mouse DEX: parado, o mouse dorme e não responde. Depois de repor o receptor, ele fica em **Sem resposta** até ser mexido, e a carga volta em segundos.
+- Mouse DEX: valem também as limitações da [0.4.0](#040---2026-12-27).
 - Sem atualizador automático nem assinatura dos artefatos.
 
 ## [0.4.0] - 2026-12-27
