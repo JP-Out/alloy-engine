@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Evitar textos explicativos sobre o funcionamento interno da interface (tooltips e notas do tipo "como isso funciona"): manter apenas mensagens curtas que informem um fato ou um estado úteis ao usuário. Manter tudo padronizado: usar somente as cores, os tamanhos e os espaçamentos já definidos no Design System (quadro Foundations do Figma: https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65), sem inventar valores novos; se faltar um valor, defini-lo primeiro no Figma a partir dos tokens existentes. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 1 referência pendente — nenhuma de interface, nenhuma de lógica e 1 de prototipação.
+**Resumo:** 3 referências pendentes — nenhuma de interface, 2 de lógica e 1 de prototipação.
 
 ## Ordem de execução
 
@@ -186,6 +186,22 @@ Escopo aprovado pelo usuário em 26/12/2026. Os itens são independentes e podem
 | 8     | REF-088          | Balanço Chat/Game acompanha os botões do headset                         | Ensaio de leitura no A50, feito em 27/12/2026                        |
 
 A autorização do escopo não cobre gravações no teclado nem no headset: cada ensaio pede a sua.
+
+### Onda 9 — Instalação pelo pacman e acertos da v0.5.0 (v0.6.0)
+
+Escopo aprovado pelo usuário em 29/12/2026. Os itens são independentes e podem andar em paralelo, um PR por referência.
+
+| Ordem | REF     | O que é                                                        | Depende de                                                        |
+| ----- | ------- | -------------------------------------------------------------- | ----------------------------------------------------------------- |
+| 1     | REF-089 | Instalar e atualizar o Alloy pelo pacman, pelo nome            | Ok do usuário e senha para configurar o computador dele           |
+| 2     | REF-091 | Casos restantes em que desligar ou acoplar o headset trava a base | Concluída (PR #159) |
+| 3     | REF-090 | Menos estalo ao trocar de slot pelo Alloy                      | Teste de ouvido no A50                                            |
+| 4     | REF-092 | Aviso de gravação recusada por bateria baixa no mouse          | Concluída (PR #158) |
+| 5     | REF-093 | Painel de iluminação do VATA sem mudar de altura               | Concluída (PR #156) |
+
+Os testes físicos que faltam ficam para uma sessão só, no fim da onda. A aprovação do escopo não autoriza gravar nos aparelhos nem instalar nada no computador do usuário.
+
+**Fora da v0.6.0:** a REF-051 segue guardada, assim como o remapeamento de botões do mouse, de que ela depende. AUR e repositório público também ficam fora: o projeto é privado, não tem licença, e os recursos gráficos não têm autorização de redistribuição ([política de release](../RELEASE_POLICY.md#10-github-releases)).
 
 ## Interface e consistência visual
 
@@ -569,6 +585,24 @@ Ajustes de aparência, layout e padronização de componentes com referência vi
 - **Critérios de aceite:** só grade e lista ao lado do título, nos dois temas; aparelhos aparecem, somem e voltam sem busca; a falha da descoberta mantém uma saída.
 - **Relacionadas:** REF-001 e REF-011.
 - **Evidência:** [validação](../TESTING.md#ref-085--home-sem-o-botão-de-buscar-dispositivos).
+
+### REF-093 — Painel de iluminação do VATA muda de altura na primeira visita
+
+- **Data:** 29/12/2026
+- **Status:** Concluída (29/12/2026, merge do PR #156 autorizado pelo usuário). Testada só com teclado simulado. Na Onda 9 (v0.6.0).
+- **Área:** Iluminação do Redragon VATA PRO
+- **Categoria:** Interface e consistência visual
+- **Comportamento anterior:** Na primeira visita à iluminação, o painel mudava de altura quando a leitura chegava. Era uma limitação registrada na v0.5.0, que a REF-086 não resolveu.
+- **Comportamento desejado:** O painel já nasce com a altura final, ou muda sem empurrar o que está abaixo.
+- **Diretrizes:** Seguir a REF-086 e o [catálogo de animações](ANIMACOES.md). Não mostrar valores inventados antes da leitura.
+- **Critérios de aceite:**
+  - Da abertura da tela até o fim da primeira leitura, nenhum bloco muda de posição, nos dois temas e nos dois idiomas.
+  - Vale também para efeitos com menos controles e para a janela estreita, ou o limite fica registrado.
+- **Solução:** A espera usa a forma do último efeito lido, guardado entre aberturas, com "—" no lugar dos valores.
+- **Limites:** O painel ainda pode mudar de altura uma vez na primeira leitura de todas, sem efeito guardado, e quando o efeito foi trocado fora do Alloy. No Customizável, também a 420 px ou menos de janela.
+- **Resultado:** [validação da REF-093](../TESTING.md#ref-093--painel-do-vata-parado-na-primeira-visita).
+- **Relacionadas:** REF-086.
+- **Evidência:** limitação conhecida da v0.5.0 no [CHANGELOG](../CHANGELOG.md).
 
 ## Lógica e comportamento funcional
 
@@ -976,6 +1010,67 @@ Ajustes de regras, estados, navegação e interação. Inclui, futuramente, regr
   - Leituras e gravações da memória dos slots continuam exclusivas enquanto ativas.
 - **Dependências e referências:** REF-035/036 (cabeçalho global); ASTRO_A50.md (telemetria); TESTING.md (leitura HID somente leitura).
 - **Evidência:** Teste do usuário com o A50 físico e a build Dev da `main` (`e57730e`) em 21/12/2026, com `ALLOY_ASTRO_HID_READ=read-only`, perfil descartável e o acesso ao `hidraw3` (interface 06) concedido pelo `uaccess` da regra `70-alloy-engine.rules`, sem ACL manual.
+
+### REF-089 — Instalar e atualizar o Alloy pelo pacman, pelo nome
+
+- **Data:** 29/12/2026
+- **Status:** Pendente. Na Onda 9 (v0.6.0).
+- **Área:** Empacotamento e distribuição
+- **Categoria:** Lógica e comportamento funcional
+- **Comportamento atual:** Cada versão é instalada com `pacman -U` e o caminho do arquivo baixado da release.
+- **Comportamento desejado:** `sudo pacman -S alloy-engine` instala, e `sudo pacman -Syu` traz a versão nova junto com o sistema.
+- **Proposta:** Um repositório do pacman numa pasta do computador do usuário, criado com `repo-add` e declarado no `pacman.conf` com `Server = file://…`. Um roteiro baixa a release, confere o `SHA256SUMS` e atualiza o repositório.
+- **Diretrizes:**
+  - Conferir em Arch limpo se o usuário de download do pacman consegue ler a pasta escolhida.
+  - Definir a verificação do repositório: o pacote não é assinado hoje.
+  - Não guardar credenciais no repositório nem no `pacman.conf`.
+  - Uma versão nova só entra na pasta por ação do usuário; não é atualização automática.
+  - Atualizar a RELEASE_POLICY.md e o README.md.
+- **Critérios de aceite:**
+  - Em Arch limpo: instalar pelo nome, atualizar pelo `-Syu`, voltar à versão anterior e remover o repositório.
+  - Um pacote com hash errado não entra no repositório.
+  - Uma pasta ausente ou vazia não deixa o usuário sem saber como recuperar o `pacman -Syu`.
+- **Relacionadas:** [política de release](../RELEASE_POLICY.md).
+- **Evidência:** ideia do usuário por voz em 27/12/2026; escopo aprovado em 29/12/2026.
+
+### REF-090 — Menos estalo ao trocar de slot pelo Alloy
+
+- **Data:** 29/12/2026
+- **Status:** Pendente. Na Onda 9 (v0.6.0).
+- **Área:** Equalizador do ASTRO A50
+- **Categoria:** Lógica e comportamento funcional
+- **Comportamento atual:** O headset estala ao trocar de slot com som tocando, pelo Alloy ou pelo próprio botão. Na REF-063, o botão estalou com som e não em silêncio.
+- **Comportamento desejado:** Trocar de slot pelo Alloy com menos estalo. O botão do headset fica fora do alcance.
+- **Hipótese, sem prova:** baixar o volume Game no computador durante a troca e devolvê-lo em seguida evita o estalo.
+- **Diretrizes:**
+  - O volume e o mudo originais voltam sempre, inclusive com falha, desconexão, fechamento do Alloy ou mudança feita pelo usuário durante a troca.
+  - Respeitar o balanço (REFs 018, 071 e 088) e não tocar na saída Chat.
+  - Não propor medição pelo microfone do headset, descartada pelo usuário.
+- **Critérios de aceite:**
+  - Comparação às cegas, de ouvido, no A50. Se não estalar menos, a mudança não entra.
+  - A pausa no som é curta e aceita pelo usuário.
+- **Relacionadas:** REF-056 e REF-063.
+- **Evidência:** limitação conhecida da v0.5.0 e resultado da REF-063.
+
+### REF-091 — Headset desligado ou acoplado ainda bloqueia a base em alguns casos
+
+- **Data:** 29/12/2026
+- **Status:** Concluída (29/12/2026, merge do PR #159). Testada só com o A50 simulado; a trava não deve ser provocada no aparelho. Na Onda 9 (v0.6.0).
+- **Área:** Comunicação com o ASTRO A50
+- **Categoria:** Lógica e comportamento funcional
+- **Comportamento anterior:** O PR #153 corrigiu o headset desligado durante as leituras da tela. A base ainda era bloqueada se o headset fosse posto no suporte nesse momento e ela respondesse "acoplado", ou se ele sumisse durante a leitura e a gravação dos slots e as mudanças nos ajustes.
+- **Comportamento desejado:** Quando a base prova que o headset está desligado ou acoplado, uma leitura sem resposta não bloqueia o USB.
+- **Diretrizes:**
+  - Manter o bloqueio quando a base não responde ou a prova é ambígua.
+  - Numa escrita ou gravação sem confirmação, manter o bloqueio, salvo prova de que o comando não foi enviado.
+  - Não provocar a trava no A50 real.
+- **Critérios de aceite:**
+  - Testes que forçam o headset a sumir em cada consulta, desligado e acoplado, inclusive na leitura dos slots.
+  - Testes que mostram o bloqueio mantido nos casos ambíguos e nas escritas sem confirmação.
+- **Limites:** Se a base real demorar a dizer "acoplado" ou "desligado", ainda bloqueia. Base muda ou que diz "ligado", e escrita ou releitura depois dela sem resposta, continuam bloqueando de propósito.
+- **Resultado:** [validação da REF-091](../TESTING.md#ref-091--headset-que-some-sem-bloquear-a-base).
+- **Relacionadas:** REF-068.
+- **Evidência:** limites registrados no [TESTING.md](../TESTING.md#ref-088--balanço-que-acompanha-os-botões-do-headset).
 
 ## Prototipação e Design System (Figma)
 
@@ -2251,3 +2346,20 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 - **Resultado:** [validação da REF-088](../TESTING.md#ref-088--balanço-que-acompanha-os-botões-do-headset).
 - **Relacionadas:** REF-018, REF-071 e REF-070.
 - **Evidência:** pedido do usuário por voz em 26/12/2026.
+
+### REF-092 — Avisar que o mouse recusou a gravação por bateria baixa
+
+- **Data:** 29/12/2026
+- **Status:** Concluída (29/12/2026, merge do PR #158). Protótipo aprovado pelo usuário no mesmo dia. O aviso só foi testado com mouse simulado. Na Onda 9 (v0.6.0).
+- **Área:** Controles do Logitech DEX
+- **Categoria:** Prototipação e Design System (aviso novo)
+- **Comportamento anterior:** O Alloy reconhecia a recusa por carga baixa ao gravar no mouse, mas a tela não dizia esse motivo.
+- **Comportamento desejado:** Uma mensagem curta diz que a bateria está baixa e que nada foi gravado. Os ajustes continuam como "Não gravado".
+- **Diretrizes:** Desenhar primeiro no Figma, nos dois temas, com os componentes existentes. Textos em português e inglês. Não gravar no mouse real para testar.
+- **Critérios de aceite:**
+  - Com o mouse simulado em carga baixa, o motivo aparece e os ajustes continuam pendentes.
+  - As outras falhas de gravação mantêm o próprio texto.
+- **Protótipo:** [prancha no Figma](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=1001-131199).
+- **Resultado:** [validação da REF-092](../TESTING.md#ref-092--recusa-por-bateria-baixa).
+- **Relacionadas:** REF-050.
+- **Evidência:** `Failure::LowBattery` no código e escopo aprovado pelo usuário em 29/12/2026.

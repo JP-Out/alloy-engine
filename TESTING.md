@@ -3437,6 +3437,32 @@ Com a opção desligada, nenhuma animação foi criada.
 
 **Não ensaiado:** o computador do usuário, os aparelhos reais e o tempo real de cada leitura.
 
+## REF-093 — Painel do VATA parado na primeira visita
+
+29/12/2026, sem teclado real, com IPC simulado e 19 efeitos. A espera desenha os controles do último efeito lido, com "—", e esse efeito fica guardado entre aberturas (`alloy-engine:vata-effect`, no `localStorage` da janela). Ele não é mostrado nem enviado ao teclado. Sem ele, a espera mostra só efeito e brilho, que todo efeito tem.
+
+**Automatizado.** `tests/dom/wait.test.mjs`: em cada efeito, com e sem o efeito guardado, os controles da espera continuam nos mesmos lugares depois da leitura, e nenhum valor nem o nome do efeito aparece antes dela; um valor guardado inválido não conta. Frontend: 256 testes de unidade e 345 em DOM simulado, sem falha.
+
+**Medido no Chromium**, 19 efeitos a 1280, 900, 560 e 360 px:
+
+| Situação                                  | Painel muda de altura | Um controle some ou sai do lugar |
+| ----------------------------------------- | --------------------- | -------------------------------- |
+| v0.5.0, primeira visita                   | 59 de 76              | 24 de 76                         |
+| Efeito já lido neste computador           | 1 de 76               | 1 de 76                          |
+| Nenhum efeito lido ainda                  | 76 de 76, para baixo  | 3 de 76                          |
+
+As duas últimas linhas deram o mesmo no escuro em português e no claro em inglês.
+
+**Limites.**
+
+- Primeira leitura de todas: os outros controles entram abaixo, e o painel cresce para baixo, sem nada depois dele. No **Customizável** com a janela a 900 px ou menos, a prévia também cresce e empurra o painel.
+- Efeito trocado fora do Alloy desde a última leitura: a espera tem a forma do efeito anterior, e o painel pode mudar de altura uma vez. Efeito e brilho ficam no lugar, salvo no caso do **Customizável** acima.
+- **Customizável** a 420 px ou menos: as cores em uso quebram a linha e somam 40 px.
+
+**Aplicativo compilado**, no WebKitGTK 2.52.6, com o teclado de bancada e a leitura atrasada em 4 s só na cópia do ensaio: aberto, lido, encerrado com SIGTERM e aberto de novo. Na segunda abertura a espera já tinha os três controles do Spectrum.
+
+**Não ensaiado:** o teclado real e o computador do usuário.
+
 ## REF-088 — Balanço que acompanha os botões do headset
 
 **No A50 real, só leitura, 27/12/2026.** Um roteiro à parte, sem o aplicativo, consultou `0x72` uma vez por segundo enquanto o usuário apertava os botões: 50 consultas, todas respondidas, nenhum relatório espontâneo. Parado em 126; Game até 255 (206 no caminho); Chat até 0 (200, 160, 70, 10); volta por 80 até 130. O balanço padrão, `0x77`, ficou em 126 antes e depois.
