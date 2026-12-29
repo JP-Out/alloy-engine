@@ -62,7 +62,7 @@ Sem mudanças em relação à [0.4.0](#040---2026-12-27).
 - ASTRO A50: o equalizador atua só no canal Game. O headset estala ao trocar de slot, também pelo próprio botão. A causa dos bloqueios de segurança da base é desconhecida.
 - Mouse DEX: parado, o mouse dorme e não responde. Depois de repor o receptor, ele fica em **Sem resposta** até ser mexido, e a carga volta em segundos.
 - Mouse DEX: valem também as limitações da [0.4.0](#040---2026-12-27).
-- VATA PRO: as setas na direção e na paleta foram testadas só com teclado simulado.
+- VATA PRO: no teclado real, as setas na direção foram conferidas só a olho: a luz mudou de sentido a cada seta, mas a leitura automática não comprovou a mudança ([registro](TESTING.md#setas-na-direção-no-vata-real-29122026)). Na paleta, foram testadas só com teclado simulado.
 - A 0.5.0 foi testada fora do GitHub, com as mesmas verificações do CI, que está desativado ([exceção](RELEASE_POLICY.md#9-critérios-de-aceite-de-uma-stable)).
 - Sem atualizador automático nem assinatura dos artefatos.
 

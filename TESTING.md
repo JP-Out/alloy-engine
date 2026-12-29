@@ -3278,7 +3278,20 @@ Compilado do commit `fa67ea7`: a `main` `4eff48f`, a versão e a correção do P
 - **Headset desligado e religado com Controles aberta:** a base não ficou bloqueada, e a barra voltou a acompanhar.
 - **Sobre** mostrou `fa67ea7`.
 
-**Sem prova no aparelho:** o headset desligar exatamente entre o estado e a consulta seguinte, e as setas do VATA.
+**Sem prova no aparelho:** o headset desligar exatamente entre o estado e a consulta seguinte, e as setas na paleta do VATA.
+
+### Setas na direção, no VATA real (29/12/2026)
+
+Com o `fa67ea7` instalado, a partir do Corredor, com autorização do responsável para as gravações.
+
+- **Visto por ele:** o contorno apareceu inteiro em **Direção**, e a luz mudou de sentido a cada seta. A direção também mudou na tela.
+- **Leitura automática: inconclusiva.** As duas leituras do teclado, uma depois de cada seta, vieram iguais, e não comprovaram a mudança.
+- **Causa não provada.** O roteiro lê uns 2 s depois de a tela mudar. A segunda seta pode ter vindo antes da primeira leitura, ou essa leitura pode ter vindo antes da gravação: a tela mostra a escolha enquanto a gravação está em curso, com os controles travados, e volta ao valor lido se ela falhar. Isso é intencional e vale para os outros ajustes do teclado.
+- **No fim:** o Corredor voltou, e a iluminação foi conferida igual à de antes.
+
+### Verificações do CI, fora do GitHub (29/12/2026)
+
+O CI do GitHub está desativado, e o responsável repetiu a [exceção](RELEASE_POLICY.md#9-critérios-de-aceite-de-uma-stable) só para esta versão. No commit `bdb402f`, num Arch limpo, os comandos dos três jobs passaram: 7 testes do classificador, 256 e 343 da interface e 612 do workspace Rust (22 ignorados, que pedem aparelho ou sessão real), mais versão, Prettier, ESLint, tipos, compilação da interface, `fmt`, contratos e Clippy. O binário de release é o do pacote. Depois dele, só mudou texto.
 
 ## REF-087 · Painéis no centro da janela
 
@@ -3306,7 +3319,7 @@ Medido em 26/12/2026 no WebKitGTK do contêiner, com a interface compilada e IPC
 - **Tela** (WebKitGTK em X11, IPC simulado com 250 ms por alteração, temas claro e escuro, mouse e teclado do sistema), com A Nuvem e Surmount: Tab, as quatro setas, Espaço na opção marcada (nada é enviado), seta segurada por 1,5 s (uma alteração), Tab e Shift+Tab saindo e voltando, e seta depois de um clique. O contorno só aparece depois de Tab.
 - **Corrigido no ensaio:** a borda do grupo de direção cortava o contorno de foco, que agora fica por dentro.
 - **Revisão** (26/12/2026, `b43a2e4`), no aplicativo compilado com VATA simulado, nos dois temas: sem defeitos. Setas em sequência rápida podem valer como uma, porque o grupo fica desabilitado até a alteração terminar.
-- **Não ensaiado:** o teclado real.
+- **No teclado real (29/12/2026):** a direção, [vista pelo usuário](#setas-na-direção-no-vata-real-29122026), com a leitura automática inconclusiva. A paleta não foi ensaiada nele.
 
 ## REF-084 · Foto inclinada no recorte largo
 
