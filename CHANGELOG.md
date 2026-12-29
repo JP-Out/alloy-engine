@@ -6,10 +6,6 @@ A seção _Não publicado_ acumula o que já está na `main`. O PR _Prepara a re
 
 ## [Não publicado]
 
-### Adicionado
-
-- Instalação e atualização pelo nome: `packaging/arch/repositorio.sh` cria um repositório do pacman no computador, e o Alloy passa a ser instalado com `sudo pacman -S alloy-engine` e atualizado com o sistema pelo `sudo pacman -Syu`. Cada versão nova entra com `repositorio.sh atualizar`.
-
 ### Alterado
 
 - Mouse DEX: quando a gravação é recusada por bateria baixa, a tela diz esse motivo e que nada foi gravado. Antes, só aparecia "Falha na gravação".

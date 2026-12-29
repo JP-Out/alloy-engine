@@ -29,6 +29,11 @@ export function useKeysDraft(id: string) {
   return [draft, set] as const;
 }
 
+/** Há cores escolhidas que ainda não foram gravadas em algum teclado. */
+export function usePendingKeys() {
+  return useSyncExternalStore(subscribe, () => drafts.size > 0);
+}
+
 /** Usado pelos testes para isolar casos. */
 export function resetKeysDrafts() {
   drafts.clear();

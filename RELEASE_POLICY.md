@@ -419,7 +419,7 @@ Toda mudança incompatível de dados ou comportamento aparece na seção *Incomp
 | Situação | Procedimento |
 | --- | --- |
 | Primeira instalação | Executar o passo de perfil limpo e a importação dos registros de segurança (§2, D6) antes de abrir a Stable e antes de qualquer operação física |
-| Atualizar | Encerrar a Stable e executar `pacman -U alloy-engine-X.Y.Z-N-x86_64.pkg.tar.zst` ou, com o [repositório local](#repositório-local-do-pacman), `repositorio.sh atualizar` e `pacman -Syu`. O pacman não toca nos diretórios pessoais, então preferências, presets e registros ficam preservados |
+| Atualizar | Encerrar a Stable e executar `pacman -U alloy-engine-X.Y.Z-N-x86_64.pkg.tar.zst`. O pacman não toca nos diretórios pessoais, então preferências, presets e registros ficam preservados |
 | Migração SQLite | Na abertura, migrar em sequência e em uma transação. Antes de qualquer migração que altere `user_version`, o banco é copiado para `backups/preferences-v<schema>-<UTC>.sqlite3` no diretório do canal, e a migração é recusada se a cópia falhar (implementado na 06.6.4, [detalhes](#detalhes-da-implementação-0664)) |
 | Banco de versão superior | O banco com `user_version` maior é recusado com `newer_database` e preservado intacto, sem cópia nem escrita ao lado. A interface explica que as preferências vieram de uma versão mais nova e indica *Retorno para versões anteriores* no changelog |
 | Retornar a uma release anterior | Encerrar a Stable, consultar *Retorno para versões anteriores* no changelog das versões envolvidas e instalar o pacote anterior pelo cache do pacman ou pelo GitHub Releases. O retorno só é considerado seguro quando o schema e a compatibilidade semântica foram avaliados (§6). Caso contrário, restaurar manualmente o backup feito antes da migração e aceitar a perda das alterações posteriores. Nunca há downgrade silencioso de banco |
@@ -429,20 +429,6 @@ Toda mudança incompatível de dados ou comportamento aparece na seção *Incomp
 | Limpeza manual | Remover os diretórios do identifier Stable só por decisão do usuário. Antes de apagar registros de recuperação, na raiz ou nos legados, seguir a [retenção dos registros do EQ](DATA_MODEL.md#retenção-dos-registros-do-eq), porque um registro pode ser o único backup do estado original do headset |
 
 **Decisão.** Não há atualizador automático. A Stable não verifica novas versões por rede.
-
-### Repositório local do pacman
-
-`packaging/arch/repositorio.sh` (REF-089) permite instalar pelo nome e atualizar pelo `pacman -Syu`. Os comandos estão no [README](README.md#instalar-e-atualizar-pelo-nome).
-
-- **Só por ação do usuário.** Uma versão entra no repositório quando ele roda `atualizar`. O `pacman -Syu` lê a pasta local e não consulta o GitHub.
-- **Pasta `/srv/alloy-engine`, do root.** O pacman baixa como o usuário `alpm`, que não lê uma pasta pessoal `0700`. Como o pacote não é assinado, quem escreve na pasta instala código como root; por isso ela não pertence ao usuário comum.
-- **Verificação.** O repositório usa `SigLevel = Never`. No lugar da assinatura, o script confere o `SHA256SUMS` da release e o nome, a versão e a arquitetura de dentro do pacote, e repete a conferência na cópia já do root, antes de publicá-la. O pacman confere depois o hash gravado na base. Isso detecta arquivo trocado ou corrompido, mas não protege contra uma conta do GitHub invadida, que pode trocar o pacote e o `SHA256SUMS`.
-- **Credenciais.** O acesso ao GitHub é o do `gh` do usuário. Nada dele vai para a pasta nem para o `pacman.conf`.
-- **`pacman.conf`.** O bloco fica no fim, depois dos repositórios do sistema, que vencem num nome repetido. O arquivo anterior fica em `/etc/pacman.conf.antes-do-alloy`. O bloco traz escrito como recuperar o `-Syu` se a pasta sumir.
-- **Voltar.** `atualizar X.Y.Z` passa a oferecer a versão anterior, e assim o `-Syu` seguinte não traz a nova de volta. A volta em si é o passo 3 do [retorno](#retorno-a-uma-versão-anterior), com o pacote de `/srv/alloy-engine`.
-- **Uso pessoal.** O repositório é uma pasta de cada computador, sem publicação. AUR e repositório público seguem as regras da release pública (§10).
-
-O ensaio em Arch limpo está em [TESTING.md](TESTING.md#ref-089--instalar-e-atualizar-pelo-pacman).
 
 ### Retorno a uma versão anterior
 

@@ -3504,24 +3504,3 @@ Só com A50 simulado, em 29/12/2026. A trava não foi provocada no aparelho real
 | Leitura dos slots com a base dizendo "ligado" | Não ensaiado | Bloqueou, como deve |
 
 **Não ensaiado:** o que a base real responde logo depois de o headset ir para o suporte. Se ela demorar a dizer "acoplado" ou "desligado", ainda bloqueia.
-
-## REF-089 — Instalar e atualizar pelo pacman
-
-Ensaio de 29/12/2026 num Arch limpo (`pacstrap base sudo github-cli`, pacman 7.1.0, `DownloadUser = alpm`), em contêiner, com pacman e sudo reais e os pacotes publicados da 0.4.0 e da 0.5.0 baixados do GitHub pelo script. Nada foi feito no computador do usuário.
-
-| Caso | Resultado |
-| --- | --- |
-| Instalar pelo nome | `pacman -Syu alloy-engine` instalou a 0.4.0 com as dependências; auxiliar do VATA `root:alloy-hid 2755` |
-| Atualizar | `repositorio.sh atualizar` publicou a 0.5.0, e um `pacman -Syu` sem nomes a trouxe |
-| Hash errado | Recusado antes do sudo e também na parte com root; base do repositório inalterada |
-| Outro pacote com o nome do Alloy e hash certo | Recusado pelo conteúdo do `.PKGINFO` |
-| Voltar para a 0.4.0 | `atualizar 0.4.0` e `pacman -U`; o `-Syu` seguinte não trouxe a 0.5.0 |
-| Pasta ausente ou vazia | O `-Syu` inteiro para com `failed retrieving file 'alloy-engine.db'`. `estado` diz o que fazer. `atualizar` refez a pasta, inclusive com `umask 077`; apagar o bloco à mão também recuperou o `-Syu` |
-| Pacote alterado dentro da pasta | O pacman recusou, com tamanho diferente e com o mesmo tamanho. Um `.part` ficava no cache e impedia a instalação seguinte; o script passou a removê-lo, e o caso foi repetido com sucesso |
-| Pasta em `/home` com `0700` | O pacman não a lê, o que confirma a escolha de `/srv` |
-| Sem login no `gh`, versão inexistente, senha do sudo recusada | Saída 1, com o motivo |
-| Outra seção `[alloy-engine]` ou `pacman.conf` inválido | `configurar` recusa antes de publicar, sem criar a pasta. A recusa na parte com root, ao declarar ou remover, não deixa arquivo temporário em `/etc` |
-| Remover | `pacman.conf` idêntico ao original, `-Syu` normal e Alloy instalado. Um arquivo alheio na pasta foi mantido |
-| Credenciais | Token ausente de `/etc`, `/srv`, `/tmp` e da pasta pessoal |
-
-`tests/packaging.test.mjs` repete a recusa por hash errado. Falta rodar no computador do usuário, com a autorização dele.

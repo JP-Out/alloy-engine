@@ -271,6 +271,36 @@ commit: string | null, system: string, architecture: string, session: string, tr
  * Whether the application is registered to start with the session.
  */
 autostartEnabled: boolean, };
+export type UpdatePhase = "unavailable" | "current" | "checking" | "downloading" | "ready" | "applying" | "failed" | "reverted";
+export type UpdateStatus = { phase: UpdatePhase, 
+/**
+ * Versão em execução.
+ */
+current: string, 
+/**
+ * Versão nova, quando há uma.
+ */
+version: string | null, 
+/**
+ * Novidades, uma por item, nos dois idiomas.
+ */
+notes: Array<string>, notesEn: Array<string>, 
+/**
+ * Porcentagem do download, quando o tamanho é conhecido.
+ */
+progress: number | null, 
+/**
+ * Última conferência concluída, em segundos desde 1970.
+ */
+checkedAt: number | null, 
+/**
+ * A versão nova muda o acesso aos aparelhos: o sistema pede a senha.
+ */
+needsPassword: boolean, 
+/**
+ * Confere e baixa sem ninguém pedir.
+ */
+automatic: boolean, };
 export type WindowFrame = { 
 /**
  * The application draws the window controls, in place of the system bar.
