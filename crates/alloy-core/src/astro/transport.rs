@@ -182,7 +182,8 @@ impl<T: ReportIo> HidSession<T> {
 
     /// One request of an operation that may write. Until its first write, a reading
     /// without an answer may be of a headset that left. The write itself, and every
-    /// reading after it, keep the strict rule of `transact`.
+    /// reading after it, keep the strict rule of `transact`. Once the headset left, the
+    /// operation is over: nothing else is sent, even if the caller goes on.
     pub fn step(
         &mut self,
         expected: &Context,
@@ -191,6 +192,9 @@ impl<T: ReportIo> HidSession<T> {
         progress: &mut Progress,
         now: impl Fn() -> Instant,
     ) -> Result<Reply, OperationError> {
+        if progress.away.is_some() {
+            return Err(OperationError::NotAuthorized);
+        }
         progress.sent |= request.modifies();
         if progress.sent {
             return self.transact(expected, gates, request, now(), &now);

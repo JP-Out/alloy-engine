@@ -2737,6 +2737,8 @@ pub(super) mod save_tests {
     #[derive(Clone, Copy, Debug, PartialEq)]
     enum Silence {
         Left(HeadsetState),
+        /// On its stand only until the base says so. Then everything answers again.
+        Back,
         BaseSaysOn,
         Base,
     }
@@ -2760,9 +2762,17 @@ pub(super) mod save_tests {
             let mut device = self.device.borrow_mut();
             if device.requests.len() == self.at {
                 self.silent = true;
-                if let Silence::Left(headset) = self.silence {
-                    device.headset = headset;
+                match self.silence {
+                    Silence::Left(headset) => device.headset = headset,
+                    Silence::Back => device.headset = HeadsetState::Docked,
+                    Silence::BaseSaysOn | Silence::Base => {}
                 }
+            } else if self.silence == Silence::Back
+                && self.silent
+                && device.requests.len() == self.at + 4
+            {
+                self.silent = false;
+                device.headset = HeadsetState::On;
             }
             let lost = device.requests.len() == self.at
                 || self.silent && (self.silence == Silence::Base || request.reads_headset());
@@ -2897,6 +2907,7 @@ pub(super) mod save_tests {
             for silence in [
                 Silence::Left(HeadsetState::Off),
                 Silence::Left(HeadsetState::Docked),
+                Silence::Back,
                 Silence::BaseSaysOn,
                 Silence::Base,
             ] {
@@ -2905,7 +2916,9 @@ pub(super) mod save_tests {
                 let settings = matches!(request, MemoryRequest::SaveSettings { .. });
                 let (result, blocked, away) = bench.run_on_wire(request, first + index, silence);
                 let sent = writes.is_some_and(|write| write <= index);
-                let forgiven = matches!(silence, Silence::Left(_)) && !sent && lost.reads_headset();
+                let forgiven = matches!(silence, Silence::Left(_) | Silence::Back)
+                    && !sent
+                    && lost.reads_headset();
                 let case = format!("pedido {index} ({lost:?}), {silence:?}");
                 assert_eq!(away, forgiven, "{case}");
                 assert_eq!(blocked.is_some(), !forgiven, "{case}");
@@ -2963,6 +2976,19 @@ pub(super) mod save_tests {
             revision: bench.session.revision,
             intent: EqPhysicalIntent::Activate { slot: 1 },
         });
+        // After a reopened session it reads the memory and the firmware again first, and
+        // goes on without the firmware of a headset that left.
+        leave_at_every_request(
+            || {
+                let mut bench = read_bench();
+                bench.session.invalidate();
+                bench
+            },
+            |bench| MemoryRequest::Change {
+                revision: bench.session.revision,
+                intent: EqPhysicalIntent::Activate { slot: 1 },
+            },
+        );
         leave_at_every_request(read_bench, |bench| MemoryRequest::Change {
             revision: bench.session.revision,
             intent: EqPhysicalIntent::ApplyBands {
