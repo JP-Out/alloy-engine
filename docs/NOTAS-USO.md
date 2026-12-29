@@ -170,6 +170,8 @@ Os itens 1 e 2 andam em sequência; os itens 3 a 6 são independentes e podem an
 
 ### Onda 8 — Pesquisa, cor por tecla, bloqueio do A50 e acertos pequenos (v0.5.0)
 
+**Concluída em 29/12/2026**, com a publicação da v0.5.0.
+
 Escopo aprovado pelo usuário em 26/12/2026. Os itens são independentes e podem andar em paralelo. Desenho, investigação e código em branch podem começar já; o merge de código esperava a v0.4.0, publicada em 27/12/2026.
 
 | Ordem | REF              | O que é                                                                  | Depende de                                                           |
@@ -2159,7 +2161,7 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 ### REF-083 — Setas do teclado nos grupos de opções do VATA
 
 - **Data:** 26/12/2026
-- **Status:** Concluída (27/12/2026, merge do PR #140, autorizado pelo usuário). Revisada em outra sessão do Claude, sem defeitos, no commit `b43a2e4`. Na Onda 8 (v0.5.0). Falta ver no teclado real.
+- **Status:** Concluída (27/12/2026, merge do PR #140, autorizado pelo usuário). Revisada em outra sessão do Claude, sem defeitos, no commit `b43a2e4`. Na Onda 8 (v0.5.0). No teclado real, em 29/12/2026, o usuário viu a direção mudar pelas setas ([registro](../TESTING.md#setas-na-direção-no-vata-real-29122026)); a paleta não foi ensaiada nele.
 - **Área:** Teclado / Iluminação / Direção e paleta
 - **Categoria:** Lógica
 - **Comportamento atual:** Os botões de direção e de paleta se declaram como grupo de opções (`radiogroup`), mas as setas não trocam a opção; só Tab com Espaço ou Enter.

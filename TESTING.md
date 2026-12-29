@@ -3293,6 +3293,21 @@ Com o `fa67ea7` instalado, a partir do Corredor, com autorização do responsáv
 
 O CI do GitHub está desativado, e o responsável repetiu a [exceção](RELEASE_POLICY.md#9-critérios-de-aceite-de-uma-stable) só para esta versão. No commit `bdb402f`, num Arch limpo, os comandos dos três jobs passaram: 7 testes do classificador, 256 e 343 da interface e 612 do workspace Rust (22 ignorados, que pedem aparelho ou sessão real), mais versão, Prettier, ESLint, tipos, compilação da interface, `fmt`, contratos e Clippy. O binário de release é o do pacote. Depois dele, só mudou texto.
 
+### Pacote da release v0.5.0 (29/12/2026)
+
+O responsável aprovou o merge do PR #152, a tag, a publicação e a instalação. Compilado num Arch limpo, fora do computador do usuário.
+
+| Passo | Resultado |
+| --- | --- |
+| Tag | Anotada `v0.5.0` (objeto `6b8abf9`) no commit de merge `80899f3baf5e0eada7f987cb0d97d824076b93b4`, criada no computador do usuário em 29/12/2026 e enviada ao GitHub |
+| Origem | `make-source.sh` no commit do merge, antes da tag. Repetido depois com `v0.5.0`, deu a mesma receita e a mesma soma de origem |
+| Compilações | Duas com `makepkg`, no mesmo Arch limpo dos candidatos, sem `makechrootpkg`. Os 62 itens instalados têm tipo, modo, dono e conteúdo idênticos. O `.PKGINFO` saiu igual, e o `.BUILDINFO` só difere na pasta da compilação. No `.MTREE`, só muda a soma do `.BUILDINFO`. Pacote da primeira: `alloy-engine-0.5.0-1-x86_64.pkg.tar.zst`, 5.531.981 bytes, SHA256 `9358ad986befe835d1453228d86537ac3ee413b6676857a46d5cd71e778d8f69` |
+| Conteúdo | Mesmos itens da 0.4.0 e os mesmos cinco avisos do `namcap` |
+| Atualização e volta, em chroot | 0.4.0, candidato anterior, final, 0.4.0 e final, com o auxiliar em `root:alloy-hid` e modo `2755` |
+| Instalação simulada | Uma passagem completa e uma com a janela fechada na hora da senha, sem gravação nos aparelhos |
+| Sistema real | Instalado entre 01:09 e 01:10 por cima do terceiro candidato. O programa é idêntico ao do pacote, e **Sobre** mostra `80899f3`. Nada foi gravado nos aparelhos, e o Alloy do usuário voltou aberto |
+| Publicação | GitHub Releases `v0.5.0`, às 00:57 (horário de Brasília), com o ok do responsável, o pacote e o `SHA256SUMS`. O pacote baixado da release é idêntico ao local, e o SHA256 informado pela API é o mesmo |
+
 ## REF-087 · Painéis no centro da janela
 
 Medido em 26/12/2026 no WebKitGTK do contêiner, com a interface compilada e IPC simulado, nas Configurações do Alloy e em todas as telas do A50, do VATA PRO e do DEX. Margens dos painéis até as bordas da janela, esquerda e direita, com a barra de rolagem sobreposta:
