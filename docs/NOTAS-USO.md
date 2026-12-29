@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Evitar textos explicativos sobre o funcionamento interno da interface (tooltips e notas do tipo "como isso funciona"): manter apenas mensagens curtas que informem um fato ou um estado úteis ao usuário. Manter tudo padronizado: usar somente as cores, os tamanhos e os espaçamentos já definidos no Design System (quadro Foundations do Figma: https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65), sem inventar valores novos; se faltar um valor, defini-lo primeiro no Figma a partir dos tokens existentes. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 5 referências pendentes — 1 de interface, 3 de lógica e 1 de prototipação.
+**Resumo:** 4 referências pendentes — 1 de interface, 2 de lógica e 1 de prototipação.
 
 ## Ordem de execução
 
@@ -194,7 +194,7 @@ Escopo aprovado pelo usuário em 29/12/2026. Os itens são independentes e podem
 | Ordem | REF     | O que é                                                        | Depende de                                                        |
 | ----- | ------- | -------------------------------------------------------------- | ----------------------------------------------------------------- |
 | 1     | REF-089 | Instalar e atualizar o Alloy pelo pacman, pelo nome            | Ok do usuário e senha para configurar o computador dele           |
-| 2     | REF-091 | Casos restantes em que desligar ou acoplar o headset trava a base | —                                                              |
+| 2     | REF-091 | Casos restantes em que desligar ou acoplar o headset trava a base | Concluída (PR #159) |
 | 3     | REF-090 | Menos estalo ao trocar de slot pelo Alloy                      | Teste de ouvido no A50                                            |
 | 4     | REF-092 | Aviso de gravação recusada por bateria baixa no mouse          | Concluída (PR #158) |
 | 5     | REF-093 | Painel de iluminação do VATA sem mudar de altura               | —                                                                 |
@@ -1052,10 +1052,10 @@ Ajustes de regras, estados, navegação e interação. Inclui, futuramente, regr
 ### REF-091 — Headset desligado ou acoplado ainda bloqueia a base em alguns casos
 
 - **Data:** 29/12/2026
-- **Status:** Pendente. Na Onda 9 (v0.6.0).
+- **Status:** Concluída (29/12/2026, merge do PR #159). Testada só com o A50 simulado; a trava não deve ser provocada no aparelho. Na Onda 9 (v0.6.0).
 - **Área:** Comunicação com o ASTRO A50
 - **Categoria:** Lógica e comportamento funcional
-- **Comportamento atual:** O PR #153 corrigiu o headset desligado durante as leituras da tela. A base ainda é bloqueada se o headset for posto no suporte nesse momento e ela responder "acoplado", ou se ele sumir durante a leitura e a gravação dos slots e as mudanças nos ajustes.
+- **Comportamento anterior:** O PR #153 corrigiu o headset desligado durante as leituras da tela. A base ainda era bloqueada se o headset fosse posto no suporte nesse momento e ela respondesse "acoplado", ou se ele sumisse durante a leitura e a gravação dos slots e as mudanças nos ajustes.
 - **Comportamento desejado:** Quando a base prova que o headset está desligado ou acoplado, uma leitura sem resposta não bloqueia o USB.
 - **Diretrizes:**
   - Manter o bloqueio quando a base não responde ou a prova é ambígua.
@@ -1064,6 +1064,8 @@ Ajustes de regras, estados, navegação e interação. Inclui, futuramente, regr
 - **Critérios de aceite:**
   - Testes que forçam o headset a sumir em cada consulta, desligado e acoplado, inclusive na leitura dos slots.
   - Testes que mostram o bloqueio mantido nos casos ambíguos e nas escritas sem confirmação.
+- **Limites:** Se a base real demorar a dizer "acoplado" ou "desligado", ainda bloqueia. Base muda ou que diz "ligado", e escrita ou releitura depois dela sem resposta, continuam bloqueando de propósito.
+- **Resultado:** [validação da REF-091](../TESTING.md#ref-091--headset-que-some-sem-bloquear-a-base).
 - **Relacionadas:** REF-068.
 - **Evidência:** limites registrados no [TESTING.md](../TESTING.md#ref-088--balanço-que-acompanha-os-botões-do-headset).
 
