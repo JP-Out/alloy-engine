@@ -88,7 +88,7 @@ O balanço dura enquanto o Alloy está aberto. Ao fechar pela janela ou por **Sa
 O headset estala ao trocar de slot com som tocando, e não em silêncio (REF-063). Quando a troca é feita pelo Alloy, ele baixa a saída Game no computador, envia o `67` e devolve o volume (REF-090). O botão do headset fica fora do alcance.
 
 - **Quando:** só em volta do `67`. As leituras completas de antes e de depois são ouvidas normalmente. O volume desce em cinco degraus de 25 ms, espera 100 ms, e a troca sai; a volta começa 120 ms depois de a base mostrar o slot novo.
-- **Headset que some durante o silêncio:** com o volume já baixo, o Alloy pergunta de novo à base se o headset está ligado e faz uma leitura curta de um slot. Se ele estiver desligado ou no suporte sem responder, a troca não é enviada e a base não é bloqueada.
+- **Headset que some durante o silêncio:** com o volume já baixo, o Alloy pergunta de novo à base se o headset está ligado e faz uma leitura curta de um slot. Se ele estiver desligado ou no suporte sem responder, a troca não é enviada e a base não é bloqueada. Exceção: ao restaurar várias alterações, se ele sumir depois da primeira escrita, a base é bloqueada, como antes.
 - **Só a saída Game**, por software, no nó do PipeWire. Chat, mute e headset não mudam. O balanço continua na posição em que estava.
 - **Sem pausa:** saída no mudo ou em zero, volume não liberado para esta instância ou escrita recusada. A troca segue como antes, e nunca espera mais de 1 s pelo silêncio.
 - **O volume sempre volta:** se a troca falhar, passar de 2 s ou o Alloy fechar. Uma escrita não confirmada tem novas tentativas. Depois de uma queda, volta quando o Alloy abrir, pelo mesmo registro do balanço.
