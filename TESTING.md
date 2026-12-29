@@ -3529,6 +3529,8 @@ No Sway sem tela (Wayland, Arch), a 0.5.0 mostrou o aviso, e a 0.6.0 abriu e con
 
 O ensaio achou e corrigiu: `permissoes.sh` parava quando o udev não estava rodando; Sobre dizia "versão mais nova" sem ter conferido e "Sem conexão" quando o pacote era recusado; o reinício esperava 20 s por um processo já encerrado; o cabeçalho passava da largura em 360 px.
 
+**Acertos da revisão, no aplicativo compilado (Fedora 45), com uma prova pendente:** o início automático desligado sai sem recusar a versão; um segundo clique, por outro caminho, só chama a janela aberta; iniciado minimizado, sem janela na tela, a versão se confirma. Os outros casos estão em `tests/appimage.test.mjs`: diário do banco, volta cortada no meio, casa por link e remoção depois de uma instalação interrompida.
+
 **Limites.** No Debian e no Ubuntu, a imagem não trazia o PipeWire, e a biblioteca foi copiada. Na atualização com senha, o `sudo` ficou no lugar do `pkexec`, porque o contêiner não tem a janela de senha do sistema. As regras foram instaladas, mas não havia aparelho para usá-las.
 
 **Não ensaiado:** aparelhos reais com as regras em `/etc` e o auxiliar em `/var/lib`, Hyprland com GPU, janela de senha real, download pelo GitHub, openSUSE com ambiente gráfico e a troca do pacote do Arch já instalado para este formato.
