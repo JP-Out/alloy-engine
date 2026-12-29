@@ -49,6 +49,8 @@ pub struct ReadPlan {
     pub firmware: bool,
     pub settings: bool,
     pub balance: bool,
+    /// Never planned: the headset left before it answered this round.
+    pub missed: bool,
 }
 
 impl ReadPlan {
@@ -63,6 +65,9 @@ pub struct ReadSchedule {
     last_battery: Option<Instant>,
     last_settings: Option<Instant>,
     last_balance: Option<Instant>,
+    /// The headset did not answer, and the base said why. It is only asked again with the
+    /// next state, also on its stand, where it usually answers.
+    missed: bool,
     checked_firmware: bool,
     invalidated: bool,
 }
@@ -84,7 +89,7 @@ impl ReadSchedule {
             return ReadPlan::default();
         }
         let status = deadline(self.last_status, status_interval, now) <= now;
-        let dependent = headset.permits_battery() || status;
+        let dependent = headset.permits_battery() && !self.missed || status;
         ReadPlan {
             status,
             battery: dependent && deadline(self.last_battery, battery_interval, now) <= now,
@@ -95,6 +100,7 @@ impl ReadSchedule {
                 && dependent
                 && deadline(self.last_balance, live_balance::INTERVAL, now) <= now,
             firmware: scope.settings() && !self.checked_firmware,
+            missed: false,
         }
     }
 
@@ -109,7 +115,7 @@ impl ReadSchedule {
             return None;
         }
         let mut next = deadline(self.last_status, status_interval, now);
-        if headset.permits_battery() {
+        if headset.permits_battery() && !self.missed {
             next = next.min(deadline(self.last_battery, battery_interval, now));
             if scope.settings() {
                 next = next.min(deadline(self.last_settings, STATUS_INTERVAL, now));
@@ -127,7 +133,8 @@ impl ReadSchedule {
     pub fn complete(&mut self, observed: ReadPlan, now: Instant, headset: HeadsetState) {
         if observed.status {
             self.last_status = Some(now);
-            if !headset.permits_battery() {
+            self.missed = observed.missed;
+            if !headset.permits_battery() || self.missed {
                 self.last_battery = None;
                 self.last_settings = None;
                 self.last_balance = None;
@@ -143,6 +150,10 @@ impl ReadSchedule {
             self.last_balance = Some(now);
         }
         self.checked_firmware |= observed.firmware;
+    }
+
+    pub fn headset_missed(&self) -> bool {
+        self.missed
     }
 
     pub fn invalidate(&mut self) {
@@ -202,13 +213,14 @@ impl Telemetry {
             &mut observed,
         ) {
             Ok(()) => Ok(observed),
-            // Turned off halfway: what this round already read is of a headset that left.
-            Err(ReadMiss::HeadsetOff) => {
-                self.headset = HeadsetState::Off;
+            // It left halfway: what this round already read is of the headset before that.
+            Err(ReadMiss::HeadsetAway(headset)) => {
+                self.headset = headset;
                 self.mark_headset_stale();
                 Ok(ReadPlan {
                     status: true,
                     firmware: observed.firmware,
+                    missed: true,
                     ..ReadPlan::default()
                 })
             }
@@ -792,10 +804,14 @@ mod tests {
     #[derive(Clone, Copy, PartialEq)]
     enum Silence {
         HeadsetOff,
+        /// Put on its stand, for each value that the base may use for it.
+        HeadsetDocked(u8),
         HeadsetSaidOn,
         BaseSilent,
         /// The answer comes late, in place of the reply to the given question of the check.
         Late(usize),
+        /// The name of a slot, long enough to pass for the firmware of the base.
+        LateName,
     }
 
     struct Cut {
@@ -829,6 +845,14 @@ mod tests {
                     Silence::BaseSilent => return Err(OperationError::Timeout),
                     Silence::HeadsetSaidOn => {}
                     Silence::HeadsetOff => wire.headset_status.set(0),
+                    Silence::HeadsetDocked(raw) => wire.headset_status.set(raw),
+                    Silence::LateName if question == 3 => {
+                        let mut reply = [0; super::super::protocol::REPORT_SIZE];
+                        reply[..5].copy_from_slice(&[2, 2, 52, 0x6e, 1]);
+                        reply[5..55].fill(b'A');
+                        return Ok(reply);
+                    }
+                    Silence::LateName => wire.headset_status.set(0),
                     // From there on, every reply is the one of the question before.
                     Silence::Late(first) if question == first => {
                         let mut reply = [0; super::super::protocol::REPORT_SIZE];
@@ -883,11 +907,21 @@ mod tests {
             (result, closed.get(), telemetry, next, sent)
         };
         // Firmware, battery, each setting and the balance: all have the same window.
-        for at in [0xda, 0xd6, 0x7c, 0x68, 0x6a, 0x7a, 0x72] {
-            let (result, closed, telemetry, next, sent) = round(at, Silence::HeadsetOff);
+        for (at, (silence, headset)) in [0xda, 0xd6, 0x7c, 0x68, 0x6a, 0x7a, 0x72]
+            .into_iter()
+            .flat_map(|at| {
+                [
+                    (Silence::HeadsetOff, HeadsetState::Off),
+                    (Silence::HeadsetDocked(1), HeadsetState::Docked),
+                    (Silence::HeadsetDocked(3), HeadsetState::Docked),
+                ]
+                .map(|case| (at, case))
+            })
+        {
+            let (result, closed, telemetry, next, sent) = round(at, silence);
             assert_eq!(result, Ok(()), "{at:#04x}");
             assert!(!closed, "{at:#04x}");
-            assert_eq!(telemetry.headset, HeadsetState::Off);
+            assert_eq!(telemetry.headset, headset);
             assert!(telemetry.sidetone.is_none() && telemetry.balance.is_none());
             assert!(telemetry.battery.is_none_or(|battery| {
                 battery
@@ -897,13 +931,16 @@ mod tests {
             }));
             // Only the base is asked again, and the next round finds the headset back.
             assert!(sent.ends_with(&[at, 0x03, 0x54, 0x03]), "{sent:02x?}");
-            assert!(next.is_some());
+            // Also on its stand: a headset that keeps silent is not asked without a pause.
+            let wait = next.unwrap() - Instant::now();
+            assert!(wait > STATUS_INTERVAL - Duration::from_secs(1), "{wait:?}");
 
             for silence in [
                 Silence::HeadsetSaidOn,
                 Silence::BaseSilent,
                 Silence::Late(1),
                 Silence::Late(2),
+                Silence::LateName,
             ] {
                 let (result, closed, telemetry, next, _) = round(at, silence);
                 assert_eq!(result, Err(OperationError::Timeout), "{at:#04x}");
@@ -918,5 +955,44 @@ mod tests {
             assert!(closed);
             assert_eq!(sent.last(), Some(&at), "nada depois do silêncio da base");
         }
+    }
+
+    #[test]
+    fn a_headset_that_missed_a_question_is_asked_again_only_after_the_next_state() {
+        let start = Instant::now();
+        let mut schedule = ReadSchedule::default();
+        let all = ReadPlan {
+            status: true,
+            battery: true,
+            firmware: true,
+            settings: true,
+            balance: true,
+            missed: false,
+        };
+        schedule.complete(all, start, HeadsetState::On);
+        let missed = ReadPlan {
+            status: true,
+            missed: true,
+            ..ReadPlan::default()
+        };
+        schedule.complete(missed, start, HeadsetState::Docked);
+        assert!(schedule.headset_missed());
+        let due = |schedule: &ReadSchedule, after| {
+            schedule.due(
+                start + after,
+                ReadScope::Controls,
+                true,
+                HeadsetState::Docked,
+            )
+        };
+        let early = STATUS_INTERVAL - Duration::from_millis(1);
+        assert!(due(&schedule, early).is_empty());
+        let round = due(&schedule, STATUS_INTERVAL);
+        assert!(round.status && round.battery && round.settings && round.balance);
+        // It answered this time: the pace of a headset on its stand is back.
+        schedule.complete(round, start + STATUS_INTERVAL, HeadsetState::Docked);
+        assert!(!schedule.headset_missed());
+        let balance = due(&schedule, STATUS_INTERVAL + live_balance::INTERVAL);
+        assert!(balance.balance && !balance.status);
     }
 }

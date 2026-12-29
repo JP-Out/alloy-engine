@@ -22,7 +22,9 @@ use alloy_core::{
         protocol::Request,
         settings_save::{SaveAccess, SettingsAttempt, SettingsSaver, settings_reading},
         telemetry::{ReadSchedule, ReadScope, Telemetry, observe},
-        transport::{Context, Gates, HidSession, NativeChange, NativeResult, NativeState},
+        transport::{
+            Context, Gates, HidSession, NativeChange, NativeResult, NativeState, Progress,
+        },
     },
     inventory::Supervisor,
     operations::OperationError,
@@ -908,6 +910,7 @@ fn run(
                         }
                         let handle = session.handle.as_mut().expect("handle do A50");
                         let mut transport_error = None;
+                        let mut progress = Progress::default();
                         let data_dir = blocks.root();
                         let result = session.memory.run(
                             job.request,
@@ -926,14 +929,16 @@ fn run(
                                         _ => None,
                                     };
                                 }
-                                let result = handle.transact(
+                                let result = handle.step(
                                     &target.context,
                                     gates,
                                     command,
-                                    Instant::now(),
+                                    &mut progress,
                                     Instant::now,
                                 );
-                                if let Err(error) = result {
+                                if let Err(error) = result
+                                    && progress.away.is_none()
+                                {
                                     transport_error = Some(error);
                                 }
                                 result
@@ -948,6 +953,9 @@ fn run(
                                 operation,
                                 error,
                             );
+                        }
+                        if progress.away.is_some() {
+                            session.release_missed();
                         }
                         let status = match result {
                             Ok(()) => Availability::Available,
@@ -1244,6 +1252,9 @@ impl ReadSession {
             },
         );
         self.track_headset();
+        if self.schedule.headset_missed() {
+            self.release_missed();
+        }
         if background {
             self.handle = None;
         }
@@ -1363,6 +1374,13 @@ impl ReadSession {
         if !self.telemetry.headset.permits_battery() {
             self.memory.invalidate();
         }
+    }
+
+    /// A reading had no answer because the headset left. An answer that still comes
+    /// finds no open session, so it is never taken for the reply to a later question.
+    fn release_missed(&mut self) {
+        self.handle = None;
+        self.memory.invalidate();
     }
 
     fn defer(&mut self, status: Availability, now: Instant) {
@@ -1530,14 +1548,15 @@ fn apply_edit(
         session.connect(target, link, gates).and_then(|_| {
             let handle = session.handle.as_mut().unwrap();
             let handle = std::cell::RefCell::new(handle);
+            let progress = std::cell::RefCell::new(Progress::default());
             firmware_at_write(
                 crate::capabilities::process().firmware_locked(),
                 |request| {
-                    handle.borrow_mut().transact(
+                    handle.borrow_mut().step(
                         &target.context,
                         gates,
                         request,
-                        Instant::now(),
+                        &mut progress.borrow_mut(),
                         Instant::now,
                     )
                 },
@@ -1554,6 +1573,7 @@ fn apply_edit(
     control.0.0.lock().unwrap().active = None;
     let (outcome, status, operation) = match result {
         Ok(NativeResult::HeadsetUnavailable(headset)) => {
+            session.release_missed();
             session.telemetry.invalidate();
             session.telemetry.headset = headset;
             session.schedule = ReadSchedule::default();
