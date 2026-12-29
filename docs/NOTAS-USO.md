@@ -589,7 +589,7 @@ Ajustes de aparência, layout e padronização de componentes com referência vi
 ### REF-093 — Painel de iluminação do VATA muda de altura na primeira visita
 
 - **Data:** 29/12/2026
-- **Status:** Concluída (29/12/2026, merge do PR #156 autorizado pelo usuário). Não vista no teclado real. Na Onda 9 (v0.6.0).
+- **Status:** Concluída (29/12/2026, merge do PR #156 autorizado pelo usuário). Testada só com teclado simulado. Na Onda 9 (v0.6.0).
 - **Área:** Iluminação do Redragon VATA PRO
 - **Categoria:** Interface e consistência visual
 - **Comportamento anterior:** Na primeira visita à iluminação, o painel mudava de altura quando a leitura chegava. Era uma limitação registrada na v0.5.0, que a REF-086 não resolveu.
@@ -599,7 +599,7 @@ Ajustes de aparência, layout e padronização de componentes com referência vi
   - Da abertura da tela até o fim da primeira leitura, nenhum bloco muda de posição, nos dois temas e nos dois idiomas.
   - Vale também para efeitos com menos controles e para a janela estreita, ou o limite fica registrado.
 - **Solução:** A espera usa a forma do último efeito lido, guardado entre aberturas, com "—" no lugar dos valores.
-- **Limites:** O painel ainda pode mudar de altura uma vez na primeira leitura depois da atualização e quando o efeito foi trocado fora do Alloy. No Customizável, também a 420 px ou menos de janela.
+- **Limites:** O painel ainda pode mudar de altura uma vez na primeira leitura de todas, sem efeito guardado, e quando o efeito foi trocado fora do Alloy. No Customizável, também a 420 px ou menos de janela.
 - **Resultado:** [validação da REF-093](../TESTING.md#ref-093--painel-do-vata-parado-na-primeira-visita).
 - **Relacionadas:** REF-086.
 - **Evidência:** limitação conhecida da v0.5.0 no [CHANGELOG](../CHANGELOG.md).
