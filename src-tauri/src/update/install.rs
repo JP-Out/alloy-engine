@@ -235,6 +235,8 @@ impl Installation {
     /// meio, o lançador ainda trata a versão nova como não provada.
     pub fn switch(&self, from: &str, to: &str) -> io::Result<()> {
         self.remove("failed")?;
+        // Um registro de outra prova faria o lançador voltar sem abrir a nova.
+        self.remove("trial.started")?;
         self.write_line("previous", from)?;
         self.write_line("trial", to)?;
         self.write_line("current", to)
@@ -243,40 +245,50 @@ impl Installation {
     /// Desfaz [`Self::switch`] quando o lançador não pôde ser chamado.
     pub fn undo_switch(&self, from: &str) -> io::Result<()> {
         self.write_line("current", from)?;
-        self.remove("trial")
+        self.remove("trial")?;
+        self.remove("trial.started")
     }
 
-    /// A versão em execução abriu a janela: encerra a prova, atualiza o
-    /// lançador e apaga as versões que não são esta nem a anterior.
+    /// A versão em execução abriu a janela: encerra a prova antes de tudo, ou
+    /// o lançador fecharia um Alloy em uso, e apaga as versões que não são
+    /// esta nem a anterior.
     pub fn confirm(&self, running: &str) -> io::Result<()> {
-        if self.line("trial").as_deref() != Some(running) {
+        if self.line("current").as_deref() != Some(running) {
             return Ok(());
         }
-        let bundled = self
-            .version_directory(running)
-            .join(PARTS)
-            .join("alloy-engine.sh");
-        if let Ok(script) = fs::read(bundled)
-            && fs::read(self.launcher()).ok().as_deref() != Some(&script)
-        {
-            let mut file = tempfile::NamedTempFile::new_in(&self.root)?;
-            file.write_all(&script)?;
-            file.as_file()
-                .set_permissions(fs::Permissions::from_mode(0o755))?;
-            file.as_file().sync_all()?;
-            file.persist(self.launcher())?;
-        }
-        self.remove("trial")?;
-        self.remove("trial.started")?;
-        self.remove("ready.json")?;
-        self.remove("rollback.sqlite3")?;
-        let kept = [Some(running.to_owned()), self.line("previous")];
-        for entry in fs::read_dir(self.versions())?.flatten() {
-            let name = entry.file_name().to_string_lossy().into_owned();
-            if valid_version(&name) && !kept.contains(&Some(name)) {
-                let _ = fs::remove_dir_all(entry.path());
+        if self.line("trial").as_deref() == Some(running) {
+            self.remove("trial")?;
+            for file in ["trial.started", "ready.json", "rollback.sqlite3"] {
+                let _ = self.remove(file);
+            }
+            let kept = [Some(running.to_owned()), self.line("previous")];
+            for entry in fs::read_dir(self.versions())?.flatten() {
+                let name = entry.file_name().to_string_lossy().into_owned();
+                if valid_version(&name) && !kept.contains(&Some(name)) {
+                    let _ = fs::remove_dir_all(entry.path());
+                }
             }
         }
+        self.renew_launcher(running)
+    }
+
+    /// O lançador é o da versão em uso. Fora da prova, para que uma falha aqui
+    /// se repita na próxima abertura.
+    fn renew_launcher(&self, running: &str) -> io::Result<()> {
+        let script = fs::read(
+            self.version_directory(running)
+                .join(PARTS)
+                .join("alloy-engine.sh"),
+        )?;
+        if fs::read(self.launcher()).ok().as_deref() == Some(&script) {
+            return Ok(());
+        }
+        let mut file = tempfile::NamedTempFile::new_in(&self.root)?;
+        file.write_all(&script)?;
+        file.as_file()
+            .set_permissions(fs::Permissions::from_mode(0o755))?;
+        file.as_file().sync_all()?;
+        file.persist(self.launcher())?;
         Ok(())
     }
 }
@@ -419,6 +431,39 @@ mod tests {
             .permissions()
             .mode();
         assert_eq!(mode & 0o777, 0o755);
+    }
+
+    #[test]
+    fn a_new_trial_starts_without_the_record_of_another() {
+        let (directory, installation) = installation();
+        let record = directory.path().join("trial.started");
+        fs::write(&record, "1 2 boot").unwrap();
+        installation.switch("0.5.0", "0.6.0").unwrap();
+        assert!(!record.exists());
+        fs::write(&record, "1 2 boot").unwrap();
+        installation.undo_switch("0.5.0").unwrap();
+        assert!(!record.exists());
+        assert_eq!(installation.line("trial"), None);
+        assert_eq!(installation.line("current").as_deref(), Some("0.5.0"));
+    }
+
+    #[test]
+    fn the_trial_ends_even_when_the_launcher_cannot_be_renewed() {
+        let (directory, installation) = installation();
+        installation
+            .stage(&image("0.6.0"), &ready("0.6.0"))
+            .unwrap();
+        installation.switch("0.5.0", "0.6.0").unwrap();
+        // Uma pasta no lugar do lançador recusa a troca do arquivo.
+        let launcher = directory.path().join(LAUNCHER);
+        fs::remove_file(&launcher).unwrap();
+        fs::create_dir(&launcher).unwrap();
+        assert!(installation.confirm("0.6.0").is_err());
+        assert_eq!(installation.line("trial"), None);
+        // Na abertura seguinte, sem prova, o lançador é renovado.
+        fs::remove_dir(&launcher).unwrap();
+        installation.confirm("0.6.0").unwrap();
+        assert_eq!(fs::read_to_string(&launcher).unwrap(), "novo\n");
     }
 
     #[test]

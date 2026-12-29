@@ -40,6 +40,15 @@ export function noticed(status: UpdateStatus | null) {
   );
 }
 
+/** Recusa de Reiniciar e atualizar. Sem agente do polkit, a senha nem aparece. */
+export function refusedText(status: UpdateStatus, t: Translate) {
+  return t(
+    status.needsPassword
+      ? "Não foi possível atualizar. Nada mudou. Se a senha não foi pedida, atualize pelo comando de instalação."
+      : "Não foi possível atualizar. Nada mudou.",
+  );
+}
+
 /** Situação na linha Atualizações das Configurações. */
 export function updateDetail(
   status: UpdateStatus,

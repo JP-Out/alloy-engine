@@ -6,7 +6,7 @@ import { LocaleContext, useText } from "../../lib/i18n";
 import { openReleaseNotes } from "../../lib/ipc";
 import { useLeaveRef } from "../../lib/motion";
 import { usePendingKeys } from "../vata/keys-store";
-import { fill, noticed } from "./model";
+import { fill, noticed, refusedText } from "./model";
 import type { UpdateStore } from "./use-updates";
 
 /**
@@ -114,7 +114,7 @@ function Notice({ store }: { store: UpdateStore }) {
           )}
           {store.refused && (
             <p className="update-refused" role="alert">
-              {t("Não foi possível atualizar. Nada mudou.")}
+              {refusedText(status, t)}
             </p>
           )}
           <div className="update-actions">

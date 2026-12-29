@@ -385,6 +385,10 @@ O endereço só responde quando o repositório for público. O pacote do Arch co
 
 A primeira instalação confia no HTTPS do GitHub, porque o instalador e a soma vêm do mesmo lugar.
 
+**Limite aceito.** A assinatura é conferida no download. Depois, a pasta extraída fica gravável pelo usuário até a senha: um programa malicioso na conta dele poderia trocar `permissoes.sh` ou o auxiliar antes de o root usá-los.
+
+**Janela de senha.** Na atualização, ela vem do `pkexec` e precisa de um agente do polkit, que o Hyprland não traz. Sem ele, a versão que pede senha não entra pelo aplicativo, e a tela manda usar o comando de instalação, que usa `sudo`.
+
 ## 6. Versionamento
 
 **Decisão.** Semantic Versioning `MAJOR.MINOR.PATCH`, com tag `vX.Y.Z`.

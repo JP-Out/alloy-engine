@@ -29,7 +29,8 @@ if [ "${1:-}" = remover ]; then
     /etc/udev/rules.d/71-alloy-engine-vata.rules \
     /etc/udev/rules.d/72-alloy-engine-dex.rules \
     /etc/sysusers.d/alloy-hid.conf /etc/tmpfiles.d/alloy-hid.conf \
-    /var/lib/alloy-engine/alloy-hid-helper /var/lib/alloy-engine/permissions.id
+    /var/lib/alloy-engine/alloy-hid-helper /var/lib/alloy-engine/.novo \
+    /var/lib/alloy-engine/permissions.id
   [ ! -d /var/lib/alloy-engine ] || rmdir /var/lib/alloy-engine
   reload
   # O grupo e /run/alloy-hid ficam: guardam bloqueios de segurança do teclado.

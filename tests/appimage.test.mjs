@@ -12,6 +12,7 @@ import {
   readFileSync,
   readdirSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -132,6 +133,69 @@ test("a second launch during the trial does not undo it", async (t) => {
   assert.equal(await done, 0);
   assert.equal(place.get("current"), "0.6.0");
   assert.ok(!place.has("failed"));
+});
+
+test("the trial is found again by any path to the launcher", async (t) => {
+  // Aberta pelo atalho do terminal, e de novo pelo menu, com a casa por link.
+  const place = update(
+    t,
+    'if [ -e "@ROOT@/aberta" ]; then echo avisou; exit 0; fi\n: >"@ROOT@/aberta"\nsleep 2\nrm "@ROOT@/trial"',
+  );
+  const link = path.join(place.env.HOME, "atalho");
+  const house = path.join(place.env.HOME, "casa");
+  symlinkSync(path.join(place.root, "alloy-engine"), link);
+  symlinkSync(place.env.HOME, house);
+  const first = spawn(link, [], { env: place.env, stdio: "ignore" });
+  const done = new Promise((resolve) => first.on("exit", resolve));
+  while (!place.has("aberta"))
+    await new Promise((next) => setTimeout(next, 20));
+  const again = spawnSync(
+    path.join(house, ".local/share/alloy-engine/alloy-engine"),
+    { env: { ...place.env, HOME: house }, encoding: "utf8" },
+  );
+  assert.equal(again.stdout, "avisou\n");
+  assert.equal(await done, 0);
+  assert.equal(place.get("current"), "0.6.0");
+  assert.equal(read(path.join(place.data, "preferences.sqlite3")), "novo");
+});
+
+test("leaving on purpose keeps the trial for the next launch", (t) => {
+  const place = update(
+    t,
+    '[ "$1" = --autostart ] && exit 0\nrm "@ROOT@/trial"\necho nova',
+  );
+  assert.equal(place.run(["--autostart"]).status, 0);
+  assert.ok(place.has("trial") && !place.has("trial.started"));
+  assert.ok(!place.has("failed"));
+  assert.equal(place.run().stdout, "nova\n");
+  assert.equal(place.get("current"), "0.6.0");
+});
+
+test("the journal of the new version never reaches the restored database", (t) => {
+  const place = update(t, "exit 1");
+  const file = path.join(place.data, "preferences.sqlite3");
+  const kept = path.join(place.data, "backups/preferences-0.6.0.sqlite3");
+  writeFileSync(`${file}-journal`, "diário");
+  assert.equal(place.run().stdout, "0.5.0 \n");
+  assert.equal(read(file), "antigo");
+  for (const part of ["-journal", "-wal", "-shm"])
+    assert.ok(!existsSync(file + part), part);
+  // Guardados juntos: sem o diário, a cópia da versão nova também se perde.
+  assert.equal(read(kept), "novo");
+  assert.equal(read(`${kept}-journal`), "diário");
+  assert.equal(read(`${kept}-wal`), "novo");
+});
+
+test("going back resumes after being cut between the two databases", (t) => {
+  const place = update(t, "echo nova");
+  const file = path.join(place.data, "preferences.sqlite3");
+  // O banco novo já saiu, e o anterior ainda não entrou.
+  rmSync(file);
+  rmSync(`${file}-wal`);
+  place.put("trial.started", "999999999");
+  assert.equal(place.run().stdout, "0.5.0 \n");
+  assert.equal(read(file), "antigo");
+  assert.ok(!place.has("trial"));
 });
 
 test("ending the session during the trial does not reject the version", async (t) => {
@@ -278,6 +342,45 @@ test("the installer changes nothing when the package does not match", (t) => {
   assert.match(stderr, /não confere/);
   assert.equal(place.get("current"), "0.5.0");
   assert.deepEqual(readdirSync(path.join(place.root, "versions")), ["0.5.0"]);
+});
+
+test("removing waits for the app to close, even with a linked home", async (t) => {
+  const place = home(t);
+  const bin = path.join(place.root, "versions/0.5.0/usr/bin");
+  mkdirSync(bin, { recursive: true });
+  cpSync("/bin/sleep", path.join(bin, "alloy-engine"), { dereference: true });
+  place.put("current", "0.5.0");
+  const house = path.join(place.env.HOME, "casa");
+  symlinkSync(place.env.HOME, house);
+  const app = spawn(path.join(bin, "alloy-engine"), ["30"]);
+  t.after(() => app.kill());
+  await new Promise((resolve) => app.once("spawn", resolve));
+  place.env.HOME = house;
+  const { status, stderr } = release(place, "0.5.0")("remover");
+  assert.equal(status, 1);
+  assert.match(stderr, /feche o Alloy/);
+  assert.ok(place.has("current"));
+});
+
+test("removing the access survives an installation that was cut", (t) => {
+  const place = home(t);
+  const system = path.join(place.env.HOME, "sistema");
+  const state = path.join(system, "var/lib/alloy-engine");
+  mkdirSync(state, { recursive: true });
+  for (const name of [".novo", "alloy-hid-helper", "permissions.id"])
+    writeFileSync(path.join(state, name), "");
+  const script = path.join(place.env.HOME, "permissoes.sh");
+  writeFileSync(
+    script,
+    readFileSync(path.join(source, "permissoes.sh"), "utf8")
+      .replaceAll(/(?<![\w$}])\/(etc|var\/lib)\//g, `${system}/$1/`)
+      .replace('"$(id -u)" = 0', "0 = 0"),
+  );
+  const { status, stderr } = spawnSync("sh", [script, "remover"], {
+    encoding: "utf8",
+  });
+  assert.equal(status, 0, stderr);
+  assert.ok(!existsSync(state));
 });
 
 test("every file that root installs is packed", () => {

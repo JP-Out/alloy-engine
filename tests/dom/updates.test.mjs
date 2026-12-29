@@ -197,6 +197,12 @@ test("a refused restart says that nothing changed", async () => {
     panel().querySelector('[role="alert"]').textContent,
     "Não foi possível atualizar. Nada mudou.",
   );
+  // Sem agente do polkit, a janela da senha não aparece: há outro caminho.
+  await publish({ ...ready, needsPassword: true });
+  assert.match(
+    panel().querySelector('[role="alert"]').textContent,
+    /atualize pelo comando de instalação/,
+  );
   await press(button(panel(), "Depois"));
 });
 

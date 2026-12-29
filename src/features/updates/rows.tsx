@@ -2,7 +2,7 @@ import { useContext, useId, type ReactNode } from "react";
 import { Button } from "../../components/ui/button";
 import { LocaleContext, useText, type Text } from "../../lib/i18n";
 import { Switch, useRowHidden } from "../settings/controls";
-import { updateDetail } from "./model";
+import { refusedText, updateDetail } from "./model";
 import type { UpdateStore } from "./use-updates";
 
 const automaticHelp = "Desligado, o Alloy só confere quando você pedir.";
@@ -50,7 +50,7 @@ export function UpdateRows({ store }: { store: UpdateStore }) {
     reverted: { label: "Tentar de novo", run: store.apply },
   }[phase] as { label: Text; run: () => void } | null;
   const detail = store.refused
-    ? t("Não foi possível atualizar. Nada mudou.")
+    ? refusedText(status, t)
     : updateDetail(status, new Date(), locale, t);
   return (
     <>

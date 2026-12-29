@@ -62,24 +62,34 @@ wait_for_exit() {
     GTK_PATH GTK_THEME
 }
 
+# Cada passo pode ser refeito: `trial` só sai no fim, e um corte no meio
+# recomeça daqui na próxima abertura.
 go_back() {
   previous=$(line previous) || previous=
-  rm -f "${root:?}/trial" "${root:?}/trial.started"
   if ! usable "$previous"; then
+    rm -f "${root:?}/trial" "${root:?}/trial.started"
     message 'A versão nova não abriu, e não há versão anterior. Instale o Alloy de novo.'
     exit 1
   fi
   if [ -s "$root/rollback.sqlite3" ] && [ -d "$data" ]; then
-    # O banco da versão nova fica guardado, não apagado.
-    if [ -e "$data/preferences.sqlite3" ]; then
-      mkdir -p "$data/backups"
-      mv -f "$data/preferences.sqlite3" "$data/backups/preferences-$1.sqlite3"
+    # O banco da versão nova fica guardado com os diários dele: sozinho, um
+    # diário seria aplicado sobre o banco restaurado.
+    kept=$data/backups/preferences-$1.sqlite3
+    mkdir -p "$data/backups"
+    if [ -e "$kept" ] && [ -e "$data/preferences.sqlite3" ]; then
+      rm -f "${kept:?}" "${kept:?}-journal" "${kept:?}-wal" "${kept:?}-shm"
     fi
-    rm -f "${data:?}/preferences.sqlite3-wal" "${data:?}/preferences.sqlite3-shm"
+    for part in -journal -wal -shm ''; do
+      if [ -e "$data/preferences.sqlite3$part" ]; then
+        mv -f "$data/preferences.sqlite3$part" "$kept$part"
+      fi
+    done
     mv -f "$root/rollback.sqlite3" "$data/preferences.sqlite3"
   fi
   put failed "$1"
-  put current "$previous"
+  if put current "$previous"; then
+    rm -f "${root:?}/trial" "${root:?}/trial.started"
+  fi
   shift
   exec "$root/versions/$previous/AppRun" "$@"
 }
@@ -87,12 +97,32 @@ go_back() {
 current=$(line current) || current=
 trial=$(line trial) || trial=
 
+# PID, hora de início e boot: um processo sem depender do caminho que o abriu.
+identity() {
+  stat=$(cat "/proc/$1/stat" 2>/dev/null) || return 1
+  owner=$1
+  # O nome do processo, entre parênteses, pode ter espaços.
+  # shellcheck disable=SC2086
+  set -- ${stat##*) }
+  printf '%s %s %s' "$owner" "${20}" "$(cat /proc/sys/kernel/random/boot_id 2>/dev/null)"
+}
+
 # Outro lançador já cuida da prova: este só leva o pedido à janela aberta.
 watched() {
-  [ -r "$root/trial.started" ] && IFS= read -r owner <"$root/trial.started" || return 1
-  case $owner in '' | *[!0-9]*) return 1 ;; esac
-  alive "$owner" &&
-    tr '\0' ' ' <"/proc/$owner/cmdline" 2>/dev/null | grep -qF "$root/alloy-engine"
+  [ -r "$root/trial.started" ] && IFS= read -r record <"$root/trial.started" || return 1
+  watcher=${record%% *}
+  case $watcher in '' | *[!0-9]*) return 1 ;; esac
+  alive "$watcher" && [ "$(identity "$watcher")" = "$record" ]
+}
+
+# Assume a prova. O link só é criado se ninguém a assumiu antes.
+claim() {
+  note=$root/.trial.$$
+  identity $$ >"$note" 2>/dev/null && echo >>"$note"
+  ln "$note" "$root/trial.started" 2>/dev/null
+  claimed=$?
+  rm -f "${note:?}"
+  return "$claimed"
 }
 
 if [ -n "$trial" ] && [ "$trial" = "$current" ] && ! watched; then
@@ -100,33 +130,40 @@ if [ -n "$trial" ] && [ "$trial" = "$current" ] && ! watched; then
   if [ -e "$root/trial.started" ] || ! usable "$trial"; then
     go_back "$trial" "$@"
   fi
-  echo $$ >"$root/trial.started"
-  wait_for_exit
-  "$root/versions/$trial/AppRun" "$@" &
-  child=$!
-  stopping=
-  trap 'stopping=1; kill "$child" 2>/dev/null' INT TERM HUP
-  waited=0
-  while [ -e "$root/trial" ]; do
-    if [ -n "$stopping" ]; then
-      # A sessão terminou no meio da prova: ela recomeça na próxima abertura.
-      rm -f "${root:?}/trial.started"
-      exit 0
-    fi
-    if ! alive "$child"; then
-      go_back "$trial" "$@"
-    fi
-    if [ "$waited" -ge $((limit * 2)) ]; then
-      kill "$child" 2>/dev/null
-      sleep 2
-      kill -9 "$child" 2>/dev/null
-      go_back "$trial" "$@"
-    fi
-    sleep 0.5
-    waited=$((waited + 1))
-  done
-  wait "$child"
-  exit $?
+  if claim || ! watched; then
+    wait_for_exit
+    "$root/versions/$trial/AppRun" "$@" &
+    child=$!
+    stopping=
+    trap 'stopping=1; kill "$child" 2>/dev/null' INT TERM HUP
+    waited=0
+    while [ -e "$root/trial" ]; do
+      if [ -n "$stopping" ]; then
+        # A sessão terminou no meio da prova: ela recomeça na próxima abertura.
+        rm -f "${root:?}/trial.started"
+        exit 0
+      fi
+      if ! alive "$child"; then
+        if wait "$child"; then
+          # Saiu porque quis (início automático desligado, ou já havia uma
+          # janela): não prova nada, e a prova continua pendente.
+          rm -f "${root:?}/trial.started"
+          exit 0
+        fi
+        go_back "$trial" "$@"
+      fi
+      if [ "$waited" -ge $((limit * 2)) ]; then
+        kill "$child" 2>/dev/null
+        sleep 2
+        kill -9 "$child" 2>/dev/null
+        go_back "$trial" "$@"
+      fi
+      sleep 0.5
+      waited=$((waited + 1))
+    done
+    wait "$child"
+    exit $?
+  fi
 fi
 
 wait_for_exit

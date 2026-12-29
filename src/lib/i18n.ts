@@ -796,6 +796,8 @@ const english = {
   "Ainda não conferido.": "Not checked yet.",
   "Você tem a versão mais nova. Conferido {when}":
     "You have the latest version. Checked {when}",
+  "Não foi possível atualizar. Nada mudou. Se a senha não foi pedida, atualize pelo comando de instalação.":
+    "Could not update. Nothing changed. If no password was requested, update with the install command.",
   "Não foi possível baixar a {version}. Nada mudou.":
     "Could not download {version}. Nothing changed.",
   "Procurando…": "Checking…",

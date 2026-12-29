@@ -45,9 +45,11 @@ admin() {
 
 # O programa aberto, procurado pelo executável de cada processo do usuário.
 running() {
+  # O executável aparece com o caminho real, e a casa pode ser um link.
+  real=$(readlink -f "$root") || return 1
   for process in /proc/[0-9]*/exe; do
     case $(readlink "$process" 2>/dev/null) in
-    "$root"/versions/*/usr/bin/alloy-engine*) return 0 ;;
+    "$real"/versions/*/usr/bin/alloy-engine*) return 0 ;;
     esac
   done
   return 1
