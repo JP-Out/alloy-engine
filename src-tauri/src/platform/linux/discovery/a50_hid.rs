@@ -194,7 +194,7 @@ pub(super) struct HidRaw {
     _guard: Option<DeviceGuard>,
 }
 
-/// The questions to the base after a reading of the headset without an answer. Whoever
+/// The questions to the base after a reading of the headset without a valid answer. Whoever
 /// asked for that reading may be gone by then, with the window hidden or the application
 /// closing. What was already sent still has to be explained, or it blocks the connection.
 #[derive(Default)]
@@ -205,9 +205,9 @@ struct HeadsetCheck {
 }
 
 impl HeadsetCheck {
-    /// Only follows the timeout of a reading of the headset: `HidSession` closes, or sends
-    /// something else, in every other case.
-    fn timed_out(&mut self) {
+    /// Only follows a reading of the headset without a valid answer: `HidSession` closes, or
+    /// sends something else, in every other case.
+    fn missed(&mut self) {
         self.left = if std::mem::take(&mut self.unanswered) {
             3
         } else {
@@ -377,7 +377,7 @@ impl ReportIo for HidRaw {
         self.transfer(expected, request, deadline)
             .inspect_err(|error| {
                 if *error == OperationError::Timeout {
-                    self.check.timed_out();
+                    self.check.missed();
                 }
                 // Base and headset answer different queries: the name tells which one
                 // is missing. Writes may carry a name typed by the user.
@@ -385,6 +385,10 @@ impl ReportIo for HidRaw {
                     eprintln!("Consulta ao ASTRO sem resposta: {request:?}");
                 }
             })
+    }
+
+    fn rejected(&mut self) {
+        self.check.missed();
     }
 
     fn close(&mut self) {
@@ -436,7 +440,7 @@ mod tests {
             let mut check = HeadsetCheck::default();
             assert!(!check.takes(request));
             check.sent(request);
-            check.timed_out();
+            check.missed();
             check
         };
         let mut check = after(Request::LiveBalance);
@@ -459,7 +463,7 @@ mod tests {
         // Out of time before it was sent: nothing is in flight.
         let mut check = HeadsetCheck::default();
         check.takes(Request::Battery);
-        check.timed_out();
+        check.missed();
         assert!(!check.takes(Request::BaseMajor));
     }
 }

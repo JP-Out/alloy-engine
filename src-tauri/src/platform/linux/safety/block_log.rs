@@ -1,8 +1,10 @@
 //! Why a USB connection of the A50 was blocked (REF-068). The block files stay
 //! empty by contract, so the reason goes to the application records instead. Only
-//! fixed codes leave this module: no token, path or device data.
+//! fixed codes leave this module: no token or path, and of the device only the shape of a
+//! report that was not a valid answer.
 
 use std::{
+    borrow::Cow,
     collections::HashSet,
     sync::{
         Mutex,
@@ -10,7 +12,7 @@ use std::{
     },
 };
 
-use alloy_core::operations::OperationError;
+use alloy_core::{astro::transport::Rejected, operations::OperationError};
 
 pub(crate) const COMPONENT: &str = "a50_usb_block";
 
@@ -42,10 +44,10 @@ pub(crate) enum BlockCause {
     Found,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct BlockEntry {
     pub(crate) level: &'static str,
-    pub(crate) code: &'static str,
+    pub(crate) code: Cow<'static, str>,
 }
 
 impl BlockCause {
@@ -85,8 +87,27 @@ impl BlockCause {
         } else {
             "warning"
         };
-        BlockEntry { level, code }
+        BlockEntry {
+            level,
+            code: code.into(),
+        }
     }
+}
+
+/// The question, by its command, and the shape of what came instead of the answer.
+fn rejected_entry(rejected: Rejected) -> Option<BlockEntry> {
+    let command = rejected.request.encode().ok()?[1];
+    let mut code = format!(
+        "answer_{command:02x}_status_{}_length_{}",
+        rejected.status, rejected.length
+    );
+    if let Some(value) = rejected.value {
+        code.push_str(&format!("_value_{value:02x}"));
+    }
+    Some(BlockEntry {
+        level: "info",
+        code: code.into(),
+    })
 }
 
 /// Hands the reasons to whoever stores them, without making the worker wait for
@@ -115,6 +136,20 @@ impl BlockLog {
         }
     }
 
+    /// A report that was not a valid answer, also when the headset was only leaving and
+    /// nothing was blocked. Each shape enters once per USB connection.
+    pub(crate) fn note_rejected(&self, usb_token: &str, rejected: Rejected) {
+        if let Some(entry) = rejected_entry(rejected)
+            && self
+                .noted
+                .lock()
+                .unwrap()
+                .insert(format!("{usb_token} {}", entry.code))
+        {
+            let _ = self.sender.send(entry);
+        }
+    }
+
     /// The entries, for a single listener.
     pub(crate) fn listen(&self) -> Option<Receiver<BlockEntry>> {
         self.receiver.lock().unwrap().take()
@@ -124,6 +159,39 @@ impl BlockLog {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use alloy_core::astro::protocol::Request;
+
+    #[test]
+    fn the_shape_of_an_invalid_answer_enters_once_per_connection() {
+        let log = BlockLog::new();
+        let refused = Rejected {
+            request: Request::Battery,
+            status: 1,
+            length: 20,
+            value: None,
+        };
+        let outside = Rejected {
+            status: 2,
+            length: 1,
+            value: Some(0xff),
+            ..refused
+        };
+        for rejected in [refused, refused, outside] {
+            log.note_rejected("1:2:3:4", rejected);
+        }
+        log.note_rejected("1:2:3:5", refused);
+        let entries: Vec<_> = log.listen().unwrap().try_iter().collect();
+        assert!(entries.iter().all(|entry| entry.level == "info"));
+        let codes: Vec<_> = entries.iter().map(|entry| entry.code.as_ref()).collect();
+        assert_eq!(
+            codes,
+            [
+                "answer_7c_status_1_length_20",
+                "answer_7c_status_2_length_1_value_ff",
+                "answer_7c_status_1_length_20",
+            ]
+        );
+    }
 
     #[test]
     fn the_first_cause_of_a_connection_is_recorded_once_and_waits_for_the_listener() {
@@ -146,9 +214,9 @@ mod tests {
                 .map(|entry| (entry.level, entry.code))
                 .collect::<Vec<_>>(),
             [
-                ("warning", "poll_timeout"),
-                ("warning", "already_blocked"),
-                ("info", "memory_save_disconnected"),
+                ("warning", "poll_timeout".into()),
+                ("warning", "already_blocked".into()),
+                ("info", "memory_save_disconnected".into()),
             ]
         );
     }

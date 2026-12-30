@@ -728,7 +728,7 @@ impl PreferenceStore {
         &self,
         level: &'static str,
         component: &'static str,
-        code: &'static str,
+        code: &str,
     ) -> Result<(), CommandError> {
         self.0
             .execute(

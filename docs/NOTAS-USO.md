@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Evitar textos explicativos sobre o funcionamento interno da interface (tooltips e notas do tipo "como isso funciona"): manter apenas mensagens curtas que informem um fato ou um estado úteis ao usuário. Manter tudo padronizado: usar somente as cores, os tamanhos e os espaçamentos já definidos no Design System (quadro Foundations do Figma: https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65), sem inventar valores novos; se faltar um valor, defini-lo primeiro no Figma a partir dos tokens existentes. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 3 referências pendentes — nenhuma de interface, 2 de lógica e 1 de prototipação.
+**Resumo:** 4 referências pendentes — nenhuma de interface, 3 de lógica e 1 de prototipação.
 
 ## Ordem de execução
 
@@ -198,6 +198,7 @@ Escopo aprovado pelo usuário em 29/12/2026. Os itens são independentes e podem
 | 3     | REF-090 | Menos estalo ao trocar de slot pelo Alloy                      | Teste de ouvido no A50                                            |
 | 4     | REF-092 | Aviso de gravação recusada por bateria baixa no mouse          | Concluída (PR #158) |
 | 5     | REF-093 | Painel de iluminação do VATA sem mudar de altura               | Concluída (PR #156) |
+| 6     | REF-094 | Base do A50 bloqueada por uma resposta inválida ao pôr o headset no suporte | Em revisão |
 
 Os testes físicos que faltam ficam para uma sessão só, no fim da onda. A aprovação do escopo não autoriza gravar nos aparelhos nem instalar nada no computador do usuário.
 
@@ -1066,6 +1067,23 @@ Ajustes de regras, estados, navegação e interação. Inclui, futuramente, regr
 - **Resultado:** [validação da REF-091](../TESTING.md#ref-091--headset-que-some-sem-bloquear-a-base).
 - **Relacionadas:** REF-068.
 - **Evidência:** limites registrados no [TESTING.md](../TESTING.md#ref-088--balanço-que-acompanha-os-botões-do-headset).
+
+### REF-094 — Resposta inválida ao pôr o headset no suporte bloqueia a base
+
+- **Data:** 29/12/2026
+- **Status:** Em revisão. Testada só com o A50 simulado.
+- **Área:** Comunicação com o ASTRO A50
+- **Categoria:** Lógica e comportamento funcional
+- **Comportamento observado:** Na v0.5.0, com o headset no suporte, a Home mostrou "Sem resposta" e "Sem leitura", e chegou uma notificação. Os registros têm um só bloqueio, `poll_malformed`, em 29/12/2026 às 21:49:45. O usuário acha que pôs o headset no suporte perto dessa hora. Reconectar o USB resolveu.
+- **Causa:** Uma consulta recebeu uma resposta que não servia, e isso bloqueia na hora. A REF-091 só trata a falta de resposta. Não se sabe qual consulta falhou nem o que a base respondeu, porque isso não era guardado. A recusa da base (status 1), que a sonda de diagnóstico já reconhece, é a hipótese mais provável.
+- **Comportamento desejado:** Quando a base prova que o headset está desligado ou acoplado, uma resposta inválida a uma leitura do headset não bloqueia o USB, com as mesmas três perguntas e os mesmos limites da REF-091.
+- **Critérios de aceite:**
+  - O bloqueio `poll_malformed` se repete no simulado sem a correção e some com ela.
+  - Escrita, releitura, base que diz "ligado" e resposta inválida da própria base continuam bloqueando.
+  - Os registros guardam o comando, o status e o tamanho da resposta inválida, também quando nada foi bloqueado.
+- **Limites:** Se a base real demorar a dizer "acoplado", ou se a pergunta que falhou foi o próprio estado, ainda bloqueia. O registro novo mostra qual foi o caso.
+- **Resultado:** [validação da REF-094](../TESTING.md#ref-094--resposta-inválida-sem-bloquear-a-base).
+- **Relacionadas:** REF-068 e REF-091.
 
 ## Prototipação e Design System (Figma)
 

@@ -31,7 +31,33 @@ pub trait ReportIo {
         deadline: Instant,
     ) -> Result<[u8; REPORT_SIZE], OperationError>;
 
+    /// The report of the last exchange was not a valid answer to its request.
+    fn rejected(&mut self) {}
+
     fn close(&mut self);
+}
+
+/// The shape of a report that was not a valid answer. The content stays out, as it may be
+/// the name of a slot: only a body of one byte is kept.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Rejected {
+    pub request: Request,
+    /// 1 when the base refused the request.
+    pub status: u8,
+    pub length: u8,
+    pub value: Option<u8>,
+}
+
+impl Rejected {
+    fn new(request: Request, report: &[u8; REPORT_SIZE]) -> Self {
+        let length = report[2];
+        Self {
+            request,
+            status: report[1],
+            length,
+            value: (length == 1).then_some(report[3]),
+        }
+    }
 }
 
 #[derive(Default, Clone, Copy)]
@@ -86,8 +112,8 @@ impl Gates {
 /// Why a reading of the headset brought no value.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ReadMiss {
-    /// The base says that the headset is off, or on its stand, after a reading that it did
-    /// not answer. Nothing failed in the connection.
+    /// The base says that the headset is off, or on its stand, after a reading without a
+    /// valid answer. Nothing failed in the connection.
     HeadsetAway(HeadsetState),
     Failed(OperationError),
 }
@@ -112,6 +138,7 @@ pub struct HidSession<T: ReportIo> {
     queue: TransportQueue<Request>,
     io: T,
     closed: bool,
+    rejected: Option<Rejected>,
 }
 
 impl<T: ReportIo> HidSession<T> {
@@ -121,6 +148,7 @@ impl<T: ReportIo> HidSession<T> {
             context,
             io,
             closed: false,
+            rejected: None,
         }
     }
 
@@ -136,8 +164,9 @@ impl<T: ReportIo> HidSession<T> {
     }
 
     /// A passive reading. The headset can be turned off, or put on its stand, after the
-    /// base said that it was there, and then the reading has no answer. Only that case is
-    /// forgiven: any other silence closes the session, as in `transact`.
+    /// base said that it was there. The reading then has no answer, or one that is not a
+    /// value, such as a refusal of the base. Only that case is forgiven: any other failure
+    /// closes the session, as in `transact`.
     pub fn read(
         &mut self,
         expected: &Context,
@@ -147,7 +176,12 @@ impl<T: ReportIo> HidSession<T> {
     ) -> Result<Reply, ReadMiss> {
         let forgivable = request.reads_headset();
         let result = self.attempt(expected, gates, request, now(), &now, forgivable);
-        if forgivable && result == Err(OperationError::Timeout) {
+        if forgivable
+            && matches!(
+                result,
+                Err(OperationError::Timeout | OperationError::Malformed)
+            )
+        {
             if let Some(headset) = self.headset_went_away(expected, gates, &now) {
                 return Err(ReadMiss::HeadsetAway(headset));
             }
@@ -156,7 +190,7 @@ impl<T: ReportIo> HidSession<T> {
         Ok(result?)
     }
 
-    /// Asks the base after a reading without an answer. Replies carry no identifier, and a
+    /// Asks the base after a reading without a valid answer. Replies carry no identifier, and a
     /// late byte can look like a state of the headset. The firmware of the base is longer
     /// than any other reply but the name of a slot, so asking for it before and after the
     /// state, with the same answer, exposes a late reply, which fails here.
@@ -217,7 +251,7 @@ impl<T: ReportIo> HidSession<T> {
         request: Request,
         start: Instant,
         now: impl FnOnce() -> Instant,
-        open_after_timeout: bool,
+        open_after_miss: bool,
     ) -> Result<Reply, OperationError> {
         if self.closed {
             return Err(OperationError::Disconnected);
@@ -241,18 +275,32 @@ impl<T: ReportIo> HidSession<T> {
             .io
             .exchange(expected, queued, start + timeout)
             .and_then(|report| {
-                self.queue
+                let reply = self
+                    .queue
                     .complete(now(), ticket, &report, REPORT_SIZE, |bytes| {
                         queued.decode(bytes)
-                    })
+                    });
+                if reply == Err(OperationError::Malformed) {
+                    // The first one is the cause: the check that follows may fail too.
+                    self.rejected.get_or_insert(Rejected::new(queued, &report));
+                    self.io.rejected();
+                }
+                reply
             });
-        if let Err(error) = &result
-            && !(open_after_timeout && *error == OperationError::Timeout)
-        {
+        let missed = matches!(
+            result,
+            Err(OperationError::Timeout | OperationError::Malformed)
+        );
+        if result.is_err() && !(open_after_miss && missed) {
             // Reports can arrive late without any transaction identifier. Never retry on this handle.
             self.close();
         }
         result
+    }
+
+    /// The first report of this session that was not a valid answer.
+    pub fn rejected(&self) -> Option<Rejected> {
+        self.rejected
     }
 
     pub fn close(&mut self) {
@@ -807,6 +855,19 @@ mod tests {
                 (Ok(NativeResult::HeadsetUnavailable(state)), false)
             );
         }
+        // A refusal of the base before the SET is explained in the same way. After it, or in
+        // place of its confirmation, it is not.
+        let refusal = |command| (command, Some(vec![]));
+        assert_eq!(
+            run(vec![refusal(0x68), base(), status(1), base()]),
+            (
+                Ok(NativeResult::HeadsetUnavailable(HeadsetState::Docked)),
+                false
+            )
+        );
+        let refused = (Err(OperationError::Malformed), true);
+        assert_eq!(run(vec![refusal(0x68), base(), status(2)]), refused);
+        assert_eq!(run(vec![sidetone(10), status(2), refusal(0x62)]), refused);
         let lost = (Err(OperationError::Timeout), true);
         // Still on, or a base that does not answer.
         assert_eq!(run(vec![(0x68, None), base(), status(2)]), lost);
