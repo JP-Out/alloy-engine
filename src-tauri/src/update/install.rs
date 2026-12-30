@@ -20,7 +20,8 @@ use std::{
     io::{self, Write},
     os::unix::fs::PermissionsExt,
     path::{Path, PathBuf},
-    process::{Command, Stdio},
+    process::{Command, ExitStatus, Stdio},
+    time::Duration,
 };
 
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
@@ -30,6 +31,9 @@ pub const LAUNCHER: &str = "alloy-engine";
 pub const PARTS: &str = "usr/lib/alloy-engine";
 /// Identidade das permissões instaladas pelo root.
 pub const SYSTEM_PERMISSIONS: &str = "/var/lib/alloy-engine/permissions.id";
+/// Espera pelo pacote recém-gravado: até 2 s.
+const BUSY_RETRIES: u32 = 40;
+const BUSY_PAUSE: Duration = Duration::from_millis(50);
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -190,13 +194,7 @@ impl Installation {
             file.set_permissions(fs::Permissions::from_mode(0o700))?;
             file.sync_all()?;
         }
-        let done = Command::new(&package)
-            .arg("--appimage-extract")
-            .current_dir(work.path())
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status()?;
+        let done = extract(&package, work.path())?;
         let extracted = work.path().join("squashfs-root");
         let declared = fs::read_to_string(extracted.join(PARTS).join("version"))?;
         if !done.success()
@@ -293,6 +291,30 @@ impl Installation {
     }
 }
 
+/// Um processo aberto por outra parte do Alloy enquanto o pacote era gravado
+/// herda o arquivo por um instante, e o Linux recusa executá-lo até lá.
+fn extract(package: &Path, directory: &Path) -> io::Result<ExitStatus> {
+    let mut attempts = 0;
+    loop {
+        let result = Command::new(package)
+            .arg("--appimage-extract")
+            .current_dir(directory)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status();
+        match result {
+            Err(error)
+                if error.kind() == io::ErrorKind::ExecutableFileBusy && attempts < BUSY_RETRIES =>
+            {
+                attempts += 1;
+                std::thread::sleep(BUSY_PAUSE);
+            }
+            result => return result,
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -386,6 +408,26 @@ mod tests {
             .filter(|entry| entry.file_name().to_string_lossy().starts_with('.'))
             .count();
         assert_eq!(leftovers, 0);
+    }
+
+    #[test]
+    fn a_package_still_held_for_writing_is_tried_again() {
+        let directory = tempfile::tempdir().unwrap();
+        let package = directory.path().join("alloy.AppImage");
+        let mut file = fs::File::create(&package).unwrap();
+        file.write_all(&image("0.6.0")).unwrap();
+        file.set_permissions(fs::Permissions::from_mode(0o700))
+            .unwrap();
+        // Presa o tempo todo: desiste, em vez de esperar para sempre.
+        let error = extract(&package, directory.path()).unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::ExecutableFileBusy);
+        let holder = std::thread::spawn(move || {
+            std::thread::sleep(BUSY_PAUSE * 3);
+            drop(file);
+        });
+        assert!(extract(&package, directory.path()).unwrap().success());
+        assert!(directory.path().join("squashfs-root/AppRun").is_file());
+        holder.join().unwrap();
     }
 
     #[test]
