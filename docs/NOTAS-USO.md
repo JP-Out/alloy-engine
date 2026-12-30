@@ -574,7 +574,7 @@ Ajustes de aparência, layout e padronização de componentes com referência vi
 ### REF-095 — Ícone do Alloy ainda grande na bandeja e no lançador
 
 - **Data:** 30/12/2026
-- **Status:** Implementada; aguarda a aprovação visual do usuário e o merge.
+- **Status:** Concluída (30/12/2026, merge do [PR #1](https://github.com/JP-Out/alloy-engine/pull/1) autorizado pelo usuário, que aprovou o antes e depois). Falta ver no computador dele, na próxima versão instalada.
 - **Área:** Ícone do aplicativo e ícone da bandeja
 - **Categoria:** Interface e consistência visual
 - **Comportamento anterior:** Na Waybar do usuário (ícone de 18 px), o símbolo ocupava 16 px, e a Steam e o WhatsApp, 14 px. A REF-021 tinha medido os vizinhos em 16 px. No rofi (ícone de 24 px), o símbolo ocupava os 24 px, e os vizinhos, cerca de 20 px, porque o ícone do aplicativo não tinha margem nenhuma.
