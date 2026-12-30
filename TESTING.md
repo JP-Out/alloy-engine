@@ -3505,6 +3505,52 @@ Só com A50 simulado, em 29/12/2026. A trava não foi provocada no aparelho real
 
 **Não ensaiado:** o que a base real responde logo depois de o headset ir para o suporte. Se ela demorar a dizer "acoplado" ou "desligado", ainda bloqueia.
 
+## REF-094 — Resposta inválida sem bloquear a base
+
+Só com A50 simulado, em 29/12/2026. A trava não foi provocada no aparelho real.
+
+**Automatizado.** `a_headset_turned_off_before_it_answers_does_not_fail_the_connection` e `a_headset_that_left_is_forgiven_only_before_the_setting_is_sent` repetem os casos da REF-091 com uma recusa da base (status 1) e com uma resposta vazia. Os dois falham sem a correção. `a_report_of_another_size_is_explained_and_keeps_its_shape` cobre o relatório de outro tamanho. `the_shape_of_an_invalid_answer_enters_once_per_connection` cobre o registro.
+
+**Aplicativo Dev compilado, com o A50 simulado em `/dev/hidraw0`** e o hash do descritor trocado só na cópia do ensaio. A base recusou a consulta indicada:
+
+| Situação | `main` `0a83840` | Com a correção |
+| --- | --- | --- |
+| Controles, balanço (`72`), acoplado | Bloqueou, `poll_malformed` | Livre; leitura voltou em 11 s |
+| Controles, bateria (`7C`), acoplado | Bloqueou, `poll_malformed` | Livre; leitura voltou em 11 s |
+| Equalizador lendo os slots (`69`), acoplado | Bloqueou, `memory_read_malformed` | Livre; slots voltaram em 7 s |
+| Balanço (`72`), com um relatório de 8 bytes | Bloqueou, `poll_malformed` | Livre; `answer_72_size_8_first_05` |
+| Balanço (`72`), com a base dizendo "ligado" por mais 1 s | Bloqueou, `poll_malformed` | Livre na segunda pergunta |
+| Sair do Equalizador (`69`) nesses dois casos | Bloqueou, `memory_read_malformed` | Livre |
+| Balanço (`72`), com a base sempre dizendo "ligado" | Bloqueou, `poll_malformed` | Bloqueou depois da segunda pergunta, como deve |
+| Troca de slot, na escrita (`67`), acoplado | Não ensaiado | Bloqueou, como deve |
+
+**Registro novo.** `answer_<comando>_status_<n>_length_<n>`, com `_value_<byte>` quando a resposta tem um só byte. Entra em `a50_usb_block` como informação, uma vez por conexão e formato, também quando nada foi bloqueado. Exemplo: `answer_72_status_1_length_20`. Um relatório de outro tamanho ou tipo entra como `answer_<comando>_size_<n>_first_<byte>`.
+
+**Não verificado:** o que a base real respondeu em 29/12/2026. O próximo caso real aparece nos registros.
+
+## REF-090 — Menos estalo ao trocar de slot pelo Alloy
+
+**Resultado: a pausa não entra.** Ela baixava o volume Game até zero no computador, enviava a troca de slot e devolvia o volume. A regra era entrar só se estalasse menos nas cinco rodadas.
+
+**Teste de ouvido no A50, às cegas, concluído em 30/12/2026, 00:02 (-03).** Tom contínuo de 500 Hz. Em cada rodada, os mesmos três slots com a pausa e com a troca comum, em ordem sorteada.
+
+| Rodada | A | B | Qual estalou menos |
+| --- | --- | --- | --- |
+| 1 | Com pausa | Troca comum | Igual |
+| 2 | Troca comum | Com pausa | Igual |
+| 3 | Com pausa | Troca comum | Igual |
+| 4 | Com pausa | Troca comum | Igual |
+| 5 | Com pausa | Troca comum | Igual |
+
+- O usuário achou a pausa aceitável.
+- Foram 42 trocas, porque ele repetiu as rodadas 1 e 3. Cada uma levou de 1,8 a 2,4 s.
+- O volume chegou a zero só nas trocas com pausa e voltou ao valor anterior em todas.
+- Nada foi gravado no headset. Os slots terminaram iguais ao backup, sem novo bloqueio USB.
+
+**Limites:** uma pessoa e um tom. "Igual" não diz se estalou. Havia a opção "nenhum estalou", que não foi usada; isso sugere, sem provar, que houve estalo nos dois modos. A causa do estalo segue desconhecida.
+
+O código, os ensaios com headset simulado e o roteiro da comparação ficaram no commit `0071efb`, no histórico do PR #160.
+
 ## REF-089 — Instalar e atualizar em qualquer Linux
 
 Em 29/12/2026, em contêineres, sem GPU, sem os aparelhos e sem tocar no computador do usuário. Duas versões de ensaio, 0.5.0 e 0.6.0, do mesmo código, com chave descartável e servidor local.

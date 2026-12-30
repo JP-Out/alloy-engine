@@ -6,7 +6,7 @@ use crate::operations::OperationError;
 use std::time::Duration;
 
 pub const REPORT_SIZE: usize = 64;
-const REPORT_ID: u8 = 2;
+pub(super) const REPORT_ID: u8 = 2;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Bank {

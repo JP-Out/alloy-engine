@@ -32,7 +32,7 @@ pub(crate) fn record_blocks(app: &AppHandle) {
         .spawn(move || {
             for entry in entries {
                 let stored = app.state::<crate::commands::Preferences>().access(|store| {
-                    store.record(entry.level, safety::block_log::COMPONENT, entry.code)
+                    store.record(entry.level, safety::block_log::COMPONENT, &entry.code)
                 });
                 if stored.is_none() {
                     eprintln!("Motivo do bloqueio do ASTRO não gravado: {}", entry.code);

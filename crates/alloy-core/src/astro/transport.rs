@@ -10,7 +10,7 @@ use crate::{
 use super::{
     HeadsetState, NativeNoiseGate, NativePercent, NoiseGate,
     equalizer::save_preflight::KnownNativeBanks,
-    protocol::{Bank, REPORT_SIZE, Reply, Request},
+    protocol::{Bank, REPORT_ID, REPORT_SIZE, Reply, Request},
 };
 
 pub const READ_TIMEOUT: Duration = Duration::from_millis(1200);
@@ -22,6 +22,9 @@ pub struct Context {
     pub hid_generation: u32,
 }
 
+/// Between the two checks of a headset that may be leaving.
+const SECOND_CHECK: Duration = Duration::from_secs(2);
+
 /// The adapter owns the lifetime of the selected endpoint and its access.
 pub trait ReportIo {
     fn exchange(
@@ -31,7 +34,53 @@ pub trait ReportIo {
         deadline: Instant,
     ) -> Result<[u8; REPORT_SIZE], OperationError>;
 
+    /// What came in the last exchange was not a valid answer to its request. Tells its size
+    /// and first byte when it was not even a whole report.
+    fn rejected(&mut self) -> Option<(usize, u8)> {
+        None
+    }
+
+    /// Waits before the base is asked again about a headset that may be leaving.
+    fn pause(&mut self, _: Duration) {}
+
     fn close(&mut self);
+}
+
+/// A report that was not a valid answer to the request.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Rejected {
+    pub request: Request,
+    pub shape: Shape,
+}
+
+/// The content stays out, as it may be the name of a slot: only a body of one byte is kept.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Shape {
+    Answer {
+        /// 1 when the base refused the request.
+        status: u8,
+        length: u8,
+        value: Option<u8>,
+    },
+    /// Another size or another kind of report, where status and length mean nothing.
+    Other { size: usize, first: u8 },
+}
+
+impl Shape {
+    fn of(report: &[u8; REPORT_SIZE]) -> Self {
+        let [first, status, length, value, ..] = *report;
+        if first != REPORT_ID {
+            return Self::Other {
+                size: REPORT_SIZE,
+                first,
+            };
+        }
+        Self::Answer {
+            status,
+            length,
+            value: (length == 1).then_some(value),
+        }
+    }
 }
 
 #[derive(Default, Clone, Copy)]
@@ -86,8 +135,8 @@ impl Gates {
 /// Why a reading of the headset brought no value.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ReadMiss {
-    /// The base says that the headset is off, or on its stand, after a reading that it did
-    /// not answer. Nothing failed in the connection.
+    /// The base says that the headset is off, or on its stand, after a reading without a
+    /// valid answer. Nothing failed in the connection.
     HeadsetAway(HeadsetState),
     Failed(OperationError),
 }
@@ -112,6 +161,7 @@ pub struct HidSession<T: ReportIo> {
     queue: TransportQueue<Request>,
     io: T,
     closed: bool,
+    rejected: Option<Rejected>,
 }
 
 impl<T: ReportIo> HidSession<T> {
@@ -121,6 +171,7 @@ impl<T: ReportIo> HidSession<T> {
             context,
             io,
             closed: false,
+            rejected: None,
         }
     }
 
@@ -136,8 +187,12 @@ impl<T: ReportIo> HidSession<T> {
     }
 
     /// A passive reading. The headset can be turned off, or put on its stand, after the
-    /// base said that it was there, and then the reading has no answer. Only that case is
-    /// forgiven: any other silence closes the session, as in `transact`.
+    /// base said that it was there. The reading then has no answer, or one that is not a
+    /// value, such as a refusal of the base. Only that case is forgiven: any other failure
+    /// closes the session, as in `transact`.
+    ///
+    /// The base may take a moment to notice that the headset left. After an answer that is
+    /// not a value nothing is in flight, so a base that still says "on" is asked once more.
     pub fn read(
         &mut self,
         expected: &Context,
@@ -147,8 +202,18 @@ impl<T: ReportIo> HidSession<T> {
     ) -> Result<Reply, ReadMiss> {
         let forgivable = request.reads_headset();
         let result = self.attempt(expected, gates, request, now(), &now, forgivable);
-        if forgivable && result == Err(OperationError::Timeout) {
-            if let Some(headset) = self.headset_went_away(expected, gates, &now) {
+        if forgivable
+            && matches!(
+                result,
+                Err(OperationError::Timeout | OperationError::Malformed)
+            )
+        {
+            let mut headset = self.headset_after_miss(expected, gates, &now);
+            if headset == Some(HeadsetState::On) && result == Err(OperationError::Malformed) {
+                self.io.pause(SECOND_CHECK);
+                headset = self.headset_after_miss(expected, gates, &now);
+            }
+            if let Some(headset @ (HeadsetState::Off | HeadsetState::Docked)) = headset {
                 return Err(ReadMiss::HeadsetAway(headset));
             }
             self.close();
@@ -156,11 +221,12 @@ impl<T: ReportIo> HidSession<T> {
         Ok(result?)
     }
 
-    /// Asks the base after a reading without an answer. Replies carry no identifier, and a
+    /// Asks the base after a reading without a valid answer. Replies carry no identifier, and a
     /// late byte can look like a state of the headset. The firmware of the base is longer
     /// than any other reply but the name of a slot, so asking for it before and after the
-    /// state, with the same answer, exposes a late reply, which fails here.
-    fn headset_went_away(
+    /// state, with the same answer, exposes a late reply, which fails here. A headset that
+    /// is on explains nothing, and the second firmware is not asked.
+    fn headset_after_miss(
         &mut self,
         expected: &Context,
         gates: Gates,
@@ -172,11 +238,12 @@ impl<T: ReportIo> HidSession<T> {
                 .ok()
         };
         let base = ask(Request::BaseMajor)?;
-        let Reply::Status(headset @ (HeadsetState::Off | HeadsetState::Docked)) =
-            ask(Request::Status)?
-        else {
+        let Reply::Status(headset) = ask(Request::Status)? else {
             return None;
         };
+        if headset == HeadsetState::On {
+            return Some(headset);
+        }
         (ask(Request::BaseMajor)? == base).then_some(headset)
     }
 
@@ -217,7 +284,7 @@ impl<T: ReportIo> HidSession<T> {
         request: Request,
         start: Instant,
         now: impl FnOnce() -> Instant,
-        open_after_timeout: bool,
+        open_after_miss: bool,
     ) -> Result<Reply, OperationError> {
         if self.closed {
             return Err(OperationError::Disconnected);
@@ -237,22 +304,42 @@ impl<T: ReportIo> HidSession<T> {
             self.close();
             return Err(OperationError::Invalid);
         };
+        let mut shape = None;
         let result = self
             .io
             .exchange(expected, queued, start + timeout)
             .and_then(|report| {
+                shape = Some(Shape::of(&report));
                 self.queue
                     .complete(now(), ticket, &report, REPORT_SIZE, |bytes| {
                         queued.decode(bytes)
                     })
             });
-        if let Err(error) = &result
-            && !(open_after_timeout && *error == OperationError::Timeout)
-        {
+        if result == Err(OperationError::Malformed) {
+            let other = self.io.rejected();
+            let shape = shape.or(other.map(|(size, first)| Shape::Other { size, first }));
+            if let (None, Some(shape)) = (self.rejected, shape) {
+                // The first one is the cause: the check that follows may fail too.
+                self.rejected = Some(Rejected {
+                    request: queued,
+                    shape,
+                });
+            }
+        }
+        let missed = matches!(
+            result,
+            Err(OperationError::Timeout | OperationError::Malformed)
+        );
+        if result.is_err() && !(open_after_miss && missed) {
             // Reports can arrive late without any transaction identifier. Never retry on this handle.
             self.close();
         }
         result
+    }
+
+    /// The first report of this session that was not a valid answer.
+    pub fn rejected(&self) -> Option<Rejected> {
+        self.rejected
     }
 
     pub fn close(&mut self) {
@@ -774,6 +861,51 @@ mod tests {
         fn close(&mut self) {}
     }
 
+    /// The first exchange brings something that is not even a whole report.
+    struct Short<'a>(bool, &'a RefCell<Script>);
+
+    impl ReportIo for Short<'_> {
+        fn exchange(
+            &mut self,
+            context: &Context,
+            request: Request,
+            deadline: Instant,
+        ) -> Result<[u8; REPORT_SIZE], OperationError> {
+            if std::mem::take(&mut self.0) {
+                return Err(OperationError::Malformed);
+            }
+            self.1.exchange(context, request, deadline)
+        }
+        fn rejected(&mut self) -> Option<(usize, u8)> {
+            Some((8, 5))
+        }
+        fn close(&mut self) {}
+    }
+
+    #[test]
+    fn a_report_of_another_size_is_explained_and_keeps_its_shape() {
+        let base = || (0x03, Some([vec![0; 21], vec![180, 157, 0, 0]].concat()));
+        let script = RefCell::new(Script(vec![base(), (0x54, Some(vec![1])), base()].into()));
+        let ctx = context(1);
+        let mut session = HidSession::new(ctx.clone(), Short(true, &script));
+        assert_eq!(
+            session.read(&ctx, Gates::READ_ONLY, Request::Battery, Instant::now),
+            Err(ReadMiss::HeadsetAway(HeadsetState::Docked))
+        );
+        assert!(!session.closed && script.borrow().0.is_empty());
+        assert_eq!(
+            session.rejected(),
+            Some(Rejected {
+                request: Request::Battery,
+                shape: Shape::Other { size: 8, first: 5 },
+            })
+        );
+        let mut other = [0; REPORT_SIZE];
+        other[..3].copy_from_slice(&[7, 1, 20]);
+        let first = 7;
+        assert_eq!(Shape::of(&other), Shape::Other { size: 64, first });
+    }
+
     #[test]
     fn a_headset_that_left_is_forgiven_only_before_the_setting_is_sent() {
         let base = || (0x03, Some([vec![0; 21], vec![180, 157, 0, 0]].concat()));
@@ -807,6 +939,37 @@ mod tests {
                 (Ok(NativeResult::HeadsetUnavailable(state)), false)
             );
         }
+        // A refusal of the base before the SET is explained in the same way. After it, or in
+        // place of its confirmation, it is not.
+        let refusal = |command| (command, Some(vec![]));
+        assert_eq!(
+            run(vec![refusal(0x68), base(), status(1), base()]),
+            (
+                Ok(NativeResult::HeadsetUnavailable(HeadsetState::Docked)),
+                false
+            )
+        );
+        let refused = (Err(OperationError::Malformed), true);
+        // A base slow to say it is asked once more, and only once.
+        assert_eq!(
+            run(vec![
+                refusal(0x68),
+                base(),
+                status(2),
+                base(),
+                status(1),
+                base()
+            ]),
+            (
+                Ok(NativeResult::HeadsetUnavailable(HeadsetState::Docked)),
+                false
+            )
+        );
+        assert_eq!(
+            run(vec![refusal(0x68), base(), status(2), base(), status(2)]),
+            refused
+        );
+        assert_eq!(run(vec![sidetone(10), status(2), refusal(0x62)]), refused);
         let lost = (Err(OperationError::Timeout), true);
         // Still on, or a base that does not answer.
         assert_eq!(run(vec![(0x68, None), base(), status(2)]), lost);
