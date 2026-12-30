@@ -187,13 +187,13 @@ Escopo aprovado pelo usuário em 26/12/2026. Os itens são independentes e podem
 
 A autorização do escopo não cobre gravações no teclado nem no headset: cada ensaio pede a sua.
 
-### Onda 9 — Instalação pelo pacman e acertos da v0.5.0 (v0.6.0)
+### Onda 9 — Instalação em qualquer Linux e acertos da v0.5.0 (v0.6.0)
 
 Escopo aprovado pelo usuário em 29/12/2026. Os itens são independentes e podem andar em paralelo, um PR por referência.
 
 | Ordem | REF     | O que é                                                        | Depende de                                                        |
 | ----- | ------- | -------------------------------------------------------------- | ----------------------------------------------------------------- |
-| 1     | REF-089 | Instalar e atualizar o Alloy pelo pacman, pelo nome            | Ok do usuário e senha para configurar o computador dele           |
+| 1     | REF-089 | Instalar com um comando em quase todo Linux e atualizar pelo app | Chave de assinatura e repositório público                         |
 | 2     | REF-091 | Casos restantes em que desligar ou acoplar o headset trava a base | Concluída (PR #159) |
 | 3     | REF-090 | Menos estalo ao trocar de slot pelo Alloy                      | Teste de ouvido no A50                                            |
 | 4     | REF-092 | Aviso de gravação recusada por bateria baixa no mouse          | Concluída (PR #158) |
@@ -1011,27 +1011,22 @@ Ajustes de regras, estados, navegação e interação. Inclui, futuramente, regr
 - **Dependências e referências:** REF-035/036 (cabeçalho global); ASTRO_A50.md (telemetria); TESTING.md (leitura HID somente leitura).
 - **Evidência:** Teste do usuário com o A50 físico e a build Dev da `main` (`e57730e`) em 21/12/2026, com `ALLOY_ASTRO_HID_READ=read-only`, perfil descartável e o acesso ao `hidraw3` (interface 06) concedido pelo `uaccess` da regra `70-alloy-engine.rules`, sem ACL manual.
 
-### REF-089 — Instalar e atualizar o Alloy pelo pacman, pelo nome
+### REF-089 — Instalar e atualizar o Alloy em quase todo Linux
 
 - **Data:** 29/12/2026
-- **Status:** Pendente. Na Onda 9 (v0.6.0).
+- **Status:** Pendente. Programada e testada em contêineres; faltam a chave de assinatura, o repositório público e o teste no computador do usuário. Na Onda 9 (v0.6.0).
 - **Área:** Empacotamento e distribuição
 - **Categoria:** Lógica e comportamento funcional
 - **Comportamento atual:** Cada versão é instalada com `pacman -U` e o caminho do arquivo baixado da release.
-- **Comportamento desejado:** `sudo pacman -S alloy-engine` instala, e `sudo pacman -Syu` traz a versão nova junto com o sistema.
-- **Proposta:** Um repositório do pacman numa pasta do computador do usuário, criado com `repo-add` e declarado no `pacman.conf` com `Server = file://…`. Um roteiro baixa a release, confere o `SHA256SUMS` e atualiza o repositório.
-- **Diretrizes:**
-  - Conferir em Arch limpo se o usuário de download do pacman consegue ler a pasta escolhida.
-  - Definir a verificação do repositório: o pacote não é assinado hoje.
-  - Não guardar credenciais no repositório nem no `pacman.conf`.
-  - Uma versão nova só entra na pasta por ação do usuário; não é atualização automática.
-  - Atualizar a RELEASE_POLICY.md e o README.md.
+- **Comportamento desejado:** Um comando instala em quase todas as distribuições, sem apt, pacman, yay ou dnf. O Alloy avisa que há versão nova e se atualiza ao reiniciar.
+- **Proposta:** [Instalação na pasta do usuário](../RELEASE_POLICY.md#51-instalação-em-qualquer-distribuição) e [aviso no aplicativo](../RELEASE_POLICY.md#8-atualizações-e-recuperação).
 - **Critérios de aceite:**
-  - Em Arch limpo: instalar pelo nome, atualizar pelo `-Syu`, voltar à versão anterior e remover o repositório.
-  - Um pacote com hash errado não entra no repositório.
-  - Uma pasta ausente ou vazia não deixa o usuário sem saber como recuperar o `pacman -Syu`.
-- **Relacionadas:** [política de release](../RELEASE_POLICY.md).
-- **Evidência:** ideia do usuário por voz em 27/12/2026; escopo aprovado em 29/12/2026.
+  - Instalar com o mesmo comando em Arch, Debian, Fedora e Ubuntu, abrir, atualizar pelo aviso e remover.
+  - Pacote adulterado ou com outra assinatura não entra.
+  - Versão nova que não abre dá lugar à anterior, com os ajustes de antes.
+  - A senha só é pedida na instalação ou quando o acesso aos aparelhos muda.
+- **Relacionadas:** REF-069, [testes](../TESTING.md#ref-089--instalar-e-atualizar-em-qualquer-linux).
+- **Evidência:** o usuário recusou a primeira proposta, um repositório local do pacman, e pediu esta em 29/12/2026. Desenho do aviso aprovado por ele no mesmo dia.
 
 ### REF-090 — Menos estalo ao trocar de slot pelo Alloy
 

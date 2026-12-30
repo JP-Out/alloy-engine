@@ -6,6 +6,11 @@ A seção _Não publicado_ acumula o que já está na `main`. O PR _Prepara a re
 
 ## [Não publicado]
 
+### Adicionado
+
+- Instalação com um só comando em quase todas as distribuições Linux, sem gerenciador de pacotes. Precisa de glibc 2.39 ou mais nova e de PipeWire.
+- Aviso **Atualização pronta** no cabeçalho: o Alloy baixa a versão nova, confere a assinatura e a aplica ao clicar em **Reiniciar e atualizar**. Se ela não abrir, a anterior volta sozinha, com os mesmos ajustes. Em Configurações, Sobre, dá para buscar na hora ou desligar a busca automática.
+
 ### Alterado
 
 - O Alloy Engine passa a ser software livre, sob a GPL 3.0. **Sobre** mostra a licença e o endereço do repositório, e o pacote traz as licenças das bibliotecas usadas.

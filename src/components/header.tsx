@@ -1,5 +1,5 @@
 import { Copy, Minus, Moon, Settings, Square, Sun, X } from "lucide-react";
-import type { Ref } from "react";
+import type { ReactNode, Ref } from "react";
 import { channelBadge, type ChannelState } from "../lib/channel";
 import type { Theme, WindowFrame } from "../lib/contracts";
 import { useText } from "../lib/i18n";
@@ -15,6 +15,8 @@ interface HeaderProps {
   effectiveTheme: "light" | "dark";
   pending: boolean;
   settingsOpen: boolean;
+  /** Aviso de versão nova, antes dos botões (REF-089). */
+  notice?: ReactNode;
   settingsButton: Ref<HTMLButtonElement>;
   onSettings: () => void;
   onTheme: (theme: Theme) => void;
@@ -26,6 +28,7 @@ export function Header({
   effectiveTheme,
   pending,
   settingsOpen,
+  notice,
   settingsButton,
   onSettings,
   onTheme,
@@ -66,6 +69,7 @@ export function Header({
         )}
       </div>
       <div className="flex shrink-0 items-center gap-1">
+        {notice}
         <Button
           variant="ghost"
           size="icon"

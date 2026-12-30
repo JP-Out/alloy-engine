@@ -772,6 +772,45 @@ const english = {
     "The keyboard rejected part of the change.",
   nível: "level",
   "nível {level} de {min} a {max}": "level {level} from {min} to {max}",
+  Atualizações: "Updates",
+  "Atualização pronta": "Update ready",
+  "Já baixada. Você usa a {version}.":
+    "Already downloaded. You are on {version}.",
+  "O Alloy voltou para a {version}.": "Alloy went back to {version}.",
+  "A {version} não abriu": "{version} did not open",
+  "Ver todas as novidades": "See everything new",
+  Depois: "Later",
+  "Reiniciar e atualizar": "Restart and update",
+  "Reiniciando…": "Restarting…",
+  "O teclado tem cores ainda não gravadas. Reiniciar agora as descarta.":
+    "The keyboard has colors you have not saved. Restarting now discards them.",
+  "Esta versão muda o acesso aos aparelhos. O sistema vai pedir a sua senha uma vez.":
+    "This version changes access to your devices. The system will ask for your password once.",
+  "Nada foi perdido: seus ajustes e presets são os mesmos de antes.":
+    "Nothing was lost: your settings and presets are the same as before.",
+  "Não foi possível atualizar. Nada mudou.":
+    "Could not update. Nothing changed.",
+  "{version} pronta para instalar": "{version} ready to install",
+  "Ainda não conferido.": "Not checked yet.",
+  "Você tem a versão mais nova. Conferido {when}":
+    "You have the latest version. Checked {when}",
+  "Não foi possível atualizar. Nada mudou. Se a senha não foi pedida, atualize pelo comando de instalação.":
+    "Could not update. Nothing changed. If no password was requested, update with the install command.",
+  "Não foi possível baixar a {version}. Nada mudou.":
+    "Could not download {version}. Nothing changed.",
+  "Procurando…": "Checking…",
+  "Baixando a {version}…": "Downloading {version}…",
+  "Sem conexão.": "No connection.",
+  "Sem conexão. A última conferência foi {when}":
+    "No connection. Last checked {when}",
+  "hoje, {time}": "today at {time}",
+  "ontem, {time}": "yesterday at {time}",
+  "Buscar agora": "Check now",
+  "Esta instalação não se atualiza sozinha.":
+    "This installation does not update itself.",
+  "Baixar atualizações automaticamente": "Download updates automatically",
+  "Desligado, o Alloy só confere quando você pedir.":
+    "When off, Alloy only checks when you ask.",
 } as const;
 
 export type Text = keyof typeof english;

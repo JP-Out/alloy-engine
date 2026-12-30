@@ -46,6 +46,21 @@ impl PreferenceStore {
         Ok(Self(connection))
     }
 
+    /// Cópia conferida das preferências, para voltar de uma atualização que
+    /// não abrir (REF-089).
+    #[cfg(target_os = "linux")]
+    pub fn copy_to(&self, path: &Path) -> Result<(), CommandError> {
+        let database = self.0.path().ok_or(ErrorCode::BackupFailure)?;
+        match fs::remove_file(path) {
+            Err(error) if error.kind() != ErrorKind::NotFound => {
+                return Err(ErrorCode::BackupFailure.into());
+            }
+            _ => {}
+        }
+        copy_database(Path::new(database), path, SCHEMA_VERSION)
+            .map_err(|()| ErrorCode::BackupFailure.into())
+    }
+
     pub fn get_theme(&self) -> Result<ThemePreference, CommandError> {
         read_theme(&self.0)
     }
