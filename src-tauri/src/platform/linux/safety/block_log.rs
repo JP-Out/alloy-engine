@@ -12,7 +12,10 @@ use std::{
     },
 };
 
-use alloy_core::{astro::transport::Rejected, operations::OperationError};
+use alloy_core::{
+    astro::transport::{Rejected, Shape},
+    operations::OperationError,
+};
 
 pub(crate) const COMPONENT: &str = "a50_usb_block";
 
@@ -97,13 +100,19 @@ impl BlockCause {
 /// The question, by its command, and the shape of what came instead of the answer.
 fn rejected_entry(rejected: Rejected) -> Option<BlockEntry> {
     let command = rejected.request.encode().ok()?[1];
-    let mut code = format!(
-        "answer_{command:02x}_status_{}_length_{}",
-        rejected.status, rejected.length
-    );
-    if let Some(value) = rejected.value {
-        code.push_str(&format!("_value_{value:02x}"));
-    }
+    let code = match rejected.shape {
+        Shape::Answer {
+            status,
+            length,
+            value,
+        } => {
+            let value = value.map_or_else(String::new, |value| format!("_value_{value:02x}"));
+            format!("answer_{command:02x}_status_{status}_length_{length}{value}")
+        }
+        Shape::Other { size, first } => {
+            format!("answer_{command:02x}_size_{size}_first_{first:02x}")
+        }
+    };
     Some(BlockEntry {
         level: "info",
         code: code.into(),
@@ -166,17 +175,25 @@ mod tests {
         let log = BlockLog::new();
         let refused = Rejected {
             request: Request::Battery,
-            status: 1,
-            length: 20,
-            value: None,
+            shape: Shape::Answer {
+                status: 1,
+                length: 20,
+                value: None,
+            },
         };
         let outside = Rejected {
-            status: 2,
-            length: 1,
-            value: Some(0xff),
+            shape: Shape::Answer {
+                status: 2,
+                length: 1,
+                value: Some(0xff),
+            },
             ..refused
         };
-        for rejected in [refused, refused, outside] {
+        let short = Rejected {
+            shape: Shape::Other { size: 8, first: 1 },
+            ..refused
+        };
+        for rejected in [refused, refused, outside, short] {
             log.note_rejected("1:2:3:4", rejected);
         }
         log.note_rejected("1:2:3:5", refused);
@@ -188,6 +205,7 @@ mod tests {
             [
                 "answer_7c_status_1_length_20",
                 "answer_7c_status_2_length_1_value_ff",
+                "answer_7c_size_8_first_01",
                 "answer_7c_status_1_length_20",
             ]
         );

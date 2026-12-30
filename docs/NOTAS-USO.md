@@ -1080,8 +1080,9 @@ Ajustes de regras, estados, navegação e interação. Inclui, futuramente, regr
 - **Critérios de aceite:**
   - O bloqueio `poll_malformed` se repete no simulado sem a correção e some com ela.
   - Escrita, releitura, base que diz "ligado" e resposta inválida da própria base continuam bloqueando.
-  - Os registros guardam o comando, o status e o tamanho da resposta inválida, também quando nada foi bloqueado.
-- **Limites:** Se a base real demorar a dizer "acoplado", ou se a pergunta que falhou foi o próprio estado, ainda bloqueia. O registro novo mostra qual foi o caso.
+  - Os registros guardam o comando, o status e o tamanho da resposta inválida, também quando nada foi bloqueado. De um relatório de outro tamanho ou tipo, guardam o tamanho e o primeiro byte.
+  - Se a base ainda diz "ligado", as perguntas se repetem uma vez, 2 s depois, antes de bloquear.
+- **Limites:** Se a base real demorar mais de 2 s a dizer "acoplado", ou se a pergunta que falhou foi o próprio estado, ainda bloqueia. O registro novo mostra qual foi o caso.
 - **Resultado:** [validação da REF-094](../TESTING.md#ref-094--resposta-inválida-sem-bloquear-a-base).
 - **Relacionadas:** REF-068 e REF-091.
 

@@ -6,7 +6,8 @@ use std::{
     io::{self, Read, Write},
     os::unix::fs::{FileTypeExt, MetadataExt},
     path::{Path, PathBuf},
-    time::Instant,
+    thread,
+    time::{Duration, Instant},
 };
 
 use alloy_core::{
@@ -190,6 +191,8 @@ pub(super) struct HidRaw {
     authorized: Box<dyn Fn(Option<Request>) -> bool + Send>,
     gates: Gates,
     check: HeadsetCheck,
+    /// Size and first byte of what came in place of a whole report.
+    other: Option<(usize, u8)>,
     /// The shared device lock, held for the whole session and released with it.
     _guard: Option<DeviceGuard>,
 }
@@ -213,6 +216,11 @@ impl HeadsetCheck {
         } else {
             0
         };
+    }
+
+    /// The same questions once more, after the base answered them.
+    fn again(&mut self) {
+        self.left = 3;
     }
 
     fn takes(&mut self, request: Request) -> bool {
@@ -267,6 +275,7 @@ impl HidRaw {
             authorized: Box::new(authorized),
             gates,
             check: HeadsetCheck::default(),
+            other: None,
             _guard: guard,
         })
     }
@@ -347,7 +356,10 @@ impl HidRaw {
                 }
                 Ok(0) => return Err(OperationError::Disconnected),
                 Ok(REPORT_SIZE) => return Err(OperationError::Partial),
-                Ok(_) => return Err(OperationError::Malformed),
+                Ok(size) => {
+                    self.other = Some((size, response[0]));
+                    return Err(OperationError::Malformed);
+                }
                 Err(error)
                     if matches!(
                         error.kind(),
@@ -387,8 +399,15 @@ impl ReportIo for HidRaw {
             })
     }
 
-    fn rejected(&mut self) {
+    fn rejected(&mut self) -> Option<(usize, u8)> {
         self.check.missed();
+        self.other.take()
+    }
+
+    fn pause(&mut self, wait: Duration) {
+        thread::sleep(wait);
+        // What was sent still has to be explained, also after the view is gone.
+        self.check.again();
     }
 
     fn close(&mut self) {
@@ -449,6 +468,10 @@ mod tests {
             check.sent(request);
         }
         assert!(!check.takes(Request::Status), "só as três perguntas");
+        // A base that still says "on" is asked once more, also without the view.
+        check.again();
+        assert!(base.into_iter().all(|request| check.takes(request)));
+        assert!(!check.takes(Request::Status));
         // Another reading of the headset still needs the view, and ends the check.
         let mut check = after(Request::Battery);
         assert!(!check.takes(Request::Battery));
