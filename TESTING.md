@@ -3528,6 +3528,29 @@ Só com A50 simulado, em 29/12/2026. A trava não foi provocada no aparelho real
 
 **Não verificado:** o que a base real respondeu em 29/12/2026. O próximo caso real aparece nos registros.
 
+## REF-090 — Menos estalo ao trocar de slot pelo Alloy
+
+**Resultado: a pausa não entra.** Ela baixava o volume Game até zero no computador, enviava a troca de slot e devolvia o volume. A regra era entrar só se estalasse menos nas cinco rodadas.
+
+**Teste de ouvido no A50, às cegas, concluído em 30/12/2026, 00:02 (-03).** Tom contínuo de 500 Hz. Em cada rodada, os mesmos três slots com a pausa e com a troca comum, em ordem sorteada.
+
+| Rodada | A | B | Qual estalou menos |
+| --- | --- | --- | --- |
+| 1 | Com pausa | Troca comum | Igual |
+| 2 | Troca comum | Com pausa | Igual |
+| 3 | Com pausa | Troca comum | Igual |
+| 4 | Com pausa | Troca comum | Igual |
+| 5 | Com pausa | Troca comum | Igual |
+
+- O usuário achou a pausa aceitável.
+- Foram 42 trocas, porque ele repetiu as rodadas 1 e 3. Cada uma levou de 1,8 a 2,4 s.
+- O volume chegou a zero só nas trocas com pausa e voltou ao valor anterior em todas.
+- Nada foi gravado no headset. Os slots terminaram iguais ao backup, sem novo bloqueio USB.
+
+**Limites:** uma pessoa e um tom. "Igual" não diz se estalou. Havia a opção "nenhum estalou", que não foi usada; isso sugere, sem provar, que houve estalo nos dois modos. A causa do estalo segue desconhecida.
+
+O código, os ensaios com headset simulado e o roteiro da comparação ficaram no commit `0071efb`, no histórico do PR #160.
+
 ## REF-089 — Instalar e atualizar em qualquer Linux
 
 Em 29/12/2026, em contêineres, sem GPU, sem os aparelhos e sem tocar no computador do usuário. Duas versões de ensaio, 0.5.0 e 0.6.0, do mesmo código, com chave descartável e servidor local.

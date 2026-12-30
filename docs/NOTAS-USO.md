@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Evitar textos explicativos sobre o funcionamento interno da interface (tooltips e notas do tipo "como isso funciona"): manter apenas mensagens curtas que informem um fato ou um estado úteis ao usuário. Manter tudo padronizado: usar somente as cores, os tamanhos e os espaçamentos já definidos no Design System (quadro Foundations do Figma: https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65), sem inventar valores novos; se faltar um valor, defini-lo primeiro no Figma a partir dos tokens existentes. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 4 referências pendentes — nenhuma de interface, 3 de lógica e 1 de prototipação.
+**Resumo:** 2 referências pendentes — nenhuma de interface, 1 de lógica e 1 de prototipação.
 
 ## Ordem de execução
 
@@ -195,10 +195,10 @@ Escopo aprovado pelo usuário em 29/12/2026. Os itens são independentes e podem
 | ----- | ------- | -------------------------------------------------------------- | ----------------------------------------------------------------- |
 | 1     | REF-089 | Instalar com um comando em quase todo Linux e atualizar pelo app | Chave de assinatura e repositório público                         |
 | 2     | REF-091 | Casos restantes em que desligar ou acoplar o headset trava a base | Concluída (PR #159) |
-| 3     | REF-090 | Menos estalo ao trocar de slot pelo Alloy                      | Teste de ouvido no A50                                            |
+| 3     | REF-090 | Menos estalo ao trocar de slot pelo Alloy                      | Encerrada sem mudança: a pausa não reduziu o estalo no teste de ouvido |
 | 4     | REF-092 | Aviso de gravação recusada por bateria baixa no mouse          | Concluída (PR #158) |
 | 5     | REF-093 | Painel de iluminação do VATA sem mudar de altura               | Concluída (PR #156) |
-| 6     | REF-094 | Base do A50 bloqueada por uma resposta inválida ao pôr o headset no suporte | Em revisão |
+| 6     | REF-094 | Base do A50 bloqueada por uma resposta inválida ao pôr o headset no suporte | Concluída (PR #162) |
 
 Os testes físicos que faltam ficam para uma sessão só, no fim da onda. A aprovação do escopo não autoriza gravar nos aparelhos nem instalar nada no computador do usuário.
 
@@ -1032,7 +1032,7 @@ Ajustes de regras, estados, navegação e interação. Inclui, futuramente, regr
 ### REF-090 — Menos estalo ao trocar de slot pelo Alloy
 
 - **Data:** 29/12/2026
-- **Status:** Pendente. Na Onda 9 (v0.6.0).
+- **Status:** Encerrada sem mudança (30/12/2026). No teste de ouvido no A50, o usuário respondeu "igual" nas cinco rodadas. A pausa não entra na v0.6.0.
 - **Área:** Equalizador do ASTRO A50
 - **Categoria:** Lógica e comportamento funcional
 - **Comportamento atual:** O headset estala ao trocar de slot com som tocando, pelo Alloy ou pelo próprio botão. Na REF-063, o botão estalou com som e não em silêncio.
@@ -1045,6 +1045,8 @@ Ajustes de regras, estados, navegação e interação. Inclui, futuramente, regr
 - **Critérios de aceite:**
   - Comparação às cegas, de ouvido, no A50. Se não estalar menos, a mudança não entra.
   - A pausa no som é curta e aceita pelo usuário.
+- **Resultado:** [teste da REF-090](../TESTING.md#ref-090--menos-estalo-ao-trocar-de-slot-pelo-alloy). O usuário achou a pausa aceitável, mas ela não trouxe ganho. A troca de slot continua como na v0.5.0. O código testado ficou só no histórico do PR #160, no commit `0071efb`.
+- **Para reabrir:** só com uma hipótese nova sobre a causa do estalo, que segue sem prova.
 - **Relacionadas:** REF-056 e REF-063.
 - **Evidência:** limitação conhecida da v0.5.0 e resultado da REF-063.
 
@@ -1071,7 +1073,7 @@ Ajustes de regras, estados, navegação e interação. Inclui, futuramente, regr
 ### REF-094 — Resposta inválida ao pôr o headset no suporte bloqueia a base
 
 - **Data:** 29/12/2026
-- **Status:** Em revisão. Testada só com o A50 simulado.
+- **Status:** Concluída (29/12/2026, merge do PR #162). Testada só com o A50 simulado; a trava não deve ser provocada no aparelho. Na Onda 9 (v0.6.0).
 - **Área:** Comunicação com o ASTRO A50
 - **Categoria:** Lógica e comportamento funcional
 - **Comportamento observado:** Na v0.5.0, com o headset no suporte, a Home mostrou "Sem resposta" e "Sem leitura", e chegou uma notificação. Os registros têm um só bloqueio, `poll_malformed`, em 29/12/2026 às 21:49:45. O usuário acha que pôs o headset no suporte perto dessa hora. Reconectar o USB resolveu.
