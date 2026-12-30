@@ -206,10 +206,9 @@ fn item_registered() -> bool {
 
 /// Tray icon: the white 03B symbol (Figma "03B / Mono claro": the geometry of
 /// `src/assets/alloy-03b.svg` filled with `#FFFFFF`, REF-080) with a transparent
-/// margin of 1/18 on each side (viewBox `-1.5 -1.5 27 27`,
-/// rendered at 144 px). The window icon fills its whole canvas, so the tray
-/// host drew it 1–2 px larger than its neighbours (REF-021); at the 18 px of
-/// the reference Waybar the symbol now takes 16 px.
+/// margin of 1/9 on each side, rendered at 144 px by
+/// `packaging/arch/generate-icons.sh`. At the 18 px of the reference Waybar the
+/// symbol takes 14 px, like Steam and WhatsApp next to it (REF-021, REF-095).
 fn tray_icon() -> tauri::image::Image<'static> {
     tauri::include_image!("icons/tray.png")
 }
@@ -498,8 +497,8 @@ mod tests {
                 (right, bottom) = (right.max(x + 1), bottom.max(y + 1));
             }
         }
-        // 1/18 of the canvas on each side: 1 px at the 18 px reference size.
-        assert_eq!((left, top, right, bottom), (8, 8, 136, 136));
+        // 1/9 of the canvas on each side: 2 px at the 18 px reference size.
+        assert_eq!((left, top, right, bottom), (16, 16, 128, 128));
     }
 
     #[test]

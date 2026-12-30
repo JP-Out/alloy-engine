@@ -571,6 +571,21 @@ Ajustes de aparência, layout e padronização de componentes com referência vi
 - **Relacionada:** REF-021.
 - **Evidência:** pedido do usuário por voz em 25/12/2026.
 
+### REF-095 — Ícone do Alloy ainda grande na bandeja e no lançador
+
+- **Data:** 30/12/2026
+- **Status:** Implementada; aguarda a aprovação visual do usuário e o merge.
+- **Área:** Ícone do aplicativo e ícone da bandeja
+- **Categoria:** Interface e consistência visual
+- **Comportamento anterior:** Na Waybar do usuário (ícone de 18 px), o símbolo ocupava 16 px, e a Steam e o WhatsApp, 14 px. A REF-021 tinha medido os vizinhos em 16 px. No rofi (ícone de 24 px), o símbolo ocupava os 24 px, e os vizinhos, cerca de 20 px, porque o ícone do aplicativo não tinha margem nenhuma.
+- **Comportamento desejado:** O mesmo tamanho dos vizinhos, sem redesenhar o símbolo 03B.
+- **Solução:** Margem transparente de 1/9 em cada lado na bandeja e de 1/12 no ícone do aplicativo, arredondada para o pixel inteiro em cada tamanho. `packaging/arch/generate-icons.sh` gera todos os arquivos a partir da matriz, inclusive `tray.png` e `icon.png`.
+- **Outros sistemas:** A margem está no próprio arquivo, então vale para qualquer lançador, barra de tarefas ou bandeja, em proporção ao tamanho que cada um usa.
+- **Critérios de aceite:** 14 px num ícone de bandeja de 18 px; 20 px num ícone de aplicativo de 24 px; geometria e cores iguais às de antes.
+- **Resultado:** [validação da REF-095](../TESTING.md#ref-095--tamanho-do-ícone).
+- **Relacionadas:** REF-021 e REF-080.
+- **Evidência:** duas capturas do usuário, da Waybar e do rofi, em 30/12/2026.
+
 ### REF-085 — Remover o botão de buscar dispositivos da Home
 
 - **Data:** 27/12/2026

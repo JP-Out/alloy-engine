@@ -3580,3 +3580,16 @@ O ensaio achou e corrigiu: `permissoes.sh` parava quando o udev não estava roda
 **Limites.** No Debian e no Ubuntu, a imagem não trazia o PipeWire, e a biblioteca foi copiada. Na atualização com senha, o `sudo` ficou no lugar do `pkexec`, porque o contêiner não tem a janela de senha do sistema. As regras foram instaladas, mas não havia aparelho para usá-las.
 
 **Não ensaiado:** aparelhos reais com as regras em `/etc` e o auxiliar em `/var/lib`, Hyprland com GPU, janela de senha real, download pelo GitHub, openSUSE com ambiente gráfico e a troca do pacote do Arch já instalado para este formato.
+
+## REF-095 — Tamanho do ícone
+
+Em 30/12/2026, em contêiner sem tela, com o aplicativo Dev compilado em demonstração, sem aparelhos.
+
+| Verificação | Antes | Depois |
+| --- | --- | --- |
+| Símbolo na Waybar real, no Sway, com ícone de 18 px (WhatsApp, Steam e Telegram do Papirus: 14 px de altura) | 16 × 16 px | 14 × 14 px |
+| Símbolo no rofi real, com ícone de 24 px | 24 × 24 px | 20 × 20 px |
+
+- `tray_icon_keeps_the_symbol_inside_a_transparent_margin` mede a margem nova, e `tray_icon_is_the_white_symbol` confirma a cor.
+- `packaging/arch/generate-icons.sh` gerou os nove PNGs, o SVG, `tray.png` e `icon.png`; o PNG de 192 px continua idêntico ao `icon.png`. O SVG do pacote difere da matriz só no `viewBox`.
+- **Não ensaiado:** outros ambientes gráficos, como GNOME e KDE, e a Waybar e o rofi do usuário com esta versão.
