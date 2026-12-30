@@ -1,0 +1,116 @@
+/* Aviso de atualização (REF-089): botão do cabeçalho e painel ancorado. */
+.alloy-button.update-trigger {
+  padding-inline: 12px;
+  margin-inline-end: 4px;
+  background: var(--alloy-selected);
+  color: var(--alloy-battery);
+}
+
+.update-panel {
+  display: grid;
+  gap: 8px;
+  inline-size: min(340px, calc(100vw - 32px));
+  padding: 20px;
+  background: var(--alloy-surface);
+  border: 1px solid var(--alloy-outline-high);
+  border-radius: 12px;
+  color: var(--alloy-text);
+  font-size: 14px;
+  line-height: 20px;
+  outline: none;
+  z-index: 20;
+}
+
+.update-panel h2 {
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 24px;
+}
+
+.update-panel .update-current {
+  margin-block-start: -4px;
+  color: var(--alloy-muted);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.update-panel ul {
+  display: grid;
+  gap: 4px;
+  padding-inline-start: 16px;
+  list-style: disc;
+}
+
+.update-panel .update-link {
+  justify-self: start;
+  color: var(--alloy-battery);
+  font-size: 13px;
+  line-height: 18px;
+  cursor: pointer;
+}
+
+.update-panel .update-link:hover {
+  text-decoration: underline;
+}
+
+.update-panel .update-refused {
+  color: var(--alloy-error);
+}
+
+.update-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-block-start: 4px;
+}
+
+/* Ação principal cheia, como na prancha aprovada: texto escuro nos dois temas. */
+.alloy-button.update-primary {
+  border: 1px solid transparent;
+  background: var(--alloy-blue);
+  color: #101113;
+}
+
+.alloy-button.update-primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--alloy-blue), white 14%);
+}
+
+.alloy-button.update-primary:active:not(:disabled) {
+  background: color-mix(in srgb, var(--alloy-blue), white 26%);
+}
+
+/* Sem espaço para o texto, fica só o ícone; o nome acessível continua. Com os
+   botões da janela no cabeçalho, o espaço acaba antes. */
+@media (max-width: 519.98px) {
+  .alloy-button.update-trigger {
+    inline-size: 36px;
+    padding-inline: 0;
+  }
+
+  .update-trigger > span {
+    display: none;
+  }
+}
+
+@media (max-width: 659.98px) {
+  .alloy-header[data-controls] .alloy-button.update-trigger {
+    inline-size: 36px;
+    padding-inline: 0;
+  }
+
+  .alloy-header[data-controls] .update-trigger > span {
+    display: none;
+  }
+}
+
+/* Na largura mínima, o nome cede o lugar ao aviso, e a marca fica. */
+@media (max-width: 399.98px) {
+  .alloy-header:has(.update-trigger) .alloy-wordmark {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}

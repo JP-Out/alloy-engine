@@ -40,6 +40,9 @@ use crate::{
 
 /// Caminho do auxiliar instalado pelo pacote (Stable).
 pub(super) const PACKAGE_HELPER: &str = "/usr/lib/alloy-engine/alloy-hid-helper";
+/// Caminho da instalação sem gerenciador de pacotes (REF-089): `/var/lib` é
+/// gravável também onde `/usr` é só de leitura.
+pub(super) const MANAGED_HELPER: &str = "/var/lib/alloy-engine/alloy-hid-helper";
 /// Caminho da instalação de bancada do canal Dev.
 pub(super) const BENCH_HELPER: &str = "/usr/local/lib/alloy-engine/alloy-hid-helper";
 pub(super) const GROUP: &str = "alloy-hid";
@@ -50,6 +53,8 @@ const MAX_OUTPUT: u64 = 16 * 1024;
 pub(super) fn helper_path() -> &'static Path {
     Path::new(if process_channel() == "development" {
         BENCH_HELPER
+    } else if crate::update::managed() {
+        MANAGED_HELPER
     } else {
         PACKAGE_HELPER
     })

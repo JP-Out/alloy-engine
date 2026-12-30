@@ -113,9 +113,7 @@ static void activate(void *data, uint64_t expirations)
 			"device.profile.name", OUTPUTS[i].profile,
 			"api.alsa.path", OUTPUTS[i].pcm,
 			"audio.channels", OUTPUTS[i].channels,
-			"audio.position", OUTPUTS[i].position,
-			/* O monitor passa a ter o volume da saída, para medir o que se ouve. */
-			"monitor.channel-volumes", "true", NULL);
+			"audio.position", OUTPUTS[i].position, NULL);
 		pw_properties_setf(props, "device.id", "%u", id);
 		pw_properties_setf(props, "card.profile.device", "%d", OUTPUTS[i].device);
 		pw_core_create_object(base.core, "adapter", PW_TYPE_INTERFACE_Node,

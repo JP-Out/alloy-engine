@@ -83,8 +83,9 @@ fn wait_for(shared: &Mutex<Published>, done: impl Fn(&AudioState) -> bool) -> Au
     }
 }
 
-/// The disposable /sys, and the application's observer over the isolated PipeWire.
-fn isolated() -> (Arc<Mutex<Published>>, UsbTargets, Supervisor, Observer) {
+#[test]
+#[ignore = "requer o ambiente isolado de diagnosticos/astro-reconexao/ensaio.sh"]
+fn isolated_base_reconnection_recovers_the_three_routes() {
     assert_eq!(
         std::env::var("PIPEWIRE_REMOTE").as_deref(),
         Ok("alloy-test")
@@ -109,41 +110,12 @@ fn isolated() -> (Arc<Mutex<Published>>, UsbTargets, Supervisor, Observer) {
 
     let shared = Arc::new(Mutex::new(Published::for_tests()));
     let targets = UsbTargets::default();
-    let supervisor = Supervisor::new("reconnection".into());
-    let observer = Observer::start(shared.clone(), targets.clone()).unwrap();
+    let mut supervisor = Supervisor::new("reconnection".into());
+    let _observer = Observer::start(shared.clone(), targets.clone()).unwrap();
     wait_for(&shared, |audio| {
         audio.pipewire == Some(ServiceStatus::Available)
     });
-    (shared, targets, supervisor, observer)
-}
 
-/// A base that stays connected, for the rehearsal of other benches.
-pub(crate) struct IsolatedBase {
-    pub published: Arc<Mutex<Published>>,
-    pub observer: Observer,
-    _base: Base,
-}
-
-pub(crate) fn isolated_base() -> IsolatedBase {
-    let (published, targets, mut supervisor, observer) = isolated();
-    let base = Base::connect(10);
-    let devices = supervisor.reconcile(Base::scan(), &BTreeSet::new(), true);
-    published
-        .lock()
-        .unwrap()
-        .replace(alloy_core::DiscoveryState::Available, devices);
-    targets.replace(&supervisor);
-    IsolatedBase {
-        published,
-        observer,
-        _base: base,
-    }
-}
-
-#[test]
-#[ignore = "requer o ambiente isolado de diagnosticos/astro-reconexao/ensaio.sh"]
-fn isolated_base_reconnection_recovers_the_three_routes() {
-    let (shared, targets, mut supervisor, _observer) = isolated();
     for address in 10..13 {
         let base = Base::connect(address);
         let device = supervisor

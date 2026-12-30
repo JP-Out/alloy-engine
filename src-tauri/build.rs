@@ -128,6 +128,14 @@ fn main() {
         "retry_astro_hardware",
         "save_astro_settings",
         "postpone_astro_save",
+        "watch_updates",
+        "unwatch_updates",
+        "search_updates",
+        "cancel_update",
+        "set_automatic_updates",
+        "dismiss_failed_update",
+        "apply_update",
+        "open_release_notes",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(manifest))
         .expect("falha ao preparar o manifesto Tauri");

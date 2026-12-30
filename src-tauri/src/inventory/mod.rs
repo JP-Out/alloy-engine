@@ -1,6 +1,6 @@
 pub mod astro;
 #[cfg(target_os = "linux")]
-pub(crate) mod audio_control;
+mod audio_control;
 #[cfg(target_os = "linux")]
 pub(crate) mod volume_returns;
 #[cfg(target_os = "linux")]
@@ -9,8 +9,6 @@ use alloy_core::astro::{
     live_balance,
 };
 use alloy_core::settings::PreferenceOwner;
-#[cfg(target_os = "linux")]
-pub(crate) use audio_control::QuietGame;
 #[cfg(target_os = "linux")]
 use audio_control::{AudioControl, AudioGates};
 #[cfg(target_os = "linux")]
@@ -74,26 +72,6 @@ const BALANCED: [(PairRoute, alloy_core::AudioRole); 2] = [
     (PairRoute::Chat, alloy_core::AudioRole::ChatPlayback),
 ];
 
-/// Lets a bench change the volumes of the outputs, as the released application does.
-#[cfg(all(target_os = "linux", test))]
-pub(crate) fn release_volumes(
-    published: &Arc<Mutex<Published>>,
-    writer: platform::linux::audio::writer::Sender,
-    file: std::path::PathBuf,
-) -> AudioControl {
-    published.lock().unwrap().volume_returns = VolumeReturns::open(file);
-    let control = AudioControl::start(AudioGates::RELEASED, writer, published.clone())
-        .expect("controle de áudio");
-    let mut state = published.lock().unwrap();
-    state.audio_gates = AudioGates::RELEASED;
-    state.refresh_balances();
-    drop(state);
-    control
-}
-
-#[cfg(target_os = "linux")]
-type QuietSwitch = dyn Fn(&DeviceId, u32) -> Option<QuietGame> + Send;
-
 pub struct Inventory {
     state: Arc<Mutex<Published>>,
     #[cfg(target_os = "linux")]
@@ -124,12 +102,6 @@ pub struct Published {
     /// Asks the audio worker to undo a balance overtaken by the headset (REF-088).
     #[cfg(target_os = "linux")]
     recenter: Option<Box<dyn Fn() + Send>>,
-    /// Asks the audio worker to silence Game around a slot switch (REF-090).
-    #[cfg(target_os = "linux")]
-    quiet: Option<Box<QuietSwitch>>,
-    /// Game is being lowered for a slot switch and still owes its volume.
-    #[cfg(target_os = "linux")]
-    hush: Option<volume_returns::Debt>,
     meter_allowed: bool,
     astro_revision: u32,
     astro_operation: Option<u32>,
@@ -308,10 +280,6 @@ impl Inventory {
             recovery: None,
             #[cfg(target_os = "linux")]
             recenter: None,
-            #[cfg(target_os = "linux")]
-            quiet: None,
-            #[cfg(target_os = "linux")]
-            hush: None,
             meter_allowed: false,
             astro_revision: 1,
             astro_operation: None,
@@ -1173,11 +1141,6 @@ impl Inventory {
     }
 
     #[cfg(all(target_os = "linux", test))]
-    pub(crate) fn published(&self) -> Arc<Mutex<Published>> {
-        self.state.clone()
-    }
-
-    #[cfg(all(target_os = "linux", test))]
     pub fn audio_writer(&self) -> Option<platform::linux::audio::writer::Sender> {
         self.worker.lock().unwrap().as_ref()?.audio_writer()
     }
@@ -1827,10 +1790,6 @@ impl Published {
 
     #[cfg(target_os = "linux")]
     fn refresh_balances(&mut self) {
-        // The low volume of a slot switch is nobody's choice: judged when it is back.
-        if self.hush.is_some() {
-            return;
-        }
         if !self.audio_gates.can_balance() {
             self.balances.clear();
             return;
@@ -1892,13 +1851,6 @@ impl Published {
         self.save_volume_returns();
     }
 
-    /// Silences the Game output while the returned value lives (REF-090). `None` when
-    /// this process may not change volumes.
-    #[cfg(target_os = "linux")]
-    pub(crate) fn quiet_game(&self, id: &DeviceId, generation: u32) -> Option<QuietGame> {
-        self.quiet.as_ref()?(id, generation)
-    }
-
     #[cfg(target_os = "linux")]
     fn node_of(
         &self,
@@ -1915,7 +1867,7 @@ impl Published {
     /// Keeps on disk what a crash would leave lowered. Called before each write too.
     #[cfg(target_os = "linux")]
     fn save_volume_returns(&mut self) {
-        let mut debts: Vec<_> = self.hush.iter().cloned().collect();
+        let mut debts = Vec::new();
         for (id, generation, balance) in &self.balances {
             for (route, role) in BALANCED {
                 if let Some((reference, gains)) = balance.debt(route)
@@ -1955,11 +1907,6 @@ impl Published {
         self.audio.clone()
     }
 
-    #[cfg(all(target_os = "linux", test))]
-    pub(crate) fn forget_balances(&mut self) {
-        self.balances.clear();
-    }
-
     /// An empty system publication for worker regressions.
     pub(crate) fn for_tests() -> Self {
         Self {
@@ -1980,10 +1927,6 @@ impl Published {
             recovery: None,
             #[cfg(target_os = "linux")]
             recenter: None,
-            #[cfg(target_os = "linux")]
-            quiet: None,
-            #[cfg(target_os = "linux")]
-            hush: None,
             meter_allowed: false,
             astro_revision: 1,
             astro_operation: None,
@@ -2078,10 +2021,6 @@ mod tests {
             recovery: None,
             #[cfg(target_os = "linux")]
             recenter: None,
-            #[cfg(target_os = "linux")]
-            quiet: None,
-            #[cfg(target_os = "linux")]
-            hush: None,
             meter_allowed: false,
             astro_revision: 1,
             astro_operation: None,
@@ -2162,10 +2101,6 @@ mod tests {
             recovery: None,
             #[cfg(target_os = "linux")]
             recenter: None,
-            #[cfg(target_os = "linux")]
-            quiet: None,
-            #[cfg(target_os = "linux")]
-            hush: None,
             meter_allowed: false,
             astro_revision: 1,
             astro_operation: None,
@@ -2478,10 +2413,6 @@ mod tests {
             recovery: None,
             #[cfg(target_os = "linux")]
             recenter: None,
-            #[cfg(target_os = "linux")]
-            quiet: None,
-            #[cfg(target_os = "linux")]
-            hush: None,
             meter_allowed: false,
             astro_revision: 1,
             astro_operation: None,
@@ -2738,10 +2669,6 @@ mod tests {
             recovery: None,
             #[cfg(target_os = "linux")]
             recenter: None,
-            #[cfg(target_os = "linux")]
-            quiet: None,
-            #[cfg(target_os = "linux")]
-            hush: None,
             meter_allowed: false,
             astro_revision: 1,
             astro_operation: None,

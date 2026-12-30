@@ -69,6 +69,8 @@ import { VataLighting } from "./features/vata/page";
 import { VataSettings } from "./features/vata/settings";
 import { visibleDevices } from "./features/home/model";
 import { SettingsPage } from "./features/settings/settings-page";
+import { UpdateNotice } from "./features/updates/notice";
+import { useUpdates } from "./features/updates/use-updates";
 import { useSettings } from "./features/settings/use-settings";
 import type { DeviceId, DeviceSnapshot, SessionRoute } from "./lib/contracts";
 import { errorText, LocaleContext, useText, type Text } from "./lib/i18n";
@@ -144,6 +146,7 @@ function AppContent({
   const t = useText();
   const channel = useReleaseChannel();
   const frame = useWindowFrame();
+  const updates = useUpdates();
   const [equalizer] = useState(
     () =>
       new EqualizerLibrary(
@@ -621,6 +624,7 @@ function AppContent({
         pending={store.pending || !store.snapshot}
         onTheme={(next) => void store.change({ theme: next })}
         settingsOpen={settingsOpen}
+        notice={<UpdateNotice store={updates} />}
         settingsButton={settingsButton}
         onSettings={toggleSettings}
       />
@@ -632,6 +636,7 @@ function AppContent({
       {settingsOpen && (
         <SettingsPage
           store={store}
+          updates={updates}
           devices={devices.filter(
             ({ persistentIdentity }) => persistentIdentity,
           )}

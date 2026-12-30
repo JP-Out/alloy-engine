@@ -62,11 +62,6 @@ impl VolumeReturns {
             .map(|debt| debt.reference.clone())
     }
 
-    /// The output went away while low: its volume is claimed when it is seen again.
-    pub fn owe(&mut self, debt: Debt) {
-        self.left.push(debt);
-    }
-
     /// The outputs were seen: what was not claimed no longer exists. Whether there was any.
     pub fn settle(&mut self) -> bool {
         !std::mem::take(&mut self.left).is_empty()

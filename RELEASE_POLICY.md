@@ -15,18 +15,18 @@ Convenções usadas aqui:
 | --- | --- | --- |
 | Finalidade | Uso diário | Implementação, investigação, depuração e validação |
 | Origem | Tag `vX.Y.Z` na `main` | Qualquer branch, no ambiente de desenvolvimento |
-| Execução | Pacote nativo instalado (`pacman`) | `npm run tauri dev` ou binário local de `target/` |
+| Execução | Instalação na pasta do usuário ([§5.1](#51-instalação-em-qualquer-distribuição)) ou pacote do Arch | `npm run tauri dev` ou binário local de `target/` |
 | Dependências de execução | Bibliotecas do sistema declaradas no pacote. Sem Node.js, Vite, repositório ou Codex | Toolchain completa do [README](README.md#desenvolvimento-local) |
 | Identidade visual | Nome e marca oficiais, sem distintivo | Nome **Alloy Engine Dev** e distintivo discreto de canal |
 | Dados | Perfil próprio, preservado entre atualizações | Perfil próprio e descartável |
 | Simulação de dispositivos | Indisponível | Disponível por `ALLOY_SIMULATION_SCENARIO` e `ALLOY_ASTRO_DEMO` |
 | Prévias calculadas (RGB, curva do EQ) | Permitidas, identificadas como calculadas | Permitidas |
 | Capacidades físicas | Somente as liberadas na release e tecnicamente disponíveis; escritas por ação explícita | Gates, opt-ins de validação e bancada |
-| Atualização | Voluntária, por pacote de uma release | Contínua, a cada alteração do código |
+| Atualização | Baixada pelo aplicativo, aplicada só quando a pessoa pede (§8) | Contínua, a cada alteração do código |
 
 **Decisão.** Os dois canais usam o mesmo código e a mesma `main`. A Stable não tem branch permanente própria: ela é sempre o artefato de uma tag. Correções de uma release publicada entram por PR na `main` e saem em uma nova tag. Uma branch `release/vX.Y` só será criada se uma correção precisar sair sem levar trabalho já integrado depois da tag, e esse motivo deve ser registrado.
 
-**Decisão.** A Stable não recebe alterações automaticamente. Merges na `main` não geram release e não atualizam a instalação.
+**Decisão.** Merges na `main` não geram release e não atualizam a instalação. A Stable só busca releases publicadas, e a troca de versão sempre espera um clique (§8).
 
 **Decisão.** Funcionalidades ausentes ou experimentais aparecem na Stable como indisponíveis, com motivo, conforme as regras de capacidade de [DEVICE_UI_SPEC.md](DEVICE_UI_SPEC.md) e [ARCHITECTURE.md](ARCHITECTURE.md). A Stable não tem simulação de dispositivos (D3). As prévias calculadas permitidas nela são sempre identificadas como tal e nunca representam estado do hardware.
 
@@ -359,6 +359,36 @@ A partir da 0.4.0, o pacote instala `packaging/logitech-dex/72-alloy-engine-dex.
 - Dependências: `cairo dbus gdk-pixbuf2 glib2 glibc gtk3 libayatana-appindicator libgcc libpipewire libsoup3 sqlite systemd-libs wayland webkit2gtk-4.1`.
 - Limitações: licença de redistribuição indefinida; a compilação precisa de rede para npm e crates (`npm ci`, `cargo fetch --locked`); o pacote definitivo sai da tag `v0.1.0`, ainda não criada.
 
+### 5.1 Instalação em qualquer distribuição
+
+**Decisão (REF-089).** A instalação principal não usa gerenciador de pacotes. Um comando, rodado com o usuário comum, baixa a release, confere o SHA-256 e instala em `~/.local/share/alloy-engine`:
+
+```sh
+curl -fsSL https://github.com/JP-Out/alloy-engine/releases/latest/download/instalar.sh | sh
+```
+
+O endereço só responde quando o repositório for público. O pacote do Arch continua possível, mas não se atualiza sozinho.
+
+| Item | Como é |
+| --- | --- |
+| Transporte | AppImage gerado por `packaging/appimage/empacotar.sh`, extraído na instalação. Não depende de FUSE |
+| Requisitos | Linux x86_64, glibc 2.39 ou mais nova e PipeWire instalado. O instalador confere os três e para antes de mudar algo |
+| Pasta | `versions/<versão>/`, com a atual e a anterior; `current` e `previous` dizem qual é qual; `alloy-engine` é o lançador |
+| Integração | Atalho em `~/.local/bin`, `.desktop` e ícones em `~/.local/share` |
+| Acesso aos aparelhos | `permissoes.sh`, única parte que pede senha: regras udev, `sysusers` e `tmpfiles` em `/etc`, auxiliar do VATA PRO em `/var/lib/alloy-engine`. São as mesmas regras e o mesmo auxiliar do pacote do Arch |
+| Senha nas atualizações | Só quando muda o que `permissoes.sh` instala. `permissoes-id.sh` calcula essa identidade pelas fontes |
+| Remover | O mesmo comando, com `sh -s remover` no fim. Os ajustes pessoais ficam |
+
+**Licenças.** O AppImage leva WebKitGTK, GTK e outras bibliotecas do Ubuntu, algumas em LGPL. `licencas.sh` descobre de que pacote veio cada arquivo e inclui as licenças em `usr/share/doc/`. `FONTES.txt`, no pacote e na release, traz a versão de cada uma e onde baixar o código-fonte. Uma biblioteca sem origem conhecida interrompe a geração. `fontes.sh` baixa, nas versões exatas, o código-fonte de todas (97 fontes, 510 MB em 29/12/2026) para `Alloy-Engine-X.Y.Z-fontes.tar`, publicado em cada release. Falta decidir como publicar a fonte da libfuse que vem no início do AppImage (type2-runtime). `LICENSE` e `THIRD_PARTY_LICENSES.txt` entram quando existirem na raiz.
+
+**Assinatura.** Cada AppImage é assinado (minisign, pelo `tauri signer`), e o Alloy recusa uma atualização cuja assinatura não corresponda a `packaging/appimage/update.pub`. A chave privada fica só com o responsável, com cópia fora do computador, e nunca entra no Git, em conversa ou em log. Quem a perde não consegue mais atualizar as instalações existentes: cada pessoa teria de rodar o instalador de novo. Enquanto `update.pub` estiver vazio, `empacotar.sh` recusa gerar a release e o aplicativo mostra que a instalação não se atualiza.
+
+A primeira instalação confia no HTTPS do GitHub, porque o instalador e a soma vêm do mesmo lugar.
+
+**Limite aceito.** A assinatura é conferida no download. Depois, a pasta extraída fica gravável pelo usuário até a senha: um programa malicioso na conta dele poderia trocar `permissoes.sh` ou o auxiliar antes de o root usá-los.
+
+**Janela de senha.** Na atualização, ela vem do `pkexec` e precisa de um agente do polkit, que o Hyprland não traz. Sem ele, a versão que pede senha não entra pelo aplicativo, e a tela manda usar o comando de instalação, que usa `sudo`.
+
 ## 6. Versionamento
 
 **Decisão.** Semantic Versioning `MAJOR.MINOR.PATCH`, com tag `vX.Y.Z`.
@@ -419,7 +449,9 @@ Toda mudança incompatível de dados ou comportamento aparece na seção *Incomp
 | Situação | Procedimento |
 | --- | --- |
 | Primeira instalação | Executar o passo de perfil limpo e a importação dos registros de segurança (§2, D6) antes de abrir a Stable e antes de qualquer operação física |
-| Atualizar | Encerrar a Stable e executar `pacman -U alloy-engine-X.Y.Z-N-x86_64.pkg.tar.zst`. O pacman não toca nos diretórios pessoais, então preferências, presets e registros ficam preservados |
+| Atualizar | O Alloy procura uma release 15 s depois de abrir e a cada 6 h, baixa, confere a assinatura e mostra **Atualização pronta**. **Reiniciar e atualizar** troca a versão. Nada muda sem esse clique |
+| Versão nova que não abre | Se ela sair, ou não mostrar a janela em 60 s, o lançador volta à anterior, com as preferências de antes da troca, e o Alloy avisa. O banco da versão que falhou fica em `backups/`. Ela só é oferecida de novo se a pessoa pedir |
+| Atualizar o pacote do Arch | Encerrar a Stable e executar `pacman -U alloy-engine-X.Y.Z-N-x86_64.pkg.tar.zst`. O pacman não toca nos diretórios pessoais, então preferências, presets e registros ficam preservados |
 | Migração SQLite | Na abertura, migrar em sequência e em uma transação. Antes de qualquer migração que altere `user_version`, o banco é copiado para `backups/preferences-v<schema>-<UTC>.sqlite3` no diretório do canal, e a migração é recusada se a cópia falhar (implementado na 06.6.4, [detalhes](#detalhes-da-implementação-0664)) |
 | Banco de versão superior | O banco com `user_version` maior é recusado com `newer_database` e preservado intacto, sem cópia nem escrita ao lado. A interface explica que as preferências vieram de uma versão mais nova e indica *Retorno para versões anteriores* no changelog |
 | Retornar a uma release anterior | Encerrar a Stable, consultar *Retorno para versões anteriores* no changelog das versões envolvidas e instalar o pacote anterior pelo cache do pacman ou pelo GitHub Releases. O retorno só é considerado seguro quando o schema e a compatibilidade semântica foram avaliados (§6). Caso contrário, restaurar manualmente o backup feito antes da migração e aceitar a perda das alterações posteriores. Nunca há downgrade silencioso de banco |
@@ -428,7 +460,7 @@ Toda mudança incompatível de dados ou comportamento aparece na seção *Incomp
 | Remover | `pacman -R alloy-engine` remove apenas arquivos do sistema. Dados pessoais e a raiz de segurança permanecem |
 | Limpeza manual | Remover os diretórios do identifier Stable só por decisão do usuário. Antes de apagar registros de recuperação, na raiz ou nos legados, seguir a [retenção dos registros do EQ](DATA_MODEL.md#retenção-dos-registros-do-eq), porque um registro pode ser o único backup do estado original do headset |
 
-**Decisão.** Não há atualizador automático. A Stable não verifica novas versões por rede.
+**Decisão (REF-089).** Esta política dizia que não haveria atualizador. O usuário pediu um em 29/12/2026. A única conexão é com o GitHub, para `latest.json` e o pacote, sem identificação da pessoa ou dos aparelhos. **Baixar atualizações automaticamente**, em Sobre, desliga a busca periódica. Essa escolha fica em `updates.json`, na pasta da instalação: não entra na exportação nem em **Restaurar padrões**. O canal Development e o pacote do Arch não procuram versões.
 
 ### Retorno a uma versão anterior
 
@@ -474,7 +506,8 @@ Uma release só é considerada apta à instalação quando:
 
 Cada release traz, quando aplicável:
 
-- o pacote `.pkg.tar.zst` e o `SHA256SUMS`;
+- `Alloy-Engine-X.Y.Z-x86_64.AppImage`, a assinatura `.sig`, `latest.json`, `instalar.sh` e `FONTES.txt`, gerados juntos por `packaging/appimage/empacotar.sh` no Ubuntu 24.04 (§5.1), e `Alloy-Engine-X.Y.Z-fontes.tar`, por `packaging/appimage/fontes.sh` na mesma máquina e no mesmo dia, porque versões antigas saem do repositório do Ubuntu. `latest.json` faz as instalações enxergarem a versão: publicar a release completa de uma vez, a partir de um rascunho;
+- o pacote `.pkg.tar.zst`, se houver, e o `SHA256SUMS`;
 - a versão, a tag e o commit de origem;
 - o changelog com *Incompatibilidades*, *Retorno para versões anteriores*, *Adicionado*, *Corrigido* e *Limitações conhecidas*;
 - instruções de instalação, atualização, retorno e remoção (§8);

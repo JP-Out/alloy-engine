@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Evitar textos explicativos sobre o funcionamento interno da interface (tooltips e notas do tipo "como isso funciona"): manter apenas mensagens curtas que informem um fato ou um estado úteis ao usuário. Manter tudo padronizado: usar somente as cores, os tamanhos e os espaçamentos já definidos no Design System (quadro Foundations do Figma: https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65), sem inventar valores novos; se faltar um valor, defini-lo primeiro no Figma a partir dos tokens existentes. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 3 referências pendentes — nenhuma de interface, 2 de lógica e 1 de prototipação.
+**Resumo:** 2 referências pendentes — nenhuma de interface, 1 de lógica e 1 de prototipação.
 
 ## Ordem de execução
 
@@ -187,21 +187,22 @@ Escopo aprovado pelo usuário em 26/12/2026. Os itens são independentes e podem
 
 A autorização do escopo não cobre gravações no teclado nem no headset: cada ensaio pede a sua.
 
-### Onda 9 — Instalação pelo pacman e acertos da v0.5.0 (v0.6.0)
+### Onda 9 — Instalação em qualquer Linux e acertos da v0.5.0 (v0.6.0)
 
 Escopo aprovado pelo usuário em 29/12/2026. Os itens são independentes e podem andar em paralelo, um PR por referência.
 
 | Ordem | REF     | O que é                                                        | Depende de                                                        |
 | ----- | ------- | -------------------------------------------------------------- | ----------------------------------------------------------------- |
-| 1     | REF-089 | Instalar e atualizar o Alloy pelo pacman, pelo nome            | Ok do usuário e senha para configurar o computador dele           |
+| 1     | REF-089 | Instalar com um comando em quase todo Linux e atualizar pelo app | Chave de assinatura e repositório público                         |
 | 2     | REF-091 | Casos restantes em que desligar ou acoplar o headset trava a base | Concluída (PR #159) |
-| 3     | REF-090 | Menos estalo ao trocar de slot pelo Alloy                      | Teste de ouvido no A50                                            |
+| 3     | REF-090 | Menos estalo ao trocar de slot pelo Alloy                      | Encerrada sem mudança: a pausa não reduziu o estalo no teste de ouvido |
 | 4     | REF-092 | Aviso de gravação recusada por bateria baixa no mouse          | Concluída (PR #158) |
 | 5     | REF-093 | Painel de iluminação do VATA sem mudar de altura               | Concluída (PR #156) |
+| 6     | REF-094 | Base do A50 bloqueada por uma resposta inválida ao pôr o headset no suporte | Concluída (PR #162) |
 
 Os testes físicos que faltam ficam para uma sessão só, no fim da onda. A aprovação do escopo não autoriza gravar nos aparelhos nem instalar nada no computador do usuário.
 
-**Fora da v0.6.0:** a REF-051 segue guardada, assim como o remapeamento de botões do mouse, de que ela depende. AUR e repositório público também ficam fora: o projeto é privado, não tem licença, e os recursos gráficos não têm autorização de redistribuição ([política de release](../RELEASE_POLICY.md#10-github-releases)).
+**Fora da v0.6.0:** a REF-051 segue guardada, assim como o remapeamento de botões do mouse, de que ela depende. AUR também fica fora. Em 29/12/2026 o usuário escolheu abrir o projeto; o que falta para isso é tratado à parte.
 
 ## Interface e consistência visual
 
@@ -1011,32 +1012,27 @@ Ajustes de regras, estados, navegação e interação. Inclui, futuramente, regr
 - **Dependências e referências:** REF-035/036 (cabeçalho global); ASTRO_A50.md (telemetria); TESTING.md (leitura HID somente leitura).
 - **Evidência:** Teste do usuário com o A50 físico e a build Dev da `main` (`e57730e`) em 21/12/2026, com `ALLOY_ASTRO_HID_READ=read-only`, perfil descartável e o acesso ao `hidraw3` (interface 06) concedido pelo `uaccess` da regra `70-alloy-engine.rules`, sem ACL manual.
 
-### REF-089 — Instalar e atualizar o Alloy pelo pacman, pelo nome
+### REF-089 — Instalar e atualizar o Alloy em quase todo Linux
 
 - **Data:** 29/12/2026
-- **Status:** Pendente. Na Onda 9 (v0.6.0).
+- **Status:** Pendente. Programada e testada em contêineres; faltam a chave de assinatura, o repositório público e o teste no computador do usuário. Na Onda 9 (v0.6.0).
 - **Área:** Empacotamento e distribuição
 - **Categoria:** Lógica e comportamento funcional
 - **Comportamento atual:** Cada versão é instalada com `pacman -U` e o caminho do arquivo baixado da release.
-- **Comportamento desejado:** `sudo pacman -S alloy-engine` instala, e `sudo pacman -Syu` traz a versão nova junto com o sistema.
-- **Proposta:** Um repositório do pacman numa pasta do computador do usuário, criado com `repo-add` e declarado no `pacman.conf` com `Server = file://…`. Um roteiro baixa a release, confere o `SHA256SUMS` e atualiza o repositório.
-- **Diretrizes:**
-  - Conferir em Arch limpo se o usuário de download do pacman consegue ler a pasta escolhida.
-  - Definir a verificação do repositório: o pacote não é assinado hoje.
-  - Não guardar credenciais no repositório nem no `pacman.conf`.
-  - Uma versão nova só entra na pasta por ação do usuário; não é atualização automática.
-  - Atualizar a RELEASE_POLICY.md e o README.md.
+- **Comportamento desejado:** Um comando instala em quase todas as distribuições, sem apt, pacman, yay ou dnf. O Alloy avisa que há versão nova e se atualiza ao reiniciar.
+- **Proposta:** [Instalação na pasta do usuário](../RELEASE_POLICY.md#51-instalação-em-qualquer-distribuição) e [aviso no aplicativo](../RELEASE_POLICY.md#8-atualizações-e-recuperação).
 - **Critérios de aceite:**
-  - Em Arch limpo: instalar pelo nome, atualizar pelo `-Syu`, voltar à versão anterior e remover o repositório.
-  - Um pacote com hash errado não entra no repositório.
-  - Uma pasta ausente ou vazia não deixa o usuário sem saber como recuperar o `pacman -Syu`.
-- **Relacionadas:** [política de release](../RELEASE_POLICY.md).
-- **Evidência:** ideia do usuário por voz em 27/12/2026; escopo aprovado em 29/12/2026.
+  - Instalar com o mesmo comando em Arch, Debian, Fedora e Ubuntu, abrir, atualizar pelo aviso e remover.
+  - Pacote adulterado ou com outra assinatura não entra.
+  - Versão nova que não abre dá lugar à anterior, com os ajustes de antes.
+  - A senha só é pedida na instalação ou quando o acesso aos aparelhos muda.
+- **Relacionadas:** REF-069, [testes](../TESTING.md#ref-089--instalar-e-atualizar-em-qualquer-linux).
+- **Evidência:** o usuário recusou a primeira proposta, um repositório local do pacman, e pediu esta em 29/12/2026. Desenho do aviso aprovado por ele no mesmo dia.
 
 ### REF-090 — Menos estalo ao trocar de slot pelo Alloy
 
 - **Data:** 29/12/2026
-- **Status:** Pendente. Na Onda 9 (v0.6.0). Código pronto no PR #160; falta o [teste de ouvido no A50](../TESTING.md#comparação-de-ouvido-no-a50-1), que decide se entra.
+- **Status:** Encerrada sem mudança (30/12/2026). No teste de ouvido no A50, o usuário respondeu "igual" nas cinco rodadas. A pausa não entra na v0.6.0.
 - **Área:** Equalizador do ASTRO A50
 - **Categoria:** Lógica e comportamento funcional
 - **Comportamento atual:** O headset estala ao trocar de slot com som tocando, pelo Alloy ou pelo próprio botão. Na REF-063, o botão estalou com som e não em silêncio.
@@ -1049,6 +1045,8 @@ Ajustes de regras, estados, navegação e interação. Inclui, futuramente, regr
 - **Critérios de aceite:**
   - Comparação às cegas, de ouvido, no A50. Se não estalar menos, a mudança não entra.
   - A pausa no som é curta e aceita pelo usuário.
+- **Resultado:** [teste da REF-090](../TESTING.md#ref-090--menos-estalo-ao-trocar-de-slot-pelo-alloy). O usuário achou a pausa aceitável, mas ela não trouxe ganho. A troca de slot continua como na v0.5.0. O código testado ficou só no histórico do PR #160, no commit `0071efb`.
+- **Para reabrir:** só com uma hipótese nova sobre a causa do estalo, que segue sem prova.
 - **Relacionadas:** REF-056 e REF-063.
 - **Evidência:** limitação conhecida da v0.5.0 e resultado da REF-063.
 
@@ -1071,6 +1069,24 @@ Ajustes de regras, estados, navegação e interação. Inclui, futuramente, regr
 - **Resultado:** [validação da REF-091](../TESTING.md#ref-091--headset-que-some-sem-bloquear-a-base).
 - **Relacionadas:** REF-068.
 - **Evidência:** limites registrados no [TESTING.md](../TESTING.md#ref-088--balanço-que-acompanha-os-botões-do-headset).
+
+### REF-094 — Resposta inválida ao pôr o headset no suporte bloqueia a base
+
+- **Data:** 29/12/2026
+- **Status:** Concluída (29/12/2026, merge do PR #162). Testada só com o A50 simulado; a trava não deve ser provocada no aparelho. Na Onda 9 (v0.6.0).
+- **Área:** Comunicação com o ASTRO A50
+- **Categoria:** Lógica e comportamento funcional
+- **Comportamento observado:** Na v0.5.0, com o headset no suporte, a Home mostrou "Sem resposta" e "Sem leitura", e chegou uma notificação. Os registros têm um só bloqueio, `poll_malformed`, em 29/12/2026 às 21:49:45. O usuário acha que pôs o headset no suporte perto dessa hora. Reconectar o USB resolveu.
+- **Causa:** Uma consulta recebeu uma resposta que não servia, e isso bloqueia na hora. A REF-091 só trata a falta de resposta. Não se sabe qual consulta falhou nem o que a base respondeu, porque isso não era guardado. A recusa da base (status 1), que a sonda de diagnóstico já reconhece, é a hipótese mais provável.
+- **Comportamento desejado:** Quando a base prova que o headset está desligado ou acoplado, uma resposta inválida a uma leitura do headset não bloqueia o USB, com as mesmas três perguntas e os mesmos limites da REF-091.
+- **Critérios de aceite:**
+  - O bloqueio `poll_malformed` se repete no simulado sem a correção e some com ela.
+  - Escrita, releitura, base que diz "ligado" e resposta inválida da própria base continuam bloqueando.
+  - Os registros guardam o comando, o status e o tamanho da resposta inválida, também quando nada foi bloqueado. De um relatório de outro tamanho ou tipo, guardam o tamanho e o primeiro byte.
+  - Se a base ainda diz "ligado", as perguntas se repetem uma vez, 2 s depois, antes de bloquear.
+- **Limites:** Se a base real demorar mais de 2 s a dizer "acoplado", ou se a pergunta que falhou foi o próprio estado, ainda bloqueia. O registro novo mostra qual foi o caso.
+- **Resultado:** [validação da REF-094](../TESTING.md#ref-094--resposta-inválida-sem-bloquear-a-base).
+- **Relacionadas:** REF-068 e REF-091.
 
 ## Prototipação e Design System (Figma)
 

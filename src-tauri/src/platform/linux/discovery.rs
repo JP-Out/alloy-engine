@@ -6,7 +6,6 @@ mod a50_hid;
 pub(crate) use a50_edit::Edit as NativeEdit;
 mod a50_memory;
 mod a50_preview;
-mod a50_quiet;
 mod a50_read;
 pub(crate) use a50_memory::MemoryRequest;
 use a50_read::MemoryResult;

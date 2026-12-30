@@ -3,7 +3,7 @@
 mod graph;
 pub(crate) mod meter;
 #[cfg(test)]
-pub(crate) mod reconnect_bench;
+mod reconnect_bench;
 mod recovery;
 #[cfg(test)]
 mod write_bench;

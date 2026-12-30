@@ -192,6 +192,14 @@ export const catalog: readonly {
     label: "Sobre",
     entries: [
       { label: "Versão do Alloy Engine", words: "atualização update" },
+      {
+        label: "Atualizações",
+        words: "atualizar versão nova novidades update upgrade new version",
+      },
+      {
+        label: "Baixar atualizações automaticamente",
+        words: "atualizar versão nova baixar update download automatic",
+      },
       { label: "Ambiente de execução", words: "sistema system Linux" },
       { label: "Licença", words: "" },
       { label: "Repositório", words: "GitHub código source code" },

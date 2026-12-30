@@ -6,14 +6,19 @@ A seção _Não publicado_ acumula o que já está na `main`. O PR _Prepara a re
 
 ## [Não publicado]
 
+### Adicionado
+
+- Instalação com um só comando em quase todas as distribuições Linux, sem gerenciador de pacotes. Precisa de glibc 2.39 ou mais nova e de PipeWire.
+- Aviso **Atualização pronta** no cabeçalho: o Alloy baixa a versão nova, confere a assinatura e a aplica ao clicar em **Reiniciar e atualizar**. Se ela não abrir, a anterior volta sozinha, com os mesmos ajustes. Em Configurações, Sobre, dá para buscar na hora ou desligar a busca automática.
+
 ### Alterado
 
-- ASTRO A50: ao trocar de slot pelo Alloy, o som do canal Game some por cerca de meio segundo, para o headset estalar menos. O volume volta sozinho. O estalo do botão do headset continua.
 - Mouse DEX: quando a gravação é recusada por bateria baixa, a tela diz esse motivo e que nada foi gravado. Antes, só aparecia "Falha na gravação".
 
 ### Corrigido
 
 - ASTRO A50: pôr o headset no suporte, ou desligá-lo, enquanto o Alloy lê a tela ou os slots, ou antes de enviar uma mudança, não bloqueia mais a base. Se o comando já foi enviado e ficou sem confirmação, o bloqueio continua.
+- ASTRO A50: o mesmo vale quando a base responde à leitura com uma recusa ou um dado inválido, em vez de não responder. A Home mostrava "Sem resposta", e o aviso pedia para reconectar a base. Os registros do aplicativo passam a guardar qual pergunta falhou.
 - VATA PRO: ao abrir a iluminação, o painel já aparece com os controles do último efeito lido e não muda mais de altura quando a leitura chega, a não ser que o efeito tenha sido trocado fora do Alloy. Na primeira leitura depois da atualização, ele mostra só efeito e brilho, e os outros controles entram abaixo, sem tirar nada do lugar.
 
 ## [0.5.0] - 2026-12-29

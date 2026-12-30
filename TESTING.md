@@ -3505,34 +3505,78 @@ Só com A50 simulado, em 29/12/2026. A trava não foi provocada no aparelho real
 
 **Não ensaiado:** o que a base real responde logo depois de o headset ir para o suporte. Se ela demorar a dizer "acoplado" ou "desligado", ainda bloqueia.
 
+## REF-094 — Resposta inválida sem bloquear a base
+
+Só com A50 simulado, em 29/12/2026. A trava não foi provocada no aparelho real.
+
+**Automatizado.** `a_headset_turned_off_before_it_answers_does_not_fail_the_connection` e `a_headset_that_left_is_forgiven_only_before_the_setting_is_sent` repetem os casos da REF-091 com uma recusa da base (status 1) e com uma resposta vazia. Os dois falham sem a correção. `a_report_of_another_size_is_explained_and_keeps_its_shape` cobre o relatório de outro tamanho. `the_shape_of_an_invalid_answer_enters_once_per_connection` cobre o registro.
+
+**Aplicativo Dev compilado, com o A50 simulado em `/dev/hidraw0`** e o hash do descritor trocado só na cópia do ensaio. A base recusou a consulta indicada:
+
+| Situação | `main` `0a83840` | Com a correção |
+| --- | --- | --- |
+| Controles, balanço (`72`), acoplado | Bloqueou, `poll_malformed` | Livre; leitura voltou em 11 s |
+| Controles, bateria (`7C`), acoplado | Bloqueou, `poll_malformed` | Livre; leitura voltou em 11 s |
+| Equalizador lendo os slots (`69`), acoplado | Bloqueou, `memory_read_malformed` | Livre; slots voltaram em 7 s |
+| Balanço (`72`), com um relatório de 8 bytes | Bloqueou, `poll_malformed` | Livre; `answer_72_size_8_first_05` |
+| Balanço (`72`), com a base dizendo "ligado" por mais 1 s | Bloqueou, `poll_malformed` | Livre na segunda pergunta |
+| Sair do Equalizador (`69`) nesses dois casos | Bloqueou, `memory_read_malformed` | Livre |
+| Balanço (`72`), com a base sempre dizendo "ligado" | Bloqueou, `poll_malformed` | Bloqueou depois da segunda pergunta, como deve |
+| Troca de slot, na escrita (`67`), acoplado | Não ensaiado | Bloqueou, como deve |
+
+**Registro novo.** `answer_<comando>_status_<n>_length_<n>`, com `_value_<byte>` quando a resposta tem um só byte. Entra em `a50_usb_block` como informação, uma vez por conexão e formato, também quando nada foi bloqueado. Exemplo: `answer_72_status_1_length_20`. Um relatório de outro tamanho ou tipo entra como `answer_<comando>_size_<n>_first_<byte>`.
+
+**Não verificado:** o que a base real respondeu em 29/12/2026. O próximo caso real aparece nos registros.
+
 ## REF-090 — Menos estalo ao trocar de slot pelo Alloy
 
-**Falta o teste de ouvido no A50.** Que a pausa reduz o estalo é hipótese: nada abaixo a prova. Sem a escolha da pausa em todas as rodadas e o aceite do usuário, a mudança não entra.
+**Resultado: a pausa não entra.** Ela baixava o volume Game até zero no computador, enviava a troca de slot e devolvia o volume. A regra era entrar só se estalasse menos nas cinco rodadas.
 
-**Automatizado, com saídas simuladas** (`audio_control.rs`): só Game baixa e volta, em degraus; o balanço continua e ainda é desfeito ao fechar; volume mudado por fora no silêncio ou durante a volta; mudo no meio; saída no mudo, em zero ou sem permissão; troca que nunca termina; Alloy fechado no meio; escrita sem confirmação em cada um dos dez degraus; queda no meio, com e sem balanço; base desconectada no meio; headset desligado ou no suporte durante o silêncio, sem enviar a troca (`a50_quiet.rs`).
+**Teste de ouvido no A50, às cegas, concluído em 30/12/2026, 00:02 (-03).** Tom contínuo de 500 Hz. Em cada rodada, os mesmos três slots com a pausa e com a troca comum, em ordem sorteada.
 
-**PipeWire de verdade, isolado, com headset simulado, 29/12/2026.** No contêiner, com o PipeWire 1.0.5, um tom de 500 Hz e a saída Game gravada em arquivo:
+| Rodada | A | B | Qual estalou menos |
+| --- | --- | --- | --- |
+| 1 | Com pausa | Troca comum | Igual |
+| 2 | Troca comum | Com pausa | Igual |
+| 3 | Com pausa | Troca comum | Igual |
+| 4 | Com pausa | Troca comum | Igual |
+| 5 | Com pausa | Troca comum | Igual |
 
-- Roteiro inteiro, cinco rodadas, duas vezes sem falha: 30 trocas em cada uma, com o volume conferido em zero na hora de cada `67` silencioso e igual ao de antes depois.
-- Pausa medida: 0,43 a 0,47 s abaixo do volume normal, dos quais 0,25 s em silêncio total. O headset simulado responde na hora; no real, some-se o tempo de resposta da base.
-- Com degraus de 20 ms, o PipeWire juntava dois num só ciclo. Por isso são de 25 ms.
-- O volume deixado em zero por um processo encerrado volta pelo registro (`isolated_volume_left_low_is_given_back`).
-- Roteiro cortado no meio de uma troca, com Ctrl+C e fechando o terminal: os slots terminaram iguais ao backup. O volume depois do corte não foi lido nesses dois ensaios, porque a base de mentira some com o processo; a volta dele está nos testes acima.
+- O usuário achou a pausa aceitável.
+- Foram 42 trocas, porque ele repetiu as rodadas 1 e 3. Cada uma levou de 1,8 a 2,4 s.
+- O volume chegou a zero só nas trocas com pausa e voltou ao valor anterior em todas.
+- Nada foi gravado no headset. Os slots terminaram iguais ao backup, sem novo bloqueio USB.
 
-```sh
-diagnosticos/astro-reconexao/ensaio.sh python3 diagnosticos/astro_eq_acustica/troca.py --ensaio <diretório novo>
-```
+**Limites:** uma pessoa e um tom. "Igual" não diz se estalou. Havia a opção "nenhum estalou", que não foi usada; isso sugere, sem provar, que houve estalo nos dois modos. A causa do estalo segue desconhecida.
 
-### Comparação de ouvido no A50
+O código, os ensaios com headset simulado e o roteiro da comparação ficaram no commit `0071efb`, no histórico do PR #160.
 
-Cerca de 4 minutos, sem gravar no headset. Exige autorização, Alloy fechado, headset ligado, slots sem "Não gravado" e volume Game acima de zero.
+## REF-089 — Instalar e atualizar em qualquer Linux
 
-```sh
-python3 diagnosticos/astro_eq_acustica/troca.py --preparar
-python3 diagnosticos/astro_eq_acustica/troca.py <diretório privado novo> [arquivo de som]
-python3 diagnosticos/astro_eq_acustica/troca.py --restaurar <diretório da comparação interrompida>
-```
+Em 29/12/2026, em contêineres, sem GPU, sem os aparelhos e sem tocar no computador do usuário. Duas versões de ensaio, 0.5.0 e 0.6.0, do mesmo código, com chave descartável e servidor local.
 
-São cinco rodadas com som contínuo. Em cada uma, o Alloy passa pelos três slots e volta ao inicial em A e de novo em B: uma vez como na v0.5.0 e outra com a pausa, em sorteio. A pergunta é em qual estalou menos; no fim, se a pausa é aceitável. O sorteio só aparece no fim.
+**Automatizado.** `tests/appimage.test.mjs`, com versões falsas: lançador, prova da versão nova, volta com o banco anterior, prova cortada no meio, sessão encerrada no meio, processo anterior que ninguém recolheu, ponteiro inválido, instalação, pacote que não confere e remoção. `update::install` (Rust): preparar, trocar, desfazer, confirmar e pedir a senha. `tests/dom/updates.test.mjs`: aviso, painel e linhas de Sobre em cada situação.
 
-**Limites.** A pausa se ouve, então quem escuta pode adivinhar qual é qual; o sorteio esconde só a ordem. São uma pessoa e um som. O Alloy espera cerca de 0,25 s a mais entre a última leitura dos slots e o envio do `67`; uma troca pelo botão nesse intervalo é notada na confirmação, não antes.
+**Aplicativo Stable compilado, com o comando único e o usuário comum:**
+
+| Caso | Arch | Debian 13 | Fedora 45 | Ubuntu 26.04 |
+| --- | --- | --- | --- | --- |
+| Instalar e abrir | Passou | Passou | Passou | Passou |
+| Atualizar pelo botão e abrir a nova, com o tema mantido | Passou | Passou | Passou | Passou |
+| Sem PipeWire: para antes de baixar e diz o motivo | — | Passou | — | Passou |
+| Senha negada na instalação: instala, avisa, e rodar de novo libera o acesso | Passou | Passou | — | — |
+| Senha negada e depois aceita na atualização | — | — | — | Passou |
+| Pacote com um byte trocado: recusado, nada muda | Passou | — | — | — |
+| Versão nova que fecha ao abrir: a anterior volta e avisa | Passou | — | — | — |
+| Versão nova que trava: a anterior volta depois de 60 s e avisa | — | — | Passou | — |
+| Remover: programa, atalhos, regras e auxiliar saem; ajustes ficam | — | Passou | Passou | — |
+
+No Sway sem tela (Wayland, Arch), a 0.5.0 mostrou o aviso, e a 0.6.0 abriu e confirmou a prova. O clique não chegou à janela nesse ambiente, então a troca foi preparada pelos arquivos da instalação.
+
+O ensaio achou e corrigiu: `permissoes.sh` parava quando o udev não estava rodando; Sobre dizia "versão mais nova" sem ter conferido e "Sem conexão" quando o pacote era recusado; o reinício esperava 20 s por um processo já encerrado; o cabeçalho passava da largura em 360 px.
+
+**Acertos da revisão, no aplicativo compilado (Fedora 45), com uma prova pendente:** o início automático desligado sai sem recusar a versão; um segundo clique, por outro caminho, só chama a janela aberta; iniciado minimizado, sem janela na tela, a versão se confirma. Os outros casos estão em `tests/appimage.test.mjs`: diário do banco, volta cortada no meio, casa por link e remoção depois de uma instalação interrompida.
+
+**Limites.** No Debian e no Ubuntu, a imagem não trazia o PipeWire, e a biblioteca foi copiada. Na atualização com senha, o `sudo` ficou no lugar do `pkexec`, porque o contêiner não tem a janela de senha do sistema. As regras foram instaladas, mas não havia aparelho para usá-las.
+
+**Não ensaiado:** aparelhos reais com as regras em `/etc` e o auxiliar em `/var/lib`, Hyprland com GPU, janela de senha real, download pelo GitHub, openSUSE com ambiente gráfico e a troca do pacote do Arch já instalado para este formato.
