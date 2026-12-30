@@ -944,6 +944,7 @@ fn run(
                                 result
                             },
                         );
+                        session.note_rejected(target, safety);
                         if let Some(error) = transport_error {
                             session.handle = None;
                             quarantine_after_exchange(
@@ -1252,6 +1253,7 @@ impl ReadSession {
             },
         );
         self.track_headset();
+        self.note_rejected(target, safety);
         if self.schedule.headset_missed() {
             self.release_missed();
         }
@@ -1376,7 +1378,17 @@ impl ReadSession {
         }
     }
 
-    /// A reading had no answer because the headset left. An answer that still comes
+    /// Keeps the shape of a report that was not a valid answer: the only trace of what the
+    /// base said.
+    fn note_rejected(&self, target: &Target, safety: Option<&HardwareSafety>) {
+        if let Some(safety) = safety
+            && let Some(rejected) = self.handle.as_ref().and_then(HidSession::rejected)
+        {
+            safety.blocks.note_rejected(&target.usb_token, rejected);
+        }
+    }
+
+    /// A reading had no valid answer because the headset left. An answer that still comes
     /// finds no open session, so it is never taken for the reply to a later question.
     fn release_missed(&mut self) {
         self.handle = None;
@@ -1571,6 +1583,7 @@ fn apply_edit(
         })
     };
     control.0.0.lock().unwrap().active = None;
+    session.note_rejected(target, link.safety);
     let (outcome, status, operation) = match result {
         Ok(NativeResult::HeadsetUnavailable(headset)) => {
             session.release_missed();
@@ -2766,9 +2779,12 @@ mod shared_block_tests {
         assert!(retired.is_empty());
     }
 
-    fn noted(safety: &HardwareSafety) -> Vec<&'static str> {
+    fn noted(safety: &HardwareSafety) -> Vec<String> {
         let entries = safety.blocks.listen().unwrap();
-        entries.try_iter().map(|entry| entry.code).collect()
+        entries
+            .try_iter()
+            .map(|entry| entry.code.into_owned())
+            .collect()
     }
 
     /// REF-068: the process that blocks says why, once. The next one, which only

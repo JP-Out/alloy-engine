@@ -3505,6 +3505,29 @@ Só com A50 simulado, em 29/12/2026. A trava não foi provocada no aparelho real
 
 **Não ensaiado:** o que a base real responde logo depois de o headset ir para o suporte. Se ela demorar a dizer "acoplado" ou "desligado", ainda bloqueia.
 
+## REF-094 — Resposta inválida sem bloquear a base
+
+Só com A50 simulado, em 29/12/2026. A trava não foi provocada no aparelho real.
+
+**Automatizado.** `a_headset_turned_off_before_it_answers_does_not_fail_the_connection` e `a_headset_that_left_is_forgiven_only_before_the_setting_is_sent` repetem os casos da REF-091 com uma recusa da base (status 1) e com uma resposta vazia. Os dois falham sem a correção. `a_report_of_another_size_is_explained_and_keeps_its_shape` cobre o relatório de outro tamanho. `the_shape_of_an_invalid_answer_enters_once_per_connection` cobre o registro.
+
+**Aplicativo Dev compilado, com o A50 simulado em `/dev/hidraw0`** e o hash do descritor trocado só na cópia do ensaio. A base recusou a consulta indicada:
+
+| Situação | `main` `0a83840` | Com a correção |
+| --- | --- | --- |
+| Controles, balanço (`72`), acoplado | Bloqueou, `poll_malformed` | Livre; leitura voltou em 11 s |
+| Controles, bateria (`7C`), acoplado | Bloqueou, `poll_malformed` | Livre; leitura voltou em 11 s |
+| Equalizador lendo os slots (`69`), acoplado | Bloqueou, `memory_read_malformed` | Livre; slots voltaram em 7 s |
+| Balanço (`72`), com um relatório de 8 bytes | Bloqueou, `poll_malformed` | Livre; `answer_72_size_8_first_05` |
+| Balanço (`72`), com a base dizendo "ligado" por mais 1 s | Bloqueou, `poll_malformed` | Livre na segunda pergunta |
+| Sair do Equalizador (`69`) nesses dois casos | Bloqueou, `memory_read_malformed` | Livre |
+| Balanço (`72`), com a base sempre dizendo "ligado" | Bloqueou, `poll_malformed` | Bloqueou depois da segunda pergunta, como deve |
+| Troca de slot, na escrita (`67`), acoplado | Não ensaiado | Bloqueou, como deve |
+
+**Registro novo.** `answer_<comando>_status_<n>_length_<n>`, com `_value_<byte>` quando a resposta tem um só byte. Entra em `a50_usb_block` como informação, uma vez por conexão e formato, também quando nada foi bloqueado. Exemplo: `answer_72_status_1_length_20`. Um relatório de outro tamanho ou tipo entra como `answer_<comando>_size_<n>_first_<byte>`.
+
+**Não verificado:** o que a base real respondeu em 29/12/2026. O próximo caso real aparece nos registros.
+
 ## REF-089 — Instalar e atualizar em qualquer Linux
 
 Em 29/12/2026, em contêineres, sem GPU, sem os aparelhos e sem tocar no computador do usuário. Duas versões de ensaio, 0.5.0 e 0.6.0, do mesmo código, com chave descartável e servidor local.

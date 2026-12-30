@@ -816,6 +816,9 @@ mod tests {
 
     struct Cut {
         at: u8,
+        /// What comes instead of the answer: status, length and first byte. Nothing at all
+        /// without it.
+        instead: Option<[u8; 3]>,
         silence: Silence,
         /// Questions since the silence. Zero before it.
         after: usize,
@@ -834,7 +837,10 @@ mod tests {
             self.sent.borrow_mut().push(command);
             if self.after == 0 && command == self.at {
                 self.after = 1;
-                return Err(OperationError::Timeout);
+                let [status, length, first] = self.instead.ok_or(OperationError::Timeout)?;
+                let mut reply = [0; super::super::protocol::REPORT_SIZE];
+                reply[..4].copy_from_slice(&[2, status, length, first]);
+                return Ok(reply);
             }
             let wire = Wire::default();
             wire.headset_status.set(2);
@@ -880,11 +886,12 @@ mod tests {
             usb_generation: 1,
             hid_generation: 2,
         };
-        let round = |at, silence| {
+        let round = |at, instead, silence| {
             let sent = std::rc::Rc::default();
             let closed = std::rc::Rc::default();
             let io = Cut {
                 at,
+                instead,
                 silence,
                 after: 0,
                 sent: std::rc::Rc::clone(&sent),
@@ -906,19 +913,23 @@ mod tests {
             let sent = sent.borrow().clone();
             (result, closed.get(), telemetry, next, sent)
         };
+        // Silence, a refusal of the base and an answer without a value.
+        let answers = [None, Some([1, 20, 0]), Some([2, 0, 0])];
         // Firmware, battery, each setting and the balance: all have the same window.
-        for (at, (silence, headset)) in [0xda, 0xd6, 0x7c, 0x68, 0x6a, 0x7a, 0x72]
-            .into_iter()
-            .flat_map(|at| {
-                [
-                    (Silence::HeadsetOff, HeadsetState::Off),
-                    (Silence::HeadsetDocked(1), HeadsetState::Docked),
-                    (Silence::HeadsetDocked(3), HeadsetState::Docked),
-                ]
-                .map(|case| (at, case))
-            })
-        {
-            let (result, closed, telemetry, next, sent) = round(at, silence);
+        for (instead, (at, (silence, headset))) in answers.into_iter().flat_map(|instead| {
+            [0xda, 0xd6, 0x7c, 0x68, 0x6a, 0x7a, 0x72]
+                .into_iter()
+                .flat_map(|at| {
+                    [
+                        (Silence::HeadsetOff, HeadsetState::Off),
+                        (Silence::HeadsetDocked(1), HeadsetState::Docked),
+                        (Silence::HeadsetDocked(3), HeadsetState::Docked),
+                    ]
+                    .map(|case| (at, case))
+                })
+                .map(move |case| (instead, case))
+        }) {
+            let (result, closed, telemetry, next, sent) = round(at, instead, silence);
             assert_eq!(result, Ok(()), "{at:#04x}");
             assert!(!closed, "{at:#04x}");
             assert_eq!(telemetry.headset, headset);
@@ -935,6 +946,11 @@ mod tests {
             let wait = next.unwrap() - Instant::now();
             assert!(wait > STATUS_INTERVAL - Duration::from_secs(1), "{wait:?}");
 
+            let failure = if instead.is_some() {
+                OperationError::Malformed
+            } else {
+                OperationError::Timeout
+            };
             for silence in [
                 Silence::HeadsetSaidOn,
                 Silence::BaseSilent,
@@ -942,15 +958,18 @@ mod tests {
                 Silence::Late(2),
                 Silence::LateName,
             ] {
-                let (result, closed, telemetry, next, _) = round(at, silence);
-                assert_eq!(result, Err(OperationError::Timeout), "{at:#04x}");
+                let (result, closed, telemetry, next, _) = round(at, instead, silence);
+                assert_eq!(result, Err(failure), "{at:#04x}");
                 assert!(closed && next.is_none());
                 assert_eq!(telemetry.headset, HeadsetState::Unknown);
             }
         }
-        // The base always answers for itself: its silence is never forgiven.
+        // The base always answers for itself: neither its silence nor its refusal is forgiven.
         for at in [0x03, 0x55, 0x54] {
-            let (result, closed, .., sent) = round(at, Silence::HeadsetOff);
+            let (result, closed, .., sent) = round(at, Some([1, 20, 0]), Silence::HeadsetOff);
+            assert_eq!(result, Err(OperationError::Malformed), "{at:#04x}");
+            assert!(closed && sent.last() == Some(&at));
+            let (result, closed, .., sent) = round(at, None, Silence::HeadsetOff);
             assert_eq!(result, Err(OperationError::Timeout), "{at:#04x}");
             assert!(closed);
             assert_eq!(sent.last(), Some(&at), "nada depois do silêncio da base");
