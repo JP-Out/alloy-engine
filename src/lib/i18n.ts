@@ -452,8 +452,6 @@ const english = {
   Licença: "License",
   Repositório: "Repository",
   Créditos: "Credits",
-  "Licença não definida": "License not yet defined",
-  "Repositório privado": "Private repository",
   "Bai Jamjuree e ícones Lucide": "Bai Jamjuree and Lucide icons",
   "Tentar novamente": "Try again",
   "Não foi possível acessar as preferências locais.":

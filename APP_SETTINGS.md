@@ -159,7 +159,7 @@ Configurações globais no Figma (referência interna) · Estados de personaliza
 - No Linux, o fechamento na bandeja depende de host StatusNotifier confirmado e de registro do ícone do Alloy. O menu oferece Abrir e Sair. Se o host desaparecer com a janela oculta, por exemplo ao encerrar a Waybar, a janela continua oculta: o ícone volta junto com a barra, e abrir o Alloy pelo lançador também a mostra (REF-079). Iniciar com o sistema e Iniciar minimizado seguem [a tabela por sessão](#o-que-cada-sistema-mostra-ref-069).
 - O inventário continua simulado. Exibir desconectados, ordenação e registro de acesso intencional têm efeito agora. Inclusão física e candidatos ainda sem suporte dependem dos adaptadores futuros. A ordem personalizada usa arraste ou Alt + setas na Home.
 - O catálogo da representação oferece ABNT2, ANSI e ISO em Full Size, TKL, 75%, 65% e 60%, com desenho para todos os pares (REF-025). O JSON e o núcleo validam a precedência de exceções de teclado e bateria. A detecção usa a variante do catálogo de modelos. Os cenários simulados não notificam a sessão.
-- A seção Sobre mostra versão e ambiente da build. Projeto privado e licença ainda indefinida aparecem como informações.
+- A seção Sobre mostra versão e ambiente da build. Licença e endereço do repositório aparecem como informações.
 
 ## Disponibilidade na Etapa 04
 

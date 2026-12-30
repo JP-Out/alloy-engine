@@ -2,8 +2,6 @@
 
 Na unidade USB 1.05, o Linux confirmou escrita e restauração de efeito, brilho, velocidade, direção, cor global e cor individual do Esc nos modos ensaiados. A seleção de Sólido sobreviveu a uma desconexão USB e foi restaurada a Spectrum após a leitura. A persistência dos parâmetros individuais segue pendente. A [matriz de efeitos](MATRIZ_EFEITOS.md) registra os controles do configurador e a cobertura de bancada.
 
-- Arquivo oficial, procedência e hashes
-- Evidências estáticas com endereços e comparação com código aberto
 - [Resultados de bancada e ensaio offline](testes/RESULTADOS.md)
 - [Prévia RGB e limites da sincronização](../../RGB_EFFECT_PREVIEW.md#configuração-simulação-e-fase)
 - [Plano dos próximos testes de iluminação](testes/PLANO_ILUMINACAO.md)
@@ -68,7 +66,7 @@ Cada ensaio preservou o efeito ativo do slot 0 e reduziu o brilho de 5 para 4 ou
 
 No slot 0, `esc_vata.py` leu a paleta por `10` em sete blocos de 54 bytes e escreveu a tripla RGB do Esc (índice 0, offset 0) em uma transação `01 → 11 → 02`. A leitura dos 378 bytes confirmou a mudança restrita a essa tripla e a restauração integral. O efeito ativo usa o campo `+0` do registro de iluminação, separado da paleta. Em Customizável (20, `0x14`), a observação visual confirmou a cor do Esc após a transação. O ensaio manteve o USB conectado. [Resultados de bancada](testes/RESULTADOS.md#cor-individual-do-esc-em-customizável--2-de-dezembro-de-2026)
 
-A leitura do firmware 0105 indica que `11` grava na flash a cada relatório, sem esperar o `02`, e que o efeito 20 não acende G1 a G5 nem as laterais. O editor deve gravar tudo de uma vez, por pedido do usuário, e reler a paleta antes. Leitura do firmware
+A leitura do firmware 0105 indica que `11` grava na flash a cada relatório, sem esperar o `02`, e que o efeito 20 não acende G1 a G5 nem as laterais. O editor deve gravar tudo de uma vez, por pedido do usuário, e reler a paleta antes.
 
 ## Limites e decisão de produto
 

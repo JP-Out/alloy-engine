@@ -202,7 +202,7 @@ Escopo aprovado pelo usuário em 29/12/2026. Os itens são independentes e podem
 
 Os testes físicos que faltam ficam para uma sessão só, no fim da onda. A aprovação do escopo não autoriza gravar nos aparelhos nem instalar nada no computador do usuário.
 
-**Fora da v0.6.0:** a REF-051 segue guardada, assim como o remapeamento de botões do mouse, de que ela depende. AUR também fica fora. Em 29/12/2026 o usuário escolheu abrir o projeto; o que falta para isso é tratado à parte.
+**Fora da v0.6.0:** a REF-051 segue guardada, assim como o remapeamento de botões do mouse, de que ela depende. AUR também fica fora. Em 29/12/2026, o usuário decidiu abrir o projeto num repositório público novo, sob a GPL 3.0 ([política de release](../RELEASE_POLICY.md#10-github-releases)).
 
 ## Interface e consistência visual
 

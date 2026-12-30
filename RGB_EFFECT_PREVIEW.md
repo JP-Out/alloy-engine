@@ -16,7 +16,7 @@ Centralizar o nome de exibição acima do teclado. A [especificação da REF-038
 
 Preservar superfície e contorno neutros nos estados Ligada e Apagada. Modelar a emissão em duas partes, com legendas de alto contraste e um halo suave que se estende às frestas. Usar cores semânticas e indicação própria para seleção e foco, independentes da emissão. A geometria, as legendas, as regiões e a associação a LEDs seguem orientadas por dados.
 
-A reconstrução específica por modelo fica suspensa. A inspeção de assets e a [prova de conceito vetorial](experimentos/vata-pro-vetorial/README.md) permanecem como referência histórica. Os ensaios físicos e as evidências do protocolo continuam fundamentando o adaptador.
+A reconstrução específica por modelo fica suspensa. Os ensaios físicos e as evidências do protocolo continuam fundamentando o adaptador.
 
 As quatro amostras estáticas da página Components servem exclusivamente para avaliar o acabamento visual do teclado universal. Cada instância usa uma das referências cromáticas do Surmount, vermelho, amarelo, verde ou azul. Os tons foram ajustados para legibilidade no tema escuro. A aplicação uniforme nas legendas e nas frestas é uma escolha visual, sem validação da distribuição luminosa, da animação ou do comportamento do efeito no hardware. [Especificação do VATA PRO](REDRAGON_VATA_PRO.md#especificação-dos-controles) · Prancha no Figma (referência interna)
 
@@ -32,11 +32,6 @@ Nas telas de Iluminação, o Figma usa uma composição estática multicolorida 
 | SteelSeries GG / Prism | O Engine documenta seleção de teclas e zonas com um controle **Live Preview**. Prism mostra um arranjo virtual com efeitos por zona e camadas Active, Reactive e Idle. Para a configuração Prism descrita, GG permanece em execução em segundo plano. As fontes deixam em aberto como o produto é desenhado. [Engine e Live Preview](https://support.steelseries.com/hc/en-us/articles/6586464589069-RGB-settings-on-your-device-Adjusting-and-Customizing) · [Prism](https://support.steelseries.com/hc/en-us/articles/15898869633165-What-s-The-Difference-Between-Prism-PrimSync-and-Reflect) · [Camadas](https://support.steelseries.com/hc/en-us/articles/15899120883853-Creating-different-illumination-configurations-in-Prism) | Organizar a prévia por zona e distinguir uma demonstração local de um modo que dirige o hardware. |
 | OpenRGB | Código Qt associa a visão do dispositivo ao controlador e seleciona LEDs, zonas e segmentos por índice. O SDK descreve matrizes, zonas, segmentos e cores do controlador. Essa estrutura sustenta uma visão esquemática. Os dados do SDK dependem do controlador e, por si, não comprovam leitura óptica nem a cor instantânea de efeitos nativos. [Código da tela](https://gitlab.com/CalcProgrammer1/OpenRGB/-/raw/master/qt/OpenRGBDevicePage/OpenRGBDevicePage.cpp) · [SDK](https://gitlab.com/CalcProgrammer1/OpenRGB/-/raw/master/Documentation/OpenRGBSDK.md) | Separar IDs físicos, topologia e apresentação. Um esquema neutro pode atender um modelo sem fotografia cadastrada. |
 | SignalRGB | Lightscripts desenham efeitos em HTML e JavaScript, com exemplos explícitos de Canvas 2D. Plugins declaram posições de LEDs, amostram o canvas e enviam cores ao hardware. Mover o dispositivo no layout muda a área amostrada. As fontes confirmam o canvas dos efeitos e o caminho dos pixels, com o renderer das imagens de produto em aberto. [Canvas 2D](https://docs.signalrgb.com/developer/lightscripts/html5-js/) · [Plugins](https://docs.signalrgb.com/developer/plugins/) · [Layouts](https://docs.signalrgb.com/guides/device-configuration/about-layouts/) | Reutilizar a ideia de amostrar um efeito em posições declaradas. No Alloy a amostra alimenta a prévia local, que acompanha um efeito executado pelo firmware. |
-
-### Configurador oficial do VATA PRO
-
-
-As máscaras extraídas pertencem à janela, a diálogos ou ao logotipo VISION. A inspeção do pacote deixou em aberto uma fonte para as máscaras de emissão, os difusores laterais e a temporização dos efeitos nativos. A arte extraída serve como referência histórica.
 
 ## Comparativo histórico de reconstrução visual
 

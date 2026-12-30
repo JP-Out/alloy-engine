@@ -45,7 +45,7 @@ O usuário autorizou um nível de teste mais baixo para tornar a diferença vis�
 
 O modo 4, a velocidade 3, a direção `ff`, a flag de cor variável 0 e o RGB bruto `#FF0000` permaneceram iguais, assim como os registros dos slots 1 e 2. Foram executadas duas transações `01 → 06 → 02`, uma para aplicar e outra para restaurar. **Confirmação visual:** o usuário viu a iluminação apagar e voltar. **Persistência da escrita Linux:** pendente de ensaio com desconexão USB enquanto o valor de teste estiver aplicado.
 
-O usuário também relatou que a iluminação lateral, que estava apagada havia algum tempo, voltou a funcionar durante a sessão. Em contrapartida, as luzes de G1–G5 e REC ficaram apagadas. A sequência enviou apenas os ajustes do byte de brilho global. Os registros de iluminação foram restaurados, mas o estado visual desses LEDs não foi documentado em cada etapa. A causa das duas observações permanece indeterminada. A análise estática aponta um índice de cor compartilhado para G1–G5 no configurador, sem associação confirmada para REC. Mapa estático
+O usuário também relatou que a iluminação lateral, que estava apagada havia algum tempo, voltou a funcionar durante a sessão. Em contrapartida, as luzes de G1–G5 e REC ficaram apagadas. A sequência enviou apenas os ajustes do byte de brilho global. Os registros de iluminação foram restaurados, mas o estado visual desses LEDs não foi documentado em cada etapa. A causa das duas observações permanece indeterminada. A análise estática aponta um índice de cor compartilhado para G1–G5 no configurador, sem associação confirmada para REC.
 
 ## Indicadores Caps Lock, Num Lock e Scroll Lock
 
