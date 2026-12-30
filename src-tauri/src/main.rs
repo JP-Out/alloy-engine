@@ -8,6 +8,8 @@ mod inventory;
 mod persistence;
 mod platform;
 mod simulation;
+#[cfg(target_os = "linux")]
+mod update;
 
 use tauri::Manager;
 
@@ -93,6 +95,9 @@ fn main() {
         })
         .setup(move |app| {
             #[cfg(target_os = "linux")]
+            app.handle()
+                .plugin(tauri_plugin_updater::Builder::new().build())?;
+            #[cfg(target_os = "linux")]
             let _ = APP.set(app.handle().clone());
             let directory = app
                 .path()
@@ -136,6 +141,12 @@ fn main() {
                 recovery_directory,
             ));
 
+            #[cfg(target_os = "linux")]
+            {
+                let updates = update::Updates::new(&app.package_info().version.to_string());
+                updates.start(app.handle());
+                app.manage(updates);
+            }
             #[cfg(target_os = "linux")]
             platform::linux::notifications::start(app.handle());
             #[cfg(target_os = "linux")]
@@ -265,6 +276,14 @@ fn main() {
             commands::equalizer::simulate_eq_memory,
             commands::equalizer::list_eq_slot_names,
             commands::equalizer::rename_eq_slot,
+            update::watch_updates,
+            update::unwatch_updates,
+            update::search_updates,
+            update::cancel_update,
+            update::set_automatic_updates,
+            update::dismiss_failed_update,
+            update::apply_update,
+            update::open_release_notes,
         ])
         .build(context)
         .expect("falha ao executar Alloy Engine")

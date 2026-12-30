@@ -1,3 +1,5 @@
+import { UpdateRows } from "../updates/rows";
+import type { UpdateStore } from "../updates/use-updates";
 import {
   HardDrive,
   ArrowLeft,
@@ -122,6 +124,7 @@ function AboutRow({ label, children }: { label: Text; children: ReactNode }) {
 
 export function SettingsPage({
   store,
+  updates,
   devices,
   searchDevices,
   reducedMotion,
@@ -134,6 +137,7 @@ export function SettingsPage({
   onBack,
 }: {
   store: Store;
+  updates: UpdateStore;
   devices: DeviceSnapshot[];
   /** Aparelhos à mostra na Home, cujas Configurações a pesquisa alcança. */
   searchDevices: DeviceSnapshot[];
@@ -673,6 +677,15 @@ export function SettingsPage({
                           "Versão do Alloy Engine",
                           buildVersionText(desktop, channel, t),
                         ],
+                      ] as const
+                    ).map(([label, content]) => (
+                      <AboutRow key={label} label={label}>
+                        {content}
+                      </AboutRow>
+                    ))}
+                    <UpdateRows store={updates} />
+                    {(
+                      [
                         [
                           "Ambiente de execução",
                           desktop

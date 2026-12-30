@@ -142,7 +142,7 @@ O nome personalizado é uma exceção por dispositivo. A prévia de importação
 
 ## Sobre
 
-Mostrar versão da build empacotada e dados de ambiente estritamente pertinentes, como sistema, sessão e arquitetura. Exibir licença, endereço do repositório e créditos provenientes de metadata do projeto e do empacotamento, quando disponíveis. Campos ausentes ficam neutros, com ação indisponível se faltar destino. Verificação e notificações de atualizações dependem de decisão futura de distribuição e ficam fora desta interface.
+Mostrar versão da build empacotada e dados de ambiente estritamente pertinentes, como sistema, sessão e arquitetura. Exibir licença, endereço do repositório e créditos provenientes de metadata do projeto e do empacotamento, quando disponíveis. Campos ausentes ficam neutros, com ação indisponível se faltar destino. **Atualizações** mostra a situação (conferida, baixando, pronta, falhou) e a ação dela, e **Baixar atualizações automaticamente** liga a busca periódica (REF-089, [política de release](RELEASE_POLICY.md#8-atualizações-e-recuperação)). Com uma versão pronta, o cabeçalho mostra **Atualização pronta**. No canal Development e no pacote do Arch, a linha diz que a instalação não se atualiza sozinha.
 
 ## Persistência, disponibilidade e aceite
 
@@ -159,7 +159,7 @@ Configurações globais no Figma (referência interna) · Estados de personaliza
 - No Linux, o fechamento na bandeja depende de host StatusNotifier confirmado e de registro do ícone do Alloy. O menu oferece Abrir e Sair. Se o host desaparecer com a janela oculta, por exemplo ao encerrar a Waybar, a janela continua oculta: o ícone volta junto com a barra, e abrir o Alloy pelo lançador também a mostra (REF-079). Iniciar com o sistema e Iniciar minimizado seguem [a tabela por sessão](#o-que-cada-sistema-mostra-ref-069).
 - O inventário continua simulado. Exibir desconectados, ordenação e registro de acesso intencional têm efeito agora. Inclusão física e candidatos ainda sem suporte dependem dos adaptadores futuros. A ordem personalizada usa arraste ou Alt + setas na Home.
 - O catálogo da representação oferece ABNT2, ANSI e ISO em Full Size, TKL, 75%, 65% e 60%, com desenho para todos os pares (REF-025). O JSON e o núcleo validam a precedência de exceções de teclado e bateria. A detecção usa a variante do catálogo de modelos. Os cenários simulados não notificam a sessão.
-- A seção Sobre mostra versão e ambiente da build. Projeto privado e licença ainda indefinida aparecem como informações, sem ação de atualização automática.
+- A seção Sobre mostra versão e ambiente da build. Projeto privado e licença ainda indefinida aparecem como informações.
 
 ## Disponibilidade na Etapa 04
 

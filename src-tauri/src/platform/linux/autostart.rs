@@ -42,14 +42,25 @@ fn entry_path(config: &Path, identity: ChannelIdentity) -> PathBuf {
         .join(format!("{}.desktop", identity.identifier))
 }
 
-fn entry(identity: ChannelIdentity) -> String {
+/// `launcher`: caminho completo do lançador da instalação sem gerenciador de
+/// pacotes, porque a sessão pode não ter `~/.local/bin` no PATH (REF-089).
+fn entry(identity: ChannelIdentity, launcher: Option<&Path>) -> String {
+    let (command, test) = launcher.map_or_else(
+        || ("alloy-engine".to_owned(), "alloy-engine".to_owned()),
+        |path| {
+            (
+                format!("\"{}\"", path.display()),
+                path.display().to_string(),
+            )
+        },
+    );
     format!(
         "[Desktop Entry]\n\
          Type=Application\n\
          Version=1.5\n\
          Name={}\n\
-         Exec=alloy-engine {ARGUMENT}\n\
-         TryExec=alloy-engine\n\
+         Exec={command} {ARGUMENT}\n\
+         TryExec={test}\n\
          Icon={}\n\
          Terminal=false\n\
          StartupNotify=false\n\
@@ -92,7 +103,7 @@ fn set_in(config: &Path, identity: ChannelIdentity, enabled: bool) -> io::Result
     let directory = config.join("autostart");
     std::fs::create_dir_all(&directory)?;
     let mut file = tempfile::NamedTempFile::new_in(directory)?;
-    file.write_all(entry(identity).as_bytes())?;
+    file.write_all(entry(identity, crate::update::launcher().as_deref()).as_bytes())?;
     file.as_file().sync_all()?;
     file.persist(path)?;
     Ok(())
@@ -106,7 +117,9 @@ fn installed(channel: ReleaseChannel, executable: &Path) -> bool {
 
 /// Se este processo pode mudar a inscrição.
 pub fn available() -> bool {
-    std::env::current_exe().is_ok_and(|path| installed(crate::channel::current().channel, &path))
+    crate::update::managed()
+        || std::env::current_exe()
+            .is_ok_and(|path| installed(crate::channel::current().channel, &path))
 }
 
 pub fn enabled(identity: ChannelIdentity) -> bool {
@@ -232,20 +245,25 @@ pub fn note_launch(data: PathBuf) {
     });
 }
 
-fn line_in(config: &Path) -> String {
+fn line_in(config: &Path, launcher: Option<&Path>) -> String {
+    let command = launcher.map_or_else(
+        || "alloy-engine".to_owned(),
+        |path| format!("'{}'", path.display()),
+    );
     let hypr = config.join("hypr");
     if hypr.join("hyprland.conf").exists() && !hypr.join("hyprland.lua").exists() {
-        format!("exec-once = alloy-engine {ARGUMENT}")
+        format!("exec-once = {command} {ARGUMENT}")
     } else {
-        format!(
-            "hl.on(\"hyprland.start\", function() hl.exec_cmd(\"alloy-engine {ARGUMENT}\") end)"
-        )
+        format!("hl.on(\"hyprland.start\", function() hl.exec_cmd(\"{command} {ARGUMENT}\") end)")
     }
 }
 
 /// Linha para a configuração do Hyprland, no formato que ele usa.
 pub fn hyprland_line() -> String {
-    line_in(&config_directory().unwrap_or_default())
+    line_in(
+        &config_directory().unwrap_or_default(),
+        crate::update::launcher().as_deref(),
+    )
 }
 
 #[cfg(test)]
@@ -367,15 +385,33 @@ mod tests {
         let config = tempfile::tempdir().unwrap();
         let lua =
             r#"hl.on("hyprland.start", function() hl.exec_cmd("alloy-engine --autostart") end)"#;
-        assert_eq!(line_in(config.path()), lua);
+        assert_eq!(line_in(config.path(), None), lua);
         let hypr = config.path().join("hypr");
         std::fs::create_dir(&hypr).unwrap();
         std::fs::write(hypr.join("hyprland.conf"), b"").unwrap();
         assert_eq!(
-            line_in(config.path()),
+            line_in(config.path(), None),
             "exec-once = alloy-engine --autostart"
         );
         std::fs::write(hypr.join("hyprland.lua"), b"").unwrap();
-        assert_eq!(line_in(config.path()), lua);
+        assert_eq!(line_in(config.path(), None), lua);
+    }
+
+    /// Sem o pacote, `alloy-engine` pode não estar no PATH da sessão (REF-089).
+    #[test]
+    fn the_self_updating_installation_uses_the_full_path_of_its_launcher() {
+        let launcher = Path::new("/home/a b/.local/share/alloy-engine/alloy-engine");
+        let entry = entry(STABLE, Some(launcher));
+        assert!(
+            entry.contains(
+                "\nExec=\"/home/a b/.local/share/alloy-engine/alloy-engine\" --autostart\n"
+            )
+        );
+        assert!(entry.contains("\nTryExec=/home/a b/.local/share/alloy-engine/alloy-engine\n"));
+        let config = tempfile::tempdir().unwrap();
+        assert_eq!(
+            line_in(config.path(), Some(launcher)),
+            r#"hl.on("hyprland.start", function() hl.exec_cmd("'/home/a b/.local/share/alloy-engine/alloy-engine' --autostart") end)"#
+        );
     }
 }

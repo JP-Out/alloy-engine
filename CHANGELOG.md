@@ -6,6 +6,11 @@ A seção _Não publicado_ acumula o que já está na `main`. O PR _Prepara a re
 
 ## [Não publicado]
 
+### Adicionado
+
+- Instalação com um só comando em quase todas as distribuições Linux, sem gerenciador de pacotes. Precisa de glibc 2.39 ou mais nova e de PipeWire.
+- Aviso **Atualização pronta** no cabeçalho: o Alloy baixa a versão nova, confere a assinatura e a aplica ao clicar em **Reiniciar e atualizar**. Se ela não abrir, a anterior volta sozinha, com os mesmos ajustes. Em Configurações, Sobre, dá para buscar na hora ou desligar a busca automática.
+
 ### Alterado
 
 - Mouse DEX: quando a gravação é recusada por bateria baixa, a tela diz esse motivo e que nada foi gravado. Antes, só aparecia "Falha na gravação".

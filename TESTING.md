@@ -3504,3 +3504,33 @@ Só com A50 simulado, em 29/12/2026. A trava não foi provocada no aparelho real
 | Leitura dos slots com a base dizendo "ligado" | Não ensaiado | Bloqueou, como deve |
 
 **Não ensaiado:** o que a base real responde logo depois de o headset ir para o suporte. Se ela demorar a dizer "acoplado" ou "desligado", ainda bloqueia.
+
+## REF-089 — Instalar e atualizar em qualquer Linux
+
+Em 29/12/2026, em contêineres, sem GPU, sem os aparelhos e sem tocar no computador do usuário. Duas versões de ensaio, 0.5.0 e 0.6.0, do mesmo código, com chave descartável e servidor local.
+
+**Automatizado.** `tests/appimage.test.mjs`, com versões falsas: lançador, prova da versão nova, volta com o banco anterior, prova cortada no meio, sessão encerrada no meio, processo anterior que ninguém recolheu, ponteiro inválido, instalação, pacote que não confere e remoção. `update::install` (Rust): preparar, trocar, desfazer, confirmar e pedir a senha. `tests/dom/updates.test.mjs`: aviso, painel e linhas de Sobre em cada situação.
+
+**Aplicativo Stable compilado, com o comando único e o usuário comum:**
+
+| Caso | Arch | Debian 13 | Fedora 45 | Ubuntu 26.04 |
+| --- | --- | --- | --- | --- |
+| Instalar e abrir | Passou | Passou | Passou | Passou |
+| Atualizar pelo botão e abrir a nova, com o tema mantido | Passou | Passou | Passou | Passou |
+| Sem PipeWire: para antes de baixar e diz o motivo | — | Passou | — | Passou |
+| Senha negada na instalação: instala, avisa, e rodar de novo libera o acesso | Passou | Passou | — | — |
+| Senha negada e depois aceita na atualização | — | — | — | Passou |
+| Pacote com um byte trocado: recusado, nada muda | Passou | — | — | — |
+| Versão nova que fecha ao abrir: a anterior volta e avisa | Passou | — | — | — |
+| Versão nova que trava: a anterior volta depois de 60 s e avisa | — | — | Passou | — |
+| Remover: programa, atalhos, regras e auxiliar saem; ajustes ficam | — | Passou | Passou | — |
+
+No Sway sem tela (Wayland, Arch), a 0.5.0 mostrou o aviso, e a 0.6.0 abriu e confirmou a prova. O clique não chegou à janela nesse ambiente, então a troca foi preparada pelos arquivos da instalação.
+
+O ensaio achou e corrigiu: `permissoes.sh` parava quando o udev não estava rodando; Sobre dizia "versão mais nova" sem ter conferido e "Sem conexão" quando o pacote era recusado; o reinício esperava 20 s por um processo já encerrado; o cabeçalho passava da largura em 360 px.
+
+**Acertos da revisão, no aplicativo compilado (Fedora 45), com uma prova pendente:** o início automático desligado sai sem recusar a versão; um segundo clique, por outro caminho, só chama a janela aberta; iniciado minimizado, sem janela na tela, a versão se confirma. Os outros casos estão em `tests/appimage.test.mjs`: diário do banco, volta cortada no meio, casa por link e remoção depois de uma instalação interrompida.
+
+**Limites.** No Debian e no Ubuntu, a imagem não trazia o PipeWire, e a biblioteca foi copiada. Na atualização com senha, o `sudo` ficou no lugar do `pkexec`, porque o contêiner não tem a janela de senha do sistema. As regras foram instaladas, mas não havia aparelho para usá-las.
+
+**Não ensaiado:** aparelhos reais com as regras em `/etc` e o auxiliar em `/var/lib`, Hyprland com GPU, janela de senha real, download pelo GitHub, openSUSE com ambiente gráfico e a troca do pacote do Arch já instalado para este formato.

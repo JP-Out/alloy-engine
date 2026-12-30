@@ -22,6 +22,7 @@ import {
   type InventorySnapshot,
   type DeviceSnapshot,
   type SessionServices,
+  type UpdateStatus,
   type WindowAction,
   type WindowFrame,
 } from "./contracts";
@@ -103,6 +104,26 @@ export function watchWindowFrame(onChange: (frame: WindowFrame) => void) {
     },
   };
 }
+
+/** Estado da atualização, agora e a cada mudança (REF-089). */
+export function watchUpdates(onChange: (status: UpdateStatus) => void) {
+  const changes = new Channel<UpdateStatus>(onChange);
+  void invoke("watch_updates", { changes }).catch(() => undefined);
+  return {
+    close() {
+      changes.onmessage = () => {};
+      void invoke("unwatch_updates", { id: changes.id }).catch(() => undefined);
+    },
+  };
+}
+
+export const searchUpdates = () => invoke<void>("search_updates");
+export const cancelUpdate = () => invoke<void>("cancel_update");
+export const setAutomaticUpdates = (automatic: boolean) =>
+  invoke<void>("set_automatic_updates", { automatic });
+export const dismissFailedUpdate = () => invoke<void>("dismiss_failed_update");
+export const applyUpdate = () => invoke<void>("apply_update");
+export const openReleaseNotes = () => invoke<void>("open_release_notes");
 
 /** Uma recusa não muda nada: a janela continua como está. */
 export function controlWindow(action: WindowAction) {

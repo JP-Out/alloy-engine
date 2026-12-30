@@ -6,6 +6,7 @@ pub mod notification;
 pub mod operations;
 pub mod safety;
 pub mod settings;
+pub mod update;
 pub mod vata;
 pub mod window;
 

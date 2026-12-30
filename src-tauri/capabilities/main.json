@@ -74,6 +74,14 @@
     "allow-rename-eq-slot",
     "allow-retry-astro-hardware",
     "allow-save-astro-settings",
-    "allow-postpone-astro-save"
+    "allow-postpone-astro-save",
+    "allow-watch-updates",
+    "allow-unwatch-updates",
+    "allow-search-updates",
+    "allow-cancel-update",
+    "allow-set-automatic-updates",
+    "allow-dismiss-failed-update",
+    "allow-apply-update",
+    "allow-open-release-notes"
   ]
 }

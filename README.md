@@ -82,6 +82,16 @@ Para iniciar em demonstração, use `ALLOY_SIMULATION_SCENARIO=present npm run t
 
 Alterações nos DTOs do núcleo pedem `npm run contracts:generate` e revisão do TypeScript gerado. O núcleo pode ser testado sem GTK, WebKitGTK ou hardware. Consulte [PROGRESS.md](PROGRESS.md) para continuidade.
 
+## Instalar em qualquer distribuição
+
+```sh
+curl -fsSL https://github.com/JP-Out/alloy-engine/releases/latest/download/instalar.sh | sh
+```
+
+Rode com o seu usuário, sem `sudo`. A senha é pedida uma vez, para o acesso ao headset, ao teclado e ao mouse. Precisa de Linux x86_64, glibc 2.39 ou mais nova e PipeWire. Depois, o Alloy avisa quando há versão nova e se atualiza ao reiniciar. Para remover, troque `| sh` por `| sh -s remover`. **O endereço só funciona depois que o repositório for público e uma release trouxer esses arquivos** ([detalhes](RELEASE_POLICY.md#51-instalação-em-qualquer-distribuição)).
+
+Para gerar os arquivos de uma release, no Ubuntu 24.04: `packaging/appimage/empacotar.sh <saída> <novidades-pt> <novidades-en>`.
+
 ## Pacote Arch Linux
 
 A Stable é distribuída por um pacote pacman gerado a partir de um commit ou tag, em chroot limpo (requer `devtools`):

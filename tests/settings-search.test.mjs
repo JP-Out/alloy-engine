@@ -76,7 +76,7 @@ test("other words work in both languages, without accents or case", () => {
 test("a category or device name brings everything in it", () => {
   assert.equal(searchSettings("notificações", []).counts[4], 4);
   assert.equal(searchSettings("keyboards", []).counts[3], 5);
-  assert.equal(searchSettings("about", []).counts[6], 5);
+  assert.equal(searchSettings("about", []).counts[6], 7);
   const { devices } = searchSettings("vata", all);
   assert.equal(devices.length, 5);
   assert.ok(devices.every(({ device }) => device === vata));
