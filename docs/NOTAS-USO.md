@@ -89,7 +89,7 @@ Prototipar com os componentes e tokens do Foundations, nos dois temas, e entrega
 
 **3b. Com dispositivo físico (leituras e escritas ao vivo reversíveis seguem a exceção do AGENTS.md; parar para autorização antes de gravação em memória, ação física ou outro caso que ele não libere):**
 
-**Situação em 24/12/2026:** concluídas a REF-039 (PR #75), as REFs 012 e 016 (PR #96) e as REFs 018 e 047 (PR #94); as demais estão pendentes.
+**Situação em 24/12/2026:** concluídas a REF-039 (PR #75), as REFs 012 e 016 (PR #96), as REFs 018 e 047 (PR #94) e a REF-037 (PR #93). Nenhuma pendente.
 
 | Ordem | REF     | O que investigar                                                   | Destrava                                 |
 | ----- | ------- | ------------------------------------------------------------------ | ---------------------------------------- |
@@ -559,7 +559,7 @@ Ajustes de aparência, layout e padronização de componentes com referência vi
 ### REF-080 — Ícone branco na bandeja do sistema
 
 - **Data:** 25/12/2026
-- **Status:** Concluída (25/12/2026, PR #135), fora da fila, por pedido do usuário. Falta ver o ícone na Waybar do computador dele.
+- **Status:** Concluída (25/12/2026, PR #135), fora da fila, por pedido do usuário, que viu o ícone na Waybar em 31/12/2026, com a candidata da 0.6.0.
 - **Área:** Bandeja do sistema / ícone do Alloy Engine
 - **Categoria:** Interface e consistência visual
 - **Comportamento anterior:** A bandeja mostrava o símbolo 03B em azul.
@@ -571,10 +571,23 @@ Ajustes de aparência, layout e padronização de componentes com referência vi
 - **Relacionada:** REF-021.
 - **Evidência:** pedido do usuário por voz em 25/12/2026.
 
+### REF-096 — Aviso de Importar, Exportar e Restaurar fora de vista
+
+- **Data:** 31/12/2026
+- **Status:** Em revisão, à espera do merge. Fora das ondas: defeito anotado durante a REF-075.
+- **Área:** Configurações, card Dados e diagnóstico
+- **Categoria:** Interface e consistência visual
+- **Comportamento anterior:** O resultado dessas ações sai depois da última linha do card. Com o botão perto do fim da janela, o aviso ficava abaixo da área visível, e o clique parecia não ter feito nada. Valia para a falha e para o sucesso, também em 1100 × 900.
+- **Comportamento desejado:** O aviso aparece sem precisar rolar a página.
+- **Solução:** A página rola só o necessário para mostrar o aviso, como já fazia com o conflito de importação. O foco continua no botão, e o desenho não muda.
+- **Critérios de aceite:** Falha de Importar e sucesso de Exportar, Exportar registros e Restaurar à vista, com a janela baixa ou alta.
+- **Resultado:** [validação da REF-096](../TESTING.md#ref-096--aviso-das-ações-de-dados).
+- **Relacionadas:** REF-075.
+
 ### REF-095 — Ícone do Alloy ainda grande na bandeja e no lançador
 
 - **Data:** 30/12/2026
-- **Status:** Concluída (30/12/2026, merge do [PR #1](https://github.com/JP-Out/alloy-engine/pull/1) autorizado pelo usuário, que aprovou o antes e depois). Falta ver no computador dele, na próxima versão instalada.
+- **Status:** Concluída (30/12/2026, merge do [PR #1](https://github.com/JP-Out/alloy-engine/pull/1) autorizado pelo usuário, que aprovou o antes e depois). Ele conferiu o tamanho na barra e no menu em 31/12/2026, com a candidata da 0.6.0.
 - **Área:** Ícone do aplicativo e ícone da bandeja
 - **Categoria:** Interface e consistência visual
 - **Comportamento anterior:** Na Waybar do usuário (ícone de 18 px), o símbolo ocupava 16 px, e a Steam e o WhatsApp, 14 px. A REF-021 tinha medido os vizinhos em 16 px. No rofi (ícone de 24 px), o símbolo ocupava os 24 px, e os vizinhos, cerca de 20 px, porque o ícone do aplicativo não tinha margem nenhuma.
@@ -2145,7 +2158,7 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 ### REF-071 — Inverter os lados do balanço Game/Chat
 
 - **Data:** 24/12/2026
-- **Status:** Concluída (25/12/2026, PR #129). Desenho e nome aprovados pelo usuário em 25/12/2026. Código revisado sem defeitos no `12aff03`. Falta ouvir cada ponta no A50.
+- **Status:** Concluída (25/12/2026, PR #129). Desenho e nome aprovados pelo usuário em 25/12/2026. Código revisado sem defeitos no `12aff03`. As duas pontas foram ouvidas no A50 em 28/12/2026.
 - **Área:** ASTRO A50 / Áudio / Balanço Game/Chat
 - **Categoria:** Prototipação e interface
 - **Comportamento anterior** (código conferido em 24/12/2026, `b7cd961`): Game fica à esquerda e Chat à direita, com o visor na mesma ordem (`Game / Chat`). Levar o controle para a esquerda abaixa o Chat; para a direita, abaixa o Game.
@@ -2212,7 +2225,7 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 ### REF-075 — Pesquisa inteligente nas Configurações
 
 - **Data:** 25/12/2026
-- **Status:** Concluída (27/12/2026, merge do PR #143, autorizado pelo usuário). Revisada em outra sessão do Claude, no commit `f12f086`. Na Onda 8 (v0.5.0). Falta ver no aplicativo instalado. O usuário aprovou o [protótipo](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=972-94904) em 26/12/2026. A v0.4.0 foi publicada em 27/12/2026.
+- **Status:** Concluída (27/12/2026, merge do PR #143, autorizado pelo usuário). Revisada em outra sessão do Claude, no commit `f12f086`. Na Onda 8 (v0.5.0). Passou no aplicativo instalado em 27/12/2026. O usuário aprovou o [protótipo](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine?node-id=972-94904) em 26/12/2026. A v0.4.0 foi publicada em 27/12/2026.
 - **Área:** Configurações
 - **Categoria:** Prototipação e interface
 - **Comportamento desejado:** Uma barra de pesquisa que ajude a achar uma configuração, mesmo sem o nome exato dela.
@@ -2315,7 +2328,7 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 ### REF-086 — Painéis pulam e texto pisca durante a leitura
 
 - **Data:** 27/12/2026
-- **Status:** Concluída (27/12/2026, merge do PR #149, depois da publicação da v0.4.0). O usuário aprovou o merge em 27/12/2026, com os vídeos do app. Na Onda 8 (v0.5.0). Falta ver no app instalado, com os aparelhos reais. Desenho aprovado pelo usuário em 27/12/2026, com dois acertos dele: roda junto do texto e sinal imediato ao recarregar.
+- **Status:** Concluída (27/12/2026, merge do PR #149, depois da publicação da v0.4.0). O usuário aprovou o merge em 27/12/2026, com os vídeos do app. Na Onda 8 (v0.5.0). Passou no app instalado, com os aparelhos reais, em 27/12/2026. Desenho aprovado pelo usuário em 27/12/2026, com dois acertos dele: roda junto do texto e sinal imediato ao recarregar.
 - **Área:** Home, Controles, Equalizador, Iluminação e Configurações dos aparelhos
 - **Categoria:** Prototipação e interface
 - **Comportamento anterior:** A cada leitura, uma linha de texto entra acima dos painéis, empurra o conteúdo e some. Medido com aparelhos simulados, em janela de 1280 × 800:
@@ -2344,7 +2357,7 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 ### REF-087 — Painéis das Configurações fora do centro
 
 - **Data:** 26/12/2026
-- **Status:** Concluída (27/12/2026, merge do PR #148, depois da publicação da v0.4.0). O usuário aprovou a correção em 27/12/2026, com a imagem do antes e depois. Revisada em outra sessão do Claude, no commit `b8c857a`. Na Onda 8 (v0.5.0). Falta ver no app instalado, no Hyprland.
+- **Status:** Concluída (27/12/2026, merge do PR #148, depois da publicação da v0.4.0). O usuário aprovou a correção em 27/12/2026, com a imagem do antes e depois. Revisada em outra sessão do Claude, no commit `b8c857a`. Na Onda 8 (v0.5.0). Passou no app instalado, no Hyprland, em 27/12/2026.
 - **Área:** Configurações e telas dos aparelhos
 - **Categoria:** Interface e consistência visual
 - **Comportamento anterior:** Os painéis das Configurações ficavam 120 px à direita do centro: a 1920 px de largura, 680 px livres à esquerda e 440 px à direita. O Figma tinha o mesmo desvio.
@@ -2372,7 +2385,7 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
   - Arrastar continua funcionando, baixando no computador a saída mais alta.
   - Com o headset todo de um lado, a barra trava na ponta e diz qual botão apertar.
   - Com o headset desligado ou sem leitura, tudo como antes.
-- **Falta ver no aparelho:** o app com esta mudança; se o que se ouve segue a posição em linha reta; e se o outro lado fica mudo nas pontas.
+- **No aparelho:** o app e o mudo nas pontas passaram em 28/12/2026. **Falta:** saber se o que se ouve segue a posição em linha reta.
 - **Protótipo:** [prancha no Figma](https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/?node-id=993-130085).
 - **Resultado:** [validação da REF-088](../TESTING.md#ref-088--balanço-que-acompanha-os-botões-do-headset).
 - **Relacionadas:** REF-018, REF-071 e REF-070.

@@ -2596,7 +2596,7 @@ Os slots carregados foram vistos pelo usuário em outra reconexão: ele acompanh
 
 **Correção de 23/12/2026.** Na versão do PR #99, mudar **Notificações de bateria** dava "O valor ou arquivo informado é inválido.", porque o núcleo só aceitava a preferência no A50. Agora aceita no DEX: "Personalizar" foi salvo no app compilado, e um teste cobre as preferências de cada modelo.
 
-**Falta no aparelho:** a [leitura do DEX](#leitura-do-mouse-dex-pelo-app).
+**No aparelho:** a [leitura do DEX](#resultado-no-aparelho--25122026) passou em 25/12/2026.
 
 ## REF-077 · Textos de desconexão
 
@@ -2769,7 +2769,7 @@ Alloy do `5297c11`, entre 18:50 e 18:53 (horário de Brasília), com autorizaç�
 - **Regra** (`udevadm test` do systemd 255, com `/sys` simulado): `uaccess` só na interface 02 de `046d:c0a0` `3703` e de `046d:c54d` `1404`. Sem acesso: interfaces 00 e 01, nó do mouse pareado, outras revisões, outro mouse Logitech, VATA PRO e as demais interfaces do A50.
 - **Receita:** a função `package()` do `PKGBUILD`, executada fora do `makepkg`, gera a árvore com a regra e a documentação do mouse, e as mensagens do `.install` saem na instalação e na atualização da 0.3.0.
 
-**Falta:** compilar o pacote em chroot limpo, com `namcap`; instalar no computador do usuário e conferir as ACLs; gravar pela Stable no aparelho, com autorização própria.
+**Depois:** o pacote foi compilado num Arch limpo, com `namcap`, e instalado no computador do usuário desde a [v0.4.0](#pacote-da-release-v040-27122026). O acesso ao mouse voltou ao religar o receptor, também na [0.6.0](#candidata-no-computador-do-responsável-31122026). **Falta:** gravar pela Stable no aparelho, com autorização própria.
 
 ## REF-018 e REF-047 · Balanço e equalizador por canal
 
@@ -2997,7 +2997,7 @@ Aparência sem **Controles de janela** no tema claro, e a janela sem barra nos d
 
 **Alloy Dev compilado, na revisão, com dispositivos simulados (25/12/2026).** Em outro contêiner, em X11, com a árvore AT-SPI lida na mesma sessão. O `946aa9b`, com o **Sobre** antigo, só expõe o título; o `7525691` expõe os cinco rótulos, cada um seguido do seu valor. Linhas, margens e fontes têm as mesmas medidas, e a captura, em um tema e a 1436 px, só difere no texto da versão.
 
-**Limites.** O Orca não foi ouvido. Falta conferir no WebKitGTK do computador do usuário.
+**Limites.** O Orca não foi ouvido. No computador do usuário, os roteiros da 0.5.0 e da 0.6.0 leram o commit em **Sobre** pela árvore de acessibilidade.
 
 **Junção com a main `73e2848` (26/12/2026).** `npm test`, `lint`, `typecheck` e `format:check` repetidos na interface, sem falha.
 
@@ -3107,7 +3107,7 @@ O responsável aprovou o merge do PR #122 e a tag. Compilado no computador do us
 - **Automatizado** (`tests/dom/balance.test.mjs`): a ponta esquerda pede a posição 100 (só Chat) e a direita, −100 (só Game). Alça, preenchimento, número, texto do leitor de tela, rótulos das pontas e **Centralizar** seguem a nova ordem. As suítes de frontend passaram: 223 e 274 testes.
 - **Tela** (Chromium, IPC simulado, temas claro e escuro, 1040 e 360 px): seta para a esquerda, Home, End e clique no trilho levam ao lado escrito naquela ponta.
 - **App compilado, na revisão** (12aff03, canal Dev, WebKitGTK em X11, A50 simulado, mouse e teclado do sistema): clique na ponta esquerda dá 99,5 / 0,5; Home, 100 / 0; End, 0 / 100; cada seta anda 0,5 para o seu lado. No arrasto, alça, preenchimento, número e texto do leitor de tela andam juntos. Esc encerra o gesto e mantém o último valor aplicado, como antes. **Centralizar** volta a 50 / 50 e some. Em inglês, no tema escuro, nenhum texto é cortado.
-- **Não ensaiado:** o som de cada ponta no A50 depois da inversão.
+- **No A50, em 28/12/2026:** em cada ponta, só o som do lado escolhido ficou ([registro](#terceiro-pacote-candidato-050-1-28122026)).
 
 Revisão independente do commit `12aff03` sem defeitos. O usuário autorizou o merge do PR #129 em 26/12/2026.
 
@@ -3268,7 +3268,7 @@ Compilado do commit `db3c75f`, com código igual ao da `main` `4eff48f`: o anter
 | Barra do balanço, com A50 e saídas de áudio simulados | Seguiu os botões até as duas pontas, travou com o aviso certo e voltou ao meio. Um arraste baixou a saída Chat a 0,11; um aperto no headset a devolveu a 1,0. Headset desligado: volta a ser só do computador; religado, a acompanhar |
 | Teste cortado com um volume baixado | O Alloy aberto em seguida devolveu o volume |
 
-O A50 simulado não recebeu nenhum relatório fora das leituras conhecidas. **Falta:** instalar e ver a barra e a volta do mouse com os aparelhos reais, e ouvir se o outro lado fica mudo em cada ponta.
+O A50 simulado não recebeu nenhum relatório fora das leituras conhecidas. Com os aparelhos reais, a barra, a volta do mouse e o som de cada ponta passaram com o [terceiro candidato](#terceiro-pacote-candidato-050-1-28122026).
 
 **Recusado no ensaio (28/12/2026):** em 1 de 7 passagens com aparelhos simulados, no computador do usuário, o headset desligou entre a consulta de estado (`0x54`) e a do balanço (`0x72`), e o Alloy bloqueou a base. Forçada, a falha se repete sempre. Não foi testado com aparelhos reais.
 
@@ -3389,7 +3389,7 @@ Medido em 26/12/2026 no WebKitGTK do contêiner, com a interface compilada e IPC
 - Com o PR da pesquisa (REF-075) juntado localmente, as margens das Configurações são as mesmas, e o campo termina na borda direita dos painéis.
 - `tests/centering.test.mjs` calcula as margens a partir do CSS, de 360 a 3840 px, com e sem barra. Com o CSS anterior, os nove testes falham.
 
-**Falta:** ver no app instalado, no Hyprland do usuário.
+No Hyprland do usuário, em tela cheia, as margens passaram com o [candidato da 0.5.0](#pacote-candidato-050-1-27122026).
 
 ## REF-083 · Setas na direção e na paleta do VATA
 
@@ -3426,7 +3426,7 @@ Medido em 26/12/2026 no WebKitGTK do contêiner, com a interface compilada e IPC
 - **WebKitGTK real, com IPC simulado (26/12/2026):** teclado e ponteiro por `xdotool`, nos dois temas, em 1104 × 720 e 360 × 640. Pesquisas "anima", "modo noturno", "layout", "bluetooth" e "notifica". A rolagem de 700 px voltou ao limpar por Esc e pelo X. Sem rolagem horizontal. Em 360 px, Esc e X devolvem o foco à lupa. A prévia e a falha de uma importação, com a busca trocada durante a escolha do arquivo, aparecem na tela (escuro em 360 px, claro em 1104 px).
 - **Depois de juntar a main com a v0.4.0 e a REF-087 (27/12/2026):** os roteiros do WebKitGTK repetidos com os mesmos resultados. Painéis a 560 / 560 px das bordas em 1920 e a 272 / 272 em 1280, com o campo alinhado à borda direita deles.
 - **Movimento (27/12/2026):** o bloco que a busca traz sobe como os cards (REF-070); os que já estavam, e a página devolvida ao limpar, não se movem. `tests/dom/motion.test.mjs` confere. Com a pesquisa ativa, os painéis seguem no centro: 560 / 560 e 272 / 272.
-- **Falta:** ver no aplicativo instalado, no Hyprland, e ouvir com leitor de tela.
+- No Hyprland do usuário, a pesquisa e o Esc passaram com o [candidato da 0.5.0](#pacote-candidato-050-1-27122026). **Falta:** ouvir com leitor de tela.
 
 ## REF-082 — Cor por tecla no Customizável
 
@@ -3487,7 +3487,7 @@ Se uma gravação não for confirmada, reconectar o teclado. A escolha continua 
 
 Com a opção desligada, nenhuma animação foi criada.
 
-**Não ensaiado:** o computador do usuário, os aparelhos reais e o tempo real de cada leitura.
+**No computador do usuário, com os aparelhos reais:** F5 na Home, no A50, no VATA e no DEX passou com o [candidato da 0.5.0](#pacote-candidato-050-1-27122026). **Não medido:** o tempo real de cada leitura.
 
 ## REF-093 — Painel do VATA parado na primeira visita
 
@@ -3513,7 +3513,7 @@ As duas últimas linhas deram o mesmo no escuro em português e no claro em ingl
 
 **Aplicativo compilado**, no WebKitGTK 2.52.6, com o teclado de bancada e a leitura atrasada em 4 s só na cópia do ensaio: aberto, lido, encerrado com SIGTERM e aberto de novo. Na segunda abertura a espera já tinha os três controles do Spectrum.
 
-**Não ensaiado:** o teclado real e o computador do usuário.
+**No teclado real:** passou em 31/12/2026, com 322 px do começo ao fim, na segunda abertura da [candidata da 0.6.0](#candidata-no-computador-do-responsável-31122026).
 
 ## REF-088 — Balanço que acompanha os botões do headset
 
@@ -3644,4 +3644,31 @@ Em 30/12/2026, em contêiner sem tela, com o aplicativo Dev compilado em demonst
 
 - `tray_icon_keeps_the_symbol_inside_a_transparent_margin` mede a margem nova, e `tray_icon_is_the_white_symbol` confirma a cor.
 - `packaging/arch/generate-icons.sh` gerou os nove PNGs, o SVG, `tray.png` e `icon.png`; o PNG de 192 px continua idêntico ao `icon.png`. O SVG do pacote difere da matriz só no `viewBox`.
-- **Não ensaiado:** outros ambientes gráficos, como GNOME e KDE, e a Waybar e o rofi do usuário com esta versão.
+- **No computador do usuário:** do tamanho dos vizinhos na barra e no menu, visto por ele em 31/12/2026. **Não ensaiado:** outros ambientes gráficos, como GNOME e KDE.
+
+## REF-096 — Aviso das ações de dados
+
+31/12/2026, sem aparelho, com IPC simulado.
+
+- **Automatizado** (`tests/dom/settings-search.test.mjs`): a falha de Importar e o sucesso de Restaurar são trazidos à vista. Os dois testes falham no código anterior.
+- **Medido no Chromium**, com o botão no fim da área visível:
+
+| Ação | Janela | Antes, distância do fim da janela | Depois |
+| --- | --- | --- | --- |
+| Importar, com falha | 1100 × 600 e 1100 × 900 | 199 px abaixo | À vista |
+| Restaurar | 1100 × 600 e 1100 × 900 | 29 px abaixo | À vista |
+| Exportar registros | 1100 × 600 e 1100 × 900 | 85 px abaixo | À vista |
+
+O foco ficou no botão usado nos seis casos.
+
+## Roteiro dos testes que faltam nos aparelhos
+
+31/12/2026, ensaio com o pacote da 0.6.0 num computador simulado (Arch, PipeWire isolado e os três aparelhos falsos). **Nada disto foi visto nos aparelhos reais.**
+
+O roteiro passou inteiro duas vezes seguidas, sem gravação no headset, no teclado ou no mouse:
+
+- **REF-018:** com o balanço numa ponta, o processo é encerrado à força; o volume Chat fica baixo e volta ao reabrir o Alloy. Fechar pela bandeja também devolve o volume.
+- **REFs 091 e 094:** headset no suporte três vezes, com Controles aberto, sem bloqueio da base.
+- **REF-077:** sem a base ou sem o receptor do mouse, a tela diz que o dispositivo está indisponível e volta sozinha.
+
+**Em aberto:** ao desconectar a base com o balanço numa ponta, o Alloy não devolve o volume quando ela volta, porque saídas novas começam com o balanço no centro. O volume depende do que o PipeWire repõe. O roteiro mede isso no A50.
