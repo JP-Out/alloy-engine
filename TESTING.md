@@ -3672,3 +3672,23 @@ O roteiro passou inteiro duas vezes seguidas, sem gravação no headset, no tecl
 - **REF-077:** sem a base ou sem o receptor do mouse, a tela diz que o dispositivo está indisponível e volta sozinha.
 
 **Em aberto:** ao desconectar a base com o balanço numa ponta, o Alloy não devolve o volume quando ela volta, porque saídas novas começam com o balanço no centro. O volume depende do que o PipeWire repõe. O roteiro mede isso no A50.
+
+## Onda 10 — GNOME e KDE
+
+31/12/2026, em contêineres com systemd e a sessão completa, em Wayland, sem tela, sem placa de vídeo e sem aparelhos. Pacote da 0.6.0 instalado pelo `instalar.sh`; depois, o binário corrigido no lugar.
+
+| Caso | GNOME (Arch) | KDE Plasma 6.6 (Ubuntu 26.04) |
+| --- | --- | --- |
+| Instalar, abrir, uma barra só, maximizar, restaurar e minimizar | Passou | Passou |
+| Fechar com "Minimizar para a bandeja" | Encerrava; corrigido (REF-097) | Passou |
+| Abrir e Sair pelo menu da bandeja | Passou, com a correção | Passou |
+| Abrir de novo com a janela minimizada | Não trazia; corrigido (REF-098) | Passou |
+| Início automático minimizado, com bandeja | Passou, com a correção | Não ensaiado |
+| Início automático minimizado, sem bandeja: a janela aparece | Passou | Não ensaiado |
+| Reiniciar o Plasma com o Alloy na bandeja | — | A janela não abre, e o ícone volta |
+
+- **REF-098:** com `StartupNotify=true`, o binário antigo já traz a janela. A mudança é só no atalho.
+- **REF-099:** sem a `libGLESv2`, a árvore de acessibilidade só tinha a janela, sem conteúdo; com ela, o conteúdo aparece. O instalador novo para no Ubuntu sem a biblioteca e segue nos outros dois.
+- **Alerta de bibliotecas:** `cargo audit` reprova o `Cargo.lock` da 0.6.0, com as três falhas da `serde_json`, e passa no atual. `npm audit` não acusa nada.
+
+**Limites.** O login e o início automático foram simulados com o comando do atalho. Não foram ensaiados X11, notificações, seletor de arquivos nem aparelhos nesses ambientes. No Plasma 6.8 do Arch, o KWin não abre sem placa de vídeo.
