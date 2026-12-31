@@ -274,6 +274,39 @@ for (const outcome of ["preview", "failure"])
     }
   });
 
+// O aviso sai depois da última linha do card e, com a janela baixa, abaixo dela.
+for (const outcome of ["failure", "success"])
+  test(`the ${outcome} of a data action is brought into view`, async () => {
+    const shown = [];
+    const native = window.Element.prototype.scrollIntoView;
+    window.Element.prototype.scrollIntoView = function () {
+      shown.push([this.getAttribute("role"), this.textContent]);
+    };
+    responses.preview_settings_import = () => Promise.reject("Falha de teste.");
+    responses.reset_settings = () => ({ ...settings, revision: 2 });
+    const press = (text, from = visible(".settings-row button")) =>
+      click(from.find((item) => item.textContent === text));
+    try {
+      if (outcome === "failure") {
+        await press("Importar");
+        await settle();
+        assert.equal(shown.at(-1)[0], "alert");
+      } else {
+        await press("Restaurar");
+        assert.deepEqual(shown, []);
+        await press("Restaurar", [
+          ...container.querySelectorAll("dialog[open] button"),
+        ]);
+        await settle();
+        assert.deepEqual(shown.at(-1), ["status", "Preferências restauradas."]);
+      }
+    } finally {
+      window.Element.prototype.scrollIntoView = native;
+      delete responses.preview_settings_import;
+      delete responses.reset_settings;
+    }
+  });
+
 test("a device result opens its settings", async () => {
   await type("layout");
   const [result] = visible(".settings-device-row");

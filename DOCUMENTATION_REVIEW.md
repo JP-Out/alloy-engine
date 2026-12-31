@@ -1,5 +1,7 @@
 # Alloy Engine — Relatório de consolidação documental
 
+> **Registro histórico.** As pendências listadas aqui são as da época da consolidação; o mouse DEX, por exemplo, já é suportado. A situação atual está em [PROGRESS.md](PROGRESS.md) e em [docs/NOTAS-USO.md](docs/NOTAS-USO.md).
+
 Base desta integração: `alloy-engine-documentacao.zip` e `alloy-documentation.patch`, comparados com os documentos existentes na raiz do projeto. A integração foi feita por arquivo, preservando conteúdo técnico e decisões mais recentes que não estavam no pacote. Não foram executados scripts, modificados arquivos de diagnóstico, realizados testes físicos nem alterado o Figma nesta etapa. O estado visual do Figma não foi revalidado durante a consolidação documental.
 
 ## Alterações realizadas

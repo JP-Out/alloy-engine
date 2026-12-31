@@ -6,6 +6,11 @@ A seção _Não publicado_ acumula o que já está na `main`. O PR _Prepara a re
 
 ## [Não publicado]
 
+### Corrigido
+
+- Configurações: o aviso de que Importar, Exportar ou Restaurar deu certo ou falhou aparece na tela. Antes, ficava abaixo da área visível quando o botão estava perto do fim da janela.
+- Bibliotecas: `serde_json` 1.0.157, com três correções de segurança na leitura de arquivos JSON.
+
 ## [0.6.0] - 2026-12-31
 
 Sexta Stable e a primeira pública, sob a GPL 3.0. Dispositivos suportados: **ASTRO A50 Gen 4**, **Redragon VATA PRO K580RGB-PRO ABNT2**, revisão `0105`, e **Logitech G PRO X SUPERLIGHT 2 DEX**, pelo cabo ou pelo receptor.

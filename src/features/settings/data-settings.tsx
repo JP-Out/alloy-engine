@@ -59,7 +59,7 @@ export function DataSettings({
   const locale = useContext(LocaleContext);
   const importTrigger = useRef<HTMLButtonElement>(null);
   const importNotice = useRef<HTMLParagraphElement>(null);
-  const failure = useRef<HTMLParagraphElement>(null);
+  const outcome = useRef<HTMLParagraphElement>(null);
   const importNoticeId = useId();
   const associationId = useId();
   const [dialog, setDialog] = useState<Mode | null>(null);
@@ -73,13 +73,14 @@ export function DataSettings({
   const showingLogs = dialog === "logs" || dialog === "export-logs";
   const importConflict = !dialog && error === importConflictMessage;
 
+  // O aviso sai depois da última linha: com a janela baixa, ficaria fora de vista.
   useLayoutEffect(() => {
-    if (importConflict)
-      importNotice.current?.scrollIntoView({
-        block: "nearest",
-        behavior: "instant",
-      });
-  }, [importConflict]);
+    if (dialog || !(error || message)) return;
+    (importNotice.current ?? outcome.current)?.scrollIntoView({
+      block: "nearest",
+      behavior: "instant",
+    });
+  }, [dialog, error, message]);
 
   useEffect(() => {
     if (!showingLogs) return;
@@ -122,11 +123,10 @@ export function DataSettings({
   // invisível: a linha volta à tela antes, já com o foco que o diálogo devolve.
   function revealImport() {
     const trigger = importTrigger.current;
-    if (!trigger?.closest("[hidden]")) return false;
+    if (!trigger?.closest("[hidden]")) return;
     flushSync(onReveal);
     trigger.scrollIntoView({ block: "center", behavior: "instant" });
     trigger.focus({ preventScroll: true });
-    return true;
   }
 
   async function pickImport() {
@@ -143,13 +143,8 @@ export function DataSettings({
         open("import");
       }
     } catch (reason) {
-      const revealed = revealImport();
-      flushSync(() => setError(errorText(reason)));
-      if (revealed)
-        failure.current?.scrollIntoView({
-          block: "nearest",
-          behavior: "instant",
-        });
+      revealImport();
+      setError(errorText(reason));
     } finally {
       setBusy(false);
       if (!hasPreview) importTrigger.current?.focus({ preventScroll: true });
@@ -309,12 +304,12 @@ export function DataSettings({
         )}
       </SettingsRow>
       {message && (
-        <p className="settings-section-note" role="status">
+        <p ref={outcome} className="settings-section-note" role="status">
           {t(message)}
         </p>
       )}
       {!dialog && error && !importConflict && (
-        <p ref={failure} className="text-error" role="alert">
+        <p ref={outcome} className="text-error" role="alert">
           {t(error)}
         </p>
       )}
