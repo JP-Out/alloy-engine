@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Evitar textos explicativos sobre o funcionamento interno da interface (tooltips e notas do tipo "como isso funciona"): manter apenas mensagens curtas que informem um fato ou um estado úteis ao usuário. Manter tudo padronizado: usar somente as cores, os tamanhos e os espaçamentos já definidos no Design System (quadro Foundations do Figma: https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65), sem inventar valores novos; se faltar um valor, defini-lo primeiro no Figma a partir dos tokens existentes. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 2 referências pendentes — nenhuma de interface, 1 de lógica e 1 de prototipação.
+**Resumo:** 1 referência pendente — nenhuma de interface, nenhuma de lógica e 1 de prototipação.
 
 ## Ordem de execução
 
@@ -193,14 +193,16 @@ Escopo aprovado pelo usuário em 29/12/2026. Os itens são independentes e podem
 
 | Ordem | REF     | O que é                                                        | Depende de                                                        |
 | ----- | ------- | -------------------------------------------------------------- | ----------------------------------------------------------------- |
-| 1     | REF-089 | Instalar com um comando em quase todo Linux e atualizar pelo app | Chave de assinatura e teste no computador do usuário              |
+| 1     | REF-089 | Instalar com um comando em quase todo Linux e atualizar pelo app | Concluída (v0.6.0) |
 | 2     | REF-091 | Casos restantes em que desligar ou acoplar o headset trava a base | Concluída (PR #159) |
 | 3     | REF-090 | Menos estalo ao trocar de slot pelo Alloy                      | Encerrada sem mudança: a pausa não reduziu o estalo no teste de ouvido |
 | 4     | REF-092 | Aviso de gravação recusada por bateria baixa no mouse          | Concluída (PR #158) |
 | 5     | REF-093 | Painel de iluminação do VATA sem mudar de altura               | Concluída (PR #156) |
 | 6     | REF-094 | Base do A50 bloqueada por uma resposta inválida ao pôr o headset no suporte | Concluída (PR #162) |
 
-Os testes físicos que faltam ficam para uma sessão só, no fim da onda. A aprovação do escopo não autoriza gravar nos aparelhos nem instalar nada no computador do usuário.
+**Situação em 31/12/2026:** onda concluída, com a `v0.6.0` publicada. As correções da trava da base (REFs 091 e 094) seguem testadas só com headset simulado, porque o usuário dispensou o ensaio no suporte.
+
+A aprovação do escopo não autoriza gravar nos aparelhos nem instalar nada no computador do usuário.
 
 **Fora da v0.6.0:** a REF-051 segue guardada, assim como o remapeamento de botões do mouse, de que ela depende. AUR também fica fora. Em 29/12/2026, o usuário decidiu abrir o projeto num repositório público novo, sob a GPL 3.0 ([política de release](../RELEASE_POLICY.md#10-github-releases)).
 
@@ -1030,7 +1032,7 @@ Ajustes de regras, estados, navegação e interação. Inclui, futuramente, regr
 ### REF-089 — Instalar e atualizar o Alloy em quase todo Linux
 
 - **Data:** 29/12/2026
-- **Status:** Pendente. Programada e testada em contêineres; o repositório público existe desde 30/12/2026. A chave de assinatura foi criada, e a troca da 0.5.0 pela candidata passou no computador do usuário em 31/12/2026. Falta publicar a `v0.6.0`. Na Onda 9 (v0.6.0).
+- **Status:** Concluída (31/12/2026, publicação da [v0.6.0](https://github.com/JP-Out/alloy-engine/releases/tag/v0.6.0), autorizada pelo usuário e instalada no computador dele pelo comando oficial). Na Onda 9 (v0.6.0). A atualização pelo aviso do aplicativo só foi vista em contêineres: a primeira de verdade será a da próxima versão.
 - **Área:** Empacotamento e distribuição
 - **Categoria:** Lógica e comportamento funcional
 - **Comportamento atual:** Cada versão é instalada com `pacman -U` e o caminho do arquivo baixado da release.

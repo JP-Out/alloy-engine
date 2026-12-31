@@ -3353,8 +3353,6 @@ O roteiro da sessão rodou inteiro num Arch em contêiner, com a 0.5.0 do pacman
 | Voltar para a 0.5.0 | Passou, com a linha do Hyprland devolvida |
 | Assinar, publicar e instalar pelo comando oficial, com um GitHub simulado | Duas passagens limpas; senha errada, envio cortado e arquivo alterado no envio não publicam nada |
 
-**Falta:** o download pelo GitHub.
-
 ### Candidata no computador do responsável (31/12/2026)
 
 Pacote do commit `57e7e86`, no Hyprland com GPU e os três aparelhos reais, terminada à 01:18 (-03). Nada foi gravado nos aparelhos.
@@ -3643,7 +3641,18 @@ Compilado do merge `cbbf796`, num Ubuntu 24.04 limpo. AppImage com SHA256 `690fd
 | O mesmo, com o pacote idêntico ao que será publicado | Passou, menos o headset na Home: o pacote real não reconhece o A50 simulado |
 | Fontes | A lista é idêntica à do arquivo já baixado, que foi reaproveitado |
 
-**Falta:** a assinatura com a chave de verdade e o download pelo GitHub.
+### Pacote da release v0.6.0 (31/12/2026)
+
+| Verificação | Resultado |
+| --- | --- |
+| Tag | Anotada `v0.6.0`, no merge `cbbf796` |
+| Release | Publicada às 10:24 (-03), com sete arquivos |
+| Baixados do GitHub, em outra máquina: pacote, assinatura, `latest.json`, `instalar.sh` e `FONTES.txt` | Iguais ao `SHA256SUMS` |
+| Arquivo das fontes (515 MB) | O SHA256 informado pelo GitHub é o do `SHA256SUMS` |
+| Assinatura do pacote publicado, com a chave do repositório | Confere, e é a mesma do `latest.json` |
+| Instalação no computador do responsável, pelo comando oficial, por cima da candidata | Passou, sem pedir a senha do computador. **Sobre** mostra a versão final, e os três aparelhos aparecem |
+
+**Sem prova:** atualizar pelo aviso do aplicativo, com o GitHub de verdade, até a próxima versão; a janela de senha do sistema; e o headset no suporte com os Controles abertos (REFs 091 e 094).
 
 ## REF-095 — Tamanho do ícone
 
