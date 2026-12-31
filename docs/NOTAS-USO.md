@@ -206,6 +206,18 @@ A aprovação do escopo não autoriza gravar nos aparelhos nem instalar nada no 
 
 **Fora da v0.6.0:** a REF-051 segue guardada, assim como o remapeamento de botões do mouse, de que ela depende. AUR também fica fora. Em 29/12/2026, o usuário decidiu abrir o projeto num repositório público novo, sob a GPL 3.0 ([política de release](../RELEASE_POLICY.md#10-github-releases)).
 
+### Onda 10 — Acabamento da versão pública
+
+Escolhida pelo usuário em 31/12/2026, depois da v0.6.0. Não usa os aparelhos.
+
+| Ordem | REF     | O que é                                                                 | Depende de                                    |
+| ----- | ------- | ----------------------------------------------------------------------- | --------------------------------------------- |
+| 1     | —       | Modelos de relato, política de segurança e alerta de bibliotecas        | Avisos privados ligados no GitHub pelo usuário |
+| 2     | —       | Ensaio em GNOME e KDE completos ([resultado](../TESTING.md#onda-10--gnome-e-kde)) | —                                             |
+| 3     | REF-097 | Bandeja no GNOME                                                        | Achado no ensaio                              |
+| 4     | REF-098 | Abrir de novo traz a janela no GNOME                                    | Achado no ensaio                              |
+| 5     | REF-099 | Instalação avisa quando falta a biblioteca gráfica                      | Achado no ensaio                              |
+
 ## Interface e consistência visual
 
 Ajustes de aparência, layout e padronização de componentes com referência visual existente. Podem seguir para implementação após revisão da especificação vigente.
@@ -2248,6 +2260,40 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 - **Correção:** Sobre passa a ser uma lista de descrição (`dl`), com um `dt` e um `dd` por linha e as mesmas classes.
 - **Critérios de aceite:** O leitor de tela lê cada rótulo com o seu valor, no WebKitGTK real, sem mudança visual.
 - **Resultado:** [validação da REF-076](../TESTING.md#ref-076--sobre-no-leitor-de-tela).
+
+### REF-097 — No GNOME, o Alloy encerra em vez de ir para a bandeja
+
+- **Data:** 31/12/2026
+- **Status:** Em revisão, à espera do merge.
+- **Área:** Bandeja e janela
+- **Categoria:** Lógica e comportamento funcional
+- **Comportamento anterior:** Com a extensão AppIndicator, o ícone aparecia, mas fechar a janela encerrava o Alloy, mesmo com "Minimizar para a bandeja" escolhido.
+- **Causa:** A extensão publica só o caminho do ícone, sem o nome no barramento que o KDE e a Waybar publicam. O Alloy não reconhecia o próprio ícone.
+- **Solução:** Sem o nome, vale o caminho, que traz o identificador do canal. Com o nome, o processo continua conferido.
+- **Critérios de aceite:** Fechar deixa o Alloy na bandeja; Abrir, Sair e "Iniciar minimizado" funcionam; sem a extensão, fechar encerra, como avisa a tela.
+- **Relacionadas:** REF-069, REF-079.
+
+### REF-098 — No GNOME, abrir o Alloy de novo não traz a janela minimizada
+
+- **Data:** 31/12/2026
+- **Status:** Em revisão, à espera do merge.
+- **Área:** Atalho do aplicativo
+- **Categoria:** Lógica e comportamento funcional
+- **Comportamento anterior:** Com a janela minimizada, uma nova abertura pelo atalho não a trazia.
+- **Causa:** O atalho não declarava `StartupNotify`, e o GNOME abria o Alloy sem a autorização de trazer a janela.
+- **Solução:** `StartupNotify=true` no atalho. Uma instalação da 0.6.0 só recebe o atalho novo ao rodar o instalador outra vez, porque a atualização pelo aplicativo não o troca.
+- **Critérios de aceite:** Aberto de novo pelo atalho, o Alloy volta com foco, minimizado ou na bandeja.
+
+### REF-099 — Janela em branco quando falta a libGLESv2
+
+- **Data:** 31/12/2026
+- **Status:** Em revisão, à espera do merge.
+- **Área:** Instalação
+- **Categoria:** Lógica e comportamento funcional
+- **Comportamento anterior:** Num Ubuntu 26.04 com um KDE enxuto, o Alloy instalava sem aviso e abria em branco.
+- **Causa:** O pacote usa a `libGLESv2` do sistema, que esse KDE não traz. O GNOME sempre a tem.
+- **Solução:** O instalador para antes de baixar e diz qual pacote instalar.
+- **Relacionada:** REF-089.
 
 ### REF-079 — O Alloy abre sozinho ao encerrar a barra
 

@@ -10,3 +10,4 @@ Terminal=false
 Categories=Settings;HardwareSettings;
 Keywords=headset;astro;a50;audio;equalizer;periféricos;
 StartupWMClass=com.alloyengine.desktop
+StartupNotify=true

@@ -1,0 +1,58 @@
+name: Relatar um erro
+description: Algo no Alloy Engine não funciona como deveria
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        As issues são públicas. Não inclua senhas, número de série nem nomes de pastas pessoais. Para falha de segurança, siga a [política de segurança](https://github.com/JP-Out/alloy-engine/security/policy).
+  - type: textarea
+    id: problema
+    attributes:
+      label: O que aconteceu
+      description: Conte também o que você esperava. Se puder, junte uma captura da tela.
+    validations:
+      required: true
+  - type: textarea
+    id: passos
+    attributes:
+      label: Como repetir
+      placeholder: |
+        1. Abrir …
+        2. Clicar em …
+    validations:
+      required: true
+  - type: dropdown
+    id: aparelho
+    attributes:
+      label: Aparelho
+      multiple: true
+      options:
+        - ASTRO A50 Gen 4
+        - Redragon VATA PRO
+        - Logitech G PRO X SUPERLIGHT 2 DEX
+        - Outro
+        - Nenhum
+    validations:
+      required: true
+  - type: input
+    id: versao
+    attributes:
+      label: Versão do Alloy Engine
+      description: Em Configurações, no painel Sobre.
+      placeholder: "0.6.0"
+    validations:
+      required: true
+  - type: input
+    id: sistema
+    attributes:
+      label: Distribuição e ambiente gráfico
+      placeholder: Fedora 45, GNOME, Wayland
+    validations:
+      required: true
+  - type: textarea
+    id: registros
+    attributes:
+      label: Registros
+      description: Em Configurações, "Exportar registros" salva um arquivo. Leia o conteúdo antes de colar aqui.
+      render: text
