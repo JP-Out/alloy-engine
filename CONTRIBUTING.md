@@ -1,6 +1,6 @@
 # Como contribuir
 
-Obrigado pelo interesse no Alloy Engine. Para erros e ideias, abra uma issue. Para código, combine antes numa issue e envie um PR pequeno, com os testes do [README](README.md#desenvolvimento-local).
+Obrigado pelo interesse no Alloy Engine. Para erros e ideias, abra uma issue. Para código, combine antes numa issue e envie um PR pequeno, com os testes do [guia de desenvolvimento](docs/DESENVOLVIMENTO.md#desenvolvimento-local).
 
 Mudança que escreve em aparelho físico exige evidência e as regras de [DEVICE_CAPABILITIES.md](DEVICE_CAPABILITIES.md). Não envie arquivos, imagens nem programas de fabricantes.
 

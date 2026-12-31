@@ -5,7 +5,7 @@
 #
 #   packaging/appimage/empacotar.sh <saída> <novidades-pt> <novidades-en>
 #
-# Rode no Ubuntu 24.04 (glibc 2.39), com as dependências do README. A chave
+# Rode no Ubuntu 24.04 (glibc 2.39), com as dependências de docs/DESENVOLVIMENTO.md. A chave
 # privada vem de TAURI_SIGNING_PRIVATE_KEY, com a senha dela em
 # TAURI_SIGNING_PRIVATE_KEY_PASSWORD, e nunca entra no repositório. As
 # novidades são arquivos de texto com até três linhas.

@@ -30,7 +30,7 @@ Os testes de integração do frontend usam o **happy-dom** (versão fixa no `pac
 
 - `cargo test --locked -p alloy-core` verifica identidade e representação JSON sem dependências de desktop.
 - `cargo test --locked --workspace` cobre cenários simulados, dados inválidos no IPC, início e rollback da migração, reabertura do SQLite, revisão concorrente e recusa de banco mais novo.
-- `npm run contracts:check` verifica o arquivo gerado. Os comandos de lint, formatação e build estão no [README](README.md).
+- `npm run contracts:check` verifica o arquivo gerado. Os comandos de lint, formatação e build estão no [guia de desenvolvimento](docs/DESENVOLVIMENTO.md).
 
 Os 11 testes Rust passaram, incluindo 3 do núcleo isolado. Também passaram Clippy com warnings tratados como erro, formatação Rust e frontend, comparação de contratos, typecheck, ESLint e builds de desenvolvimento e release. `npm ci --offline` reinstalou as dependências a partir do lockfile.
 
