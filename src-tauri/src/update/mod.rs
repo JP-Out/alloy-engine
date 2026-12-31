@@ -493,18 +493,7 @@ pub async fn apply_update(app: AppHandle, updates: State<'_, Updates>) -> Result
 #[tauri::command]
 pub fn open_release_notes() -> Result<(), CommandError> {
     let context = gio::AppLaunchContext::new();
-    for name in [
-        "APPDIR",
-        "GDK_PIXBUF_MODULE_FILE",
-        "GIO_MODULE_DIR",
-        "GI_TYPELIB_PATH",
-        "GSETTINGS_SCHEMA_DIR",
-        "GTK_DATA_PREFIX",
-        "GTK_EXE_PREFIX",
-        "GTK_IM_MODULE_FILE",
-        "GTK_PATH",
-        "GTK_THEME",
-    ] {
+    for name in crate::platform::linux::engine::PACKAGE_VARIABLES {
         context.unsetenv(name);
     }
     gio::AppInfo::launch_default_for_uri(RELEASES, Some(&context))

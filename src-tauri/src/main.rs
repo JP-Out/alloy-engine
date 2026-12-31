@@ -48,6 +48,8 @@ fn claim_instance(
 }
 
 fn main() {
+    #[cfg(target_os = "linux")]
+    platform::linux::engine::prefer_system();
     let context = tauri::generate_context!();
     let identity = match channel::ChannelIdentity::from_config(
         &context.config().identifier,

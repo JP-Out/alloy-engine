@@ -379,6 +379,8 @@ O endereço responde a partir da release `v0.6.0`. O pacote do Arch ainda pode s
 | Senha nas atualizações | Só quando muda o que `permissoes.sh` instala. `permissoes-id.sh` calcula essa identidade pelas fontes |
 | Remover | O mesmo comando, com `sh -s remover` no fim. Os ajustes pessoais ficam |
 
+**Motor de tela (REF-100).** O pacote leva um WebKitGTK, para abrir onde o sistema não tem um. Ao abrir, o executável procura o do sistema. Se ele carregar inteiro e não for mais velho que o do pacote, o Alloy recomeça com as bibliotecas do sistema, no mesmo processo e sem as variáveis do pacote. `ALLOY_MOTOR=pacote` mantém o do pacote, para comparar ou contornar um defeito.
+
 **Licenças.** O AppImage leva WebKitGTK, GTK e outras bibliotecas do Ubuntu, algumas em LGPL. `licencas.sh` descobre de que pacote veio cada arquivo e inclui as licenças em `usr/share/doc/`. `FONTES.txt`, no pacote e na release, traz a versão de cada uma e onde baixar o código-fonte. Uma biblioteca sem origem conhecida interrompe a geração. `fontes.sh` baixa, nas versões exatas, o código-fonte de todas (97 fontes, 510 MB em 29/12/2026) para `Alloy-Engine-X.Y.Z-fontes.tar`, publicado em cada release. `LICENSE` e `THIRD_PARTY_LICENSES.txt` também entram no pacote.
 
 **Início do AppImage.** O programa que extrai o pacote é o type2-runtime, do projeto AppImage, com a libfuse (LGPL), o squashfuse e outras bibliotecas. `runtime.txt` fixa a versão e a soma dele e das fontes: `empacotar.sh` recusa outro runtime, `fontes.sh` põe o código do type2-runtime, da libfuse e do squashfuse no mesmo tar, e `runtime-licencas.txt` leva as licenças no pacote.
@@ -498,6 +500,7 @@ Uma release só é considerada apta à instalação quando:
 - a instalação, a abertura pelo Rofi e o encerramento pelo menu e pela bandeja foram verificados no sistema-alvo;
 - as funcionalidades incluídas foram validadas no binário instalado, e as não incluídas aparecem como indisponíveis;
 - não há regressões bloqueantes conhecidas;
+- a fluidez do **pacote final** foi comparada com a da release anterior instalada, no sistema-alvo e na taxa do monitor dele: abrir e fechar um aparelho e as Configurações, em rodadas alternadas, com quadros, maior intervalo e processador anotados. Uma queda que se repete nas rodadas segura a publicação até ser explicada (REF-100);
 - os temas claro e escuro foram validados no WebKitGTK real;
 - a persistência foi verificada: preferências e presets sobrevivem à atualização a partir da release anterior (a partir da `v0.1.1`), e o retorno declarado no changelog foi exercitado quando a release altera dados;
 - o isolamento entre Stable e Development foi verificado, com os dois canais abertos (§3);
