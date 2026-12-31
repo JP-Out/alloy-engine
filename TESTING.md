@@ -3730,7 +3730,18 @@ A resposta ao motor mais velho foi conferida pela pergunta interna `--conferir-m
 
 **Comparação às cegas**, na tela do usuário, no Hyprland, em 31/12/2026: o Alloy 0.6.0 instalado foi aberto duas vezes, em ordem sorteada, uma com cada motor. Ele achou a primeira mais fluida, e a primeira era a do sistema. Foi uma comparação só.
 
-**Falta:** o ícone da bandeja com o motor do sistema; o pacote gerado do zero; Fedora, Debian e openSUSE.
+**Pacote gerado do zero**, em 31/12/2026, num Ubuntu 24.04 limpo, com a main dos PRs 6 e 7. Instalado pelo instalador e aberto num compositor sem tela, com bandeja simulada. Em cada rodada, o Alloy abria e saía por **Sair** no menu da bandeja, de 1 a 3 segundos depois:
+
+| Sistema | Motor usado | Saídas | Quedas |
+| --- | --- | --- | --- |
+| Arch, WebKitGTK 2.54.6 | Sistema | 14 | 0 |
+| Arch, `ALLOY_MOTOR=pacote` | Pacote | 12 | 0 |
+| Arch, sem o WebKitGTK | Pacote | 3 | 0 |
+| Ubuntu 24.04 de abril de 2024, WebKitGTK 2.44.0 | Pacote | 5 | 0 |
+
+O ícone, com **Abrir** e **Sair**, apareceu em todas. Duas das 14 saídas foram numa versão em prova: o lançador a confirmou e não voltou à anterior.
+
+**Limites.** Sem placa de vídeo e sem aparelhos. A queda da REF-101 não se repetiu nem com o motor do pacote, então o ensaio não prova que ela foi resolvida. Falta ver em Fedora, Debian e openSUSE.
 
 ## Roteiro dos testes que faltam nos aparelhos
 

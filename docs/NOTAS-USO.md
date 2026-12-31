@@ -588,7 +588,7 @@ Ajustes de aparência, layout e padronização de componentes com referência vi
 ### REF-100 — Animações menos fluidas na v0.6.0
 
 - **Data:** 31/12/2026
-- **Status:** Em revisão no [PR #8](https://github.com/JP-Out/alloy-engine/pull/8), à espera do merge. Na comparação às cegas, em 31/12/2026, o usuário achou mais fluido o motor do sistema.
+- **Status:** Concluída (31/12/2026, merge do [PR #8](https://github.com/JP-Out/alloy-engine/pull/8) autorizado pelo usuário). Na comparação às cegas, em 31/12/2026, o usuário achou mais fluido o motor do sistema.
 - **Área:** Aplicativo inteiro, na instalação sem gerenciador de pacotes
 - **Categoria:** Lógica e comportamento funcional
 - **Comportamento anterior:** O usuário achou as animações mais lentas que na v0.5.0. A duração e o código delas são os mesmos nas duas versões.
