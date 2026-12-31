@@ -1,0 +1,20 @@
+name: Sugerir uma ideia
+description: Uma função nova ou um jeito melhor de fazer algo
+labels: [enhancement]
+body:
+  - type: textarea
+    id: necessidade
+    attributes:
+      label: O que você quer fazer
+      description: Conte a situação, e não só a solução.
+    validations:
+      required: true
+  - type: textarea
+    id: ideia
+    attributes:
+      label: Como você imagina
+  - type: input
+    id: aparelho
+    attributes:
+      label: Aparelho
+      description: Se a ideia for para um aparelho específico, inclusive um que o Alloy ainda não atende.
