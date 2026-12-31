@@ -6,6 +6,10 @@ A seção _Não publicado_ acumula o que já está na `main`. O PR _Prepara a re
 
 ## [Não publicado]
 
+## [0.6.0] - 2026-12-31
+
+Sexta Stable e a primeira pública, sob a GPL 3.0. Dispositivos suportados: **ASTRO A50 Gen 4**, **Redragon VATA PRO K580RGB-PRO ABNT2**, revisão `0105`, e **Logitech G PRO X SUPERLIGHT 2 DEX**, pelo cabo ou pelo receptor.
+
 ### Adicionado
 
 - Instalação com um só comando em quase todas as distribuições Linux, sem gerenciador de pacotes. Precisa de glibc 2.39 ou mais nova e de PipeWire.
@@ -22,6 +26,39 @@ A seção _Não publicado_ acumula o que já está na `main`. O PR _Prepara a re
 - ASTRO A50: pôr o headset no suporte, ou desligá-lo, enquanto o Alloy lê a tela ou os slots, ou antes de enviar uma mudança, não bloqueia mais a base. Se o comando já foi enviado e ficou sem confirmação, o bloqueio continua.
 - ASTRO A50: o mesmo vale quando a base responde à leitura com uma recusa ou um dado inválido, em vez de não responder. A Home mostrava "Sem resposta", e o aviso pedia para reconectar a base. Os registros do aplicativo passam a guardar qual pergunta falhou.
 - VATA PRO: ao abrir a iluminação, o painel já aparece com os controles do último efeito lido e não muda mais de altura quando a leitura chega, a não ser que o efeito tenha sido trocado fora do Alloy. Na primeira leitura depois da atualização, ele mostra só efeito e brilho, e os outros controles entram abaixo, sem tirar nada do lugar.
+
+### Capacidades físicas liberadas
+
+As mesmas da [0.5.0](#050---2026-12-29). Nenhuma escrita nova nos aparelhos.
+
+### Firmwares validados
+
+Sem mudanças em relação à [0.5.0](#050---2026-12-29).
+
+### Incompatibilidades
+
+- Nenhuma nos dados. O banco de preferências continua no schema 10, sem migração, e o auxiliar do VATA PRO, no protocolo 2.
+- Muda o lugar da instalação: o programa fica em `~/.local/share/alloy-engine`, e o acesso aos aparelhos, em `/etc` e `/var/lib/alloy-engine`. Os ajustes pessoais continuam onde estavam. Não há pacote do Arch desta versão nas releases.
+
+### Retorno para versões anteriores
+
+- **Para a 0.5.0:** retorno seguro, sem restaurar backup. Encerrar o Alloy, remover esta instalação (o comando de instalação com `sh -s remover`), instalar o pacote 0.5.0 com `pacman -U` e reconectar os aparelhos.
+- **Para versões anteriores à 0.5.0:** valem também as notas da [0.5.0](#050---2026-12-29).
+
+### Instalação, atualização, retorno e remoção
+
+- **Instalar:** com o seu usuário, sem `sudo`: `curl -fsSL https://github.com/JP-Out/alloy-engine/releases/latest/download/instalar.sh | sh`. A senha é pedida para o acesso aos aparelhos. Depois, reconecte a base do headset, o teclado e o mouse uma vez.
+- **Trocar o pacote do Arch por esta instalação:** encerrar o Alloy pela bandeja (**Sair**), rodar o comando acima e só então `sudo pacman -R alloy-engine`. Os ajustes e o início automático continuam. No Hyprland, troque a linha do início automático pela que aparece em **Copiar linha**, nas Configurações: a antiga chama `alloy-engine` pelo nome, que a sessão pode não encontrar.
+- **Atualizar:** desta versão em diante, pelo aviso **Atualização pronta** no próprio Alloy.
+- **Remover:** `curl -fsSL https://github.com/JP-Out/alloy-engine/releases/latest/download/instalar.sh | sh -s remover`. Os ajustes ficam.
+
+### Limitações conhecidas
+
+- Só Linux x86_64, com glibc 2.39 ou mais nova e PipeWire. Outros sistemas não têm versão.
+- Uma atualização que mude o acesso aos aparelhos pede a senha numa janela do sistema. O Hyprland só a mostra com um agente do polkit instalado; sem ele, use o comando de instalação.
+- ASTRO A50: as correções da base bloqueada foram testadas só com headset simulado. O equalizador atua só no canal Game, e o headset estala ao trocar de slot, também pelo próprio botão.
+- VATA PRO: a cor por tecla vale só no slot 0, os slots 1 e 2 seguem indisponíveis, e o ritmo da prévia é estimado.
+- Mouse DEX: parado, o mouse dorme e não responde. Depois de repor o receptor, ele fica em **Sem resposta** até ser mexido. O aviso de bateria baixa ao gravar foi testado só com mouse simulado. Valem também as limitações da [0.4.0](#040---2026-12-27).
 
 ## [0.5.0] - 2026-12-29
 
