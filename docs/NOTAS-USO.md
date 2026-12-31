@@ -200,7 +200,7 @@ Escopo aprovado pelo usuário em 29/12/2026. Os itens são independentes e podem
 | 5     | REF-093 | Painel de iluminação do VATA sem mudar de altura               | Concluída (PR #156) |
 | 6     | REF-094 | Base do A50 bloqueada por uma resposta inválida ao pôr o headset no suporte | Concluída (PR #162) |
 
-**Situação em 31/12/2026:** onda concluída, com a `v0.6.0` publicada. As correções da trava da base (REFs 091 e 094) seguem testadas só com headset simulado, porque o usuário dispensou o ensaio no suporte.
+**Situação em 31/12/2026:** onda concluída, com a `v0.6.0` publicada. No uso real, o headset foi ao suporte sem travar a base, mas o registro não prova que as correções das REFs 091 e 094 agiram ([resultado](../TESTING.md#aparelhos-reais-com-a-v060-31122026)).
 
 A aprovação do escopo não autoriza gravar nos aparelhos nem instalar nada no computador do usuário.
 

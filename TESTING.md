@@ -3652,7 +3652,24 @@ Compilado do merge `cbbf796`, num Ubuntu 24.04 limpo. AppImage com SHA256 `690fd
 | Assinatura do pacote publicado, com a chave do repositório | Confere, e é a mesma do `latest.json` |
 | Instalação no computador do responsável, pelo comando oficial, por cima da candidata | Passou, sem pedir a senha do computador. **Sobre** mostra a versão final, e os três aparelhos aparecem |
 
-**Sem prova:** atualizar pelo aviso do aplicativo, com o GitHub de verdade, até a próxima versão; a janela de senha do sistema; e o headset no suporte com os Controles abertos (REFs 091 e 094).
+**Sem prova:** atualizar pelo aviso do aplicativo, com o GitHub de verdade, até a próxima versão; e a janela de senha do sistema.
+
+### Aparelhos reais com a v0.6.0 (31/12/2026)
+
+Feito pelo responsável, no Hyprland, com a versão publicada.
+
+| Item | Resultado |
+| --- | --- |
+| Cabeçalho no Hyprland, sem os botões da janela (REF-074) | Passou |
+| Balanço numa ponta: queda do Alloy, base sem USB e saída pela bandeja (REF-018) | Passou, com o volume do Chat de volta a 1 nos três casos |
+| Tirar a base e o receptor do mouse (REF-077) | Passou. Os avisos aparecem, e os aparelhos voltam sozinhos |
+| Teclas pressionadas no desenho do teclado (REF-043) | Passou |
+| Headset no suporte com os Controles abertos, das 10:31 às 10:36 (-03) | A base não travou, e o responsável viu **Carregando**. O registro não tem bloqueio, recusa nem `answer_...` |
+
+**O que isso não prova (REFs 091 e 094).** O Alloy não registra quando o headset entra no suporte. Sem uma recusa no registro, não dá para dizer que a correção agiu: o resultado é só "sem travar no uso real".
+
+- **REF-094, indício:** às 01:23:23 (-03) do mesmo dia, o registro tem `answer_da_status_1_length_28`, uma recusa da base que não virou bloqueio. Não se sabe o que o headset fazia nessa hora.
+- **REF-091:** a resposta que não chega continua testada só no simulado.
 
 ## REF-095 — Tamanho do ícone
 
