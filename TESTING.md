@@ -3341,6 +3341,20 @@ Num Arch em contêiner, sem GPU e sem aparelhos, com a 0.5.0 instalada pelo pacm
 - `fontes.sh` reuniu todas as fontes do pacote, com as do type2-runtime, da libfuse e do squashfuse, em 515 MB.
 - Uma imagem de Ubuntu com bibliotecas modificadas, mesmo compilando sem erro, é recusada por `fontes.sh`, que não encontra a fonte da versão. O pacote precisa sair de um Ubuntu limpo.
 
+### Ensaio da sessão no computador do responsável (31/12/2026)
+
+O roteiro da sessão rodou inteiro num Arch em contêiner, com a 0.5.0 do pacman, o pacote candidato do commit `57e7e86`, `sudo` e auxiliar de verdade e os três aparelhos simulados. No pacote do ensaio, só o hash do descritor do A50 foi trocado, porque o real não existe fora do computador.
+
+| Parte | Resultado |
+| --- | --- |
+| Criar a chave, instalar, religar os três aparelhos, headset no suporte três vezes e tela | Duas passagens limpas, sem gravação nos aparelhos |
+| Senha recusada, janela fechada na senha da chave, na do computador ou ao religar o USB, e Ctrl+C | O roteiro para sem deixar nada pela metade, e a repetição termina |
+| Base simulada que recusa a leitura e segue dizendo "ligado" | Bloqueia, como deve; o roteiro anota `answer_72_status_1_length_20` e pede para reconectar o USB |
+| Voltar para a 0.5.0 | Passou, com a linha do Hyprland devolvida |
+| Assinar, publicar e instalar pelo comando oficial, com um GitHub simulado | Duas passagens limpas; senha errada, envio cortado e arquivo alterado no envio não publicam nada |
+
+**Falta:** a sessão com os aparelhos reais, no Hyprland com GPU, e o download pelo GitHub.
+
 ### Teste da devolução do volume (31/12/2026)
 
 `opening_after_a_crash_gives_back_what_the_balance_left_low` falhava às vezes com a máquina carregada: 9 vezes em 1.990 execuções, oito em paralelo. O defeito era do teste, que lia o volume depois de a devolução ser assumida e antes de ser escrita. No aplicativo, a devolução e o encerramento correm no mesmo trabalhador, em ordem, e o volume do Chat ou do Game volta sempre. Com o teste corrigido, nenhuma falha em 1.928 execuções.
