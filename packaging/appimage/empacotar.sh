@@ -6,7 +6,8 @@
 #
 #   packaging/appimage/empacotar.sh <saída> <novidades-pt> <novidades-en>
 #
-# Rode no Ubuntu 24.04 (glibc 2.39), com as dependências do README. As
+# Rode no Ubuntu 24.04 (glibc 2.39), com as dependências de
+# docs/DESENVOLVIMENTO.md. As
 # novidades são arquivos de texto com até três linhas.
 set -eu
 mkdir -p "$1"

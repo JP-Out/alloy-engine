@@ -27,7 +27,7 @@
 - A segunda revisão do PR #3 acrescentou recuperação do primeiro vínculo de áudio com evidência parcial verificável, inclusive quando um nó aparece antes de seu cartão.
 - Verificações e limites da etapa em [TESTING.md](TESTING.md#integração-linux--etapa-04). Os controles de áudio e do headset dependem da Etapa 05 e de autorização própria.
 
-Comandos e resultados de validação em [README.md](README.md) e [TESTING.md](TESTING.md).
+Comandos e resultados de validação em [docs/DESENVOLVIMENTO.md](docs/DESENVOLVIMENTO.md) e [TESTING.md](TESTING.md).
 
 ## Etapa 05 · ASTRO A50 em implementação
 

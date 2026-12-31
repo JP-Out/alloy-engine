@@ -16,7 +16,7 @@ Convenções usadas aqui:
 | Finalidade | Uso diário | Implementação, investigação, depuração e validação |
 | Origem | Tag `vX.Y.Z` na `main` | Qualquer branch, no ambiente de desenvolvimento |
 | Execução | Instalação na pasta do usuário ([§5.1](#51-instalação-em-qualquer-distribuição)) ou pacote do Arch | `npm run tauri dev` ou binário local de `target/` |
-| Dependências de execução | Bibliotecas do sistema declaradas no pacote. Sem Node.js, Vite, repositório ou Codex | Toolchain completa do [README](README.md#desenvolvimento-local) |
+| Dependências de execução | Bibliotecas do sistema declaradas no pacote. Sem Node.js, Vite, repositório ou Codex | Toolchain completa do [guia de desenvolvimento](docs/DESENVOLVIMENTO.md#desenvolvimento-local) |
 | Identidade visual | Nome e marca oficiais, sem distintivo | Nome **Alloy Engine Dev** e distintivo discreto de canal |
 | Dados | Perfil próprio, preservado entre atualizações | Perfil próprio e descartável |
 | Simulação de dispositivos | Indisponível | Disponível por `ALLOY_SIMULATION_SCENARIO` e `ALLOY_ASTRO_DEMO` |
@@ -431,7 +431,7 @@ Toda mudança incompatível de dados ou comportamento aparece na seção *Incomp
 
 ## 7. Fluxo de desenvolvimento e publicação
 
-1. Implementação em branch de desenvolvimento ([README](README.md#fluxo-de-desenvolvimento)).
+1. Implementação em branch de desenvolvimento ([guia de desenvolvimento](docs/DESENVOLVIMENTO.md#fluxo-de-desenvolvimento)).
 2. Testes automatizados e validações locais.
 3. Pull Request contra a `main`.
 4. Revisão independente.
@@ -491,7 +491,7 @@ O procedimento foi exercitado com perfis descartáveis no teste `restoring_a_bac
 
 Uma release só é considerada apta à instalação quando:
 
-- os testes obrigatórios do [README](README.md#desenvolvimento-local) passam no commit da tag;
+- os testes obrigatórios do [guia de desenvolvimento](docs/DESENVOLVIMENTO.md#desenvolvimento-local) passam no commit da tag;
 - o CI do PR de preparação e do merge está verde (exceção só para a 0.3.0, a 0.4.0 e a 0.5.0, decidida pelo responsável a cada versão, em 25/12/2026, 26/12/2026 e 29/12/2026: com o CI do GitHub desativado, as verificações dos três jobs rodam fora dele, no commit final, com o resultado em [TESTING.md](TESTING.md));
 - o build release e o pacote foram gerados a partir do checkout da tag em ambiente limpo, sem credenciais, com `namcap` sem erros não justificados;
 - a instalação, a abertura pelo Rofi e o encerramento pelo menu e pela bandeja foram verificados no sistema-alvo;
