@@ -3335,11 +3335,35 @@ Pacote candidato do código `c60c47b`, num Arch em contêiner. A lista de fontes
 | Janela fechada na senha da chave, antes de atualizar e logo depois de atualizar | O roteiro continuou de onde parou |
 | Aviso ignorado | O roteiro anotou a falha e instalou pelo comando oficial |
 
-A atualização pelo aviso usou versões de ensaio, com outra chave e um endereço local. O pacote final só aceita a chave do responsável e o endereço do GitHub: essa atualização fica para o dia da publicação.
+A atualização pelo aviso usou versões de ensaio, com outra chave e um endereço local. O pacote final só aceita a chave do responsável e o endereço do GitHub: essa atualização ficou para o dia da publicação e [passou](#pacote-da-release-v061-31122026).
 
 No simulador, o Alloy fechava ao atualizar e não reabria. Os aparelhos simulados são pseudoterminais, e o Linux dava um deles ao Alloy como terminal de controle; ao sair, o sinal de término levava o lançador junto. Um `hidraw` real não é um terminal. Com o simulador corrigido, todas as rodadas passaram.
 
-Falta comparar a fluidez do pacote final com a 0.6.0 no computador do usuário, como pede a [política de release](RELEASE_POLICY.md).
+Depois, o roteiro mudou para o responsável atualizar sozinho, por **Buscar agora**, em **Sobre**. Esse caminho passou em sete casos: duas visitas inteiras, três cortes, o Alloy fechado antes e a volta para a 0.6.0.
+
+### Pacote da release v0.6.1 (31/12/2026)
+
+| Verificação | Resultado |
+| --- | --- |
+| Tag | Anotada `v0.6.1`, no merge `a30debd` |
+| Release | Publicada às 13:38 (-03), com sete arquivos |
+| Baixados do GitHub, em outra máquina: pacote, assinatura, `latest.json`, `instalar.sh` e `FONTES.txt` | Iguais ao `SHA256SUMS`, e o pacote é o que foi compilado do commit da tag |
+| Arquivo das fontes (515 MB) | O SHA256 informado pelo GitHub é o do `SHA256SUMS`. É o mesmo da v0.6.0 |
+| Assinatura do pacote publicado, com a chave do repositório | Confere |
+| Atualização da 0.6.0 pelo próprio Alloy, com o download do GitHub, no computador do responsável | Passou. O programa aberto é o do pacote, **Sobre** mostra a 0.6.1, e o motor de tela é o do sistema (WebKitGTK 2.54) |
+
+**Fluidez antes de publicar.** Medida no computador do responsável, a 165 Hz e fora da tela, em três rodadas alternadas: motor do sistema, que a 0.6.1 usa, contra o motor do pacote da 0.6.0. A medição usa a interface da 0.6.0, com as mesmas animações, nos dois lados. Quadros da página em 450 ms:
+
+| Animação | Rodada 1 (0.6.1 x 0.6.0) | Rodada 2 | Rodada 3 |
+| --- | --- | --- | --- |
+| Abrir um aparelho | 68 x 58 | 72 x 59 | 69 x 58 |
+| Voltar | 72 x 70 | 72 x 69 | 71 x 68 |
+| Abrir as Configurações | 55 x 42 | 59 x 39 | 58 x 39 |
+| Fechar as Configurações | 60 x 59 | 60 x 58 | 60 x 58 |
+
+A 0.6.1 não perdeu em nenhuma rodada. Nos quadros que chegam à janela, as duas empataram, com diferença de um quadro.
+
+**Sem prova:** a janela de senha do sistema, que só aparece quando uma versão muda o acesso aos aparelhos, e a queda ao sair pela bandeja (REF-101), que ninguém reproduziu.
 
 ## Release v0.6.0
 
@@ -3672,7 +3696,7 @@ Compilado do merge `cbbf796`, num Ubuntu 24.04 limpo. AppImage com SHA256 `690fd
 | Assinatura do pacote publicado, com a chave do repositório | Confere, e é a mesma do `latest.json` |
 | Instalação no computador do responsável, pelo comando oficial, por cima da candidata | Passou, sem pedir a senha do computador. **Sobre** mostra a versão final, e os três aparelhos aparecem |
 
-**Sem prova:** atualizar pelo aviso do aplicativo, com o GitHub de verdade, até a próxima versão; e a janela de senha do sistema.
+**Sem prova na v0.6.0:** a janela de senha do sistema. A atualização pelo aplicativo, com o GitHub de verdade, passou na [v0.6.1](#pacote-da-release-v061-31122026).
 
 ### Aparelhos reais com a v0.6.0 (31/12/2026)
 

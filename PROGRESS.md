@@ -282,3 +282,7 @@ Tag anotada `v0.5.0` no merge `80899f3` (PR #152). Pacote `alloy-engine-0.5.0-1-
 ## Release v0.6.0 · publicada · 31/12/2026
 
 Tag anotada `v0.6.0` no merge `cbbf796` ([PR #4](https://github.com/JP-Out/alloy-engine/pull/4)). Primeira release pública, no [GitHub](https://github.com/JP-Out/alloy-engine/releases/tag/v0.6.0). AppImage compilado num Ubuntu 24.04 limpo, assinado no computador do responsável e instalado nele pelo comando oficial. [Registro](TESTING.md#pacote-da-release-v060-31122026). Traz a Onda 9: instalação com um comando, atualização pelo aplicativo, correções da base bloqueada do A50, aviso de bateria baixa ao gravar no mouse, painel do VATA PRO parado e ícone do tamanho certo. O CI voltou a rodar no GitHub. As correções da trava do A50 foram provadas só com headset simulado; no [uso real](TESTING.md#aparelhos-reais-com-a-v060-31122026), a base não travou.
+
+## Release v0.6.1 · publicada · 31/12/2026
+
+Tag anotada `v0.6.1` no merge `a30debd` ([PR #9](https://github.com/JP-Out/alloy-engine/pull/9)), publicada no [GitHub](https://github.com/JP-Out/alloy-engine/releases/tag/v0.6.1). [Registro](TESTING.md#pacote-da-release-v061-31122026). Corrige a 0.6.0: animações com o motor de tela do sistema, leitura de arquivos JSON mais segura, aviso das ações de dados à vista e os acertos de GNOME e KDE da Onda 10. O responsável atualizou pelo próprio Alloy, a primeira vez com o GitHub de verdade.

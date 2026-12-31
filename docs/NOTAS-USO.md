@@ -208,7 +208,7 @@ A aprovação do escopo não autoriza gravar nos aparelhos nem instalar nada no 
 
 ### Onda 10 — Acabamento da versão pública
 
-Escolhida pelo usuário em 31/12/2026, depois da v0.6.0. Não usa os aparelhos. **Concluída no mesmo dia**, no [PR #7](https://github.com/JP-Out/alloy-engine/pull/7); sai na v0.6.1.
+Escolhida pelo usuário em 31/12/2026, depois da v0.6.0. Não usa os aparelhos. **Concluída no mesmo dia**, no [PR #7](https://github.com/JP-Out/alloy-engine/pull/7), e publicada na [v0.6.1](https://github.com/JP-Out/alloy-engine/releases/tag/v0.6.1).
 
 | Ordem | REF     | O que é                                                                 | Depende de                                    |
 | ----- | ------- | ----------------------------------------------------------------------- | --------------------------------------------- |
@@ -588,7 +588,7 @@ Ajustes de aparência, layout e padronização de componentes com referência vi
 ### REF-100 — Animações menos fluidas na v0.6.0
 
 - **Data:** 31/12/2026
-- **Status:** Concluída (31/12/2026, merge do [PR #8](https://github.com/JP-Out/alloy-engine/pull/8) autorizado pelo usuário). Na comparação às cegas, em 31/12/2026, o usuário achou mais fluido o motor do sistema.
+- **Status:** Concluída (31/12/2026, merge do [PR #8](https://github.com/JP-Out/alloy-engine/pull/8) autorizado pelo usuário). Na comparação às cegas, em 31/12/2026, o usuário achou mais fluido o motor do sistema. Na v0.6.1.
 - **Área:** Aplicativo inteiro, na instalação sem gerenciador de pacotes
 - **Categoria:** Lógica e comportamento funcional
 - **Comportamento anterior:** O usuário achou as animações mais lentas que na v0.5.0. A duração e o código delas são os mesmos nas duas versões.
@@ -1081,7 +1081,7 @@ Ajustes de regras, estados, navegação e interação. Inclui, futuramente, regr
 ### REF-089 — Instalar e atualizar o Alloy em quase todo Linux
 
 - **Data:** 29/12/2026
-- **Status:** Concluída (31/12/2026, publicação da [v0.6.0](https://github.com/JP-Out/alloy-engine/releases/tag/v0.6.0), autorizada pelo usuário e instalada no computador dele pelo comando oficial). Na Onda 9 (v0.6.0). A atualização pelo aviso do aplicativo só foi vista em contêineres: a primeira de verdade será a da próxima versão.
+- **Status:** Concluída (31/12/2026, publicação da [v0.6.0](https://github.com/JP-Out/alloy-engine/releases/tag/v0.6.0), autorizada pelo usuário e instalada no computador dele pelo comando oficial). Na Onda 9 (v0.6.0). A primeira atualização de verdade pelo aplicativo, da 0.6.0 para a [v0.6.1](https://github.com/JP-Out/alloy-engine/releases/tag/v0.6.1), foi feita pelo usuário no mesmo dia e passou.
 - **Área:** Empacotamento e distribuição
 - **Categoria:** Lógica e comportamento funcional
 - **Comportamento atual:** Cada versão é instalada com `pacman -U` e o caminho do arquivo baixado da release.
