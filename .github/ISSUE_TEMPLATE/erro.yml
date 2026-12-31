@@ -40,7 +40,7 @@ body:
     attributes:
       label: Versão do Alloy Engine
       description: Em Configurações, no painel Sobre.
-      placeholder: "0.6.0"
+      placeholder: "0.6.1"
     validations:
       required: true
   - type: input

@@ -425,6 +425,7 @@ Toda mudança incompatível de dados ou comportamento aparece na seção *Incomp
 | `v0.4.0` | [Onda 7](docs/NOTAS-USO.md#ordem-de-execução): mouse DEX, balanço invertido, botões de janela e animações, conforme os gates |
 | `v0.5.0` | [Onda 8](docs/NOTAS-USO.md#ordem-de-execução): pesquisa nas Configurações, cor por tecla do VATA PRO, recarregamento suave e acertos |
 | `v0.6.0` | [Onda 9](docs/NOTAS-USO.md#ordem-de-execução): instalação com um comando em qualquer distribuição, atualização pelo aplicativo e acertos do A50. Primeira release pública |
+| `v0.6.1` | Correções da `v0.6.0` e [Onda 10](docs/NOTAS-USO.md#ordem-de-execução), com GNOME e KDE |
 | Posteriores | Conforme o [plano](IMPLEMENTATION_PLAN.md#sequência-das-próximas-etapas), inclusive a Etapa 08 de integração e qualidade |
 
 **Decisão.** Etapas de desenvolvimento não estão vinculadas a releases. Uma etapa pode terminar sem release, e uma release pode reunir várias etapas.

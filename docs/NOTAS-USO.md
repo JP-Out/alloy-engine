@@ -208,7 +208,7 @@ A aprovação do escopo não autoriza gravar nos aparelhos nem instalar nada no 
 
 ### Onda 10 — Acabamento da versão pública
 
-Escolhida pelo usuário em 31/12/2026, depois da v0.6.0. Não usa os aparelhos.
+Escolhida pelo usuário em 31/12/2026, depois da v0.6.0. Não usa os aparelhos. **Concluída no mesmo dia**, no [PR #7](https://github.com/JP-Out/alloy-engine/pull/7); sai na v0.6.1.
 
 | Ordem | REF     | O que é                                                                 | Depende de                                    |
 | ----- | ------- | ----------------------------------------------------------------------- | --------------------------------------------- |
@@ -588,7 +588,7 @@ Ajustes de aparência, layout e padronização de componentes com referência vi
 ### REF-096 — Aviso de Importar, Exportar e Restaurar fora de vista
 
 - **Data:** 31/12/2026
-- **Status:** Em revisão no [PR #5](https://github.com/JP-Out/alloy-engine/pull/5), à espera do merge. Fora das ondas: defeito anotado durante a REF-075.
+- **Status:** Concluída (31/12/2026, merge do [PR #5](https://github.com/JP-Out/alloy-engine/pull/5), autorizado pelo usuário). Fora das ondas: defeito anotado durante a REF-075.
 - **Área:** Configurações, card Dados e diagnóstico
 - **Categoria:** Interface e consistência visual
 - **Comportamento anterior:** O resultado dessas ações sai depois da última linha do card. Com o botão perto do fim da janela, o aviso ficava abaixo da área visível, e o clique parecia não ter feito nada. Valia para a falha e para o sucesso, também em 1100 × 900.
@@ -2264,7 +2264,7 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 ### REF-097 — No GNOME, o Alloy encerra em vez de ir para a bandeja
 
 - **Data:** 31/12/2026
-- **Status:** Em revisão, à espera do merge.
+- **Status:** Concluída (31/12/2026, merge do [PR #7](https://github.com/JP-Out/alloy-engine/pull/7), autorizado pelo usuário). Na v0.6.1.
 - **Área:** Bandeja e janela
 - **Categoria:** Lógica e comportamento funcional
 - **Comportamento anterior:** Com a extensão AppIndicator, o ícone aparecia, mas fechar a janela encerrava o Alloy, mesmo com "Minimizar para a bandeja" escolhido.
@@ -2276,7 +2276,7 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 ### REF-098 — No GNOME, abrir o Alloy de novo não traz a janela minimizada
 
 - **Data:** 31/12/2026
-- **Status:** Em revisão, à espera do merge.
+- **Status:** Concluída (31/12/2026, merge do [PR #7](https://github.com/JP-Out/alloy-engine/pull/7), autorizado pelo usuário). Na v0.6.1.
 - **Área:** Atalho do aplicativo
 - **Categoria:** Lógica e comportamento funcional
 - **Comportamento anterior:** Com a janela minimizada, uma nova abertura pelo atalho não a trazia.
@@ -2287,7 +2287,7 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 ### REF-099 — Janela em branco quando falta a libGLESv2
 
 - **Data:** 31/12/2026
-- **Status:** Em revisão, à espera do merge.
+- **Status:** Concluída (31/12/2026, merge do [PR #7](https://github.com/JP-Out/alloy-engine/pull/7), autorizado pelo usuário). Na v0.6.1.
 - **Área:** Instalação
 - **Categoria:** Lógica e comportamento funcional
 - **Comportamento anterior:** Num Ubuntu 26.04 com um KDE enxuto, o Alloy instalava sem aviso e abria em branco.

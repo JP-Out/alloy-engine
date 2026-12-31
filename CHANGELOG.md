@@ -6,6 +6,14 @@ A seção _Não publicado_ acumula o que já está na `main`. O PR _Prepara a re
 
 ## [Não publicado]
 
+## [0.6.1] - 2026-12-31
+
+Correções da [0.6.0](#060---2026-12-31), sem função nova. Os mesmos dispositivos.
+
+### Adicionado
+
+Nada nesta versão.
+
 ### Corrigido
 
 - Configurações: o aviso de que Importar, Exportar ou Restaurar deu certo ou falhou aparece na tela. Antes, ficava abaixo da área visível quando o botão estava perto do fim da janela.
@@ -13,6 +21,19 @@ A seção _Não publicado_ acumula o que já está na `main`. O PR _Prepara a re
 - GNOME: com a extensão AppIndicator, fechar a janela deixa o Alloy na bandeja. Antes, encerrava.
 - GNOME: abrir o Alloy de novo pelo atalho traz a janela minimizada. Quem já tem a 0.6.0 precisa rodar o instalador outra vez para receber o atalho novo.
 - Instalação: avisa quando falta a biblioteca `libGLESv2`, sem a qual a janela abre em branco.
+
+### Incompatibilidades
+
+Nenhuma. O banco de preferências continua no schema 10, sem migração, e o acesso aos aparelhos não muda: a atualização não pede a senha.
+
+### Retorno para versões anteriores
+
+- **Para a 0.6.0:** retorno seguro, sem restaurar backup. Encerrar o Alloy e rodar `curl -fsSL https://github.com/JP-Out/alloy-engine/releases/download/v0.6.0/instalar.sh | sh`. O aviso de atualização vai oferecer a 0.6.1 outra vez.
+
+### Limitações conhecidas
+
+- GNOME e KDE foram testados em contêineres, em Wayland e sem os aparelhos. No GNOME, a bandeja depende da extensão AppIndicator; sem ela, fechar a janela encerra o Alloy.
+- Valem também as limitações da [0.6.0](#060---2026-12-31).
 
 ## [0.6.0] - 2026-12-31
 
