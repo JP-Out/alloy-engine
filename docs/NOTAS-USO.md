@@ -574,7 +574,7 @@ Ajustes de aparência, layout e padronização de componentes com referência vi
 ### REF-096 — Aviso de Importar, Exportar e Restaurar fora de vista
 
 - **Data:** 31/12/2026
-- **Status:** Em revisão, à espera do merge. Fora das ondas: defeito anotado durante a REF-075.
+- **Status:** Em revisão no [PR #5](https://github.com/JP-Out/alloy-engine/pull/5), à espera do merge. Fora das ondas: defeito anotado durante a REF-075.
 - **Área:** Configurações, card Dados e diagnóstico
 - **Categoria:** Interface e consistência visual
 - **Comportamento anterior:** O resultado dessas ações sai depois da última linha do card. Com o botão perto do fim da janela, o aviso ficava abaixo da área visível, e o clique parecia não ter feito nada. Valia para a falha e para o sucesso, também em 1100 × 900.
