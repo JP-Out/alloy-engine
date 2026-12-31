@@ -110,6 +110,9 @@ check_system() {
   fi
   library libpipewire-0.3.so.0 ||
     fail 'falta o PipeWire, o sistema de som que o Alloy usa. Instale-o e tente de novo.'
+  # Sem ela, a janela abre em branco. Um KDE enxuto pode não trazer.
+  library libGLESv2.so.2 ||
+    fail 'falta a biblioteca libGLESv2. Instale o pacote libgles2 (Debian e Ubuntu) ou libglvnd-gles (Fedora) e tente de novo.'
 }
 
 download() {
