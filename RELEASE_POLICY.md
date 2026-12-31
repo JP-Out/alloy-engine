@@ -74,7 +74,7 @@ Inventário somente por nomes e datas, feito em 10/12/2026:
 | --- | --- | --- |
 | `~/.local/share/com.alloyengine.desktop/` | `preferences.sqlite3` e dados do WebKit, de 04/12/2026, produzidos por execuções de desenvolvimento. Sem `astro-eq-recovery/` nem `astro-usb-blocked/` | Antes da primeira abertura da Stable, renomear para `~/.local/share/com.alloyengine.desktop.pre-v0.1.0/`, com inventário e checksums registrados. A renomeação garante o perfil limpo sem apagar nada |
 | `~/.local/share/alloy-stable/` | Contém `com.alloyengine.desktop/` com `preferences.sqlite3` de 07/12/2026, além de `gvfs-metadata` e `recently-used.xbel`. Parece um `XDG_DATA_HOME` alternativo, de origem não identificada | **Preservar intacto** até identificar a origem. Não é lido pela Stable nem pelo Dev |
-| `../alloy-engine-private/desenvolvimento/evidencias-06-gravacao.*/real/data/com.alloyengine.desktop/astro-eq-recovery/` | Único diretório de registros de recuperação do EQ encontrado | Evidência privada preservada. Fonte candidata da importação abaixo |
+| Arquivo privado do projeto, `desenvolvimento/evidencias-06-gravacao.*/real/data/com.alloyengine.desktop/astro-eq-recovery/` | Único diretório de registros de recuperação do EQ encontrado | Evidência privada preservada. Fonte candidata da importação abaixo |
 
 **Decisão — migração dos registros de segurança.** Antes da primeira execução física de qualquer canal com a raiz compartilhada, os registros de recuperação e as quarentenas existentes são **copiados**, nunca movidos, para a raiz de segurança (§3):
 

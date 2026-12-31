@@ -1,7 +1,7 @@
 # Alloy Engine
 
 - Trabalhe por etapas de [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md). Consulte os documentos afetados e mantenha [PROGRESS.md](PROGRESS.md) enxuto. Preserve diagnósticos, experimentos e evidências.
-- Use `alloy-engine/` como único repositório ativo. Consulte as especificações locais em `../alloy-engine-private/desenvolvimento/` e acesse o legado somente quando houver necessidade explícita de investigação histórica.
+- Use `alloy-engine/` como único repositório ativo. Especificações, evidências, pacotes e legado ficam no arquivo privado do projeto, uma pasta fora do Git e do repositório, guardada pelo responsável. Os documentos citam os caminhos a partir da raiz dela, como `desenvolvimento/`. Quando a etapa precisar desse material, peça a localização ao responsável, sem supor que esteja ao lado do repositório nem registrar o caminho aqui. Acesse o legado somente quando houver necessidade explícita de investigação histórica.
 - Comece pelo estado do Git, pelo progresso e pelas referências específicas da etapa. Agrupe consultas e reutilize contexto e resultados já verificados. Execute testes incrementais, aproveite builds válidos e investigue a causa das falhas antes de repetir comandos. Faça a validação completa exigida antes da entrega.
 - Limite a saída das ferramentas ao que for relevante. Reutilize scripts de diagnóstico dentro das autorizações da etapa, registre checkpoints concisos para retomada e instale dependências somente quando necessárias.
 - Crie uma branch por etapa, abra um PR revisável e aguarde CI e revisão independente antes do merge manual. Faça correções na mesma branch. Inicie a etapa seguinte após autorização e integração da anterior. Consulte o [fluxo no README](README.md#fluxo-de-desenvolvimento).
