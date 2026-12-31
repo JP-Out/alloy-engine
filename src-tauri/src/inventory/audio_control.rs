@@ -1180,7 +1180,11 @@ mod tests {
         let directory = tempfile::tempdir().unwrap();
         let file = directory.path().join("balance.json");
         // Runs `before` until a crash, then opens Alloy again over what it left.
-        let reopen = |before: &dyn Fn(&mut Bench), change: &dyn Fn(&mut [f64; 2]), nodes| {
+        // The return is claimed before it is written, so the end is seen in the volumes.
+        let reopen = |before: &dyn Fn(&mut Bench),
+                      change: &dyn Fn(&mut [f64; 2]),
+                      nodes,
+                      expected: [f64; 2]| {
             let _ = std::fs::remove_file(&file);
             let mut bench = Bench::open([0.8, 0.6], [1, 2], Some(&file));
             before(&mut bench);
@@ -1192,43 +1196,40 @@ mod tests {
             }
             let bench = Bench::open(volumes, nodes, Some(&file));
             let until = Instant::now() + Duration::from_secs(5);
-            while bench.published.lock().unwrap().awaits_recovery() {
+            while bench.published.lock().unwrap().awaits_recovery() || bench.volumes() != expected {
                 assert!(Instant::now() < until, "devolução sem fim");
                 thread::sleep(Duration::from_millis(5));
             }
-            let volumes = bench.volumes();
             // Nothing else is owed, on disk or at the exit.
-            let closed = bench.close();
-            assert_eq!(closed, (volumes, vec![]));
+            assert_eq!(bench.close(), (expected, vec![]));
             assert!(!file.exists());
-            volumes
         };
         let same = |_: &mut [f64; 2]| {};
         let end = |bench: &mut Bench| bench.balance(100);
-        assert_eq!(reopen(&end, &same, [1, 2]), [0.8, 0.6]);
-        assert_eq!(reopen(&|b| b.balance(-40), &same, [1, 2]), [0.8, 0.6]);
+        reopen(&end, &same, [1, 2], [0.8, 0.6]);
+        reopen(&|b| b.balance(-40), &same, [1, 2], [0.8, 0.6]);
         // The volume chosen in Alloy with the balance on.
         let chosen = |bench: &mut Bench| {
             bench.balance(100);
             bench.volume(GAME, 40);
         };
-        assert_eq!(reopen(&chosen, &same, [1, 2]), [0.4, 0.6]);
+        reopen(&chosen, &same, [1, 2], [0.4, 0.6]);
         // Back at the centre, or 0% chosen later: nothing to give back.
         let centred = |bench: &mut Bench| {
             bench.balance(100);
             bench.balance(0);
         };
-        assert_eq!(reopen(&centred, &same, [1, 2]), [0.8, 0.6]);
+        reopen(&centred, &same, [1, 2], [0.8, 0.6]);
         let silent = |bench: &mut Bench| {
             bench.balance(100);
             bench.outside(CHAT, 0.3);
             bench.volume(GAME, 0);
         };
-        assert_eq!(reopen(&silent, &same, [1, 2]), [0.0, 0.3]);
+        reopen(&silent, &same, [1, 2], [0.0, 0.3]);
         // Another program changed the volume, or the output is another one.
         let raised = |volumes: &mut [f64; 2]| volumes[0] = 0.5;
-        assert_eq!(reopen(&end, &raised, [1, 2]), [0.5, 0.6]);
-        assert_eq!(reopen(&end, &same, [7, 2]), [0.0, 0.6]);
+        reopen(&end, &raised, [1, 2], [0.5, 0.6]);
+        reopen(&end, &same, [7, 2], [0.0, 0.6]);
     }
 
     /// Outputs left at 0% and 60% by a crash with the balance at the Chat end.
