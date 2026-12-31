@@ -3321,6 +3321,26 @@ O responsável aprovou o merge do PR #152, a tag, a publicação e a instalaçã
 | Sistema real | Instalado entre 01:09 e 01:10 por cima do terceiro candidato. O programa é idêntico ao do pacote, e **Sobre** mostra `80899f3`. Nada foi gravado nos aparelhos, e o Alloy do usuário voltou aberto |
 | Publicação | GitHub Releases `v0.5.0`, às 00:57 (horário de Brasília), com o ok do responsável, o pacote e o `SHA256SUMS`. O pacote baixado da release é idêntico ao local, e o SHA256 informado pela API é o mesmo |
 
+## Release v0.6.1
+
+### Ensaio da atualização (31/12/2026)
+
+Pacote candidato do código `c60c47b`, num Arch em contêiner. A lista de fontes das bibliotecas é a mesma da v0.6.0.
+
+| Caso | Resultado |
+| --- | --- |
+| Candidato por cima da 0.6.0 publicada, pelo instalador | Abriu com o WebKitGTK do sistema (2.54). Não pediu senha de novo, e o atalho ganhou `StartupNotify=true` |
+| Volta para a 0.6.0 publicada | Abriu, com o banco no schema 10 |
+| Atualização pelo aviso do aplicativo, com os três aparelhos simulados | Passou em duas rodadas inteiras: assinou, publicou num GitHub simulado, atualizou, renovou o atalho e mostrou o commit em Sobre. Preferências iguais e nenhuma gravação nos aparelhos |
+| Janela fechada na senha da chave, antes de atualizar e logo depois de atualizar | O roteiro continuou de onde parou |
+| Aviso ignorado | O roteiro anotou a falha e instalou pelo comando oficial |
+
+A atualização pelo aviso usou versões de ensaio, com outra chave e um endereço local. O pacote final só aceita a chave do responsável e o endereço do GitHub: essa atualização fica para o dia da publicação.
+
+No simulador, o Alloy fechava ao atualizar e não reabria. Os aparelhos simulados são pseudoterminais, e o Linux dava um deles ao Alloy como terminal de controle; ao sair, o sinal de término levava o lançador junto. Um `hidraw` real não é um terminal. Com o simulador corrigido, todas as rodadas passaram.
+
+Falta comparar a fluidez do pacote final com a 0.6.0 no computador do usuário, como pede a [política de release](RELEASE_POLICY.md).
+
 ## Release v0.6.0
 
 ### Ensaio da instalação (31/12/2026)
