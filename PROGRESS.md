@@ -27,6 +27,10 @@
 - A segunda revisão do PR #3 acrescentou recuperação do primeiro vínculo de áudio com evidência parcial verificável, inclusive quando um nó aparece antes de seu cartão.
 - Verificações e limites da etapa em [TESTING.md](TESTING.md#integração-linux--etapa-04). Os controles de áudio e do headset dependem da Etapa 05 e de autorização própria.
 
+## Release v0.6.1 · publicada · 31/12/2026
+
+Tag anotada `v0.6.1` no merge `a30debd` ([PR #9](https://github.com/JP-Out/alloy-engine/pull/9)), publicada no [GitHub](https://github.com/JP-Out/alloy-engine/releases/tag/v0.6.1). [Registro](TESTING.md#pacote-da-release-v061-31122026). Corrige a 0.6.0: animações com o motor de tela do sistema, leitura de arquivos JSON mais segura, aviso das ações de dados à vista e os acertos de GNOME e KDE da Onda 10. O responsável atualizou pelo próprio Alloy, a primeira vez com o GitHub de verdade.
+
 Comandos e resultados de validação em [docs/DESENVOLVIMENTO.md](docs/DESENVOLVIMENTO.md) e [TESTING.md](TESTING.md).
 
 ## Etapa 05 · ASTRO A50 em implementação
