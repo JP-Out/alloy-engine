@@ -794,7 +794,7 @@ O pacote não foi instalado no perfil pessoal. A validação definitiva a partir
 
 ## Gate da regra udev · 06.6.7
 
-Gate físico autorizado em 11/12/2026, no Arch/Hyprland com a base do ASTRO A50 Gen 4 PC/Xbox (`9886:002c`) conectada, headset ligado e o VATA PRO presente. Regra testada: `packaging/arch/70-alloy-engine.rules` (a mesma que o pacote instala). Binário: o Stable do pacote candidato da 06.6.6 (commit `147b359`), **sem** variáveis `ALLOY_*`, com `XDG_DATA_HOME`/`XDG_CONFIG_HOME`/`XDG_CACHE_HOME` descartáveis e a raiz de segurança real. Evidências fora do Git, em `alloy-engine-private/empacotamento/06.6.7-udev/`.
+Gate físico autorizado em 11/12/2026, no Arch/Hyprland com a base do ASTRO A50 Gen 4 PC/Xbox (`9886:002c`) conectada, headset ligado e o VATA PRO presente. Regra testada: `packaging/arch/70-alloy-engine.rules` (a mesma que o pacote instala). Binário: o Stable do pacote candidato da 06.6.6 (commit `147b359`), **sem** variáveis `ALLOY_*`, com `XDG_DATA_HOME`/`XDG_CONFIG_HOME`/`XDG_CACHE_HOME` descartáveis e a raiz de segurança real. Evidências no arquivo privado do projeto, em `empacotamento/06.6.7-udev/`.
 
 **Diagnóstico.** A regra de exemplo da 06.6.6 combinava `ATTRS{idVendor}`/`ATTRS{idProduct}` (dispositivo USB `1-5`) com `ATTRS{bInterfaceNumber}` (interface `1-5:1.6`). O udev exige todas as chaves `ATTRS` no mesmo ancestral, então ela nunca casaria. A regra validada usa as propriedades `ID_BUS`, `ID_VENDOR_ID`, `ID_MODEL_ID` e `ID_USB_INTERFACE_NUM`, gravadas no hidraw por `usb_id` (importado por `60-persistent-hidraw.rules`). `udevadm verify`: sem falhas.
 
@@ -900,7 +900,7 @@ Resultado após a segunda revisão: ver [verificações finais](#verificações-
 
 #### Validação visual no WebKitGTK real
 
-Build release com injeção temporária, nunca versionada, que desvia o diretório pessoal e o de execução para um perfil descartável e atrasa a preparação. Depois de cada build, o arquivo limpo foi restaurado e conferido sem marcas temporárias; o binário final não contém as variáveis injetadas. Perfis XDG descartáveis, `ALLOY_ASTRO_HID_READ=read-only` e `ALLOY_ASTRO_AUDIO_WRITE=enabled`, acionados por AT-SPI, com capturas `grim` nos temas claro e escuro em 1440×900, 1024×768 e 800×600. Evidências fora do Git, em `alloy-engine-private/desenvolvimento/evidencias-0662-visual/`.
+Build release com injeção temporária, nunca versionada, que desvia o diretório pessoal e o de execução para um perfil descartável e atrasa a preparação. Depois de cada build, o arquivo limpo foi restaurado e conferido sem marcas temporárias; o binário final não contém as variáveis injetadas. Perfis XDG descartáveis, `ALLOY_ASTRO_HID_READ=read-only` e `ALLOY_ASTRO_AUDIO_WRITE=enabled`, acionados por AT-SPI, com capturas `grim` nos temas claro e escuro em 1440×900, 1024×768 e 800×600. Evidências no arquivo privado do projeto, em `desenvolvimento/evidencias-0662-visual/`.
 
 | Estado | Provocado por | Verificado |
 | --- | --- | --- |
@@ -916,7 +916,7 @@ Sem transbordamento, corte de texto ou sobreposição nas três resoluções. Ro
 
 #### I6 · Exclusão entre instâncias com o A50 Gen 4
 
-Ensaio com o binário release limpo, raiz e diretório de execução reais, duas instâncias Stable com perfis XDG descartáveis e `ALLOY_ASTRO_METER=enabled` com `ALLOY_ASTRO_HID_READ=read-only`. Nenhuma escrita física, ACL ou regra udev foi alterada. Evidências em `alloy-engine-private/desenvolvimento/evidencias-0662-i6/`.
+Ensaio com o binário release limpo, raiz e diretório de execução reais, duas instâncias Stable com perfis XDG descartáveis e `ALLOY_ASTRO_METER=enabled` com `ALLOY_ASTRO_HID_READ=read-only`. Nenhuma escrita física, ACL ou regra udev foi alterada. Evidências no arquivo privado do projeto, em `desenvolvimento/evidencias-0662-i6/`.
 
 | Verificação | Resultado |
 | --- | --- |
@@ -979,7 +979,7 @@ Regressões automatizadas, sem hardware. A instância única usa um `dbus-daemon
 
 #### Validação no Hyprland e no WebKitGTK real
 
-Builds release `npm run build:stable` (`target/release/alloy-engine`) e `npm run build:dev` (`target/channel-dev/release/alloy-engine`), abertos ao mesmo tempo com perfis XDG descartáveis, `ALLOY_SIMULATION_SCENARIO=present` e nenhum opt-in físico. Driver AT-SPI por PID, `hyprctl`, `busctl` e capturas `grim`. Evidências fora do Git, em `alloy-engine-private/desenvolvimento/evidencias-0661-canais/`. Hyprland 0.57.2, WebKitGTK 2.54.3.
+Builds release `npm run build:stable` (`target/release/alloy-engine`) e `npm run build:dev` (`target/channel-dev/release/alloy-engine`), abertos ao mesmo tempo com perfis XDG descartáveis, `ALLOY_SIMULATION_SCENARIO=present` e nenhum opt-in físico. Driver AT-SPI por PID, `hyprctl`, `busctl` e capturas `grim`. Evidências no arquivo privado do projeto, em `desenvolvimento/evidencias-0661-canais/`. Hyprland 0.57.2, WebKitGTK 2.54.3.
 
 | Verificação | Stable | Dev |
 | --- | --- | --- |
@@ -1044,14 +1044,14 @@ Simulação: na Stable, `ALLOY_SIMULATION_SCENARIO` e `ALLOY_ASTRO_DEMO` não s�
 
 #### Validação no WebKitGTK real
 
-Builds release `npm run build:stable` e `npm run build:dev`, perfis XDG descartáveis, driver AT-SPI e `grim`. Evidências em `alloy-engine-private/desenvolvimento/evidencias-0663-capacidades/`. Hyprland, WebKitGTK 2.54.3.
+Builds release `npm run build:stable` e `npm run build:dev`, perfis XDG descartáveis, driver AT-SPI e `grim`. Evidências no arquivo privado do projeto, em `desenvolvimento/evidencias-0663-capacidades/`. Hyprland, WebKitGTK 2.54.3.
 
 - **Stable, inventário passivo.** A50 e VATA conectados, hidraw `0600` de root sem ACL. Aberta com as nove variáveis do Dev definidas, inclusive opt-ins, `validation*`, demonstração e cenário: o `stderr` e o `diagnostic_log` registraram as nove como ignoradas, só pelo nome, e o inventário continuou real. Em **Controles**: volumes Game e Chat, sensibilidade e mute disponíveis sem opt-in; **Ativar medição** disponível sem iniciar captura; **Balanço Game/Chat** bloqueado com **A operação ainda aguarda validação.**; Retorno de voz e Noise Gate bloqueados com **Sem permissão para acessar o dispositivo.** No **Equalizador**, a memória aparece como não disponível, **Ler memória** fica disponível e **Gravar no headset** desabilitado. Nenhum controle físico foi acionado. Temas claro e escuro em 1440×900, 1024×768 e 800×600, sem sobreposição nem truncamento.
 - **Dev, simulação.** `ALLOY_SIMULATION_SCENARIO=present`: dados de demonstração, distintivo `DEV`, balanço habilitado na demonstração e `XDG_STATE_HOME` vazio. Mesmas resoluções e temas.
 
 #### Revalidação física · I7
 
-A 06.6.3 muda a origem das concessões, não o transporte, os relatórios, os caminhos de escrita, as condições de firmware da gravação nem a coordenação. Continuam válidos os Gates A a I, 1 a 7 e o I6 quanto ao comportamento de cada operação. Por mudar o gate efetivo da Stable, foi executado o ensaio integrado **I7 · Stable sem variáveis**, com autorização específica do responsável: leituras, Sidetone e Volume Game voláteis, sem `SAVE_VALUES`, alteração da memória do EQ, firmware, ciclo de energia ou permissão permanente. Evidências em `alloy-engine-private/desenvolvimento/evidencias-0663-i7/` (`evidence.sha256`).
+A 06.6.3 muda a origem das concessões, não o transporte, os relatórios, os caminhos de escrita, as condições de firmware da gravação nem a coordenação. Continuam válidos os Gates A a I, 1 a 7 e o I6 quanto ao comportamento de cada operação. Por mudar o gate efetivo da Stable, foi executado o ensaio integrado **I7 · Stable sem variáveis**, com autorização específica do responsável: leituras, Sidetone e Volume Game voláteis, sem `SAVE_VALUES`, alteração da memória do EQ, firmware, ciclo de energia ou permissão permanente. Evidências no arquivo privado do projeto, em `desenvolvimento/evidencias-0663-i7/` (`evidence.sha256`).
 
 Build `npm run build:stable` do commit `88faa06`, perfis XDG descartáveis, raiz e diretório de execução reais, nenhuma variável `ALLOY_*` no ambiente do processo (conferido em `/proc/<pid>/environ`). Sem configuradores externos abertos.
 
@@ -1089,7 +1089,7 @@ Partiu do commit `3ecb75a`, sem repetir a bancada: o I7 e suas evidências conti
 | Firmware incompatível sem motivo específico | Procedente, corrigido | `memory.test.mjs`: `an unvalidated firmware has its own reason…`; `firmware_unvalidated` nas regressões acima |
 | Contornos por IPC, variáveis, solicitações obsoletas ou simulação | Revisados, nenhum outro contorno | Regressões existentes de `capabilities`, `delivery_tests`, `view_tests` e `simulate_eq_memory` ([revisão](RELEASE_POLICY.md#detalhes-da-implementação-0663)) |
 
-**Validação no WebKitGTK real.** Build `npm run build:stable` desta revisão, perfil XDG descartável, nenhuma variável `ALLOY_*`, A50 conectado com `hidraw6` na ACL original (sem acesso do usuário). No **Equalizador**, **Ler memória** e **Gravar no headset** desabilitados, slots **Não disponível** e **Acesso HID negado.** no painel, sem tentativa de leitura. Temas escuro e claro em 1440×900, 1024×768 e 800×600, com o painel rolado nas duas menores, sem sobreposição nem truncamento. `astro-usb-blocked` e `astro-eq-recovery` continuaram vazios. Evidências em `alloy-engine-private/desenvolvimento/evidencias-0663-revisao/`. Os motivos de firmware incompatível não têm cenário físico nem de demonstração (o A50 da bancada tem o par validado e a etapa não cria cenários novos): ficam cobertos pelas regressões e pendentes de inspeção visual.
+**Validação no WebKitGTK real.** Build `npm run build:stable` desta revisão, perfil XDG descartável, nenhuma variável `ALLOY_*`, A50 conectado com `hidraw6` na ACL original (sem acesso do usuário). No **Equalizador**, **Ler memória** e **Gravar no headset** desabilitados, slots **Não disponível** e **Acesso HID negado.** no painel, sem tentativa de leitura. Temas escuro e claro em 1440×900, 1024×768 e 800×600, com o painel rolado nas duas menores, sem sobreposição nem truncamento. `astro-usb-blocked` e `astro-eq-recovery` continuaram vazios. Evidências no arquivo privado do projeto, em `desenvolvimento/evidencias-0663-revisao/`. Os motivos de firmware incompatível não têm cenário físico nem de demonstração (o A50 da bancada tem o par validado e a etapa não cria cenários novos): ficam cobertos pelas regressões e pendentes de inspeção visual.
 
 #### Encerramento: firmware nas escritas nativas
 
@@ -1116,7 +1116,7 @@ Todos os ensaios usam diretórios temporários (`tempfile`) como perfis descart�
 
 Versionamento (`tests/version.test.mjs`): manifestos consistentes, cada manifesto divergente, versão ausente ou fora de SemVer, tag diferente da versão, tag sem seção no changelog, origem da tag e o texto de **Sobre** na Stable, no Dev, com canal desconhecido e sem commit.
 
-**Validação no WebKitGTK real.** Build `npm run build:stable` do commit `767d894`, perfis XDG descartáveis, nenhuma variável `ALLOY_*`, sem operação física e com o A50 na ACL original. Em **Configurações › Sobre**, a linha *Versão do Alloy Engine* mostra `0.1.0 · 767d894`, sem canal na Stable, nos dois temas e em 1440 × 900, 1024 × 768 e 800 × 600, sem truncamento nem sobreposição. Com um banco `user_version` 9 no perfil, **Configurações** mostra a mensagem de banco mais novo no bloco de erro existente, com **Tentar novamente**, em 1440 × 900 e 800 × 600; o banco ficou byte a byte igual (sha256) e nenhum `backups/` foi criado. Nesse estado o tema não pode ser trocado, porque a própria preferência é ilegível, e `GTK_THEME` não mudou o tema; a mensagem no tema claro fica sem captura, embora use o mesmo componente de erro. Logs vazios, `astro-usb-blocked` e `astro-eq-recovery` vazios. O texto do Dev (`· Dev`) e a falta de commit têm cobertura em `tests/version.test.mjs`. Evidências em `alloy-engine-private/desenvolvimento/evidencias-0664-0665/`.
+**Validação no WebKitGTK real.** Build `npm run build:stable` do commit `767d894`, perfis XDG descartáveis, nenhuma variável `ALLOY_*`, sem operação física e com o A50 na ACL original. Em **Configurações › Sobre**, a linha *Versão do Alloy Engine* mostra `0.1.0 · 767d894`, sem canal na Stable, nos dois temas e em 1440 × 900, 1024 × 768 e 800 × 600, sem truncamento nem sobreposição. Com um banco `user_version` 9 no perfil, **Configurações** mostra a mensagem de banco mais novo no bloco de erro existente, com **Tentar novamente**, em 1440 × 900 e 800 × 600; o banco ficou byte a byte igual (sha256) e nenhum `backups/` foi criado. Nesse estado o tema não pode ser trocado, porque a própria preferência é ilegível, e `GTK_THEME` não mudou o tema; a mensagem no tema claro fica sem captura, embora use o mesmo componente de erro. Logs vazios, `astro-usb-blocked` e `astro-eq-recovery` vazios. O texto do Dev (`· Dev`) e a falta de commit têm cobertura em `tests/version.test.mjs`. Evidências no arquivo privado do projeto, em `desenvolvimento/evidencias-0664-0665/`.
 
 ## Aceite da Release Stable · Etapa 06.6
 
@@ -1140,7 +1140,7 @@ Registro da 06.6.8, atualizado a cada checkpoint. Valores só de nomes, datas, t
 | Evidências do ensaio de gravação `evidencias-06-gravacao.VZRtZI/real/data/com.alloyengine.desktop/astro-eq-recovery/` | **6 arquivos** `.json`, 9/12/2026: dois `version 1` (cópia do estado original) e quatro `version 2` `save_values` (dois `pending`, cada um com o `confirmed` correspondente), de duas sessões `live-…-1` |
 | Demais `astro-*` em `evidencias-*` | Vazios, fixtures de teste ou de simulação |
 
-Hashes SHA-256 dos seis arquivos em `alloy-engine-private/empacotamento/inventario-i9-sha256.txt` (fora do Git). A importação definitiva aguarda a confirmação da lista.
+Os hashes SHA-256 dos seis arquivos estão no arquivo privado do projeto, em `empacotamento/inventario-i9-sha256.txt`. A importação definitiva aguarda a confirmação da lista.
 
 ### Pacote definitivo e instalação (11/12/2026)
 
@@ -1181,7 +1181,7 @@ Sem hardware: nenhum relatório HID, ACL, udev, captura de digitação ou escrit
 
 **Automatizados.** `cargo test -p alloy-core` (catálogo, campos por modo, geometria com 107 teclas, moldura 864 × 258, Enter em L), `cargo test -p alloy-engine` (preferência individual do teclado usa a revisão existente e sobrevive à reabertura), `tests/vata.test.mjs` (catálogo, campos condicionais, desconhecidos, seleção, emissão, HSV/HEX, geometria, `effectiveKeyboard` e isolamento da simulação; a revisão corretiva abaixo substituiu o teste de brilho) e `tests/ipc-permissions.test.mjs` (novo comando alinhado entre `main.rs`, `build.rs` e a capability).
 
-**WebKitGTK real.** Canal Dev compilado (`npm run build:dev`) com `ALLOY_SIMULATION_SCENARIO=present` e perfil XDG descartável, Hyprland, driver AT-SPI e `grim`. Tema escuro e claro em 1440 × 900, 1024 × 768 e 800 × 600 para Iluminação (Spectrum) e Configurações. Em 1440 × 900 também: catálogo aberto (abre para cima quando falta espaço, navegação por teclado), Sólido, editor de cor (HEX digitado e aplicado com Enter), Surmount com paleta, Customizável, direção contextual, toggle desligado e **Personalizar** na representação do teclado. As capturas estão fora do Git, em `../alloy-engine-private/desenvolvimento/evidencias-07-vata/`.
+**WebKitGTK real.** Canal Dev compilado (`npm run build:dev`) com `ALLOY_SIMULATION_SCENARIO=present` e perfil XDG descartável, Hyprland, driver AT-SPI e `grim`. Tema escuro e claro em 1440 × 900, 1024 × 768 e 800 × 600 para Iluminação (Spectrum) e Configurações. Em 1440 × 900 também: catálogo aberto (abre para cima quando falta espaço, navegação por teclado), Sólido, editor de cor (HEX digitado e aplicado com Enter), Surmount com paleta, Customizável, direção contextual, toggle desligado e **Personalizar** na representação do teclado. As capturas estão no arquivo privado do projeto, em `desenvolvimento/evidencias-07-vata/`.
 
 **Divergências e pendências.**
 
@@ -1215,7 +1215,7 @@ Verificações obrigatórias: `cargo fmt`, `cargo clippy -D warnings`, `cargo te
 - Configurações: identificação (ID e revisão USB indisponíveis), **Personalizar** e seletores do par.
 - Estado indisponível: cenário `unavailable` com **Exibir desconectados** (VATA desconectado, mesma ramificação sem leitura). Prévia "Estado desconhecido", sem interruptor e sem campos físicos.
 
-As capturas ficam fora do Git, em `../alloy-engine-private/desenvolvimento/evidencias-07-vata/evid-correcao/`.
+As capturas ficam no arquivo privado do projeto, em `desenvolvimento/evidencias-07-vata/evid-correcao/`.
 
 **Não verificado.** Inventário `system` com um VATA real conectado (não há VATA nesta máquina; coberto pela função pura e pelo caso desconectado), toque, e `npm run preview` completo com compilação (o binário foi gerado por `build:dev`; só a recusa de `--no-build` sem registro foi exercitada).
 
@@ -1239,9 +1239,9 @@ Verificações obrigatórias sem falhas: `cargo fmt`, `cargo clippy -D warnings`
 - `ALLOY_VATA_READ=bench-fixture`: Spectrum, brilho 5 e velocidade 3 somente leitura, interruptor e seletor desabilitados, aviso de leitura simulada, **Ler novamente** relendo e notas de somente leitura e de prévia calculada. Nenhum descritor hidraw aberto no processo.
 - Correção aplicada durante a validação: **Ler novamente** passou a usar o botão secundário existente do ASTRO.
 
-As capturas ficam fora do Git, em `../alloy-engine-private/desenvolvimento/evidencias-0734-vata/`.
+As capturas ficam no arquivo privado do projeto, em `desenvolvimento/evidencias-0734-vata/`.
 
-**Ensaio de leitura real · autorizado em 11/12/2026.** Canal Dev com `ALLOY_VATA_READ=read-only`, perfil descartável e inventário real. Registros em `../alloy-engine-private/desenvolvimento/evidencias-0734-vata/fisico/` e capturas em `real/`.
+**Ensaio de leitura real · autorizado em 11/12/2026.** Canal Dev com `ALLOY_VATA_READ=read-only`, perfil descartável e inventário real. Registros no arquivo privado do projeto, em `desenvolvimento/evidencias-0734-vata/fisico/` e capturas em `real/`.
 
 1. Permissões originais registradas: `hidraw0` e `hidraw1` `crw------- root:root`, sem ACL.
 2. Um único comando elevado (`lxsudo /usr/bin/sh -c …`, com a conferência embutida no próprio texto do comando; o `check.sh` editável só rodou como usuário comum) conferiu pelo sysfs que `/dev/hidraw1` era a interface `3-4:1.1` do `0c45:5004` revisão `0105`, com o mesmo número de nó, e só então aplicou `setfacl -m u:usuario:rw`. A senha foi digitada antes da existência da ACL. A conferência foi repetida logo depois: entrada `user:usuario:rw-` apenas no `hidraw1`.
@@ -1270,7 +1270,7 @@ Partiu da `main` com o PR #19 integrado (`d05fadd`). Nenhum relatório HID foi e
 
 Verificações obrigatórias sem falhas: `cargo fmt`, `cargo clippy -D warnings`, `cargo test --locked --workspace` (107 + 199 + 15), `contracts:check`, `npm test` (87), `lint`, `typecheck` e `format:check`. Regra udev conferida com `udevadm verify` (a única recusa é o grupo ainda inexistente; com um grupo existente, passa).
 
-**WebKitGTK real.** Canal Dev compilado, inventário real com o VATA conectado, perfil XDG descartável, Hyprland, driver AT-SPI preso ao PID do Dev e `grim`. Capturas em `../alloy-engine-private/desenvolvimento/evidencias-075-vata/`.
+**WebKitGTK real.** Canal Dev compilado, inventário real com o VATA conectado, perfil XDG descartável, Hyprland, driver AT-SPI preso ao PID do Dev e `grim`. Capturas no arquivo privado do projeto, em `desenvolvimento/evidencias-075-vata/`.
 
 - `ALLOY_VATA_READ=bench-fixture ALLOY_VATA_WRITE=enabled` (simulação rotulada): brilho 5 → 4 pela seta do teclado com confirmação simulada; interruptor desligou (prévia **Apagada**, efeito, brilho e velocidade desabilitados com a referência 5) e religou em 5; catálogo só com Spectrum, Sólido, Corrida das Sombras e Customizável; troca para Sólido com brilho somente leitura e cor editável; cor `#0000FF` aplicada só no **Aplicar**. Dois temas em 1440 × 900, 1024 × 768 e 800 × 600. Nenhum descritor hidraw aberto no processo.
 - `ALLOY_VATA_READ=helper ALLOY_VATA_WRITE=enabled` sem o auxiliar instalado: falha fechada com "O auxiliar de acesso ao teclado não está instalado.", sem valores, seletor indisponível e nenhum hidraw aberto. Dois temas nas três resoluções.
