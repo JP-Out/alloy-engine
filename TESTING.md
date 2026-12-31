@@ -3661,6 +3661,37 @@ Em 30/12/2026, em contêiner sem tela, com o aplicativo Dev compilado em demonst
 
 O foco ficou no botão usado nos seis casos.
 
+## REF-100 — Motor de tela e fluidez
+
+31/12/2026. A mesma interface, com dados simulados, aberta no WebKitGTK do sistema e no do pacote da 0.6.0, em 1920 × 1080. Conta os quadros em 450 ms a partir do clique.
+
+**No computador do usuário**, com a placa real (amdgpu, Mesa 26.3.1), a 165 Hz e fora da tela, três rodadas alternadas. Medianas:
+
+| Ação | Sistema, 2.54.4 | Pacote, 2.52.6 |
+| --- | --- | --- |
+| Abrir um aparelho | 70 | 63 |
+| Voltar | 74 | 69 |
+| Abrir as Configurações | 57 | 41 |
+| Fechar as Configurações | 61 | 59 |
+
+O processo web do pacote gastou cerca de 15% mais processador.
+
+**O que isso não prova.** Os quadros que chegaram à janela empataram, talvez por limite do compositor usado na medição, que não é o Hyprland. A v0.5.0 em si não foi medida. A 60 Hz, os dois motores empatam em tudo. O computador tinha outra conta em uso.
+
+**Escolha do motor**, no Alloy compilado dentro do pacote da 0.6.0, num Arch com WebKitGTK 2.54.6, sem placa de vídeo:
+
+| Caso | Motor usado |
+| --- | --- |
+| Motor do sistema mais novo | Sistema, sem variáveis do pacote no processo web |
+| Sem o WebKitGTK no sistema | Pacote |
+| Falta uma biblioteca de que o motor do sistema precisa | Pacote |
+| `ALLOY_MOTOR=pacote` | Pacote |
+| Sem a biblioteca da bandeja no sistema | Sistema; a janela abre |
+
+A resposta ao motor mais velho foi conferida pela pergunta interna `--conferir-motor`. A abertura ficou cerca de 70 ms mais longa, medida uma vez.
+
+**Falta:** a comparação às cegas na tela do usuário; o ícone da bandeja com o motor do sistema; o pacote gerado do zero; Fedora, Debian e openSUSE.
+
 ## Roteiro dos testes que faltam nos aparelhos
 
 31/12/2026, ensaio com o pacote da 0.6.0 num computador simulado (Arch, PipeWire isolado e os três aparelhos falsos). **Nada disto foi visto nos aparelhos reais.**

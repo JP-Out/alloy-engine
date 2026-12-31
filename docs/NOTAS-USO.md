@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Evitar textos explicativos sobre o funcionamento interno da interface (tooltips e notas do tipo "como isso funciona"): manter apenas mensagens curtas que informem um fato ou um estado úteis ao usuário. Manter tudo padronizado: usar somente as cores, os tamanhos e os espaçamentos já definidos no Design System (quadro Foundations do Figma: https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65), sem inventar valores novos; se faltar um valor, defini-lo primeiro no Figma a partir dos tokens existentes. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 2 referências pendentes — nenhuma de interface, 1 de lógica e 1 de prototipação.
+**Resumo:** 4 referências pendentes — nenhuma de interface, 3 de lógica e 1 de prototipação.
 
 ## Ordem de execução
 
@@ -570,6 +570,30 @@ Ajustes de aparência, layout e padronização de componentes com referência vi
 - **Critérios de aceite:** O ícone da bandeja é branco, do mesmo tamanho de antes; os outros ícones do Alloy continuam azuis.
 - **Relacionada:** REF-021.
 - **Evidência:** pedido do usuário por voz em 25/12/2026.
+
+### REF-100 — Animações menos fluidas na v0.6.0
+
+- **Data:** 31/12/2026
+- **Status:** Implementada, à espera da comparação na tela do usuário e do merge.
+- **Área:** Aplicativo inteiro, na instalação sem gerenciador de pacotes
+- **Categoria:** Lógica e comportamento funcional
+- **Comportamento anterior:** O usuário achou as animações mais lentas que na v0.5.0. A duração e o código delas são os mesmos nas duas versões.
+- **Causa provável:** A v0.5.0 usava o WebKitGTK do sistema (2.54 no Arch). O pacote da v0.6.0 leva o 2.52.6 do Ubuntu 24.04, que gasta mais processador e atualiza menos quadros. Os números são de uma medição fora da tela; falta a prova na tela real.
+- **Solução:** O Alloy instalado usa o WebKitGTK do sistema quando ele carrega inteiro e é igual ou mais novo que o do pacote. Nas outras máquinas, segue com o do pacote. `ALLOY_MOTOR=pacote` força o do pacote.
+- **Critérios de aceite:** Com o motor do sistema disponível, ele é o carregado; sem ele, mais velho ou incompleto, o Alloy abre com o do pacote; o usuário vê diferença na comparação às cegas.
+- **Resultado:** [validação da REF-100](../TESTING.md#ref-100--motor-de-tela-e-fluidez).
+- **Relacionadas:** REF-070, REF-089, REF-101.
+
+### REF-101 — Falha do WebKit ao sair pela bandeja
+
+- **Data:** 31/12/2026
+- **Status:** Pendente. Vista uma vez no computador do usuário, na v0.6.0.
+- **Área:** Encerramento do aplicativo
+- **Categoria:** Lógica e comportamento funcional
+- **Comportamento observado:** Ao sair pela bandeja, o processo web terminou com falha de segmentação, já no encerramento. O volume voltou e o Alloy reabriu normal. As outras saídas do dia não falharam.
+- **O que se sabe:** A pilha passa pelo WebKitGTK do pacote e pelo Mesa do sistema. A mistura dos dois como causa é hipótese. A REF-100 deixa de misturá-los onde o motor do sistema é usado, mas isso não prova que a falha some.
+- **Próximo passo:** Acompanhar as saídas da próxima versão; se repetir, comparar a pilha.
+- **Relacionada:** REF-100.
 
 ### REF-096 — Aviso de Importar, Exportar e Restaurar fora de vista
 
