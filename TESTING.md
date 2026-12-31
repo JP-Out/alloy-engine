@@ -3353,7 +3353,21 @@ O roteiro da sessão rodou inteiro num Arch em contêiner, com a 0.5.0 do pacman
 | Voltar para a 0.5.0 | Passou, com a linha do Hyprland devolvida |
 | Assinar, publicar e instalar pelo comando oficial, com um GitHub simulado | Duas passagens limpas; senha errada, envio cortado e arquivo alterado no envio não publicam nada |
 
-**Falta:** a sessão com os aparelhos reais, no Hyprland com GPU, e o download pelo GitHub.
+**Falta:** o download pelo GitHub.
+
+### Candidata no computador do responsável (31/12/2026)
+
+Pacote do commit `57e7e86`, no Hyprland com GPU e os três aparelhos reais, terminada à 01:18 (-03). Nada foi gravado nos aparelhos.
+
+| Item | Resultado |
+| --- | --- |
+| Chave de assinatura | Criada pelo responsável, com senha, e provada com uma assinatura. Só a parte pública entrou no repositório |
+| Troca da 0.5.0 do pacman | Passou. O pacote antigo saiu, e a linha do Hyprland abre o lançador novo |
+| Home e **Sobre** | Os três aparelhos aparecem, e o commit é o da candidata |
+| Painel do VATA PRO na segunda abertura (REF-093) | Parado, com 322 px |
+| Religar a base, o receptor do mouse e o teclado | O acesso aos três volta com as regras de `/etc`, e eles reaparecem na Home |
+| Ícone na barra e no menu (REF-095) | Do tamanho dos vizinhos, visto pelo responsável |
+| Headset no suporte com os Controles abertos (REF-091 e REF-094) | **Não testado**, por escolha do responsável. As correções seguem provadas só com headset simulado |
 
 ### Teste da devolução do volume (31/12/2026)
 

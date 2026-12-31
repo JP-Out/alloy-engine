@@ -1030,7 +1030,7 @@ Ajustes de regras, estados, navegação e interação. Inclui, futuramente, regr
 ### REF-089 — Instalar e atualizar o Alloy em quase todo Linux
 
 - **Data:** 29/12/2026
-- **Status:** Pendente. Programada e testada em contêineres; o repositório público existe desde 30/12/2026. Faltam a chave de assinatura e o teste no computador do usuário. Na Onda 9 (v0.6.0).
+- **Status:** Pendente. Programada e testada em contêineres; o repositório público existe desde 30/12/2026. A chave de assinatura foi criada, e a troca da 0.5.0 pela candidata passou no computador do usuário em 31/12/2026. Falta publicar a `v0.6.0`. Na Onda 9 (v0.6.0).
 - **Área:** Empacotamento e distribuição
 - **Categoria:** Lógica e comportamento funcional
 - **Comportamento atual:** Cada versão é instalada com `pacman -U` e o caminho do arquivo baixado da release.
