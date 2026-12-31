@@ -3633,6 +3633,18 @@ O ensaio achou e corrigiu: `permissoes.sh` parava quando o udev não estava roda
 
 **Não ensaiado:** aparelhos reais com as regras em `/etc` e o auxiliar em `/var/lib`, Hyprland com GPU, janela de senha real, download pelo GitHub, openSUSE com ambiente gráfico e a troca do pacote do Arch já instalado para este formato.
 
+### Pacote final, antes da assinatura (31/12/2026)
+
+Compilado do merge `cbbf796`, num Ubuntu 24.04 limpo. AppImage com SHA256 `690fd197a73ee2e71710d6f6b7bd98d358731af5c0acb00d5e3c27aa47305e8f`.
+
+| Verificação, no Arch simulado, com um GitHub de mentira e chave de ensaio | Resultado |
+| --- | --- |
+| Assinar, publicar, instalar pelo comando oficial por cima da candidata e conferir **Sobre**, com só o descritor do A50 trocado pelo do simulador | Passou duas vezes, com os três aparelhos na Home |
+| O mesmo, com o pacote idêntico ao que será publicado | Passou, menos o headset na Home: o pacote real não reconhece o A50 simulado |
+| Fontes | A lista é idêntica à do arquivo já baixado, que foi reaproveitado |
+
+**Falta:** a assinatura com a chave de verdade e o download pelo GitHub.
+
 ## REF-095 — Tamanho do ícone
 
 Em 30/12/2026, em contêiner sem tela, com o aplicativo Dev compilado em demonstração, sem aparelhos.
