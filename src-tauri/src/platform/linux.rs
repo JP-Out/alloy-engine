@@ -181,28 +181,36 @@ fn item_registered() -> bool {
     let Ok(connection) = gio::bus_get_sync(gio::BusType::Session, gio::Cancellable::NONE) else {
         return false;
     };
-    items
-        .iter()
-        .filter_map(|item| item.split_once('/'))
-        .any(|(service, path)| {
-            // tray-icon prefixes the configured ID when constructing its AppIndicator.
-            path.rsplit('/').next() == Some(item.as_str())
-                && connection
-                    .call_sync(
-                        Some("org.freedesktop.DBus"),
-                        "/org/freedesktop/DBus",
-                        "org.freedesktop.DBus",
-                        "GetConnectionUnixProcessID",
-                        Some(&(service,).to_variant()),
-                        None,
-                        gio::DBusCallFlags::NO_AUTO_START,
-                        180,
-                        gio::Cancellable::NONE,
-                    )
-                    .ok()
-                    .and_then(|reply| reply.try_child_get::<u32>(0).ok().flatten())
-                    == Some(std::process::id())
+    items.iter().any(|registered| {
+        is_own_item(registered, &item, |service| {
+            connection
+                .call_sync(
+                    Some("org.freedesktop.DBus"),
+                    "/org/freedesktop/DBus",
+                    "org.freedesktop.DBus",
+                    "GetConnectionUnixProcessID",
+                    Some(&(service,).to_variant()),
+                    None,
+                    gio::DBusCallFlags::NO_AUTO_START,
+                    180,
+                    gio::Cancellable::NONE,
+                )
+                .ok()
+                .and_then(|reply| reply.try_child_get::<u32>(0).ok().flatten())
         })
+    })
+}
+
+/// `registered` is what the watcher publishes: bus name and object path together.
+/// The GNOME extension publishes the path alone, without the owner. The path has
+/// the ID of this channel, which only opens once, so it is enough there.
+fn is_own_item(registered: &str, item: &str, owner: impl Fn(&str) -> Option<u32>) -> bool {
+    let Some((service, path)) = registered.split_once('/') else {
+        return false;
+    };
+    // tray-icon prefixes the configured ID when constructing its AppIndicator.
+    path.rsplit('/').next() == Some(item)
+        && (service.is_empty() || owner(service) == Some(std::process::id()))
 }
 
 /// Tray icon: the white 03B symbol (Figma "03B / Mono claro": the geometry of
@@ -523,6 +531,21 @@ mod tests {
         // Found: nothing watches the host any more, so closing it opens nothing.
         assert_eq!(tray_start(true, soon), TrayStart::Settled);
         assert_eq!(tray_start(true, TRAY_PATIENCE * 9), TrayStart::Settled);
+    }
+
+    #[test]
+    fn recognizes_its_own_tray_item_in_each_watcher() {
+        let item = "tray_icon_tray_app_alloy_engine";
+        let path = format!("/org/ayatana/NotificationItem/{item}");
+        let own = |registered: &str, owner| is_own_item(registered, item, |_| owner);
+        // KDE and Waybar publish the bus name too, whose owner has to be this process.
+        assert!(own(&format!(":1.24{path}"), Some(std::process::id())));
+        assert!(!own(&format!(":1.24{path}"), Some(1)));
+        assert!(!own(&format!(":1.24{path}"), None));
+        // The GNOME extension publishes only the path.
+        assert!(own(&path, None));
+        assert!(!own(&format!("{path}_dev"), None));
+        assert!(!own(":1.24", None));
     }
 
     #[test]

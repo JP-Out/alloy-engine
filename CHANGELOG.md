@@ -11,6 +11,9 @@ A seção _Não publicado_ acumula o que já está na `main`. O PR _Prepara a re
 - Fluidez: o Alloy usa o motor de tela (WebKitGTK) do sistema quando ele é igual ou mais novo que o do pacote, como na 0.5.0. Nas outras máquinas, segue com o do pacote.
 - Configurações: o aviso de que Importar, Exportar ou Restaurar deu certo ou falhou aparece na tela. Antes, ficava abaixo da área visível quando o botão estava perto do fim da janela.
 - Bibliotecas: `serde_json` 1.0.157, com três correções de segurança na leitura de arquivos JSON.
+- GNOME: com a extensão AppIndicator, fechar a janela deixa o Alloy na bandeja. Antes, encerrava.
+- GNOME: abrir o Alloy de novo pelo atalho traz a janela minimizada. Quem já tem a 0.6.0 precisa rodar o instalador outra vez para receber o atalho novo.
+- Instalação: avisa quando falta a biblioteca `libGLESv2`, sem a qual a janela abre em branco.
 
 ## [0.6.0] - 2026-12-31
 

@@ -12,7 +12,7 @@ O documento é único e organizado pelo tipo principal de trabalho, não pela te
 
 Quando uma referência envolve mais de um tipo de trabalho, mantê-la na categoria principal e explicitar as fases e dependências na própria entrada, sem duplicar identificadores. Não implementar itens dependentes de prototipação antes da aprovação visual. Preservar as funções existentes, a acessibilidade e as especificações de hardware. Evitar textos explicativos sobre o funcionamento interno da interface (tooltips e notas do tipo "como isso funciona"): manter apenas mensagens curtas que informem um fato ou um estado úteis ao usuário. Manter tudo padronizado: usar somente as cores, os tamanhos e os espaçamentos já definidos no Design System (quadro Foundations do Figma: https://www.figma.com/design/BPqIR4TuYpbu9PRTdNOp88/Alloy-Engine-%E2%80%94-Home-Dashboard?node-id=2-65), sem inventar valores novos; se faltar um valor, defini-lo primeiro no Figma a partir dos tokens existentes. Durante o refinamento, revisar a situação atual de cada item, executar as mudanças aplicáveis, validar os critérios de aceite e atualizar o status. Não iniciar alterações apenas pelo registro de uma nova observação.
 
-**Resumo:** 4 referências pendentes — nenhuma de interface, 3 de lógica e 1 de prototipação.
+**Resumo:** 2 referências pendentes — nenhuma de interface, 1 de lógica e 1 de prototipação.
 
 ## Ordem de execução
 
@@ -193,16 +193,30 @@ Escopo aprovado pelo usuário em 29/12/2026. Os itens são independentes e podem
 
 | Ordem | REF     | O que é                                                        | Depende de                                                        |
 | ----- | ------- | -------------------------------------------------------------- | ----------------------------------------------------------------- |
-| 1     | REF-089 | Instalar com um comando em quase todo Linux e atualizar pelo app | Chave de assinatura e teste no computador do usuário              |
+| 1     | REF-089 | Instalar com um comando em quase todo Linux e atualizar pelo app | Concluída (v0.6.0) |
 | 2     | REF-091 | Casos restantes em que desligar ou acoplar o headset trava a base | Concluída (PR #159) |
 | 3     | REF-090 | Menos estalo ao trocar de slot pelo Alloy                      | Encerrada sem mudança: a pausa não reduziu o estalo no teste de ouvido |
 | 4     | REF-092 | Aviso de gravação recusada por bateria baixa no mouse          | Concluída (PR #158) |
 | 5     | REF-093 | Painel de iluminação do VATA sem mudar de altura               | Concluída (PR #156) |
 | 6     | REF-094 | Base do A50 bloqueada por uma resposta inválida ao pôr o headset no suporte | Concluída (PR #162) |
 
-Os testes físicos que faltam ficam para uma sessão só, no fim da onda. A aprovação do escopo não autoriza gravar nos aparelhos nem instalar nada no computador do usuário.
+**Situação em 31/12/2026:** onda concluída, com a `v0.6.0` publicada. No uso real, o headset foi ao suporte sem travar a base, mas o registro não prova que as correções das REFs 091 e 094 agiram ([resultado](../TESTING.md#aparelhos-reais-com-a-v060-31122026)).
+
+A aprovação do escopo não autoriza gravar nos aparelhos nem instalar nada no computador do usuário.
 
 **Fora da v0.6.0:** a REF-051 segue guardada, assim como o remapeamento de botões do mouse, de que ela depende. AUR também fica fora. Em 29/12/2026, o usuário decidiu abrir o projeto num repositório público novo, sob a GPL 3.0 ([política de release](../RELEASE_POLICY.md#10-github-releases)).
+
+### Onda 10 — Acabamento da versão pública
+
+Escolhida pelo usuário em 31/12/2026, depois da v0.6.0. Não usa os aparelhos.
+
+| Ordem | REF     | O que é                                                                 | Depende de                                    |
+| ----- | ------- | ----------------------------------------------------------------------- | --------------------------------------------- |
+| 1     | —       | Modelos de relato, política de segurança e alerta de bibliotecas        | Avisos privados ligados no GitHub pelo usuário |
+| 2     | —       | Ensaio em GNOME e KDE completos ([resultado](../TESTING.md#onda-10--gnome-e-kde)) | —                                             |
+| 3     | REF-097 | Bandeja no GNOME                                                        | Achado no ensaio                              |
+| 4     | REF-098 | Abrir de novo traz a janela no GNOME                                    | Achado no ensaio                              |
+| 5     | REF-099 | Instalação avisa quando falta a biblioteca gráfica                      | Achado no ensaio                              |
 
 ## Interface e consistência visual
 
@@ -574,11 +588,11 @@ Ajustes de aparência, layout e padronização de componentes com referência vi
 ### REF-100 — Animações menos fluidas na v0.6.0
 
 - **Data:** 31/12/2026
-- **Status:** Implementada, à espera da comparação na tela do usuário e do merge.
+- **Status:** Em revisão no [PR #8](https://github.com/JP-Out/alloy-engine/pull/8), à espera do merge. Na comparação às cegas, em 31/12/2026, o usuário achou mais fluido o motor do sistema.
 - **Área:** Aplicativo inteiro, na instalação sem gerenciador de pacotes
 - **Categoria:** Lógica e comportamento funcional
 - **Comportamento anterior:** O usuário achou as animações mais lentas que na v0.5.0. A duração e o código delas são os mesmos nas duas versões.
-- **Causa provável:** A v0.5.0 usava o WebKitGTK do sistema (2.54 no Arch). O pacote da v0.6.0 leva o 2.52.6 do Ubuntu 24.04, que gasta mais processador e atualiza menos quadros. Os números são de uma medição fora da tela; falta a prova na tela real.
+- **Causa:** A v0.5.0 usava o WebKitGTK do sistema (2.54 no Arch). O pacote da v0.6.0 leva o 2.52.6 do Ubuntu 24.04, que gasta mais processador e atualiza menos quadros. A medição no computador do usuário e a comparação às cegas na tela dele apontam para o mesmo lado.
 - **Solução:** O Alloy instalado usa o WebKitGTK do sistema quando ele carrega inteiro e é igual ou mais novo que o do pacote. Nas outras máquinas, segue com o do pacote. `ALLOY_MOTOR=pacote` força o do pacote.
 - **Critérios de aceite:** Com o motor do sistema disponível, ele é o carregado; sem ele, mais velho ou incompleto, o Alloy abre com o do pacote; o usuário vê diferença na comparação às cegas.
 - **Resultado:** [validação da REF-100](../TESTING.md#ref-100--motor-de-tela-e-fluidez).
@@ -1067,7 +1081,7 @@ Ajustes de regras, estados, navegação e interação. Inclui, futuramente, regr
 ### REF-089 — Instalar e atualizar o Alloy em quase todo Linux
 
 - **Data:** 29/12/2026
-- **Status:** Pendente. Programada e testada em contêineres; o repositório público existe desde 30/12/2026. A chave de assinatura foi criada, e a troca da 0.5.0 pela candidata passou no computador do usuário em 31/12/2026. Falta publicar a `v0.6.0`. Na Onda 9 (v0.6.0).
+- **Status:** Concluída (31/12/2026, publicação da [v0.6.0](https://github.com/JP-Out/alloy-engine/releases/tag/v0.6.0), autorizada pelo usuário e instalada no computador dele pelo comando oficial). Na Onda 9 (v0.6.0). A atualização pelo aviso do aplicativo só foi vista em contêineres: a primeira de verdade será a da próxima versão.
 - **Área:** Empacotamento e distribuição
 - **Categoria:** Lógica e comportamento funcional
 - **Comportamento atual:** Cada versão é instalada com `pacman -U` e o caminho do arquivo baixado da release.
@@ -2270,6 +2284,40 @@ Resultado salvo, no fluxo principal (tema escuro; headset, mouse e teclado): Hom
 - **Correção:** Sobre passa a ser uma lista de descrição (`dl`), com um `dt` e um `dd` por linha e as mesmas classes.
 - **Critérios de aceite:** O leitor de tela lê cada rótulo com o seu valor, no WebKitGTK real, sem mudança visual.
 - **Resultado:** [validação da REF-076](../TESTING.md#ref-076--sobre-no-leitor-de-tela).
+
+### REF-097 — No GNOME, o Alloy encerra em vez de ir para a bandeja
+
+- **Data:** 31/12/2026
+- **Status:** Em revisão, à espera do merge.
+- **Área:** Bandeja e janela
+- **Categoria:** Lógica e comportamento funcional
+- **Comportamento anterior:** Com a extensão AppIndicator, o ícone aparecia, mas fechar a janela encerrava o Alloy, mesmo com "Minimizar para a bandeja" escolhido.
+- **Causa:** A extensão publica só o caminho do ícone, sem o nome no barramento que o KDE e a Waybar publicam. O Alloy não reconhecia o próprio ícone.
+- **Solução:** Sem o nome, vale o caminho, que traz o identificador do canal. Com o nome, o processo continua conferido.
+- **Critérios de aceite:** Fechar deixa o Alloy na bandeja; Abrir, Sair e "Iniciar minimizado" funcionam; sem a extensão, fechar encerra, como avisa a tela.
+- **Relacionadas:** REF-069, REF-079.
+
+### REF-098 — No GNOME, abrir o Alloy de novo não traz a janela minimizada
+
+- **Data:** 31/12/2026
+- **Status:** Em revisão, à espera do merge.
+- **Área:** Atalho do aplicativo
+- **Categoria:** Lógica e comportamento funcional
+- **Comportamento anterior:** Com a janela minimizada, uma nova abertura pelo atalho não a trazia.
+- **Causa:** O atalho não declarava `StartupNotify`, e o GNOME abria o Alloy sem a autorização de trazer a janela.
+- **Solução:** `StartupNotify=true` no atalho. Uma instalação da 0.6.0 só recebe o atalho novo ao rodar o instalador outra vez, porque a atualização pelo aplicativo não o troca.
+- **Critérios de aceite:** Aberto de novo pelo atalho, o Alloy volta com foco, minimizado ou na bandeja.
+
+### REF-099 — Janela em branco quando falta a libGLESv2
+
+- **Data:** 31/12/2026
+- **Status:** Em revisão, à espera do merge.
+- **Área:** Instalação
+- **Categoria:** Lógica e comportamento funcional
+- **Comportamento anterior:** Num Ubuntu 26.04 com um KDE enxuto, o Alloy instalava sem aviso e abria em branco.
+- **Causa:** O pacote usa a `libGLESv2` do sistema, que esse KDE não traz. O GNOME sempre a tem.
+- **Solução:** O instalador para antes de baixar e diz qual pacote instalar.
+- **Relacionada:** REF-089.
 
 ### REF-079 — O Alloy abre sozinho ao encerrar a barra
 

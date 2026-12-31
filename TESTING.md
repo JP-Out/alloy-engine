@@ -3353,8 +3353,6 @@ O roteiro da sessão rodou inteiro num Arch em contêiner, com a 0.5.0 do pacman
 | Voltar para a 0.5.0 | Passou, com a linha do Hyprland devolvida |
 | Assinar, publicar e instalar pelo comando oficial, com um GitHub simulado | Duas passagens limpas; senha errada, envio cortado e arquivo alterado no envio não publicam nada |
 
-**Falta:** o download pelo GitHub.
-
 ### Candidata no computador do responsável (31/12/2026)
 
 Pacote do commit `57e7e86`, no Hyprland com GPU e os três aparelhos reais, terminada à 01:18 (-03). Nada foi gravado nos aparelhos.
@@ -3633,6 +3631,46 @@ O ensaio achou e corrigiu: `permissoes.sh` parava quando o udev não estava roda
 
 **Não ensaiado:** aparelhos reais com as regras em `/etc` e o auxiliar em `/var/lib`, Hyprland com GPU, janela de senha real, download pelo GitHub, openSUSE com ambiente gráfico e a troca do pacote do Arch já instalado para este formato.
 
+### Pacote final, antes da assinatura (31/12/2026)
+
+Compilado do merge `cbbf796`, num Ubuntu 24.04 limpo. AppImage com SHA256 `690fd197a73ee2e71710d6f6b7bd98d358731af5c0acb00d5e3c27aa47305e8f`.
+
+| Verificação, no Arch simulado, com um GitHub de mentira e chave de ensaio | Resultado |
+| --- | --- |
+| Assinar, publicar, instalar pelo comando oficial por cima da candidata e conferir **Sobre**, com só o descritor do A50 trocado pelo do simulador | Passou duas vezes, com os três aparelhos na Home |
+| O mesmo, com o pacote idêntico ao que será publicado | Passou, menos o headset na Home: o pacote real não reconhece o A50 simulado |
+| Fontes | A lista é idêntica à do arquivo já baixado, que foi reaproveitado |
+
+### Pacote da release v0.6.0 (31/12/2026)
+
+| Verificação | Resultado |
+| --- | --- |
+| Tag | Anotada `v0.6.0`, no merge `cbbf796` |
+| Release | Publicada às 10:24 (-03), com sete arquivos |
+| Baixados do GitHub, em outra máquina: pacote, assinatura, `latest.json`, `instalar.sh` e `FONTES.txt` | Iguais ao `SHA256SUMS` |
+| Arquivo das fontes (515 MB) | O SHA256 informado pelo GitHub é o do `SHA256SUMS` |
+| Assinatura do pacote publicado, com a chave do repositório | Confere, e é a mesma do `latest.json` |
+| Instalação no computador do responsável, pelo comando oficial, por cima da candidata | Passou, sem pedir a senha do computador. **Sobre** mostra a versão final, e os três aparelhos aparecem |
+
+**Sem prova:** atualizar pelo aviso do aplicativo, com o GitHub de verdade, até a próxima versão; e a janela de senha do sistema.
+
+### Aparelhos reais com a v0.6.0 (31/12/2026)
+
+Feito pelo responsável, no Hyprland, com a versão publicada.
+
+| Item | Resultado |
+| --- | --- |
+| Cabeçalho no Hyprland, sem os botões da janela (REF-074) | Passou |
+| Balanço numa ponta: queda do Alloy, base sem USB e saída pela bandeja (REF-018) | Passou, com o volume do Chat de volta a 1 nos três casos |
+| Tirar a base e o receptor do mouse (REF-077) | Passou. Os avisos aparecem, e os aparelhos voltam sozinhos |
+| Teclas pressionadas no desenho do teclado (REF-043) | Passou |
+| Headset no suporte com os Controles abertos, das 10:31 às 10:36 (-03) | A base não travou, e o responsável viu **Carregando**. O registro não tem bloqueio, recusa nem `answer_...` |
+
+**O que isso não prova (REFs 091 e 094).** O Alloy não registra quando o headset entra no suporte. Sem uma recusa no registro, não dá para dizer que a correção agiu: o resultado é só "sem travar no uso real".
+
+- **REF-094, indício:** às 01:23:23 (-03) do mesmo dia, o registro tem `answer_da_status_1_length_28`, uma recusa da base que não virou bloqueio. Não se sabe o que o headset fazia nessa hora.
+- **REF-091:** a resposta que não chega continua testada só no simulado.
+
 ## REF-095 — Tamanho do ícone
 
 Em 30/12/2026, em contêiner sem tela, com o aplicativo Dev compilado em demonstração, sem aparelhos.
@@ -3690,7 +3728,9 @@ O processo web do pacote gastou cerca de 15% mais processador.
 
 A resposta ao motor mais velho foi conferida pela pergunta interna `--conferir-motor`. A abertura ficou cerca de 70 ms mais longa, medida uma vez.
 
-**Falta:** a comparação às cegas na tela do usuário; o ícone da bandeja com o motor do sistema; o pacote gerado do zero; Fedora, Debian e openSUSE.
+**Comparação às cegas**, na tela do usuário, no Hyprland, em 31/12/2026: o Alloy 0.6.0 instalado foi aberto duas vezes, em ordem sorteada, uma com cada motor. Ele achou a primeira mais fluida, e a primeira era a do sistema. Foi uma comparação só.
+
+**Falta:** o ícone da bandeja com o motor do sistema; o pacote gerado do zero; Fedora, Debian e openSUSE.
 
 ## Roteiro dos testes que faltam nos aparelhos
 
@@ -3703,3 +3743,23 @@ O roteiro passou inteiro duas vezes seguidas, sem gravação no headset, no tecl
 - **REF-077:** sem a base ou sem o receptor do mouse, a tela diz que o dispositivo está indisponível e volta sozinha.
 
 **Em aberto:** ao desconectar a base com o balanço numa ponta, o Alloy não devolve o volume quando ela volta, porque saídas novas começam com o balanço no centro. O volume depende do que o PipeWire repõe. O roteiro mede isso no A50.
+
+## Onda 10 — GNOME e KDE
+
+31/12/2026, em contêineres com systemd e a sessão completa, em Wayland, sem tela, sem placa de vídeo e sem aparelhos. Pacote da 0.6.0 instalado pelo `instalar.sh`; depois, o binário corrigido no lugar.
+
+| Caso | GNOME (Arch) | KDE Plasma 6.6 (Ubuntu 26.04) |
+| --- | --- | --- |
+| Instalar, abrir, uma barra só, maximizar, restaurar e minimizar | Passou | Passou |
+| Fechar com "Minimizar para a bandeja" | Encerrava; corrigido (REF-097) | Passou |
+| Abrir e Sair pelo menu da bandeja | Passou, com a correção | Passou |
+| Abrir de novo com a janela minimizada | Não trazia; corrigido (REF-098) | Passou |
+| Início automático minimizado, com bandeja | Passou, com a correção | Não ensaiado |
+| Início automático minimizado, sem bandeja: a janela aparece | Passou | Não ensaiado |
+| Reiniciar o Plasma com o Alloy na bandeja | — | A janela não abre, e o ícone volta |
+
+- **REF-098:** com `StartupNotify=true`, o binário antigo já traz a janela. A mudança é só no atalho.
+- **REF-099:** sem a `libGLESv2`, a árvore de acessibilidade só tinha a janela, sem conteúdo; com ela, o conteúdo aparece. O instalador novo para no Ubuntu sem a biblioteca e segue nos outros dois.
+- **Alerta de bibliotecas:** `cargo audit` reprova o `Cargo.lock` da 0.6.0, com as três falhas da `serde_json`, e passa no atual. `npm audit` não acusa nada.
+
+**Limites.** O login e o início automático foram simulados com o comando do atalho. Não foram ensaiados X11, notificações, seletor de arquivos nem aparelhos nesses ambientes. No Plasma 6.8 do Arch, o KWin não abre sem placa de vídeo.
