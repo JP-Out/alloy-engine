@@ -367,7 +367,7 @@ A partir da 0.4.0, o pacote instala `packaging/logitech-dex/72-alloy-engine-dex.
 curl -fsSL https://github.com/JP-Out/alloy-engine/releases/latest/download/instalar.sh | sh
 ```
 
-O endereço só responde quando o repositório for público. O pacote do Arch continua possível, mas não se atualiza sozinho.
+O endereço responde a partir da release `v0.6.0`. O pacote do Arch ainda pode ser gerado, mas não se atualiza sozinho e não entra nas releases.
 
 | Item | Como é |
 | --- | --- |
@@ -379,9 +379,11 @@ O endereço só responde quando o repositório for público. O pacote do Arch co
 | Senha nas atualizações | Só quando muda o que `permissoes.sh` instala. `permissoes-id.sh` calcula essa identidade pelas fontes |
 | Remover | O mesmo comando, com `sh -s remover` no fim. Os ajustes pessoais ficam |
 
-**Licenças.** O AppImage leva WebKitGTK, GTK e outras bibliotecas do Ubuntu, algumas em LGPL. `licencas.sh` descobre de que pacote veio cada arquivo e inclui as licenças em `usr/share/doc/`. `FONTES.txt`, no pacote e na release, traz a versão de cada uma e onde baixar o código-fonte. Uma biblioteca sem origem conhecida interrompe a geração. `fontes.sh` baixa, nas versões exatas, o código-fonte de todas (97 fontes, 510 MB em 29/12/2026) para `Alloy-Engine-X.Y.Z-fontes.tar`, publicado em cada release. Falta decidir como publicar a fonte da libfuse que vem no início do AppImage (type2-runtime). `LICENSE` e `THIRD_PARTY_LICENSES.txt` entram quando existirem na raiz.
+**Licenças.** O AppImage leva WebKitGTK, GTK e outras bibliotecas do Ubuntu, algumas em LGPL. `licencas.sh` descobre de que pacote veio cada arquivo e inclui as licenças em `usr/share/doc/`. `FONTES.txt`, no pacote e na release, traz a versão de cada uma e onde baixar o código-fonte. Uma biblioteca sem origem conhecida interrompe a geração. `fontes.sh` baixa, nas versões exatas, o código-fonte de todas (97 fontes, 510 MB em 29/12/2026) para `Alloy-Engine-X.Y.Z-fontes.tar`, publicado em cada release. `LICENSE` e `THIRD_PARTY_LICENSES.txt` também entram no pacote.
 
-**Assinatura.** Cada AppImage é assinado (minisign, pelo `tauri signer`), e o Alloy recusa uma atualização cuja assinatura não corresponda a `packaging/appimage/update.pub`. A chave privada fica só com o responsável, com cópia fora do computador, e nunca entra no Git, em conversa ou em log. Quem a perde não consegue mais atualizar as instalações existentes: cada pessoa teria de rodar o instalador de novo. Enquanto `update.pub` estiver vazio, `empacotar.sh` recusa gerar a release e o aplicativo mostra que a instalação não se atualiza.
+**Início do AppImage.** O programa que extrai o pacote é o type2-runtime, do projeto AppImage, com a libfuse (LGPL), o squashfuse e outras bibliotecas. `runtime.txt` fixa a versão e a soma dele e das fontes: `empacotar.sh` recusa outro runtime, `fontes.sh` põe o código do type2-runtime, da libfuse e do squashfuse no mesmo tar, e `runtime-licencas.txt` leva as licenças no pacote.
+
+**Assinatura.** Cada AppImage é assinado (minisign, pelo `tauri signer`), e o Alloy recusa uma atualização cuja assinatura não corresponda a `packaging/appimage/update.pub`. A chave privada fica só com o responsável, com cópia fora do computador, e nunca entra no Git, em conversa ou em log. Ela também não vai para a máquina que compila: `empacotar.sh` deixa a pasta sem assinatura, com as somas, e `assinar.sh` a termina no computador do responsável. Ele confere as somas, assina e recusa uma chave que não seja a que o pacote espera. Quem a perde não consegue mais atualizar as instalações existentes: cada pessoa teria de rodar o instalador de novo. Enquanto `update.pub` estiver vazio, `empacotar.sh` recusa gerar a release e o aplicativo mostra que a instalação não se atualiza.
 
 A primeira instalação confia no HTTPS do GitHub, porque o instalador e a soma vêm do mesmo lugar.
 
@@ -422,6 +424,7 @@ Toda mudança incompatível de dados ou comportamento aparece na seção *Incomp
 | `v0.3.0` | Refinamentos das Ondas 1 a 6 do [NOTAS-USO](docs/NOTAS-USO.md#ordem-de-execução), sem o mouse DEX |
 | `v0.4.0` | [Onda 7](docs/NOTAS-USO.md#ordem-de-execução): mouse DEX, balanço invertido, botões de janela e animações, conforme os gates |
 | `v0.5.0` | [Onda 8](docs/NOTAS-USO.md#ordem-de-execução): pesquisa nas Configurações, cor por tecla do VATA PRO, recarregamento suave e acertos |
+| `v0.6.0` | [Onda 9](docs/NOTAS-USO.md#ordem-de-execução): instalação com um comando em qualquer distribuição, atualização pelo aplicativo e acertos do A50. Primeira release pública |
 | Posteriores | Conforme o [plano](IMPLEMENTATION_PLAN.md#sequência-das-próximas-etapas), inclusive a Etapa 08 de integração e qualidade |
 
 **Decisão.** Etapas de desenvolvimento não estão vinculadas a releases. Uma etapa pode terminar sem release, e uma release pode reunir várias etapas.
@@ -437,7 +440,7 @@ Toda mudança incompatível de dados ou comportamento aparece na seção *Incomp
 7. Avaliação dos critérios de release (§9).
 8. PR *Prepara a release vX.Y.Z* (versão e changelog), com o mesmo CI e revisão.
 9. Tag anotada `vX.Y.Z` no commit de merge desse PR, criada pelo responsável.
-10. Geração do pacote a partir do checkout da tag, em ambiente limpo, com checksums (D4).
+10. Geração do pacote a partir do checkout da tag, em ambiente limpo, com checksums (D4), e assinatura no computador do responsável (§5.1).
 11. Instalação e aceite no sistema-alvo (§9).
 12. Publicação no GitHub Releases.
 13. Atualização voluntária da Stable instalada.
@@ -506,7 +509,7 @@ Uma release só é considerada apta à instalação quando:
 
 Cada release traz, quando aplicável:
 
-- `Alloy-Engine-X.Y.Z-x86_64.AppImage`, a assinatura `.sig`, `latest.json`, `instalar.sh` e `FONTES.txt`, gerados juntos por `packaging/appimage/empacotar.sh` no Ubuntu 24.04 (§5.1), e `Alloy-Engine-X.Y.Z-fontes.tar`, por `packaging/appimage/fontes.sh` na mesma máquina e no mesmo dia, porque versões antigas saem do repositório do Ubuntu. `latest.json` faz as instalações enxergarem a versão: publicar a release completa de uma vez, a partir de um rascunho;
+- `Alloy-Engine-X.Y.Z-x86_64.AppImage`, `instalar.sh` e `FONTES.txt`, gerados juntos por `packaging/appimage/empacotar.sh` no Ubuntu 24.04 (§5.1); a assinatura `.sig` e `latest.json`, de `packaging/appimage/assinar.sh`; e `Alloy-Engine-X.Y.Z-fontes.tar`, por `packaging/appimage/fontes.sh` na mesma máquina e no mesmo dia, porque versões antigas saem do repositório do Ubuntu. `latest.json` faz as instalações enxergarem a versão: publicar a release completa de uma vez, a partir de um rascunho;
 - o pacote `.pkg.tar.zst`, se houver, e o `SHA256SUMS`;
 - a versão, a tag e o commit de origem;
 - o changelog com *Incompatibilidades*, *Retorno para versões anteriores*, *Adicionado*, *Corrigido* e *Limitações conhecidas*;
@@ -515,14 +518,14 @@ Cada release traz, quando aplicável:
 - as capacidades físicas liberadas, com a combinação de firmware e o link da evidência;
 - as capacidades indisponíveis e o motivo.
 
-**Decisão (29/12/2026).** O projeto será aberto num repositório público novo, sob a GPL 3.0. O repositório anterior fica privado, com os PRs e as releases até a `v0.5.0`.
+**Decisão (29/12/2026).** O projeto foi aberto em 30/12/2026, num repositório público novo, sob a GPL 3.0. O repositório anterior fica privado, com os PRs e as releases até a `v0.5.0`.
 
 Tipos de release:
 
 - **Stable pessoal (até a `v0.5.0`):** release no repositório privado, marcada *Uso pessoal — não redistribuir*. Ela pode depender de recursos gráficos sem autorização de redistribuição registrada.
 - **Release pública:** exige licença do projeto, verificação de licenças transitivas, autorização dos recursos gráficos, pesquisa de marca e decisão de visibilidade ([DOCUMENTATION_REVIEW.md](DOCUMENTATION_REVIEW.md)). Antes de cada uma, rodar `npm run licenses:generate` e conferir se `THIRD_PARTY_LICENSES.txt` mudou.
 
-**Pendente.** Criar a chave de assinatura das atualizações (§5.1) e o repositório público.
+**Pendente.** Criar a chave de assinatura das atualizações (§5.1).
 
 ## 11. Decisões registradas e pendências
 

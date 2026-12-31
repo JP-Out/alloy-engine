@@ -86,16 +86,22 @@ Alterações nos DTOs do núcleo pedem `npm run contracts:generate` e revisão d
 
 ## Pacote para qualquer distribuição
 
-A instalação está no [README](../README.md#instalar), e o desenho dela, na [política de release](../RELEASE_POLICY.md#51-instalação-em-qualquer-distribuição). Para gerar os arquivos de uma release, no Ubuntu 24.04: `packaging/appimage/empacotar.sh <saída> <novidades-pt> <novidades-en>`.
+A instalação está no [README](../README.md#instalar), e o desenho dela, na [política de release](../RELEASE_POLICY.md#51-instalação-em-qualquer-distribuição). Para gerar os arquivos de uma release:
+
+```sh
+packaging/appimage/empacotar.sh <saída> <novidades-pt> <novidades-en>              # num Ubuntu 24.04 limpo
+packaging/appimage/fontes.sh <saída>/FONTES.txt <saída>/Alloy-Engine-X.Y.Z-fontes.tar  # na mesma máquina e no mesmo dia
+packaging/appimage/assinar.sh <saída> <chave-privada>                              # no computador de quem tem a chave
+```
 
 ## Pacote Arch Linux
 
-A Stable é distribuída por um pacote pacman gerado a partir de um commit ou tag, em chroot limpo (requer `devtools`):
+Alternativa à instalação acima, sem atualização pelo aplicativo e fora das releases desde a `v0.6.0`. O pacote pacman sai de um commit ou tag, em chroot limpo (requer `devtools`):
 
 ```sh
 packaging/arch/make-source.sh <tag-ou-commit> <diretório-de-build>   # origem identificada e PKGBUILD com sha256sums
 cd <diretório-de-build> && makechrootpkg -c -r <chroot>               # chroot criado com mkarchroot
-sudo pacman -U alloy-engine-0.5.0-1-x86_64.pkg.tar.zst                # instalação, por decisão do responsável
+sudo pacman -U alloy-engine-0.6.0-1-x86_64.pkg.tar.zst                # instalação, por decisão do responsável
 ```
 
 Detalhes, dependências e limites em [RELEASE_POLICY.md](../RELEASE_POLICY.md#5-empacotamento-inicial-para-arch-linux). O pacote instala a regra udev validada (`/usr/lib/udev/rules.d/70-alloy-engine.rules`), que concede acesso só ao hidraw da interface 06 do ASTRO A50 ao usuário da sessão ativa. Desde a 0.2.0, ele também instala o auxiliar `setgid alloy-hid` do VATA PRO (`/usr/lib/alloy-engine/alloy-hid-helper`), o grupo `alloy-hid` sem membros (`sysusers`), `/run/alloy-hid` (`tmpfiles`) e a regra `71-alloy-engine-vata.rules`, restrita à interface 01 do teclado e sem `uaccess`. A partir da 0.4.0, instala também a `72-alloy-engine-dex.rules`, que concede acesso só à interface de controle do mouse DEX e do receptor dele. Depois de instalar, reconecte o cabo USB da base, do teclado e do mouse, e o receptor. Para reverter, remova o pacote e reconecte todos ([detalhes](../RELEASE_POLICY.md#4-capacidades-físicas-na-stable) e [auxiliar do VATA PRO no pacote](../RELEASE_POLICY.md#auxiliar-do-vata-pro-no-pacote-076)).

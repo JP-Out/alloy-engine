@@ -3321,6 +3321,58 @@ O responsável aprovou o merge do PR #152, a tag, a publicação e a instalaçã
 | Sistema real | Instalado entre 01:09 e 01:10 por cima do terceiro candidato. O programa é idêntico ao do pacote, e **Sobre** mostra `80899f3`. Nada foi gravado nos aparelhos, e o Alloy do usuário voltou aberto |
 | Publicação | GitHub Releases `v0.5.0`, às 00:57 (horário de Brasília), com o ok do responsável, o pacote e o `SHA256SUMS`. O pacote baixado da release é idêntico ao local, e o SHA256 informado pela API é o mesmo |
 
+## Release v0.6.0
+
+### Ensaio da instalação (31/12/2026)
+
+Num Arch em contêiner, sem GPU e sem aparelhos, com a 0.5.0 instalada pelo pacman. Uma 0.6.0 e uma 0.6.1 do mesmo código, compiladas num Ubuntu 24.04 limpo, com chave descartável, servidor local e assinatura feita fora da máquina que compila. Duas passagens, cada uma num sistema novo, com o aplicativo Stable compilado.
+
+| Passo | Resultado |
+| --- | --- |
+| Instalar por cima da 0.5.0 e depois `pacman -R` | Passou. As regras e o auxiliar novos ficam, o grupo `alloy-hid` e `/run/alloy-hid` continuam, e nada do pacote antigo sobra |
+| Início automático ligado na 0.5.0 | Continua ligado e abre a 0.6.0 |
+| Aviso **Atualização pronta**, e **Reiniciar e atualizar** para a 0.6.1 | Passou, sem senha |
+| Pacote com um byte trocado | Baixado e recusado. Nada muda |
+| Versão nova que fecha ao abrir | A anterior volta sozinha e avisa |
+| Remover e reinstalar a 0.5.0 | Passou |
+| Preferências | Iguais do começo ao fim |
+
+- `tests/appimage.test.mjs` cobre a assinatura fora da máquina que compila, a recusa de outra chave, senha ou arquivo, e a entrada do início automático.
+- `fontes.sh` reuniu todas as fontes do pacote, com as do type2-runtime, da libfuse e do squashfuse, em 515 MB.
+- Uma imagem de Ubuntu com bibliotecas modificadas, mesmo compilando sem erro, é recusada por `fontes.sh`, que não encontra a fonte da versão. O pacote precisa sair de um Ubuntu limpo.
+
+### Ensaio da sessão no computador do responsável (31/12/2026)
+
+O roteiro da sessão rodou inteiro num Arch em contêiner, com a 0.5.0 do pacman, o pacote candidato do commit `57e7e86`, `sudo` e auxiliar de verdade e os três aparelhos simulados. No pacote do ensaio, só o hash do descritor do A50 foi trocado, porque o real não existe fora do computador.
+
+| Parte | Resultado |
+| --- | --- |
+| Criar a chave, instalar, religar os três aparelhos, headset no suporte três vezes e tela | Duas passagens limpas, sem gravação nos aparelhos |
+| Senha recusada, janela fechada na senha da chave, na do computador ou ao religar o USB, e Ctrl+C | O roteiro para sem deixar nada pela metade, e a repetição termina |
+| Base simulada que recusa a leitura e segue dizendo "ligado" | Bloqueia, como deve; o roteiro anota `answer_72_status_1_length_20` e pede para reconectar o USB |
+| Voltar para a 0.5.0 | Passou, com a linha do Hyprland devolvida |
+| Assinar, publicar e instalar pelo comando oficial, com um GitHub simulado | Duas passagens limpas; senha errada, envio cortado e arquivo alterado no envio não publicam nada |
+
+**Falta:** o download pelo GitHub.
+
+### Candidata no computador do responsável (31/12/2026)
+
+Pacote do commit `57e7e86`, no Hyprland com GPU e os três aparelhos reais, terminada à 01:18 (-03). Nada foi gravado nos aparelhos.
+
+| Item | Resultado |
+| --- | --- |
+| Chave de assinatura | Criada pelo responsável, com senha, e provada com uma assinatura. Só a parte pública entrou no repositório |
+| Troca da 0.5.0 do pacman | Passou. O pacote antigo saiu, e a linha do Hyprland abre o lançador novo |
+| Home e **Sobre** | Os três aparelhos aparecem, e o commit é o da candidata |
+| Painel do VATA PRO na segunda abertura (REF-093) | Parado, com 322 px |
+| Religar a base, o receptor do mouse e o teclado | O acesso aos três volta com as regras de `/etc`, e eles reaparecem na Home |
+| Ícone na barra e no menu (REF-095) | Do tamanho dos vizinhos, visto pelo responsável |
+| Headset no suporte com os Controles abertos (REF-091 e REF-094) | **Não testado**, por escolha do responsável. As correções seguem provadas só com headset simulado |
+
+### Teste da devolução do volume (31/12/2026)
+
+`opening_after_a_crash_gives_back_what_the_balance_left_low` falhava às vezes com a máquina carregada: 9 vezes em 1.990 execuções, oito em paralelo. O defeito era do teste, que lia o volume depois de a devolução ser assumida e antes de ser escrita. No aplicativo, a devolução e o encerramento correm no mesmo trabalhador, em ordem, e o volume do Chat ou do Game volta sempre. Com o teste corrigido, nenhuma falha em 1.928 execuções.
+
 ## REF-087 · Painéis no centro da janela
 
 Medido em 26/12/2026 no WebKitGTK do contêiner, com a interface compilada e IPC simulado, nas Configurações do Alloy e em todas as telas do A50, do VATA PRO e do DEX. Margens dos painéis até as bordas da janela, esquerda e direita, com a barra de rolagem sobreposta:

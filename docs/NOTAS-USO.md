@@ -193,7 +193,7 @@ Escopo aprovado pelo usuário em 29/12/2026. Os itens são independentes e podem
 
 | Ordem | REF     | O que é                                                        | Depende de                                                        |
 | ----- | ------- | -------------------------------------------------------------- | ----------------------------------------------------------------- |
-| 1     | REF-089 | Instalar com um comando em quase todo Linux e atualizar pelo app | Chave de assinatura e repositório público                         |
+| 1     | REF-089 | Instalar com um comando em quase todo Linux e atualizar pelo app | Chave de assinatura e teste no computador do usuário              |
 | 2     | REF-091 | Casos restantes em que desligar ou acoplar o headset trava a base | Concluída (PR #159) |
 | 3     | REF-090 | Menos estalo ao trocar de slot pelo Alloy                      | Encerrada sem mudança: a pausa não reduziu o estalo no teste de ouvido |
 | 4     | REF-092 | Aviso de gravação recusada por bateria baixa no mouse          | Concluída (PR #158) |
@@ -1030,7 +1030,7 @@ Ajustes de regras, estados, navegação e interação. Inclui, futuramente, regr
 ### REF-089 — Instalar e atualizar o Alloy em quase todo Linux
 
 - **Data:** 29/12/2026
-- **Status:** Pendente. Programada e testada em contêineres; faltam a chave de assinatura, o repositório público e o teste no computador do usuário. Na Onda 9 (v0.6.0).
+- **Status:** Pendente. Programada e testada em contêineres; o repositório público existe desde 30/12/2026. A chave de assinatura foi criada, e a troca da 0.5.0 pela candidata passou no computador do usuário em 31/12/2026. Falta publicar a `v0.6.0`. Na Onda 9 (v0.6.0).
 - **Área:** Empacotamento e distribuição
 - **Categoria:** Lógica e comportamento funcional
 - **Comportamento atual:** Cada versão é instalada com `pacman -U` e o caminho do arquivo baixado da release.

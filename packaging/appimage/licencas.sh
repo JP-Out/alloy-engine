@@ -57,6 +57,8 @@ done <"$work/pacotes"
   xargs dpkg-query -W -f '${binary:Package} ${Version} https://launchpad.net/ubuntu/+source/${source:Package}/${source:Version}\n' \
     <"$work/pacotes"
   echo
-  echo 'O início do arquivo é o AppImage type2-runtime, com libfuse e squashfuse:'
-  echo 'https://github.com/AppImage/type2-runtime'
+  echo 'O início do arquivo é o AppImage type2-runtime, com libfuse e squashfuse. As'
+  echo 'licenças estão em usr/share/doc/appimage-runtime/copyright, e as fontes, na'
+  echo 'pasta appimage-runtime do mesmo tar:'
+  sed -n '/^#/d; /^runtime /d; s/^\([^ ]*\) [^ ]* /\1 /p' "$(dirname "$0")/runtime.txt"
 } >"$output/FONTES.txt"

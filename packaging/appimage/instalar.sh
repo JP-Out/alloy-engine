@@ -179,6 +179,12 @@ install_app() {
   # Caminho completo: a sessão gráfica pode não ter ~/.local/bin no PATH.
   sed "s|^Exec=.*|Exec=\"$root/alloy-engine\"|" \
     "$parts/com.alloyengine.desktop.desktop" >"$entry"
+  # Início automático já ligado, talvez por um pacote que vai sair: a mesma
+  # escolha, com o lançador desta instalação.
+  if [ -f "$startup" ] && [ ! -L "$startup" ]; then
+    sed "s|^Exec=.*|Exec=\"$root/alloy-engine\" --autostart|; s|^TryExec=.*|TryExec=$root/alloy-engine|" \
+      "$startup" >"$startup.novo" && mv -f "$startup.novo" "$startup"
+  fi
   if command -v update-desktop-database >/dev/null 2>&1; then
     update-desktop-database -q "$(dirname "$entry")" 2>/dev/null || :
   fi

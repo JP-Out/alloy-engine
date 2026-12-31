@@ -24,9 +24,6 @@ O Alloy Engine reúne os ajustes dos seus periféricos em uma janela só: volume
 
 ## Instalar
 
-> [!IMPORTANT]
-> A primeira versão pública ainda está sendo preparada, e o comando abaixo só funciona depois que ela aparecer na [página de versões](https://github.com/JP-Out/alloy-engine/releases). Até lá, dá para [compilar o código](#compilar-o-código).
-
 **1. Rode o instalador** no terminal, com o seu usuário e sem `sudo`:
 
 ```sh
