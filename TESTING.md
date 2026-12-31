@@ -3699,6 +3699,50 @@ Em 30/12/2026, em contêiner sem tela, com o aplicativo Dev compilado em demonst
 
 O foco ficou no botão usado nos seis casos.
 
+## REF-100 — Motor de tela e fluidez
+
+31/12/2026. A mesma interface, com dados simulados, aberta no WebKitGTK do sistema e no do pacote da 0.6.0, em 1920 × 1080. Conta os quadros em 450 ms a partir do clique.
+
+**No computador do usuário**, com a placa real (amdgpu, Mesa 26.3.1), a 165 Hz e fora da tela, três rodadas alternadas. Medianas:
+
+| Ação | Sistema, 2.54.4 | Pacote, 2.52.6 |
+| --- | --- | --- |
+| Abrir um aparelho | 70 | 63 |
+| Voltar | 74 | 69 |
+| Abrir as Configurações | 57 | 41 |
+| Fechar as Configurações | 61 | 59 |
+
+O processo web do pacote gastou cerca de 15% mais processador.
+
+**O que isso não prova.** Os quadros que chegaram à janela empataram, talvez por limite do compositor usado na medição, que não é o Hyprland. A v0.5.0 em si não foi medida. A 60 Hz, os dois motores empatam em tudo. O computador tinha outra conta em uso.
+
+**Escolha do motor**, no Alloy compilado dentro do pacote da 0.6.0, num Arch com WebKitGTK 2.54.6, sem placa de vídeo:
+
+| Caso | Motor usado |
+| --- | --- |
+| Motor do sistema mais novo | Sistema, sem variáveis do pacote no processo web |
+| Sem o WebKitGTK no sistema | Pacote |
+| Falta uma biblioteca de que o motor do sistema precisa | Pacote |
+| `ALLOY_MOTOR=pacote` | Pacote |
+| Sem a biblioteca da bandeja no sistema | Sistema; a janela abre |
+
+A resposta ao motor mais velho foi conferida pela pergunta interna `--conferir-motor`. A abertura ficou cerca de 70 ms mais longa, medida uma vez.
+
+**Comparação às cegas**, na tela do usuário, no Hyprland, em 31/12/2026: o Alloy 0.6.0 instalado foi aberto duas vezes, em ordem sorteada, uma com cada motor. Ele achou a primeira mais fluida, e a primeira era a do sistema. Foi uma comparação só.
+
+**Pacote gerado do zero**, em 31/12/2026, num Ubuntu 24.04 limpo, com a main dos PRs 6 e 7. Instalado pelo instalador e aberto num compositor sem tela, com bandeja simulada. Em cada rodada, o Alloy abria e saía por **Sair** no menu da bandeja, de 1 a 3 segundos depois:
+
+| Sistema | Motor usado | Saídas | Quedas |
+| --- | --- | --- | --- |
+| Arch, WebKitGTK 2.54.6 | Sistema | 14 | 0 |
+| Arch, `ALLOY_MOTOR=pacote` | Pacote | 12 | 0 |
+| Arch, sem o WebKitGTK | Pacote | 3 | 0 |
+| Ubuntu 24.04 de abril de 2024, WebKitGTK 2.44.0 | Pacote | 5 | 0 |
+
+O ícone, com **Abrir** e **Sair**, apareceu em todas. Duas das 14 saídas foram numa versão em prova: o lançador a confirmou e não voltou à anterior.
+
+**Limites.** Sem placa de vídeo e sem aparelhos. A queda da REF-101 não se repetiu nem com o motor do pacote, então o ensaio não prova que ela foi resolvida. Falta ver em Fedora, Debian e openSUSE.
+
 ## Roteiro dos testes que faltam nos aparelhos
 
 31/12/2026, ensaio com o pacote da 0.6.0 num computador simulado (Arch, PipeWire isolado e os três aparelhos falsos). **Nada disto foi visto nos aparelhos reais.**
