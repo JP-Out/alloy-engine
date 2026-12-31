@@ -12,11 +12,13 @@ import {
   readFileSync,
   readdirSync,
   rmSync,
+  statSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { check } from "../packaging/appimage/conferir-assinatura.mjs";
 
 const source = new URL("../packaging/appimage/", import.meta.url).pathname;
 const read = (file) => readFileSync(file, "utf8").trim();
@@ -333,6 +335,27 @@ test("the installer installs, repairs, updates and removes", (t) => {
   );
 });
 
+test("the installer keeps the automatic start of the package it replaces", (t) => {
+  const place = home(t);
+  const folder = path.join(place.env.HOME, ".config/autostart");
+  const entry = path.join(folder, "com.alloyengine.desktop.desktop");
+  assert.equal(release(place, "0.6.0")().status, 0);
+  // Desligado, continua desligado.
+  assert.ok(!existsSync(entry));
+
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(
+    entry,
+    "[Desktop Entry]\nExec=alloy-engine --autostart\nTryExec=alloy-engine\nX-GNOME-Autostart-enabled=false\n",
+  );
+  assert.equal(release(place, "0.6.0")().status, 0);
+  assert.equal(
+    read(entry),
+    `[Desktop Entry]\nExec="${place.root}/alloy-engine" --autostart\nTryExec=${place.root}/alloy-engine\nX-GNOME-Autostart-enabled=false`,
+  );
+  assert.deepEqual(readdirSync(folder), ["com.alloyengine.desktop.desktop"]);
+});
+
 test("the installer changes nothing when the package does not match", (t) => {
   const place = home(t);
   place.version("0.5.0", "echo 0.5.0");
@@ -395,4 +418,112 @@ test("every file that root installs is packed", () => {
     assert.ok(pack.includes(`${rule}.rules`), rule);
   }
   assert.ok(!/TAURI_SIGNING_PRIVATE_KEY=/.test(pack));
+});
+
+/** Uma pasta como a que `empacotar.sh` deixa, e duas chaves descartáveis. */
+function unsigned(t) {
+  const folder = mkdtempSync(path.join(tmpdir(), "alloy-assinatura-"));
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  const out = path.join(folder, "saida");
+  mkdirSync(out);
+  const tauri = `${process.execPath} ${new URL("../node_modules/@tauri-apps/cli/tauri.js", import.meta.url).pathname}`;
+  const [node, cli] = tauri.split(" ");
+  for (const key of ["certa", "outra"])
+    execFileSync(
+      node,
+      [cli, "signer", "generate", "--ci", "-p", "senha", "-w", key],
+      { cwd: folder, stdio: "ignore" },
+    );
+  const image = "Alloy-Engine-0.6.0-x86_64.AppImage";
+  writeFileSync(path.join(out, image), "pacote");
+  writeFileSync(path.join(out, "VERSAO"), "0.6.0\n");
+  cpSync(path.join(folder, "certa.pub"), path.join(out, "update.pub"));
+  writeFileSync(
+    path.join(out, "latest.sem-assinatura.json"),
+    JSON.stringify({
+      version: "0.6.0",
+      platforms: { "linux-x86_64": { signature: "", url: "x" } },
+    }),
+  );
+  const sums = execFileSync("sha256sum", readdirSync(out), { cwd: out });
+  writeFileSync(path.join(out, "SHA256SUMS"), sums);
+  return {
+    out,
+    image: path.join(out, image),
+    has: (name) => existsSync(path.join(out, name)),
+    sign: (key, password = "senha") =>
+      spawnSync(
+        "sh",
+        [path.join(source, "assinar.sh"), out, path.join(folder, key)],
+        {
+          env: {
+            PATH: `${path.dirname(process.execPath)}:${process.env.PATH}`,
+            HOME: folder,
+            ALLOY_TAURI: tauri,
+            TAURI_SIGNING_PRIVATE_KEY_PASSWORD: password,
+          },
+          encoding: "utf8",
+        },
+      ),
+  };
+}
+
+test("the package is signed away from where it was built", (t) => {
+  const place = unsigned(t);
+  // Repetir não muda o resultado.
+  for (let time = 0; time < 2; time++) {
+    const { status, stderr } = place.sign("certa");
+    assert.equal(status, 0, stderr);
+  }
+  const feed = JSON.parse(read(path.join(place.out, "latest.json")));
+  const { signature } = feed.platforms["linux-x86_64"];
+  assert.equal(signature, read(`${place.image}.sig`));
+  const key = read(path.join(place.out, "update.pub"));
+  assert.match(check(key, readFileSync(place.image), signature), /0\.6\.0/);
+  assert.throws(() => check(key, Buffer.from("pacotE"), signature));
+  execFileSync("sha256sum", ["--quiet", "-c", "SHA256SUMS"], {
+    cwd: place.out,
+  });
+  const sums = read(path.join(place.out, "SHA256SUMS")).split("\n");
+  assert.equal(sums.length, 6);
+});
+
+test("nothing is signed with another key, password or file", (t) => {
+  const place = unsigned(t);
+  const refused = (key, password) => {
+    assert.equal(place.sign(key, password).status, 1);
+    assert.ok(!place.has("latest.json"));
+    assert.deepEqual(
+      readdirSync(place.out).filter((name) => /\.sig$|^\./.test(name)),
+      [],
+    );
+  };
+  refused("outra");
+  refused("certa", "errada");
+  writeFileSync(place.image, "trocado");
+  refused("certa");
+});
+
+test("the runtime of the package has a fixed version, licences and sources", () => {
+  const lines = readFileSync(path.join(source, "runtime.txt"), "utf8")
+    .split("\n")
+    .filter((line) => line && !line.startsWith("#"));
+  const names = lines.map((line) => line.split(" ")[0]);
+  assert.deepEqual(names, [
+    "runtime",
+    "type2-runtime-20251108.tar.gz",
+    "fuse-3.15.0.tar.xz",
+    "squashfuse-0.5.2.tar.gz",
+  ]);
+  for (const line of lines)
+    assert.match(line, /^\S+ [0-9a-f]{64} https:\/\/\S+$/);
+  assert.ok(!lines[0].includes("continuous"));
+  const licences = read(path.join(source, "runtime-licencas.txt"));
+  for (const name of [
+    "type2-runtime 20251108",
+    "libfuse 3.15.0",
+    "squashfuse 0.5.2",
+  ])
+    assert.ok(licences.includes(name), name);
+  assert.ok(statSync(path.join(source, "runtime-licencas.txt")).size > 40_000);
 });

@@ -1,12 +1,14 @@
 #!/bin/sh
 # Baixa o código-fonte das bibliotecas do Ubuntu que vão no AppImage, nas
-# versões exatas de FONTES.txt, para publicar junto da release (REF-089).
+# versões exatas de FONTES.txt, e o do início dele (type2-runtime, libfuse e
+# squashfuse), para publicar junto da release (REF-089).
 #
 #   packaging/appimage/fontes.sh <FONTES.txt> <saída.tar>
 #
 # Precisa dos repositórios de fontes ligados (deb-src). A assinatura e os
 # hashes são conferidos pelo apt.
 set -eu
+here=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 list=$(readlink -f "$1")
 mkdir -p "$(dirname "$2")"
 output=$(cd "$(dirname "$2")" && pwd)/$(basename "$2")
@@ -28,4 +30,9 @@ if [ "$found" -ne "$expected" ]; then
   echo "Fontes incompletas: $found de $expected." >&2
   exit 1
 fi
+# As do início do AppImage, com as somas de runtime.txt.
+mkdir "$work/fontes/appimage-runtime"
+for name in $(sed -n '/^#/d; /^runtime /d; s/ .*//p' "$here/runtime.txt"); do
+  sh "$here/baixar.sh" "$name" "$work/fontes/appimage-runtime/$name"
+done
 tar --sort=name --owner=0 --group=0 --numeric-owner -cf "$output" -C "$work" fontes
